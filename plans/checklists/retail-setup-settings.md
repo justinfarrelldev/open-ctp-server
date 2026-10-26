@@ -10,7 +10,7 @@
 - [ ] Apply barbarian risk to huts and spontaneous gameplay.
 - [x] Apply retail Bloodlust victory-selection semantics; preserve score/diplomacy and reject conflicting Gaia selection.
 - [x] Gate city emissions and global pollution history/disasters; retain original unconditional nuclear damage/history.
-- [ ] Provide dedicated civilization leader naming if needed by server contract.
+- [x] REQUIRED: dedicated per-participant civilization leader name, independent of account name and game title; persist during setup, pin into the started nation, expose through authorized game/player projections, validate input, and document client integration (`docs/civilization-leader-names.md`).
 
 ## Verification (red → green → refactor for each implementation slice)
 - [ ] Add failing source-backed setup/parity tests before implementation.

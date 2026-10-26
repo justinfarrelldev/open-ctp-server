@@ -81,6 +81,20 @@ func ParseRetailCityNaming(civilizations, localized []byte) (*RuntimeCityNaming,
 				key = "CityName"
 			}
 			switch key {
+			case "CIV_LEADER_NAME", "CIV_LEADER_NAME_FEMALE", "LeaderName", "LeaderNameFemale":
+				if len(field.Values) != 1 || len(field.Fields) != 0 || fields[key] {
+					return nil, fmt.Errorf("civilisation.txt: malformed %s in %s", key, record.ID)
+				}
+				name, err := NormalizeLeaderName(texts[field.Values[0]])
+				if err != nil || name == "" {
+					return nil, fmt.Errorf("civilisation.txt: missing/invalid leader %s", field.Values[0])
+				}
+				fields[key] = true
+				if key == "CIV_LEADER_NAME" || key == "LeaderName" {
+					civ.LeaderName = name
+				} else {
+					civ.FemaleLeaderName = name
+				}
 			case "CountryName", "SingularCivName", "PluralCivName", "CityName":
 				capital := field.Key == "CIV_CITY_NAME" && len(field.Values) == 2 && field.Values[1] == "CITY_IS_CAPITAL"
 				if len(field.Values) != 1 && !capital || len(field.Fields) != 0 || key != "CityName" && fields[key] {

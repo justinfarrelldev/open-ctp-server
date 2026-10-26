@@ -17,9 +17,11 @@ type RuntimeCityNaming struct {
 }
 
 type RuntimeCivilization struct {
-	ID        string   `json:"id"`
-	Aliases   []string `json:"aliases"`
-	CityNames []string `json:"city_names"`
+	LeaderName       string   `json:"leader_name,omitempty"`
+	FemaleLeaderName string   `json:"female_leader_name,omitempty"`
+	ID               string   `json:"id"`
+	Aliases          []string `json:"aliases"`
+	CityNames        []string `json:"city_names"`
 }
 
 func (p RuntimeCityNaming) Resolve(country string) (RuntimeCivilization, bool) {
@@ -54,6 +56,11 @@ func ValidateCityNaming(p *RuntimeCityNaming) error {
 	for _, civ := range p.Civilizations {
 		if civ.ID == "" || ids[civ.ID] || len(civ.Aliases) == 0 || len(civ.CityNames) == 0 {
 			return errors.New("civilization city naming is incomplete or duplicated")
+		}
+		for _, name := range []string{civ.LeaderName, civ.FemaleLeaderName} {
+			if normalized, err := NormalizeLeaderName(name); err != nil || normalized != name {
+				return errors.New("civilization leader name is invalid")
+			}
 		}
 		ids[civ.ID] = true
 		for _, alias := range civ.Aliases {

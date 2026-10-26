@@ -11,6 +11,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	auth "github.com/justinfarrelldev/open-ctp-server/internal/auth"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 type getGameQueryArgs struct {
@@ -106,11 +107,12 @@ type UpdateExclusionsArgs struct {
 }
 
 type AddAIArgs struct {
-	GameID          int64  `json:"game_id"`
-	SessionID       *int64 `json:"session_id"`
-	TargetAccountID int64  `json:"target_account_id,omitempty"`
-	Country         string `json:"country,omitempty"`
-	Name            string `json:"name,omitempty"`
+	GameID          int64   `json:"game_id"`
+	SessionID       *int64  `json:"session_id"`
+	TargetAccountID int64   `json:"target_account_id,omitempty"`
+	Country         string  `json:"country,omitempty"`
+	Name            string  `json:"name,omitempty"`
+	LeaderName      *string `json:"leader_name,omitempty"`
 }
 
 func (a AddAIArgs) GetSessionID() *int64 { return a.SessionID }
@@ -528,6 +530,13 @@ func AddAI(w http.ResponseWriter, r *http.Request, db *sqlx.DB, store *auth.Sess
 	if args.GameID == 0 {
 		return writeGameStatusError(w, http.StatusBadRequest, "game_id must be specified")
 	}
+	if args.LeaderName != nil {
+		name, err := rules.NormalizeLeaderName(*args.LeaderName)
+		if err != nil {
+			return writeGameStatusError(w, http.StatusBadRequest, err.Error())
+		}
+		args.LeaderName = &name
+	}
 	creatingManagedAI := args.TargetAccountID == 0
 	country := strings.TrimSpace(args.Country)
 	if creatingManagedAI && country == "" {
@@ -604,7 +613,7 @@ func createManagedAIPlayer(w http.ResponseWriter, tx *sqlx.Tx, args AddAIArgs, c
 	if _, err := tx.Exec(insertManagedAIPlayerQuery, args.GameID, accountID, country); err != nil {
 		return fmt.Errorf("an error occurred while creating the server-managed AI player: %v", err)
 	}
-	return nil
+	return updateSetupLeaderName(tx, args.GameID, accountID, args.LeaderName)
 }
 
 func assignExistingPlayerAI(w http.ResponseWriter, tx *sqlx.Tx, args AddAIArgs) error {
@@ -618,5 +627,5 @@ func assignExistingPlayerAI(w http.ResponseWriter, tx *sqlx.Tx, args AddAIArgs) 
 	if _, err := tx.Exec(`UPDATE game_players SET controller_kind = 'ai', updated_at = NOW() WHERE id = $1`, playerID); err != nil {
 		return fmt.Errorf("an error occurred while assigning AI control: %v", err)
 	}
-	return nil
+	return updateSetupLeaderName(tx, args.GameID, args.TargetAccountID, args.LeaderName)
 }

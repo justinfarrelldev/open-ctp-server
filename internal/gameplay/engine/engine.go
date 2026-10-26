@@ -351,6 +351,7 @@ type PeaceMovementState struct {
 }
 
 type Nation struct {
+	LeaderName           string              `json:"leader_name,omitempty"`
 	CivilizationID       string              `json:"civilization_id,omitempty"`
 	ID                   string              `json:"id"`
 	Effects              []Effect            `json:"effects,omitempty"`
@@ -1071,6 +1072,9 @@ func ValidateState(state State) error {
 		}
 	}
 	for _, nation := range state.Nations {
+		if name, err := rules.NormalizeLeaderName(nation.LeaderName); err != nil || name != nation.LeaderName {
+			return errors.New("nation leader name is invalid")
+		}
 		if nation.GaiaCompletionTurn < 0 || nation.ResearchProgress < 0 || nation.MaxCityCount < 0 || nation.LastPartyTurn < 0 || nation.TradeTransportPoints < 0 {
 			return errors.New("nation counters must be nonnegative")
 		}

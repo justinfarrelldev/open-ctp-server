@@ -217,6 +217,14 @@ func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine
 				return engine.State{}, errCivilizationSetup
 			}
 			nation.CivilizationID = civilization.ID
+			nation.LeaderName = civilization.LeaderName
+		}
+		leaderName, err := rules.NormalizeLeaderName(player.LeaderName)
+		if err != nil {
+			return engine.State{}, err
+		}
+		if leaderName != "" {
+			nation.LeaderName = leaderName
 		}
 		state.Nations = append(state.Nations, nation)
 	}

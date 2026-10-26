@@ -10,6 +10,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	auth "github.com/justinfarrelldev/open-ctp-server/internal/auth"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	world "github.com/justinfarrelldev/open-ctp-server/internal/world"
 )
 
@@ -26,9 +27,10 @@ func (a KickGamePlayerArgs) GetSessionID() *int64 {
 }
 
 type SelectGameCountryArgs struct {
-	GameId    int64  `json:"game_id"`
-	SessionId *int64 `json:"session_id"`
-	Country   string `json:"country"`
+	GameId     int64   `json:"game_id"`
+	SessionId  *int64  `json:"session_id"`
+	Country    string  `json:"country"`
+	LeaderName *string `json:"leader_name,omitempty"`
 }
 
 func (a SelectGameCountryArgs) GetSessionID() *int64 {
@@ -244,6 +246,13 @@ func SelectGameCountry(w http.ResponseWriter, r *http.Request, db *sqlx.DB, stor
 	if country == "" {
 		return writeGameStatusError(w, http.StatusBadRequest, "country must be specified")
 	}
+	if args.LeaderName != nil {
+		name, err := rules.NormalizeLeaderName(*args.LeaderName)
+		if err != nil {
+			return writeGameStatusError(w, http.StatusBadRequest, err.Error())
+		}
+		args.LeaderName = &name
+	}
 
 	session, err := requireGameSession(w, store, args)
 	if err != nil {
@@ -286,6 +295,9 @@ func SelectGameCountry(w http.ResponseWriter, r *http.Request, db *sqlx.DB, stor
 
 	if _, err := tx.Exec(`UPDATE game_players SET country = $1, updated_at = NOW() WHERE game_id = $2 AND account_id = $3`, country, args.GameId, int64(session.AccountID)); err != nil {
 		return fmt.Errorf("an error occurred while updating the game player in the database: %v", err)
+	}
+	if err := updateSetupLeaderName(tx, args.GameId, int64(session.AccountID), args.LeaderName); err != nil {
+		return err
 	}
 
 	updatedGame, err := getGameWithPlayers(tx, args.GameId)

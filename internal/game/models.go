@@ -37,6 +37,7 @@ type GamePlayer struct {
 	AccountID  int64     `db:"account_id" json:"account_id"`
 	JoinedAt   time.Time `db:"joined_at" json:"joined_at"`
 	Country    string    `db:"country" json:"country,omitempty"`
+	LeaderName string    `db:"leader_name" json:"leader_name"`
 	Ping       int       `db:"ping_ms" json:"ping"`
 	Controller string    `db:"controller_kind" json:"controller_kind"`
 }
