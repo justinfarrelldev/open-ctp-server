@@ -202,7 +202,7 @@ func TestAcceptanceFixturesAreCatalogIndependentAndPinned(t *testing.T) {
 	if one.Name == two.Name || one.HumanPolicy.Name() == two.HumanPolicy.Name() {
 		t.Fatal("acceptance fixtures are not independently pinned")
 	}
-	if one.ExpectedStateHash != "f2010f98bfecc115cdb5c50e353d9162f6209227ab2274750ba5277a3db4adde" || one.ExpectedEventHash != "a89e09960deb540892de258d834cc64e26f7454d9bb6d26947e52752b5520f12" {
+	if one.ExpectedStateHash != "84da04f44b72b45f00f7b16aa819ad0c99c652487350c0f2b9853cf53095ed51" || one.ExpectedEventHash != "465beb745a570fd80f321b13895593245664399f219f1e599bf354899746c1be" {
 		t.Fatal("row one accepted artifacts changed")
 	}
 	for _, config := range []AcceptanceConfig{one, two} {

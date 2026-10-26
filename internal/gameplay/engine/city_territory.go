@@ -7,9 +7,9 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-// Territory uses the server's bounded cardinal tile graph, not an invented
-// nearest-city/Voronoi partition. Original CTP2 uses the equivalent flood-fill
-// barriers on its wrapped/skew map. National claims and influence are distinct.
+// Territory flood-fills the pinned cardinal tile graph, including wrapped seams,
+// rather than inventing a nearest-city partition. Original CTP2 uses equivalent
+// flood-fill barriers on its skew map. National claims and influence are distinct.
 type territoryGrid map[[2]int]int
 
 func newTerritoryGrid(state *State) territoryGrid {
@@ -20,8 +20,8 @@ func newTerritoryGrid(state *State) territoryGrid {
 	return grid
 }
 
-func inCityRadius(center, tile Tile, intRadius, squaredRadius int) bool {
-	dx, dy := tile.X-center.X, tile.Y-center.Y
+func (state State) inCityRadius(center, tile Tile, intRadius, squaredRadius int) bool {
+	dx, dy := state.TileDelta(center, tile)
 	return abs(dx) <= intRadius && abs(dy) <= intRadius && dx*dx+dy*dy <= squaredRadius
 }
 
@@ -34,11 +34,12 @@ func floodCityRadius(state *State, grid territoryGrid, center Tile, intRadius, s
 	seen := map[int]bool{start: true}
 	for head := 0; head < len(queue); head++ {
 		tile := &state.Tiles[queue[head]]
-		if !inCityRadius(center, *tile, intRadius, squaredRadius) || !accept(tile) {
+		if !state.inCityRadius(center, *tile, intRadius, squaredRadius) || !accept(tile) {
 			continue
 		}
 		for _, delta := range [][2]int{{0, -1}, {1, 0}, {0, 1}, {-1, 0}} {
-			if next, ok := grid[[2]int{tile.X + delta[0], tile.Y + delta[1]}]; ok && !seen[next] {
+			point, valid := state.coordinate(tile.X+delta[0], tile.Y+delta[1])
+			if next, ok := grid[point]; valid && ok && !seen[next] {
 				seen[next] = true
 				queue = append(queue, next)
 			}
@@ -118,7 +119,7 @@ func refreshCityInfluence(state *State, runtime *rules.RuntimeRules) {
 		}
 		center, ok := centers[city.ID]
 		size := policy.SizeForPopulation(city.Population)
-		if !ok || !inCityRadius(center, *tile, size.IntRadius, size.SquaredRadius) {
+		if !ok || !state.inCityRadius(center, *tile, size.IntRadius, size.SquaredRadius) {
 			tile.InfluenceCityID = ""
 		}
 	}

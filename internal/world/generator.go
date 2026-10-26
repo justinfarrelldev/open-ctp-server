@@ -24,12 +24,13 @@ var (
 )
 
 type mapProfile struct {
-	width           int
-	height          int
-	wrapX           bool
-	wrapY           bool
-	baseWaterTarget int
-	baseSetupRadius int
+	width            int
+	height           int
+	wrapX            bool
+	wrapY            bool
+	explicitTopology bool
+	baseWaterTarget  int
+	baseSetupRadius  int
 }
 
 type climateProfile struct {
@@ -180,6 +181,11 @@ func validateGenerationInput(input GenerationInput) (GenerationInput, mapProfile
 	if !ok {
 		return GenerationInput{}, mapProfile{}, climateProfile{}, fmt.Errorf("%w: unsupported map_size %q", ErrWorldGenerationInvalidInput, normalizedConfig.MapSize)
 	}
+	if normalizedConfig.MapShape != "" {
+		profile.explicitTopology = true
+		profile.wrapX = normalizedConfig.MapShape != "flat"
+		profile.wrapY = normalizedConfig.MapShape == "donut"
+	}
 	climate, ok := supportedClimates[strings.ToLower(normalizedConfig.Climate)]
 	if !ok {
 		return GenerationInput{}, mapProfile{}, climateProfile{}, fmt.Errorf("%w: unsupported climate %q", ErrWorldGenerationInvalidInput, normalizedConfig.Climate)
@@ -231,6 +237,7 @@ func generatorRulesJSON(rulesJSON string) string {
 
 func deriveGeneratorSeed(input GenerationInput) (int64, error) {
 	key, err := CanonicalJSON(struct {
+		MapShape         string  `json:"map_shape,omitempty"`
 		Seed             int64   `json:"seed"`
 		Wetness          int     `json:"wetness"`
 		MapSize          string  `json:"map_size"`
@@ -243,6 +250,7 @@ func deriveGeneratorSeed(input GenerationInput) (int64, error) {
 		GeneratorVersion string  `json:"generator_version"`
 		PlayerOrder      []int64 `json:"player_order"`
 	}{
+		MapShape:         input.HostParams.MapShape,
 		Seed:             *input.HostParams.Seed,
 		Wetness:          *input.HostParams.Wetness,
 		MapSize:          input.HostParams.MapSize,
@@ -621,6 +629,9 @@ func distance(ax, ay, bx, by int, profile mapProfile) int {
 		}
 	}
 	dy := absInt(ay - by)
+	if profile.wrapY {
+		dy = min(dy, profile.height-dy)
+	}
 	return dx + dy
 }
 

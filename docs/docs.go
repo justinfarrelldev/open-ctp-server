@@ -2490,6 +2490,15 @@ const docTemplate = `{
                 "lobby_id": {
                     "type": "integer"
                 },
+                "map_shape": {
+                    "type": "string",
+                    "default": "earth",
+                    "enum": [
+                        "earth",
+                        "donut",
+                        "flat"
+                    ]
+                },
                 "name": {
                     "type": "string"
                 },
@@ -2554,6 +2563,9 @@ const docTemplate = `{
                 },
                 "lobby_id": {
                     "type": "integer"
+                },
+                "map_shape": {
+                    "type": "string"
                 },
                 "map_size": {
                     "type": "string"
@@ -2834,6 +2846,9 @@ const docTemplate = `{
                 },
                 "game_id": {
                     "type": "integer"
+                },
+                "map_shape": {
+                    "type": "string"
                 },
                 "map_size": {
                     "type": "string"

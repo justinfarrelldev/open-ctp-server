@@ -13,6 +13,7 @@ type StoredWorld struct {
 }
 
 type worldSnapshotRow struct {
+	MapShape         string    `db:"map_shape"`
 	GameID           int64     `db:"game_id"`
 	CreatedAt        time.Time `db:"created_at"`
 	UpdatedAt        time.Time `db:"updated_at"`

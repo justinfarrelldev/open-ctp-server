@@ -104,6 +104,7 @@ type game struct {
 	name, style, rulesJSON, exclusionsJSON, status string
 	startingSettlers, startingGold                 int64
 	mapSize, climate                               string
+	mapShape                                       string
 	wetness                                        *int64
 	startedAt                                      *time.Time
 }
@@ -314,14 +315,14 @@ func (c *conn) query(query string, args []driver.NamedValue) (driver.Rows, error
 			return &rows{columns: []string{"game_id"}, values: [][]driver.Value{{gameID}}}, nil
 		}
 		return &rows{columns: []string{"game_id"}}, nil
-	case "select game_id, created_at, updated_at, game_status, generator_version, style, rules_json::text as rules_json, exclusions_json::text as exclusions_json, starting_settlers, starting_gold, seed, wetness, map_size, climate, player_order_json::text as player_order_json, spawns_json::text as spawns_json, tiles_json::text as tiles_json from world_snapshots where game_id = $1":
+	case "select game_id, created_at, updated_at, game_status, generator_version, style, rules_json::text as rules_json, exclusions_json::text as exclusions_json, starting_settlers, starting_gold, seed, wetness, map_size, climate, player_order_json::text as player_order_json, spawns_json::text as spawns_json, tiles_json::text as tiles_json, map_shape from world_snapshots where game_id = $1":
 		stored, ok := c.store.snapshots[intArg(args, 0)]
-		columns := []string{"game_id", "created_at", "updated_at", "game_status", "generator_version", "style", "rules_json", "exclusions_json", "starting_settlers", "starting_gold", "seed", "wetness", "map_size", "climate", "player_order_json", "spawns_json", "tiles_json"}
+		columns := []string{"game_id", "created_at", "updated_at", "game_status", "generator_version", "style", "rules_json", "exclusions_json", "starting_settlers", "starting_gold", "seed", "wetness", "map_size", "climate", "player_order_json", "spawns_json", "tiles_json", "map_shape"}
 		if !ok {
 			return &rows{columns: columns}, nil
 		}
 		now := time.Now().UTC()
-		return &rows{columns: columns, values: [][]driver.Value{{stored[0], now, now, stored[1], stored[2], stored[3], stored[4], stored[5], stored[6], stored[7], stored[8], stored[9], stored[10], stored[11], stored[12], stored[13], stored[14]}}}, nil
+		return &rows{columns: columns, values: [][]driver.Value{{stored[0], now, now, stored[1], stored[2], stored[3], stored[4], stored[5], stored[6], stored[7], stored[8], stored[9], stored[10], stored[11], stored[12], stored[13], stored[14], stored[len(stored)-1]}}}, nil
 	case "select game_id, created_at, updated_at, turn_number, current_player_index, active_player_order_json::text as active_player_order_json, recalculation_count, rng_state, ratings_json::text as ratings_json, pollution_json::text as pollution_json, last_recalculated_at from world_turn_states where game_id = $1":
 		stored, ok := c.store.turns[intArg(args, 0)]
 		columns := []string{"game_id", "created_at", "updated_at", "turn_number", "current_player_index", "active_player_order_json", "recalculation_count", "rng_state", "ratings_json", "pollution_json", "last_recalculated_at"}
@@ -478,8 +479,8 @@ func (c *conn) query(query string, args []driver.NamedValue) (driver.Rows, error
 			}
 		}
 		return &rows{columns: []string{"id"}}, nil
-	case "select id, created_at, updated_at, started_at, lobby_id, owner_account_id, name, password_protected, password, is_locked, is_public, style, rules_json, exclusions_json, status, starting_settlers, starting_gold, map_size, climate, wetness from games where id = $1", "select id, created_at, updated_at, started_at, lobby_id, owner_account_id, name, password_protected, password, is_locked, is_public, style, rules_json, exclusions_json, status, starting_settlers, starting_gold, map_size, climate, wetness from games where id = $1 for update":
-		columns := []string{"id", "created_at", "updated_at", "started_at", "lobby_id", "owner_account_id", "name", "password_protected", "password", "is_locked", "is_public", "style", "rules_json", "exclusions_json", "status", "starting_settlers", "starting_gold", "map_size", "climate", "wetness"}
+	case "select id, created_at, updated_at, started_at, lobby_id, owner_account_id, name, password_protected, password, is_locked, is_public, style, rules_json, exclusions_json, status, starting_settlers, starting_gold, map_size, climate, wetness, map_shape from games where id = $1", "select id, created_at, updated_at, started_at, lobby_id, owner_account_id, name, password_protected, password, is_locked, is_public, style, rules_json, exclusions_json, status, starting_settlers, starting_gold, map_size, climate, wetness, map_shape from games where id = $1 for update":
+		columns := []string{"id", "created_at", "updated_at", "started_at", "lobby_id", "owner_account_id", "name", "password_protected", "password", "is_locked", "is_public", "style", "rules_json", "exclusions_json", "status", "starting_settlers", "starting_gold", "map_size", "climate", "wetness", "map_shape"}
 		if game, ok := c.store.games[intArg(args, 0)]; ok {
 			now := time.Now().UTC()
 			var startedAt, lobbyID, wetness driver.Value
@@ -492,13 +493,13 @@ func (c *conn) query(query string, args []driver.NamedValue) (driver.Rows, error
 			if game.wetness != nil {
 				wetness = *game.wetness
 			}
-			return &rows{columns: columns, values: [][]driver.Value{{game.id, now, now, startedAt, lobbyID, game.ownerID, game.name, false, "", false, true, game.style, game.rulesJSON, game.exclusionsJSON, game.status, game.startingSettlers, game.startingGold, game.mapSize, game.climate, wetness}}}, nil
+			return &rows{columns: columns, values: [][]driver.Value{{game.id, now, now, startedAt, lobbyID, game.ownerID, game.name, false, "", false, true, game.style, game.rulesJSON, game.exclusionsJSON, game.status, game.startingSettlers, game.startingGold, game.mapSize, game.climate, wetness, game.mapShape}}}, nil
 		}
 		return &rows{columns: columns}, nil
-	case "insert into games ( name, owner_account_id, lobby_id, password_protected, password, is_locked, is_public, style, rules_json, exclusions_json, status, starting_settlers, starting_gold ) values ( $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13 ) returning id":
+	case "insert into games ( name, owner_account_id, lobby_id, password_protected, password, is_locked, is_public, style, rules_json, exclusions_json, status, starting_settlers, starting_gold, map_shape ) values ( $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14 ) returning id":
 		id := c.store.nextID
 		c.store.nextID++
-		c.store.games[id] = game{id: id, name: stringArg(args, 0), ownerID: intArg(args, 1), lobbyID: intArg(args, 2), style: stringArg(args, 7), rulesJSON: stringArg(args, 8), exclusionsJSON: stringArg(args, 9), status: stringArg(args, 10), startingSettlers: intArg(args, 11), startingGold: intArg(args, 12)}
+		c.store.games[id] = game{id: id, name: stringArg(args, 0), ownerID: intArg(args, 1), lobbyID: intArg(args, 2), style: stringArg(args, 7), rulesJSON: stringArg(args, 8), exclusionsJSON: stringArg(args, 9), status: stringArg(args, 10), startingSettlers: intArg(args, 11), startingGold: intArg(args, 12), mapShape: stringArg(args, 13)}
 		if c.tx != nil {
 			c.tx.undo = append(c.tx.undo, func() { delete(c.store.games, id) })
 		}
@@ -782,6 +783,9 @@ func (c *conn) exec(query string, args []driver.NamedValue) (driver.Result, erro
 		values := make([]driver.Value, len(args))
 		for index := range args {
 			values[index] = args[index].Value
+		}
+		if len(values) == 15 || len(values) == 18 {
+			values = append(values, "")
 		}
 		c.store.snapshots[gameID] = values
 		if c.tx != nil {

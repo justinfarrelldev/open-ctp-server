@@ -76,6 +76,7 @@ func TestCreateGame_UsesAuthenticatedSessionOwnerAndReturnsCreatedGame(t *testin
 			DefaultGameStatus,
 			DefaultStartingSettlers,
 			DefaultStartingGold,
+			"earth",
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(44))
 	mock.ExpectExec(regexp.QuoteMeta(`INSERT INTO game_players (game_id, account_id) VALUES ($1, $2)`)).

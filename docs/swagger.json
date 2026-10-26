@@ -2481,6 +2481,15 @@
                 "lobby_id": {
                     "type": "integer"
                 },
+                "map_shape": {
+                    "type": "string",
+                    "default": "earth",
+                    "enum": [
+                        "earth",
+                        "donut",
+                        "flat"
+                    ]
+                },
                 "name": {
                     "type": "string"
                 },
@@ -2545,6 +2554,9 @@
                 },
                 "lobby_id": {
                     "type": "integer"
+                },
+                "map_shape": {
+                    "type": "string"
                 },
                 "map_size": {
                     "type": "string"
@@ -2825,6 +2837,9 @@
                 },
                 "game_id": {
                     "type": "integer"
+                },
+                "map_shape": {
+                    "type": "string"
                 },
                 "map_size": {
                     "type": "string"

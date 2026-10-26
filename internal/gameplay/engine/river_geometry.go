@@ -23,8 +23,9 @@ func (i *Inspector) riverGeometry(tile Tile) *RiverGeometry {
 		if delta[0] > 0 && x < tile.X || delta[0] < 0 && x > tile.X || delta[1] > 0 && y < tile.Y || delta[1] < 0 && y > tile.Y {
 			continue
 		}
-		neighbor, ok := i.coordinates[[2]int{x, y}]
-		if ok && neighbor.River && !(result.Beach && riverBeach(EffectiveTerrain(i.state, neighbor.ID))) {
+		point, valid := i.state.coordinate(x, y)
+		neighbor, ok := i.coordinates[point]
+		if valid && ok && neighbor.ID != tile.ID && neighbor.River && !(result.Beach && riverBeach(EffectiveTerrain(i.state, neighbor.ID))) {
 			result.Edges |= 1 << bit
 		}
 	}

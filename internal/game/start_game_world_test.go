@@ -403,6 +403,7 @@ func expectWorldCreate(t *testing.T, mock sqlmock.Sqlmock, snapshot world.WorldS
 	ruleset_canonical_json,
 	ruleset_content_hash,
 	ruleset_version,
+	map_shape,
 	updated_at
 ) VALUES (
 	$1,
@@ -423,13 +424,14 @@ func expectWorldCreate(t *testing.T, mock sqlmock.Sqlmock, snapshot world.WorldS
 	$16::jsonb,
 	$17,
 	$18,
+	$19,
 	NOW()
 )`)).WithArgs(
 		snapshot.GameID, snapshot.GameStatus, snapshot.GeneratorVersion, snapshot.Config.Style,
 		snapshot.Config.RulesJSON, snapshot.Config.ExclusionsJSON, snapshot.Config.StartingSettlers,
 		snapshot.Config.StartingGold, snapshot.Config.Seed, snapshot.Config.Wetness, snapshot.Config.MapSize,
 		snapshot.Config.Climate, playerOrderJSON, spawnsJSON, tilesJSON, string(testState.Rules.Definitions),
-		testState.Rules.ContentHash, testState.Rules.Version,
+		testState.Rules.ContentHash, testState.Rules.Version, snapshot.Config.MapShape,
 	).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(regexp.QuoteMeta(`INSERT INTO world_turn_states (
 	game_id,

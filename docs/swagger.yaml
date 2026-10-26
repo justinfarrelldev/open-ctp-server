@@ -162,6 +162,13 @@ definitions:
         type: boolean
       lobby_id:
         type: integer
+      map_shape:
+        default: earth
+        enum:
+        - earth
+        - donut
+        - flat
+        type: string
       name:
         type: string
       owner_account_id:
@@ -205,6 +212,8 @@ definitions:
         type: boolean
       lobby_id:
         type: integer
+      map_shape:
+        type: string
       map_size:
         type: string
       name:
@@ -388,6 +397,8 @@ definitions:
         type: string
       game_id:
         type: integer
+      map_shape:
+        type: string
       map_size:
         type: string
       session_id:

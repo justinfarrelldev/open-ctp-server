@@ -1318,7 +1318,7 @@ func nationHasGaiaTowerCoverage(state State, owners map[string]bool, gaia rules.
 			continue
 		}
 		for _, tile := range state.Tiles {
-			if tileDistance(center, tile) <= radius {
+			if state.TileDistance(center, tile) <= radius {
 				covered[tile.ID] = true
 			}
 		}

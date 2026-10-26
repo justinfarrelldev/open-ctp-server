@@ -33,6 +33,7 @@ func TestWorldStoreCreateAndRead(t *testing.T) {
 		sqlxDB, mock := newWorldSQLMock(t)
 		store := NewStore(sqlxDB)
 		snapshot := FixtureWorldSnapshot()
+ snapshot.Config.MapShape="donut"
 
 		playerOrderJSON := MustCanonicalString(t, snapshot.PlayerOrder)
 		spawnsJSON := MustCanonicalString(t, snapshot.Spawns)
@@ -67,6 +68,7 @@ func TestWorldStoreCreateAndRead(t *testing.T) {
 				playerOrderJSON,
 				spawnsJSON,
 				tilesJSON,
+ snapshot.Config.MapShape,
 			).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectExec(regexp.QuoteMeta(worldTurnStateInsertQuery)).
@@ -108,6 +110,7 @@ func TestWorldStoreCreateAndRead(t *testing.T) {
 				"player_order_json",
 				"spawns_json",
 				"tiles_json",
+ "map_shape",
 			}).AddRow(
 				snapshot.GameID,
 				snapshotCreatedAt,
@@ -126,6 +129,7 @@ func TestWorldStoreCreateAndRead(t *testing.T) {
 				playerOrderJSON,
 				spawnsJSON,
 				tilesJSON,
+ snapshot.Config.MapShape,
 			))
 		mock.ExpectQuery(regexp.QuoteMeta(worldTurnStateSelectByGameIDQuery)).
 			WithArgs(snapshot.GameID).
@@ -232,6 +236,7 @@ func TestWorldStoreRollbackOnCreateFailure(t *testing.T) {
 			playerOrderJSON,
 			spawnsJSON,
 			tilesJSON,
+ snapshot.Config.MapShape,
 		).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(regexp.QuoteMeta(worldTurnStateInsertQuery)).
@@ -287,7 +292,7 @@ func TestCreateV1InTxWritesImmutableRulesetPinWithSnapshot(t *testing.T) {
 		snapshot.GameID, snapshot.GameStatus, snapshot.GeneratorVersion, snapshot.Config.Style,
 		snapshot.Config.RulesJSON, snapshot.Config.ExclusionsJSON, snapshot.Config.StartingSettlers,
 		snapshot.Config.StartingGold, snapshot.Config.Seed, snapshot.Config.Wetness, snapshot.Config.MapSize,
-		snapshot.Config.Climate, playerOrderJSON, spawnsJSON, tilesJSON, string(pin.CanonicalJSON), pin.ContentHash, pin.Version,
+		snapshot.Config.Climate, playerOrderJSON, spawnsJSON, tilesJSON, string(pin.CanonicalJSON), pin.ContentHash, pin.Version, snapshot.Config.MapShape,
 	).WillReturnResult(sqlmock.NewResult(0, 1))
 	initialCanonicalStateJSON := []byte(`{"phase":"setup"}`)
 	mock.ExpectExec(regexp.QuoteMeta(worldTurnStateV1InsertQuery)).WithArgs(

@@ -9,6 +9,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	auth "github.com/justinfarrelldev/open-ctp-server/internal/auth"
+	"github.com/justinfarrelldev/open-ctp-server/internal/topology"
 )
 
 const (
@@ -48,15 +49,17 @@ const insertGameQuery = `INSERT INTO games (
 	exclusions_json,
 	status,
 	starting_settlers,
-	starting_gold
+	starting_gold,
+	map_shape
 ) VALUES (
-	$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+	$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
 ) RETURNING id`
 
 // CreateGameArgs represents the expected structure of the request body for creating a game.
 //
 // @Description Structure for the game creation request payload.
 type CreateGameArgs struct {
+	MapShape          *string         `json:"map_shape,omitempty"`
 	SessionId         *int64          `json:"session_id,omitempty"`
 	Name              string          `json:"name"`
 	OwnerAccountID    *int64          `json:"owner_account_id,omitempty"`
@@ -77,6 +80,7 @@ func (a CreateGameArgs) GetSessionID() *int64 {
 }
 
 type createGameRecord struct {
+	MapShape          string
 	Name              string
 	OwnerAccountID    int64
 	LobbyID           *int64
@@ -104,6 +108,7 @@ func decodeCreateGameArgs(r *http.Request) (CreateGameArgs, error) {
 func resolveCreateGameRecord(args CreateGameArgs, session *auth.Session) (createGameRecord, error) {
 	record := createGameRecord{
 		Name:              args.Name,
+		MapShape:          topology.Earth,
 		OwnerAccountID:    int64(session.AccountID),
 		LobbyID:           args.LobbyID,
 		PasswordProtected: args.PasswordProtected,
@@ -118,6 +123,12 @@ func resolveCreateGameRecord(args CreateGameArgs, session *auth.Session) (create
 		StartingGold:      DefaultStartingGold,
 	}
 
+	if args.MapShape != nil {
+		record.MapShape = strings.ToLower(strings.TrimSpace(*args.MapShape))
+		if !topology.ValidShape(record.MapShape) {
+			return createGameRecord{}, fmt.Errorf("unsupported map_shape: use earth, donut or flat")
+		}
+	}
 	if args.PasswordProtected && strings.TrimSpace(args.Password) == "" {
 		return createGameRecord{}, fmt.Errorf(ErrorPasswordRequired)
 	}
@@ -273,6 +284,7 @@ func CreateGame(w http.ResponseWriter, r *http.Request, db *sqlx.DB, store *auth
 		record.Status,
 		record.StartingSettlers,
 		record.StartingGold,
+		record.MapShape,
 	).Scan(&gameID); err != nil {
 		return fmt.Errorf("an error occurred while storing the game in the database: %v", err)
 	}

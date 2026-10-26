@@ -6,10 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/topology"
 )
 
 // WorldConfig is the normalized host-generation configuration used by the pure world harness.
 type WorldConfig struct {
+	MapShape         string `json:"map_shape,omitempty"`
 	Style            string `json:"style,omitempty"`
 	RulesJSON        string `json:"rules_json,omitempty"`
 	ExclusionsJSON   string `json:"exclusions_json,omitempty"`
@@ -40,6 +43,11 @@ func (c WorldConfig) Clone() WorldConfig {
 // inputs produce byte-identical serialized snapshots later.
 func NormalizeWorldConfig(config WorldConfig) (WorldConfig, error) {
 	normalized := config.Clone()
+	normalized.MapShape = strings.ToLower(strings.TrimSpace(normalized.MapShape))
+	// Empty is retained for legacy snapshots and deterministic generation pins.
+	if normalized.MapShape != "" && !topology.ValidShape(normalized.MapShape) {
+		return WorldConfig{}, errors.New("unsupported map_shape: use earth, donut or flat")
+	}
 	normalized.Style = strings.TrimSpace(normalized.Style)
 	normalized.MapSize = strings.TrimSpace(normalized.MapSize)
 	normalized.Climate = strings.TrimSpace(normalized.Climate)
@@ -70,6 +78,7 @@ func NormalizeWorldConfig(config WorldConfig) (WorldConfig, error) {
 func WorldConfigFromHostParams(params GenerationHostParams) WorldConfig {
 	return WorldConfig{
 		Style:            params.Style,
+		MapShape:         params.MapShape,
 		RulesJSON:        params.RulesJSON,
 		ExclusionsJSON:   params.ExclusionsJSON,
 		StartingSettlers: params.StartingSettlers,
@@ -87,6 +96,7 @@ func (c WorldConfig) ToHostParams() GenerationHostParams {
 	clone := c.Clone()
 	return GenerationHostParams{
 		Style:            clone.Style,
+		MapShape:         clone.MapShape,
 		RulesJSON:        clone.RulesJSON,
 		ExclusionsJSON:   clone.ExclusionsJSON,
 		StartingSettlers: clone.StartingSettlers,

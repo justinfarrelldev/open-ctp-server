@@ -13,6 +13,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	auth "github.com/justinfarrelldev/open-ctp-server/internal/auth"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+	"github.com/justinfarrelldev/open-ctp-server/internal/topology"
 )
 
 const (
@@ -21,11 +22,11 @@ const (
 	ErrorCountryAlreadyTaken = "country has already been selected by another player"
 )
 
-const gameSelectByID = `SELECT id, created_at, updated_at, started_at, lobby_id, owner_account_id, name, password_protected, password, is_locked, is_public, style, rules_json, exclusions_json, status, starting_settlers, starting_gold, map_size, climate, wetness
+const gameSelectByID = `SELECT id, created_at, updated_at, started_at, lobby_id, owner_account_id, name, password_protected, password, is_locked, is_public, style, rules_json, exclusions_json, status, starting_settlers, starting_gold, map_size, climate, wetness, map_shape
 FROM games
 WHERE id = $1`
 
-const gameSelectByIDForUpdate = `SELECT id, created_at, updated_at, started_at, lobby_id, owner_account_id, name, password_protected, password, is_locked, is_public, style, rules_json, exclusions_json, status, starting_settlers, starting_gold, map_size, climate, wetness
+const gameSelectByIDForUpdate = `SELECT id, created_at, updated_at, started_at, lobby_id, owner_account_id, name, password_protected, password, is_locked, is_public, style, rules_json, exclusions_json, status, starting_settlers, starting_gold, map_size, climate, wetness, map_shape
 FROM games
 WHERE id = $1
 FOR UPDATE`
@@ -57,6 +58,7 @@ type gamePatch struct {
 	IsPublic          *bool
 	Style             *string
 	MapSize           *string
+	MapShape          *string
 	Climate           *string
 	Wetness           *int
 	RulesJSON         json.RawMessage
@@ -71,7 +73,7 @@ type lobbyDependency struct {
 }
 
 func (p gamePatch) hasAnyField() bool {
-	return p.Name != nil || p.IsLocked != nil || p.IsPublic != nil || p.Style != nil || p.MapSize != nil || p.Climate != nil || p.Wetness != nil || p.HasRulesJSON || p.HasExclusionsJSON
+	return p.Name != nil || p.IsLocked != nil || p.IsPublic != nil || p.Style != nil || p.MapSize != nil || p.MapShape != nil || p.Climate != nil || p.Wetness != nil || p.HasRulesJSON || p.HasExclusionsJSON
 }
 
 func beginGameTx(db *sqlx.DB) (*sqlx.Tx, error) {
@@ -232,6 +234,15 @@ func buildGamePatchUpdate(patch gamePatch) (string, []any, error) {
 		}
 		fields = append(fields, fmt.Sprintf("style = $%d", paramIndex))
 		params = append(params, trimmed)
+		paramIndex++
+	}
+	if patch.MapShape != nil {
+		value := strings.ToLower(strings.TrimSpace(*patch.MapShape))
+		if !topology.ValidShape(value) {
+			return "", nil, errors.New("unsupported map_shape: use earth, donut or flat")
+		}
+		fields = append(fields, fmt.Sprintf("map_shape = $%d", paramIndex))
+		params = append(params, value)
 		paramIndex++
 	}
 	if patch.MapSize != nil {

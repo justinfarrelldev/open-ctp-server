@@ -172,7 +172,7 @@ func nearestOwnedCity(state *State, ownerID, fromTileID string) *City {
 		if !ok {
 			continue
 		}
-		distance := tileDistance(fromTile, cityTile)
+		distance := state.TileDistance(fromTile, cityTile)
 		if bestIndex < 0 || distance < bestDistance || distance == bestDistance && city.ID < state.Cities[bestIndex].ID {
 			bestIndex = index
 			bestDistance = distance
@@ -217,7 +217,7 @@ func unitLostAtHome(state State, unit Unit, nation Nation) bool {
 		if !ok {
 			continue
 		}
-		distance := tileDistance(unitTile, cityTile)
+		distance := state.TileDistance(unitTile, cityTile)
 		if nearest < 0 || distance < nearest {
 			nearest = distance
 		}
@@ -302,7 +302,7 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 	}
 	origin, ok := tileByID(*state, unit.TileID)
 	targetTile, targetOK := tileByID(*state, payload.TargetTileID)
-	if !ok || !targetOK || !combatVisible(*state, command.ActorPlayerID, payload.TargetTileID) || tileDistance(origin, targetTile) > unit.BombardRange {
+	if !ok || !targetOK || !combatVisible(*state, command.ActorPlayerID, payload.TargetTileID) || state.TileDistance(origin, targetTile) > unit.BombardRange {
 		return "", nil, errors.New("bombard target is unavailable")
 	}
 	targets := bombardEligibleTargets(*unit, bombardTargets(*state, command.ActorPlayerID, payload.TargetTileID))
@@ -533,19 +533,7 @@ func counterBombard(state *State, sources Sources, attacker *Unit, defenders []*
 func unitWithinBombardRange(attacker Unit, target Unit, state State) bool {
 	origin, ok := tileByID(state, attacker.TileID)
 	targetTile, targetOK := tileByID(state, target.TileID)
-	return ok && targetOK && tileDistance(origin, targetTile) <= attacker.BombardRange
-}
-
-func tileDistance(left, right Tile) int {
-	dx := left.X - right.X
-	if dx < 0 {
-		dx = -dx
-	}
-	dy := left.Y - right.Y
-	if dy < 0 {
-		dy = -dy
-	}
-	return dx + dy
+	return ok && targetOK && state.TileDistance(origin, targetTile) <= attacker.BombardRange
 }
 
 func activeDefenseInterceptors(state State, actorID, protectedOwnerID string, attacker Unit, attackerTile Tile) []*Unit {
@@ -556,7 +544,7 @@ func activeDefenseInterceptors(state State, actorID, protectedOwnerID string, at
 			continue
 		}
 		tile, ok := tileByID(state, unit.TileID)
-		if !ok || tileDistance(tile, attackerTile) > unit.ActiveDefenseRange || !activeDefenseCanDefend(*unit, attacker) || !activeDefenseHasRequiredEnabler(state, *unit) {
+		if !ok || state.TileDistance(tile, attackerTile) > unit.ActiveDefenseRange || !activeDefenseCanDefend(*unit, attacker) || !activeDefenseHasRequiredEnabler(state, *unit) {
 			continue
 		}
 		interceptors = append(interceptors, unit)
@@ -1117,23 +1105,26 @@ func combatCurrentlyVisible(state State, playerID, tileID string) bool {
 
 func combatTileVisibleFrom(state State, originID string, target Tile, radius int) bool {
 	origin, ok := tileByID(state, originID)
-	if !ok || tileDistance(origin, target) > radius {
+	if !ok || state.TileDistance(origin, target) > radius {
 		return false
 	}
 	return combatHasLOS(state, origin, target)
 }
 
 func combatHasLOS(state State, origin, target Tile) bool {
-	x, y := origin.X, origin.Y
-	dx, dy := combatSign(target.X-origin.X), combatSign(target.Y-origin.Y)
-	for x != target.X || y != target.Y {
-		x += dx
-		y += dy
-		if x == target.X && y == target.Y {
+	// Trace the shortest image. Stop each axis separately; the old fixed-sign
+	// loop could run past a target with unequal axis distances.
+	dx, dy := state.TileDelta(origin, target)
+	x, y := 0, 0
+	for x != dx || y != dy {
+		x += combatSign(dx - x)
+		y += combatSign(dy - y)
+		if x == dx && y == dy {
 			return true
 		}
-		tile, ok := tileAtXY(state, x, y)
-		if !ok || EffectiveTerrain(state, tile.ID) == TerrainForest {
+		point, valid := state.coordinate(origin.X+x, origin.Y+y)
+		tile, ok := tileAtXY(state, point[0], point[1])
+		if !valid || !ok || EffectiveTerrain(state, tile.ID) == TerrainForest {
 			return false
 		}
 	}
@@ -1163,7 +1154,7 @@ func combatSign(value int) int {
 func adjacentTiles(state State, fromID, toID string) bool {
 	from, a := tileByID(state, fromID)
 	to, b := tileByID(state, toID)
-	return a && b && adjacent(from, to)
+	return a && b && state.adjacent(from, to)
 }
 func moveArmyToTile(state *State, armyID, tileID string) {
 	for i := range state.Units {

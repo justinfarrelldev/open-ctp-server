@@ -30,6 +30,7 @@ const (
 type worldReadContractStateContextKey struct{}
 
 type GenerationHostParams struct {
+	MapShape         string `json:"map_shape,omitempty"`
 	Style            string `json:"style"`
 	RulesJSON        string `json:"rules_json"`
 	ExclusionsJSON   string `json:"exclusions_json"`

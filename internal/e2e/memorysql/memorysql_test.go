@@ -151,12 +151,13 @@ func TestGameSetupUpdatePersistsStartableState(t *testing.T) {
 		exclusions_json,
 		status,
 		starting_settlers,
-		starting_gold
+		starting_gold,
+		map_shape
 	) VALUES (
-		$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+		$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
 	) RETURNING id`
 	var gameID int64
-	if err := db.QueryRow(createGame, "setup-game", int64(1), int64(0), false, "", false, true, "", "{}", "{}", "setup", int64(1), int64(0)).Scan(&gameID); err != nil {
+	if err := db.QueryRow(createGame, "setup-game", int64(1), int64(0), false, "", false, true, "", "{}", "{}", "setup", int64(1), int64(0), "earth").Scan(&gameID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`UPDATE games SET style = $1, map_size = $2, climate = $3, wetness = $4, updated_at = NOW() WHERE id = $5`, "sequential", "duel", "temperate", 50, gameID); err != nil {

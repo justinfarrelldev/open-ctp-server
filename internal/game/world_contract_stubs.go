@@ -41,6 +41,10 @@ func NormalizeWorldGenerationInput(game *Game, players []GamePlayer, seed int64)
 	if game.Wetness != nil {
 		wetness = *game.Wetness
 	}
+	mapShape := strings.TrimSpace(game.MapShape)
+	if mapShape == "" {
+		mapShape = "earth"
+	}
 	mapSize, climate := defaultWorldStartMapSize, defaultWorldStartClimate
 	if game.MapSize != nil && strings.TrimSpace(*game.MapSize) != "" {
 		mapSize = strings.TrimSpace(*game.MapSize)
@@ -57,6 +61,7 @@ func NormalizeWorldGenerationInput(game *Game, players []GamePlayer, seed int64)
 		Seed:             &seed,
 		Wetness:          &wetness,
 		MapSize:          mapSize,
+		MapShape:         mapShape,
 		Climate:          climate,
 		GeneratorVersion: defaultWorldStartGeneratorVersion,
 	})

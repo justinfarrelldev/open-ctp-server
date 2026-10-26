@@ -15,6 +15,7 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	gameplaystore "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
+	"github.com/justinfarrelldev/open-ctp-server/internal/topology"
 	"github.com/justinfarrelldev/open-ctp-server/internal/world"
 )
 
@@ -149,6 +150,18 @@ func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine
 		Generation:    &engine.GenerationMetadata{GeneratorVersion: snapshot.GeneratorVersion, ResourceCatalog: world.ResourceCatalogForGenerator(snapshot.GeneratorVersion)},
 		Phase:         engine.PhaseState{Mode: style, ModeVersion: "turn-policy-v1", Turn: 1},
 		RNG:           []engine.RNGDomainState{{Domain: engine.RNGDomainCombat, State: 1}, {Domain: engine.RNGDomainSpecialAction, State: 2}, {Domain: engine.RNGDomainAI, State: 3}, {Domain: engine.RNGDomainRiot, State: 4}},
+	}
+	if snapshot.Config.MapShape != "" {
+		width, height := 0, 0
+		for _, tile := range snapshot.Tiles {
+			width = max(width, tile.X+1)
+			height = max(height, tile.Y+1)
+		}
+		geometry, err := topology.New(snapshot.Config.MapShape, width, height)
+		if err != nil {
+			return engine.State{}, err
+		}
+		state.Topology = &geometry
 	}
 	for _, tile := range snapshot.Tiles {
 		var ruin *engine.Ruin

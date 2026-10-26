@@ -36,6 +36,7 @@ const worldSnapshotInsertQuery = `INSERT INTO world_snapshots (
 	player_order_json,
 	spawns_json,
 	tiles_json,
+	map_shape,
 	updated_at
 ) VALUES (
 	$1,
@@ -53,6 +54,7 @@ const worldSnapshotInsertQuery = `INSERT INTO world_snapshots (
 	$13::jsonb,
 	$14::jsonb,
 	$15::jsonb,
+	$16,
 	NOW()
 )`
 
@@ -75,6 +77,7 @@ const worldSnapshotV1InsertQuery = `INSERT INTO world_snapshots (
 	ruleset_canonical_json,
 	ruleset_content_hash,
 	ruleset_version,
+	map_shape,
 	updated_at
 ) VALUES (
 	$1,
@@ -95,6 +98,7 @@ const worldSnapshotV1InsertQuery = `INSERT INTO world_snapshots (
 	$16::jsonb,
 	$17,
 	$18,
+	$19,
 	NOW()
 )`
 
@@ -171,7 +175,8 @@ const worldSnapshotSelectByGameIDQuery = `SELECT
 	climate,
 	player_order_json::text AS player_order_json,
 	spawns_json::text AS spawns_json,
-	tiles_json::text AS tiles_json
+	tiles_json::text AS tiles_json,
+	map_shape
 FROM world_snapshots
 WHERE game_id = $1`
 
@@ -405,6 +410,7 @@ func insertWorldSnapshot(executor sqlx.Execer, snapshot WorldSnapshot) error {
 		playerOrderJSON,
 		spawnsJSON,
 		tilesJSON,
+		snapshot.Config.MapShape,
 	); err != nil {
 		return fmt.Errorf("an error occurred while storing the world snapshot in the database: %v", err)
 	}
@@ -445,6 +451,7 @@ func insertWorldSnapshotV1(executor sqlx.Execer, snapshot WorldSnapshot, pin Rul
 		string(pin.CanonicalJSON),
 		pin.ContentHash,
 		pin.Version,
+		snapshot.Config.MapShape,
 	); err != nil {
 		return fmt.Errorf("an error occurred while storing the v1 world snapshot in the database: %v", err)
 	}
@@ -575,6 +582,7 @@ func assembleStoredWorld(snapshotRow worldSnapshotRow, turnRow worldTurnStateRow
 
 	config := WorldConfig{
 		Style:            snapshotRow.Style,
+		MapShape:         snapshotRow.MapShape,
 		RulesJSON:        snapshotRow.RulesJSON,
 		ExclusionsJSON:   snapshotRow.ExclusionsJSON,
 		StartingSettlers: snapshotRow.StartingSettlers,

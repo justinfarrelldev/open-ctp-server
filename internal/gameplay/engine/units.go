@@ -500,7 +500,7 @@ func moveUnit(state *State, actorID string, payload moveUnitPayload, runtime *ru
 	visitedColumns := []int{from.X}
 	for index, tileID := range payload.Path {
 		to, ok := tileByID(*state, tileID)
-		if !ok || !adjacent(from, to) || !canEnterMovementTile(*state, runtime, actorID, movers, domains, to) {
+		if !ok || !state.adjacent(from, to) || !canEnterMovementTile(*state, runtime, actorID, movers, domains, to) {
 			return ErrObstructed
 		}
 		cost, ok := terrainCost(*state, runtime, to.ID)
@@ -819,7 +819,7 @@ func disembark(state *State, actorID string, payload disembarkPayload, runtime *
 	transport, ok := unitByID(*state, unit.TransportID)
 	to, found := tileByID(*state, payload.TileID)
 	from, originFound := tileByID(*state, transport.TileID)
-	if !ok || !found || !originFound || !adjacent(from, to) || !canEnterMovementTile(*state, runtime, actorID, []*Unit{unit}, []string{unit.Domain}, to) || stackCount(*state, to.ID) >= maxArmySize {
+	if !ok || !found || !originFound || !state.adjacent(from, to) || !canEnterMovementTile(*state, runtime, actorID, []*Unit{unit}, []string{unit.Domain}, to) || stackCount(*state, to.ID) >= maxArmySize {
 		return ErrObstructed
 	}
 	cost, ok := terrainCost(*state, runtime, to.ID)
@@ -1115,16 +1115,6 @@ func armyByID(state *State, id string) (*Army, bool) {
 	return nil, false
 }
 func armyExists(state State, id string) bool { _, ok := armyByID(&state, id); return ok }
-func adjacent(a, b Tile) bool {
-	dx, dy := a.X-b.X, a.Y-b.Y
-	if dx < 0 {
-		dx = -dx
-	}
-	if dy < 0 {
-		dy = -dy
-	}
-	return (dx != 0 || dy != 0) && dx <= 1 && dy <= 1
-}
 func supportedDomain(domain string) bool {
 	return domain == DomainLand || domain == DomainSea || domain == DomainAmphibious || domain == DomainAir || domain == DomainSpace
 }
@@ -1270,7 +1260,7 @@ func inEnemyZOC(state State, runtime *rules.RuntimeRules, actorID, tileID string
 			continue
 		}
 		source, ok := tileByID(state, unit.TileID)
-		if ok && adjacent(source, tile) && domainCanEnter(runtime, domains, EffectiveTerrain(state, tile.ID)) {
+		if ok && state.adjacent(source, tile) && domainCanEnter(runtime, domains, EffectiveTerrain(state, tile.ID)) {
 			return true
 		}
 	}

@@ -380,7 +380,7 @@ func tradeRouteTransportCost(state State, source, destination City, runtime *rul
 	if !sourceOK || !destinationOK {
 		return 0
 	}
-	distance := abs(sourceTile.X-destinationTile.X) + abs(sourceTile.Y-destinationTile.Y)
+	distance := state.TileDistance(sourceTile, destinationTile)
 	if distance < 1 {
 		distance = 1
 	}
@@ -527,17 +527,15 @@ func tradeRouteCrossesWater(state State, source, destination City) bool {
 		return true
 	}
 	if sourceTile.X == destinationTile.X || sourceTile.Y == destinationTile.Y {
-		minX, maxX := sourceTile.X, destinationTile.X
-		if minX > maxX {
-			minX, maxX = maxX, minX
-		}
-		minY, maxY := sourceTile.Y, destinationTile.Y
-		if minY > maxY {
-			minY, maxY = maxY, minY
-		}
-		for _, tile := range state.Tiles {
-			if tile.X >= minX && tile.X <= maxX && tile.Y >= minY && tile.Y <= maxY && isWaterTerrain(tile.Terrain) {
+		dx, dy := state.TileDelta(sourceTile, destinationTile)
+		for x, y := 0, 0; ; x, y = x+combatSign(dx-x), y+combatSign(dy-y) {
+			point, valid := state.coordinate(sourceTile.X+x, sourceTile.Y+y)
+			tile, ok := tileAtXY(state, point[0], point[1])
+			if valid && ok && isWaterTerrain(tile.Terrain) {
 				return true
+			}
+			if x == dx && y == dy {
+				break
 			}
 		}
 	}
@@ -639,7 +637,7 @@ func cityGoodsInRadius(state State, tileID string) []string {
 		if tile.GoodID == "" {
 			continue
 		}
-		if tile.ID != center.ID && !adjacent(center, tile) {
+		if tile.ID != center.ID && !state.adjacent(center, tile) {
 			continue
 		}
 		if !seen[tile.GoodID] {
@@ -1971,7 +1969,7 @@ func overseasHappinessPenaltyCentis(state State, city City) int {
 		}
 		nearest := -1
 		for _, cityTile := range ownedCityTiles {
-			distance := tileDistance(unitTile, cityTile)
+			distance := state.TileDistance(unitTile, cityTile)
 			if nearest < 0 || distance < nearest {
 				nearest = distance
 			}
@@ -2207,7 +2205,7 @@ func terrainPathCost(state State, runtime *rules.RuntimeRules, leftID, rightID s
 		visited[currentID] = true
 		currentTile := tilesByID[currentID]
 		for _, candidate := range state.Tiles {
-			if visited[candidate.ID] || tileDistance(currentTile, candidate) != 1 {
+			if visited[candidate.ID] || state.TileDistance(currentTile, candidate) != 1 {
 				continue
 			}
 			cost, ok := terrainCost(state, runtime, candidate.ID)
@@ -2229,7 +2227,7 @@ func manhattanTileDistance(state State, leftID, rightID string) int {
 	if !leftOK || !rightOK {
 		return 0
 	}
-	return abs(left.X-right.X) + abs(left.Y-right.Y)
+	return state.TileDistance(left, right)
 }
 
 func abs(value int) int {
@@ -3845,7 +3843,7 @@ func cityIsCoastal(state State, city City, runtime *rules.RuntimeRules) bool {
 		return true
 	}
 	for _, tile := range state.Tiles {
-		if adjacent(cityTile, tile) && terrainIsSea(runtime, tile.Terrain) {
+		if state.adjacent(cityTile, tile) && terrainIsSea(runtime, tile.Terrain) {
 			return true
 		}
 	}

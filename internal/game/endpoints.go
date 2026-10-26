@@ -80,6 +80,7 @@ type UpdateStyleArgs struct {
 	SessionId *int64  `json:"session_id"`
 	Style     string  `json:"style"`
 	MapSize   *string `json:"map_size,omitempty"`
+	MapShape  *string `json:"map_shape,omitempty"`
 	Climate   *string `json:"climate,omitempty"`
 	Wetness   *int    `json:"wetness,omitempty"`
 }
@@ -430,7 +431,7 @@ func UpdateStyle(w http.ResponseWriter, r *http.Request, db *sqlx.DB, store *aut
 		return writeGameStatusError(w, http.StatusBadRequest, "game_id must be specified")
 	}
 
-	return applyGamePatch(w, db, store, args, args.GameId, gamePatch{Style: &args.Style, MapSize: args.MapSize, Climate: args.Climate, Wetness: args.Wetness})
+	return applyGamePatch(w, db, store, args, args.GameId, gamePatch{Style: &args.Style, MapSize: args.MapSize, MapShape: args.MapShape, Climate: args.Climate, Wetness: args.Wetness})
 }
 
 // UpdateRules updates the rules JSON for a setup-stage game.

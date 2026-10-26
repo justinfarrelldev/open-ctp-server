@@ -2,6 +2,7 @@ package game
 
 // CreateGameDocsArgs documents the request payload for creating a game.
 type CreateGameDocsArgs struct {
+	MapShape          *string        `json:"map_shape,omitempty" enums:"earth,donut,flat" default:"earth"`
 	SessionId         *int64         `json:"session_id,omitempty"`
 	Name              string         `json:"name"`
 	OwnerAccountID    *int64         `json:"owner_account_id,omitempty"`
@@ -58,6 +59,7 @@ type WorldGenerationHostParamsDocs struct {
 	Seed             *int64 `json:"seed,omitempty"`
 	Wetness          *int   `json:"wetness,omitempty"`
 	MapSize          string `json:"map_size,omitempty"`
+	MapShape         string `json:"map_shape,omitempty"`
 	Climate          string `json:"climate,omitempty"`
 	GeneratorVersion string `json:"generator_version,omitempty"`
 }

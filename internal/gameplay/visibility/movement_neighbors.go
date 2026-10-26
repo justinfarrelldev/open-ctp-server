@@ -3,6 +3,8 @@ package visibility
 import (
 	"math"
 	"sort"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/topology"
 )
 
 // Build coordinates once per search rather than copying/scanning every exposed
@@ -18,7 +20,15 @@ func movementPositionIndex(ordered []TileProjection) map[[2]int][]int {
 	}
 	return positions
 }
-func movementNeighborIndices(from TileProjection, positions map[[2]int][]int) []int {
+func movementNeighborIndices(from TileProjection, positions map[[2]int][]int, geometry ...*topology.Grid) []int {
+	if len(geometry) > 0 && geometry[0] != nil {
+		neighbors := []int{}
+		for _, point := range geometry[0].Neighbors(from.X, from.Y, false) {
+			neighbors = append(neighbors, positions[point]...)
+		}
+		sort.Ints(neighbors)
+		return neighbors
+	}
 	var neighbors []int
 	for dx := -1; dx <= 1; dx++ {
 		for dy := -1; dy <= 1; dy++ {

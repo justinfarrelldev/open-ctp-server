@@ -15,6 +15,7 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
+	"github.com/justinfarrelldev/open-ctp-server/internal/topology"
 )
 
 var ErrTerminal = errors.New("game is terminal")
@@ -756,7 +757,7 @@ func combatCandidates(projection visibility.Projection, playerID string) []Candi
 				continue
 			}
 			defenderTile, ok := tiles[defender.TileID]
-			if !ok || defenderTile.Stale || !adjacent(attackerTile, defenderTile) || !combatDomainsCompatible(attacker, defender) {
+			if !ok || defenderTile.Stale || !adjacentOnMap(projection, attackerTile, defenderTile) || !combatDomainsCompatible(attacker, defender) {
 				continue
 			}
 			key := attacker.ArmyID + "\x00" + defender.ArmyID
@@ -785,7 +786,7 @@ func transportCandidates(projection visibility.Projection, playerID string) []Ca
 				continue
 			}
 			for _, tile := range projection.Tiles {
-				if tile.Stale || !adjacent(transportTile, tile) || tile.Planning == nil || !tile.Planning.Accessible || !containsString(tile.Planning.Domains, unit.Domain) || tile.Planning.EnemyZOC {
+				if tile.Stale || !adjacentOnMap(projection, transportTile, tile) || tile.Planning == nil || !tile.Planning.Accessible || !containsString(tile.Planning.Domains, unit.Domain) || tile.Planning.EnemyZOC {
 					continue
 				}
 				candidates = append(candidates, candidate(engine.CommandDisembark, unit.ID, tile.ID, 600, map[string]string{"unit_id": unit.ID, "tile_id": tile.ID}))
@@ -866,7 +867,7 @@ func terrainImprovementCandidates(projection visibility.Projection, playerID str
 			continue
 		}
 		for _, tile := range projection.Tiles {
-			if tile.Stale || !adjacent(origin, tile) {
+			if tile.Stale || !adjacentOnMap(projection, origin, tile) {
 				continue
 			}
 			if tile.Pollution <= 0 {
@@ -1244,7 +1245,7 @@ func runtimeProductionPlacementAvailable(projection visibility.Projection, city 
 		return true
 	}
 	for _, tile := range projection.Tiles {
-		if adjacent(cityTile, tile) && projectedTerrainIsSea(projection, tile.Terrain) {
+		if adjacentOnMap(projection, cityTile, tile) && projectedTerrainIsSea(projection, tile.Terrain) {
 			return true
 		}
 	}
@@ -1459,13 +1460,13 @@ func embassyCandidates(projection visibility.Projection, playerID string, visite
 			if !ok {
 				continue
 			}
-			if adjacent(unitTile, cityTile) {
+			if adjacentOnMap(projection, unitTile, cityTile) {
 				candidates = append(candidates, candidate(engine.CommandEstablishEmbassy, unit.ID, city.ID, 500, map[string]string{"unit_id": unit.ID, "city_id": city.ID}))
 				continue
 			}
 			routes := make([]plannedRoute, 0)
 			for _, target := range projection.Tiles {
-				if target.Stale || !adjacent(target, cityTile) {
+				if target.Stale || !adjacentOnMap(projection, target, cityTile) {
 					continue
 				}
 				path, err := visibility.PlanForAI(projection, unit.ID, target.ID)
@@ -1522,7 +1523,7 @@ func explorationCandidates(projection visibility.Projection, playerID string, vi
 			if hasHome {
 				homeDistance = abs(step.Y - homeY)
 			}
-			coverage := pursuitCoverage(step, pursuitCities, home, hasHomeCity, resolvedCities)
+			coverage := pursuitCoverage(step, pursuitCities, home, hasHomeCity, resolvedCities, projection.World.Geometry())
 			if len(pursuitCities) == 0 && explorationLane(playerID) < 0 {
 				coverage = -coverage
 			}
@@ -1560,7 +1561,7 @@ func firstHopImproves(projection visibility.Projection, originID, nextID string,
 	if !foundOrigin || !foundNext {
 		return false
 	}
-	return pursuitCoverage(next, cities, visibility.TileProjection{}, false, nil) > pursuitCoverage(origin, cities, visibility.TileProjection{}, false, nil)
+	return pursuitCoverage(next, cities, visibility.TileProjection{}, false, nil, projection.World.Geometry()) > pursuitCoverage(origin, cities, visibility.TileProjection{}, false, nil, projection.World.Geometry())
 }
 
 func visibleFrontier(projection visibility.Projection, tile visibility.TileProjection) bool {
@@ -1571,7 +1572,15 @@ func visibleFrontier(projection visibility.Projection, tile visibility.TileProje
 		}
 	}
 	for _, offset := range [][2]int{{0, -1}, {-1, 0}, {1, 0}, {0, 1}} {
-		if !visible[[2]int{tile.X + offset[0], tile.Y + offset[1]}] {
+		point := [2]int{tile.X + offset[0], tile.Y + offset[1]}
+		if geometry := projection.World.Geometry(); geometry != nil {
+			x, y, valid := geometry.Normalize(point[0], point[1])
+			if !valid {
+				continue
+			}
+			point = [2]int{x, y}
+		}
+		if !visible[point] {
 			return true
 		}
 	}
@@ -1638,25 +1647,30 @@ func unresolvedRelationshipTiles(projection visibility.Projection, playerID stri
 	return result
 }
 
-func resolvedCoverage(tile, home visibility.TileProjection, hasHome bool, resolvedCities []visibility.TileProjection) int {
+func resolvedCoverage(tile, home visibility.TileProjection, hasHome bool, resolvedCities []visibility.TileProjection, geometry ...*topology.Grid) int {
 	coverage := 0
 	for _, city := range resolvedCities {
 		if hasHome {
-			coverage += (tile.X-home.X)*(home.X-city.X) + (tile.Y-home.Y)*(home.Y-city.Y)
+			dx, dy := mapDelta(home, tile, geometry...)
+			awayX, awayY := mapDelta(city, home, geometry...)
+			coverage += dx*awayX + dy*awayY
 			continue
 		}
-		coverage += abs(tile.X-city.X) + abs(tile.Y-city.Y)
+		dx, dy := mapDelta(tile, city, geometry...)
+		coverage += abs(dx) + abs(dy)
 	}
 	return coverage
 }
 
-func pursuitCoverage(tile visibility.TileProjection, pursuitCities []visibility.TileProjection, home visibility.TileProjection, hasHome bool, resolvedCities []visibility.TileProjection) int {
+func pursuitCoverage(tile visibility.TileProjection, pursuitCities []visibility.TileProjection, home visibility.TileProjection, hasHome bool, resolvedCities []visibility.TileProjection, geometry ...*topology.Grid) int {
 	if len(pursuitCities) == 0 {
-		return resolvedCoverage(tile, home, hasHome, resolvedCities)
+		return resolvedCoverage(tile, home, hasHome, resolvedCities, geometry...)
 	}
-	distance := abs(tile.X-pursuitCities[0].X) + abs(tile.Y-pursuitCities[0].Y)
+	dx, dy := mapDelta(tile, pursuitCities[0], geometry...)
+	distance := abs(dx) + abs(dy)
 	for _, city := range pursuitCities[1:] {
-		candidate := abs(tile.X-city.X) + abs(tile.Y-city.Y)
+		dx, dy := mapDelta(tile, city, geometry...)
+		candidate := abs(dx) + abs(dy)
 		if candidate < distance {
 			distance = candidate
 		}
@@ -1716,6 +1730,21 @@ func hasEffect(effects []engine.Effect, kind string) bool {
 		}
 	}
 	return false
+}
+
+func mapDelta(from, to visibility.TileProjection, geometry ...*topology.Grid) (int, int) {
+	if len(geometry) > 0 && geometry[0] != nil {
+		return geometry[0].Delta(from.X, from.Y, to.X, to.Y)
+	}
+	return to.X - from.X, to.Y - from.Y
+}
+
+func adjacentOnMap(projection visibility.Projection, left, right visibility.TileProjection) bool {
+	if geometry := projection.World.Geometry(); geometry != nil {
+		dx, dy := geometry.Delta(left.X, left.Y, right.X, right.Y)
+		return (dx != 0 || dy != 0) && abs(dx) <= 1 && abs(dy) <= 1
+	}
+	return adjacent(left, right)
 }
 
 func adjacent(left, right visibility.TileProjection) bool {

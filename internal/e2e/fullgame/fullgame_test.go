@@ -193,7 +193,7 @@ func TestCatalogRowSevenDeclaresDelayedSimultaneousScienceGaiaReachability(t *te
 	if row.Restart.Point != AcceptanceRestartAfterCompletedTurn || row.Restart.CompletedTurn != 12 {
 		t.Fatalf("catalog row 7 restart = %#v, want completed turn 12", row.Restart)
 	}
-	if row.Observed.Winner != "account-1" || row.Observed.StateHash != "0a64794717ed4dad37803454e0c9b9f36745bfe4542ee561662cd5d3aaa62219" || row.Observed.EventHash != "b0034dd932db638db16db42c05041deff3a72dad781e849e0d0a8dbf45a5c3a8" {
+	if row.Observed.Winner != "account-1" || row.Observed.StateHash != "d9c2a97602273826aa280a0979ba2a1b2c52a5ac6c2cbf05543ab688d5c9cfce" || row.Observed.EventHash != "aed3bf9b931422fd6a14d6a204f4c791f02f4382836cf94f56698834af9a4915" {
 		t.Fatalf("catalog row 7 observed artifacts drift: %#v", row.Observed)
 	}
 }

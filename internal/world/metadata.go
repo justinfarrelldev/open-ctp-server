@@ -13,8 +13,8 @@ const RiverGoodsGeneratorVersion = "ctp2-rivers-goods-v2"
 // generateRiverGoods follows the retail separation of terrain, rivers and goods
 // (wldgen.cpp NewGenerateRivers/GenerateGoods). River drainage strictly descends
 // distance-to-water: finite paths cannot cycle, dead-end inland, or mark oceans.
-// The current gameplay graph is bounded/cardinal, even though legacy spawn
-// scoring uses wrapped distances. No river connection crosses that boundary.
+// Legacy river pins use bounded cardinal neighbors even though their spawn
+// scoring wraps. Explicit shapes instead share the pinned gameplay seams.
 func generateRiverGoods(tiles []WorldTile, profile mapProfile, wetness int, rng SplitMix64RNG) {
 	distance := make([]int, len(tiles))
 	queue := make([]int, 0, len(tiles))
@@ -43,7 +43,7 @@ func generateRiverGoods(tiles []WorldTile, profile mapProfile, wetness int, rng 
 	}
 	for head := 0; head < len(queue); head++ {
 		current := queue[head]
-		for _, next := range cardinalNeighbors(current, profile.width, profile.height) {
+		for _, next := range profile.riverNeighbors(current) {
 			if distance[next] < 0 {
 				distance[next] = distance[current] + 1
 				queue = append(queue, next)
@@ -83,7 +83,7 @@ func generateRiverGoods(tiles []WorldTile, profile mapProfile, wetness int, rng 
 		current := source
 		for distance[current] > 0 && !tiles[current].River {
 			tiles[current].River = true
-			for _, next := range cardinalNeighbors(current, profile.width, profile.height) {
+			for _, next := range profile.riverNeighbors(current) {
 				if distance[next] == distance[current]-1 {
 					current = next
 					break
@@ -91,6 +91,30 @@ func generateRiverGoods(tiles []WorldTile, profile mapProfile, wetness int, rng 
 			}
 		}
 	}
+}
+
+func (profile mapProfile) riverNeighbors(index int) []int {
+	if !profile.explicitTopology {
+		return cardinalNeighbors(index, profile.width, profile.height)
+	}
+	result := make([]int, 0, 4)
+	for _, point := range continentNeighbors(index%profile.width, index/profile.width, profile) {
+		next := point[1]*profile.width + point[0]
+		if next == index {
+			continue
+		}
+		duplicate := false
+		for _, old := range result {
+			if old == next {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			result = append(result, next)
+		}
+	}
+	return result
 }
 
 // cardinalNeighbors returns a stable ordered subset of the bounded grid graph.

@@ -17,7 +17,7 @@ func MovementSight(state State, playerID string, globalRadar bool) map[string]bo
 			return
 		}
 		for _, tile := range state.Tiles {
-			if tileDistance(origin, tile) <= radius && combatHasLOS(state, origin, tile) {
+			if state.TileDistance(origin, tile) <= radius && combatHasLOS(state, origin, tile) {
 				visible[tile.ID] = true
 			}
 		}
@@ -144,7 +144,7 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 	target := Tile{X: order.TargetX, Y: order.TargetY}
 	best := map[string]int{order.TileID: 0}
 	previous := map[string]string{}
-	queue := &routeQueue{{id: order.TileID, estimate: MovementRouteEstimate(tiles[order.TileID], target, minimum)}}
+	queue := &routeQueue{{id: order.TileID, estimate: state.routeEstimate(tiles[order.TileID], target, minimum)}}
 	heap.Init(queue)
 	frontier := ""
 	frontierDistance := int(^uint(0) >> 1)
@@ -164,8 +164,9 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 				if dx == 0 && dy == 0 {
 					continue
 				}
-				id, exists := coordinates[[2]int{from.X + dx, from.Y + dy}]
-				if !exists {
+				point, valid := state.coordinate(from.X+dx, from.Y+dy)
+				id, exists := coordinates[point]
+				if !valid || !exists || id == current.id {
 					continue
 				}
 				if !visible[id] {
@@ -177,7 +178,7 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 		}
 		zoc := current.id != order.TileID && !moversIgnoreZOC(movers) && inEnemyZOC(known, runtime, order.PlayerID, current.id, domains)
 		if targetID == "" && (boundary || zoc) && current.id != order.TileID {
-			distance := max(absInt(from.X-order.TargetX), absInt(from.Y-order.TargetY))
+			distance := state.routeEstimate(from, target, 1)
 			if distance < frontierDistance || (distance == frontierDistance && (frontier == "" || current.cost < best[frontier] || (current.cost == best[frontier] && current.id < frontier))) {
 				frontier, frontierDistance = current.id, distance
 			}
@@ -205,7 +206,7 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 					possible = false
 				}
 			}
-			cost = MovementRouteCost(from, to, cost, armyMax, allAir, pretty)
+			cost = state.routeCost(from, to, cost, armyMax, allAir, pretty)
 			if !possible || current.cost > int(^uint(0)>>1)-cost {
 				continue
 			}
@@ -214,7 +215,7 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 				continue
 			}
 			best[id], previous[id] = total, current.id
-			heap.Push(queue, routeNode{id: id, cost: total, estimate: total + MovementRouteEstimate(to, target, minimum)})
+			heap.Push(queue, routeNode{id: id, cost: total, estimate: total + state.routeEstimate(to, target, minimum)})
 		}
 	}
 	if frontier != "" {

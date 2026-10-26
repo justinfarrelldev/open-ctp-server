@@ -376,8 +376,22 @@ counterfactual specialist/happiness/economy objective and apply semantics.
 ## Calendar, messages and history
 
 `world` publishes stable `min_x/min_y/width/height` independently of discoveries.
-Both wrap flags are false because gameplay adjacency is currently bounded, even
-though legacy spawn scoring uses wrapped distance. No terrain cells are added to
+New games pin `map_shape`: `earth` wraps X only (the default), `donut` wraps
+both X and Y, and `flat` wraps neither. Earth is a wrapping mode, NOT an Earth
+geography preset. Set `map_shape` during game creation or alongside `style` in
+`update_style` while the game is in setup. Unsupported values reject.
+
+`world.map_shape`, `wrap_x` and `wrap_y` reflect the persisted canonical topology.
+Commands always address canonical in-bounds coordinates: e.g. moving west from
+X=0 targets X=width-1, not -1. Movement/pathfinding, visibility/LOS, ZOC, combat
+ranges, city influence and rivers use the same seams. A wrapped client must tile
+publicly observed cells across the viewport and normalize pointer coordinates;
+merely removing camera clamps is not sufficient. Never invent unseen terrain.
+
+Legacy saves/snapshots with no topology remain bounded (both flags false); loading
+does not regenerate or reinterpret them. Explicit topology uses the server's
+existing rectangular eight-neighbor grid, not native CTP2's skew MapPoint storage
+or its old vertical-wrap aspect-ratio assertion. No terrain cells are added to
 size a camera. Invalid/unrepresentable coordinate extents are omitted, not wrapped
 into zero or negative camera dimensions.
 

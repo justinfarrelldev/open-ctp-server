@@ -13,6 +13,7 @@ import (
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+	"github.com/justinfarrelldev/open-ctp-server/internal/topology"
 )
 
 const (
@@ -543,6 +544,8 @@ type Audit struct {
 
 // State is the complete versioned dynamic authority. Storage bytes retain audit timestamps; gameplay hashes exclude them.
 type State struct {
+	// Nil topology preserves bounded legacy saves. New games pin explicit geometry.
+	Topology                    *topology.Grid       `json:"topology,omitempty"`
 	SchemaVersion               int                  `json:"schema_version"`
 	Rules                       RulesPin             `json:"rules"`
 	Generation                  *GenerationMetadata  `json:"generation,omitempty"`
@@ -947,6 +950,22 @@ func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) {
 }
 
 func ValidateState(state State) error {
+	if state.Topology != nil {
+		if err := state.Topology.Validate(); err != nil {
+			return err
+		}
+		seen := make(map[[2]int]bool, len(state.Tiles))
+		for _, tile := range state.Tiles {
+			if tile.X < 0 || tile.Y < 0 || tile.X >= state.Topology.Width || tile.Y >= state.Topology.Height {
+				return errors.New("tile outside pinned topology")
+			}
+			point := [2]int{tile.X, tile.Y}
+			if seen[point] {
+				return errors.New("duplicate tile coordinates")
+			}
+			seen[point] = true
+		}
+	}
 	if state.SchemaVersion != StateSchemaV1 {
 		return fmt.Errorf("%w: %d", ErrUnknownStateSchema, state.SchemaVersion)
 	}

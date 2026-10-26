@@ -4,6 +4,7 @@ import "time"
 
 // Game is the Task 9 persistence model for setup-stage games.
 type Game struct {
+	MapShape          string       `db:"map_shape" json:"map_shape"`
 	ID                int64        `db:"id" json:"id"`
 	CreatedAt         time.Time    `db:"created_at" json:"created_at"`
 	UpdatedAt         time.Time    `db:"updated_at" json:"updated_at"`

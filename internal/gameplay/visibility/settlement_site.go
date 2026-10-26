@@ -28,5 +28,5 @@ func foundingSiteAvailable(projection Projection, tiles map[string]TileProjectio
 			centers = append(centers, engine.Tile{ID: center.ID, X: center.X, Y: center.Y})
 		}
 	}
-	return engine.CitySiteAvailable(engineSite, centers)
+	return engine.CitySiteAvailable(engineSite, centers, projection.World.Geometry())
 }

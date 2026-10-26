@@ -279,8 +279,8 @@ func RowOneConquestAcceptance() AcceptanceConfig {
 		Restart:            AcceptanceRestartPlan{Point: AcceptanceRestartAfterDurableRound},
 		ExpectedWinner:     "account-1",
 		ExpectedReason:     "bloodlust_conquest",
-		ExpectedStateHash:  "f2010f98bfecc115cdb5c50e353d9162f6209227ab2274750ba5277a3db4adde",
-		ExpectedEventHash:  "a89e09960deb540892de258d834cc64e26f7454d9bb6d26947e52752b5520f12",
+		ExpectedStateHash:  "84da04f44b72b45f00f7b16aa819ad0c99c652487350c0f2b9853cf53095ed51",
+		ExpectedEventHash:  "465beb745a570fd80f321b13895593245664399f219f1e599bf354899746c1be",
 	}
 }
 

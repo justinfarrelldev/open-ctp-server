@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/topology"
 )
 
 // ContractProjection versions the projection independently of persisted state.
@@ -31,8 +32,9 @@ func contractProjection(projection Projection) *ContractProjection {
 }
 
 // WorldProjection describes the public playable coordinate graph, not hidden
-// terrain or generator inputs. Current engine adjacency does not wrap either axis.
+// terrain or generator inputs. Wrap flags come from pinned canonical geometry.
 type WorldProjection struct {
+	MapShape         string `json:"map_shape,omitempty"`
 	GeneratorVersion string `json:"generator_version,omitempty"`
 	ResourceCatalog  string `json:"resource_catalog,omitempty"`
 	MinX             int    `json:"min_x"`
@@ -68,11 +70,36 @@ func worldProjection(state engine.State) *WorldProjection {
 		return nil
 	}
 	result := &WorldProjection{MinX: minX, MinY: minY, Width: width, Height: height}
+	if state.Topology != nil {
+		result.MinX, result.MinY = 0, 0
+		result.Width, result.Height = state.Topology.Width, state.Topology.Height
+		result.WrapX, result.WrapY = state.Topology.WrapX(), state.Topology.WrapY()
+		result.MapShape = state.Topology.Shape
+	}
 	if state.Generation != nil {
 		result.GeneratorVersion = state.Generation.GeneratorVersion
 		result.ResourceCatalog = state.Generation.ResourceCatalog
 	}
 	return result
+}
+
+// Geometry returns only public topology; it never consults hidden terrain.
+func (world *WorldProjection) Geometry() *topology.Grid {
+	if world == nil || world.MinX != 0 || world.MinY != 0 {
+		return nil
+	}
+	shape := topology.Flat
+	if world.WrapX {
+		shape = topology.Earth
+	}
+	if world.WrapX && world.WrapY {
+		shape = topology.Donut
+	}
+	g, err := topology.New(shape, world.Width, world.Height)
+	if err != nil {
+		return nil
+	}
+	return &g
 }
 
 func worldDimension(low, high int) (int, bool) {

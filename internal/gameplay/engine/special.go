@@ -225,7 +225,7 @@ func applySpecialCommand(state *State, command Command, sources Sources, runtime
 		}
 		tile, ok := tileByID(*state, payload.TileID)
 		unitTile, unitOK := tileByID(*state, unit.TileID)
-		if !ok || !unitOK || !adjacent(tile, unitTile) || !hasEffect(unit.Effects, EffectSpecialTerraform) || !terraformLegal(tile.Terrain, payload.TargetTerrain) || overlayForTile(*state, tile.ID) != nil {
+		if !ok || !unitOK || !state.adjacent(tile, unitTile) || !hasEffect(unit.Effects, EffectSpecialTerraform) || !terraformLegal(tile.Terrain, payload.TargetTerrain) || overlayForTile(*state, tile.ID) != nil {
 			return "", nil, errors.New("terrain action is not eligible")
 		}
 		actorNation := nationForID(state, nationForPlayer(*state, command.ActorPlayerID))
@@ -347,7 +347,7 @@ func buildTerrainImprovement(state *State, actorID string, payload BuildImprovem
 	}
 	if unit != nil {
 		unitTile, unitOK := tileByID(*state, unit.TileID)
-		if !unitOK || !adjacent(tile, unitTile) {
+		if !unitOK || !state.adjacent(tile, unitTile) {
 			return "", nil, errors.New("terrain action is not eligible")
 		}
 	} else if !publicWorksTileEligible(*state, actorID, tile.ID) {
@@ -384,7 +384,7 @@ func publicWorksTileEligible(state State, actorID, tileID string) bool {
 		if !ok {
 			continue
 		}
-		if city.TileID == tileID || adjacent(cityTile, tile) {
+		if city.TileID == tileID || state.adjacent(cityTile, tile) {
 			return true
 		}
 	}
@@ -471,7 +471,7 @@ func specialTarget(state *State, actorID string, payload SpecialActionPayload, a
 	}
 	unitTile, ok := tileByID(*state, unit.TileID)
 	cityTile, cityOK := tileByID(*state, city.TileID)
-	if !ok || !cityOK || !adjacent(unitTile, cityTile) {
+	if !ok || !cityOK || !state.adjacent(unitTile, cityTile) {
 		return nil, nil, nil, nil, errors.New("special action target is unavailable")
 	}
 	actorNation := nationForID(state, nationForPlayer(*state, actorID))
@@ -518,7 +518,7 @@ func sueUnits(state *State, actorID string, payload SpecialActionPayload, runtim
 		return "", nil, errors.New("sue target is unavailable")
 	}
 	targetTile, ok := tileByID(*state, target.TileID)
-	if !ok || (target.TileID != unit.TileID && !adjacent(unitTile, targetTile)) {
+	if !ok || (target.TileID != unit.TileID && !state.adjacent(unitTile, targetTile)) {
 		return "", nil, errors.New("sue target is unavailable")
 	}
 	victimIDs := make([]string, 0)
@@ -643,7 +643,7 @@ func expelUnit(state *State, actorID string, payload ExpelPayload, runtime *rule
 		return "", nil, errors.New("expel target is unavailable")
 	}
 	targetTile, ok := tileByID(*state, target.TileID)
-	if !ok || !adjacent(unitTile, targetTile) {
+	if !ok || !state.adjacent(unitTile, targetTile) {
 		return "", nil, errors.New("expel target is unavailable")
 	}
 	destination := expelDestination(*state, *target, targetTile)
@@ -670,7 +670,7 @@ func unitPointer(state *State, unitID string) *Unit {
 func expelDestination(state State, target Unit, origin Tile) string {
 	candidates := make([]Tile, 0)
 	for _, tile := range state.Tiles {
-		if tile.ID == origin.ID || !tile.Open || !adjacent(tile, origin) || tileOccupied(state, tile.ID) || cityOnTileState(state, tile.ID) {
+		if tile.ID == origin.ID || !tile.Open || !state.adjacent(tile, origin) || tileOccupied(state, tile.ID) || cityOnTileState(state, tile.ID) {
 			continue
 		}
 		candidates = append(candidates, tile)
@@ -739,7 +739,7 @@ func createPark(state *State, actorID string, payload CreateParkPayload, runtime
 	}
 	tile := tilePointer(state, payload.TileID)
 	unitTile, ok := tileByID(*state, unit.TileID)
-	if tile == nil || !ok || (!adjacent(*tile, unitTile) && tile.ID != unitTile.ID) || parkForTile(*state, tile.ID) != nil {
+	if tile == nil || !ok || (!state.adjacent(*tile, unitTile) && tile.ID != unitTile.ID) || parkForTile(*state, tile.ID) != nil {
 		return "", nil, errors.New("park target is unavailable")
 	}
 	if err := spendSpecialMove(unit, runtime); err != nil {
@@ -930,7 +930,7 @@ func resolveNukeKilledTiles(state *State, cityTileID string, runtime *rules.Runt
 	}
 	neighbors := make([]Tile, 0)
 	for _, tile := range state.Tiles {
-		if tile.ID == cityTileID || tileDistance(origin, tile) != 1 {
+		if tile.ID == cityTileID || state.TileDistance(origin, tile) != 1 {
 			continue
 		}
 		neighbors = append(neighbors, tile)
@@ -976,7 +976,7 @@ func resolveNukeBlastImprovements(state *State, cityTileID string) {
 			continue
 		}
 		tile, ok := tileByID(*state, overlay.TileID)
-		if !ok || tileDistance(origin, tile) > 1 {
+		if !ok || state.TileDistance(origin, tile) > 1 {
 			filtered = append(filtered, overlay)
 		}
 	}
@@ -994,7 +994,7 @@ func resolveNukeBlastUnits(state *State, actingUnitID, cityTileID string) int {
 			continue
 		}
 		tile, ok := tileByID(*state, unit.TileID)
-		if !ok || tileDistance(origin, tile) > 1 {
+		if !ok || state.TileDistance(origin, tile) > 1 {
 			continue
 		}
 		if hasEffect(unit.Effects, EffectDeathEffectsHappy) {
@@ -1045,7 +1045,7 @@ func nearestFriendlyCityTile(state State, ownerID, fromTileID string) string {
 		if !ok {
 			continue
 		}
-		distance := tileDistance(from, tile)
+		distance := state.TileDistance(from, tile)
 		if bestTileID == "" || distance < bestDistance || distance == bestDistance && city.ID < bestCityID {
 			bestTileID, bestDistance, bestCityID = city.TileID, distance, city.ID
 		}
@@ -1601,7 +1601,7 @@ func applyImprovementBorderRadius(state *State, overlay TileOverlay) {
 	}
 	for i := range state.Tiles {
 		tile := &state.Tiles[i]
-		dx, dy := tile.X-center.X, tile.Y-center.Y
+		dx, dy := state.TileDelta(center, *tile)
 		if abs(dx) > overlay.IntBorderRadius || abs(dy) > overlay.IntBorderRadius || dx*dx+dy*dy > overlay.SquaredBorderRadius {
 			continue
 		}

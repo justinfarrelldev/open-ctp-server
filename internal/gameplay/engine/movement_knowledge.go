@@ -29,7 +29,7 @@ func movementDetectorInRange(state State, playerID, tileID, kind string) bool {
 			continue
 		}
 		origin, ok := tileByID(state, unit.TileID)
-		if ok && tileDistance(origin, target) <= max(2, unit.VisibilityRange) {
+		if ok && state.TileDistance(origin, target) <= max(2, unit.VisibilityRange) {
 			return true
 		}
 	}
@@ -45,7 +45,7 @@ func movementDetectorInRange(state State, playerID, tileID, kind string) bool {
 			continue
 		}
 		origin, ok := tileByID(state, overlay.TileID)
-		if ok && tileDistance(origin, target) <= max(2, max(overlay.VisionRange, overlay.RadarRange)) {
+		if ok && state.TileDistance(origin, target) <= max(2, max(overlay.VisionRange, overlay.RadarRange)) {
 			return true
 		}
 	}
