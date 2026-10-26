@@ -86,13 +86,30 @@ func generateWorld(input GenerationInput) (generatedWorld, error) {
 	if validated.GeneratorVersion == RiverGoodsGeneratorVersion || validated.GeneratorVersion == RuinGeneratorVersion || validated.GeneratorVersion == OriginalGoodsGeneratorVersion {
 		terrainInput.GeneratorVersion = "ctp2-first-v1"
 	}
+	if validated.GeneratorVersion == RetailSettingsGeneratorVersion {
+		// Gameplay switches and map sliders must not reseed unrelated stages.
+		terrainInput.HostParams.RulesJSON = "[]"
+		wetness := 50
+		terrainInput.HostParams.Wetness = &wetness
+		terrainInput.HostParams.Climate = "temperate"
+	}
 	masterSeed, err := deriveGeneratorSeed(terrainInput)
 	if err != nil {
 		return generatedWorld{}, fmt.Errorf("%w: %v", ErrWorldGenerationInvalidInput, err)
 	}
 
 	rng := NewDeterministicRNG(masterSeed)
-	tiles, continents, nextRNG := generateTiles(validated, profile, climate, rng)
+	var tiles []WorldTile
+	var continents [][]int
+	var nextRNG SplitMix64RNG
+	if validated.GeneratorVersion == RetailSettingsGeneratorVersion {
+		tiles, continents, nextRNG = generateRetailTiles(validated, profile, rng)
+		generateRiverGoods(tiles, profile, 50, rng.Split("river-goods-v2"))
+		settings, _ := retailSettingsForInput(validated)
+		generateRetailGoods(tiles, profile, settings.Parameters().Richness, rng.Split("retail-goods-v5"))
+	} else {
+		tiles, continents, nextRNG = generateTiles(validated, profile, climate, rng)
+	}
 	if validated.GeneratorVersion == RiverGoodsGeneratorVersion || validated.GeneratorVersion == RuinGeneratorVersion || validated.GeneratorVersion == OriginalGoodsGeneratorVersion {
 		generateRiverGoods(tiles, profile, *validated.HostParams.Wetness, rng.Split("river-goods-v2"))
 	}
@@ -104,7 +121,7 @@ func generateWorld(input GenerationInput) (generatedWorld, error) {
 		return generatedWorld{}, err
 	}
 
-	if validated.GeneratorVersion == RuinGeneratorVersion || validated.GeneratorVersion == OriginalGoodsGeneratorVersion {
+	if validated.GeneratorVersion == RuinGeneratorVersion || validated.GeneratorVersion == OriginalGoodsGeneratorVersion || validated.GeneratorVersion == RetailSettingsGeneratorVersion {
 		generateRuins(tiles, spawns, profile, rng.Split("ruins-v3"))
 	}
 
@@ -180,6 +197,16 @@ func validateGenerationInput(input GenerationInput) (GenerationInput, mapProfile
 	profile, ok := supportedMapProfiles[strings.ToLower(normalizedConfig.MapSize)]
 	if !ok {
 		return GenerationInput{}, mapProfile{}, climateProfile{}, fmt.Errorf("%w: unsupported map_size %q", ErrWorldGenerationInvalidInput, normalizedConfig.MapSize)
+	}
+	if input.GeneratorVersion == RetailSettingsGeneratorVersion {
+		profile = retailMapProfile(strings.ToLower(normalizedConfig.MapSize), profile)
+		settings, err := retailSettingsForInput(input)
+		if err == nil {
+			_, err = retailGeometricSettings(profile.width, profile.height, settings.IslandContinent)
+		}
+		if err != nil {
+			return GenerationInput{}, mapProfile{}, climateProfile{}, fmt.Errorf("%w: %v", ErrWorldGenerationInvalidInput, err)
+		}
 	}
 	if normalizedConfig.MapShape != "" {
 		profile.explicitTopology = true
@@ -492,6 +519,9 @@ func isSpawnableTerrain(terrain string) bool {
 }
 
 func isLandTerrain(terrain string) bool {
+	if strings.HasPrefix(terrain, "water_") {
+		return false
+	}
 	switch terrain {
 	case "ocean", "shelf", "":
 		return false

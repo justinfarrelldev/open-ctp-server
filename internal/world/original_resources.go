@@ -10,20 +10,28 @@ const OriginalResourceCatalogVersion = "ctp2-original-resources-v1"
 // define game placement. In particular shelf/glacier have no resources and
 // swamp/tundra only have ONE. Terrain variants need explicit original aliases.
 var originalResources = map[string][]string{
-	"forest":    {"TERRAIN_FOREST_GOOD_ONE", "TERRAIN_FOREST_GOOD_TWO"},
-	"plains":    {"TERRAIN_PLAINS_GOOD_ONE", "TERRAIN_PLAINS_GOOD_TWO"},
-	"grassland": {"TERRAIN_GRASSLAND_GOOD_ONE", "TERRAIN_GRASSLAND_GOOD_TWO"},
-	"desert":    {"TERRAIN_DESERT_GOOD_ONE", "TERRAIN_DESERT_GOOD_TWO"},
-	"mountain":  {"TERRAIN_MOUNTAIN_GOOD_ONE", "TERRAIN_MOUNTAIN_GOOD_TWO"},
-	"swamp":     {"TERRAIN_SWAMP_GOOD_ONE"},
-	"tundra":    {"TERRAIN_TUNDRA_GOOD_ONE"},
-	"ocean":     {"TERRAIN_WATER_DEEP_GOOD_ONE", "TERRAIN_WATER_DEEP_GOOD_TWO"},
+	"water_shallow":  {"TERRAIN_WATER_SHALLOW_GOOD_ONE", "TERRAIN_WATER_SHALLOW_GOOD_TWO"},
+	"water_kelp":     {"TERRAIN_WATER_SHALLOW_GOOD_ONE"},
+	"water_reef":     {"TERRAIN_WATER_SHALLOW_GOOD_TWO"},
+	"hill":           {"TERRAIN_HILL_GOOD_ONE", "TERRAIN_HILL_GOOD_TWO"},
+	"jungle":         {"TERRAIN_JUNGLE_GOOD_ONE", "TERRAIN_JUNGLE_GOOD_TWO"},
+	"brown_hill":     {"TERRAIN_DESERT_GOOD_ONE", "TERRAIN_DESERT_GOOD_TWO"},
+	"brown_mountain": {"TERRAIN_MOUNTAIN_GOOD_ONE", "TERRAIN_MOUNTAIN_GOOD_TWO"},
+	"white_mountain": {"TERRAIN_ARCTIC_MOUNTAIN_GOOD_ONE", "TERRAIN_ARCTIC_MOUNTAIN_GOOD_TWO"},
+	"forest":         {"TERRAIN_FOREST_GOOD_ONE", "TERRAIN_FOREST_GOOD_TWO"},
+	"plains":         {"TERRAIN_PLAINS_GOOD_ONE", "TERRAIN_PLAINS_GOOD_TWO"},
+	"grassland":      {"TERRAIN_GRASSLAND_GOOD_ONE", "TERRAIN_GRASSLAND_GOOD_TWO"},
+	"desert":         {"TERRAIN_DESERT_GOOD_ONE", "TERRAIN_DESERT_GOOD_TWO"},
+	"mountain":       {"TERRAIN_MOUNTAIN_GOOD_ONE", "TERRAIN_MOUNTAIN_GOOD_TWO"},
+	"swamp":          {"TERRAIN_SWAMP_GOOD_ONE"},
+	"tundra":         {"TERRAIN_TUNDRA_GOOD_ONE"},
+	"ocean":          {"TERRAIN_WATER_DEEP_GOOD_ONE", "TERRAIN_WATER_DEEP_GOOD_TWO"},
 }
 
 // ResourceCatalogForGenerator is a pinned generation policy, not a claim about
 // the viewer's installed art catalog. Legacy procedural IDs have no such pin.
 func ResourceCatalogForGenerator(version string) string {
-	if version == OriginalGoodsGeneratorVersion {
+	if version == OriginalGoodsGeneratorVersion || version == RetailSettingsGeneratorVersion {
 		return OriginalResourceCatalogVersion
 	}
 	return ""
