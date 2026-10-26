@@ -21,6 +21,7 @@ type StartingAdvanceChance struct {
 }
 
 type StartingAdvanceDifficulty struct {
+	Effects          *DifficultyEffects      `json:"effects,omitempty"`
 	ID               string                  `json:"id"`
 	MaxHumanAdvances int                     `json:"max_human_advances"`
 	MaxAIAdvances    int                     `json:"max_ai_advances"`

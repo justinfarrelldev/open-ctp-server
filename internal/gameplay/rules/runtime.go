@@ -37,6 +37,7 @@ type RuntimeRules struct {
 	PollutionSources     []RuntimePollutionSourceDefinition    `json:"pollution_sources,omitempty"`
 	PollutionTriggers    []RuntimePollutionTriggerDefinition   `json:"pollution_triggers,omitempty"`
 	PollutionModel       *RuntimePollutionModel                `json:"pollution_model,omitempty"`
+	PollutionDisabled    bool                                  `json:"pollution_disabled,omitempty"`
 	Governments          []RuntimeGovernmentDefinition         `json:"governments,omitempty"`
 	Units                []RuntimeUnitDefinition               `json:"units"`
 	AI                   *RuntimeAI                            `json:"ai,omitempty"`

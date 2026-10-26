@@ -289,7 +289,7 @@ func unitCanRefuel(state State, unit Unit) bool {
 }
 
 func advancePollution(state *State, runtime *rules.RuntimeRules) {
-	if runtime == nil || len(runtime.PollutionTriggers) == 0 {
+	if runtime == nil || runtime.PollutionDisabled || len(runtime.PollutionTriggers) == 0 {
 		return
 	}
 	pollutionByNation := playerPollutionTotals(*state)
@@ -561,10 +561,11 @@ func advanceResearch(state *State, runtime *rules.RuntimeRules) {
 				nation.ResearchProgress = 0
 				break
 			}
-			if nation.ResearchProgress < advance.Cost {
+			cost := researchCost(*state, *nation, advance, runtime)
+			if nation.ResearchProgress < cost {
 				break
 			}
-			nation.ResearchProgress -= advance.Cost
+			nation.ResearchProgress -= cost
 			nation.Advances = append(nation.Advances, advance.ID)
 			sort.Strings(nation.Advances)
 			maybeEnterAdvanceAge(nation, advance, *runtime)
@@ -631,7 +632,7 @@ func advanceTreasury(state *State, runtimes ...*rules.RuntimeRules) {
 	for index := range state.Nations {
 		nation := &state.Nations[index]
 		sciencePercent := nationSciencePercent(*nation, maxSciencePercentForNation(*nation))
-		income := 0
+		income, maintenance := 0, 0
 		for _, city := range state.Cities {
 			if nationForPlayer(*state, city.OwnerID) != nation.ID {
 				continue
@@ -644,7 +645,7 @@ func advanceTreasury(state *State, runtimes ...*rules.RuntimeRules) {
 				}
 				income += cityGold - cityGold*sciencePercent/100
 			}
-			income -= cityBuildingMaintenanceDeficit(*state, city)
+			maintenance += cityBuildingMaintenanceDeficit(*state, city)
 		}
 		for _, player := range state.Players {
 			if player.NationID == nation.ID {
@@ -652,7 +653,8 @@ func advanceTreasury(state *State, runtimes ...*rules.RuntimeRules) {
 				income += piracyGoldForPlayer(*state, player.ID, runtime)
 			}
 		}
-		income -= unitUpkeepForNation(*state, nation.ID)
+		income = int(float64(income) * difficultyAIMultiplier(*state, *nation, runtime, "gold"))
+		income -= maintenance + unitUpkeepForNation(*state, nation.ID)
 		nation.Gold += income
 		if nation.Gold < 0 {
 			sellHighestUpkeepBuildingsForShortfall(state, nation.ID, -nation.Gold)

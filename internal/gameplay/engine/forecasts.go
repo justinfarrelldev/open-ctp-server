@@ -77,7 +77,7 @@ func (i *Inspector) Production(cityID, actor string) *Forecast {
 			rate, _ = allocateProduction(rate, publicWorksPercentForNation(*nation))
 		}
 	}
-	return finishForecast(result, item.Cost-city.StoredProduction, rate)
+	return finishForecast(result, difficultyProductionCost(i.state, actor, item, i.runtime)-city.StoredProduction, rate)
 }
 
 // Research recalculates only the owner's current city yields in an isolated
@@ -112,5 +112,5 @@ func (i *Inspector) Research(actor string) *Forecast {
 		}
 		evaluated.Cities[index].Yields = yield
 	}
-	return finishForecast(result, advance.Cost-nation.ResearchProgress, effectiveResearchRate(evaluated, *nation))
+	return finishForecast(result, researchCost(evaluated, *nation, advance, i.runtime)-nation.ResearchProgress, effectiveResearchRate(evaluated, *nation))
 }

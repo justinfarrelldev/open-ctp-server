@@ -1119,6 +1119,7 @@ func rushBuyProduction(state *State, actor string, payload RushBuyPayload, runti
 		return errors.New("production item is not owned by actor")
 	}
 	item := city.Queue[0]
+	item.Cost = difficultyProductionCost(*state, actor, item, runtime)
 	if item.Kind == ProductionCapitalization || item.Kind == ProductionInfrastructure {
 		return errors.New("production item cannot be rushed")
 	}
@@ -1526,6 +1527,9 @@ func applyCityPollution(state *State, city City, model rules.RuntimePollutionMod
 }
 
 func cityPollution(state State, city City, model rules.RuntimePollutionModel, runtime *rules.RuntimeRules) int {
+	if runtime != nil && runtime.PollutionDisabled {
+		return 0
+	}
 	basePopulationPollution := cityPollutionBucket(positivePopulation(city.Population), model.PopulationStart, model.PopulationRatio)
 	baseProductionPollution := cityPollutionBucket(city.Yields.Production, model.ProductionStart, model.ProductionRatio)
 	pollutionPercent := 0
@@ -1693,6 +1697,9 @@ func foodVatPercent(state State, city City) int {
 
 func cityHappiness(state State, city City) int {
 	happiness := retailBaseContentment
+	if difficulty := stateDifficulty(state); difficulty != nil {
+		happiness = difficulty.BaseContentment
+	}
 	for _, effect := range cityEffects(state, city) {
 		if effect.Kind != EffectHappiness {
 			continue
@@ -1727,7 +1734,11 @@ func applyCityRiotState(state *State, city *City) {
 	if city.Happiness <= 0 || city.Happiness >= retailRiotLevel {
 		return
 	}
-	chance := (retailRiotLevel - city.Happiness) * retailRiotChancePerPoint
+	chancePerPoint := float64(retailRiotChancePerPoint)
+	if difficulty := stateDifficulty(*state); difficulty != nil {
+		chancePerPoint = difficulty.RiotChance
+	}
+	chance := int(math.Ceil(float64(retailRiotLevel-city.Happiness) * chancePerPoint))
 	if chance > 100 {
 		chance = 100
 	}
@@ -2548,6 +2559,7 @@ func completeProduction(state *State, city *City, runtime *rules.RuntimeRules) e
 	}
 	city.StoredProduction += production
 	item := city.Queue[0]
+	item.Cost = difficultyProductionCost(*state, city.OwnerID, item, runtime)
 	if item.Kind == ProductionCapitalization || item.Kind == ProductionInfrastructure {
 		completeAdvanceProduction(state, city, item, runtime)
 		return nil

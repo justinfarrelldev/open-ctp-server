@@ -36,6 +36,10 @@ func configureRetailStartingAdvances(runtime *rules.RuntimeRules, options []stri
 	if err := rules.ValidateStartingAdvances(*runtime); err != nil {
 		return fmt.Errorf("%w: %v", errStartingAdvanceSetup, err)
 	}
+	if difficulty := runtime.DifficultyEffects(); difficulty != nil {
+		model := difficulty.Pollution
+		runtime.PollutionModel = &model
+	}
 	return nil
 }
 

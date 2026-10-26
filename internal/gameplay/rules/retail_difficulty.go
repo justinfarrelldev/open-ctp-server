@@ -15,7 +15,7 @@ func loadRetailStartingAdvanceDifficulties(path string) ([]StartingAdvanceDiffic
 
 // ParseRetailStartingAdvanceDifficulties reads the six unnamed original DiffDB
 // blocks, preserving the human/AI chance pair and row order. It does not interpret
-// unrelated difficulty bonuses or execute asset scripts.
+// asset scripts; executable economic effects are imported separately.
 func ParseRetailStartingAdvanceDifficulties(data []byte) ([]StartingAdvanceDifficulty, error) {
 	const file = "DiffDB.txt"
 	tokens, err := lexRetailCTP2(string(data), file)
@@ -32,6 +32,10 @@ func ParseRetailStartingAdvanceDifficulties(data []byte) ([]StartingAdvanceDiffi
 			return nil, err
 		}
 		profile := StartingAdvanceDifficulty{ID: startingDifficultyIDs[len(result)]}
+		profile.Effects, err = parseDifficultyEffects(fields)
+		if err != nil {
+			return nil, err
+		}
 		capValue := func(key string) (int, error) {
 			var matching []RetailRawField
 			for _, field := range fields {

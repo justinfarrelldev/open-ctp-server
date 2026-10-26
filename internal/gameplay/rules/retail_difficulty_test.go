@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -25,7 +26,7 @@ func TestStartingChancesMatchOriginalReleaseNotInstallationExtensions(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fmt.Sprint(original) != fmt.Sprint(installed.StartingAdvanceDifficulties) {
+	if !reflect.DeepEqual(original, installed.StartingAdvanceDifficulties) {
 		t.Fatal("configured starting grants differ from original release")
 	}
 }

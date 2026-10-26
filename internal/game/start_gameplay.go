@@ -59,7 +59,7 @@ func serverRuntimePinForSetupRules(setupRules string) (engine.RulesPin, error) {
 	}
 	selected := make([]string, 0)
 	for _, option := range options {
-		if strings.HasPrefix(option, "difficulty:") || strings.HasPrefix(option, "start-age:") {
+		if strings.HasPrefix(option, "difficulty:") || strings.HasPrefix(option, "start-age:") || strings.HasPrefix(option, "bloodlust:") || strings.HasPrefix(option, "pollution:") {
 			return engine.RulesPin{}, fmt.Errorf("%w: retail rules are required", errStartingAdvanceSetup)
 		}
 		if !strings.HasPrefix(option, "victory:") {
@@ -88,6 +88,9 @@ func retailRuntimePin(dataDir string, options ...string) (engine.RulesPin, error
 	}
 	runtime := rules.ProjectRetailRuntime(db)
 	if err := configureRetailStartingAdvances(&runtime, options); err != nil {
+		return engine.RulesPin{}, err
+	}
+	if err := configureRetailGameSettings(&runtime, options); err != nil {
 		return engine.RulesPin{}, err
 	}
 	definitions, contentHash, err := rules.CanonicalRuntimeDefinitions(runtime)
@@ -192,6 +195,13 @@ func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine
 		state.Phase.ActivePlayerOrder = append(state.Phase.ActivePlayerOrder, playerID)
 		state.Players = append(state.Players, engine.Player{ID: playerID, NationID: "nation-" + playerID, Lifecycle: engine.PlayerActive, Controller: controller, ColorIndex: &index})
 		nation := engine.Nation{ID: "nation-" + playerID, PublicWorks: snapshot.Config.StartingGold, Gold: snapshot.Config.StartingGold}
+		if difficulty := runtime.DifficultyEffects(); difficulty != nil {
+			nation.PublicWorks = 0
+			if controller == engine.ControllerAI {
+				nation.Gold = difficulty.AIStartingGold
+				nation.PublicWorks = difficulty.AIStartingPublicWorks
+			}
+		}
 		country := strings.TrimSpace(player.Country)
 		if country == "" {
 			for _, spawn := range snapshot.Spawns {
