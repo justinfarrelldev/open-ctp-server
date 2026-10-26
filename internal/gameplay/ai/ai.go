@@ -237,6 +237,21 @@ func planProjection(projection visibility.Projection, playerID string, history [
 	}
 	candidates = append(candidates, emergencyQueueCandidates(projection, playerID)...)
 	candidates = append(candidates, productionCandidates(projection, playerID)...)
+	barbarians := map[string]bool{}
+	for _, player := range projection.Players {
+		barbarians[player.ID] = player.IsBarbarian
+	}
+	filtered := candidates[:0]
+	for _, candidate := range candidates {
+		if barbarians[playerID] && !engine.BarbarianCommandAllowed(candidate.Type) {
+			continue
+		}
+		if barbarians[candidate.TargetID] && (candidate.Type == engine.CommandProposeAgreement || candidate.Type == engine.CommandEstablishContact) {
+			continue
+		}
+		filtered = append(filtered, candidate)
+	}
+	candidates = filtered
 	sort.Slice(candidates, func(i, j int) bool { return Compare(candidates[i], candidates[j]) < 0 })
 	return candidates, nil
 }

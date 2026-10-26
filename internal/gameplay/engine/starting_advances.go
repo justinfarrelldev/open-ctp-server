@@ -44,6 +44,10 @@ func InitializeStartingAdvances(state State, runtime *rules.RuntimeRules, roll S
 	start, _ := runtime.Age(runtime.StartAgeID)
 	first, _ := runtime.FirstAge()
 	candidate := state
+	if state.RetailRNG != nil {
+		copy := *state.RetailRNG
+		candidate.RetailRNG = &copy
+	}
 	candidate.Nations = append([]Nation(nil), state.Nations...)
 	for n := range candidate.Nations {
 		candidate.Nations[n].Advances = nil
@@ -67,10 +71,15 @@ func InitializeStartingAdvances(state State, runtime *rules.RuntimeRules, roll S
 			}
 			give := chance >= 100
 			if !give && granted < cap {
-				if roll == nil {
+				if roll == nil && candidate.RetailRNG == nil {
 					return State{}, errors.New("starting advance RNG is required")
 				}
-				draw := roll(player.ID)
+				draw := 0
+				if candidate.RetailRNG != nil {
+					draw = candidate.RetailRNG.Next(100)
+				} else {
+					draw = roll(player.ID)
+				}
 				if draw < 0 || draw >= 100 {
 					return State{}, errors.New("starting advance RNG result is outside [0,100)")
 				}
@@ -86,6 +95,20 @@ func InitializeStartingAdvances(state State, runtime *rules.RuntimeRules, roll S
 	// starts, sets CurrentAgeID, and selects legal research AFTER all initial grants.
 	// Runtime order is canonical ID order, our deterministic research tie-break.
 	GrantStartingAgeAdvances(&candidate, runtime, start.ID)
+	if candidate.RetailRNG != nil {
+		ordered := append([]rules.RuntimeAdvanceDefinition(nil), runtime.Advances...)
+		sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].SourceIndex < ordered[j].SourceIndex })
+		for i := range candidate.Nations {
+			candidate.Nations[i].ResearchTargetID = ""
+			for _, advance := range ordered {
+				if CanResearchAdvance(candidate.Nations[i], *runtime, advance.ID) {
+					candidate.Nations[i].ResearchTargetID = advance.ID
+					break
+				}
+			}
+		}
+	}
+	recordDifficultyStrengths(&candidate, runtime)
 	candidate.StartingAdvancesInitialized = true
 	return candidate, nil
 }

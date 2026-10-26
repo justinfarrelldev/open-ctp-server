@@ -32,8 +32,9 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 		runtime.StartAgeID = runtime.Ages[0].ID
 		runtime.EndAgeID = runtime.Ages[len(runtime.Ages)-1].ID
 	}
-	for _, advance := range db.Advances {
+	for index, advance := range db.Advances {
 		projected := projectRetailAdvance(advance)
+		projected.SourceIndex = index + 1
 		runtime.Advances = append(runtime.Advances, projected)
 		if projected.EnablesCapitalization {
 			runtime.Production = append(runtime.Production, RuntimeProduction{ID: "CAPITALIZATION", Kind: "capitalization", Cost: 1, Prerequisites: []string{projected.ID}})
@@ -45,8 +46,9 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 	for _, feat := range db.Feats {
 		runtime.Feats = append(runtime.Feats, projectRetailFeat(feat))
 	}
-	for _, unit := range db.Units {
+	for index, unit := range db.Units {
 		projected := projectRetailUnit(unit)
+		projected.SourceIndex = index + 1
 		runtime.Units = append(runtime.Units, projected)
 		runtime.Production = append(runtime.Production, RuntimeProduction{ID: unit.ID, Kind: "unit"})
 		if unit.ID == "UNIT_SETTLER" {
@@ -68,7 +70,7 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 		}
 	}
 	for _, terrain := range db.Terrains {
-		runtime.Movement.Terrains = append(runtime.Movement.Terrains, RuntimeTerrain{ID: terrain.ID, Cost: positiveOrOne(terrain.EnvBase.Movement), Domains: retailDomains(terrain.MovementTypes), Food: terrain.EnvBase.Food, Production: terrain.EnvBase.Shield, Gold: terrain.EnvBase.Gold, CityFood: terrain.EnvCity.Food, CityProduction: terrain.EnvCity.Shield, CityGold: terrain.EnvCity.Gold, CityCost: terrain.EnvCity.Movement, RiverFood: terrain.EnvRiver.Food, RiverProduction: terrain.EnvRiver.Shield, RiverGold: terrain.EnvRiver.Gold, RiverCost: terrain.EnvRiver.Movement, RiverDefenseBonusPercent: percentPoints(terrain.EnvRiver.Defense), DefenseBonusPercent: percentPoints(terrain.EnvBase.Defense), CanDie: terrain.CanDie, DeadFood: terrain.EnvBase.DeadFood, DeadProduction: terrain.EnvBase.DeadShield, DeadGold: terrain.EnvBase.DeadGold, TransformAddAdvanceID: terrain.AddAdvance, TransformAddTime: terrain.TransformAdd.Time, TransformAddMaterials: terrain.TransformAdd.Materials, TransformRemoveAdvanceID: terrain.RemoveAdvance, TransformRemoveTime: terrain.TransformRemove.Time, TransformRemoveMaterials: terrain.TransformRemove.Materials})
+		runtime.Movement.Terrains = append(runtime.Movement.Terrains, RuntimeTerrain{ID: terrain.ID, StartScore: terrain.EnvBase.Score, RiverStartScore: terrain.EnvRiver.Score, Cost: positiveOrOne(terrain.EnvBase.Movement), Domains: retailDomains(terrain.MovementTypes), Food: terrain.EnvBase.Food, Production: terrain.EnvBase.Shield, Gold: terrain.EnvBase.Gold, CityFood: terrain.EnvCity.Food, CityProduction: terrain.EnvCity.Shield, CityGold: terrain.EnvCity.Gold, CityCost: terrain.EnvCity.Movement, RiverFood: terrain.EnvRiver.Food, RiverProduction: terrain.EnvRiver.Shield, RiverGold: terrain.EnvRiver.Gold, RiverCost: terrain.EnvRiver.Movement, RiverDefenseBonusPercent: percentPoints(terrain.EnvRiver.Defense), DefenseBonusPercent: percentPoints(terrain.EnvBase.Defense), CanDie: terrain.CanDie, DeadFood: terrain.EnvBase.DeadFood, DeadProduction: terrain.EnvBase.DeadShield, DeadGold: terrain.EnvBase.DeadGold, TransformAddAdvanceID: terrain.AddAdvance, TransformAddTime: terrain.TransformAdd.Time, TransformAddMaterials: terrain.TransformAdd.Materials, TransformRemoveAdvanceID: terrain.RemoveAdvance, TransformRemoveTime: terrain.TransformRemove.Time, TransformRemoveMaterials: terrain.TransformRemove.Materials})
 	}
 	for _, improvement := range db.TerrainImprovements {
 		runtime.TerrainImprovements = append(runtime.TerrainImprovements, projectRetailTerrainImprovement(improvement))

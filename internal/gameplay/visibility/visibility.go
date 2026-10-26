@@ -183,7 +183,17 @@ type DiplomacyProjection struct {
 	Proposals                []DiplomacyProposalProjection `json:"proposals,omitempty"`
 }
 
+type SetupSettingsProjection struct {
+	DifficultyID      string                   `json:"difficulty_id"`
+	DifficultyEffects *rules.DifficultyEffects `json:"difficulty_effects,omitempty"`
+	BarbarianRisk     string                   `json:"barbarian_risk,omitempty"`
+	Bloodlust         bool                     `json:"bloodlust"`
+	Pollution         bool                     `json:"pollution"`
+	NetworkGame       bool                     `json:"network_game"`
+}
+
 type RulesProjection struct {
+	Setup               *SetupSettingsProjection                    `json:"setup,omitempty"`
 	StartingDifficulty  string                                      `json:"starting_difficulty,omitempty"`
 	StartAgeID          string                                      `json:"start_age_id,omitempty"`
 	Family              string                                      `json:"family"`
@@ -582,7 +592,15 @@ func rulesProjection(state engine.State) *RulesProjection {
 		startingDifficulty = runtime.StartingAdvances.DifficultyID
 		startAgeID = runtime.StartAgeID
 	}
+	var setup *SetupSettingsProjection
+	if runtime.DifficultyEffects() != nil || runtime.Risk != nil {
+		setup = &SetupSettingsProjection{DifficultyID: startingDifficulty, DifficultyEffects: runtime.DifficultyEffects(), Bloodlust: runtime.Bloodlust, Pollution: !runtime.PollutionDisabled, NetworkGame: runtime.NetworkGame}
+		if runtime.Risk != nil {
+			setup.BarbarianRisk = runtime.Risk.ID
+		}
+	}
 	return &RulesProjection{
+		Setup:              setup,
 		StartingDifficulty: startingDifficulty, StartAgeID: startAgeID,
 		Family:              family,
 		ContentHash:         runtime.ContentHash,
@@ -685,6 +703,17 @@ func legalActions(state engine.State, projection Projection, playerID string) []
 	actions = append(actions, governorActions(projection, playerID)...)
 	actions = append(actions, publicWorksTerrainActions(projection, playerID)...)
 	actions = append(actions, unitActions(projection, playerID)...)
+	filtered := actions[:0]
+	for _, candidate := range actions {
+		if engine.IsBarbarianPlayer(state, playerID) && !engine.BarbarianCommandAllowed(candidate.Command) {
+			continue
+		}
+		if (candidate.Command == engine.CommandProposeAgreement || candidate.Command == engine.CommandEstablishContact) && engine.IsBarbarianPlayer(state, candidate.TargetID) {
+			continue
+		}
+		filtered = append(filtered, candidate)
+	}
+	actions = filtered
 	sort.Slice(actions, func(i, j int) bool {
 		if actions[i].Command == actions[j].Command {
 			if actions[i].EntityID == actions[j].EntityID {

@@ -2454,6 +2454,9 @@
                 "game_id": {
                     "type": "integer"
                 },
+                "leader_name": {
+                    "type": "string"
+                },
                 "name": {
                     "type": "string"
                 },
@@ -2629,6 +2632,9 @@
                 "joined_at": {
                     "type": "string"
                 },
+                "leader_name": {
+                    "type": "string"
+                },
                 "ping": {
                     "type": "integer"
                 },
@@ -2712,6 +2718,9 @@
                 },
                 "game_id": {
                     "type": "integer"
+                },
+                "leader_name": {
+                    "type": "string"
                 },
                 "session_id": {
                     "type": "integer"

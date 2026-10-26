@@ -21,6 +21,9 @@ func applyWarStateCommand(state *State, command Command) (string, json.RawMessag
 	if _, exists := playerByIDValue(*state, payload.TargetPlayerID); !exists {
 		return "", nil, errors.New("war target is invalid")
 	}
+	if !payload.AtWar && (isBarbarianPlayer(*state, command.ActorPlayerID) || isBarbarianPlayer(*state, payload.TargetPlayerID)) {
+		return "", nil, errors.New("neutral barbarians cannot be pacified")
+	}
 	setWarState(state, command.ActorPlayerID, payload.TargetPlayerID, payload.AtWar)
 	encoded, err := json.Marshal(warStatePayload{TargetPlayerID: payload.TargetPlayerID, AtWar: payload.AtWar})
 	if err != nil {

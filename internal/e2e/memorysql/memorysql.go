@@ -44,6 +44,7 @@ type store struct {
 	countries   map[int64]map[int64]string
 	controllers map[int64]map[int64]string
 	leaders     map[int64]map[int64]string
+	barbarians  map[int64]int64
 	snapshots   map[int64][]driver.Value
 	turns       map[int64][]driver.Value
 	receipts    map[string][]driver.Value
@@ -434,12 +435,15 @@ func (c *conn) query(query string, args []driver.NamedValue) (driver.Rows, error
 			c.tx.undo = append(c.tx.undo, func() { delete(c.store.lobbies, id) })
 		}
 		return &rows{columns: []string{"id"}, values: [][]driver.Value{{id}}}, nil
-	case "select id, created_at, updated_at, game_id, account_id, joined_at, country, ping_ms, controller_kind, leader_name from game_players where game_id = $1 order by joined_at asc, id asc":
+	case "select id, created_at, updated_at, game_id, account_id, joined_at, country, ping_ms, controller_kind, leader_name from game_players where game_id = $1 and not is_barbarian order by joined_at asc, id asc":
 		gameID := intArg(args, 0)
 		now := time.Now().UTC()
 		players := c.store.players[gameID]
 		values := make([][]driver.Value, 0, len(players))
 		for index, accountID := range players {
+			if c.store.barbarians[gameID] == accountID {
+				continue
+			}
 			controller := c.store.controllers[gameID][accountID]
 			if controller == "" {
 				controller = "human"
@@ -459,10 +463,10 @@ func (c *conn) query(query string, args []driver.NamedValue) (driver.Rows, error
 			values = append(values, []driver.Value{accountID, controller})
 		}
 		return &rows{columns: []string{"account_id", "controller_kind"}, values: values}, nil
-	case "select id, created_at, updated_at, game_id, account_id, joined_at, country, ping_ms, controller_kind, leader_name from game_players where game_id = $1 and account_id = $2":
+	case "select id, created_at, updated_at, game_id, account_id, joined_at, country, ping_ms, controller_kind, leader_name from game_players where game_id = $1 and account_id = $2 and not is_barbarian":
 		gameID, accountID := intArg(args, 0), intArg(args, 1)
 		for index, playerID := range c.store.players[gameID] {
-			if playerID == accountID {
+			if playerID == accountID && c.store.barbarians[gameID] != accountID {
 				now := time.Now().UTC()
 				controller := c.store.controllers[gameID][accountID]
 				if controller == "" {
@@ -669,6 +673,18 @@ func (c *conn) exec(query string, args []driver.NamedValue) (driver.Result, erro
 	if normalized == "insert into game_players (game_id, account_id) values ($1, $2)" {
 		gameID, accountID := intArg(args, 0), intArg(args, 1)
 		return c.insertGamePlayer(gameID, accountID, "", "human"), nil
+	}
+	if normalized == "insert into game_players (game_id, account_id, country, controller_kind, is_barbarian) values ($1, $2, 'barbarians', 'ai', true)" {
+		gameID, accountID := intArg(args, 0), intArg(args, 1)
+		if c.store.barbarians == nil {
+			c.store.barbarians = map[int64]int64{}
+		}
+		previous := c.store.barbarians[gameID]
+		c.store.barbarians[gameID] = accountID
+		if c.tx != nil {
+			c.tx.undo = append(c.tx.undo, func() { c.store.barbarians[gameID] = previous })
+		}
+		return c.insertGamePlayer(gameID, accountID, "Barbarians", "ai"), nil
 	}
 	if normalized == "insert into game_players (game_id, account_id, country, controller_kind) values ($1, $2, $3, 'ai')" {
 		gameID, accountID := intArg(args, 0), intArg(args, 1)

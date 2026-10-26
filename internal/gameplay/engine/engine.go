@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/justinfarrelldev/open-ctp-server/internal/ctp2rng"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"github.com/justinfarrelldev/open-ctp-server/internal/topology"
@@ -351,33 +352,35 @@ type PeaceMovementState struct {
 }
 
 type Nation struct {
-	LeaderName           string              `json:"leader_name,omitempty"`
-	CivilizationID       string              `json:"civilization_id,omitempty"`
-	ID                   string              `json:"id"`
-	Effects              []Effect            `json:"effects,omitempty"`
-	Advances             []string            `json:"advances,omitempty"`
-	Embassies            []string            `json:"embassies,omitempty"`
-	CityReports          []CityReport        `json:"city_reports,omitempty"`
-	Statistics           []StatisticsSample  `json:"statistics,omitempty"`
-	PublicWorks          int                 `json:"public_works,omitempty"`
-	Gold                 int                 `json:"gold,omitempty"`
-	FranchiseProduction  int                 `json:"franchise_production,omitempty"`
-	TradeTransportPoints int                 `json:"trade_transport_points,omitempty"`
-	SciencePercent       *int                `json:"science_percent,omitempty"`
-	PublicWorksPercent   *int                `json:"public_works_percent,omitempty"`
-	Workday              *int                `json:"workday,omitempty"`
-	Wages                *int                `json:"wages,omitempty"`
-	Rations              *int                `json:"rations,omitempty"`
-	Readiness            string              `json:"readiness,omitempty"`
-	GovernmentID         string              `json:"government_id,omitempty"`
-	ResearchTargetID     string              `json:"research_target_id,omitempty"`
-	ResearchGoalID       string              `json:"research_goal_id,omitempty"`
-	ResearchProgress     int                 `json:"research_progress,omitempty"`
-	CurrentAgeID         string              `json:"current_age_id,omitempty"`
-	GaiaCompletionTurn   int                 `json:"gaia_completion_turn,omitempty"`
-	MaxCityCount         int                 `json:"max_city_count,omitempty"`
-	LastPartyTurn        int                 `json:"last_party_turn,omitempty"`
-	PeaceMovement        *PeaceMovementState `json:"peace_movement,omitempty"`
+	DifficultyStrengths  *DifficultyStrengths `json:"difficulty_strengths,omitempty"`
+	GoldIncomeStrength   *int                 `json:"gold_income_strength,omitempty"`
+	LeaderName           string               `json:"leader_name,omitempty"`
+	CivilizationID       string               `json:"civilization_id,omitempty"`
+	ID                   string               `json:"id"`
+	Effects              []Effect             `json:"effects,omitempty"`
+	Advances             []string             `json:"advances,omitempty"`
+	Embassies            []string             `json:"embassies,omitempty"`
+	CityReports          []CityReport         `json:"city_reports,omitempty"`
+	Statistics           []StatisticsSample   `json:"statistics,omitempty"`
+	PublicWorks          int                  `json:"public_works,omitempty"`
+	Gold                 int                  `json:"gold,omitempty"`
+	FranchiseProduction  int                  `json:"franchise_production,omitempty"`
+	TradeTransportPoints int                  `json:"trade_transport_points,omitempty"`
+	SciencePercent       *int                 `json:"science_percent,omitempty"`
+	PublicWorksPercent   *int                 `json:"public_works_percent,omitempty"`
+	Workday              *int                 `json:"workday,omitempty"`
+	Wages                *int                 `json:"wages,omitempty"`
+	Rations              *int                 `json:"rations,omitempty"`
+	Readiness            string               `json:"readiness,omitempty"`
+	GovernmentID         string               `json:"government_id,omitempty"`
+	ResearchTargetID     string               `json:"research_target_id,omitempty"`
+	ResearchGoalID       string               `json:"research_goal_id,omitempty"`
+	ResearchProgress     int                  `json:"research_progress,omitempty"`
+	CurrentAgeID         string               `json:"current_age_id,omitempty"`
+	GaiaCompletionTurn   int                  `json:"gaia_completion_turn,omitempty"`
+	MaxCityCount         int                  `json:"max_city_count,omitempty"`
+	LastPartyTurn        int                  `json:"last_party_turn,omitempty"`
+	PeaceMovement        *PeaceMovementState  `json:"peace_movement,omitempty"`
 }
 
 type CityReport struct {
@@ -545,6 +548,8 @@ type Audit struct {
 
 // State is the complete versioned dynamic authority. Storage bytes retain audit timestamps; gameplay hashes exclude them.
 type State struct {
+	RetailRNG  *ctp2rng.State  `json:"retail_rng,omitempty"`
+	Barbarians *BarbarianState `json:"barbarians,omitempty"`
 	// Nil topology preserves bounded legacy saves. New games pin explicit geometry.
 	Topology                    *topology.Grid       `json:"topology,omitempty"`
 	SchemaVersion               int                  `json:"schema_version"`
@@ -676,6 +681,10 @@ func prepareApply(state State, command Command, pin RulesPin, sources Sources) (
 // applyValidatedMutation is the sole mechanics dispatch phase. Callers must use
 // prepareApply first; policy replay uses this phase rather than mutating state directly.
 func applyValidatedMutation(state *State, command Command, runtime *rules.RuntimeRules, sources Sources) (string, json.RawMessage, *CombatResult, error) {
+	sources = sourcesForState(state, sources)
+	if isBarbarianPlayer(*state, command.ActorPlayerID) && !BarbarianCommandAllowed(command.Type) {
+		return "", nil, nil, errors.New("command is unavailable to neutral barbarians")
+	}
 	eventType := "command.accepted"
 	eventPayload := canonicalPayload(command.Payload)
 	var combatResult *CombatResult
@@ -926,8 +935,7 @@ func completePolicyRound(state *State, runtime *rules.RuntimeRules) error {
 	}
 	*state = next
 	updateGaiaCountdown(state, runtime, state.Phase.Turn-1)
-	advanceResearch(state, runtime)
-	refreshStarterMovement(state, runtime)
+	advanceYearEffects(state, runtime)
 	if winner, reason := evaluateVictory(*state, runtime); winner != "" {
 		endGame(state, winner, reason)
 	}
@@ -1075,6 +1083,12 @@ func ValidateState(state State) error {
 		if name, err := rules.NormalizeLeaderName(nation.LeaderName); err != nil || name != nation.LeaderName {
 			return errors.New("nation leader name is invalid")
 		}
+		if nation.DifficultyStrengths != nil && (nation.DifficultyStrengths.Knowledge < 0 || nation.DifficultyStrengths.Production < 0) {
+			return errors.New("difficulty strength snapshot must be nonnegative")
+		}
+		if nation.GoldIncomeStrength != nil && *nation.GoldIncomeStrength < 0 {
+			return errors.New("gold income strength must be nonnegative")
+		}
 		if nation.GaiaCompletionTurn < 0 || nation.ResearchProgress < 0 || nation.MaxCityCount < 0 || nation.LastPartyTurn < 0 || nation.TradeTransportPoints < 0 {
 			return errors.New("nation counters must be nonnegative")
 		}
@@ -1086,6 +1100,14 @@ func ValidateState(state State) error {
 		}
 		if nation.Readiness != "" && !supportedReadiness(nation.Readiness) {
 			return errors.New("nation readiness is unsupported")
+		}
+	}
+	if state.Barbarians != nil {
+		if state.Barbarians.PlayerID == "" {
+			return errors.New("barbarian controller identity is missing")
+		}
+		if player, exists := playerByIDValue(state, state.Barbarians.PlayerID); exists && (!isBarbarianPlayer(state, player.ID) || player.Controller != ControllerAI) {
+			return errors.New("barbarian controller must be a neutral AI")
 		}
 	}
 	if err := validateRuins(state); err != nil {
@@ -1107,6 +1129,9 @@ func ValidateState(state State) error {
 		return err
 	}
 	if err := validateRNG(state.RNG); err != nil {
+		return err
+	}
+	if err := validateRetailRandomState(state); err != nil {
 		return err
 	}
 	if state.Terminal.Ended != (state.Terminal.Reason != "" && state.Terminal.WinningPlayerID != "") {

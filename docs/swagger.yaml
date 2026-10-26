@@ -144,6 +144,8 @@ definitions:
         type: string
       game_id:
         type: integer
+      leader_name:
+        type: string
       name:
         type: string
       session_id:
@@ -261,6 +263,8 @@ definitions:
         type: integer
       joined_at:
         type: string
+      leader_name:
+        type: string
       ping:
         type: integer
       updated_at:
@@ -316,6 +320,8 @@ definitions:
         type: string
       game_id:
         type: integer
+      leader_name:
+        type: string
       session_id:
         type: integer
     type: object

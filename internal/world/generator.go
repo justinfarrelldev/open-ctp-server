@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/justinfarrelldev/open-ctp-server/internal/ctp2rng"
 	"hash/fnv"
 	"sort"
 	"strings"
@@ -102,11 +103,15 @@ func generateWorld(input GenerationInput) (generatedWorld, error) {
 	var tiles []WorldTile
 	var continents [][]int
 	var nextRNG SplitMix64RNG
+	var original *ctp2rng.State
 	if validated.GeneratorVersion == RetailSettingsGeneratorVersion {
-		tiles, continents, nextRNG = generateRetailTiles(validated, profile, rng)
+		initial := ctp2rng.New(int32(*validated.HostParams.Seed))
+		original = &initial
+		tiles, continents, nextRNG = generateRetailTiles(validated, profile, rng, original)
 		generateRiverGoods(tiles, profile, 50, rng.Split("river-goods-v2"))
+		generateRetailRuins(tiles, profile, original)
 		settings, _ := retailSettingsForInput(validated)
-		generateRetailGoods(tiles, profile, settings.Parameters().Richness, rng.Split("retail-goods-v5"))
+		generateRetailGoods(tiles, profile, settings.Parameters().Richness, original.Next)
 	} else {
 		tiles, continents, nextRNG = generateTiles(validated, profile, climate, rng)
 	}
@@ -121,11 +126,12 @@ func generateWorld(input GenerationInput) (generatedWorld, error) {
 		return generatedWorld{}, err
 	}
 
-	if validated.GeneratorVersion == RuinGeneratorVersion || validated.GeneratorVersion == OriginalGoodsGeneratorVersion || validated.GeneratorVersion == RetailSettingsGeneratorVersion {
+	if validated.GeneratorVersion == RuinGeneratorVersion || validated.GeneratorVersion == OriginalGoodsGeneratorVersion {
 		generateRuins(tiles, spawns, profile, rng.Split("ruins-v3"))
 	}
 
 	turn := MutableTurnState{
+		OriginalRNG:        original,
 		TurnNumber:         1,
 		CurrentPlayerIndex: 0,
 		ActivePlayerOrder:  append([]int64(nil), validated.PlayerOrder...),

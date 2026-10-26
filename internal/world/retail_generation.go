@@ -1,16 +1,22 @@
 package world
 
+import "github.com/justinfarrelldev/open-ctp-server/internal/ctp2rng"
+
 // Retail setup ports the original geometric/crater/plasma2 scalar algorithms,
 // histogram thresholds and latitude transforms. RNG streams are server-owned;
 // this does not promise binary seed compatibility with the Windows executable.
 // A new version leaves old saves intact.
-func generateRetailTiles(input GenerationInput, profile mapProfile, rng SplitMix64RNG) ([]WorldTile, [][]int, SplitMix64RNG) {
+func generateRetailTiles(input GenerationInput, profile mapProfile, rng SplitMix64RNG, native *ctp2rng.State) ([]WorldTile, [][]int, SplitMix64RNG) {
 	settings, _ := retailSettingsForInput(input)
 	p := settings.Parameters()
 	area := profile.width * profile.height
+	// C3Rand copies g_rand once; all plugin passes then share that copy.
+	plugin := *native
 	rolls := func(domain string) func(int) int {
-		var stream DeterministicRNG = rng.Split(domain)
-		return func(n int) int { var value int; stream, value = stream.Intn(n); return value }
+		if domain == "coastal-cleanup" {
+			return native.Next
+		}
+		return plugin.Next
 	}
 	preset, _ := retailGeometricSettings(profile.width, profile.height, settings.IslandContinent)
 	elevation := retailGeometric(profile.width, profile.height, preset, rolls("elevation"))
@@ -187,7 +193,7 @@ func filterRetailTemperature(values []int, profile mapProfile, span int) {
 // GenerateGoods uses the source's strict richness bands and sparse jittered
 // grid, not independent per-tile Bernoulli rolls. Empty/ineligible blocks remain
 // empty; slider changes do not alter terrain, spawns, rivers, or ruin rolls.
-func generateRetailGoods(tiles []WorldTile, profile mapProfile, richness int, rng SplitMix64RNG) {
+func generateRetailGoods(tiles []WorldTile, profile mapProfile, richness int, next func(int) int) {
 	for i := range tiles {
 		tiles[i].GoodID = ""
 	}
@@ -195,11 +201,8 @@ func generateRetailGoods(tiles []WorldTile, profile mapProfile, richness int, rn
 	if a == 0 {
 		return
 	}
-	var stream DeterministicRNG = rng
 	place := func(x, y, w, h int) {
-		var dx, dy int
-		stream, dx = stream.Intn(w)
-		stream, dy = stream.Intn(h)
+		dx, dy := next(w), next(h)
 		i := (y+dy)*profile.width + x + dx
 		tile := tiles[i]
 		like := 0
@@ -212,8 +215,7 @@ func generateRetailGoods(tiles []WorldTile, profile mapProfile, richness int, rn
 		if like < 1 || len(goods) == 0 {
 			return
 		}
-		var choice int
-		stream, choice = stream.Intn(len(goods))
+		choice := next(len(goods))
 		tiles[i].GoodID = goods[choice]
 	}
 	step := a + b

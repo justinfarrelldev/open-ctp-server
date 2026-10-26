@@ -15,6 +15,7 @@ import (
 )
 
 const ErrorNegativePing = "ping must be greater than or equal to 0"
+const MaxStartingSettlers = 12
 
 type KickGamePlayerArgs struct {
 	GameId    int64  `json:"game_id"`
@@ -83,6 +84,9 @@ func updateStartingValue(w http.ResponseWriter, db *sqlx.DB, store *auth.Session
 	}
 	if value < 0 {
 		return writeGameStatusError(w, http.StatusBadRequest, errorMessage)
+	}
+	if column == "starting_settlers" && value > MaxStartingSettlers {
+		return writeGameStatusError(w, http.StatusBadRequest, "starting_settlers must not exceed 12")
 	}
 
 	tx, err := beginGameTx(db)
@@ -558,10 +562,16 @@ func startGame(w http.ResponseWriter, r *http.Request, db *sqlx.DB, store *auth.
 	}
 	generationInput, err := NormalizeWorldGenerationInput(game, players, seed)
 	if err != nil {
+		if errors.Is(err, world.ErrWorldGenerationInvalidInput) {
+			return writeGameStatusError(w, http.StatusBadRequest, err.Error())
+		}
 		return fmt.Errorf("an error occurred while normalizing world generation input for game %d: %v", args.GameId, err)
 	}
 	snapshot, turn, err := world.GenerateWorld(generationInput)
 	if err != nil {
+		if errors.Is(err, world.ErrWorldGenerationInvalidInput) {
+			return writeGameStatusError(w, http.StatusBadRequest, err.Error())
+		}
 		return fmt.Errorf("an error occurred while generating world for game %d: %v", args.GameId, err)
 	}
 	snapshot.Turn = turn.Clone()

@@ -68,6 +68,20 @@ func difficultyAIMultiplier(state State, nation Nation, runtime *rules.RuntimeRu
 }
 
 func difficultyStrength(state State, nation Nation, kind string) float64 {
+	if kind == "technology" || kind == "production" {
+		runtime, _ := runtimeRulesForState(state)
+		if runtime != nil && runtime.DifficultyEffects() != nil && runtime.DifficultyEffects().AIAdjustmentPolicy != "" {
+			snapshot := nation.DifficultyStrengths
+			if snapshot == nil {
+				current := computeDifficultyStrengths(state, nation, runtime)
+				snapshot = &current
+			}
+			if kind == "technology" {
+				return float64(snapshot.Knowledge)
+			}
+			return float64(snapshot.Production)
+		}
+	}
 	if kind == "technology" {
 		runtime, _ := runtimeRulesForState(state)
 		total := 0
@@ -79,6 +93,9 @@ func difficultyStrength(state State, nation Nation, kind string) float64 {
 			}
 		}
 		return float64(total)
+	}
+	if kind == "gold" && nation.GoldIncomeStrength != nil {
+		return float64(*nation.GoldIncomeStrength)
 	}
 	total := 0
 	for _, city := range state.Cities {

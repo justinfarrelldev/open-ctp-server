@@ -9,8 +9,8 @@ import (
 )
 
 // Ruin stores the original two private rolls, not a client-selected reward. The
-// immutable profile versions the released risks.txt RISK_VILLAGES_ONLY rules.
-// Barbarian risk profiles are deliberately not advertised or approximated.
+// immutable profile identifies the two-roll storage format. The game's pinned
+// RuntimeRisk chooses the reward intervals; nil legacy pins retain villages-only.
 type Ruin struct {
 	Profile   string `json:"profile"`
 	TypeRoll  int    `json:"type_roll"`
@@ -57,22 +57,41 @@ func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRu
 	ruin := *tile.Ruin
 	state.Tiles[index].Ruin = nil
 	notice := Notification{ID: "ruin:" + tileID, PlayerID: playerID, Kind: "ruin.explored", Turn: state.Phase.Turn, TileID: tileID, RewardKind: "empty"}
+	if isBarbarianPlayer(*state, playerID) {
+		appendNotification(state, notice)
+		return
+	}
+	risk := rules.RuntimeRisk{HutGold: 30, HutAdvance: 15, HutUnit: 25, HutCity: 5, HutSettler: 5, MinGold: 150, MaxGold: 300, MaxAdvancePrerequisites: 1, MaxUnitPrerequisites: 2}
+	if runtime.Risk != nil {
+		risk = *runtime.Risk
+	}
+	barbarianEnd := risk.HutBarbarian
+	goldEnd := barbarianEnd + risk.HutGold
+	advanceEnd := goldEnd + risk.HutAdvance
+	unitEnd := advanceEnd + risk.HutUnit
+	cityEnd := unitEnd + risk.HutCity
+	settlerEnd := cityEnd + risk.HutSettler
 	switch {
-	case ruin.TypeRoll < 30:
-		amount := 150 + 150*ruin.ValueRoll/10000
+	case ruin.TypeRoll < barbarianEnd:
+		if addBarbarians(state, tileID, true, runtime) {
+			notice.RewardKind = "barbarians"
+		}
+	case ruin.TypeRoll < goldEnd:
+		amount := risk.MinGold + (risk.MaxGold-risk.MinGold)*ruin.ValueRoll/10000
 		if nation.Gold <= math.MaxInt-amount {
 			nation.Gold += amount
 			notice.Amount = amount
 			notice.RewardKind = "gold"
 		}
-	case ruin.TypeRoll < 45:
+	case ruin.TypeRoll < advanceEnd:
 		var candidates []rules.RuntimeAdvanceDefinition
 		for _, advance := range runtime.Advances {
-			if !containsString(nation.Advances, advance.ID) && !containsString(advance.Prerequisites, advance.ID) && !advanceBeyondEndAge(advance, *runtime) && missingRuinAdvances(*nation, runtime, advance.ID, 1, map[string]bool{}) <= 1 {
+			if !containsString(nation.Advances, advance.ID) && !containsString(advance.Prerequisites, advance.ID) && !advanceBeyondEndAge(advance, *runtime) && missingRuinAdvances(*nation, runtime, advance.ID, risk.MaxAdvancePrerequisites, map[string]bool{}) <= risk.MaxAdvancePrerequisites {
 				candidates = append(candidates, advance)
 			}
 		}
 		sort.Slice(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
+		sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].SourceIndex < candidates[j].SourceIndex })
 		if len(candidates) > 0 {
 			advance := candidates[len(candidates)*ruin.ValueRoll/10000]
 			nation.Advances = append(nation.Advances, advance.ID)
@@ -87,8 +106,8 @@ func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRu
 			notice.RewardKind = "advance"
 			notice.ContentID = advance.ID
 		}
-	case ruin.TypeRoll < 70 || (ruin.TypeRoll >= 75 && ruin.TypeRoll < 80):
-		settler := ruin.TypeRoll >= 75
+	case ruin.TypeRoll < unitEnd || (ruin.TypeRoll >= cityEnd && ruin.TypeRoll < settlerEnd):
+		settler := ruin.TypeRoll >= cityEnd
 		var candidates []rules.RuntimeUnitDefinition
 		for _, unit := range runtime.Units {
 			effects := runtimeUnitEffects(unit)
@@ -105,18 +124,19 @@ func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRu
 				}
 				needed := 0
 				for _, id := range unit.Prerequisites {
-					needed += missingRuinAdvances(*nation, runtime, id, 2, map[string]bool{})
-					if needed > 2 {
+					needed += missingRuinAdvances(*nation, runtime, id, risk.MaxUnitPrerequisites, map[string]bool{})
+					if needed > risk.MaxUnitPrerequisites {
 						break
 					}
 				}
-				if needed > 2 {
+				if needed > risk.MaxUnitPrerequisites {
 					continue
 				}
 			}
 			candidates = append(candidates, unit)
 		}
 		sort.Slice(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
+		sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].SourceIndex < candidates[j].SourceIndex })
 		if len(candidates) > 0 && stackCount(*state, tileID) < maxArmySize {
 			choice := len(candidates) * ruin.ValueRoll / 10000
 			if settler {
@@ -148,7 +168,7 @@ func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRu
 				notice.ContentID = definition.ID
 			}
 		}
-	case ruin.TypeRoll < 75:
+	case ruin.TypeRoll < cityEnd:
 		if _, exists := cityByTile(*state, tileID); !exists && (tile.OwnerID == "" || tile.OwnerID == playerID) {
 			id := "ruin-city:" + tileID
 			if _, exists := cityByID(*state, id); !exists {

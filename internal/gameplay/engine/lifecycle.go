@@ -122,8 +122,15 @@ func advanceRound(state *State, runtime *rules.RuntimeRules) {
 	if len(state.Phase.ActivePlayerOrder) > 0 {
 		state.Phase.ActivePlayerIndex = (state.Phase.ActivePlayerIndex + 1) % len(state.Phase.ActivePlayerOrder)
 	}
+	advanceYearEffects(state, runtime)
+}
+
+// Shared by explicit lifecycle commands and the production policy scheduler.
+// Neither path may omit setup-dependent economy, pollution, or barbarian risk.
+func advanceYearEffects(state *State, runtime *rules.RuntimeRules) {
 	if runtime != nil {
 		advancePollution(state, runtime)
+		advanceBarbarians(state, runtime)
 	}
 	advanceTemporaryNationEffects(state)
 	advanceDiplomaticRegard(state)
@@ -156,6 +163,7 @@ func advanceRound(state *State, runtime *rules.RuntimeRules) {
 	}
 	advanceTreasury(state, runtime)
 	advanceResearch(state, runtime)
+	recordDifficultyStrengths(state, runtime)
 }
 
 func advanceSpaceReentry(state *State) {
@@ -632,13 +640,21 @@ func advanceTreasury(state *State, runtimes ...*rules.RuntimeRules) {
 	for index := range state.Nations {
 		nation := &state.Nations[index]
 		sciencePercent := nationSciencePercent(*nation, maxSciencePercentForNation(*nation))
-		income, maintenance := 0, 0
+		income, grossIncome, maintenance, otherIncome := 0, 0, 0, 0
 		for _, city := range state.Cities {
 			if nationForPlayer(*state, city.OwnerID) != nation.ID {
 				continue
 			}
+			if city.Yields.HasGoldFlow {
+				gross, net, costs := retailCityGoldFlow(state, city, runtime, sciencePercent)
+				grossIncome += gross
+				income += net
+				maintenance += costs
+				continue
+			}
 			cityGold := city.Yields.Gold
 			if cityGold > 0 {
+				grossIncome += cityGold - cityGold*sciencePercent/100
 				cityGold -= payConversionGold(state, city, runtime)
 				if cityGold < 0 {
 					cityGold = 0
@@ -649,11 +665,16 @@ func advanceTreasury(state *State, runtimes ...*rules.RuntimeRules) {
 		}
 		for _, player := range state.Players {
 			if player.NationID == nation.ID {
-				income += wonderGoldForPlayer(*state, player.ID)
-				income += piracyGoldForPlayer(*state, player.ID, runtime)
+				otherIncome += wonderGoldForPlayer(*state, player.ID)
+				otherIncome += piracyGoldForPlayer(*state, player.ID, runtime)
 			}
 		}
-		income = int(float64(income) * difficultyAIMultiplier(*state, *nation, runtime, "gold"))
+		income = adjustedDifficultyIncome(*state, *nation, runtime, grossIncome, income)
+		if runtime != nil && runtime.DifficultyEffects() != nil {
+			strength := income
+			nation.GoldIncomeStrength = &strength
+		}
+		income += otherIncome
 		income -= maintenance + unitUpkeepForNation(*state, nation.ID)
 		nation.Gold += income
 		if nation.Gold < 0 {
@@ -841,9 +862,13 @@ func maxSciencePercentForNation(nation Nation) int {
 }
 
 // effectiveResearchRate is shared by execution and display. The supported
-// research pipeline grants a minimum of one point even with zero net science.
+// legacy/synthetic pipeline grants a minimum point; native retail pins follow
+// Player::BeginTurnScience and may stall at zero without inventing free science.
 func effectiveResearchRate(state State, nation Nation) int {
 	rate := researchRate(state, nation)
+	if stateDifficulty(state) != nil {
+		return max(0, rate)
+	}
 	if rate < 1 {
 		return 1
 	}
@@ -851,7 +876,11 @@ func effectiveResearchRate(state State, nation Nation) int {
 }
 
 func researchRate(state State, nation Nation) int {
+	native := stateDifficulty(state) != nil
 	rate := 1
+	if native {
+		rate = 0
+	}
 	nationResearchFlat := 0
 	nationResearchPercent := 0
 	maxSciencePercent := maxSciencePercentForNation(nation)
@@ -869,7 +898,13 @@ func researchRate(state State, nation Nation) int {
 		if nationForPlayer(state, city.OwnerID) != nation.ID {
 			continue
 		}
+		if native && city.Rioting {
+			continue
+		}
 		cityGoldResearch := city.Yields.Gold * sciencePercent / 100
+		if native && city.Yields.HasGoldFlow {
+			cityGoldResearch = (city.Yields.GrossGoldBeforeCosts*sciencePercent + 99) / 100
+		}
 		cityRate := cityGoldResearch + city.Yields.Science + ownerWonderEffectSum(state, city.OwnerID, EffectIncreaseScientists)
 		cityResearchFlat := 0
 		cityResearchPercent := 0
@@ -883,11 +918,20 @@ func researchRate(state State, nation Nation) int {
 		}
 		cityRate += signedYieldPercentDelta(cityRate, cityResearchPercent)
 		cityRate += cityResearchFlat
+		if native {
+			if city.Yields.HasGoldFlow {
+				cityRate -= (cityRate*city.Yields.GoldCrimePercent + 99) / 100
+			}
+			cityRate += signedYieldPercentDelta(cityRate, nationResearchPercent)
+		}
 		if cityRate > 0 {
 			cityResearch += cityRate
 		}
 	}
-	rate += cityResearch + signedYieldPercentDelta(cityResearch, nationResearchPercent) + nationResearchFlat
+	rate += cityResearch + nationResearchFlat
+	if !native {
+		rate += signedYieldPercentDelta(cityResearch, nationResearchPercent)
+	}
 	if rate < 0 {
 		return 0
 	}
@@ -1123,7 +1167,7 @@ func hasUnionTreaties(state State, players []string) bool {
 func activePlayerIDs(state State) []string {
 	ids := make([]string, 0, len(state.Players))
 	for _, player := range state.Players {
-		if player.Lifecycle == PlayerActive {
+		if player.Lifecycle == PlayerActive && !isBarbarianPlayer(state, player.ID) {
 			ids = append(ids, player.ID)
 		}
 	}
@@ -1141,7 +1185,7 @@ func scoreWinner(state State, runtime *rules.RuntimeRules) string {
 	}
 	scores := make(map[string]int)
 	for _, city := range state.Cities {
-		if player, ok := playerByIDValue(state, city.OwnerID); ok && player.Lifecycle == PlayerActive {
+		if player, ok := playerByIDValue(state, city.OwnerID); ok && player.Lifecycle == PlayerActive && !isBarbarianPlayer(state, player.ID) {
 			scores[city.OwnerID] += cityScore(city)
 		}
 	}
@@ -1176,7 +1220,7 @@ func gaiaWinner(state State, runtime *rules.RuntimeRules) string {
 		return ""
 	}
 	for _, nation := range state.Nations {
-		if nation.GaiaCompletionTurn > 0 && state.Phase.Turn >= nation.GaiaCompletionTurn && nationHasGaiaRuntimePrerequisites(state, nation.ID, gaia) {
+		if !isBarbarianPlayer(state, playerForNation(state, nation.ID)) && nation.GaiaCompletionTurn > 0 && state.Phase.Turn >= nation.GaiaCompletionTurn && nationHasGaiaRuntimePrerequisites(state, nation.ID, gaia) {
 			return playerForNation(state, nation.ID)
 		}
 	}
@@ -1190,7 +1234,7 @@ func updateGaiaCountdown(state *State, runtime *rules.RuntimeRules, resolvedTurn
 	gaia, ok := gaiaPrerequisites(runtime)
 	for index := range state.Nations {
 		nation := &state.Nations[index]
-		if !ok || !nationHasGaiaRuntimePrerequisites(*state, nation.ID, gaia) {
+		if !ok || isBarbarianPlayer(*state, playerForNation(*state, nation.ID)) || !nationHasGaiaRuntimePrerequisites(*state, nation.ID, gaia) {
 			nation.GaiaCompletionTurn = 0
 			continue
 		}
@@ -1206,7 +1250,7 @@ func gaiaPrerequisiteIDs(runtime *rules.RuntimeRules) (string, string, bool) {
 }
 
 func gaiaPrerequisites(runtime *rules.RuntimeRules) (rules.RuntimeGaia, bool) {
-	if runtime == nil {
+	if runtime == nil || runtime.Bloodlust || runtime.NetworkGame {
 		return rules.RuntimeGaia{}, false
 	}
 	if runtime.Gaia.BuildingID != "" && runtime.Gaia.WonderID != "" {
@@ -1370,7 +1414,7 @@ func soleActiveNationPlayer(state State) string {
 func activeNationIDs(state State) []string {
 	seen := make(map[string]bool)
 	for _, player := range state.Players {
-		if player.Lifecycle == PlayerActive && player.NationID != "" {
+		if player.Lifecycle == PlayerActive && player.NationID != "" && !isBarbarianPlayer(state, player.ID) {
 			seen[player.NationID] = true
 		}
 	}
@@ -1380,7 +1424,7 @@ func activeNationIDs(state State) []string {
 func survivingNationIDs(state State) []string {
 	seen := make(map[string]bool)
 	for _, player := range state.Players {
-		if player.Lifecycle == PlayerActive && player.NationID != "" && nationHasAssets(state, player) {
+		if player.Lifecycle == PlayerActive && player.NationID != "" && !isBarbarianPlayer(state, player.ID) && nationHasAssets(state, player) {
 			seen[player.NationID] = true
 		}
 	}

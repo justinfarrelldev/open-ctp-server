@@ -894,6 +894,9 @@ func readinessHPModifierCentis(state State, ownerID string) int {
 }
 
 func combatRoll(state *State, sources Sources) uint64 {
+	if state.RetailRNG != nil {
+		return state.RetailRNG.Raw()
+	}
 	for i := range state.RNG {
 		if state.RNG[i].Domain == RNGDomainCombat {
 			next, value := sources.RNG.Next(RNGDomainCombat, state.RNG[i].State)

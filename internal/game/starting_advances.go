@@ -10,7 +10,7 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/world"
 )
 
-var errStartingAdvanceSetup = errors.New("starting advance difficulty/age settings are invalid")
+var errStartingAdvanceSetup = errors.New("game setup rule settings are invalid")
 var errCivilizationSetup = errors.New("selected country is not available in the pinned retail civilization catalog")
 
 func configureRetailStartingAdvances(runtime *rules.RuntimeRules, options []string) error {
@@ -19,8 +19,8 @@ func configureRetailStartingAdvances(runtime *rules.RuntimeRules, options []stri
 	}
 	seen := map[string]bool{}
 	for _, option := range options {
-		key, value, ok := strings.Cut(option, ":")
-		if !ok || key != "difficulty" && key != "start-age" {
+		key, value, _ := strings.Cut(option, ":")
+		if key != "difficulty" && key != "start-age" {
 			continue
 		}
 		if seen[key] || value == "" {

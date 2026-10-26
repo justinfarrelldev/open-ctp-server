@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jmoiron/sqlx"
+	"github.com/justinfarrelldev/open-ctp-server/internal/ctp2rng"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	gameplaystore "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
@@ -59,7 +60,7 @@ func serverRuntimePinForSetupRules(setupRules string) (engine.RulesPin, error) {
 	}
 	selected := make([]string, 0)
 	for _, option := range options {
-		if strings.HasPrefix(option, "difficulty:") || strings.HasPrefix(option, "start-age:") || strings.HasPrefix(option, "bloodlust:") || strings.HasPrefix(option, "pollution:") {
+		if isRetailSetupOption(option) {
 			return engine.RulesPin{}, fmt.Errorf("%w: retail rules are required", errStartingAdvanceSetup)
 		}
 		if !strings.HasPrefix(option, "victory:") {
@@ -132,6 +133,9 @@ func loadStartControllers(tx *sqlx.Tx, players []GamePlayer) error {
 }
 
 func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine.RulesPin, players []GamePlayer) (engine.State, error) {
+	if snapshot.Config.StartingSettlers > MaxStartingSettlers {
+		return engine.State{}, fmt.Errorf("%w: starting_settlers must not exceed 12", errStartingAdvanceSetup)
+	}
 	if len(players) == 0 || len(snapshot.Spawns) == 0 || len(snapshot.Tiles) == 0 {
 		return engine.State{}, fmt.Errorf("generated world must contain players, spawns, and tiles")
 	}
@@ -154,6 +158,13 @@ func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine
 		Phase:         engine.PhaseState{Mode: style, ModeVersion: "turn-policy-v1", Turn: 1},
 		RNG:           []engine.RNGDomainState{{Domain: engine.RNGDomainCombat, State: 1}, {Domain: engine.RNGDomainSpecialAction, State: 2}, {Domain: engine.RNGDomainAI, State: 3}, {Domain: engine.RNGDomainRiot, State: 4}},
 	}
+	if runtime.RandomPolicy == ctp2rng.Version {
+		original := ctp2rng.New(int32(snapshot.Turn.RNGState))
+		if snapshot.Turn.OriginalRNG != nil {
+			original = *snapshot.Turn.OriginalRNG
+		}
+		state.RetailRNG = &original
+	}
 	if snapshot.Config.MapShape != "" {
 		width, height := 0, 0
 		for _, tile := range snapshot.Tiles {
@@ -172,13 +183,20 @@ func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine
 			rng := world.NewDeterministicRNG(int64(snapshot.Turn.RNGState)).Split("ruin-roll:" + tileID(tile.X, tile.Y))
 			next, typeRoll := rng.Intn(100)
 			_, valueRoll := next.Intn(10000)
+			if state.RetailRNG != nil {
+				if tile.RuinRolls != nil {
+					typeRoll, valueRoll = tile.RuinRolls.TypeRoll, tile.RuinRolls.ValueRoll
+				} else {
+					typeRoll, valueRoll = state.RetailRNG.Next(100), state.RetailRNG.Next(10000)
+				}
+			}
 			ruin = &engine.Ruin{Profile: engine.VillageRuinProfile, TypeRoll: typeRoll, ValueRoll: valueRoll}
 		}
 		terrain := engineTerrainForRuntime(tile.Terrain, runtime)
 		if terrain == "" {
 			return engine.State{}, fmt.Errorf("generated terrain %q is unsupported by pinned rules", tile.Terrain)
 		}
-		if snapshot.GeneratorVersion == world.OriginalGoodsGeneratorVersion && !world.OriginalResourceAllowed(tile.Terrain, tile.GoodID) {
+		if world.ResourceCatalogForGenerator(snapshot.GeneratorVersion) == world.OriginalResourceCatalogVersion && !world.OriginalResourceAllowed(tile.Terrain, tile.GoodID) {
 			return engine.State{}, fmt.Errorf("generated resource is outside pinned original catalog")
 		}
 		state.Tiles = append(state.Tiles, engine.Tile{ID: tileID(tile.X, tile.Y), X: tile.X, Y: tile.Y, Terrain: terrain, River: tile.River, GoodID: tile.GoodID, Ruin: ruin, Open: true})
@@ -228,14 +246,17 @@ func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine
 		}
 		state.Nations = append(state.Nations, nation)
 	}
+	starterCounts := retailStartingUnitCounts(snapshot, runtime, players)
+	expectedStarters := 0
 	for _, player := range players {
 		playerID := fmt.Sprintf("account-%d", player.AccountID)
 		tileID := spawnTileIDs[player.AccountID]
-		for ordinal := 0; ordinal < snapshot.Config.StartingSettlers; ordinal++ {
+		expectedStarters += starterCounts[player.AccountID]
+		for ordinal := 0; ordinal < starterCounts[player.AccountID]; ordinal++ {
 			state.Units = append(state.Units, engine.Unit{ID: fmt.Sprintf("settler-%d-%d", player.AccountID, ordinal+1), TypeID: runtime.Starter.TypeID, OwnerID: playerID, TileID: tileID, Domain: runtime.Starter.Domain, Movement: runtime.Starter.Movement, MaxMovement: runtime.Starter.Movement, FirstMove: engine.NewFirstMove(&runtime), Fuel: runtime.Starter.MaxFuel, MaxFuel: runtime.Starter.MaxFuel, CargoCapacity: runtime.Starter.TransportCapacity, CargoDomains: append([]string(nil), runtime.Starter.CargoDomains...), ZOC: runtime.Starter.ZOC, Effects: starterEffects(runtime.Starter), Attack: runtime.Starter.Attack, Defense: runtime.Starter.Defense, Ranged: runtime.Starter.Ranged, Strength: runtime.Starter.Strength, Armor: runtime.Starter.Armor, Firepower: runtime.Starter.Firepower, Health: runtime.Starter.Health, MaxHealth: runtime.Starter.Health, VisibilityRange: runtime.Starter.VisibilityRange})
 		}
 	}
-	if len(state.Units) != len(players)*snapshot.Config.StartingSettlers {
+	if len(state.Units) != expectedStarters {
 		return engine.State{}, fmt.Errorf("initial gameplay state has %d starter units for %d players", len(state.Units), len(players))
 	}
 	for _, player := range state.Players {
@@ -248,6 +269,14 @@ func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine
 		}
 	}
 	sort.Strings(state.Phase.ActivePlayerOrder)
+	// Original gameinit constructs player 0 (Vandals) before empire players.
+	// Its starting discoveries consume the same RNG even in villages-only games.
+	if state.RetailRNG != nil {
+		state, err = engine.InitializeBarbarianPolicy(state, &runtime, "barbarian", nil)
+		if err != nil {
+			return engine.State{}, fmt.Errorf("initialize barbarian civilization: %w", err)
+		}
+	}
 	state, err = engine.InitializeStartingAdvances(state, &runtime, startingAdvanceRolls(snapshot.Turn.RNGState))
 	if err != nil {
 		return engine.State{}, fmt.Errorf("initialize starting advances: %w", err)
@@ -277,15 +306,26 @@ func engineTerrainForRuntime(terrain string, runtime rules.RuntimeRules) string 
 
 func retailEngineTerrain(terrain string, runtime rules.RuntimeRules) string {
 	candidates := map[string]string{
-		"plains":    "TERRAIN_PLAINS",
-		"grassland": "TERRAIN_GRASSLAND",
-		"forest":    "TERRAIN_FOREST",
-		"swamp":     "TERRAIN_SWAMP",
-		"desert":    "TERRAIN_DESERT",
-		"mountain":  "TERRAIN_MOUNTAIN",
-		"tundra":    "TERRAIN_TUNDRA",
-		"shelf":     "TERRAIN_WATER_SHELF",
-		"ocean":     "TERRAIN_WATER_DEEP",
+		"water_shallow":  "TERRAIN_WATER_SHALLOW",
+		"water_kelp":     "TERRAIN_WATER_KELP",
+		"water_reef":     "TERRAIN_WATER_REEF",
+		"water_beach":    "TERRAIN_WATER_BEACH",
+		"hill":           "TERRAIN_HILL",
+		"jungle":         "TERRAIN_JUNGLE",
+		"glacier":        "TERRAIN_GLACIER",
+		"white_hill":     "TERRAIN_WHITE_HILL",
+		"white_mountain": "TERRAIN_WHITE_MOUNTAIN",
+		"brown_hill":     "TERRAIN_BROWN_HILL",
+		"brown_mountain": "TERRAIN_BROWN_MOUNTAIN",
+		"plains":         "TERRAIN_PLAINS",
+		"grassland":      "TERRAIN_GRASSLAND",
+		"forest":         "TERRAIN_FOREST",
+		"swamp":          "TERRAIN_SWAMP",
+		"desert":         "TERRAIN_DESERT",
+		"mountain":       "TERRAIN_MOUNTAIN",
+		"tundra":         "TERRAIN_TUNDRA",
+		"shelf":          "TERRAIN_WATER_SHELF",
+		"ocean":          "TERRAIN_WATER_DEEP",
 	}
 	if candidate, ok := candidates[terrain]; ok {
 		if _, exists := runtime.Movement.Terrain(candidate); exists {
@@ -333,10 +373,21 @@ func createStartedGameplay(tx *sqlx.Tx, snapshot world.WorldSnapshot, game *Game
 	if err != nil {
 		return fmt.Errorf("select server runtime rules: %w", err)
 	}
-	rules := []byte(pin.Definitions)
+	pin, err = runtimePinForRoster(pin, players)
+	if err != nil {
+		return err
+	}
+	rulesJSON := []byte(pin.Definitions)
 	state, err := initialGameplayState(snapshot, game.Style, pin, players)
 	if err != nil {
 		return fmt.Errorf("derive initial gameplay state: %w", err)
+	}
+	runtime, err := rules.CompileRuntime(pin.Definitions, pin.ContentHash)
+	if err != nil {
+		return err
+	}
+	if err := provisionBarbarians(tx, game.ID, &state, &runtime); err != nil {
+		return err
 	}
 	initialJSON, err := engine.CanonicalStateJSON(state)
 	if err != nil {
@@ -346,7 +397,7 @@ func createStartedGameplay(tx *sqlx.Tx, snapshot world.WorldSnapshot, game *Game
 	if err != nil || len(initialRoundTrip.Units) != len(state.Units) {
 		return fmt.Errorf("initial gameplay canonical round trip lost starter units")
 	}
-	if err := world.CreateV1InTx(tx, snapshot, world.RulesetPin{CanonicalJSON: rules, ContentHash: pin.ContentHash, Version: pin.Version}, initialJSON); err != nil {
+	if err := world.CreateV1InTx(tx, snapshot, world.RulesetPin{CanonicalJSON: rulesJSON, ContentHash: pin.ContentHash, Version: pin.Version}, initialJSON); err != nil {
 		return err
 	}
 	next, events, result, err := engine.Apply(state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: "game-start", ActorPlayerID: state.Phase.ActivePlayerOrder[0], Type: engine.CommandNoop}, pin, sources)
@@ -370,5 +421,5 @@ func createStartedGameplay(tx *sqlx.Tx, snapshot world.WorldSnapshot, game *Game
 		return err
 	}
 	commandHash := sha256.Sum256([]byte("game-start"))
-	return gameplaystore.PersistCommandInTx(tx, 0, gameplaystore.Aggregate{GameID: snapshot.GameID, StateSchemaVersion: gameplaystore.StateSchemaV1, Revision: next.Revision, LastEventSequence: next.EventSequence, CanonicalStateJSON: nextJSON, Ruleset: gameplaystore.RulesetPin{CanonicalJSON: rules, ContentHash: pin.ContentHash, Version: pin.Version}}, gameplaystore.CommandReceipt{GameID: snapshot.GameID, ActorPlayerID: players[0].ID, IdempotencyKey: "game-start", PayloadSHA256: hex.EncodeToString(commandHash[:]), ResultJSON: resultJSON, ResultingRevision: next.Revision, ResultingEventSequence: next.EventSequence}, []gameplaystore.Event{{GameID: snapshot.GameID, Sequence: events[0].Sequence, Revision: next.Revision, Ordinal: events[0].Ordinal, ID: events[0].ID, Type: events[0].Type, PayloadJSON: payload}})
+	return gameplaystore.PersistCommandInTx(tx, 0, gameplaystore.Aggregate{GameID: snapshot.GameID, StateSchemaVersion: gameplaystore.StateSchemaV1, Revision: next.Revision, LastEventSequence: next.EventSequence, CanonicalStateJSON: nextJSON, Ruleset: gameplaystore.RulesetPin{CanonicalJSON: rulesJSON, ContentHash: pin.ContentHash, Version: pin.Version}}, gameplaystore.CommandReceipt{GameID: snapshot.GameID, ActorPlayerID: players[0].ID, IdempotencyKey: "game-start", PayloadSHA256: hex.EncodeToString(commandHash[:]), ResultJSON: resultJSON, ResultingRevision: next.Revision, ResultingEventSequence: next.EventSequence}, []gameplaystore.Event{{GameID: snapshot.GameID, Sequence: events[0].Sequence, Revision: next.Revision, Ordinal: events[0].Ordinal, ID: events[0].ID, Type: events[0].Type, PayloadJSON: payload}})
 }

@@ -50,13 +50,20 @@ type GenerationInput struct {
 	HostParams       GenerationHostParams `json:"host_params"`
 }
 
+type RuinRolls struct {
+	TypeRoll  int
+	ValueRoll int
+}
+
 type WorldTile struct {
-	X       int    `json:"x"`
-	Y       int    `json:"y"`
-	Terrain string `json:"terrain"`
-	River   bool   `json:"river,omitempty"`
-	GoodID  string `json:"good_id,omitempty"`
-	Ruin    bool   `json:"ruin,omitempty"`
+	// Private bootstrap values are persisted in canonical gameplay, not maps.
+	RuinRolls *RuinRolls `json:"-"`
+	X         int        `json:"x"`
+	Y         int        `json:"y"`
+	Terrain   string     `json:"terrain"`
+	River     bool       `json:"river,omitempty"`
+	GoodID    string     `json:"good_id,omitempty"`
+	Ruin      bool       `json:"ruin,omitempty"`
 }
 
 type PlayerSpawn struct {

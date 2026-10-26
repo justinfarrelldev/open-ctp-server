@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/justinfarrelldev/open-ctp-server/internal/ctp2rng"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,6 +15,10 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	RandomPolicy         string                                `json:"random_policy,omitempty"`
+	NetworkGame          bool                                  `json:"network_game,omitempty"`
+	Bloodlust            bool                                  `json:"bloodlust,omitempty"`
+	Risk                 *RuntimeRisk                          `json:"risk,omitempty"`
 	Family               string                                `json:"family,omitempty"`
 	CompatibilityVersion string                                `json:"compatibility_version"`
 	ContentHash          string                                `json:"content_hash"`
@@ -53,6 +58,7 @@ type RuntimeAgeDefinition struct {
 }
 
 type RuntimeAdvanceDefinition struct {
+	SourceIndex                 int      `json:"source_index,omitempty"`
 	ID                          string   `json:"id"`
 	Cost                        int      `json:"cost"`
 	AgeID                       string   `json:"age_id,omitempty"`
@@ -86,6 +92,7 @@ type RuntimeFeatDefinition struct {
 }
 
 type RuntimeUnitDefinition struct {
+	SourceIndex                  int                    `json:"source_index,omitempty"`
 	ID                           string                 `json:"id"`
 	Role                         string                 `json:"role,omitempty"`
 	Domain                       string                 `json:"domain"`
@@ -249,6 +256,8 @@ type RuntimeMovement struct {
 }
 
 type RuntimeTerrain struct {
+	StartScore               int      `json:"start_score,omitempty"`
+	RiverStartScore          int      `json:"river_start_score,omitempty"`
 	ID                       string   `json:"id"`
 	Cost                     int      `json:"cost"`
 	Domains                  []string `json:"domains"`
@@ -751,8 +760,14 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if runtime.RandomPolicy != "" && runtime.RandomPolicy != ctp2rng.Version {
+		return errors.New("unsupported runtime random policy")
+	}
 	if runtime.Movement.RetailMovementVersion < 0 || runtime.Movement.RetailMovementVersion > 1 {
 		return errors.New("unsupported retail movement version")
+	}
+	if err := ValidateRisk(runtime.Risk); err != nil {
+		return err
 	}
 	if err := ValidateStartingAdvances(runtime); err != nil {
 		return err

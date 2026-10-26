@@ -59,6 +59,7 @@ done
 docker exec -i "$container_id" psql --username postgres --dbname postgres --set ON_ERROR_STOP=1 --command "$bootstrap_sql" >/dev/null
 apply_migrations postgres
 apply_sql postgres "$tests_dir/isolated_fresh_assertions.sql"
+apply_sql postgres "$tests_dir/retail_setup_assertions.sql"
 
 docker exec "$container_id" createdb --username postgres task2_legacy
 apply_migrations task2_legacy 20260606183000_world_persistence_task7.sql

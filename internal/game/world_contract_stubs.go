@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	world "github.com/justinfarrelldev/open-ctp-server/internal/world"
@@ -33,6 +34,9 @@ func NormalizeWorldGenerationInput(game *Game, players []GamePlayer, seed int64)
 	if game == nil {
 		return world.GenerationInput{}, errors.New("game must be provided")
 	}
+	if game.StartingSettlers > MaxStartingSettlers {
+		return world.GenerationInput{}, fmt.Errorf("%w: starting_settlers must not exceed 12", world.ErrWorldGenerationInvalidInput)
+	}
 	if seed == 0 {
 		return world.GenerationInput{}, errors.New("seed must be non-zero")
 	}
@@ -52,6 +56,10 @@ func NormalizeWorldGenerationInput(game *Game, players []GamePlayer, seed int64)
 	if game.Climate != nil && strings.TrimSpace(*game.Climate) != "" {
 		climate = strings.TrimSpace(*game.Climate)
 	}
+	generatorVersion := defaultWorldStartGeneratorVersion
+	if strings.EqualFold(os.Getenv(retailRulesModeEnv), "retail") {
+		generatorVersion = world.RetailSettingsGeneratorVersion
+	}
 	config, err := world.NormalizeWorldConfig(world.WorldConfig{
 		Style:            game.Style,
 		RulesJSON:        game.RulesJSON,
@@ -63,7 +71,7 @@ func NormalizeWorldGenerationInput(game *Game, players []GamePlayer, seed int64)
 		MapSize:          mapSize,
 		MapShape:         mapShape,
 		Climate:          climate,
-		GeneratorVersion: defaultWorldStartGeneratorVersion,
+		GeneratorVersion: generatorVersion,
 	})
 	if err != nil {
 		return world.GenerationInput{}, err

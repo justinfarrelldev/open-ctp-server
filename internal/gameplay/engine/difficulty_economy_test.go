@@ -12,6 +12,10 @@ func TestDifficultyEconomyUsesSelectedEffectsAndKeepsHumanProduction(t *testing.
 		t.Fatal(err)
 	}
 	runtime.StartingAdvances = &rules.RuntimeStartingAdvances{DifficultyID: "medium", Difficulties: []rules.StartingAdvanceDifficulty{{ID: "medium", Effects: &rules.DifficultyEffects{BaseContentment: 81, RiotChance: 100, MinBehind: 0.7, MaxBehind: 0.4, MinAhead: 0.9, MaxAhead: 1.5, Production: []rules.DifficultyAIBand{{MinBehind: 0.5, MaxBehind: 0.5, MinAhead: 0.5, MaxAhead: 0.5}}}}}}
+	d := runtime.StartingAdvances.Difficulties[0].Effects
+	d.Production = []rules.DifficultyAIBand{d.Production[0], d.Production[0], d.Production[0], d.Production[0], d.Production[0]}
+	d.Technology = append([]rules.DifficultyAIBand(nil), d.Production...)
+	d.Gold = append([]rules.DifficultyAIBand(nil), d.Production...)
 	runtime.StartingAdvances.Version = rules.StartingAdvancePolicyVersion
 	runtime.Ages = []rules.RuntimeAgeDefinition{{ID: "age", Index: 0}}
 	runtime.StartAgeID, runtime.EndAgeID = "age", "age"

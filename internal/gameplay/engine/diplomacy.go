@@ -91,7 +91,7 @@ func respondAgreement(state *State, actorID string, payload respondAgreementPayl
 			break
 		}
 	}
-	if index < 0 || proposal.ToPlayerID != actorID {
+	if index < 0 || proposal.ToPlayerID != actorID || isBarbarianPlayer(*state, proposal.FromPlayerID) || isBarbarianPlayer(*state, proposal.ToPlayerID) {
 		return "", nil, errors.New("diplomacy response is invalid")
 	}
 	state.Proposals = append(state.Proposals[:index], state.Proposals[index+1:]...)
@@ -143,7 +143,7 @@ func validateDiplomacyState(state State) error {
 }
 
 func playersCanRelate(state State, left, right string) bool {
-	if left == "" || right == "" || left == right {
+	if left == "" || right == "" || left == right || isBarbarianPlayer(state, left) || isBarbarianPlayer(state, right) {
 		return false
 	}
 	players := makeIDSet(playerIDs(state.Players))

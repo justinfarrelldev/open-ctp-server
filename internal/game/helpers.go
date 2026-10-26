@@ -31,9 +31,9 @@ FROM games
 WHERE id = $1
 FOR UPDATE`
 
-const gamePlayersSelectByGameID = `SELECT id, created_at, updated_at, game_id, account_id, joined_at, country, ping_ms, controller_kind, leader_name FROM game_players WHERE game_id = $1 ORDER BY joined_at ASC, id ASC`
+const gamePlayersSelectByGameID = `SELECT id, created_at, updated_at, game_id, account_id, joined_at, country, ping_ms, controller_kind, leader_name FROM game_players WHERE game_id = $1 AND NOT is_barbarian ORDER BY joined_at ASC, id ASC`
 
-const gamePlayerByAccountQuery = `SELECT id, created_at, updated_at, game_id, account_id, joined_at, country, ping_ms, controller_kind, leader_name FROM game_players WHERE game_id = $1 AND account_id = $2`
+const gamePlayerByAccountQuery = `SELECT id, created_at, updated_at, game_id, account_id, joined_at, country, ping_ms, controller_kind, leader_name FROM game_players WHERE game_id = $1 AND account_id = $2 AND NOT is_barbarian`
 
 const lobbyByIDForGameQuery = `SELECT id, closed_at FROM lobbies WHERE id = $1`
 

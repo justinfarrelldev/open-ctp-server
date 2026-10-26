@@ -196,13 +196,16 @@ const (
 )
 
 type Yield struct {
-	Food       int `json:"food,omitempty"`
-	Production int `json:"production,omitempty"`
-	Gold       int `json:"gold,omitempty"`
-	Science    int `json:"science,omitempty"`
-	Combat     int `json:"combat,omitempty"`
-	Vision     int `json:"vision,omitempty"`
-	Victory    int `json:"victory,omitempty"`
+	HasGoldFlow          bool `json:"has_gold_flow,omitempty"`
+	GrossGoldBeforeCosts int  `json:"gross_gold_before_costs,omitempty"`
+	GoldCrimePercent     int  `json:"gold_crime_percent,omitempty"`
+	Food                 int  `json:"food,omitempty"`
+	Production           int  `json:"production,omitempty"`
+	Gold                 int  `json:"gold,omitempty"`
+	Science              int  `json:"science,omitempty"`
+	Combat               int  `json:"combat,omitempty"`
+	Vision               int  `json:"vision,omitempty"`
+	Victory              int  `json:"victory,omitempty"`
 }
 
 type ProductionItem struct {
@@ -832,6 +835,9 @@ func productionEligibility(state State, actor string, city City, input *Producti
 	if payload.Item.Kind == ProductionBuilding && cityHasBuilding(city, payload.Item.ID) {
 		return errors.New("building already exists")
 	}
+	if payload.Item.Kind == ProductionWonder && runtime != nil && (runtime.Bloodlust || runtime.NetworkGame) && hasEffect(payload.Item.Effects, EffectStartGaiaController) {
+		return errors.New("production prerequisite: Gaia Controller is disabled by game settings")
+	}
 	if payload.Item.Kind == ProductionWonder && wonderExists(state, payload.Item.ID) {
 		return errors.New("wonder already exists")
 	}
@@ -1294,16 +1300,26 @@ func applyReadinessSupportTax(state *State, runtime *rules.RuntimeRules) {
 			continue
 		}
 		totalProduction := 0
+		hasCity := false
 		ownedCityIDs := make([]string, 0, len(cityOrder))
 		for _, cityID := range cityOrder {
 			city, ok := cityByID(*state, cityID)
-			if !ok || !ownerIDs[city.OwnerID] || city.Yields.Production <= 0 {
+			if !ok || !ownerIDs[city.OwnerID] {
+				continue
+			}
+			hasCity = true
+			if city.Yields.Production <= 0 {
 				continue
 			}
 			ownedCityIDs = append(ownedCityIDs, cityID)
 			totalProduction += city.Yields.Production
 		}
 		if totalProduction <= 0 || len(ownedCityIDs) == 0 {
+			// Player::BeginTurnProduction exempts civilizations only until their
+			// first city. Losing every city does not restore that exemption.
+			if hasCity || nation.MaxCityCount > 0 {
+				killReadinessOverBudgetUnits(state, *nation, ownerIDs, runtime, nation.FranchiseProduction)
+			}
 			continue
 		}
 		cost := readinessSupportCost(*state, *nation, ownerIDs, runtime)
@@ -1752,6 +1768,9 @@ func applyCityRiotState(state *State, city *City) {
 }
 
 func nextRiotRoll(state *State) int {
+	if state.RetailRNG != nil {
+		return state.RetailRNG.Next(100)
+	}
 	current := rngValue(*state, RNGDomainRiot)
 	next := current*6364136223846793005 + 1
 	setRNG(state, RNGDomainRiot, next)
@@ -2006,6 +2025,9 @@ func tileHasOwnedFortification(state State, tileID, ownerID string) bool {
 }
 
 func pollutionUnhappinessPenalty(state State, city City) int {
+	if runtime, err := runtimeRulesForState(state); err == nil && runtime != nil && runtime.PollutionDisabled {
+		return 0
+	}
 	if HasActiveWonderEffect(state, city.OwnerID, EffectNoPollutionUnhappiness) {
 		return 0
 	}
@@ -3280,6 +3302,11 @@ func cityYieldAndFranchiseLossWithRuntime(state State, city City, runtime *rules
 		yield.Gold += signedYieldPercentDelta(yield.Gold, brokeragePercent)
 	}
 	yield.Gold += tradeRouteGoldYield(state, city)
+	if runtime != nil && runtime.DifficultyEffects() != nil {
+		yield.HasGoldFlow = true
+		yield.GrossGoldBeforeCosts = max(0, yield.Gold)
+		yield.GoldCrimePercent = cityCrimeLossPercent(city)
+	}
 	applySocialPolicyEconomy(state, city, &yield)
 	for _, building := range city.Buildings {
 		if !isObsolete(city.Obsolete, building.ObsoletedBy) {

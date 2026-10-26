@@ -75,7 +75,7 @@ func TestRetailLaterAgeStartupAndPinnedSelectionValidation(t *testing.T) {
 	if string(first) != string(second) {
 		t.Fatal("player ordering changed starting state")
 	}
-	for _, invalid := range []string{`["difficulty:unknown"]`, `["difficulty:"]`, `["difficulty:easy","difficulty:hard"]`, `["start-age:unknown"]`, `["start-age:"]`, `["start-age:AGE_ONE","start-age:AGE_TWO"]`, `[42]`} {
+	for _, invalid := range []string{`["difficulty"]`, `["start-age"]`, `["difficulty:unknown"]`, `["difficulty:"]`, `["difficulty:easy","difficulty:hard"]`, `["start-age:unknown"]`, `["start-age:"]`, `["start-age:AGE_ONE","start-age:AGE_TWO"]`, `[42]`} {
 		if _, err := serverRuntimePinForSetupRules(invalid); err == nil {
 			t.Fatalf("invalid startup settings accepted: %s", invalid)
 		}

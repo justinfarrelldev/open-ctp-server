@@ -2463,6 +2463,9 @@ const docTemplate = `{
                 "game_id": {
                     "type": "integer"
                 },
+                "leader_name": {
+                    "type": "string"
+                },
                 "name": {
                     "type": "string"
                 },
@@ -2638,6 +2641,9 @@ const docTemplate = `{
                 "joined_at": {
                     "type": "string"
                 },
+                "leader_name": {
+                    "type": "string"
+                },
                 "ping": {
                     "type": "integer"
                 },
@@ -2721,6 +2727,9 @@ const docTemplate = `{
                 },
                 "game_id": {
                     "type": "integer"
+                },
+                "leader_name": {
+                    "type": "string"
                 },
                 "session_id": {
                     "type": "integer"

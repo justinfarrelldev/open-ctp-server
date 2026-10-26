@@ -64,10 +64,9 @@ The implementation follows original release
 5. A later-age start instead grants every advance from a strictly earlier age;
    it does not additionally roll the first-age difficulty list.
 6. Store the selected current age and choose an initial legal research target
-   after all grants. The existing deterministic canonical advance-ID order is the
-   research tie-break; the original scans database order, so identical initial
-   target selection is not promised for every modified/later-age catalog. If no
-   legal research remains within the ending-age boundary, the target stays empty.
+   after all grants. New `ctp2-subtractive-v1` games scan original database order,
+   as `Player::InitPlayer` does. Older pins retain their canonical-ID tie-break.
+   If no legal research remains within the ending-age boundary, the target stays empty.
 
 All six original profiles guarantee Toolmaking for humans and AI. Impossible
 also guarantees Agriculture. Other starting discoveries depend on the source
@@ -75,11 +74,15 @@ chances and caps; they are not all granted merely to make production succeed.
 Initial grants are not earned-research completion: they allocate no command/event
 IDs, award no research-completion feats, and do not execute asset SLIC.
 
-The server uses a dedicated, deterministic per-player bootstrap stream derived
-from the generated world's private RNG seed/state. This is not a claim to replay
-the original game's global RNG byte-for-byte. It does not consume terrain/spawn or
-ongoing gameplay RNG streams, and one player's draws cannot consume another's.
-No client-authored draw, seed, discovery or grant count is accepted.
+New retail pins declare `random_policy: "ctp2-subtractive-v1"`. They use the
+original `RandGen.cpp` subtractive generator and one private, persisted gameplay
+stream, not separate barbarian/riot/combat streams. Starting discoveries consume
+that stream too: the Vandals initialize first, then deterministic empire slots.
+Even `Next(1)` consumes a draw. Map plugins use a shared copy, as original `C3Rand`
+does; hut placement/outcomes and goods consume the main stream before bootstrap.
+Legacy pins without this policy keep their previous per-player bootstrap streams.
+No client-authored draw, seed, discovery or grant count is accepted. This is not a
+promise of binary save/seed compatibility with the Windows executable.
 
 ## Persistence, restart and existing games
 
@@ -115,10 +118,13 @@ target does not discover it. Settler independently requires population above one
   invalid setup rolls back, corrected retry succeeds, duplicate start and runtime
   restart/receipt replay preserve state. No live service or user game is used.
 
-This repair implements **starting-discovery difficulty policy**, not all original
-difficulty systems. It does not newly implement difficulty-dependent gold/settler
-bonuses, AI handicaps, science/food bonuses or script policy, and does not change
-the server's calendar epoch for later-age starts. Existing supported rules govern
-those mechanics. No client UI or private prerequisite implementation is added.
+Difficulty support now also includes original starting gold/public works,
+single-human starting-unit/location compensation, science handicap/human science
+bonus, AI production/research/gross-income adjustments, happiness/riots and the
+selected pollution profile. New imports preserve DiffDB's unusual ahead-branch
+formula under `ai_adjustment_policy: "ctp2-diffdb-v1"`; earlier pins retain their
+previous bounded curve. See [the complete setup contract](retail-game-setup.md)
+for client integration and compatibility boundaries.
 
-Evidence: `plans/checklists/retail-starting-advances.md`.
+Evidence: `plans/checklists/retail-starting-advances.md` and
+`plans/checklists/retail-setup-settings.md`.

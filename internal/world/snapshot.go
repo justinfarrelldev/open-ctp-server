@@ -1,6 +1,9 @@
 package world
 
-import "time"
+import (
+	"github.com/justinfarrelldev/open-ctp-server/internal/ctp2rng"
+	"time"
+)
 
 // WorldRatings is the deterministic, read-only rating summary scaffold.
 type WorldRatings struct {
@@ -20,6 +23,9 @@ type WorldPollution struct {
 
 // MutableTurnState is the per-turn mutable state scaffold for future recalculation work.
 type MutableTurnState struct {
+	// OriginalRNG is private new-game transport. Canonical gameplay persists it;
+	// the public/legacy world scaffold must never serialize this state.
+	OriginalRNG        *ctp2rng.State `json:"-"`
 	TurnNumber         int            `json:"turn_number"`
 	CurrentPlayerIndex int            `json:"current_player_index"`
 	ActivePlayerOrder  []int64        `json:"active_player_order,omitempty"`
@@ -33,6 +39,10 @@ type MutableTurnState struct {
 // Clone returns a deep copy of the mutable turn state.
 func (s MutableTurnState) Clone() MutableTurnState {
 	clone := s
+	if s.OriginalRNG != nil {
+		copy := *s.OriginalRNG
+		clone.OriginalRNG = &copy
+	}
 	if s.ActivePlayerOrder != nil {
 		clone.ActivePlayerOrder = append([]int64(nil), s.ActivePlayerOrder...)
 	}
@@ -71,6 +81,12 @@ func (s WorldSnapshot) Clone() WorldSnapshot {
 	}
 	if s.Tiles != nil {
 		clone.Tiles = append([]WorldTile(nil), s.Tiles...)
+		for i := range clone.Tiles {
+			if s.Tiles[i].RuinRolls != nil {
+				copy := *s.Tiles[i].RuinRolls
+				clone.Tiles[i].RuinRolls = &copy
+			}
+		}
 	}
 	return clone
 }

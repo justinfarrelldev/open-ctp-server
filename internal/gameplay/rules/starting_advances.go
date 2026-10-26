@@ -69,6 +69,9 @@ func ValidateStartingAdvances(runtime RuntimeRules) error {
 		if !slices.Contains(startingDifficultyIDs, profile.ID) || seen[profile.ID] || profile.MaxHumanAdvances < 0 || profile.MaxAIAdvances < 0 || len(profile.Chances) == 0 {
 			return fmt.Errorf("starting advance difficulty is malformed or duplicated")
 		}
+		if err := validateDifficultyEffects(profile.Effects); err != nil {
+			return err
+		}
 		seen[profile.ID] = true
 		choices := map[string]bool{}
 		for _, choice := range profile.Chances {
@@ -91,6 +94,7 @@ func projectStartingAdvances(profiles []StartingAdvanceDifficulty) *RuntimeStart
 	policy := &RuntimeStartingAdvances{Version: StartingAdvancePolicyVersion, DifficultyID: DefaultStartingDifficulty, Difficulties: make([]StartingAdvanceDifficulty, len(profiles))}
 	for n, profile := range profiles {
 		policy.Difficulties[n] = profile
+		policy.Difficulties[n].Effects = cloneDifficultyEffects(profile.Effects)
 		policy.Difficulties[n].Chances = append([]StartingAdvanceChance(nil), profile.Chances...)
 	}
 	return policy

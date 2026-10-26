@@ -210,8 +210,8 @@ func TestStartGameDoesNotStartOnWorldGenerationFailure(t *testing.T) {
 	rr := httptest.NewRecorder()
 	StartGameHandler(rr, req, sqlxDB, store)
 
-	if rr.Code != http.StatusInternalServerError {
-		t.Fatalf("got status %d want %d body=%q", rr.Code, http.StatusInternalServerError, rr.Body.String())
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("got status %d want %d body=%q", rr.Code, http.StatusBadRequest, rr.Body.String())
 	}
 	if !strings.Contains(rr.Body.String(), "style must be specified") {
 		t.Fatalf("expected generation failure body, got %q", rr.Body.String())
