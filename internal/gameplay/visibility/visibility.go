@@ -308,7 +308,16 @@ func Project(state engine.State, playerID string) (Projection, error) {
 	if err != nil {
 		return Projection{}, err
 	}
-	visible := visibleTiles(state)[playerID]
+	// A viewer projection needs only that empire's sight. Fog maintenance still
+	// updates all empires, but a read must not rebuild every other empire's view.
+	// Preserve the old roster gate for inconsistent legacy owner identities.
+	var visible map[string]bool
+	for _, player := range state.Players {
+		if player.ID == playerID {
+			visible = engine.MovementSight(state, playerID, true)
+			break
+		}
+	}
 	memory := memoryByTile(state.Fog, playerID)
 	planning, err := planningTiles(state, playerID, visible, inspector)
 	if err != nil {

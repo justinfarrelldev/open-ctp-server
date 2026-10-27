@@ -187,7 +187,11 @@
     },
     {
       "path": "internal/gameplay/engine/movement_route.go",
-      "sha256": "e007675a619581970aaef3b235c3ac7f7ac892913a50ca28b8c45dab056c395f"
+      "sha256": "da1df99918f5626c12c029d2e9b6d45c003a6e89e8aa03331c3887f32da69f3c"
+    },
+    {
+      "path": "internal/gameplay/engine/movement_sight.go",
+      "sha256": "a06459bb3655a9b08617c35c0199d19a8587eabf9c4ae57e928842dc1fa7fad3"
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
@@ -435,7 +439,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "0705db06dfc66452283ae521784392c011b41fd2da717446a75b5ee68f1434fc"
+      "sha256": "80582f5479d7c6929d517e7476bfd7831533a68bc39175134483a77a0096d3e7"
     },
     {
       "path": "internal/runtime/runtime.go",

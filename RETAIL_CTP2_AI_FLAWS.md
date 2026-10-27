@@ -90,6 +90,16 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Implemented and tested in the allocation kernel. The running controller has not switched; durable recording/versioning of new-policy creation sequences remains part of the unimplemented AI-memory integration.
 
+## AI-010 — Packed vision references and overflowing legacy ranges
+
+**Source:** `gs/gameobj/Vision.h` reserves the high bit of a uint16 cell for exploration; `Vision::DoFillCircleOp` increments/decrements the packed value without overflow/underflow checks. The previous server scanner also used unchecked signed coordinate subtraction/absolute-value/range addition before LOS.
+
+**Evidence:** Extreme overlap can wrap retail's 15-bit visible count and corrupt current/explored state. Unrepresentable server coordinate differences can look near after overflow and initiate an effectively unbounded LOS walk.
+
+**Chosen mitigation:** Maintain current visibility in wide per-cell reference counts, separately from canonical durable explored/last-seen state. Aggregate identical source footprints with multiplicity; remove only actual old contributions. Reject unrepresentable displacements, use checked coordinate operations, and bound candidate enumeration by local footprint or actual cell count for large radii. Preserve ordinary existing pinned range/LOS and stealth/detection gates rather than silently adopting native skew geometry.
+
+**Status:** Implemented in authoritative `engine.MovementSight`, with 40,000-overlap, removal/rebuild, tiny-wrap, extreme-range, cache/revision/concurrency and privacy regressions. See [maintained visibility evidence](docs/retail-ai-maintained-visibility.md). This is not a full retail controller or native-coordinate engine migration.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.

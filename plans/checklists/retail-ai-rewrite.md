@@ -14,7 +14,7 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 ## Foundation
 - [x] Indexed viewer-only reusable movement context and deterministic priority queue; integrate without changing existing command choices.
 - [x] GREEN/refactor/review navigation foundation; focused tests, relevant race suites, full `go test ./...`, exact freeze inventory, vet and offline huge-map measurements pass. Synthetic one-unit/9,800-visible-cell planning:55.8s→70ms; this is not full retail-AI or whole-round acceptance.
-- [ ] Maintained observer visibility arrays/reference counts with exact rebuild/restart and noninterference tests.
+- [x] Maintained authoritative per-observer sight arrays/reference counts, shared indexed footprints, exact rebuild/restart and hidden-change/concurrency tests. Existing geometry/range/LOS, stealth gates, canonical fog and pre/post observation boundaries preserved; not a native skew-coordinate migration. [Evidence](../../docs/retail-ai-maintained-visibility.md).
 
 ## Original AI data admission (current batch)
 - [x] Discover and document that available `aidata` contains post-retail Apolyton modifications; do not use those values as vanilla golden outputs.
@@ -35,6 +35,12 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [x] GREEN/refactor/review: immutable allocation-phase kernel; retain historical BAD plans and stable match order, reset commitments by source orders/war state, use database-type rollback order and carry demand across passes. Bounded malformed-plan handling and numeric/pointer-tie deviations documented. [Evidence](../../docs/retail-ai-allocation.md).
 - [ ] Implement/test Match_Resources(true) completion/failure/transport lifecycle and persistent squad/goal reconciliation. Allocation-only tests are not full scheduler acceptance.
 - [x] Composition/core repository tests, relevant race suites, vet and exact 136-file inventory passed; source review and normal hooks retained for atomic increments.
+
+## Maintained authoritative vision
+- [x] RED/GREEN: compatibility scanner/lifecycle/rebuild/ownership/privacy/cache tests before counted sight implementation; retain roster gating and request only the acting viewer's sight during projection.
+- [x] Runtime allocation RED then GREEN: warm reuse must verify exact current inputs without rebuilding the complete terrain signature/map. No ID/revision-only or unchecked-hash admission.
+- [x] Review overlap/count overflow, tiny wraps, extreme coordinates/radii, terrain/effect invalidation, old-revision reads, viewer isolation and bounded/disposable caches.
+- [x] Full repository tests, affected race suites, vet and exact 137-file inventory passed; unchanged normal hook retained. Synthetic 9,800-cell/100-source warm sight median 49.46 ms → 0.755 ms; allocation 96.6 kB → 104.8 kB. Not whole-turn or retail-controller parity acceptance.
 
 ## Full replacement — not covered by navigation compatibility tests
 - [ ] Complete pinned retail AI data schemas and reference closure.
