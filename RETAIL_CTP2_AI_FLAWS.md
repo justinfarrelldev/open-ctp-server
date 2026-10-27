@@ -120,6 +120,14 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Implemented in the pure governor selectors/demand/production-category algorithms, with literal source outcomes and absent/zero/overflow/default cases. Complete production sequences, sliders, population, road/public-works/trade/endgame execution, advice and viewer/command integration remain unimplemented. No new units, gold or AI-only grants are created by these helpers.
 
+## AI-013 — Slider rollback flags and assertion-only search bounds
+
+**Source:** `ai/CityManagement/governor.h:SlidersSetting::operator=` self-assigns each optimization flag instead of copying the right-hand side; equality deliberately compares only deltas. Governor slider search loops rely on debug assertions and the negative-sum loop increments one point at a time.
+
+**Chosen mitigation:** Use full Go value copies for last-success rollback while retaining delta-only change comparisons. Normalize checked expectation-relative ranges; use read-only own-city forecast evaluation and actual-setting memoization rather than probing authoritative player state. Batch equivalent production/gold/food negative-sum increments and detect repeated states, preserving valid source outcomes without billion-step malformed-input loops. Cancellation/forecast errors do not report successful optimization.
+
+**Status:** Slider search algorithms and explicit evaluator boundary are implemented/tested, including source chronology, last-success restoration, extreme expectations and MinInt64 magnitude. Complete TestSliderSettings economics, authoritative forecasting and selected-command orchestration are not yet implemented. Source EatFood only updates derived consumption/delta fields; no claim is made that it repeatedly subtracts stored food during probing.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.

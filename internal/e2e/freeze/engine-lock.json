@@ -122,6 +122,10 @@
       "sha256": "f0aa2680e2e9d54b32117b709f5323a06f3c6a660b052e0fe35351ec74a51e21"
     },
     {
+      "path": "internal/gameplay/ai/retail/governor_sliders.go",
+      "sha256": "93b07f5297a044799b5284b5755e4d16225fc53c5b5dddf8b7ceb39fd0cb422c"
+    },
+    {
       "path": "internal/gameplay/combat/http.go",
       "sha256": "7725bdb41688934858d2b336037864e264139b7d884e48866ccef6e0fb322281"
     },

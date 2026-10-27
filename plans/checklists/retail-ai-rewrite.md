@@ -54,8 +54,10 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [x] Read government/research/readiness, build-list selection/sequence, desired-unit and rush-buy source, including unsafe missing-record/default/zero-division paths.
 - [x] RED/GREEN: exact ordered government/research/build-list/rush-buy choices, readiness configuration and safe unavailable choices; Go-only source fixtures. Review reproduced/fixed unused inactive agreement argument rejection via runtime RED.
 - [x] RED/GREEN: source desired-unit support allocation, queued-unit counts, signed transport/freight/settler/garrison demand, category production weighting, city fallback and sequence matching. Preserve integer division before floor, role ordinals, strict ratio gates and source demand signs. AI-003/AI-012 mitigations documented.
-- [ ] Finish slider/population/road/public-works/trade/endgame algorithms, viewer-fact producers and authoritative command orchestration; do not mark the whole governor complete from selectors alone.
+- [x] RED/GREEN/refactor: expectation-relative slider normalization, source minimum/fit/best search order, delta-only comparisons and full last-success rollback; read-only evaluator boundary, bounded equivalent sum repair and cycle/cancellation errors. Initial missing-API and billion-step runtime RED recorded; source flag-copy defect documented (AI-013).
+- [ ] Finish economic slider forecast/TestSliderSettings, build-sequence item execution, population/road/public-works/trade/endgame algorithms, viewer-fact producers and authoritative command orchestration; do not mark the whole governor complete from selectors/search alone.
 - [x] Selection/demand/production-algorithm review; fresh full repository tests, affected race suites, vet and exact 143-file inventory passed; normal hook retained for atomic increment. [Evidence](../../docs/retail-ai-governor.md). This does not complete the full governor.
+- [x] Slider increment source review, fresh repository/race/vet suites and exact 144-file inventory passed; unchanged normal hook retained for atomic commit.
 
 ## Full replacement — not covered by navigation compatibility tests
 - [ ] Complete pinned retail AI data schemas and reference closure.

@@ -16,10 +16,18 @@ Reference root: `ctp2/ctp2_source_code/ctp2_code/`.
 - `GetNeededUnitType/GetNeededGarrisonUnitType`: original production-deficit weighting and role order, special-role strict production-ratio gates, coastal/human governor distinctions and same-category city fallback. Settlers use maximum, not desired, counts. Zero denominator handling preserves source comparison outcomes without evaluating 0/0.
 - `GetMatchingSequence`: source metric precedence, inclusive top/bottom windows, priority ordering, last equal-priority match and last-record nonmatch fallback. DEFAULT is fallback-only; empty lists return no selection. The uninitialized/stale-rank/default paths are documented safety fixes, not new strategic weights.
 
+## Slider search
+
+`governor_sliders.go` ports NormalizeSliders, ComputeMinimumSliders, FitSlidersToCities and ordered ComputeBestSliders control flow. Delta is expectation minus actual setting; bounds therefore follow expectations, not a fixed delta [-2,2]. Resource repair, focused happiness repair, negative-sum production/gold/food order, source delta-only equality and minimum-changed/failed return chronology are retained. Last-success rollback copies the entire setting, correcting the source operator='s flag self-assignment.
+
+The evaluator is an explicit read-only own-city forecast contract, memoized by actual delta triple. No probe applies commands or consumes actual food/treasury/RNG. This does not claim the complete economic forecast/TestSliderSettings body is implemented. In source, EatFood updates derived consumed/delta fields; it does not itself subtract stored food. The port must not confuse forecast cache updates with a separate real turn's consumption.
+
+Loop convergence is checked rather than asserted. Negative-sum repair batches mathematically equivalent ordered increments, bounded by three dimensions even for hostile extreme expectations. A timed runtime RED reproduced the initial billion-step repair before batching/repeated-state detection fixed it (`/tmp/ctp-retail-ai-slider-balance-red.log`). Literal fit/minimum/best, rollback, flag, signed-boundary and cancellation cases preceded the API (`/tmp/ctp-retail-ai-governor-sliders-red.log`).
+
 ## Evidence and boundaries
 
 The three new source fixtures preceded each API and produced missing-API compile RED: `/tmp/ctp-retail-ai-governor{-demand,-production,}-red.log`. Review then reproduced incorrect rejection of unused inactive/barbarian agreement arguments before fixing it (`/tmp/ctp-retail-ai-governor-inactive-agreement-red.log`). Tests contain literal support totals, desired/garrison counts, source role ordinals, integer/float rounding, thresholds, list outcomes, chronology, no-type/freight errors and same-list fallback expectations. Already-green review invariants were not sabotaged.
 
 AI-003 and AI-012 record missing research/type/configuration and governor safety deviations. AI-001 additionally identifies hidden global extrema used by source own-city rank fallbacks; the future observer-relative rank producer must not copy that leak.
 
-These fixtures are not authenticated vanilla coefficient goldens, an independent retail execution oracle, a complete governor, or a claim of turn-by-turn controller parity. Build-sequence item execution, sliders, population assignment, roads/public works, goods trade, endgame, full strategic-state orchestration and durable command integration remain unchecked in [the full rewrite status](../plans/checklists/retail-ai-rewrite.md).
+These fixtures are not authenticated vanilla coefficient goldens, an independent retail execution oracle, a complete governor, or a claim of turn-by-turn controller parity. Build-sequence item execution, complete economic slider forecasting, population assignment, roads/public works, goods trade, endgame, full strategic-state orchestration and durable command integration remain unchecked in [the full rewrite status](../plans/checklists/retail-ai-rewrite.md).
