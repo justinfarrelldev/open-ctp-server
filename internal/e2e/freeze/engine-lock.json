@@ -290,6 +290,22 @@
       "sha256": "cb6ff0dd2a5f99e9b514792a9bd9db0bd68cd67f6f4eca0883e5033aca7846fd"
     },
     {
+      "path": "internal/gameplay/rules/original_ai.go",
+      "sha256": "c9645cc345af2d12511bb9c301b74c8d0cff53bf9d7f9c30acfae7b67aacc820"
+    },
+    {
+      "path": "internal/gameplay/rules/original_ai_limits.go",
+      "sha256": "085726329e525b7e6ab782338c2414374e8a17bfb48c2c29f719232efb6d76c6"
+    },
+    {
+      "path": "internal/gameplay/rules/original_ai_references.go",
+      "sha256": "524e3835869115f5d00330552fe777e22a4a1e4cc08f26b8a3cd026f16a4f62a"
+    },
+    {
+      "path": "internal/gameplay/rules/original_ai_schema.go",
+      "sha256": "030467cf621962a5afcbfbe9e1e26539ebdc92d3bafaa3e420f632c70bda721b"
+    },
+    {
       "path": "internal/gameplay/rules/retail_catalog.go",
       "sha256": "41c1328cda64166b42ed1173a877602da4c481b4188fe0579ba5f037168e6e19"
     },

@@ -16,6 +16,16 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [x] GREEN/refactor/review navigation foundation; focused tests, relevant race suites, full `go test ./...`, exact freeze inventory, vet and offline huge-map measurements pass. Synthetic one-unit/9,800-visible-cell planning:55.8s→70ms; this is not full retail-AI or whole-round acceptance.
 - [ ] Maintained observer visibility arrays/reference counts with exact rebuild/restart and noninterference tests.
 
+## Original AI data admission (current batch)
+- [x] Discover and document that available `aidata` contains post-retail Apolyton modifications; do not use those values as vanilla golden outputs.
+- [x] Read the original six AI `.cdb` schemas, generated record parsing and scheduler goal-limit calculation.
+- [x] RED: strict complete-schema parser tests, inline fields/bitsets/source order, cross-record closure, malformed data, ownership and source inventory. Record missing-API compile RED separately from later runtime failures.
+- [x] GREEN/refactor: explicit versioned original-schema AI catalog and deterministic canonical identity, without switching existing games or silently importing modified data. Add a Go-only `cmd/import-ai` offline admission tool.
+- [x] RED/GREEN: source-backed goal-budget limits with 384 literal Go-only expected-outcome fixtures and documented overflow mitigation. Preserve in-range negative limits; remove the initially added C++ experiment and generated fixture. No new C++ code or compiler dependency is retained.
+- [x] Source review: reproduce/fix seven original-lexer mismatches, canonical string bypass and signed-floor behavior via failing Go regressions. Record asset provenance and strategy array-deletion risk without claiming the unported controller is fixed.
+- [x] Verify full `go test ./...`, relevant rules/importer/AI/visibility race suites, `go vet ./...`, exact 133-file freeze inventory and unchanged normal hook; review source/deviation evidence. Data admission is an atomic Go-only increment, not a controller switch. Evidence: [data admission](../../docs/retail-ai-data.md).
+- [ ] Obtain/authenticate original installation AI data; compare complete policy outcomes against a retail reference. Schema-compatible synthetic tests are not retail-value proof. Read-only admission of the available modified installation correctly fails at `Goals.txt:38` with zero stdout.
+
 ## Full replacement — not covered by navigation compatibility tests
 - [ ] Complete pinned retail AI data schemas and reference closure.
 - [ ] Versioned persistent AI memory, complete action sequencing and save/replay migration policy.

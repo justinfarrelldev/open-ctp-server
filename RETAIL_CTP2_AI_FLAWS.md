@@ -42,6 +42,34 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Documented port requirement; full retail trade-risk analysis is **not implemented**.
 
+## AI-005 — Unchecked goal-limit narrowing
+
+**Source:** `ai/strategy/scheduler/scheduler.cpp:Scheduler::GetMaxEvalExec` (approximately lines 2150–2174).
+
+**Evidence:** Multiplies double evaluation/execution rates by city count when the corresponding per-city flag is set, floors the results, then casts directly to `sint16`. Non-finite or out-of-range values do not have a safe portable conversion. Negative values **within** the signed range are representable and naturally suppress matching; they are not an overflow bug.
+
+**Chosen mitigation:** Preserve double multiplication, all flag OR combinations, floor and signed in-range results. Return an explicit error for impossible negative city counts, non-finite values or results outside -32768…32767. Do not wrap, silently cap or replace the source's signed behavior with a new heuristic.
+
+**Status:** Implemented in `OriginalAIGoalElement.Limits`, with 384 literal Go source fixtures and additional signed/range boundaries. These are source-justified arithmetic tests, not an independent retail-game execution oracle. The full scheduler is still unported.
+
+## AI-006 — Mismatched array deallocation during strategy merge
+
+**Source:** `gs/newdb/StrategyRecord.cpp:StrategyRecord::Merge`, government-array resize branch (approximately lines 2659–2671).
+
+**Evidence:** The array is allocated with `new sint32[...]` but the resize path uses scalar `delete m_Government`. This mismatched deallocation is undefined behavior; it is not a decision-making rule to reproduce.
+
+**Chosen mitigation:** Use owned Go slices for versioned strategy state and retain the source's ordered partial-update semantics without manual deallocation or shared mutable parent arrays. Add merge/restart/ownership tests before implementing composition; simply replacing every array with the incoming array would not preserve the source's behavior.
+
+**Status:** Documented port requirement. The new data catalog owns its parsed trees, but full retail strategy composition is **not implemented**.
+
+## DATA-001 — Local installation AI data is not unmodified retail
+
+This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.
+
+**Chosen mitigation:** Keep existing pinned games/import behavior unchanged. The separate Go-only original-AI admission tool uses exact copies of the six original `.cdb` schemas, preserves all admitted fields and rejects unsupported extensions rather than silently dropping them. Source hashes prove which bytes were supplied, **not** that those bytes are authentic retail assets. Original installation data still requires external provenance verification; do not derive vanilla golden strategy values from the modified local files.
+
+**Status:** Implemented strict schema/reference admission rejects the local modified Goals at `UnGroupFirst`. Complete retail strategy-value parity remains unverified. Strict admission additionally rejects duplicate singleton assignments, broken references/inheritance cycles, integer overflow and unterminated quoted strings rather than carrying ambiguous/unsafe input forward. These are input-hardening choices, not evidence that the original decision policy has been replaced.
+
 ## Policy boundaries still requiring complete audit
 
 AI-only resource grants, difficulty handicaps and global foreign-strength queries must be distinguished from ordinary rules shared by human players. No new AI-only grants are introduced by navigation work. Removal/versioning of existing server AI-specific difficulty bonuses has **not** been completed; do not claim the whole runtime is already cheat-free. Every further exception must identify its source, exact behavioral difference, rationale, tests and implementation status here.
