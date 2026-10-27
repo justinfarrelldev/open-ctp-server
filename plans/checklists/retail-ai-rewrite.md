@@ -42,6 +42,14 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [x] Review overlap/count overflow, tiny wraps, extreme coordinates/radii, terrain/effect invalidation, old-revision reads, viewer isolation and bounded/disposable caches.
 - [x] Full repository tests, affected race suites, vet and exact 137-file inventory passed; unchanged normal hook retained. Synthetic 9,800-cell/100-source warm sight median 49.46 ms → 0.755 ms; allocation 96.6 kB → 104.8 kB. Not whole-turn or retail-controller parity acceptance.
 
+## Execution lifecycle and scheduler checkpoints (in progress)
+- [x] Read Match_Resources, CTPGoal::Execute_Task, rollback, transport-tail insertion and source turn/cycle chronology; identify transport-result accumulation/iterator hazards.
+- [x] RED: exact execution status chronology, commitment release/demand, transport tail ordering, no transport, repeated result, cancellation and owned snapshots; missing-API compile RED recorded.
+- [x] GREEN/refactor: shared allocation preparation/commitment operations and immutable resumable status transitions; no IO authority, RNG or hidden-world access in the coordinator. Source transport success/cursor flaws explicitly mitigated (AI-011).
+- [x] RED/GREEN: explicitly versioned, bounded, game/actor/turn/rules/catalog-bound scheduler-component checkpoints; strict reconstruction, malformed graph/budget/class rejection and restart equality at every task boundary. Runtime admission RED recorded separately.
+- [x] Source review; fresh full repository tests, affected race suites, vet and exact 140-file inventory passed; unchanged normal hook retained for atomic commit. Correct prior pointer-tie overstatement using the supplied priority-only operator< evidence (AI-009). [Evidence](../../docs/retail-ai-execution.md).
+- [ ] Full task bodies/rally/pathfinding, goal/squad reconciliation, controller orchestration and durable command-plus-memory transactions. Scheduler-component checkpoints alone do not complete these.
+
 ## Full replacement — not covered by navigation compatibility tests
 - [ ] Complete pinned retail AI data schemas and reference closure.
 - [ ] Versioned persistent AI memory, complete action sequencing and save/replay migration policy.

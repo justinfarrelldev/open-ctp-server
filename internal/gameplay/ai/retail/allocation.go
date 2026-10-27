@@ -11,7 +11,7 @@ import (
 
 type AllocationGoal struct {
 	ID, TypeID                     string
-	Sequence                       uint64 // persisted creation order, replacing pointer-address ties
+	Sequence                       uint64 // explicit stable equal-priority creation order (see AI-009)
 	TypeOrder                      uint32 // original goal database ordinal, independent of strategy array order
 	Priority                       Utility
 	RequiredClass                  Class
@@ -71,152 +71,25 @@ type bidPair struct{ goal, agent string }
 // transport lifecycle. Every supplied fact must come from the authorized viewer.
 // The input is immutable and the result owns all slices; no IO occurs here.
 func Allocate(ctx context.Context, input AllocationInput) (Allocation, error) {
-	if ctx == nil {
-		return Allocation{}, fmt.Errorf("retail allocation requires context")
-	}
-	if err := ctx.Err(); err != nil {
-		return Allocation{}, err
-	}
-	index, err := indexAllocation(ctx, input)
+	work, selected, err := prepareAllocation(ctx, input)
 	if err != nil {
 		return Allocation{}, err
 	}
-	selected, err := pruneAllocation(ctx, input)
-	if err != nil {
-		return Allocation{}, err
-	}
-	result := Allocation{HighestUndercommitted: BadUtility}
-	if input.PriorDemand != nil {
-		result.HighestUndercommitted = input.PriorDemand.Priority
-		result.Needed = input.PriorDemand.Needed
-	}
-	eligible := make(map[string]bool, len(selected))
-	for _, goal := range selected {
-		result.PrunedGoalIDs = append(result.PrunedGoalIDs, goal.ID)
-		eligible[goal.ID] = true
-	}
-	retainedGoals := make(map[string]bool)
-	for _, previous := range input.Previous {
-		goal := index.goals[previous.GoalID]
-		if !eligible[goal.ID] || goal.RequiredClass&index.classes[previous.SquadID] != goal.RequiredClass {
-			continue
-		}
-		plan := allocationPlan(goal, index.squads[previous.SquadID], previous.Bids, index)
-		if len(plan.Bids) == 0 {
-			continue
-		} // invalid empty plans must never spin
-		result.Plans = append(result.Plans, plan)
-		retainedGoals[goal.ID] = true
-	}
-	for _, goal := range selected {
+	for _, plan := range work.result.Plans {
 		if err := ctx.Err(); err != nil {
 			return Allocation{}, err
 		}
-		// Prune_Goals adds fresh matches only when this goal has no references.
-		if retainedGoals[goal.ID] {
-			continue
-		}
-		for _, squad := range input.Squads {
-			if goal.RequiredClass&index.classes[squad.ID] != goal.RequiredClass {
-				continue
-			}
-			plan := allocationPlan(goal, squad, nil, index)
-			if plan.Utility > BadUtility {
-				result.Plans = append(result.Plans, plan)
-			}
-		}
-	}
-	sort.SliceStable(result.Plans, func(i, j int) bool { return result.Plans[i].Utility > result.Plans[j].Utility })
-	// Class changes/pruning remove old plans and release their references. Keep
-	// prior commitments only if that exact goal/squad plan still exists.
-	planExists := make(map[bidPair]bool, len(result.Plans))
-	for _, plan := range result.Plans {
-		planExists[bidPair{plan.GoalID, plan.SquadID}] = true
-	}
-	used := make(map[string]bool)
-	have := make(map[string]Strength)
-	counts := make(map[string]int)
-	commit := func(c Commitment) error {
-		strength, err := have[c.GoalID].Add(index.agents[c.AgentID].Strength)
-		if err != nil {
-			return err
-		}
-		have[c.GoalID] = strength
-		counts[c.GoalID]++
-		used[c.AgentID] = true
-		result.Committed = append(result.Committed, c)
-		return nil
-	}
-	resetPlans := make(map[bidPair]bool)
-	for _, c := range input.Initial {
-		if input.ResetPrior || index.agents[c.AgentID].NeedsOrders {
-			resetPlans[bidPair{c.GoalID, index.squadOf[c.AgentID]}] = true
-		}
-	}
-	for _, c := range input.Initial {
-		agent := index.agents[c.AgentID]
-		pair := bidPair{c.GoalID, index.squadOf[c.AgentID]}
-		if agent.Dead || resetPlans[pair] || !eligible[c.GoalID] || !planExists[pair] {
-			continue
-		}
-		if err := commit(c); err != nil {
-			return Allocation{}, err
-		}
-	}
-	for _, plan := range result.Plans {
-		if err := ctx.Err(); err != nil {
-			return Allocation{}, err
-		}
-		if len(result.Committed) >= index.alive {
+		if len(work.result.Committed) >= work.index.alive {
 			break
 		}
-		goal := index.goals[plan.GoalID]
-		for _, bid := range plan.Bids {
-			if Satisfied(goal.Needed, have[goal.ID], counts[goal.ID]) {
-				break
-			}
-			agent := index.agents[bid.AgentID]
-			if bid.Value <= BadUtility || used[agent.ID] || !agent.Executable {
-				continue
-			}
-			deficit := goal.Needed.Subtract(have[goal.ID])
-			if !deficit.valid() {
-				return Allocation{}, fmt.Errorf("retail allocation deficit overflow")
-			}
-			if !Contributes(deficit, agent.Strength) {
-				continue
-			}
-			if err := commit(Commitment{GoalID: goal.ID, AgentID: agent.ID}); err != nil {
-				return Allocation{}, err
-			}
+		if err := work.commitPlan(ctx, plan); err != nil {
+			return Allocation{}, err
 		}
 	}
-	sort.SliceStable(selected, func(i, j int) bool { return selected[i].TypeOrder < selected[j].TypeOrder })
-	highest := BadUtility
-	for _, goal := range selected {
-		if goal.Incremental || counts[goal.ID] == 0 || Satisfied(goal.Needed, have[goal.ID], counts[goal.ID]) || goal.Priority <= highest {
-			continue
-		}
-		result.ReleasedGoalID = goal.ID
-		highest = goal.Priority
+	if err := work.finish(selected); err != nil {
+		return Allocation{}, err
 	}
-	if result.ReleasedGoalID != "" {
-		if highest > result.HighestUndercommitted {
-			result.HighestUndercommitted = highest
-			result.Needed = index.goals[result.ReleasedGoalID].Needed.Subtract(have[result.ReleasedGoalID])
-			if !result.Needed.valid() {
-				return Allocation{}, fmt.Errorf("retail undercommit deficit overflow")
-			}
-		}
-		retained := result.Committed[:0]
-		for _, c := range result.Committed {
-			if c.GoalID != result.ReleasedGoalID {
-				retained = append(retained, c)
-			}
-		}
-		result.Committed = retained
-	}
-	return result, nil
+	return work.result, nil
 }
 
 // allocationPlan keeps stable historical agent order on equal recomputed bids.
@@ -275,7 +148,7 @@ func indexAllocation(ctx context.Context, input AllocationInput) (allocationInde
 		if err := ctx.Err(); err != nil {
 			return index, err
 		}
-		if strings.TrimSpace(goal.ID) == "" || strings.TrimSpace(goal.TypeID) == "" || !goal.Needed.valid() || goal.RequiredClass&^allClasses != 0 {
+		if strings.TrimSpace(goal.ID) == "" || strings.TrimSpace(goal.TypeID) == "" || !goal.Needed.valid() || goal.RequiredClass&^allClasses != 0 || goal.Priority < BadUtility || goal.Priority > MaxUtility {
 			return index, fmt.Errorf("invalid retail goal")
 		}
 		if _, ok := index.goals[goal.ID]; ok {

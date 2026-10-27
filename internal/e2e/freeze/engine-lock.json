@@ -91,11 +91,23 @@
     },
     {
       "path": "internal/gameplay/ai/retail/allocation.go",
-      "sha256": "33aa5cc2179232edb653490c64f1fcf849c37108126a28d6ca6e8cd2310f5f49"
+      "sha256": "3692ca9e76b8e24054936a52e3ab76c282e8deadfd649274a93494e77a9874dd"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/allocation_work.go",
+      "sha256": "9ce8fed485288fb536fd42f9c8e6068ffb8978ab717b93c13476def263f6c360"
     },
     {
       "path": "internal/gameplay/ai/retail/arithmetic.go",
       "sha256": "05ddd36223909a8f0cec6ce9f8fe708951252bfaedfa8e18f26247c92c91aa14"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/checkpoint.go",
+      "sha256": "bd7454987d67968227a87d25f25dbc6f03e40d3e4916b6e5bdc78805809ca1ac"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/execution.go",
+      "sha256": "de6452c7aba3f736d433c3e5f2fdb3abbc12c5cabf3c9fd4f286d5c35ce99f00"
     },
     {
       "path": "internal/gameplay/combat/http.go",

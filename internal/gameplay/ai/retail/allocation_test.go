@@ -241,9 +241,9 @@ func TestRetailAllocationHistoricalBidTies(t *testing.T) {
 }
 
 func TestRetailAllocationDeterministicGoalTies(t *testing.T) {
-	// Purpose: replace the source's raw-pointer goal tie with a persisted creation
-	// sequence (oldest first). This declared portability deviation is deterministic
-	// even if decoded input slice order differs.
+	// Purpose: explicit equal-priority creation order avoids compiler-specific
+	// pair comparisons (AI-009). Oldest-first ordering is deterministic even if
+	// decoded input slice order differs; no original-binary pointer tie is assumed.
 	input := allocationFixture()
 	input.Goals[1].Priority = input.Goals[0].Priority
 	input.Budgets[0].MaxEval = 1

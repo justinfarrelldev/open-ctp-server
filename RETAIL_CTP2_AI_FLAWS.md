@@ -82,11 +82,11 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Implemented in the pure Go arithmetic/allocation core with literal precision/truncation/bounds/overflow and zero-speed gate cases. This does not certify or activate a full goal producer or controller.
 
-## AI-009 — Raw-pointer goal ties are not reproducible identities
+## AI-009 — Goal tie ordering is not a portable pointer identity
 
-**Source:** `Scheduler::Prioritize_Goals` sorts `Sorted_Goal_ptr` pairs with `std::greater`; equal priority falls through to the goal pointer. Plan and agent list sorts themselves are stable by matching value.
+**Source:** `Scheduler::Prioritize_Goals` sorts `Sorted_Goal_ptr` pairs with `std::greater`. `scheduler_types.h` also declares a global priority-only `operator<` for the pair. Its interaction with the standard pair/greater operators depends on the old compiler/library lookup behavior; it is not justified to assert that every retail build used pointer ties. Plan and agent list sorts are stable by matching value.
 
-**Chosen mitigation:** Replace equal-priority goal pointer order with recorded creation sequence (oldest first), then stable goal ID if sequences coincide. Preserve historical plan/agent order for equal matching values and goal database ordinal for cross-type undercommit ties. This deliberately changes pointer-dependent ties, which cannot be replayed portably.
+**Chosen mitigation:** Make equal-priority order explicit: recorded creation sequence (oldest first), then stable goal ID if sequences coincide. Preserve historical plan/agent order for equal matching values and goal database ordinal for cross-type undercommit ties. This matches priority-only stable-list intent and deliberately avoids pointer-dependent behavior on implementations selecting the standard pair comparator. Exact original-binary tie behavior still requires an independent trace; the source header alone is not proof.
 
 **Status:** Implemented and tested in the allocation kernel. The running controller has not switched; durable recording/versioning of new-policy creation sequences remains part of the unimplemented AI-memory integration.
 
@@ -99,6 +99,16 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 **Chosen mitigation:** Maintain current visibility in wide per-cell reference counts, separately from canonical durable explored/last-seen state. Aggregate identical source footprints with multiplicity; remove only actual old contributions. Reject unrepresentable displacements, use checked coordinate operations, and bound candidate enumeration by local footprint or actual cell count for large radii. Preserve ordinary existing pinned range/LOS and stealth/detection gates rather than silently adopting native skew geometry.
 
 **Status:** Implemented in authoritative `engine.MovementSight`, with 40,000-overlap, removal/rebuild, tiny-wrap, extreme-range, cache/revision/concurrency and privacy regressions. See [maintained visibility evidence](docs/retail-ai-maintained-visibility.md). This is not a full retail controller or native-coordinate engine migration.
+
+## AI-011 — Transport recruitment loses earlier success and misplaces sorted-tail insertions
+
+**Source:** `ai/strategy/scheduler/scheduler.cpp:Scheduler::Add_Transport_Matches_For_Goal`, approximately lines 2071–2149.
+
+**Evidence:** `match_added` is reset for each transport squad, so the final squad can erase an earlier successful match and incorrectly fall through to GOAL_FAILED. The routine also retains the pre-sort tail-head iterator across splicing/sorting. That iterator remains valid but no longer necessarily points to the sorted tail's beginning; a new higher-valued transport can consequently be inserted behind a lower-valued existing one.
+
+**Chosen mitigation:** Accumulate success across all transport squads (existing references still count, even with BAD current bids, as source specifies). Recompute existing transport bids, stable-sort only the unvisited suffix, then start new-match insertion at its actual beginning. Preserve source insertion-before-equals and never revisit the executed prefix. No usable/existing transport still follows failure rollback and demand accounting.
+
+**Status:** Implemented in the resumable Go execution coordinator. Literal tests cover a good first/bad last squad, existing BAD references, old-tail-head movement, equal insertion, no transport and restart across dynamic insertion/removal. Task bodies/pathfinding and durable gateway integration remain unimplemented; this is not a claim that the running controller now executes the full retail transport policy.
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 
