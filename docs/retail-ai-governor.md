@@ -1,0 +1,25 @@
+# Retail governor selection and unit-demand algorithms
+
+`ai/retail/governor*.go` ports source-backed **algorithms**, not a complete running governor. They consume supplied public rules and authorized own-empire facts; they cannot read canonical state, issue orders, create resources or consume RNG. Existing game policy/pins remain unchanged. Viewer-fact production and ordinary-command orchestration still require separate integration/acceptance.
+
+Reference root: `ctp2/ctp2_source_code/ctp2_code/`.
+
+## Implemented source semantics
+
+- `Governor::ComputeBestGovernment`: original ordered preference, enable/obsolete gates and inclusive city-limit threshold. No rank/cost heuristic replaces source order.
+- `CtpAi::SetResearch`: ordered researchability, active stop-research agreement in partner ordinal order, exact chaotic/lawful/duration branch chronology and explicit absence instead of invalid/unavailable-final selection. Lawful duration 21 still reaches the source's generic >20 branch; a new 50-turn-only rule would not match the code. Inactive/barbarian slots do not require fabricated proposal arguments.
+- `ComputeBestUnitType`: reverse unit-list scanning with player/city buildability; building and wonder lists scan forward. Wonder exclusion uses this actor's own construction information, not a hidden global opponent census.
+- `ComputeBestMilitaryReadiness`: configured level only; its support-cost branch performs no actual adjustment in source. Missing/invalid configuration returns an error rather than an uninitialized level.
+- `CtpAi::SpendGoldToRushBuy`: turns + ceil(1-threatRank*bonus), ascending priority/native ordinal, reserve truncation, exclude <=one-turn builds and **stop at the first unaffordable entry**. It does not skip ahead to cheap cities. Suggestions still need fresh quotes/ownership/budget validation per authoritative command.
+- `ComputeDesiredUnits`: exact BUILD_UNIT_LIST ordinal, floating assignment truncation before support carry, missing-category carry, integer hunger division before floor, free-support handling, unit/queue-head counts, conventional shield-cost totals, settler city-limit maximum, special/freight desired counts and sea/air transport distinctions. Air transport fallback requires sea desired ==0, not <=0. Signed in-range deficits/thresholds remain signed.
+- Garrison bookkeeping independently credits the same selected unit type to offense/defense/ranged lists, as source does. City completion and empire shortages are derived without changing authoritative units/cities.
+- `GetNeededUnitType/GetNeededGarrisonUnitType`: original production-deficit weighting and role order, special-role strict production-ratio gates, coastal/human governor distinctions and same-category city fallback. Settlers use maximum, not desired, counts. Zero denominator handling preserves source comparison outcomes without evaluating 0/0.
+- `GetMatchingSequence`: source metric precedence, inclusive top/bottom windows, priority ordering, last equal-priority match and last-record nonmatch fallback. DEFAULT is fallback-only; empty lists return no selection. The uninitialized/stale-rank/default paths are documented safety fixes, not new strategic weights.
+
+## Evidence and boundaries
+
+The three new source fixtures preceded each API and produced missing-API compile RED: `/tmp/ctp-retail-ai-governor{-demand,-production,}-red.log`. Review then reproduced incorrect rejection of unused inactive/barbarian agreement arguments before fixing it (`/tmp/ctp-retail-ai-governor-inactive-agreement-red.log`). Tests contain literal support totals, desired/garrison counts, source role ordinals, integer/float rounding, thresholds, list outcomes, chronology, no-type/freight errors and same-list fallback expectations. Already-green review invariants were not sabotaged.
+
+AI-003 and AI-012 record missing research/type/configuration and governor safety deviations. AI-001 additionally identifies hidden global extrema used by source own-city rank fallbacks; the future observer-relative rank producer must not copy that leak.
+
+These fixtures are not authenticated vanilla coefficient goldens, an independent retail execution oracle, a complete governor, or a claim of turn-by-turn controller parity. Build-sequence item execution, sliders, population assignment, roads/public works, goods trade, endgame, full strategic-state orchestration and durable command integration remain unchecked in [the full rewrite status](../plans/checklists/retail-ai-rewrite.md).

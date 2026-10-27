@@ -50,6 +50,13 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [x] Source review; fresh full repository tests, affected race suites, vet and exact 140-file inventory passed; unchanged normal hook retained for atomic commit. Correct prior pointer-tie overstatement using the supplied priority-only operator< evidence (AI-009). [Evidence](../../docs/retail-ai-execution.md).
 - [ ] Full task bodies/rally/pathfinding, goal/squad reconciliation, controller orchestration and durable command-plus-memory transactions. Scheduler-component checkpoints alone do not complete these.
 
+## Governor selection and economy algorithms (in progress)
+- [x] Read government/research/readiness, build-list selection/sequence, desired-unit and rush-buy source, including unsafe missing-record/default/zero-division paths.
+- [x] RED/GREEN: exact ordered government/research/build-list/rush-buy choices, readiness configuration and safe unavailable choices; Go-only source fixtures. Review reproduced/fixed unused inactive agreement argument rejection via runtime RED.
+- [x] RED/GREEN: source desired-unit support allocation, queued-unit counts, signed transport/freight/settler/garrison demand, category production weighting, city fallback and sequence matching. Preserve integer division before floor, role ordinals, strict ratio gates and source demand signs. AI-003/AI-012 mitigations documented.
+- [ ] Finish slider/population/road/public-works/trade/endgame algorithms, viewer-fact producers and authoritative command orchestration; do not mark the whole governor complete from selectors alone.
+- [x] Selection/demand/production-algorithm review; fresh full repository tests, affected race suites, vet and exact 143-file inventory passed; normal hook retained for atomic increment. [Evidence](../../docs/retail-ai-governor.md). This does not complete the full governor.
+
 ## Full replacement — not covered by navigation compatibility tests
 - [ ] Complete pinned retail AI data schemas and reference closure.
 - [ ] Versioned persistent AI memory, complete action sequencing and save/replay migration policy.

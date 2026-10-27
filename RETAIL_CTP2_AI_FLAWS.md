@@ -10,7 +10,7 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Chosen mitigation:** Build each controller's analysis only from its authorized viewer projection, explicit historical observations and legitimately disclosed diplomatic intelligence. Unknown facts stay unknown; last-seen information must not update from live hidden objects. No canonical world pointer, global foreign army enumeration or hidden-terrain heuristic inside AI. Changing only an unobserved enemy must not affect the controller's inputs, chosen commands or RNG consumption.
 
-**Status:** The existing projection-only driver boundary is enforced by existing privacy tests. A full observer-relative retail map-analysis port and its noninterference suite are **not implemented**.
+**Status:** The existing projection-only driver boundary is enforced by existing privacy tests. A full observer-relative retail map-analysis port and its noninterference suite are **not implemented**. Additional source review found `GetProductionRank/GetGrowthRank/GetCommerceRank(all_players=false)` fall back to global all-player extrema when the owner's range is zero. Even an own-city governor rank must not use hidden opponents to break that tie; its observer-relative producer remains to be implemented/tested.
 
 ## AI-002 — Aircraft-carrier lookup does not assign its output distance
 
@@ -30,7 +30,7 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Chosen mitigation:** Represent selection as an optional valid/researchable advance, preserve ordered retail list and agreement/personality logic, and revalidate through the normal command gateway. Do not submit a negative, nonexistent, already-owned or otherwise unavailable advance. Document source-supported exhausted-research tax behavior separately rather than inferring it from invalid indexing. Tests must cover empty list, unavailable final record, stop-research agreements and exhausted tree.
 
-**Status:** Current heuristic research selection already uses projected available advances; full retail list/agreement/personality selection is **not implemented**.
+**Status:** Current heuristic research selection already uses projected available advances. The separate Go governor selector now implements ordered retail researchability/agreement/trust-duration decisions and returns explicit absence for empty, unavailable or entirely agreement-blocked lists. It does not activate the full research/personality controller or invent a zero-science-tax exhaustion command.
 
 ## AI-004 — Trade-risk analysis divides by empty path length
 
@@ -109,6 +109,16 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 **Chosen mitigation:** Accumulate success across all transport squads (existing references still count, even with BAD current bids, as source specifies). Recompute existing transport bids, stable-sort only the unvisited suffix, then start new-match insertion at its actual beginning. Preserve source insertion-before-equals and never revisit the executed prefix. No usable/existing transport still follows failure rollback and demand accounting.
 
 **Status:** Implemented in the resumable Go execution coordinator. Literal tests cover a good first/bad last squad, existing BAD references, old-tail-head movement, equal insertion, no transport and restart across dynamic insertion/removal. Task bodies/pathfinding and durable gateway integration remain unimplemented; this is not a claim that the running controller now executes the full retail transport policy.
+
+## AI-012 — Governor missing-type/default paths access invalid or indeterminate state
+
+**Source:** `ai/CityManagement/governor.cpp:ComputeDesiredUnits`, `ComputeBestMilitaryReadiness`, `GetMatchingSequence` and `GetGovernmentAdvice`.
+
+**Evidence:** Settler demand indexes `m_currentUnitCount[best_unit_type]` before checking that best_unit_type is nonnegative. Freight demand divides by selected unit movement capacity before converting ceil to an integer. Missing ReadinessLevel leaves the returned local uninitialized. A later DEFAULT sequence element with Top/Bottom can consume stale/uninitialized rank after an earlier winner. Empty sequence fallback indexes elem_num-1. The advice routine also looks up the new government for both old/new comparisons and can access -1 when none is available.
+
+**Chosen mitigation:** Represent unavailable types/sequences explicitly; a missing settler yields no demand and no array access. Reject selected nonpositive freight capacity rather than divide by zero. Require valid configured readiness and treat DEFAULT as fallback-only without reading prior metric state. Empty sequence means no choice, not an arbitrary record. Preserve normal list order, support carry, integer division/truncation, signed in-range demand and strict comparisons; checked wide arithmetic rejects invalid numeric overflow. Any future advice port must separately validate both government identities and compare the actual current record.
+
+**Status:** Implemented in the pure governor selectors/demand/production-category algorithms, with literal source outcomes and absent/zero/overflow/default cases. Complete production sequences, sliders, population, road/public-works/trade/endgame execution, advice and viewer/command integration remain unimplemented. No new units, gold or AI-only grants are created by these helpers.
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 

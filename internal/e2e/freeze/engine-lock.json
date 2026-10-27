@@ -110,6 +110,18 @@
       "sha256": "de6452c7aba3f736d433c3e5f2fdb3abbc12c5cabf3c9fd4f286d5c35ce99f00"
     },
     {
+      "path": "internal/gameplay/ai/retail/governor.go",
+      "sha256": "43f224fc25c5d24412de74348184b137cb1fd40465cc96638ce1434dcc8b4585"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/governor_demand.go",
+      "sha256": "c85ab741f173b5a5dc9dd5f8f720acebbb5ce592f01c0aa1e86becd2f03d017a"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/governor_production.go",
+      "sha256": "f0aa2680e2e9d54b32117b709f5323a06f3c6a660b052e0fe35351ec74a51e21"
+    },
+    {
       "path": "internal/gameplay/combat/http.go",
       "sha256": "7725bdb41688934858d2b336037864e264139b7d884e48866ccef6e0fb322281"
     },
