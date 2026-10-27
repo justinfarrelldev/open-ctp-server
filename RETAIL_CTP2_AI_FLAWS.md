@@ -62,6 +62,34 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Static composition is implemented in `rules.OriginalAIProgram`, using owned Go trees/slices and exact prefix/keyed/optional-presence behavior, with source-backed merge/reconstruction/concurrency tests. Persistent active-strategy selection and the running retail controller remain unimplemented. See [composition evidence](docs/retail-ai-composition.md).
 
+## AI-007 — Invalid plan can prevent scheduler iteration from advancing
+
+**Source:** `ai/strategy/scheduler/scheduler.cpp:Scheduler::Sort_Matches`, approximately lines 550–580; `Plan::Plan_Is_Needed_And_Valid` rejects missing goal/squad or an empty squad.
+
+**Evidence:** The invalid-plan branch asserts and then `continue`s without incrementing or erasing the current iterator. With assertions disabled, a stale plan can loop forever.
+
+**Chosen mitigation:** Validate identifiers, references and complete historical agent order before allocation. Remove pruned/incompatible/dead/empty references through bounded reconciliation rather than revisiting an invalid entry indefinitely. A malformed graph returns an error, not a successful turn completion.
+
+**Status:** Implemented for the Go allocation-phase kernel, with malformed-link/duplicate/history/cancellation tests. Full execution lifecycle and persistent scheduler reconciliation remain unported.
+
+## AI-008 — Scoring, plan averaging and zero-speed conversions are unsafe
+
+**Source:** `ai/strategy/goals/ctpgoal.cpp:Compute_Raw_Priority/Compute_Matching_Value`; `ai/strategy/scheduler/Plan.cpp:Compute_Matching_Value`; `squads/squad_Strength.cpp` count arithmetic.
+
+**Evidence:** Priority converts to signed utility before clamping. ETA divides by minimum movement without checking zero; converting non-finite/out-of-range terms is unsafe. Plan averaging accumulates signed-32-bit utilities and a signed-16-bit army count before division, so many valid positive bids can overflow. Narrow strength counts also wrap in extreme cases.
+
+**Chosen mitigation:** Preserve valid-range source arithmetic, float32 intermediate distinctions, signed truncation and exact boundary behavior. Use wide checked count/sum intermediates. A stationary army cannot bid for a nonlocal destination; a zero-distance task has zero ETA even with zero movement. Non-finite/out-of-range score terms produce explicit errors rather than undefined conversions. Preserve signed source value sums rather than inventing a nonnegative shield-cost constraint.
+
+**Status:** Implemented in the pure Go arithmetic/allocation core with literal precision/truncation/bounds/overflow and zero-speed gate cases. This does not certify or activate a full goal producer or controller.
+
+## AI-009 — Raw-pointer goal ties are not reproducible identities
+
+**Source:** `Scheduler::Prioritize_Goals` sorts `Sorted_Goal_ptr` pairs with `std::greater`; equal priority falls through to the goal pointer. Plan and agent list sorts themselves are stable by matching value.
+
+**Chosen mitigation:** Replace equal-priority goal pointer order with recorded creation sequence (oldest first), then stable goal ID if sequences coincide. Preserve historical plan/agent order for equal matching values and goal database ordinal for cross-type undercommit ties. This deliberately changes pointer-dependent ties, which cannot be replayed portably.
+
+**Status:** Implemented and tested in the allocation kernel. The running controller has not switched; durable recording/versioning of new-policy creation sequences remains part of the unimplemented AI-memory integration.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.

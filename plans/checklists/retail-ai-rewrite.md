@@ -31,9 +31,10 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [x] RED: immutable compiled policy, exact inherited/ordered strategy and diplomacy overlay semantics, constructor/presence behavior, scalar/struct/list replacement, ownership and restart/rebuild. Missing API compile RED recorded separately.
 - [x] GREEN/refactor: source-backed static policy composition with owned slices and defensive getters; no map union, deep merge or priority reordering. [Evidence](../../docs/retail-ai-composition.md). Persistent active-strategy selection remains open.
 - [x] Composition review/gates: full repository tests, relevant race suites, vet and exact 134-file inventory passed; normal hook retained for the atomic increment.
-- [ ] RED: strength predicates/scaling, exact priority and bid arithmetic, class masks, plan averaging, goal pruning, resource allocation/rollback and failure lifecycle with justified Go-only outcomes.
-- [ ] GREEN/refactor: deterministic allocation core, bounded invalid-plan handling and source-flaw documentation.
-- [ ] Verify composition/core suites, race, full repository tests, vet, exact freeze inventory and normal hooks; review before atomic commits.
+- [x] RED: strength predicates/scaling, exact priority/bid arithmetic, class masks, plan averaging, pruning and allocation-only rollback with justified Go-only outcomes. Missing-API RED and runtime history/cancellation/admission failures recorded separately.
+- [x] GREEN/refactor/review: immutable allocation-phase kernel; retain historical BAD plans and stable match order, reset commitments by source orders/war state, use database-type rollback order and carry demand across passes. Bounded malformed-plan handling and numeric/pointer-tie deviations documented. [Evidence](../../docs/retail-ai-allocation.md).
+- [ ] Implement/test Match_Resources(true) completion/failure/transport lifecycle and persistent squad/goal reconciliation. Allocation-only tests are not full scheduler acceptance.
+- [x] Composition/core repository tests, relevant race suites, vet and exact 136-file inventory passed; source review and normal hooks retained for atomic increments.
 
 ## Full replacement — not covered by navigation compatibility tests
 - [ ] Complete pinned retail AI data schemas and reference closure.

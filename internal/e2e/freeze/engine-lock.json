@@ -90,6 +90,14 @@
       "sha256": "191c928b0df84b3f24d09aba92ff5fadfe1e98e87f80f438dacc756062ee9f7d"
     },
     {
+      "path": "internal/gameplay/ai/retail/allocation.go",
+      "sha256": "33aa5cc2179232edb653490c64f1fcf849c37108126a28d6ca6e8cd2310f5f49"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/arithmetic.go",
+      "sha256": "05ddd36223909a8f0cec6ce9f8fe708951252bfaedfa8e18f26247c92c91aa14"
+    },
+    {
       "path": "internal/gameplay/combat/http.go",
       "sha256": "7725bdb41688934858d2b336037864e264139b7d884e48866ccef6e0fb322281"
     },
