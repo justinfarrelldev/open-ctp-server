@@ -212,10 +212,11 @@ func planProjection(projection visibility.Projection, playerID string, history [
 	candidates = append(candidates, combatCandidates(projection, playerID)...)
 	candidates = append(candidates, transportCandidates(projection, playerID)...)
 	candidates = append(candidates, terrainImprovementCandidates(projection, playerID)...)
-	embassy := embassyCandidates(projection, playerID, visited)
+	navigation := visibility.NewMovementPlanner(projection)
+	embassy := embassyCandidates(projection, playerID, visited, navigation)
 	candidates = append(candidates, embassy...)
 	if len(embassy) == 0 {
-		candidates = append(candidates, explorationCandidates(projection, playerID, visited)...)
+		candidates = append(candidates, explorationCandidates(projection, playerID, visited, navigation)...)
 	}
 	cityTiles := ownedCityTiles(projection, playerID)
 	ownedCityCount := len(cityTiles)
@@ -1449,7 +1450,7 @@ func combatDomainsCompatible(attacker, defender visibility.UnitProjection) bool 
 	return attacker.Domain == "" || defender.Domain == "" || attacker.Domain == defender.Domain || attacker.Domain == engine.DomainAmphibious || defender.Domain == engine.DomainAmphibious
 }
 
-func embassyCandidates(projection visibility.Projection, playerID string, visited map[string]bool) []Candidate {
+func embassyCandidates(projection visibility.Projection, playerID string, visited map[string]bool, navigation *visibility.MovementPlanner) []Candidate {
 	knownEmbassies := make(map[string]bool, len(projection.EmbassyPlayerIDs))
 	for _, embassyPlayerID := range projection.EmbassyPlayerIDs {
 		knownEmbassies[embassyPlayerID] = true
@@ -1484,7 +1485,7 @@ func embassyCandidates(projection visibility.Projection, playerID string, visite
 				if target.Stale || !adjacentOnMap(projection, target, cityTile) {
 					continue
 				}
-				path, err := visibility.PlanForAI(projection, unit.ID, target.ID)
+				path, err := navigation.PlanForAI(unit.ID, target.ID)
 				if err != nil || len(path) == 0 {
 					continue
 				}
@@ -1511,7 +1512,7 @@ func projectionTile(projection visibility.Projection, tileID string) (visibility
 	return visibility.TileProjection{}, false
 }
 
-func explorationCandidates(projection visibility.Projection, playerID string, visited map[string]bool) []Candidate {
+func explorationCandidates(projection visibility.Projection, playerID string, visited map[string]bool, navigation *visibility.MovementPlanner) []Candidate {
 	pursuitCities := unresolvedRelationshipTiles(projection, playerID)
 	resolvedCities := resolvedRelationshipTiles(projection, playerID)
 	home, hasHomeCity := ownVisibleCityTile(projection, playerID)
@@ -1526,7 +1527,7 @@ func explorationCandidates(projection visibility.Projection, playerID string, vi
 			if tile.Stale || tile.ID == unit.TileID {
 				continue
 			}
-			path, err := visibility.PlanForAI(projection, unit.ID, tile.ID)
+			path, err := navigation.PlanForAI(unit.ID, tile.ID)
 			if err != nil || len(path) == 0 {
 				continue
 			}

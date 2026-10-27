@@ -75,7 +75,7 @@
     },
     {
       "path": "internal/gameplay/ai/ai.go",
-      "sha256": "4ec1913f9cc1cb239576299a253912664bf43f92d39682afe248f773705fda3a"
+      "sha256": "a0c6cbf2f59624c9ffea0cdd0f1277df771a89aa351ed17ee0ecbcb048607548"
     },
     {
       "path": "internal/gameplay/ai/defender_research.go",
@@ -386,6 +386,10 @@
       "sha256": "8a342c8521aa1537aabd781c2bfa5114e37337e1690a08daa3b290354a160661"
     },
     {
+      "path": "internal/gameplay/visibility/movement_planner.go",
+      "sha256": "8bd3785940222cee86e43a3ebab9b1deaa807a5dc4348313cdd175a8685081a9"
+    },
+    {
       "path": "internal/gameplay/visibility/player_identity.go",
       "sha256": "a569575dca427ed414e7ad4414293d8d661773042067c093b0bfcb88a0a62012"
     },
@@ -403,7 +407,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "954f6c8be70ca0442bd8e5a4fdf9238e401df75fc418405c0dd6ff8ffa2e18fc"
+      "sha256": "0705db06dfc66452283ae521784392c011b41fd2da717446a75b5ee68f1434fc"
     },
     {
       "path": "internal/runtime/runtime.go",
