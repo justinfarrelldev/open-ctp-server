@@ -295,7 +295,11 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_limits.go",
-      "sha256": "085726329e525b7e6ab782338c2414374e8a17bfb48c2c29f719232efb6d76c6"
+      "sha256": "bd3d1a2d0e8bcb9e9b59068c2004017cc4383e0b2a65356320ceae6a74cf9ad0"
+    },
+    {
+      "path": "internal/gameplay/rules/original_ai_program.go",
+      "sha256": "41411cd36b8d340c2f4d953ebf3399e1f4d2de63f8ba593e5352eadfe57018d5"
     },
     {
       "path": "internal/gameplay/rules/original_ai_references.go",
@@ -303,7 +307,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_schema.go",
-      "sha256": "030467cf621962a5afcbfbe9e1e26539ebdc92d3bafaa3e420f632c70bda721b"
+      "sha256": "50cf08d664f5d69b57e5457039acc79d7446941766412f966b07d9cd94f2714f"
     },
     {
       "path": "internal/gameplay/rules/retail_catalog.go",

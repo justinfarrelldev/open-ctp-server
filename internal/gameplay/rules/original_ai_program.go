@@ -1,0 +1,258 @@
+package rules
+
+import (
+	"fmt"
+	"strings"
+)
+
+// OriginalAIProgram is an immutable, indexed static policy catalog. Construction
+// verifies and owns the complete graph once; composition never rereads files,
+// recompiles schemas or consults world/player state. It is not the AI driver.
+type OriginalAIProgram struct {
+	hash    string
+	schemas map[string]aiRecordSchema
+	records map[string]map[string]RetailRawRecord
+}
+
+func NewOriginalAIProgram(catalog OriginalAICatalog) (*OriginalAIProgram, error) {
+	raw, hash, err := CanonicalOriginalAI(catalog)
+	if err != nil {
+		return nil, err
+	}
+	owned, err := DecodeOriginalAI(raw, hash)
+	if err != nil {
+		return nil, err
+	}
+	schemas, _, err := originalAISchemas()
+	if err != nil {
+		return nil, err
+	}
+	program := &OriginalAIProgram{hash: hash, schemas: schemas, records: make(map[string]map[string]RetailRawRecord)}
+	for _, file := range owned.Files {
+		for _, record := range file.Records {
+			if program.records[record.Kind] == nil {
+				program.records[record.Kind] = make(map[string]RetailRawRecord)
+			}
+			program.records[record.Kind][strings.ToLower(record.ID)] = record
+		}
+	}
+	return program, nil
+}
+func (p *OriginalAIProgram) ContentHash() string {
+	if p == nil {
+		return ""
+	}
+	return p.hash
+}
+
+// OriginalAIEffectiveRecord preserves both values and the base optional masks.
+// Generated Strategy/Diplomacy Merge updates values but does not OR masks into
+// the destination. Absent getters return an explicit false, never an undefined
+// out-parameter. All array/struct returns are defensive copies.
+type OriginalAIEffectiveRecord struct {
+	kind    string
+	schema  []aiSchemaField
+	values  map[string][]RetailRawField
+	present map[string]bool
+}
+
+// Strategy follows Diplomat::SetStrategy then ordered MergeStrategy calls. The
+// overlay order is caller-owned strategic state; it is never silently sorted.
+func (p *OriginalAIProgram) Strategy(base string, overlays []string) (*OriginalAIEffectiveRecord, error) {
+	result, err := p.resolve("Strategy", base)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range overlays {
+		chain, err := p.chain("Strategy", id)
+		if err != nil {
+			return nil, err
+		}
+		for i := len(chain) - 1; i >= 0; i-- {
+			result.merge(chain[i])
+		}
+	}
+	return result, nil
+}
+
+// Diplomacy follows Diplomat::ChangeDiplomacy's root-copy/child-merge sequence.
+func (p *OriginalAIProgram) Diplomacy(id string) (*OriginalAIEffectiveRecord, error) {
+	return p.resolve("Diplomacy", id)
+}
+
+func (p *OriginalAIProgram) chain(kind, id string) ([]RetailRawRecord, error) {
+	if p == nil {
+		return nil, fmt.Errorf("original AI program is unavailable")
+	}
+	var chain []RetailRawRecord
+	// Catalog validation forbids cycles. Retain a local guard so this operation
+	// remains bounded even if future construction changes introduce a regression.
+	seen := make(map[string]bool)
+	for id != "" {
+		key := strings.ToLower(id)
+		record, ok := p.records[kind][key]
+		if !ok || seen[key] {
+			return nil, fmt.Errorf("invalid %s strategy/inheritance reference %q", kind, id)
+		}
+		seen[key] = true
+		chain = append(chain, record)
+		id = record.FirstValue("Inherit")
+	}
+	if len(chain) == 0 {
+		return nil, fmt.Errorf("empty original AI %s reference", kind)
+	}
+	return chain, nil
+}
+func (p *OriginalAIProgram) resolve(kind, id string) (*OriginalAIEffectiveRecord, error) {
+	chain, err := p.chain(kind, id)
+	if err != nil {
+		return nil, err
+	}
+	result := &OriginalAIEffectiveRecord{kind: kind, schema: p.schemas[kind].Fields, values: make(map[string][]RetailRawField), present: make(map[string]bool)}
+	for _, field := range chain[len(chain)-1].Fields {
+		result.values[field.Key] = append(result.values[field.Key], cloneRetailFields([]RetailRawField{field})[0])
+		result.present[field.Key] = true
+	}
+	for i := len(chain) - 2; i >= 0; i-- {
+		result.merge(chain[i])
+	}
+	return result, nil
+}
+
+func (r *OriginalAIEffectiveRecord) merge(source RetailRawRecord) {
+	incoming := make(map[string][]RetailRawField)
+	for _, field := range source.Fields {
+		incoming[field.Key] = append(incoming[field.Key], field)
+	}
+	keyed := map[string]string{"GoalElement": "Goal", "BuildListSequenceElement": "BuildListSequence", "ProposalElement": "Proposal"}
+	for _, definition := range r.schema {
+		fields := incoming[definition.Name]
+		if len(fields) == 0 {
+			continue
+		}
+		current := r.values[definition.Name]
+		switch {
+		case definition.Name == "Government":
+			// Retail grows for a longer incoming list, otherwise replaces a prefix and
+			// retains the old tail. Go slices avoid the source delete/new[] mismatch.
+			if len(fields) > len(current) {
+				r.values[definition.Name] = cloneRetailFields(fields)
+			} else {
+				for i := range fields {
+					current[i] = cloneRetailFields(fields[i : i+1])[0]
+				}
+			}
+		case definition.Name == "Inherit":
+			for i := 0; i < len(current) && i < len(fields); i++ {
+				current[i] = cloneRetailFields(fields[i : i+1])[0]
+			}
+		case keyed[definition.Name] != "":
+			key := keyed[definition.Name]
+			for i := range current {
+				for _, field := range fields {
+					if strings.EqualFold(current[i].FirstValue(key), field.FirstValue(key)) {
+						current[i] = cloneRetailFields([]RetailRawField{field})[0]
+					}
+				}
+			}
+		case definition.Repeated:
+			// PopAssignmentElement and SliderElement equality return false in the
+			// supplied generated headers. No match means no replacement or append.
+		case definition.Optional || definition.Type == "bits":
+			r.values[definition.Name] = cloneRetailFields(fields)
+			// Non-Bit improvement-list records are not copied by generated Merge.
+		}
+	}
+}
+
+func (r *OriginalAIEffectiveRecord) definition(key string) (aiSchemaField, bool) {
+	if r == nil {
+		return aiSchemaField{}, false
+	}
+	return findAIField(r.schema, key)
+}
+func (r *OriginalAIEffectiveRecord) available(definition aiSchemaField) bool {
+	return !definition.Optional || r.present[definition.Name]
+}
+
+// Scalar models a source accessor, including optional presence. Required
+// numeric constructor defaults are zero; unresolved reference defaults are absent.
+func (r *OriginalAIEffectiveRecord) Scalar(key string) (string, bool) {
+	definition, ok := r.definition(key)
+	if !ok || definition.Repeated || definition.Type == "struct" || definition.Type == "bits" || definition.Type == "flag" || !r.available(definition) {
+		return "", false
+	}
+	if fields := r.values[definition.Name]; len(fields) > 0 && len(fields[0].Values) > 0 {
+		return fields[0].Values[0], true
+	}
+	if definition.Type == "int" || definition.Type == "float" {
+		return "0", true
+	}
+	return "", false
+}
+func (r *OriginalAIEffectiveRecord) Values(key string) []string {
+	definition, ok := r.definition(key)
+	if !ok || !r.available(definition) {
+		return nil
+	}
+	var values []string
+	for _, field := range r.values[definition.Name] {
+		values = append(values, field.Values...)
+	}
+	return values
+}
+func (r *OriginalAIEffectiveRecord) Elements(key string) []RetailRawField {
+	definition, ok := r.definition(key)
+	if !ok || !definition.Repeated || definition.Type != "struct" {
+		return nil
+	}
+	fields := cloneRetailFields(r.values[definition.Name])
+	for i := range fields {
+		fields[i].Fields = originalAIConstructorFields(fields[i].Fields, definition.Fields)
+	}
+	return fields
+}
+func (r *OriginalAIEffectiveRecord) Block(key string) (RetailRawField, bool) {
+	definition, ok := r.definition(key)
+	if !ok || definition.Repeated || definition.Type != "struct" || !r.available(definition) {
+		return RetailRawField{}, false
+	}
+	fields := r.values[definition.Name]
+	if len(fields) == 0 {
+		return RetailRawField{}, false
+	}
+	result := cloneRetailFields(fields[:1])[0]
+	result.Fields = originalAIConstructorFields(result.Fields, definition.Fields)
+	return result, true
+}
+func originalAIConstructorFields(fields []RetailRawField, schema []aiSchemaField) []RetailRawField {
+	present := make(map[string]bool)
+	for _, field := range fields {
+		present[field.Key] = true
+	}
+	for _, definition := range schema {
+		if !present[definition.Name] && !definition.Optional && !definition.Repeated && (definition.Type == "int" || definition.Type == "float") {
+			fields = append(fields, RetailRawField{Key: definition.Name, Values: []string{"0"}})
+		}
+	}
+	return fields
+}
+
+func (r *OriginalAIEffectiveRecord) Goals() ([]OriginalAIGoalElement, error) {
+	if r == nil || r.kind != "Strategy" {
+		return nil, fmt.Errorf("effective record is not a strategy")
+	}
+	return originalAIStrategyGoals(r.Elements("GoalElement"))
+}
+func (r *OriginalAIEffectiveRecord) GoalByID(id string) (OriginalAIGoalElement, error) {
+	goals, err := r.Goals()
+	if err != nil {
+		return OriginalAIGoalElement{}, err
+	}
+	for _, goal := range goals {
+		if strings.EqualFold(goal.GoalID, id) {
+			return goal, nil
+		}
+	}
+	return OriginalAIGoalElement{}, fmt.Errorf("strategy has no original goal %q", id)
+}

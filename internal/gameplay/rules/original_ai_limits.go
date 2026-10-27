@@ -50,14 +50,18 @@ func (c OriginalAICatalog) StrategyGoals(id string) ([]OriginalAIGoalElement, er
 	if !ok {
 		return nil, fmt.Errorf("original AI strategy %q not found", id)
 	}
+	return originalAIStrategyGoals(record.Fields)
+}
+
+func originalAIStrategyGoals(fields []RetailRawField) ([]OriginalAIGoalElement, error) {
 	var goals []OriginalAIGoalElement
-	for _, field := range record.Fields {
+	for _, field := range fields {
 		if field.Key != "GoalElement" {
 			continue
 		}
 		element := OriginalAIGoalElement{GoalID: field.FirstValue("Goal"), EvalPerCity: field.HasFlag("EvalPerCity"), ExecPerCity: field.HasFlag("ExecPerCity"), PerCity: field.HasFlag("PerCity")}
 		if element.GoalID == "" {
-			return nil, fmt.Errorf("strategy %s contains GoalElement without a Goal", id)
+			return nil, fmt.Errorf("strategy contains GoalElement without a Goal")
 		}
 		// Types, ranges and references have already been checked above. Missing
 		// numeric values preserve the generated record constructor's zero defaults.

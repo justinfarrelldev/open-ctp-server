@@ -60,7 +60,7 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Chosen mitigation:** Use owned Go slices for versioned strategy state and retain the source's ordered partial-update semantics without manual deallocation or shared mutable parent arrays. Add merge/restart/ownership tests before implementing composition; simply replacing every array with the incoming array would not preserve the source's behavior.
 
-**Status:** Documented port requirement. The new data catalog owns its parsed trees, but full retail strategy composition is **not implemented**.
+**Status:** Static composition is implemented in `rules.OriginalAIProgram`, using owned Go trees/slices and exact prefix/keyed/optional-presence behavior, with source-backed merge/reconstruction/concurrency tests. Persistent active-strategy selection and the running retail controller remain unimplemented. See [composition evidence](docs/retail-ai-composition.md).
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 

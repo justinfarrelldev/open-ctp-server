@@ -19,6 +19,7 @@ var originalAISchemaFiles embed.FS
 type aiSchemaField struct {
 	Name, Type, Reference string
 	Repeated              bool
+	Optional              bool // original Bit(...) presence mask, not value != zero
 	MaxCount              int
 	Members               []string
 	Fields                []aiSchemaField
@@ -244,6 +245,7 @@ func (p *aiTokenParser) schemaFields(structs map[string][]aiSchemaField) ([]aiSc
 			}
 		} else {
 			if typ == "bit" {
+				field.Optional = true
 				field.Type = "flag"
 				if p.peek() == "(" {
 					p.take()

@@ -26,6 +26,15 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [x] Verify full `go test ./...`, relevant rules/importer/AI/visibility race suites, `go vet ./...`, exact 133-file freeze inventory and unchanged normal hook; review source/deviation evidence. Data admission is an atomic Go-only increment, not a controller switch. Evidence: [data admission](../../docs/retail-ai-data.md).
 - [ ] Obtain/authenticate original installation AI data; compare complete policy outcomes against a retail reference. Schema-compatible synthetic tests are not retail-value proof. Read-only admission of the available modified installation correctly fails at `Goals.txt:38` with zero stdout.
 
+## Retail composition and allocation core (current batch)
+- [x] Read generated Strategy/Diplomacy Merge, Diplomat inheritance, Goal/Plan/Squad strength/commitment and scheduler matching/pruning source.
+- [x] RED: immutable compiled policy, exact inherited/ordered strategy and diplomacy overlay semantics, constructor/presence behavior, scalar/struct/list replacement, ownership and restart/rebuild. Missing API compile RED recorded separately.
+- [x] GREEN/refactor: source-backed static policy composition with owned slices and defensive getters; no map union, deep merge or priority reordering. [Evidence](../../docs/retail-ai-composition.md). Persistent active-strategy selection remains open.
+- [x] Composition review/gates: full repository tests, relevant race suites, vet and exact 134-file inventory passed; normal hook retained for the atomic increment.
+- [ ] RED: strength predicates/scaling, exact priority and bid arithmetic, class masks, plan averaging, goal pruning, resource allocation/rollback and failure lifecycle with justified Go-only outcomes.
+- [ ] GREEN/refactor: deterministic allocation core, bounded invalid-plan handling and source-flaw documentation.
+- [ ] Verify composition/core suites, race, full repository tests, vet, exact freeze inventory and normal hooks; review before atomic commits.
+
 ## Full replacement — not covered by navigation compatibility tests
 - [ ] Complete pinned retail AI data schemas and reference closure.
 - [ ] Versioned persistent AI memory, complete action sequencing and save/replay migration policy.
