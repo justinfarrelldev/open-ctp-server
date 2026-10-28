@@ -102,6 +102,10 @@
       "sha256": "9ce8fed485288fb536fd42f9c8e6068ffb8978ab717b93c13476def263f6c360"
     },
     {
+      "path": "internal/gameplay/ai/retail/analysis_grid.go",
+      "sha256": "26d96a723643c8b8040a5b6735368ae3ae0c1e905c45420a1781ce9762f0449f"
+    },
+    {
       "path": "internal/gameplay/ai/retail/arithmetic.go",
       "sha256": "05ddd36223909a8f0cec6ce9f8fe708951252bfaedfa8e18f26247c92c91aa14"
     },

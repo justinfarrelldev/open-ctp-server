@@ -148,6 +148,36 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Pure economic assessment implemented/tested with individual-city gates, franchise/readiness equality, zero income, wage boundaries, negative trade, exact allowed deficit, excessive/unaffordable deficits, gross-versus-net differences and numeric/identity rejection. Complete fresh city forecast producers and live orchestration remain unimplemented; the live controller and full forecast path are not claimed fixed from assessment alone.
 
+## AI-016 — Map-analysis grid bounds, wrong value extrema and risk return
+
+**Source:** `ai/mapanalysis/mapgrid.h:Resize/Relax`; `mapanalysis.cpp:GetMaxAlliedValue/GetMaxEnemyValue/MostAtRiskCity/AtRiskCitiesValue`.
+
+**Evidence:** Grid padding tests a nonzero quotient instead of a nonzero remainder; small dimensions versus resolution can leave zero-sized arrays, and the active relaxation unconditionally wraps both axes. Value extrema read threat grids instead of value grids. MostAtRiskCity returns the last iterated ratio, not the chosen city's ratio (and reads an uninitialized ratio with no cities). AtRiskCitiesValue can pass the all-opponents sentinel -1 to the nuclear-weapon array accessor.
+
+**Chosen mitigation:** Explicit public geometry/positive resolution, checked ceil dimensions without phantom cells, pinned wrapping and bounded local relaxation storage. Keep source two-step integer/float32 attenuation and all-eight-neighbor order rather than inventing different influence weights. Correct value extrema to value grids, retain the selected city's risk and use explicit missing/sentinel handling rather than negative indexing. Use only viewer-authorized facts; AI-001 continues to prohibit unseen censuses/global rank fallback. Current server rectangular geometry remains pinned, not silently changed to native skew MapPoint storage.
+
+**Status:** The bounded immutable influence grid, pinned wrapping/ceil geometry, source two-stage arithmetic, owned scratch and zero-value/cancellation/overflow hardening are implemented/tested. Wrong value extrema, risk-selection/sentinel paths and complete authorized map-analysis producers remain unfinished; no complete map analysis or live-policy fix is claimed.
+
+## AI-017 — Road neighbor comparison squares a squared distance and truncates threat ranks
+
+**Source:** `ai/CityManagement/governor.cpp:ComputeRoadPriorities`.
+
+**Evidence:** neighbor_dist is GetSquaredDistance; min_dist is replaced with that squared distance then squared again in the next comparison, so a farther later city can displace the nearest. The normalized double threat rank is stored in sint32, discarding most nonzero priorities. The initial width*height and subsequent squaring can overflow.
+
+**Chosen mitigation:** Compare checked squared distances in the same units, retain source first-tie order, preserve double threat ranks and explicit no-neighbor outcomes; road routing must use known geometry/terrain and ordinary public-works commands.
+
+**Status:** Documented requirement; full road/public-works implementation remains unfinished.
+
+## AI-018 — Cargo army strength uses the carrier's hitpoints
+
+**Source:** `gs/gameobj/ArmyData.cpp:GetArmyStrength` cargo branch.
+
+**Evidence:** Iterates cargo records but reads m_array[i].GetHP(), the carrier, for every cargo contribution. A damaged carrier therefore changes the modeled health of unrelated cargo. Foreign cargo/health are also not automatically viewer-authorized.
+
+**Chosen mitigation:** Use each authorized contributing unit's own health, keep hidden cargo absent, and label public-type estimates as estimates rather than hidden actual strength. Retain source category/transport semantics only where safe and supported by authorized facts.
+
+**Status:** Documented requirement; strength fact production/complete task integration remains unfinished.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.

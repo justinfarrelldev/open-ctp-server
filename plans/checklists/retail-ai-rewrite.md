@@ -47,6 +47,13 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [x] Review overlap/count overflow, tiny wraps, extreme coordinates/radii, terrain/effect invalidation, old-revision reads, viewer isolation and bounded/disposable caches.
 - [x] Full repository tests, affected race suites, vet and exact 137-file inventory passed; unchanged normal hook retained. Synthetic 9,800-cell/100-source warm sight median 49.46 ms → 0.755 ms; allocation 96.6 kB → 104.8 kB. Not whole-turn or retail-controller parity acceptance.
 
+## Observer-relative map analysis (in progress)
+- [x] Source-first missing-API RED/GREEN/refactor: bounded immutable integer influence grids, source two-stage double/float32 attenuation, shape-correct wrapping/ceil cells, ownership/cancellation/work limits and rebuild equality. Genuine runtime zero-value-panic RED fixed. AI-016 grid flaws excluded; other analysis paths remain unfinished. [Evidence](../../docs/retail-ai-map-analysis.md).
+- [ ] Authorized observation producers, threat/value/risk/ranks, empire/continent/trade/piracy summaries and missing-intelligence semantics. No global foreign army census or hidden global own-city rank fallback.
+- [ ] Settlement evaluation and complete observer-relative analysis integrated with goal/governor producers, source/deviation tests and huge-map bounds.
+- [x] Influence-grid increment reviewed against active mapgrid source; fresh full selected-installation repository tests, affected race suites, vet, exact 151-file inventory and normal-hook atomic-commit gates pass. Source wrong-extrema/risk, road squared-distance/rank and carrier-versus-cargo-health findings recorded in AI-016/017/018 with unfinished implementations explicit.
+- [ ] Complete map-analysis review/test/race/vet/freeze/normal-hook gates and acceptance. Grid primitives alone are not complete retail map analysis.
+
 ## Execution lifecycle and scheduler checkpoints (in progress)
 - [x] Read Match_Resources, CTPGoal::Execute_Task, rollback, transport-tail insertion and source turn/cycle chronology; identify transport-result accumulation/iterator hazards.
 - [x] RED: exact execution status chronology, commitment release/demand, transport tail ordering, no transport, repeated result, cancellation and owned snapshots; missing-API compile RED recorded.
