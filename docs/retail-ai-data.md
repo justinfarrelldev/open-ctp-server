@@ -6,6 +6,8 @@ This batch adds a **Go-only**, explicit data-admission path for the AI rewrite. 
 
 The distinction between schema compatibility and authentic retail values is essential: the local directory named `ctp2_released_game` contains AI files explicitly modified by the Apolyton project after retail. For example, Goals contains changes dated 2008, strategies describes 2005–2009 changes, and BuildListSequences describes a 2019 change. The supplied original `goal.cdb` does not define `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. `personalities.txt` likewise contains newer strategy fields. Do not use these files to invent vanilla strategy-value goldens.
 
+A distinct original-schema client installation has since been found and admitted read-only (12 files/173 records). Its selected-data hash/defaults are now explicitly tested; provenance and executable-trace limitations are recorded in [the reference-installation investigation](retail-ai-reference-installation.md). The server's modified cohort remains rejected. Admission of this second cohort is not vendor authentication or full policy parity.
+
 ## Implemented
 
 - Exact, test-digest-pinned copies of the six original `.cdb` schemas, consumed by Go's embedded-schema reader. These are schema data, not new C++ implementation code.
