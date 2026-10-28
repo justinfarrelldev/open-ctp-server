@@ -126,6 +126,10 @@
       "sha256": "c85ab741f173b5a5dc9dd5f8f720acebbb5ce592f01c0aa1e86becd2f03d017a"
     },
     {
+      "path": "internal/gameplay/ai/retail/governor_economy.go",
+      "sha256": "8711dd40184f04774bdd8fbcdc7e1b6ea743bfa9cd249e6ab4120071d292dcf3"
+    },
+    {
       "path": "internal/gameplay/ai/retail/governor_population.go",
       "sha256": "37c12897dfc80652c1f20781fbb1d62b459d97aae31bc2cb949f07a12fd55a7f"
     },
