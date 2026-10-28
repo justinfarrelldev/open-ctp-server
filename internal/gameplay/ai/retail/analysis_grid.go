@@ -34,9 +34,9 @@ type AnalysisGrid struct {
 	stats         AnalysisGridStats
 }
 
-func NewAnalysisGrid(config AnalysisGridConfig, seeds []AnalysisGridSeed) (*AnalysisGrid, error) {
-	if config.Width <= 0 || config.Height <= 0 || config.Resolution <= 0 || len(seeds) > MaxAnalysisGridCells {
-		return nil, fmt.Errorf("invalid analysis grid dimensions/resolution/seeds")
+func analysisGridDimensions(config AnalysisGridConfig) (int, int, error) {
+	if config.Width <= 0 || config.Height <= 0 || config.Resolution <= 0 {
+		return 0, 0, fmt.Errorf("invalid analysis grid dimensions/resolution")
 	}
 	ceil := func(size int) int {
 		quotient := size / config.Resolution
@@ -47,7 +47,17 @@ func NewAnalysisGrid(config AnalysisGridConfig, seeds []AnalysisGridSeed) (*Anal
 	}
 	width, height := ceil(config.Width), ceil(config.Height)
 	if width > MaxAnalysisGridCells || height > MaxAnalysisGridCells/width {
-		return nil, fmt.Errorf("analysis grid exceeds cell bound")
+		return 0, 0, fmt.Errorf("analysis grid exceeds cell bound")
+	}
+	return width, height, nil
+}
+func NewAnalysisGrid(config AnalysisGridConfig, seeds []AnalysisGridSeed) (*AnalysisGrid, error) {
+	if len(seeds) > MaxAnalysisGridCells {
+		return nil, fmt.Errorf("analysis grid exceeds seed bound")
+	}
+	width, height, err := analysisGridDimensions(config)
+	if err != nil {
+		return nil, err
 	}
 	grid := &AnalysisGrid{config: config, width: width, height: height, values: make([]int64, width*height)}
 	for _, seed := range seeds {

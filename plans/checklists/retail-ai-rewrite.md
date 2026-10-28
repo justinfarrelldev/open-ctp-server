@@ -49,10 +49,12 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 
 ## Observer-relative map analysis (in progress)
 - [x] Source-first missing-API RED/GREEN/refactor: bounded immutable integer influence grids, source two-stage double/float32 attenuation, shape-correct wrapping/ceil cells, ownership/cancellation/work limits and rebuild equality. Genuine runtime zero-value-panic RED fixed. AI-016 grid flaws excluded; other analysis paths remain unfinished. [Evidence](../../docs/retail-ai-map-analysis.md).
-- [ ] Authorized observation producers, threat/value/risk/ranks, empire/continent/trade/piracy summaries and missing-intelligence semantics. No global foreign army census or hidden global own-city rank fallback.
+- [x] Source-first missing-API RED/GREEN: explicit-observation threat/value/own-rank/conventional-risk core, contact-gated fields/extrema, owned metrics/values, missing/estimated facts explicit, correct value-grid maxima and selected-city risk. AI-001/016 deviations documented. Runtime RED corrected accidental coupling of independent allied/neutral regard predicates; source cache-style O(1) rank queries corrected a genuine 19.55x cost increase on a 20x city roster.
+- [ ] Authorized observation producers, complete strategic-weapon/risk, empire/continent/trade/piracy summaries and end-to-end missing-intelligence/noninterference semantics. No global foreign army census or hidden global own-city rank fallback.
 - [ ] Settlement evaluation and complete observer-relative analysis integrated with goal/governor producers, source/deviation tests and huge-map bounds.
 - [x] Influence-grid increment reviewed against active mapgrid source; fresh full selected-installation repository tests, affected race suites, vet, exact 151-file inventory and normal-hook atomic-commit gates pass. Source wrong-extrema/risk, road squared-distance/rank and carrier-versus-cargo-health findings recorded in AI-016/017/018 with unfinished implementations explicit.
-- [ ] Complete map-analysis review/test/race/vet/freeze/normal-hook gates and acceptance. Grid primitives alone are not complete retail map analysis.
+- [x] Threat/value/rank/conventional-risk core reviewed against mapanalysis/scheduler/Diplomat source; fresh full selected-installation repository tests, affected race suites, vet and exact 152-file inventory pass; unchanged normal hook used for atomic commit. O(1) rank lookup now measured17ns/22ns for100/2,000 cities (was4,093ns/80,002ns). Not full-turn acceptance.
+- [ ] Complete map-analysis producer/integration review/test/race/vet/freeze/normal-hook gates and acceptance. Grid/core primitives alone are not complete retail map analysis.
 
 ## Execution lifecycle and scheduler checkpoints (in progress)
 - [x] Read Match_Resources, CTPGoal::Execute_Task, rollback, transport-tail insertion and source turn/cycle chronology; identify transport-result accumulation/iterator hazards.
