@@ -138,6 +138,10 @@
       "sha256": "93b07f5297a044799b5284b5755e4d16225fc53c5b5dddf8b7ceb39fd0cb422c"
     },
     {
+      "path": "internal/gameplay/ai/retail/governor_specialists.go",
+      "sha256": "28199c2241e5f17118e839bdfe8c730016252686c7f83076ca07d9abd1b3415a"
+    },
+    {
       "path": "internal/gameplay/combat/http.go",
       "sha256": "7725bdb41688934858d2b336037864e264139b7d884e48866ccef6e0fb322281"
     },

@@ -136,7 +136,7 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Chosen mitigation:** Explicit absent/infeasible food-worker outcomes with checked interpolation and real population limits. Revalidate defense fallback before suggesting production. Full specialist assignment must use absolute, owned forecast counts, account for every retained specialist and validate population conservation before ordinary commands; do not blindly replay invalid temporary-city deltas.
 
-**Status:** Food-worker bounds, entertainer arithmetic, population-rule matching and bounded build-sequence dispatch/fallback are implemented/tested. The full specialist benefit/assignment body and command integration remain unimplemented, so the temporary-city accounting flaws are documented requirements, not claimed fully fixed.
+**Status:** Food-worker bounds, entertainer arithmetic, population-rule matching, bounded build-sequence dispatch/fallback and pure specialist assignment/benefit chronology are implemented/tested. Specialist forecasts now use absolute owned counts, cap/account retained counts, preserve slaves/minimum food workers and handle zero-discretionary mandatory entertainers or infeasible minima explicitly. Leftover nonproductive workers remain real citizens rather than invented specialists. Full economic forecast producers and authoritative command integration remain unimplemented; the live heuristic is not claimed fixed or replaced by these algorithms.
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 
