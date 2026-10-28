@@ -128,13 +128,23 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Slider search algorithms and explicit evaluator boundary are implemented/tested, including source chronology, last-success restoration, extreme expectations and MinInt64 magnitude. Complete TestSliderSettings economics, authoritative forecasting and selected-command orchestration are not yet implemented. Source EatFood only updates derived consumption/delta fields; no claim is made that it repeatedly subtracts stored food during probing.
 
+## AI-014 — Population food-worker division and build fallback are not safely bounded
+
+**Source:** `ai/CityManagement/governor.cpp:ComputeMinimumFoodWorkers`, `ComputeNextBuildItem`, `AssignPopulation`.
+
+**Evidence:** Empty city-size tables leave radius pointers/food locals uninitialized. Partial radius food can be zero before division and ceil-to-integer conversion; unachievable consumption can demand more workers than population. Final build fallback unconditionally reads the best defense type without checking unavailable type/city-full/buildability. In AssignPopulation, the temporary city's entertainers are first cleared, then adjusted by a delta measured from the original city; existing entertainers can consequently produce invalid temporary counts. Unchanged-benefit branches also leave original counts outside the new assigned-budget accounting.
+
+**Chosen mitigation:** Explicit absent/infeasible food-worker outcomes with checked interpolation and real population limits. Revalidate defense fallback before suggesting production. Full specialist assignment must use absolute, owned forecast counts, account for every retained specialist and validate population conservation before ordinary commands; do not blindly replay invalid temporary-city deltas.
+
+**Status:** Food-worker bounds, entertainer arithmetic, population-rule matching and bounded build-sequence dispatch/fallback are implemented/tested. The full specialist benefit/assignment body and command integration remain unimplemented, so the temporary-city accounting flaws are documented requirements, not claimed fully fixed.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.
 
 **Chosen mitigation:** Keep existing pinned games/import behavior unchanged. The separate Go-only original-AI admission tool uses exact copies of the six original `.cdb` schemas, preserves all admitted fields and rejects unsupported extensions rather than silently dropping them. Source hashes prove which bytes were supplied, **not** that those bytes are authentic retail assets. Original installation data still requires external provenance verification; do not derive vanilla golden strategy values from the modified local files.
 
-**Status:** Implemented strict schema/reference admission rejects the local modified Goals at `UnGroupFirst`. Complete retail strategy-value parity remains unverified. Strict admission additionally rejects duplicate singleton assignments, broken references/inheritance cycles, integer overflow and unterminated quoted strings rather than carrying ambiguous/unsafe input forward. These are input-hardening choices, not evidence that the original decision policy has been replaced.
+**Status:** Implemented strict schema/reference admission rejects the server's modified Goals at `UnGroupFirst`. A distinct client installation now passes admission (12 files/173 records) and explicit read-only cohort/default-value tests. Its byte identity, retail-family evidence and incomplete Wine reference probe are documented in [reference-installation evidence](docs/retail-ai-reference-installation.md). Complete vendor provenance and retail decision-trace parity remain unverified. Strict admission additionally rejects duplicate singleton assignments, broken references/inheritance cycles, integer overflow and unterminated quoted strings rather than carrying ambiguous/unsafe input forward. These are input-hardening choices, not evidence that the original decision policy has been replaced.
 
 ## Policy boundaries still requiring complete audit
 

@@ -172,11 +172,18 @@ type BuildSequenceRule struct {
 	Top, Bottom *float64
 }
 
-func SelectBuildSequence(rules []BuildSequenceRule, ranks CityRanks) (string, error) {
+func validateCityRanks(ranks CityRanks) error {
 	for _, rank := range []float64{ranks.Production, ranks.Growth, ranks.Commerce, ranks.Happiness, ranks.Threat, ranks.Power} {
 		if !finite(rank) || rank < 0 || rank > 1 {
-			return "", fmt.Errorf("invalid own-city rank")
+			return fmt.Errorf("invalid own-city rank")
 		}
+	}
+	return nil
+}
+
+func SelectBuildSequence(rules []BuildSequenceRule, ranks CityRanks) (string, error) {
+	if err := validateCityRanks(ranks); err != nil {
+		return "", err
 	}
 	selected := -1
 	priority := int32(-99999)

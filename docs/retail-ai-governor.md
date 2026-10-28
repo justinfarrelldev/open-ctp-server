@@ -16,6 +16,14 @@ Reference root: `ctp2/ctp2_source_code/ctp2_code/`.
 - `GetNeededUnitType/GetNeededGarrisonUnitType`: original production-deficit weighting and role order, special-role strict production-ratio gates, coastal/human governor distinctions and same-category city fallback. Settlers use maximum, not desired, counts. Zero denominator handling preserves source comparison outcomes without evaluating 0/0.
 - `GetMatchingSequence`: source metric precedence, inclusive top/bottom windows, priority ordering, last equal-priority match and last-record nonmatch fallback. DEFAULT is fallback-only; empty lists return no selection. The uninitialized/stale-rank/default paths are documented safety fixes, not new strategic weights.
 
+## Build dispatch and population bounds
+
+`ChooseNextBuild` now implements the original ordered sequence-element dispatch, including the separate AllUnits if and Garrison-owned else-if chain. Present-empty building/wonder lists remain distinct from absent lists; city-full gates are preserved, freight requires positive demand and continuous projects use explicit availability. The final defense fallback is validated rather than indexing or suggesting an unavailable type/full-city unit. These remain suggestions, not queue mutation.
+
+Population rule matching uses first match and ANDs Top/Bottom (unlike build-sequence priority/OR semantics). Entertainer bounds preserve the source's initial happiness-to-int truncation and away-from-zero rounding. Food-worker radius selection preserves strict source food/population break conditions and partial-ring interpolation; empty/zero-food/infeasible cases return explicit availability rather than NaN, excess population or a guessed worker count. The actual multi-specialist assignment/benefit forecast body is still not implemented.
+
+New missing-API RED preceded dispatch/population helpers (`/tmp/ctp-retail-ai-governor-{build,population}-red.log`); literal branch, present-empty, fallback, fractional happiness, equal-food-boundary and zero-food/population cases passed afterward. These are direct source-derived outcomes, not an independently executed retail trace.
+
 ## Slider search
 
 `governor_sliders.go` ports NormalizeSliders, ComputeMinimumSliders, FitSlidersToCities and ordered ComputeBestSliders control flow. Delta is expectation minus actual setting; bounds therefore follow expectations, not a fixed delta [-2,2]. Resource repair, focused happiness repair, negative-sum production/gold/food order, source delta-only equality and minimum-changed/failed return chronology are retained. Last-success rollback copies the entire setting, correcting the source operator='s flag self-assignment.
@@ -30,4 +38,4 @@ The three new source fixtures preceded each API and produced missing-API compile
 
 AI-003 and AI-012 record missing research/type/configuration and governor safety deviations. AI-001 additionally identifies hidden global extrema used by source own-city rank fallbacks; the future observer-relative rank producer must not copy that leak.
 
-These fixtures are not authenticated vanilla coefficient goldens, an independent retail execution oracle, a complete governor, or a claim of turn-by-turn controller parity. Build-sequence item execution, complete economic slider forecasting, population assignment, roads/public works, goods trade, endgame, full strategic-state orchestration and durable command integration remain unchecked in [the full rewrite status](../plans/checklists/retail-ai-rewrite.md).
+These fixtures are not authenticated vanilla coefficient goldens, an independent retail execution oracle, a complete governor, or a claim of turn-by-turn controller parity. Authoritative build-sequence command execution, complete economic slider forecasting, multi-specialist population assignment, roads/public works, goods trade, endgame, full strategic-state orchestration and durable command integration remain unchecked in [the full rewrite status](../plans/checklists/retail-ai-rewrite.md).
