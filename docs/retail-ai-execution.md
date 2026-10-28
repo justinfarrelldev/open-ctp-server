@@ -2,7 +2,7 @@
 
 `ai/retail.Schedule` adds an immutable execution **coordinator** for the released scheduler's Match_Resources loop. It shares preparation/commitment/satisfaction/rollback/demand operations with the allocation-only path. It yields a task before considering later plans, rather than allocating the whole pass up front.
 
-This is **not the full running retail AI**. A task request is not an authoritative command. CTPGoal's complete rally/pathfinding/action bodies, target generation/reconciliation, governor/diplomacy orchestration and atomic command-plus-checkpoint persistence remain to be integrated. Existing live games and their heuristic driver are unchanged.
+This is **not the full running retail AI**. A task request is not an authoritative command. CTPGoal's complete rally/pathfinding/action bodies, target generation/reconciliation and governor/diplomacy orchestration remain to be integrated. A generic [command-coupled private-work boundary](retail-ai-durable-work.md) now exists, but no complete controller producer connects this scheduler to it. Existing live games and their heuristic driver are unchanged.
 
 ## Source-defined transitions
 

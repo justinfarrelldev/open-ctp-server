@@ -24,6 +24,7 @@ func (g *AIGateway) Submit(ctx context.Context, submission ai.Submission) (ai.Su
 		CommandID:        submission.CommandID,
 		Type:             submission.Type,
 		Payload:          submission.Payload,
+		AI:               submission.AI,
 	})
 	if err != nil {
 		if StatusCode(err) == 409 && g != nil && g.service != nil && g.service.store != nil {
@@ -51,25 +52,73 @@ func (g *AIGateway) Projection(ctx context.Context, gameID int64, playerID strin
 // ProjectionModel avoids a JSON round trip inside this process. It uses exactly
 // the same viewer projector; no canonical state or broader knowledge enters AI.
 func (g *AIGateway) ProjectionModel(ctx context.Context, gameID int64, playerID string) (visibility.Projection, error) {
-	if g == nil || g.service == nil || g.service.store == nil {
-		return visibility.Projection{}, ai.ErrTerminal
-	}
-	accountID := strings.TrimPrefix(playerID, "account-")
-	if accountID == playerID {
-		return visibility.Projection{}, commandError(400, "AI actor player is invalid")
-	}
-	if parsed, err := strconv.ParseInt(accountID, 10, 64); err != nil || parsed < 1 {
-		return visibility.Projection{}, commandError(400, "AI actor player is invalid")
-	}
-	aggregate, err := g.service.store.ReadAggregate(gameID)
+	state, err := g.readAIState(ctx, gameID, playerID)
 	if err != nil {
 		return visibility.Projection{}, err
 	}
+	return visibility.Project(state, playerID)
+}
+
+// ControllerInput reads projection and actor-scoped work from one revision.
+// Canonical state remains exclusively inside this authority adapter.
+func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID string) (ai.ControllerInput, error) {
+	state, err := g.readAIState(ctx, gameID, playerID)
+	if err != nil {
+		return ai.ControllerInput{}, err
+	}
+	player, ok := statePlayer(state, playerID)
+	if !ok || player.Controller != engine.ControllerAI || player.Lifecycle != engine.PlayerActive {
+		return ai.ControllerInput{}, commandError(403, "private AI input requires its server-controlled actor")
+	}
+	if state.Terminal.Ended {
+		return ai.ControllerInput{}, ai.ErrTerminal
+	}
+	projection, err := visibility.Project(state, playerID)
+	if err != nil {
+		return ai.ControllerInput{}, err
+	}
+	input := ai.ControllerInput{Projection: projection, GameID: gameID, RulesHash: state.Rules.ContentHash}
+	if state.AIControl != nil {
+		input.Version = state.AIControl.Version
+		input.CatalogHash = state.AIControl.CatalogHash
+		for _, work := range state.AIControl.Players {
+			if work.PlayerID == playerID {
+				copy := work
+				copy.Data = append([]byte(nil), work.Data...)
+				input.Work = &copy
+				break
+			}
+		}
+	}
+	return input, nil
+}
+
+func (g *AIGateway) readAIState(ctx context.Context, gameID int64, playerID string) (engine.State, error) {
+	if err := ctx.Err(); err != nil {
+		return engine.State{}, err
+	}
+	if g == nil || g.service == nil || g.service.store == nil {
+		return engine.State{}, ai.ErrTerminal
+	}
+	accountID := strings.TrimPrefix(playerID, "account-")
+	if gameID < 1 || accountID == playerID {
+		return engine.State{}, commandError(400, "AI actor player is invalid")
+	}
+	if parsed, err := strconv.ParseInt(accountID, 10, 64); err != nil || parsed < 1 {
+		return engine.State{}, commandError(400, "AI actor player is invalid")
+	}
+	aggregate, err := g.service.store.ReadAggregate(gameID)
+	if err != nil {
+		return engine.State{}, err
+	}
 	state, err := engine.DecodeCanonicalStateJSON(aggregate.CanonicalStateJSON)
 	if err != nil {
-		return visibility.Projection{}, commandError(422, "gameplay state is invalid: "+err.Error())
+		return engine.State{}, commandError(422, "gameplay state is invalid: "+err.Error())
 	}
-	return visibility.Project(state, playerID)
+	if state.AIControl != nil && state.AIControl.GameID != gameID {
+		return engine.State{}, commandError(422, "private AI controller game identity mismatch")
+	}
+	return state, nil
 }
 
 // ExplorationHistory reconstructs only this AI actor's accepted movement steps.

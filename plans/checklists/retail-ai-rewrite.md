@@ -2,6 +2,9 @@
 
 Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacement is not implemented.** Foundation evidence: [navigation results](../../docs/retail-ai-navigation-foundation.md).
 
+## Deferred by explicit user instruction (not implementation completion gates)
+- Independent original-binary traces, vendor authenticity certification and external retail parity verification are deferred, **not verified**. Do not check them as proven or block remaining implementation on Wine/reference setup. All non-independent implementation/test/privacy/replay/compatibility requirements remain in scope.
+
 ## Audit and tests
 - [x] Read current instructions/plans; verify baseline AI/visibility/freeze suites pass.
 - [x] Inventory retail AI/data and identify missing goals/personality/scheduler/durable-state model.
@@ -9,7 +12,7 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [x] Record source-verified flaw/cheating exceptions with implemented versus planned mitigation distinguished in `RETAIL_CTP2_AI_FLAWS.md`.
 - [x] Write navigation-foundation regression, ownership/privacy, compatibility-oracle and huge-map work tests before implementation; observe 3.18-GB operational allocation RED and missing-API compile RED. Add justified review cases; do not describe already-green invariants as failing.
 - [ ] Write all retail decision-policy acceptance tests with source/oracle provenance before replacing decisions.
-- [ ] Build independently validated retail trace oracle; exact governor/scheduler/diplomatic/multi-turn outcomes.
+- Deferred: independently validated retail trace oracle. Source-backed exact governor/scheduler/diplomatic/multi-turn implementation tests remain required.
 
 ## Foundation
 - [x] Indexed viewer-only reusable movement context and deterministic priority queue; integrate without changing existing command choices.
@@ -24,9 +27,9 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [x] RED/GREEN: source-backed goal-budget limits with 384 literal Go-only expected-outcome fixtures and documented overflow mitigation. Preserve in-range negative limits; remove the initially added C++ experiment and generated fixture. No new C++ code or compiler dependency is retained.
 - [x] Source review: reproduce/fix seven original-lexer mismatches, canonical string bypass and signed-floor behavior via failing Go regressions. Record asset provenance and strategy array-deletion risk without claiming the unported controller is fixed.
 - [x] Verify full `go test ./...`, relevant rules/importer/AI/visibility race suites, `go vet ./...`, exact 133-file freeze inventory and unchanged normal hook; review source/deviation evidence. Data admission is an atomic Go-only increment, not a controller switch. Evidence: [data admission](../../docs/retail-ai-data.md).
-- [ ] Obtain/authenticate original installation AI data; compare complete policy outcomes against a retail reference. Schema-compatible synthetic tests are not retail-value proof. Server's modified installation correctly fails at `Goals.txt:38` with zero stdout. A distinct client installation has now been found: 12 original-schema files/173 records, content hash `748534a8a5056043782e1795ddbd4ec55b86b590c5aebaab939aaf1d4e921142`; provenance/reference validation continues, not yet certified.
+- Deferred: vendor authentication and independent retail comparison. Implementation uses an explicitly selected, content-pinned original-schema installation without claiming vendor-certified provenance. Schema-compatible synthetic tests are not retail-value proof. Server's modified installation correctly fails at `Goals.txt:38` with zero stdout. A distinct client installation has now been found: 12 original-schema files/173 records, content hash `748534a8a5056043782e1795ddbd4ec55b86b590c5aebaab939aaf1d4e921142`; independent provenance/reference validation is deferred, not certified.
 
-- [x] Locate/read-only admit the separate client-installation cohort; explicit opt-in Go test pins all 12 byte digests/173 records, selected defaults and all strategy/diplomacy reconstructions. Fresh repository/race suites run with the installation selected. Native sandbox probe reaches initial progress UI but yields no gameplay trace; authentication/reference checkbox remains open. [Evidence](../../docs/retail-ai-reference-installation.md).
+- [x] Locate/read-only admit the separate client-installation cohort; explicit opt-in Go test pins all 12 byte digests/173 records, selected defaults and all strategy/diplomacy reconstructions. Fresh repository/race suites run with the installation selected. Native sandbox probe reaches initial progress UI but yields no gameplay trace; independent authentication/reference verification is deferred. [Evidence](../../docs/retail-ai-reference-installation.md).
 
 ## Retail composition and allocation core (current batch)
 - [x] Read generated Strategy/Diplomacy Merge, Diplomat inheritance, Goal/Plan/Squad strength/commitment and scheduler matching/pruning source.
@@ -64,8 +67,14 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [x] Selection/demand/production-algorithm review; fresh full repository tests, affected race suites, vet and exact 143-file inventory passed; normal hook retained for atomic increment. [Evidence](../../docs/retail-ai-governor.md). This does not complete the full governor.
 - [x] Slider increment source review, fresh repository/race/vet suites and exact 144-file inventory passed; unchanged normal hook retained for atomic commit.
 
+## Durable actor-scoped controller work (in progress)
+- [x] Missing-API RED: engine command+private-AI-checkpoint atomicity/CAS, legacy-byte stability, bounded canonical ownership/identity admission. Genuine runtime RED: JSONB reformats embedded checkpoint bytes; corrected with opaque base64 storage. Queue/replay/terminal/hash/cache review invariants were already green, not fabricated failures.
+- [x] GREEN/refactor: explicitly versioned private controller-state envelope on the canonical aggregate; attach work only through AI-authorized ordinary commands, not an independent mutable store. Complete typed controller memory/producers and policy activation remain unfinished.
+- [x] Missing-API RED/GREEN: shared service receipt payload binds the checkpoint; human/foreign/cross-game writes fail, replay returns original receipt, state/command commit or roll back together; own-work-only input and viewer/SSE privacy. SQL transaction tests are mocked, not an independent database/reference oracle. [Evidence](../../docs/retail-ai-durable-work.md).
+- [x] Full authority/privacy/ownership/queue/hash review; fresh full repository tests with selected-installation acceptance, affected race suites, vet, exact 148-file freeze inventory and unchanged normal-hook gates pass. Atomic increment records only this boundary, not complete typed controller policies, historical command-ledger reconstruction or activation.
+
 ## Full replacement — not covered by navigation compatibility tests
-- [ ] Complete pinned retail AI data schemas and reference closure.
+- [ ] Integrate the admitted/pinned complete retail AI schemas and reference closure into the activated controller; admission/composition alone are completed above.
 - [ ] Versioned persistent AI memory, complete action sequencing and save/replay migration policy.
 - [ ] Observer-relative retail map analysis and settlement/threat grids.
 - [ ] Retail goals, agents, squads, matching/pruning/rally scheduler and failure handling.
@@ -73,5 +82,5 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [ ] Full diplomacy/personality/regard/proposal/threat/reaction behavior.
 - [ ] Opportunity/escort/transport/air/refuel/bombardment/special/space actions.
 - [ ] Versioned authoritative gateway integration, no-cheat bonuses policy and deterministic RNG parity.
-- [ ] Independent full-game parity traces with explicit exceptions, restart equality and terminal cleanup.
+- [ ] Source-backed complete-game scenarios, server restart/replay/RNG equality and terminal cleanup. Independent retail trace comparison is deferred.
 - [ ] Final source audit, full test/race/vet/freeze/normal-hook validation, atomic commits and huge-map acceptance.

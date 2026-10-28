@@ -38,6 +38,8 @@ const (
 )
 
 type CommandRequest struct {
+	// Internal AI gateway only; unavailable to HTTP/JSON command envelopes.
+	AI               *engine.AIWorkTransition `json:"-"`
 	GameID           int64
 	ExpectedRevision int64
 	IdempotencyKey   string
@@ -204,6 +206,9 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	if err != nil {
 		return Result{}, commandError(422, "gameplay state is invalid")
 	}
+	if state.AIControl != nil && state.AIControl.GameID != request.GameID {
+		return Result{}, commandError(422, "private AI controller game identity mismatch")
+	}
 	if state.Revision != aggregate.Revision || state.EventSequence != aggregate.LastEventSequence {
 		return Result{}, codedError(409, "revision_conflict", "gameplay state revision is stale")
 	}
@@ -226,7 +231,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, fmt.Errorf("recording pre-command visibility: %w", err)
 	}
 	meter.step(&meter.metric.Engine)
-	next, engineEvents, applied, err := engine.Apply(state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: request.CommandID, ActorPlayerID: actorID, IdempotencyKey: request.IdempotencyKey, Type: request.Type, Payload: canonicalPayload(request.Payload)}, rulesPin(aggregate.Ruleset), s.sources)
+	next, engineEvents, applied, err := engine.Apply(state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: request.CommandID, ActorPlayerID: actorID, IdempotencyKey: request.IdempotencyKey, Type: request.Type, Payload: canonicalPayload(request.Payload), AI: request.AI}, rulesPin(aggregate.Ruleset), s.sources)
 	if err != nil {
 		return Result{}, engineRejection(err)
 	}
@@ -295,6 +300,9 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 }
 
 func validateRequest(ctx context.Context, session *auth.Session, request CommandRequest) error {
+	if request.AI != nil {
+		return commandError(403, "private AI work is unavailable to human commands")
+	}
 	if err := ctx.Err(); err != nil {
 		return commandError(429, "gameplay command deadline exceeded")
 	}
@@ -448,12 +456,13 @@ func canonicalPayload(payload json.RawMessage) json.RawMessage {
 }
 func payloadHash(request CommandRequest) string {
 	body, _ := json.Marshal(struct {
-		GameID           int64           `json:"game_id"`
-		ExpectedRevision int64           `json:"expected_revision"`
-		CommandID        string          `json:"command_id"`
-		Type             string          `json:"type"`
-		Payload          json.RawMessage `json:"payload"`
-	}{request.GameID, request.ExpectedRevision, request.CommandID, request.Type, canonicalPayload(request.Payload)})
+		GameID           int64                    `json:"game_id"`
+		ExpectedRevision int64                    `json:"expected_revision"`
+		CommandID        string                   `json:"command_id"`
+		Type             string                   `json:"type"`
+		Payload          json.RawMessage          `json:"payload"`
+		AI               *engine.AIWorkTransition `json:"ai,omitempty"`
+	}{request.GameID, request.ExpectedRevision, request.CommandID, request.Type, canonicalPayload(request.Payload), request.AI})
 	sum := sha256.Sum256(body)
 	return hex.EncodeToString(sum[:])
 }

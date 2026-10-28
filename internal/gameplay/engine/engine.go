@@ -548,6 +548,7 @@ type Audit struct {
 
 // State is the complete versioned dynamic authority. Storage bytes retain audit timestamps; gameplay hashes exclude them.
 type State struct {
+	AIControl  *AIControlState `json:"ai_control,omitempty"`
 	RetailRNG  *ctp2rng.State  `json:"retail_rng,omitempty"`
 	Barbarians *BarbarianState `json:"barbarians,omitempty"`
 	// Nil topology preserves bounded legacy saves. New games pin explicit geometry.
@@ -585,12 +586,13 @@ type State struct {
 }
 
 type Command struct {
-	SchemaVersion  int             `json:"schema_version"`
-	ID             string          `json:"id"`
-	ActorPlayerID  string          `json:"actor_player_id"`
-	IdempotencyKey string          `json:"idempotency_key,omitempty"`
-	Type           string          `json:"type"`
-	Payload        json.RawMessage `json:"payload,omitempty"`
+	AI             *AIWorkTransition `json:"ai,omitempty"`
+	SchemaVersion  int               `json:"schema_version"`
+	ID             string            `json:"id"`
+	ActorPlayerID  string            `json:"actor_player_id"`
+	IdempotencyKey string            `json:"idempotency_key,omitempty"`
+	Type           string            `json:"type"`
+	Payload        json.RawMessage   `json:"payload,omitempty"`
 }
 
 type Event struct {
@@ -660,6 +662,9 @@ func prepareApply(state State, command Command, pin RulesPin, sources Sources) (
 		return nil, ErrRulesPinMismatch
 	}
 	if err := validateCommand(command); err != nil {
+		return nil, err
+	}
+	if err := validateAIWorkTransition(state, command); err != nil {
 		return nil, err
 	}
 	if err := validateSources(sources); err != nil {
@@ -738,6 +743,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 }
 
 func finalizeApply(next State, command Command, eventType string, eventPayload json.RawMessage, combatResult *CombatResult, sources Sources) (State, []Event, Result, error) {
+	attachAIWork(&next, command)
 	next.Revision++
 	next.EventSequence++
 	next.Audit.UpdatedAt = sources.Clock.Now().UTC()
@@ -851,6 +857,9 @@ func policyEnvelope(command Command, receiptSequence int64) turns.Command {
 		return turns.Command{Kind: turns.CommandEarlyEnd, ActorID: command.ActorPlayerID}
 	}
 	persisted := command
+	// Work advances with planning acceptance, not again when the queued ordinary
+	// order is resolved. It must not enter the policy's queued-command payload.
+	persisted.AI = nil
 	persisted.Payload = canonicalPayload(command.Payload)
 	if persisted.IdempotencyKey == "" {
 		persisted.IdempotencyKey = persisted.ID
@@ -979,6 +988,9 @@ func ValidateState(state State) error {
 		return fmt.Errorf("%w: %d", ErrUnknownStateSchema, state.SchemaVersion)
 	}
 	if err := validateRulesPin(state.Rules); err != nil {
+		return err
+	}
+	if err := validateAIControl(state); err != nil {
 		return err
 	}
 	if state.Revision < 0 || state.EventSequence < 0 || state.Phase.Turn < 0 {
@@ -1330,6 +1342,7 @@ func cloneIntMap(input map[string]int) map[string]int {
 }
 
 func cloneStateForNormalization(state State) State {
+	state.AIControl = cloneAIControl(state.AIControl)
 	state.Overlays = append([]TileOverlay(nil), state.Overlays...)
 	state.Tiles = append([]Tile(nil), state.Tiles...)
 	for index := range state.Tiles {
@@ -1428,6 +1441,9 @@ func cloneStateForNormalization(state State) State {
 }
 
 func normalizeState(state *State) {
+	if state.AIControl != nil {
+		sort.Slice(state.AIControl.Players, func(i, j int) bool { return state.AIControl.Players[i].PlayerID < state.AIControl.Players[j].PlayerID })
+	}
 	sort.Slice(state.Overlays, func(i, j int) bool { return state.Overlays[i].ID < state.Overlays[j].ID })
 	sort.Slice(state.Tiles, func(i, j int) bool { return state.Tiles[i].ID < state.Tiles[j].ID })
 	sort.Slice(state.Units, func(i, j int) bool { return state.Units[i].ID < state.Units[j].ID })

@@ -39,6 +39,8 @@ type ExplorationHistorySource interface {
 
 // Submission is an ordinary gameplay command expressed without an authenticated human session.
 type Submission struct {
+	// Private command-coupled controller work, never a public action payload.
+	AI               *engine.AIWorkTransition `json:"-"`
 	GameID           int64
 	ExpectedRevision int64
 	IdempotencyKey   string

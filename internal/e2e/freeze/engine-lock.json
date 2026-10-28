@@ -75,7 +75,11 @@
     },
     {
       "path": "internal/gameplay/ai/ai.go",
-      "sha256": "a0c6cbf2f59624c9ffea0cdd0f1277df771a89aa351ed17ee0ecbcb048607548"
+      "sha256": "89fff1999dc531d9baf815a47b61ed7c43eb6115cb70f84245fafa8fe7faf9cc"
+    },
+    {
+      "path": "internal/gameplay/ai/controller_input.go",
+      "sha256": "dc46dd91b195e6473b336a303fb8848a185bf7f1ad5f048e81f62c128b5ceae0"
     },
     {
       "path": "internal/gameplay/ai/defender_research.go",
@@ -138,6 +142,10 @@
       "sha256": "7725bdb41688934858d2b336037864e264139b7d884e48866ccef6e0fb322281"
     },
     {
+      "path": "internal/gameplay/engine/ai_work.go",
+      "sha256": "36a39ef0d070b18b0892345ec91cb18c69e49c526867e46d4bfca44cbb008c73"
+    },
+    {
       "path": "internal/gameplay/engine/barbarian_bootstrap.go",
       "sha256": "b6f23d5737fe5bf422a5d25cadc654198670e15fbe2b830a3b8b2e6282cb7361"
     },
@@ -187,7 +195,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "d06c3f764a43c80948d9c3fef8e9ed80bdebc56afa32fe7cadfda2eaad008883"
+      "sha256": "e9eb05bdb8b37a68dbb4355c7561ebb50442e55943e814c7a54580fa84ae7bf2"
     },
     {
       "path": "internal/gameplay/engine/forecasts.go",
@@ -399,7 +407,7 @@
     },
     {
       "path": "internal/gameplay/service/ai.go",
-      "sha256": "644abff9e73dd9a36a099c23f4e68a3a6119b402d84c2cbba0aa43a620df0b04"
+      "sha256": "4dcffe32502bd144d60c337c5ba1f4331995265581955d1d74ec9051f9301370"
     },
     {
       "path": "internal/gameplay/service/ai_wakeup.go",
@@ -419,7 +427,7 @@
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "21f28bd140a0e26a2387fd1da1270e8a2d5dc44225ca384bbfc8648546a66a38"
+      "sha256": "7958e66d13e7f020715130e60b064463ffaa8d6fdf6d145035f494e15b84e471"
     },
     {
       "path": "internal/gameplay/service/takeover.go",
