@@ -176,7 +176,7 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Chosen mitigation:** Use each authorized contributing unit's own health, keep hidden cargo absent, and label public-type estimates as estimates rather than hidden actual strength. Retain source category/transport semantics only where safe and supported by authorized facts.
 
-**Status:** Documented requirement; strength fact production/complete task integration remains unfinished.
+**Status:** The viewer-DTO force producer now uses each authorized cargo unit's own HP, omits absent hidden cargo, labels foreign public-type strength estimates and never consumes foreign private live counters. Source loaded-carrier contribution semantics are otherwise retained. Checked products/public-type/position admission and cancellation are tested, including real-projector hidden-live-state noninterference. Complete army/combat modifier production, nested-transport support, full observer-frame/task integration and live activation remain unfinished.
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 

@@ -78,6 +78,10 @@
       "sha256": "89fff1999dc531d9baf815a47b61ed7c43eb6115cb70f84245fafa8fe7faf9cc"
     },
     {
+      "path": "internal/gameplay/ai/analysis_forces.go",
+      "sha256": "9db838784e725e384fc57e515274556873996f861b18eb6d2e863da261ed7b90"
+    },
+    {
       "path": "internal/gameplay/ai/controller_input.go",
       "sha256": "dc46dd91b195e6473b336a303fb8848a185bf7f1ad5f048e81f62c128b5ceae0"
     },
