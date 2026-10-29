@@ -107,7 +107,7 @@
     },
     {
       "path": "internal/gameplay/ai/controller_work_batch.go",
-      "sha256": "411aa064fbcb96cfc16e2685a8ab3e45346eea9dd67b8eebc4e67af42f2eb677"
+      "sha256": "43f5dc72decc403bdcbfe1439ad088f4bd1b096a9b2a050ff9764d35c3cf7b9f"
     },
     {
       "path": "internal/gameplay/ai/defender_research.go",
@@ -158,12 +158,24 @@
       "sha256": "4ffb320b110377f2cb17fbfdee64fcedab214b637e662830360590626eb79848"
     },
     {
+      "path": "internal/gameplay/ai/own_rally.go",
+      "sha256": "111e2fd004b8f460bf2fdafcd3a7b8f31b317f30b6c4bb1492e7bfd42a0cb2ce"
+    },
+    {
       "path": "internal/gameplay/ai/own_resources.go",
       "sha256": "b9a38564100318ae78ed64aed0b8d684b34ef9579c3f5d854c18421f3b0494fd"
     },
     {
       "path": "internal/gameplay/ai/own_squads.go",
       "sha256": "ffeba988e532d33ffa4ccca2a43821342df74f0a70c7b2d477981846d75759ab"
+    },
+    {
+      "path": "internal/gameplay/ai/owned_rally_group.go",
+      "sha256": "0f497ceccd9158e95d2deb5aef71724376adb45238ef2d1232460c1749661148"
+    },
+    {
+      "path": "internal/gameplay/ai/owned_rally_group_checkpoint.go",
+      "sha256": "0b2852ba6fdd8c6a785691beab75450ad011b7411d3ab8b79044abb2053929a5"
     },
     {
       "path": "internal/gameplay/ai/owned_refuel.go",
@@ -328,6 +340,10 @@
     {
       "path": "internal/gameplay/ai/retail/governor_specialists.go",
       "sha256": "28199c2241e5f17118e839bdfe8c730016252686c7f83076ca07d9abd1b3415a"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/rally.go",
+      "sha256": "f83f061852de1c1db9ac238cda0e854cf9dc08de74dd777676b1dd0ee6ba0600"
     },
     {
       "path": "internal/gameplay/ai/retail/reconciliation.go",

@@ -360,7 +360,7 @@ A Medium-first/Small-second request fits a flexible-one-slot then Small-only-one
 
 **Required exclusion:** Compare distinct observed own army positions, retain native at-most-one-unfilled-position and min(3, other live armies) neighbor requirements, use checked wide counts and observer-labelled current cell fullness rather than hidden foreign units. Preserve historical same-partiality partner preference/first ties and normal source rally/grouping chronology. Do not copy the typo, narrow counter wrap or claim that distance-only/ordinary movement adapters implement complete rally.
 
-**Status:** Source defect identified; corrected rally predicates, current observation producer and complete ordinary grouping/rally task/controller integration remain unfinished. Existing source task movement/refuel bodies do not execute this defective original routine.
+**Status:** Corrected observed completion/partner predicates and current owned cell/geometry/MP producer are implemented with sparse linear neighbor checks, explicit unknown/estimate knowledge,130-army/wrap/admission cases and hidden-enemy noninterference. Actual reverse Group_With loading uses ordinary leave/create/join with immutable task work, every-command canonical restart, true membership completion and shared physical resource exclusivity. Complete target/continent permission, expensive-goal/temporary-list rally pass movement/reciprocal chronology and scheduler/controller integration remain unfinished; the defective original routine is not executed. [Evidence](docs/retail-ai-owned-rally.md).
 
 ## SERVER-001 — Completed capability-only improvements were discarded
 

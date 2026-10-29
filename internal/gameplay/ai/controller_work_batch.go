@@ -135,6 +135,15 @@ func validateControllerTaskDraft(ctx context.Context, previous ControllerInput, 
 			return err
 		}
 	}
+	if !bytes.Equal(before[ownedRallyGroupWorkKey], after[ownedRallyGroupWorkKey]) {
+		group, err := ownedRallyGroupFromRoot(ctx, next, after)
+		if err != nil {
+			return err
+		}
+		if _, err := PrepareOwnedRallyGroupCheckpoint(ctx, previous, group); err != nil {
+			return err
+		}
+	}
 	return ctx.Err()
 }
 func validateControllerTaskResources(ctx context.Context, input ControllerInput, root map[string]json.RawMessage) error {
@@ -146,36 +155,55 @@ func validateControllerTaskResources(ctx context.Context, input ControllerInput,
 	if err != nil {
 		return err
 	}
-	if transport == nil || refuel == nil {
-		return nil
-	}
-	reserved := make(map[string]bool)
-	reserved["agent:"+transport.RequestAgentID] = true
-	reserved["agent:"+transport.TargetAgentID] = true
-	for _, assignment := range transport.Assignments {
-		reserved["unit:"+assignment.UnitID] = true
-		reserved["unit:"+assignment.TransportID] = true
-	}
-	conflict := func(key string) error {
-		if reserved[key] {
-			return fmt.Errorf("overlapping source task reservation for owned resource %q", key)
-		}
-		return nil
-	}
-	if err := conflict("agent:" + refuel.AgentID); err != nil {
+	group, err := ownedRallyGroupFromRoot(ctx, input, root)
+	if err != nil {
 		return err
 	}
-	for _, id := range refuel.UnitIDs {
-		if err := conflict("unit:" + id); err != nil {
+	reserved := make(map[string]string)
+	claim := func(owner, key string) error {
+		if err := ctx.Err(); err != nil {
 			return err
 		}
+		if previous, present := reserved[key]; present && previous != owner {
+			return fmt.Errorf("overlapping source task reservation for owned resource %q", key)
+		}
+		reserved[key] = owner
+		return nil
 	}
-	if refuel.Transport != nil {
-		if err := conflict("agent:" + refuel.Transport.TargetAgentID); err != nil {
-			return err
+	resources := make(map[string][]string)
+	if transport != nil {
+		keys := []string{"agent:" + transport.RequestAgentID, "agent:" + transport.TargetAgentID}
+		for _, assignment := range transport.Assignments {
+			keys = append(keys, "unit:"+assignment.UnitID, "unit:"+assignment.TransportID)
 		}
-		for _, assignment := range refuel.Transport.Assignments {
-			if err := conflict("unit:" + assignment.TransportID); err != nil {
+		resources[ownedTransportWorkKey] = keys
+	}
+	if refuel != nil {
+		keys := []string{"agent:" + refuel.AgentID}
+		for _, id := range refuel.UnitIDs {
+			keys = append(keys, "unit:"+id)
+		}
+		if refuel.Transport != nil {
+			keys = append(keys, "agent:"+refuel.Transport.TargetAgentID)
+			for _, assignment := range refuel.Transport.Assignments {
+				keys = append(keys, "unit:"+assignment.TransportID)
+			}
+		}
+		resources[ownedRefuelWorkKey] = keys
+	}
+	if group != nil {
+		keys := []string{"agent:" + group.TargetAgentID, "agent:" + group.SourceAgentID, "agent:army:" + group.TargetArmyID}
+		for _, members := range [][]string{group.TargetUnits, group.Transfers} {
+			for _, id := range members {
+				keys = append(keys, "unit:"+id)
+			}
+		}
+		resources[ownedRallyGroupWorkKey] = keys
+	}
+	// Fixed type order keeps deterministic first conflict diagnostics too.
+	for _, kind := range []string{ownedTransportWorkKey, ownedRefuelWorkKey, ownedRallyGroupWorkKey} {
+		for _, key := range resources[kind] {
+			if err := claim(kind, key); err != nil {
 				return err
 			}
 		}
