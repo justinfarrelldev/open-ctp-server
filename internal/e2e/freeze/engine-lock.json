@@ -170,6 +170,14 @@
       "sha256": "191c928b0df84b3f24d09aba92ff5fadfe1e98e87f80f438dacc756062ee9f7d"
     },
     {
+      "path": "internal/gameplay/ai/refuel.go",
+      "sha256": "733529e0d5df95f59f8ee6db1300b97c2cbc6ac60867a5c7172bc6ab17e9126d"
+    },
+    {
+      "path": "internal/gameplay/ai/refuel_transport.go",
+      "sha256": "0dfe7cdd5e392e3a4ae300e04278796972697248bb6187759b2ac9b01f00859d"
+    },
+    {
       "path": "internal/gameplay/ai/retail/allocation.go",
       "sha256": "3692ca9e76b8e24054936a52e3ab76c282e8deadfd649274a93494e77a9874dd"
     },
