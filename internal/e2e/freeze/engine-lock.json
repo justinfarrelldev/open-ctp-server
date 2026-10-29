@@ -162,6 +162,10 @@
       "sha256": "ffeba988e532d33ffa4ccca2a43821342df74f0a70c7b2d477981846d75759ab"
     },
     {
+      "path": "internal/gameplay/ai/owned_route.go",
+      "sha256": "8c22110bc5cd09361a99708a08c48d21e84c3a4b7487adf2d30c6db946bc2d7e"
+    },
+    {
       "path": "internal/gameplay/ai/production_choices.go",
       "sha256": "bcf75b82cbed8681439289e1c557eeac4335db2063fe0e4bb01b7a5f0ed29716"
     },
