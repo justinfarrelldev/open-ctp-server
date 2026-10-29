@@ -182,6 +182,10 @@
       "sha256": "d60300f0730313138a53230e20374f7a0bc80669be9716986df90437914c1b65"
     },
     {
+      "path": "internal/gameplay/ai/owned_order.go",
+      "sha256": "beb7ca9c0b8f046c0003556e6b439d6190c08df614228971488618166dc3f76d"
+    },
+    {
       "path": "internal/gameplay/ai/owned_rally_group.go",
       "sha256": "0f497ceccd9158e95d2deb5aef71724376adb45238ef2d1232460c1749661148"
     },
@@ -364,6 +368,10 @@
     {
       "path": "internal/gameplay/ai/retail/governor_specialists.go",
       "sha256": "28199c2241e5f17118e839bdfe8c730016252686c7f83076ca07d9abd1b3415a"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/order.go",
+      "sha256": "52130aaf1788b18ead5d3629f208745dd15c56ac5f11f50e755029705e075f89"
     },
     {
       "path": "internal/gameplay/ai/retail/rally.go",

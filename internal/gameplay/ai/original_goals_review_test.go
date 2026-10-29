@@ -36,6 +36,19 @@ func TestSelectedOriginalGoalOrderBindingCoversAllFortyGoalRecords(t *testing.T)
 	if len(policies.Goals()) != 40 {
 		t.Fatal("selected goal policy admission omitted source records")
 	}
+	for _, goal := range policies.Goals() {
+		policy, err := goal.OrderTestPolicy()
+		if err != nil {
+			t.Fatalf("selected native goal %s order %s: %v", goal.ID, goal.Order.ID, err)
+		}
+		wantRange := int64(0)
+		if goal.Order.Range != nil {
+			wantRange = int64(*goal.Order.Range)
+		}
+		if policy.Range != wantRange || policy.Teleport != goal.Order.IsTeleport {
+			t.Fatal("selected goal lost native execution-order getters")
+		}
+	}
 	franchise, ok := policies.Goal("GOAL_FRANCHISING")
 	if !ok || franchise.Order.Gold != 250 || franchise.Order.Range == nil || *franchise.Order.Range != 1 || franchise.CompletionPolicy(false).Actions != retail.GoalActionCreateFranchise || franchise.ThreatenBonus != 5000 {
 		t.Fatalf("selected franchise mapping=%+v", franchise)
