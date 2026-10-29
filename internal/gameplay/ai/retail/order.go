@@ -107,6 +107,8 @@ type ArmyOrderFacts struct {
 type ArmyOrderDecision struct {
 	Value GoalOrderTest
 	Known bool
+	// Source Pretest_Bid may need only a rejection predicate, not the exact enum.
+	BidPass GoalDecision
 }
 
 // A vector retains independently agreeing enum branches without exponentially
@@ -129,13 +131,36 @@ func chooseOrderResult(condition GoalDecision, yes, no orderResultVector) orderR
 	}
 	return result
 }
-func nativeOrderDecision(result orderResultVector) ArmyOrderDecision {
+func nativeOrderDecision(result orderResultVector, mode ArmyOrderMode) ArmyOrderDecision {
+	decision := ArmyOrderDecision{Value: GoalOrderIllegal}
 	for i, value := range result {
 		if value.Known && value.Value {
-			return ArmyOrderDecision{Value: GoalOrderTest(i), Known: true}
+			decision.Value = GoalOrderTest(i)
+			decision.Known = true
+			break
 		}
 	}
-	return ArmyOrderDecision{Value: GoalOrderIllegal}
+	// Project the possible enum domain onto the source rejection predicate.
+	// Unknown ILLEGAL vs INVALID_TARGET still proves cargo rejection; OR-ing
+	// their separate unknown booleans would incorrectly discard that certainty.
+	canAccept, canReject := false, false
+	for index, value := range result {
+		if value.Known && !value.Value {
+			continue
+		}
+		outcome := GoalOrderTest(index)
+		if outcome == GoalOrderIllegal || mode == OrderCargo && outcome == GoalOrderInvalidTarget {
+			canReject = true
+		} else {
+			canAccept = true
+		}
+	}
+	if canAccept && !canReject {
+		decision.BidPass = GoalDecision{Value: true, Known: true}
+	} else if canReject && !canAccept {
+		decision.BidPass = GoalDecision{Known: true}
+	}
+	return decision
 }
 
 // AssessArmyOrderHere ports the DIFFERENT source TestOrderHere and
@@ -211,5 +236,5 @@ func AssessArmyOrderHere(ctx context.Context, policy ArmyOrderPolicy, mode ArmyO
 	if err := ctx.Err(); err != nil {
 		return unavailable, err
 	}
-	return nativeOrderDecision(result), nil
+	return nativeOrderDecision(result, mode), nil
 }

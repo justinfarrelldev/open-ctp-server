@@ -183,7 +183,7 @@
     },
     {
       "path": "internal/gameplay/ai/owned_order.go",
-      "sha256": "ef4a5fdfb640078b58cf55e152b340b2b338e1217634ce9a4b9e2abf6d61b33a"
+      "sha256": "7afb71f052eb1bdcab8e799a44fecdf0d67cbb85c9dde2d5650e98a441fa24a5"
     },
     {
       "path": "internal/gameplay/ai/owned_order_targets.go",
@@ -319,7 +319,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/goal_bid_pretest.go",
-      "sha256": "7f7d8ca85b20174afadffe52ca2cbc2dc711232bc5427d865174bb083f8ac821"
+      "sha256": "3d0cafd74487de0effe8c49653867b5e1a7a11ce183621023b47159b95affbb5"
     },
     {
       "path": "internal/gameplay/ai/retail/goal_completion.go",
@@ -375,7 +375,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/order.go",
-      "sha256": "52130aaf1788b18ead5d3629f208745dd15c56ac5f11f50e755029705e075f89"
+      "sha256": "7b07af48bf1cb6a450f82d0ae7faeaa4029978fa376d976987e301d0a6507b88"
     },
     {
       "path": "internal/gameplay/ai/retail/rally.go",

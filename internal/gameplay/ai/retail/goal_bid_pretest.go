@@ -44,7 +44,9 @@ type GoalBidPretestFacts struct {
 	MovementLandOrMountain, MovementAir            *bool
 	CanNukeCity, TargetOwnerSelf, CityOnCell       *bool
 	UnitOrderTest                                  *GoalOrderTest
-	CanEnterTarget                                 *bool
+	// Exact source rejection predicates may be known even when the enum is not.
+	UnitOrderBidPass, CargoOrderBidPass *bool
+	CanEnterTarget                      *bool
 }
 
 func goalAnd(left, right GoalDecision) GoalDecision {
@@ -86,6 +88,12 @@ func goalOrderPass(value *GoalOrderTest, cargo bool) GoalDecision {
 	}
 	return GoalDecision{Value: *value != GoalOrderIllegal && (!cargo || *value != GoalOrderInvalidTarget), Known: true}
 }
+func goalOrderBidPass(value *GoalOrderTest, proof *bool, cargo bool) GoalDecision {
+	if proof != nil {
+		return GoalDecision{Value: *proof, Known: true}
+	}
+	return goalOrderPass(value, cargo)
+}
 func validateGoalBidFacts(ctx context.Context, facts GoalBidPretestFacts) error {
 	if err := scheduleContext(ctx); err != nil {
 		return err
@@ -122,6 +130,15 @@ func validateGoalBidFacts(ctx context.Context, facts GoalBidPretestFacts) error 
 	for _, result := range []*GoalOrderTest{facts.CargoOrderTest, facts.UnitOrderTest} {
 		if result != nil && *result > GoalOrderNoMovement {
 			return fmt.Errorf("unsupported native unit/cargo order test")
+		}
+	}
+	for _, check := range []struct {
+		value *GoalOrderTest
+		proof *bool
+		cargo bool
+	}{{facts.UnitOrderTest, facts.UnitOrderBidPass, false}, {facts.CargoOrderTest, facts.CargoOrderBidPass, true}} {
+		if check.value != nil && check.proof != nil && goalOrderPass(check.value, check.cargo).Value != *check.proof {
+			return fmt.Errorf("native order enum and bid predicate disagree")
 		}
 	}
 	return nil
@@ -165,13 +182,13 @@ func AssessGoalBidPretest(ctx context.Context, policy GoalBidPretestPolicy, fact
 	}
 	nuclearStaging := goalAnd(goalFact(facts.TargetOwnerSelf, false), goalFact(facts.CityOnCell, true))
 	normal = goalAnd(normal, goalChoice(goalFact(facts.CanNukeCity, false), nuclearStaging, yes))
-	normal = goalAnd(normal, goalOrderPass(facts.UnitOrderTest, false))
+	normal = goalAnd(normal, goalOrderBidPass(facts.UnitOrderTest, facts.UnitOrderBidPass, false))
 	normal = goalAnd(normal, goalFact(facts.CanEnterTarget, false))
 	transports := goalPositive(facts.Transports)
 	loaded := goalAnd(transports, goalOr(goalLess(facts.EmptyCargoSlots, facts.MaximumCargoSlots), goalFact(facts.HasCargo, false)))
 	needed := GoalDecision{Value: facts.NeededTransport > facts.CommittedTransport, Known: true}
 	emptyTransport := goalAnd(transports, needed)
-	afterCargo := goalChoice(loaded, goalOrderPass(facts.CargoOrderTest, true), goalChoice(emptyTransport, yes, normal))
+	afterCargo := goalChoice(loaded, goalOrderBidPass(facts.CargoOrderTest, facts.CargoOrderBidPass, true), goalChoice(emptyTransport, yes, normal))
 	if err := ctx.Err(); err != nil {
 		return GoalDecision{}, err
 	}

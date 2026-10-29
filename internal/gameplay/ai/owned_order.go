@@ -86,6 +86,29 @@ func (result OwnedOrderResult) BidResult() *retail.GoalOrderTest {
 	return &value
 }
 
+// BidPredicate preserves the source's sufficient rejection predicate without
+// inventing an exact enum or ordinary execution permission.
+func (result OwnedOrderResult) BidPredicate() *bool {
+	if !result.Decision.BidPass.Known {
+		return nil
+	}
+	value := result.Decision.BidPass.Value
+	return &value
+}
+
+// WithBidFacts fills only this result's source army/cargo branch. Snapshot and
+// goal/target entry/fuel facts still belong to the surrounding admitted frame.
+func (result OwnedOrderResult) WithBidFacts(facts retail.GoalBidPretestFacts) retail.GoalBidPretestFacts {
+	if result.Mode == retail.OrderCargo {
+		facts.CargoOrderTest = result.BidResult()
+		facts.CargoOrderBidPass = result.BidPredicate()
+	} else {
+		facts.UnitOrderTest = result.BidResult()
+		facts.UnitOrderBidPass = result.BidPredicate()
+	}
+	return facts
+}
+
 type ownedOrderMember struct {
 	id, typeID string
 	ready      retail.GoalDecision

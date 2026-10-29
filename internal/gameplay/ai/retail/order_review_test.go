@@ -80,7 +80,8 @@ func TestNativeOrderVectorMatchesSourceChronologyAcrossKnownGateCombinations(t *
 						f.Actors = list
 						want := sourceOrderHere(policy, mode, f)
 						result, err := AssessArmyOrderHere(context.Background(), policy, mode, f)
-						if err != nil || !result.Known || result.Value != want {
+						wantBid := want != GoalOrderIllegal && (mode != OrderCargo || want != GoalOrderInvalidTarget)
+						if err != nil || !result.Known || result.Value != want || !result.BidPass.Known || result.BidPass.Value != wantBid {
 							t.Fatalf("native gate bits=%x mask=%x range=%d mode=%d -> %+v/%v want %d", bits, mask, distance, mode, result, err, want)
 						}
 					}
