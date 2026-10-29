@@ -152,7 +152,7 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Source:** `ai/mapanalysis/mapgrid.h:Resize/Relax`; `mapanalysis.cpp:GetMaxAlliedValue/GetMaxEnemyValue/MostAtRiskCity/AtRiskCitiesValue`.
 
-**Evidence:** Grid padding tests a nonzero quotient instead of a nonzero remainder; small dimensions versus resolution can leave zero-sized arrays, and the active relaxation unconditionally wraps both axes. Value extrema read threat grids instead of value grids. Happiness extrema are truncated to sint32 but the numerator uses double happiness, allowing normalized ranks above one. MostAtRiskCity returns the last iterated ratio, not the chosen city's ratio (and reads an uninitialized ratio with no cities). AtRiskCitiesValue can pass the all-opponents sentinel -1 to the nuclear-weapon array accessor.
+**Evidence:** Grid padding tests a nonzero quotient instead of a nonzero remainder; small dimensions versus resolution can leave zero-sized arrays, and the active relaxation unconditionally wraps both axes. Value extrema read threat grids instead of value grids. Happiness extrema are truncated to sint32 but the numerator uses double happiness, allowing normalized ranks above one. MostAtRiskCity returns the last iterated ratio, not the chosen city's ratio (and reads an uninitialized ratio with no cities). AtRiskCitiesValue can pass the all-opponents sentinel -1 to the nuclear-weapon array accessor. Several continent/population/territory summary accessors return sint16 and can wrap large-map counts.
 
 **Chosen mitigation:** Explicit public geometry/positive resolution, checked ceil dimensions without phantom cells, pinned wrapping and bounded local relaxation storage. Keep source two-step integer/float32 attenuation and all-eight-neighbor order rather than inventing different influence weights. Correct value extrema to value grids, use actual double happiness extrema, retain the selected city's risk and use explicit missing/sentinel handling rather than negative indexing. Use only viewer-authorized facts; AI-001 continues to prohibit unseen censuses/global rank fallback. Current server rectangular geometry remains pinned, not silently changed to native skew MapPoint storage.
 
@@ -187,6 +187,16 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 **Chosen mitigation:** Admit all observer-authorized route contributions before constructing any actor field, retain source scaled-per-cell floating truncation and no-relax trade/loss fields, use checked/wider accounting, and carry explicit unknown path/value/piracy states. Unknown intelligence is not zero real trade or a license to query hidden route paths.
 
 **Status:** Observer trade-risk/loss/income/value-credit core and viewer-route observation producer are implemented/tested. Contributions precede field builds, source scaled path truncation and unrelaxed trade/loss fields are preserved, accounting is widened/checked, and unknown route/path/piracy states remain explicit. Runtime review REDs corrected known-no-piracy versus unknown amount and accidental consumption of a foreign route's private amount. Complete authorized path production, trade planning/commands and activation remain unfinished.
+
+## AI-020 — Settlement empty/end iterators and wrong growth-update center
+
+**Source:** `ai/mapanalysis/settlemap.cpp:HandleCityGrowth/GetSettleTargets`.
+
+**Evidence:** GetSettleTargets dereferences begin() before checking for an empty list, skips counting the first candidate, and increments the current iterator before applying the new-continent bonus, potentially dereferencing end() and modifying the wrong target. HandleCityGrowth overwrites its center variable during the invalidation loop and reuses the final visited position as the distance-penalty center. The shared global cache also incorporates hidden foreign city growth unless replaced by observer-derived data (AI-001).
+
+**Chosen mitigation:** Fresh observer-relative, owned settlement facts; preserve the actual city center; safely handle zero/one target, count and bonus the candidate actually retained, then enforce per-continent caps/spacing with stable deterministic ties and bounded checked geometry. Unknown/unobserved scores/terrain/continents must not be filled from canonical state.
+
+**Status:** Source audit recorded; complete settlement implementation/producer/integration remains unfinished. No crash/iterator bug is carried into a live replacement.
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 
