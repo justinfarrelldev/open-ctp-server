@@ -14,12 +14,13 @@ import (
 // this does not activate a new decision policy. CatalogHash identifies data, not
 // authenticated retail bytes.
 type ControllerInput struct {
-	Projection  visibility.Projection
-	GameID      int64
-	Version     string
-	RulesHash   string
-	CatalogHash string
-	Work        *engine.AIPlayerWork
+	Projection    visibility.Projection
+	GameID        int64
+	EventSequence int64
+	Version       string
+	RulesHash     string
+	CatalogHash   string
+	Work          *engine.AIPlayerWork
 }
 
 type ControllerInputSource interface {

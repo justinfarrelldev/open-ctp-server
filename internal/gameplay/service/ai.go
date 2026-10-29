@@ -77,7 +77,7 @@ func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID 
 	if err != nil {
 		return ai.ControllerInput{}, err
 	}
-	input := ai.ControllerInput{Projection: projection, GameID: gameID, RulesHash: state.Rules.ContentHash}
+	input := ai.ControllerInput{Projection: projection, GameID: gameID, EventSequence: state.EventSequence, RulesHash: state.Rules.ContentHash}
 	if state.AIControl != nil {
 		input.Version = state.AIControl.Version
 		input.CatalogHash = state.AIControl.CatalogHash

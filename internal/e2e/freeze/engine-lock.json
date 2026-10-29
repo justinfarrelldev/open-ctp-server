@@ -94,8 +94,12 @@
       "sha256": "2ac3ab03465c2b03949bcf4805cc68639d73d3f304da2c9a7a282dbbd546ecb9"
     },
     {
+      "path": "internal/gameplay/ai/city_history.go",
+      "sha256": "27bccc7fe24eaf16f7bc7809b9aaa37ebbc35d4bad4996c4ff943c59a4f60b79"
+    },
+    {
       "path": "internal/gameplay/ai/controller_input.go",
-      "sha256": "dc46dd91b195e6473b336a303fb8848a185bf7f1ad5f048e81f62c128b5ceae0"
+      "sha256": "6346cf6cbcba8d8469d1a920b98ca14dcaa45161f7854f34685073c204879e43"
     },
     {
       "path": "internal/gameplay/ai/defender_research.go",
@@ -535,7 +539,11 @@
     },
     {
       "path": "internal/gameplay/service/ai.go",
-      "sha256": "4dcffe32502bd144d60c337c5ba1f4331995265581955d1d74ec9051f9301370"
+      "sha256": "81dfaa31f433d36d049a2716311f85b4cce59f440c618d93e8ef9ed2ca035940"
+    },
+    {
+      "path": "internal/gameplay/service/ai_history.go",
+      "sha256": "951b72cb281bf129636b12ee6de37777fa1f85e03e9fe2381b0240f057ae285f"
     },
     {
       "path": "internal/gameplay/service/ai_wakeup.go",
@@ -564,6 +572,10 @@
     {
       "path": "internal/gameplay/service/timing.go",
       "sha256": "74ab4de0860ae3e2e74611e1810882c49b2a57905af681673e60db638ef9a3cf"
+    },
+    {
+      "path": "internal/gameplay/store/ai_observations.go",
+      "sha256": "96ddb23559573108099cc03823d218ce721a44a8a86f3fe97266b73c834e3a78"
     },
     {
       "path": "internal/gameplay/store/ai_scheduling.go",

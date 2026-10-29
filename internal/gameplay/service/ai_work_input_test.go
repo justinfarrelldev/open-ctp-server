@@ -25,6 +25,8 @@ func TestAIWorkControllerInputOwnsOnlyActorWork(t *testing.T) {
 	// plus one actor's private memory, never a whole-controller canonical import.
 	svc, mock := newMockService(t)
 	state := controllerInputState(t)
+	state.Revision = 2
+	state.EventSequence = 2
 	mock.ExpectQuery(privateReadAggregatePattern).WithArgs(int64(44)).WillReturnRows(aggregateRows(t, state))
 	input, err := NewAIGateway(svc).ControllerInput(context.Background(), 44, "account-7")
 	if err != nil {
@@ -34,7 +36,7 @@ func TestAIWorkControllerInputOwnsOnlyActorWork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Contains(raw, []byte("FOREIGN_WORK_CANARY")) || input.Work == nil || input.Work.PlayerID != "account-7" || input.Work.ContentHash != state.AIControl.Players[0].ContentHash || input.Version != engine.AIControllerVersion {
+	if bytes.Contains(raw, []byte("FOREIGN_WORK_CANARY")) || input.Work == nil || input.Work.PlayerID != "account-7" || input.Work.ContentHash != state.AIControl.Players[0].ContentHash || input.Version != engine.AIControllerVersion || input.EventSequence != 2 {
 		t.Fatalf("bad private input: %s", raw)
 	}
 	if bytes.Contains(raw, []byte(state.AIControl.Players[1].ContentHash)) {
