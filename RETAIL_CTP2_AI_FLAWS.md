@@ -322,6 +322,18 @@ The output `defend_unit_count` is set to zero and never incremented for any top-
 
 **Chosen exclusion:** known no refuel destination rejects an ordinary fuel-limited bid; unavailable own refuel intelligence remains unknown. Preserve valid native fuel/100 and sqrt-to-integer truncation and inclusive equality, but use checked wide sums rather than signed32 overflow. Nuclear direct-launch policy is separate and is not generalized into a suicide-mission exception. Observer-only bid pretests and exact pinned goal-class/land policy projection are implemented/tested, with explicit no-refuel/fuel truncation/source ceiling/return-overflow and cargo/normal early-return cases. Full refuel producer/opportunity/task/controller integration remains unfinished. Source `GetCargo`/`HasCargo`/`GetCargoMovementType` also unconditionally dereference nullable cargo lists; AI-018's admitted owned graph/pinned-capacity approach applies instead of copying those queries.
 
+## AI-035 — Franchise lawsuit order has no native capability branch
+
+**Source:** `ArmyData::UnitValidForOrder`; selected original `Orders.txt:ORDER_SUE_FRANCHISE` sets UnitPretest_CanSueFranchise; `ArmyData::SueFranchise/CanSue` and UnitRecord::CanSue.
+
+The capability else-if chain never handles CanSueFranchise, so its legitimate source order always tests illegal despite a CanSue lawyer being accepted by the ordinary franchise-lawsuit mechanic. Do not copy that missing branch. Native order-capability projection must map it to the actual public CanSue ability and normal target validation, without granting an ability to other units. The schema also contains a stale CanFaithHeal flag/order without a corresponding unit capability in this released chain; do not invent an unsupported healing mechanic merely to make every admitted UI order executable. Full typed capability/order-task production is unfinished; this is an identified required correction, not a completed live fix.
+
+## AI-036 — Cargo order readiness is read from the carrier
+
+**Source:** `ArmyData::CargoTestOrderHere` tests the cargo unit's UnitValidForOrder result but then calls `m_array[army_index].CanPerformSpecialAction`, the top-level carrier's readiness.
+
+A spent carrier can hide a ready cargo actor and a ready carrier can make a spent cargo actor appear ready. Use the actual admitted acting cargo unit's current readiness and ordinary authoritative command validation; do not copy this mismatched index. Nullable cargo iteration is already excluded by AI-018. Capability readiness/order-result production and full cargo task execution remain unfinished.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.

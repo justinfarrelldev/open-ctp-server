@@ -146,6 +146,10 @@
       "sha256": "f597536cf1866d28b2ace3c6a19682da2e58f4950f8a4db9d9732343e0eb2d0f"
     },
     {
+      "path": "internal/gameplay/ai/own_fuel.go",
+      "sha256": "e48338b7535cb60c59413b04d6f41a9de0fca82de0534fe7dccde23d23bd15eb"
+    },
+    {
       "path": "internal/gameplay/ai/own_squads.go",
       "sha256": "ffeba988e532d33ffa4ccca2a43821342df74f0a70c7b2d477981846d75759ab"
     },
@@ -235,7 +239,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/goal_bid_pretest.go",
-      "sha256": "0a9af507ca107595f1431b848b67fb1fd4a0dad92f3a514d32099a8b34b97cbb"
+      "sha256": "7f7d8ca85b20174afadffe52ca2cbc2dc711232bc5427d865174bb083f8ac821"
     },
     {
       "path": "internal/gameplay/ai/retail/goal_completion.go",
@@ -715,7 +719,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "0def085ee0cbca190d714fcbf17c63af3d14d2943548b63ed3a0f9cbe25ea72a"
+      "sha256": "50ec597df04966f5d53f463b308dbfea4c84f699a1855e7e46b64e2c6aea9a39"
     },
     {
       "path": "internal/runtime/runtime.go",

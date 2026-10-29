@@ -59,48 +59,56 @@ type TilePlanning struct {
 	EnemyZOC   bool     `json:"enemy_zoc"`
 }
 
+// UnitFuelProjection exposes actual current remaining/capacity only to the
+// unit's owner. A nonnil zero is exhausted, never unknown or unlimited.
+type UnitFuelProjection struct {
+	Remaining int `json:"remaining"`
+	Maximum   int `json:"maximum"`
+}
+
 type UnitProjection struct {
-	ID                 string          `json:"id"`
-	TypeID             string          `json:"type_id,omitempty"`
-	OwnerID            string          `json:"owner_id"`
-	TileID             string          `json:"tile_id"`
-	TransportID        string          `json:"transport_id,omitempty"`
-	ArmyID             string          `json:"army_id,omitempty"`
-	Fortified          bool            `json:"fortified"`
-	Asleep             bool            `json:"asleep,omitempty"`
-	Veteran            bool            `json:"veteran,omitempty"`
-	Domain             string          `json:"domain,omitempty"`
-	Movement           int             `json:"movement,omitempty"`
-	MaxMovement        int             `json:"max_movement,omitempty"`
-	FirstMove          *bool           `json:"first_move,omitempty"`
-	CargoCapacity      int             `json:"cargo_capacity,omitempty"`
-	CargoDomains       []string        `json:"cargo_domains,omitempty"`
-	CargoClasses       []string        `json:"cargo_classes,omitempty"`
-	Size               string          `json:"size,omitempty"`
-	Upkeep             int             `json:"upkeep,omitempty"`
-	ShieldHunger       int             `json:"shield_hunger,omitempty"`
-	FoodHunger         int             `json:"food_hunger,omitempty"`
-	NeedsNoSupport     bool            `json:"needs_no_support,omitempty"`
-	IsProfessional     bool            `json:"is_professional,omitempty"`
-	IsSpecialForces    bool            `json:"is_special_forces,omitempty"`
-	ZOC                bool            `json:"zoc,omitempty"`
-	Attack             int             `json:"attack,omitempty"`
-	Defense            int             `json:"defense,omitempty"`
-	Ranged             int             `json:"ranged,omitempty"`
-	BombardRange       int             `json:"bombard_range,omitempty"`
-	BombRounds         int             `json:"bomb_rounds,omitempty"`
-	ActiveDefenseRange int             `json:"active_defense_range,omitempty"`
-	Strength           int             `json:"strength,omitempty"`
-	Armor              int             `json:"armor,omitempty"`
-	Firepower          int             `json:"firepower,omitempty"`
-	Health             int             `json:"health,omitempty"`
-	MaxHealth          int             `json:"max_health,omitempty"`
-	VisibilityRange    int             `json:"visibility_range,omitempty"`
-	InSpace            bool            `json:"in_space,omitempty"`
-	ReentryTileID      string          `json:"reentry_tile_id,omitempty"`
-	ReentryTurns       int             `json:"reentry_turns,omitempty"`
-	SettleCityTypeID   string          `json:"settle_city_type_id,omitempty"`
-	Effects            []engine.Effect `json:"effects,omitempty"`
+	Fuel               *UnitFuelProjection `json:"fuel,omitempty"`
+	ID                 string              `json:"id"`
+	TypeID             string              `json:"type_id,omitempty"`
+	OwnerID            string              `json:"owner_id"`
+	TileID             string              `json:"tile_id"`
+	TransportID        string              `json:"transport_id,omitempty"`
+	ArmyID             string              `json:"army_id,omitempty"`
+	Fortified          bool                `json:"fortified"`
+	Asleep             bool                `json:"asleep,omitempty"`
+	Veteran            bool                `json:"veteran,omitempty"`
+	Domain             string              `json:"domain,omitempty"`
+	Movement           int                 `json:"movement,omitempty"`
+	MaxMovement        int                 `json:"max_movement,omitempty"`
+	FirstMove          *bool               `json:"first_move,omitempty"`
+	CargoCapacity      int                 `json:"cargo_capacity,omitempty"`
+	CargoDomains       []string            `json:"cargo_domains,omitempty"`
+	CargoClasses       []string            `json:"cargo_classes,omitempty"`
+	Size               string              `json:"size,omitempty"`
+	Upkeep             int                 `json:"upkeep,omitempty"`
+	ShieldHunger       int                 `json:"shield_hunger,omitempty"`
+	FoodHunger         int                 `json:"food_hunger,omitempty"`
+	NeedsNoSupport     bool                `json:"needs_no_support,omitempty"`
+	IsProfessional     bool                `json:"is_professional,omitempty"`
+	IsSpecialForces    bool                `json:"is_special_forces,omitempty"`
+	ZOC                bool                `json:"zoc,omitempty"`
+	Attack             int                 `json:"attack,omitempty"`
+	Defense            int                 `json:"defense,omitempty"`
+	Ranged             int                 `json:"ranged,omitempty"`
+	BombardRange       int                 `json:"bombard_range,omitempty"`
+	BombRounds         int                 `json:"bomb_rounds,omitempty"`
+	ActiveDefenseRange int                 `json:"active_defense_range,omitempty"`
+	Strength           int                 `json:"strength,omitempty"`
+	Armor              int                 `json:"armor,omitempty"`
+	Firepower          int                 `json:"firepower,omitempty"`
+	Health             int                 `json:"health,omitempty"`
+	MaxHealth          int                 `json:"max_health,omitempty"`
+	VisibilityRange    int                 `json:"visibility_range,omitempty"`
+	InSpace            bool                `json:"in_space,omitempty"`
+	ReentryTileID      string              `json:"reentry_tile_id,omitempty"`
+	ReentryTurns       int                 `json:"reentry_turns,omitempty"`
+	SettleCityTypeID   string              `json:"settle_city_type_id,omitempty"`
+	Effects            []engine.Effect     `json:"effects,omitempty"`
 }
 
 type CityProjection struct {
@@ -386,6 +394,9 @@ func Project(state engine.State, playerID string) (Projection, error) {
 			}
 			if unit.OwnerID == playerID {
 				projected.Domain, projected.Movement, projected.MaxMovement = unit.Domain, unit.Movement, unit.MaxMovement
+				if unit.MaxFuel > 0 {
+					projected.Fuel = &UnitFuelProjection{Remaining: unit.Fuel, Maximum: unit.MaxFuel}
+				}
 				if unit.FirstMove != nil {
 					ready := *unit.FirstMove
 					projected.FirstMove = &ready

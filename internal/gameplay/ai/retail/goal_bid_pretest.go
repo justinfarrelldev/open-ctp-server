@@ -6,6 +6,10 @@ import (
 	"math"
 )
 
+// NativeArmyFuelCeiling is CalcRemainingFuel's initial minimum for remaining
+// and above-half raw movement points. It is not a resource grant or max fuel.
+const NativeArmyFuelCeiling int64 = 1_000_000
+
 // GoalOrderTest retains all native ArmyData.h capability-test outcomes. A bid
 // pass is NOT ordinary command permission, and lacks-gold/movement can pass.
 type GoalOrderTest uint8
@@ -131,7 +135,7 @@ func goalLimitedFuelPass(facts GoalBidPretestFacts) GoalDecision {
 	}
 	// CalcRemainingFuel initializes its running minimum to 1,000,000; the
 	// original k_MOVE_AIR_COST is 100.0. Positive division/casts truncate.
-	remaining := min(*facts.RemainingFuel, int64(1_000_000)) / 100
+	remaining := min(*facts.RemainingFuel, NativeArmyFuelCeiling) / 100
 	target := int64(math.Sqrt(*facts.TargetSquaredDistance))
 	if remaining < target {
 		return GoalDecision{Known: true}
