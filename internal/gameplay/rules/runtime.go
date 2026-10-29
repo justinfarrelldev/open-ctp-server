@@ -809,7 +809,7 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 		if _, exists := seenUnits[unit.ID]; exists {
 			return fmt.Errorf("runtime unit %q is duplicated", unit.ID)
 		}
-		if err := validateOriginalUnitMobility(unit.Mobility); err != nil {
+		if err := ValidateRuntimeUnitMobility(unit.Mobility); err != nil {
 			return fmt.Errorf("runtime unit %q: %w", unit.ID, err)
 		}
 		if err := validateOriginalUnitClass(unit.OriginalClass); err != nil {

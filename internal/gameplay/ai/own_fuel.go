@@ -6,7 +6,6 @@ import (
 	"math"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
@@ -33,26 +32,6 @@ func validateOwnedFuel(unit visibility.UnitProjection, definition rules.RuntimeU
 	return nil
 }
 
-type OwnedResourceObservation struct {
-	Armies OwnedArmyObservation
-	Fuel   OwnedFuelObservation
-}
-
-// ObserveOwnedResources establishes one current admitted own roster for resource
-// matching and fuel. It avoids re-running roster/strength admission for a whole
-// controller frame that needs both components.
-func ObserveOwnedResources(ctx context.Context, projection visibility.Projection) (OwnedResourceObservation, error) {
-	roster, err := ObserveOwnedArmies(ctx, projection)
-	if err != nil {
-		return OwnedResourceObservation{}, err
-	}
-	fuel, err := observeOwnedArmyFuel(ctx, projection, roster)
-	if err != nil {
-		return OwnedResourceObservation{}, err
-	}
-	return OwnedResourceObservation{Armies: roster, Fuel: fuel}, nil
-}
-
 // ObserveOwnedArmyFuel joins actual CURRENT owner fuel to the admitted complete
 // own army/cargo graph. Native GetUsedFuel ignores non-crashing types and cargo;
 // the half threshold uses the public BASE record, not instance capacity counters.
@@ -65,46 +44,9 @@ func ObserveOwnedArmyFuel(ctx context.Context, projection visibility.Projection)
 	}
 	return frame.Fuel, nil
 }
-func observeOwnedArmyFuel(ctx context.Context, projection visibility.Projection, roster OwnedArmyObservation) (OwnedFuelObservation, error) {
+func observeOwnedArmyFuel(ctx context.Context, frame ownedResourceFrame) (OwnedFuelObservation, error) {
+	roster, definitions, own, crashing := frame.roster, frame.definitions, frame.own, frame.crashing
 	result := OwnedFuelObservation{PlayerID: roster.PlayerID, Revision: roster.Revision, Turn: roster.Turn}
-	definitions := make(map[string]rules.RuntimeUnitDefinition, len(projection.Rules.Units))
-	crashing := make(map[string]bool, len(projection.Rules.Units))
-	work := 0
-	for _, definition := range projection.Rules.Units {
-		if err := ctx.Err(); err != nil {
-			return OwnedFuelObservation{}, err
-		}
-		work++
-		if work > retail.MaxAnalysisGridWork {
-			return OwnedFuelObservation{}, fmt.Errorf("own fuel static capability work exceeds bound")
-		}
-		definitions[definition.ID] = definition
-		for _, effect := range definition.Effects {
-			if err := ctx.Err(); err != nil {
-				return OwnedFuelObservation{}, err
-			}
-			work++
-			if work > retail.MaxAnalysisGridWork {
-				return OwnedFuelObservation{}, fmt.Errorf("own fuel static capability work exceeds bound")
-			}
-			if effect.Kind == engine.EffectNoFuelThenCrash {
-				crashing[definition.ID] = true
-			}
-		}
-	}
-	own := make(map[string]visibility.UnitProjection)
-	for _, unit := range projection.Units {
-		if err := ctx.Err(); err != nil {
-			return OwnedFuelObservation{}, err
-		}
-		if unit.OwnerID != projection.ViewerPlayerID {
-			continue
-		}
-		if err := validateOwnedFuel(unit, definitions[unit.TypeID]); err != nil {
-			return OwnedFuelObservation{}, err
-		}
-		own[unit.ID] = unit
-	}
 	for _, agent := range roster.Agents {
 		if err := ctx.Err(); err != nil {
 			return OwnedFuelObservation{}, err

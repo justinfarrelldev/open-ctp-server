@@ -11,7 +11,7 @@ import (
 )
 
 func TestOwnedResourcesFromRealProjectorIgnoreHiddenForeignLiveState(t *testing.T) {
-	runtime := rules.RuntimeRules{Family: "retail", CompatibilityVersion: rules.CTP2CompatibilityVersion, Starter: rules.RuntimeStarter{Domain: "land", Movement: 1, Health: 10}, Units: []rules.RuntimeUnitDefinition{{ID: "type", Domain: "land", Movement: 1, Attack: 5, Defense: 5, Health: 10, Firepower: 1, ProductionCost: 20, MaxFuel: 1000, Effects: []rules.RuntimeStarterEffect{{Kind: engine.EffectNoFuelThenCrash}}, OriginalClass: &rules.RuntimeUnitClass{Version: rules.OriginalUnitClassVersion, VisionStandard: true, CanCaptureCity: true}}}, Production: []rules.RuntimeProduction{{ID: "type", Kind: "unit"}}}
+	runtime := rules.RuntimeRules{Family: "retail", CompatibilityVersion: rules.CTP2CompatibilityVersion, Starter: rules.RuntimeStarter{Domain: "land", Movement: 1, Health: 10}, Units: []rules.RuntimeUnitDefinition{{ID: "type", Domain: "land", Movement: 1, Mobility: &rules.RuntimeUnitMobility{Version: rules.OriginalUnitMobilityVersion, Movement: rules.NativeMoveLand, Sizes: rules.NativeSizeSmall}, Attack: 5, Defense: 5, Health: 10, Firepower: 1, ProductionCost: 20, MaxFuel: 1000, Effects: []rules.RuntimeStarterEffect{{Kind: engine.EffectNoFuelThenCrash}}, OriginalClass: &rules.RuntimeUnitClass{Version: rules.OriginalUnitClassVersion, VisionStandard: true, CanCaptureCity: true}}}, Production: []rules.RuntimeProduction{{ID: "type", Kind: "unit"}}}
 	raw, hash, err := rules.CanonicalRuntimeDefinitions(runtime)
 	if err != nil {
 		t.Fatal(err)
@@ -35,6 +35,9 @@ func TestOwnedResourcesFromRealProjectorIgnoreHiddenForeignLiveState(t *testing.
 	if len(before.Armies.Agents) != 1 || before.Armies.Agents[0].Agent.Strength.Attack != 50 || len(before.Fuel.Armies) != 1 || before.Fuel.Armies[0].Remaining == nil || *before.Fuel.Armies[0].Remaining != 700 || *before.Fuel.Armies[0].ToHalf != 200 || !before.Fuel.Armies[0].Limited.Known || !before.Fuel.Armies[0].Limited.Value {
 		t.Fatalf("real own actor stats=%+v", before)
 	}
+	if len(before.Capabilities) != 1 || !before.Capabilities[0].MovementKnown || before.Capabilities[0].Movement != rules.NativeMoveLand || !before.Capabilities[0].LandOrMountain.Value || before.Capabilities[0].Air.Value {
+		t.Fatal("real own public native mobility did not reach certified bid resource predicates")
+	}
 	state.Units[1].Fuel = 1
 	state.Units[1].MaxFuel = 2000
 	state.Units[2].Fuel = 0
@@ -53,6 +56,7 @@ func TestOwnedResourcesFromRealProjectorIgnoreHiddenForeignLiveState(t *testing.
 		t.Fatal(err)
 	}
 	p.Rules.Units[0].OriginalClass.VisionStandard = false
+	p.Rules.Units[0].Mobility.Movement = rules.NativeMoveAir
 	again := project()
 	if !reflect.DeepEqual(before, again) {
 		t.Fatal("caller profile mutation corrupted another owner snapshot/rules cache")

@@ -146,8 +146,16 @@
       "sha256": "f597536cf1866d28b2ace3c6a19682da2e58f4950f8a4db9d9732343e0eb2d0f"
     },
     {
+      "path": "internal/gameplay/ai/own_capabilities.go",
+      "sha256": "99b5c3e65eb632cc26a9c5f1a8338d0dabbe68be141b67083b631e5466959b77"
+    },
+    {
       "path": "internal/gameplay/ai/own_fuel.go",
-      "sha256": "e48338b7535cb60c59413b04d6f41a9de0fca82de0534fe7dccde23d23bd15eb"
+      "sha256": "4ffb320b110377f2cb17fbfdee64fcedab214b637e662830360590626eb79848"
+    },
+    {
+      "path": "internal/gameplay/ai/own_resources.go",
+      "sha256": "b9a38564100318ae78ed64aed0b8d684b34ef9579c3f5d854c18421f3b0494fd"
     },
     {
       "path": "internal/gameplay/ai/own_squads.go",
@@ -619,7 +627,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "0dcd2a8bc2b96eb9f242c512554a47fc7d6d7e9f010b41e1910cb1ac6004fa4f"
+      "sha256": "f0b6e66d7d9695315fa31adef9ecbffb01f56be5f5869e27e29466590ff7b3ef"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -635,7 +643,7 @@
     },
     {
       "path": "internal/gameplay/rules/unit_mobility.go",
-      "sha256": "e4fc445bd7a25c6fbce5850df9e2e32702361bdce1a1da323aa77525e1f924ba"
+      "sha256": "ad4a28a2da16b773310b7b22dea56140f1f540ba6b308763334e8060164fbdfe"
     },
     {
       "path": "internal/gameplay/service/ai.go",

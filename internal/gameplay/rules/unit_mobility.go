@@ -57,7 +57,9 @@ type RuntimeUnitMobility struct {
 	Carry    NativeCarryMask    `json:"carry"`
 }
 
-func validateOriginalUnitMobility(profile *RuntimeUnitMobility) error {
+// ValidateRuntimeUnitMobility admits nil legacy metadata but rejects any
+// supplied unknown version/reserved bit. It does not infer absent capabilities.
+func ValidateRuntimeUnitMobility(profile *RuntimeUnitMobility) error {
 	if profile != nil && (profile.Version != OriginalUnitMobilityVersion || profile.Movement&^allNativeMovement != 0 || profile.Sizes&^allNativeSizes != 0 || profile.Carry&^allNativeCarry != 0) {
 		return fmt.Errorf("unsupported original unit mobility version/bits")
 	}
@@ -160,7 +162,7 @@ func projectOriginalUnitMobility(unit RetailUnit) *RuntimeUnitMobility {
 // settles the result; no domain/size default manufactures source eligibility.
 func OriginalUnitCanCarry(transport, passenger RuntimeUnitDefinition) (bool, bool, error) {
 	for _, profile := range []*RuntimeUnitMobility{transport.Mobility, passenger.Mobility} {
-		if err := validateOriginalUnitMobility(profile); err != nil {
+		if err := ValidateRuntimeUnitMobility(profile); err != nil {
 			return false, false, err
 		}
 	}

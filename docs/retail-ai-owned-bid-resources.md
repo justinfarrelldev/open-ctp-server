@@ -1,0 +1,17 @@
+# Current owned movement/cargo/nuclear bid resource facts
+
+`ObserveOwnedResources` now prepares one admitted owned army/cargo strength roster, then shares one actor/unit/type index between derived fuel and bid capabilities. Static NoFuelThenCrash flags and exact mobility version validation are prepared once per type, not scanned for each goal/member. Current DTO data remain outside canonical authority; no resource grant or private foreign input is added.
+
+`OwnedArmyCapabilities` follows `ArmyData::GetMovementType/GetCargoMovementType/GetCargo/CanNukeCity` and `CTPGoal::Pretest_Bid`:
+
+- Base movement is the intersection of top-level public native masks, never a union of lossy per-instance domain strings.
+- When actual admitted cargo exists, intersect all cargo masks separately, then OR with the base intersection. The result is the source BID eligibility mask, **not** base routing/CanEnter permission. AI-018 safe graph iteration replaces nullable cargo-list dereferences.
+- Missing legacy native masks remain unknown. Certain/possible bit knowledge preserves independently known Land-or-Mountain/Air predicates and known zero intersections without inventing an absent domain.
+- Carrier count and maximum/free slots use pinned source capacity and actual admitted cargo once; per-instance capacity counters cannot replace record getters. Maximum sums are checked in wide arithmetic (AI-008). The source owned GetCargo path is correct; AI-037's separate POSITION double subtraction is not copied or falsely claimed fixed here.
+- Nuclear capability is the OR of top-level record NuclearAttack flags; loaded nuclear cargo is not an ordinary nuclear army.
+
+`BidFacts(neededTransport,committedTransport)` requires the actual current goal counters explicitly. It creates owned current cargo/movement/nuclear pointers, leaving fuel/target owner/city/bombard/order/CanEnter facts absent until their proper producers fill them. A zero-value target/legality fact cannot silently become permission. Caller pointer mutation cannot alter the admitted capabilities.
+
+Missing-API RED `/tmp/ctp-retail-ai-own-capabilities-red.log`; GREEN/review `...-own-capabilities-green.log`, `...-own-capabilities-review.log`. Source fixtures cover Land|Air AND Land→Land despite contradictory instance domain counters, Sea|Shallow OR (Land|Mountain) loaded cargo, pinned capacity3/free2 despite instance99, cargo-only versus top-level nuclear, multi-cargo intersection rather than union, known zero/partial legacy movement, source counter overflow and unsupported versions. Real compiled-rule projector→shared strength/fuel/native capability facts remain identical under visible/hidden foreign private statistics/roster changes and caller public-mask mutation. Existing current-fuel/source-threshold/ownership/cancellation suites stay green after sharing the index. A genuine runtime RED (`...-own-capabilities-unknown-mask-red.log`) caught unknown/extension cargo being certified as a closed original seven-bit mask; unknown possible masks now include all uint32 bits, while independently known original Land/Air flags remain usable.
+
+Complete goal-specific current order/target/entry/fuel/refuel/bombard observations, native UnitValidForOrder and corrected franchise/cargo readiness (AI-035/036), actual loading/rally/movement/task results, durable whole-source sequencing and activated full-game/restart/huge-map acceptance remain unfinished. This is an observer resource producer, not a completed controller or independent reference execution.
