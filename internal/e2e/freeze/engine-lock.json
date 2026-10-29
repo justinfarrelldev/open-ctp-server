@@ -95,7 +95,7 @@
     },
     {
       "path": "internal/gameplay/ai/city_history.go",
-      "sha256": "27bccc7fe24eaf16f7bc7809b9aaa37ebbc35d4bad4996c4ff943c59a4f60b79"
+      "sha256": "03642bb8bbf6a0d367e03f1e1d3cd98f5cfacdfe10dc402e2c9fdd5674d25f21"
     },
     {
       "path": "internal/gameplay/ai/controller_input.go",
@@ -246,6 +246,18 @@
       "sha256": "cc26024b7559297ae2812155cf9ebcc704eb5d8034f784852695f946ac790eb3"
     },
     {
+      "path": "internal/gameplay/ai/settlement_checkpoint.go",
+      "sha256": "d10941643a66111b9611b73ffe4145a38883fe4bc44f55164caca6d4b33233e3"
+    },
+    {
+      "path": "internal/gameplay/ai/settlement_event_memory.go",
+      "sha256": "80b5a9a9b8178c04d9476d54e17eaafb7fbe1ced8f5d0df1d8d08e77801aa54d"
+    },
+    {
+      "path": "internal/gameplay/ai/settlement_events.go",
+      "sha256": "2f823923edc40b1281d4fcf1f543a43e46f309dd01c62685b3724ec57085c66a"
+    },
+    {
       "path": "internal/gameplay/ai/settlement_memory.go",
       "sha256": "34cee08e9346829d5958ea24231b0accdd20f2ce8ea3f0d42f249e9dd0574611"
     },
@@ -256,6 +268,10 @@
     {
       "path": "internal/gameplay/ai/settlement_planner.go",
       "sha256": "001aac93a1eac40b885e468da82d22ceb2c0f5b92e6d4b6bd5d161634dbf1295"
+    },
+    {
+      "path": "internal/gameplay/ai/settlement_replay.go",
+      "sha256": "a9269fd14b5c6cef327d0e746bae30590fe3c8b10409eedeabc684f8b2466605"
     },
     {
       "path": "internal/gameplay/ai/strategic_policy.go",

@@ -1,0 +1,29 @@
+# Actor-bound settlement history replay and checkpoints
+
+This connects the owned-city event reader to settlement state and the existing ordinary-command work CAS. It is **not a complete or activated retail controller**, site/task/governor integration or independent retail verification.
+
+## Explicit baseline and source chronology
+
+Source `SettleMap::HandleCityGrowth -> MapAnalysis::UpdateBoundingRectangle` grows historical empire bounds on actual own city changes, using the public city-size radius rounded up to even. A snapshot after population5->6->5 cannot supply the intermediate radius1/even2 expansion. Existing AI-020/021 safety/observer geometry corrections remain in force; unknown or foreign centers are not canonical fallbacks.
+
+`BeginSettlementCityHistory` requires a same-revision/turn owned-city snapshot baseline plus the already prepared source first-army/empire state. The baseline cursor explicitly consumes the known current event frontier. It does **not** recover or claim native history before that baseline, silently migrate old memory or initialize from hidden foreign cities. Production activation must establish that baseline at its declared source boundary.
+
+`ReplaySettlementCityHistory` validates game/player/rules/catalog identity, page schema, native actor-relative cursor progression, parent/ordinal/revision chronology, source population continuity and pinned geometry. Every growth/capture can expand immutable history bounds; shrink/loss removes the city from current owned roster without contracting historical extent. A known own loss with unavailable event coordinates can use the already-owned city identity/position solely to remove it; expansion never invents missing coordinates. Only public city-territory rules derive radii. Negative legacy origins normalize with checked public coordinate arithmetic.
+
+Partial parent pages carry an explicit pending frontier. The gateway's partial cursor means a known remaining own prefix; replay refuses an empty/later-parent continuation that would skip that remainder even if the final snapshot happens to agree. A restart may finish that older frontier while a newer viewer snapshot exists; it must finish before extending to a new target. Once a complete page reaches the exact viewer event frontier, replay reconciles its owned roster/populations/positions/radii with that snapshot. A mismatch is an explicit history gap, not a snapshot overwrite that erases intermediate events. `PlanSettlementFromEventMemory` refuses pending/stale history before using the existing viewer-only scoring/exclusion/target pipeline.
+
+## Memory and ordinary-command persistence
+
+`SettlementEventMemory` wraps the existing v1 snapshot/empire memory with a separate versioned event cursor/drain envelope; existing snapshot-only bytes are unchanged. Bounded canonical SHA256 codecs validate actor identity, geometry, sorted cities, cursor/frontier consistency, schema, size and cancellation. Digests identify bytes, not permission.
+
+`SettlementHistoryFromWork` reads only that actor's validated work component. `PrepareSettlementHistoryCheckpoint` preserves other canonical work fields and exact number lexemes, embeds independently owned component bytes/digest as base64 and prepares the normal expected-sequence/hash transition. Initial component writes must establish this snapshot baseline; existing cursors/revisions/turns cannot rewind and historical bounds cannot contract; overflow, foreign/future/corrupt work and invalid component identities are rejected. No independent AI store, resource/RNG advantage or command authority is introduced. Complete typed whole-controller phase validation remains separate.
+
+The transition persists only when attached to the next accepted ordinary AI command. Tests apply it through real `engine.Apply`, reject bad mechanics/stale CAS, reload canonical aggregate bytes and restore the exact component. The command creates a newer event frontier that must also be read. A final drained page must continue into the next source action/pass, **not** repeatedly issue standalone bookkeeping noops chasing the new event made by each noop. Full worker action sequencing remains unfinished; the test noop is an authority-boundary fixture, not the production algorithm.
+
+## Evidence
+
+Missing-API REDs: `/tmp/ctp-retail-ai-settlement-events-red.log`, `/tmp/ctp-retail-ai-settlement-checkpoint-red.log`. Genuine runtime admission REDs: `/tmp/ctp-retail-ai-settlement-replay-revision-red.log` (impossible parent revision0) and `...-parent-red.log` (same resumed parent changing revision), `...-prefix-red.log` (skipped known partial-parent remainder), plus `/tmp/ctp-retail-ai-settlement-checkpoint-monotonic-red.log` (rewound revision/erased historical bounds). GREEN/review: `/tmp/ctp-retail-ai-settlement-{events-green,checkpoint-green,replay-review,event-codec-review,checkpoint-command}.log`.
+
+Literal fixture game44/actor own/rules/catalog pins, baseline home(4,4)/population5/radius0, intermediate5->6->5 retains exact bounds[2,6)x[2,6), not snapshot-only zero radius. Transient capture at(7,7)/population6 then loss retains bounds[4,9)x[4,9). Tests cover partial-parent codec restart, duplicated/foreign/discontinuous/missing-position/snapshot-inconsistent pages, older-frontier extension, negative origin, strict codec/noncanonical/unknown/digest admission, preserved large integer/exponent fields, ordinary-command atomicity/restart and no RNG use.
+
+This evidence is scoped source/pinned-server component integration. Remaining work includes production startup/retention/baseline policy, full controller memory/actions and authoritative site/task/governor integration, diplomatic/other actor-event families and whole-game/huge-map acceptance. No unchecked full-replacement item is completed by these APIs alone.

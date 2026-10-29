@@ -8,6 +8,7 @@ import (
 )
 
 const CityHistoryPageVersion = "ctp2-ai-owned-city-history-v1"
+const MaxCityHistoryPageEntries = 128
 
 var ErrCityHistoryGap = errors.New("owned AI city history is incomplete")
 
