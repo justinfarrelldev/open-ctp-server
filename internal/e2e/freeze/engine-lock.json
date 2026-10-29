@@ -686,6 +686,10 @@
       "sha256": "f147ae22752fe892f5937107e06378141fd4181708eca0a5fe385ec527418e54"
     },
     {
+      "path": "internal/gameplay/visibility/installations.go",
+      "sha256": "96e3456017114cab7e568d75f77f78b6e262f669d54259bb25d89d7d9815acec"
+    },
+    {
       "path": "internal/gameplay/visibility/metadata.go",
       "sha256": "de791ac1ad628f4ad0087da35182e9e39c34522bcb9b459c1de1f71359eb67f0"
     },
@@ -719,7 +723,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "50ec597df04966f5d53f463b308dbfea4c84f699a1855e7e46b64e2c6aea9a39"
+      "sha256": "289bdb5c9655ed4fd74e3578f2d108d3c2db05567502abee7e97a94490dbdb2c"
     },
     {
       "path": "internal/runtime/runtime.go",

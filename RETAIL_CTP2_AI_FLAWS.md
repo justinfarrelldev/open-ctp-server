@@ -334,6 +334,12 @@ The capability else-if chain never handles CanSueFranchise, so its legitimate so
 
 A spent carrier can hide a ready cargo actor and a ready carrier can make a spent cargo actor appear ready. Use the actual admitted acting cargo unit's current readiness and ordinary authoritative command validation; do not copy this mismatched index. Nullable cargo iteration is already excluded by AI-018. Capability readiness/order-result production and full cargo task execution remain unfinished.
 
+## AI-037 — Position transport strength subtracts loaded cargo twice
+
+**Source:** `Squad_Strength::Set_Pos_Strength` adds `Unit::GetCargoCapacity() - GetNumCarried()`. `UnitData::GetCargoCapacity` already returns source maximum minus current cargo count. Thus a carrier with capacity3 and two loaded units contributes -1 rather than its actual one free slot.
+
+**Chosen exclusion:** use checked actual free capacity once (base maximum minus admitted cargo count), not another subtraction from the free-space getter. Own-agent GetCargo/owned resource observation already uses this correct formula; do not change that working source path. Full authorized POSITION strength production remains unfinished and must exclude the double subtraction alongside AI-033's defender count/invalid-entry hazards. Needed-force input cannot treat negative physical transport slots as valid observed strength.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.

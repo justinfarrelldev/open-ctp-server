@@ -232,6 +232,7 @@ type ActionProjection struct {
 }
 
 type Projection struct {
+	Installations    []InstallationProjection     `json:"installations,omitempty"`
 	ViewerPlayerID   string                       `json:"viewer_player_id"`
 	Players          []PlayerIdentity             `json:"players"`
 	CityNaming       *engine.CityNamingSuggestion `json:"city_naming,omitempty"`
@@ -340,6 +341,7 @@ func Project(state engine.State, playerID string) (Projection, error) {
 	result.ViewerPlayerID = playerID
 	result.Players = playerIdentities(state)
 	result.CityNaming = inspector.CityNaming(playerID)
+	result.Installations = projectInstallations(state, playerID)
 	viewerNationID := nationForPlayer(state, playerID)
 	for _, nation := range state.Nations {
 		if nation.ID != viewerNationID {
