@@ -10,6 +10,21 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
+// ComposeOriginalGarrisonPolicy binds ComputeCityGarrisons to the SAME active
+// strategy optional-presence rules as goal forces. Do not fall back to a
+// different force block or ignore the ranged minimum count.
+func ComposeOriginalGarrisonPolicy(strategy *rules.OriginalAIEffectiveRecord) (retail.CityGarrisonPolicy, error) {
+	source := OriginalGoalPolicy{Targets: retail.GoalTargetCity, Owners: retail.GoalOwnerSelf, ForceMatch: []string{"Defensive"}}
+	policy, err := source.StrengthPolicy(strategy)
+	if err != nil {
+		return retail.CityGarrisonPolicy{}, err
+	}
+	if policy.OffensiveGarrison+policy.DefensiveGarrison+policy.RangedGarrison > math.MaxInt32 || policy.Force.Defense < 0 {
+		return retail.CityGarrisonPolicy{}, fmt.Errorf("invalid active city-garrison policy")
+	}
+	return retail.CityGarrisonPolicy{Offensive: policy.OffensiveGarrison, Defensive: policy.DefensiveGarrison, Ranged: policy.RangedGarrison, DefenseMatch: policy.Force.Defense}, nil
+}
+
 // StrengthPolicy projects the ONE selected force block from the active pinned
 // strategy; the owner predicate is goal metadata, not a current pool lookup.
 // AI-032 excludes absent/compound/null optional blocks and uninitialized getter

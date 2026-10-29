@@ -24,4 +24,4 @@ Literal fractions .125+.3333333333333333 times1.5 produce .6875; direct+granted 
 
 The real compiled-rule projector→garrison guard→ordinary move/rejected+stale CAS/restart scenario now has an ACTUAL pinned WALL bonus5 and current government coefficient1. No test-only bonus is supplied: the owner projection produces5, the guard leaves actual reserve2/26 and canonical restart preserves the accepted proposal.
 
-Complete current/needed garrison/slavery/threat cache production/cadence, full rally/goal/scheduler/controller integration, complete-game/replay/huge-map acceptance remain unfinished. The live heuristic is not activated as a retail replacement; independent executable verification remains deferred.
+Actual current/needed/slave/observed-threat/active-policy cache [production is now implemented](retail-ai-owned-garrisons.md). Complete production cache phase/cadence, full rally/goal/scheduler/controller integration, complete-game/replay/huge-map acceptance remain unfinished. The live heuristic is not activated as a retail replacement; independent executable verification remains deferred.

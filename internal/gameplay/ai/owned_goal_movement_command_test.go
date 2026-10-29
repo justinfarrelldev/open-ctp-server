@@ -49,10 +49,24 @@ func TestOwnedGoalMovementActualRemainingGarrisonAndOrdinaryAtomicProposalAcross
 		return in
 	}
 	in := input()
-	cache := ownGoalGarrisonFixture(in)
-	cache.DefenderBonus = nil // consume ACTUAL owner-projected native building/government bonus
-	cache.Current.State = retail.GarrisonState{Count: 4, Strength: 52}
-	cache.Needed.State = retail.GarrisonState{Count: 2, Strength: 26}
+	model, err := retail.NewObserverAnalysis(context.Background(), retail.AnalysisObservation{ViewerID: "own", Grid: retail.AnalysisGridConfig{Width: in.Projection.World.Width, Height: in.Projection.World.Height, Resolution: 1}, Relations: []retail.AnalysisRelation{{PlayerID: "own", Contact: true, Allied: true, Neutral: true}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	relative, known := model.At(0, 0)
+	if !known {
+		t.Fatal("own observed threat model unavailable")
+	}
+	threats := map[string]retail.GarrisonThreatObservation{"city": {Value: float64(relative.Threat), Known: true, Estimated: true}}
+	policy := &retail.CityGarrisonPolicy{Defensive: 1, Ranged: 1, DefenseMatch: 1}
+	garrisons, err := ObserveOwnedCityGarrisons(context.Background(), in, policy, threats)
+	if err != nil || len(garrisons) != 1 {
+		t.Fatal(err)
+	}
+	cache := &garrisons[0]
+	if cache.Current.State != (retail.GarrisonState{Count: 4, Strength: 52}) || cache.Needed.State != (retail.GarrisonState{Count: 2, Strength: 0}) || !cache.Needed.Estimated {
+		t.Fatal("actual source garrison setup/slave/policy/observed relative threat did not drive movement")
+	}
 	planner, err := NewOwnedGoalMovementPlanner(context.Background(), in)
 	if err != nil {
 		t.Fatal(err)
@@ -137,8 +151,11 @@ func TestOwnedGoalMovementActualRemainingGarrisonAndOrdinaryAtomicProposalAcross
 	if _, err := planner.Plan(context.Background(), "army:reserve", "t3", cache); err == nil {
 		t.Fatal("older-revision source cache reused after accepted departure")
 	}
-	cache.Revision = in.Projection.Revision
-	cache.Current = persisted
+	refreshed, err := ObserveOwnedCityGarrisons(context.Background(), in, policy, threats)
+	if err != nil || len(refreshed) != 1 || refreshed[0].Current != persisted {
+		t.Fatal("fresh actual source garrison producer disagreed with accepted persisted remainder")
+	}
+	cache = &refreshed[0]
 	blocked, err := planner.Plan(context.Background(), "army:reserve", "t3", cache)
 	if err != nil || !blocked.Known || blocked.Status != retail.TaskFailed || blocked.Command != nil || blocked.Garrison.Update != nil {
 		t.Fatal("accepted source remainder allowed the last required city garrison to leave")

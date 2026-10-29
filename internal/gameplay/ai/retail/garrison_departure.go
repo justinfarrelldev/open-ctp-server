@@ -82,16 +82,11 @@ func AssessGarrisonDeparture(ctx context.Context, facts GarrisonDepartureFacts) 
 	// sint32 defense_strength += bonus*count truncates the COMPLETE sum. Keep
 	// that mixed arithmetic/negative truncation but reject nonfinite or unsafe
 	// wide conversions instead of original int32 overflow/sint8 cache narrowing.
-	bonus := *facts.CityDefenderBonus * float64(*facts.DefenseCount)
-	if !finite(bonus) || bonus < -float64(maxGarrisonInteger) || bonus > float64(maxGarrisonInteger) {
-		return GarrisonDeparture{}, fmt.Errorf("garrison defender bonus product exceeds exact range")
+	defense, err := NativeGarrisonDefense(*facts.DefenseCount, *facts.DefenseStrength, *facts.CityDefenderBonus)
+	if err != nil {
+		return GarrisonDeparture{}, err
 	}
-	defense := float64(*facts.DefenseStrength) + bonus
-	if !finite(defense) || defense < -float64(maxGarrisonInteger) || defense > float64(maxGarrisonInteger) {
-		return GarrisonDeparture{}, fmt.Errorf("garrison defense contribution exceeds exact range")
-	}
-	defense = math.Trunc(defense)
-	remaining := GarrisonState{Count: facts.Current.State.Count - *facts.DefenseCount, Strength: facts.Current.State.Strength - defense}
+	remaining := GarrisonState{Count: facts.Current.State.Count - *facts.DefenseCount, Strength: facts.Current.State.Strength - float64(defense)}
 	if !finite(remaining.Strength) {
 		return GarrisonDeparture{}, fmt.Errorf("remaining garrison strength is nonfinite")
 	}

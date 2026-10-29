@@ -135,7 +135,7 @@
     },
     {
       "path": "internal/gameplay/ai/original_goal_strength.go",
-      "sha256": "a69913cb20ec0aa0847d92f7163bae5d6ead863eb93ffa626ffebad6383ffe33"
+      "sha256": "7ebd513eef50344cec853e8267093b2e54b28e9ad212ca16493af5d86b26f55f"
     },
     {
       "path": "internal/gameplay/ai/original_goals.go",
@@ -168,6 +168,10 @@
     {
       "path": "internal/gameplay/ai/own_squads.go",
       "sha256": "ffeba988e532d33ffa4ccca2a43821342df74f0a70c7b2d477981846d75759ab"
+    },
+    {
+      "path": "internal/gameplay/ai/owned_garrisons.go",
+      "sha256": "eb018a98dc901b459b49988858c3f689047b71c36515593c7b2503481e61ed0c"
     },
     {
       "path": "internal/gameplay/ai/owned_goal_movement.go",
@@ -295,7 +299,11 @@
     },
     {
       "path": "internal/gameplay/ai/retail/garrison_departure.go",
-      "sha256": "e9905df839514859874208544ecdc22df26d8513e069474c6c92d9c49599fa10"
+      "sha256": "02d5a5b3a033792828ba72a2c8853ba6c9b14331dade87e935aa456f5dc3dc14"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/garrison_setup.go",
+      "sha256": "80e5997db3c714b9493e23a676546ff23e2fd3c698f36dbc51e314c0d38a4c22"
     },
     {
       "path": "internal/gameplay/ai/retail/goal_bid_pretest.go",
