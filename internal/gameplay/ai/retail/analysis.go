@@ -26,8 +26,9 @@ type AnalysisCity struct {
 	X, Y        int
 	// Nil is unknown, not zero actual asset value/economics. Foreign metrics are
 	// not needed for own-city ranks and cannot influence the own extrema.
-	Value   *int64
-	Metrics *AnalysisCityMetrics
+	Value       *int64
+	Metrics     *AnalysisCityMetrics
+	NuclearSafe *bool
 }
 type AnalysisObservation struct {
 	ViewerID  string
@@ -36,6 +37,7 @@ type AnalysisObservation struct {
 	Forces    []AnalysisForce
 	Cities    []AnalysisCity
 	Routes    []AnalysisTradeRoute
+	Weapons   []AnalysisWeapons
 }
 type AnalysisValues struct {
 	Threat, Power, EnemyValue, AlliedValue int64
@@ -63,6 +65,7 @@ type ObserverAnalysis struct {
 	maxima                                AnalysisValues
 	piracyIncome                          map[[2]string]int64
 	piracyValuesIncomplete                bool
+	weapons                               map[string]AnalysisWeapons
 }
 
 // NewObserverAnalysis consumes an explicit authorized observation frame, never
@@ -137,6 +140,10 @@ func NewObserverAnalysis(ctx context.Context, input AnalysisObservation) (*Obser
 			return nil, fmt.Errorf("invalid observed city")
 		}
 		cityIDs[city.ID] = true
+		if city.NuclearSafe != nil {
+			safe := *city.NuclearSafe
+			city.NuclearSafe = &safe
+		}
 		if city.Metrics != nil {
 			m := *city.Metrics
 			if m.Production < 0 || m.Production > math.MaxInt32 || m.Growth < math.MinInt32 || m.Growth > math.MaxInt32 || m.Commerce < 0 || m.Commerce > math.MaxInt32 || !finite(m.Happiness) || m.Happiness < math.MinInt32 || m.Happiness > math.MaxInt32 {
@@ -186,6 +193,9 @@ func NewObserverAnalysis(ctx context.Context, input AnalysisObservation) (*Obser
 		if err != nil {
 			return nil, err
 		}
+	}
+	if err := model.admitWeapons(ctx, input.Weapons); err != nil {
+		return nil, err
 	}
 	model.ownTotalValue = model.actors[own].value.Stats().Total
 	model.maxima = model.aggregate(0, 0, true)

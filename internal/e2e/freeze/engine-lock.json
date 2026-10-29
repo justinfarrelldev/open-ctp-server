@@ -90,6 +90,10 @@
       "sha256": "7446c912f36811e6d85d12325b8f2b20e306347c53bf648ae17be1e405ff7281"
     },
     {
+      "path": "internal/gameplay/ai/analysis_weapons.go",
+      "sha256": "2ac3ab03465c2b03949bcf4805cc68639d73d3f304da2c9a7a282dbbd546ecb9"
+    },
+    {
       "path": "internal/gameplay/ai/controller_input.go",
       "sha256": "dc46dd91b195e6473b336a303fb8848a185bf7f1ad5f048e81f62c128b5ceae0"
     },
@@ -115,7 +119,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/analysis.go",
-      "sha256": "edfc4ae47ae960af7a3d400be8a6f873f05df9c8fe6bff94062cb165304a56d2"
+      "sha256": "a356cac10ff8768defaa0c690306fda5448d34f5e8b8e03e03ed2216b88d9ece"
     },
     {
       "path": "internal/gameplay/ai/retail/analysis_geography.go",
@@ -128,6 +132,10 @@
     {
       "path": "internal/gameplay/ai/retail/analysis_trade.go",
       "sha256": "59b2991f60ec7e312d313b300de15570a12f9d71dcb9530af112b241655afa5d"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/analysis_weapons.go",
+      "sha256": "f13b30df406e61fe5acac96f2f5bc4a77d7084e24b0c2931db41bce93629d66c"
     },
     {
       "path": "internal/gameplay/ai/retail/arithmetic.go",
@@ -271,7 +279,7 @@
     },
     {
       "path": "internal/gameplay/engine/inspection.go",
-      "sha256": "e35851040c9a24b00b4ca9600e51e529d2809fd93da1ed93f4576aa987d0e8da"
+      "sha256": "4d6fd8256512685419b4ded9664c7a9c59cfff5d95214c72d94cf661b9abb938"
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
@@ -547,7 +555,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "74a15e9fc735b23149ef4da4164fea53ac3babcdef6612ac4ea1a3518de24509"
+      "sha256": "d14f42a72b4796f1cd5e1c2471fed6cbd1b55e157f6e652b0b991a0367cf3f9a"
     },
     {
       "path": "internal/runtime/runtime.go",

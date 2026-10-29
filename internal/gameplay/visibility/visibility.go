@@ -104,6 +104,7 @@ type UnitProjection struct {
 }
 
 type CityProjection struct {
+	NuclearSafe         *bool                     `json:"nuclear_safe,omitempty"`
 	ID                  string                    `json:"id"`
 	Name                string                    `json:"name,omitempty"`
 	TypeID              string                    `json:"type_id,omitempty"`
@@ -417,6 +418,7 @@ func Project(state engine.State, playerID string) (Projection, error) {
 			projected.Art = inspector.CityArt(city.ID)
 			projected.RushBuyQuote = inspector.RushBuy(city.ID, playerID)
 			projected.ProductionForecast = inspector.Production(city.ID, playerID)
+			projected.NuclearSafe = inspector.CityNuclearProtection(city.ID, playerID)
 			result.Cities = append(result.Cities, projected)
 		}
 	}

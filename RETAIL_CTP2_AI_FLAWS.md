@@ -208,6 +208,16 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Safe owned interval bounds, half-open row-major iteration, zero-size anchors, independent wrapped centers, saturating expansion, minimal circular unions, bounded cancellation-aware enumeration and versioned checkpoint reconstruction are implemented/tested. Equal union spans retain the history anchor explicitly. Actor/game/rules/catalog-bound settlement observation history now drives own city/initial-army bounds and ephemeral10-cell query expansion with strict restartable component memory. Intermediate authoritative event chronology and full controller/task integration remain unfinished; no canonical foreign centers enter these components. No axis/undefined-center/indexing bug is retained.
 
+## AI-022 — Protected early cities consume the modeled nuclear target slots
+
+**Source:** `ai/mapanalysis/mapanalysis.cpp:AtRiskCitiesValue`, `gs/gameobj/CityData.cpp:SafeFromNukes`.
+
+**Evidence:** The test is `cityOrdinal < opponentNukes && !city.SafeFromNukes()`. A protected early city still consumes one of those ordinal slots; an unprotected later city can then be modeled as safe from the same unused weapon. This contradicts the function's explicit assumption that the opponent uses all its weapons. The all-opponents -1 indexing hazard is separately AI-016; real foreign arsenals are not automatically authorized intelligence (AI-001).
+
+**Chosen mitigation:** Allocate admitted observed nuclear threats to the first vulnerable cities in explicit source order, without consuming a weapon on a protected city; otherwise retain conventional city-risk/value arithmetic. Count completeness and own defense availability stay explicit. Aggregate only contacted hostile observation stockpiles; never index a sentinel or query a hidden actual arsenal.
+
+**Status:** Observer strategic-risk arithmetic, explicit all-hostile aggregation, source-order vulnerable retargeting and count/defense/confidence admission are implemented/tested. The viewer producer counts only public unit types (including own cargo/space exactly once), labels foreign stockpiles incomplete and keeps unclassified types unknown. The ordinary owner-only city inspector/projection supplies effective protection without foreign building disclosure. Full observer-frame/diplomatic/task/controller integration remains unfinished; no live policy replacement is claimed.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.

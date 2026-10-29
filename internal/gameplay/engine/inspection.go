@@ -13,6 +13,7 @@ type Inspector struct {
 	state       State
 	runtime     *rules.RuntimeRules
 	coordinates map[[2]int]Tile
+	cities      map[string]int
 }
 
 // NewInspector compiles the same pinned runtime used by command execution once.
@@ -25,7 +26,32 @@ func NewInspector(state State) (*Inspector, error) {
 	for _, tile := range state.Tiles {
 		coordinates[[2]int{tile.X, tile.Y}] = tile
 	}
-	return &Inspector{state: state, runtime: runtime, coordinates: coordinates}, nil
+	cities := make(map[string]int, len(state.Cities))
+	for index, city := range state.Cities {
+		if _, exists := cities[city.ID]; !exists {
+			cities[city.ID] = index
+		}
+	}
+	return &Inspector{state: state, runtime: runtime, coordinates: coordinates, cities: cities}, nil
+}
+
+// CityNuclearProtection exposes only the owner's current effective protection
+// marker (source SafeFromNukes). It does not disclose a foreign city's private
+// buildings or assert the separate force-field/global nuclear-ban conditions.
+func (i *Inspector) CityNuclearProtection(cityID, actor string) *bool {
+	if i == nil || actor == "" {
+		return nil
+	}
+	index, known := i.cities[cityID]
+	if !known {
+		return nil
+	}
+	city := i.state.Cities[index]
+	if city.OwnerID != actor {
+		return nil
+	}
+	protected := hasEffect(cityLocalEffects(i.state, city), EffectProtectFromNukes)
+	return &protected
 }
 
 // TileYield is an inspectable tile's pre-city-policy output. All three values are
