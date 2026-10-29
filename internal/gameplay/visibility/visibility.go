@@ -204,25 +204,27 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
-	UnitActions         *UnitActionPolicyProjection                 `json:"unit_actions,omitempty"`
-	OrderSchemaVersion  string                                      `json:"order_schema_version,omitempty"`
-	OrderSourceSHA256   string                                      `json:"order_source_sha256,omitempty"`
-	Orders              []rules.RuntimeOrderDefinition              `json:"orders,omitempty"`
-	CityTerritory       *rules.RuntimeCityTerritory                 `json:"city_territory,omitempty"`
-	Setup               *SetupSettingsProjection                    `json:"setup,omitempty"`
-	StartingDifficulty  string                                      `json:"starting_difficulty,omitempty"`
-	StartAgeID          string                                      `json:"start_age_id,omitempty"`
-	Family              string                                      `json:"family"`
-	ContentHash         string                                      `json:"content_hash"`
-	GovernorPriorities  []string                                    `json:"governor_priorities,omitempty"`
-	Units               []rules.RuntimeUnitDefinition               `json:"units,omitempty"`
-	Production          []rules.RuntimeProduction                   `json:"production,omitempty"`
-	Advances            []rules.RuntimeAdvanceDefinition            `json:"advances,omitempty"`
-	Governments         []rules.RuntimeGovernmentDefinition         `json:"governments,omitempty"`
-	TerrainImprovements []rules.RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
-	PollutionModel      *rules.RuntimePollutionModel                `json:"pollution_model,omitempty"`
-	Movement            *rules.RuntimeMovement                      `json:"movement,omitempty"`
-	AI                  *rules.RuntimeAI                            `json:"ai,omitempty"`
+	OrderBindingsVersion string                                      `json:"order_bindings_version,omitempty"`
+	OrderBindings        []rules.RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
+	UnitActions          *UnitActionPolicyProjection                 `json:"unit_actions,omitempty"`
+	OrderSchemaVersion   string                                      `json:"order_schema_version,omitempty"`
+	OrderSourceSHA256    string                                      `json:"order_source_sha256,omitempty"`
+	Orders               []rules.RuntimeOrderDefinition              `json:"orders,omitempty"`
+	CityTerritory        *rules.RuntimeCityTerritory                 `json:"city_territory,omitempty"`
+	Setup                *SetupSettingsProjection                    `json:"setup,omitempty"`
+	StartingDifficulty   string                                      `json:"starting_difficulty,omitempty"`
+	StartAgeID           string                                      `json:"start_age_id,omitempty"`
+	Family               string                                      `json:"family"`
+	ContentHash          string                                      `json:"content_hash"`
+	GovernorPriorities   []string                                    `json:"governor_priorities,omitempty"`
+	Units                []rules.RuntimeUnitDefinition               `json:"units,omitempty"`
+	Production           []rules.RuntimeProduction                   `json:"production,omitempty"`
+	Advances             []rules.RuntimeAdvanceDefinition            `json:"advances,omitempty"`
+	Governments          []rules.RuntimeGovernmentDefinition         `json:"governments,omitempty"`
+	TerrainImprovements  []rules.RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
+	PollutionModel       *rules.RuntimePollutionModel                `json:"pollution_model,omitempty"`
+	Movement             *rules.RuntimeMovement                      `json:"movement,omitempty"`
+	AI                   *rules.RuntimeAI                            `json:"ai,omitempty"`
 }
 
 type ActionProjection struct {
@@ -634,6 +636,7 @@ func rulesProjection(state engine.State) *RulesProjection {
 	}
 	return &RulesProjection{
 		OrderSchemaVersion: runtime.OrderSchemaVersion, OrderSourceSHA256: runtime.OrderSourceSHA256, Orders: append([]rules.RuntimeOrderDefinition(nil), runtime.Orders...),
+		OrderBindingsVersion: runtime.OrderBindingsVersion, OrderBindings: append([]rules.RuntimeOrderBinding(nil), runtime.OrderBindings...),
 		UnitActions:        projectUnitActionPolicy(runtime),
 		Setup:              setup,
 		StartingDifficulty: startingDifficulty, StartAgeID: startAgeID,
@@ -1851,8 +1854,11 @@ func effectHasKind(effects []engine.Effect, kind string) bool {
 }
 
 func specialActions(projection Projection, tiles map[string]TileProjection, cities map[string]CityProjection, unit UnitProjection, playerID string) []ActionProjection {
-	if unit.TileID == "" || unit.Movement < 1 {
+	if unit.TileID == "" {
 		return nil
+	}
+	if unit.Movement < 1 {
+		return zeroMoveNativePartyActions(projection, tiles, cities, unit, playerID)
 	}
 	origin, ok := tiles[unit.TileID]
 	if !ok {
@@ -1902,7 +1908,7 @@ func specialActions(projection Projection, tiles map[string]TileProjection, citi
 		if hasEffect(unit.Effects, engine.EffectSpecialPlantNuke) {
 			actions = append(actions, action(engine.CommandPlantNuke, "plant-nuke", unit.ID, city.ID, map[string]string{"unit_id": unit.ID, "city_id": city.ID}, []string{"unit_id", "city_id"}))
 		}
-		if partyActionAllowed(projection, city.OwnerID) && hasEffect(unit.Effects, engine.EffectThrowParty) {
+		if hasEffect(unit.Effects, engine.EffectThrowParty) && partyActionAllowed(projection, city.OwnerID) && projectedPartyUnitAllowed(projection, unit) {
 			actions = append(actions, action(engine.CommandThrowParty, "throw-party", unit.ID, city.ID, map[string]string{"unit_id": unit.ID, "city_id": city.ID}, []string{"unit_id", "city_id"}))
 		}
 		if hasEffect(unit.Effects, engine.EffectSpecialAssassinateRuler) {
@@ -1943,7 +1949,15 @@ func specialActions(projection Projection, tiles map[string]TileProjection, citi
 }
 
 func partyActionAllowed(projection Projection, targetPlayerID string) bool {
-	if projection.Diplomacy == nil || projection.Diplomacy.Gold < retailPartyCost {
+	cost := retailPartyCost
+	payment, bound, err := projectedPartyPayment(projection)
+	if err != nil {
+		return false
+	}
+	if bound {
+		cost = payment.Gold
+	}
+	if projection.Diplomacy == nil || projection.Diplomacy.Gold < cost {
 		return false
 	}
 	for _, relation := range projection.Diplomacy.Relations {

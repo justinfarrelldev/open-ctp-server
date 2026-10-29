@@ -831,7 +831,20 @@ func throwParty(state *State, unit *Unit, city *City, actorNation *Nation, targe
 	if !hasEffect(unit.Effects, EffectThrowParty) {
 		return "", nil, errors.New("special action is not authorized")
 	}
-	if actorNation.Gold < retailPartyCost {
+	cost := retailPartyCost
+	var payment rules.OriginalOrderPayment
+	bound := false
+	if runtime != nil {
+		var err error
+		payment, bound, err = rules.OriginalOrderPaymentForCommand(*runtime, CommandThrowParty)
+		if err != nil {
+			return "", nil, err
+		}
+		if bound {
+			cost = payment.Gold
+		}
+	}
+	if actorNation.Gold < cost {
 		return "", nil, errors.New("party cost is not available")
 	}
 	if playersAtWar(*state, unit.OwnerID, city.OwnerID) {
@@ -840,10 +853,14 @@ func throwParty(state *State, unit *Unit, city *City, actorNation *Nation, targe
 	if targetNation.LastPartyTurn > 0 && targetNation.LastPartyTurn+retailPartyRegardDuration >= state.Phase.Turn {
 		return "", nil, errors.New("party target is not ready")
 	}
-	if err := spendSpecialMove(unit, runtime); err != nil {
+	if bound {
+		if err := spendBoundOriginalOrderMove(unit, runtime, payment); err != nil {
+			return "", nil, err
+		}
+	} else if err := spendSpecialMove(unit, runtime); err != nil {
 		return "", nil, err
 	}
-	actorNation.Gold -= retailPartyCost
+	actorNation.Gold -= cost
 	targetNation.LastPartyTurn = state.Phase.Turn
 	relation := ensureRelation(state, unit.OwnerID, city.OwnerID)
 	relation.Contact = true

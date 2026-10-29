@@ -15,6 +15,8 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	OrderBindingsVersion   string                                `json:"order_bindings_version,omitempty"`
+	OrderBindings          []RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
 	UnitActionStateVersion string                                `json:"unit_action_state_version,omitempty"`
 	OrderSchemaVersion     string                                `json:"order_schema_version,omitempty"`
 	OrderSourceSHA256      string                                `json:"order_source_sha256,omitempty"`
@@ -796,6 +798,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 		return err
 	}
 	if err := validateRuntimeUnitActions(runtime); err != nil {
+		return err
+	}
+	if err := validateRuntimeOrderBindings(runtime); err != nil {
 		return err
 	}
 	if err := validateRuntimeCityDefense(runtime.Production, runtime.Governments); err != nil {

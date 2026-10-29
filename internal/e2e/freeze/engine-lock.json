@@ -546,6 +546,10 @@
       "sha256": "a06459bb3655a9b08617c35c0199d19a8587eabf9c4ae57e928842dc1fa7fad3"
     },
     {
+      "path": "internal/gameplay/engine/original_order_budget.go",
+      "sha256": "8c80375251cc0a1eae2a72377050bc8ec596eadec3780c993d761c62e80d4c1b"
+    },
+    {
       "path": "internal/gameplay/engine/owned_state.go",
       "sha256": "cfa07ebc8cc4b756a8f728999efe9cdd807b083e973de468f3e964afacade594"
     },
@@ -591,7 +595,7 @@
     },
     {
       "path": "internal/gameplay/engine/special.go",
-      "sha256": "1d01df943d44b56ba5b3dc4aade3299878d4a04991b7dec7f0d6574426ebbcd1"
+      "sha256": "be8c7b8ddf4673b095240025e700c6f1975c8692b0c3a55fc069524cca909af7"
     },
     {
       "path": "internal/gameplay/engine/starting_advances.go",
@@ -682,6 +686,10 @@
       "sha256": "50cf08d664f5d69b57e5457039acc79d7446941766412f966b07d9cd94f2714f"
     },
     {
+      "path": "internal/gameplay/rules/original_order_binding.go",
+      "sha256": "630564d4a08e0205299f2f7ff8a3ca5358858af234e89dde205f680bf4b44a37"
+    },
+    {
       "path": "internal/gameplay/rules/original_orders.go",
       "sha256": "2e36c85405dfd2875e65d9de22a7f7e78eaa6b13eb4e3df1f6d95b6b6e94820f"
     },
@@ -691,7 +699,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_catalog.go",
-      "sha256": "ef7427734867d9bdaaaed4fd10ca7c93aed831ac39f01ffb4389df47837dee4c"
+      "sha256": "8392d0e116d2230b14466a197d13d6e441d6fb8ae7fe2158ad5cf4c0205d1db1"
     },
     {
       "path": "internal/gameplay/rules/retail_city_naming.go",
@@ -715,7 +723,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "9ab7e90ea58a7c3bf04954b3d79a2fe963adb8a6fd39d29cafd1479b6789fe14"
+      "sha256": "c1c87d4c624086639ad6365575f9d32783761909f82766894f056f9fe5ebc247"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -723,7 +731,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "23d34136296cf9720c251a6e5d579b57c9c1caf18e30ff1770ba741a52c926d0"
+      "sha256": "57f941b585e4b23c205859aa23759ba7d27a331954e92b39346dadee5cec4d88"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -826,6 +834,10 @@
       "sha256": "c7dce051efad416bdf7397d126b43361a8e2b10f6a4e47b45747161082bb1967"
     },
     {
+      "path": "internal/gameplay/visibility/original_party_order.go",
+      "sha256": "2b4848bb6e37181fc7281173f79840e80078b42b230649ff8dac012308a56be1"
+    },
+    {
       "path": "internal/gameplay/visibility/player_identity.go",
       "sha256": "a569575dca427ed414e7ad4414293d8d661773042067c093b0bfcb88a0a62012"
     },
@@ -847,7 +859,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "687c7f6cb7cb16cb69fc2af707147de5f383b8560cdd8d3bb7e104e2dedead0f"
+      "sha256": "6920fdcf5ebd10ee590fb0b2ee7dfe299234d60f701461a1f62ec83d0a78475a"
     },
     {
       "path": "internal/runtime/runtime.go",

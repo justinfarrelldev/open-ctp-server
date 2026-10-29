@@ -53,6 +53,7 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 	if len(runtime.Orders) > 0 {
 		runtime.OrderSchemaVersion = OriginalOrderSchemaVersion
 	}
+	projectOriginalOrderBindings(&runtime, db)
 	for index, unit := range db.Units {
 		projected := projectRetailUnit(unit)
 		projected.SourceIndex = index + 1
