@@ -29,6 +29,9 @@ type ScheduleIdentity struct {
 	RulesVersion string `json:"rules_version"`
 	RulesHash    string `json:"rules_hash"`
 	AIHash       string `json:"ai_hash"`
+	// Pass distinguishes source matching phases within one actor turn. Omitting
+	// zero preserves the existing v1 identity/task/checkpoint byte representation.
+	Pass uint64 `json:"pass,omitempty"`
 }
 type ExecutionTask struct {
 	ID          string   `json:"id"`

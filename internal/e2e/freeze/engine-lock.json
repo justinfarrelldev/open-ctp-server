@@ -195,7 +195,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/execution.go",
-      "sha256": "de6452c7aba3f736d433c3e5f2fdb3abbc12c5cabf3c9fd4f286d5c35ce99f00"
+      "sha256": "e64b5e37496f71ec0f9a177ecd849b866a63aa7985fef11e453fe23fa4c05647"
     },
     {
       "path": "internal/gameplay/ai/retail/governor.go",
@@ -228,6 +228,10 @@
     {
       "path": "internal/gameplay/ai/retail/governor_specialists.go",
       "sha256": "28199c2241e5f17118e839bdfe8c730016252686c7f83076ca07d9abd1b3415a"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/reconciliation.go",
+      "sha256": "049659a677b669742f7a380cf85cf01b8c6abeb25f091b455253fce87d74b167"
     },
     {
       "path": "internal/gameplay/ai/retail/settlement.go",

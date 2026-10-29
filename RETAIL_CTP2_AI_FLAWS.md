@@ -268,6 +268,14 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Owned bounded regard/trust arithmetic, seven-category source double decay/strict duration/no-decay cadence, same-round guard, wide sums/saturation, safe explanation ordering/reset, effective/trust clamps and treaty base priorities are implemented/tested. Required pinned decay-block projection preserves known constructor zero and rejects absent/invalid blocks; selected-cohort static-policy -> regard tests pass. Complete actor-event production, identity-bound persistent diplomatic/controller integration remain unfinished.
 
+## AI-028 — Scheduler death counters and erased-goal iterators are unsafe
+
+**Source:** `Scheduler::Process_Squad_Changes`, `Squad::Remove_Dead_Agents`, `Scheduler::Remove_Goal`.
+
+`Remove_Dead_Agents` returns every dead army (in sint16), but the scheduler subtracts that value from its committed-army count even when a dead army was never committed. `Prioritize_Goals` later recounts/repairs mismatches, but copying this transient invalid count and narrow arithmetic is unnecessary and unsafe. Empty/class-changed squads and stale agent references also require match cleanup. `Remove_Goal` compares an iterator after its node has been erased, which is undefined behavior even if a particular library leaves the old address comparable.
+
+**Deviation:** recompute surviving commitments from admitted owned live armies/match references using bounded wide values; remove empty/dead/class-changed references by immutable IDs rather than copying invalid pointer/iterator lifetimes. Goal removals use explicit IDs and retain safe list chronology. No dead/foreign army can become an active resource. Owned-roster reconciliation implements/tests safe dead used/unused/both removal, class/empty/reference cleanup, supported commitment carry and invalid/flagged-complete goal removal; no pointer/iterator lifetime is ported. Complete authorized target/army producers and whole-scheduler/task integration remain unfinished.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.
