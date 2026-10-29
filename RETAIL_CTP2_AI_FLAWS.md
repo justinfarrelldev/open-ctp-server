@@ -198,6 +198,16 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Safe source-ranked candidate selection now handles zero/one target, counts/bonuses the actual first retained target, preserves stable ties and per-land/water-continent caps, and enforces exact spacing with a bounded spatial index instead of quadratic all-retained scans. Scoring, actual-center growth/invalidation, bounding-area/eligibility producers and full live integration remain unfinished. No iterator crash is copied into the selector.
 
+## AI-021 — Empire bounding rectangles mix axes and unsafe iteration bounds
+
+**Source:** `ai/mapanalysis/boundingrect.cpp:Add/Get/GetCenter/Normalize`.
+
+**Evidence:** Add compares an upper-left Y wrap flag with the incoming lower-right X flag. The row/column Get assigns Y from lowerRight.x. Indexed Get stops on max_columns rather than max_rows and divides by zero on zero-width rectangles; rectangular areas can therefore repeat or exceed their intended rows. Wrapped GetCenter writes the Y midpoint into center.x and leaves center.y unset. Normalize adds/subtracts an axis size only once, which is insufficient when expansion exceeds a small map dimension.
+
+**Chosen mitigation:** Checked public geometry and explicit, owned axis intervals; independent X/Y operations, correct finite row-major enumeration, empty rectangle handling, full-axis/multi-wrap normalization and deterministic centers/unions. Empire history may use only this actor's authorized city/army events, never global foreign centers.
+
+**Status:** Source audit recorded; complete safe empire-bound implementation/event integration remains unfinished. No axis/undefined-center/indexing bug is accepted as a parity requirement.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.
