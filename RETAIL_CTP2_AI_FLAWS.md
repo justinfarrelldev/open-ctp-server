@@ -340,6 +340,12 @@ A spent carrier can hide a ready cargo actor and a ready carrier can make a spen
 
 **Chosen exclusion:** use checked actual free capacity once (base maximum minus admitted cargo count), not another subtraction from the free-space getter. Own-agent GetCargo/owned resource observation already uses this correct formula; do not change that working source path. Full authorized POSITION strength production remains unfinished and must exclude the double subtraction alongside AI-033's defender count/invalid-entry hazards. Needed-force input cannot treat negative physical transport slots as valid observed strength.
 
+## AI-038 — Transport qualification and loading reserve in opposite orders
+
+**Source:** `ArmyData::NumUnitsCanMoveIntoThisTransport/CanMoveIntoThisTransport` greedily reserve slots with request members forward; `MoveIntoTransport` iterates request members backward against carrier order. It also returns TRUE even when no member was loaded.
+
+A Medium-first/Small-second request fits a flexible-one-slot then Small-only-one-slot deck during qualification, but reversed execution can consume the flexible slot with Small and strand Medium while still reporting success. Do not copy inconsistent qualification/execution order or unconditional success. Carry one actor-bound deterministic reservation plan into ordinary per-member loading, revalidate actual free slots/compatibility and confirm accepted membership changes before task completion. Current source refuel qualifier preserves forward first-fit semantics (including the nonoptimal inverse case); full ordinary transport task/reservation execution remains unfinished.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.

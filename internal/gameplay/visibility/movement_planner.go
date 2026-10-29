@@ -2,6 +2,7 @@ package visibility
 
 import (
 	"container/heap"
+	"context"
 	"errors"
 	"sort"
 	"sync"
@@ -20,13 +21,14 @@ import (
 // priority queue. Decision policy and target-specific server path ties are not a
 // port of the retail goal scheduler. Human pretty-path preferences remain separate.
 type MovementPlanner struct {
-	mu         sync.Mutex
-	projection Projection
-	geometry   *topology.Grid
-	units      map[string]UnitProjection
-	firstCosts map[string]int
-	graphs     map[string]*movementGraph
-	movers     map[string]*movementMover
+	mu                  sync.Mutex
+	projection          Projection
+	geometry            *topology.Grid
+	units               map[string]UnitProjection
+	firstCosts          map[string]int
+	graphs              map[string]*movementGraph
+	movers              map[string]*movementMover
+	futureGeometryReady bool
 }
 
 type movementGraph struct {
@@ -36,19 +38,20 @@ type movementGraph struct {
 }
 
 type movementMover struct {
-	graph             *movementGraph
-	members           []UnitProjection
-	allowed           []bool
-	armyMax           int
-	allAir, corrected bool
-	minimum           [2]int // robot / human
-	best              []int
-	stamps            []uint32
-	generation        uint32
-	nodes             []movementSearchNode
-	remaining         []int // replay budget: node index * member count + member index
-	scratch           []int
-	open              movementRouteHeap
+	graph               *movementGraph
+	members             []UnitProjection
+	allowed             []bool
+	armyMax             int
+	allAir, corrected   bool
+	minimum             [2]int // robot / human
+	best                []int
+	stamps              []uint32
+	generation          uint32
+	nodes               []movementSearchNode
+	remaining           []int // replay budget: node index * member count + member index
+	scratch             []int
+	open                movementRouteHeap
+	futureCapacityReady bool
 }
 
 type movementSearchNode struct{ tile, spent, parent int }
@@ -159,12 +162,15 @@ func (p *MovementPlanner) PlanForAI(unitID, targetTileID string) ([]string, erro
 	return p.plan(unitID, targetTileID, false)
 }
 
-func (p *MovementPlanner) graph(domain string) *movementGraph {
+func (p *MovementPlanner) graph(ctx context.Context, domain string) (*movementGraph, error) {
 	if graph, ok := p.graphs[domain]; ok {
-		return graph
+		return graph, nil
 	}
 	eligible := make(map[string]TileProjection)
 	for _, tile := range p.projection.Tiles {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if tile.Stale || tile.Planning == nil || tile.Planning.Cost < 1 || !projectedDomainAllows(tile.Planning.Domains, domain) {
 			continue
 		}
@@ -172,31 +178,69 @@ func (p *MovementPlanner) graph(domain string) *movementGraph {
 	}
 	graph := &movementGraph{tiles: make([]TileProjection, 0, len(eligible)), byID: make(map[string]int, len(eligible))}
 	for _, tile := range eligible {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		graph.tiles = append(graph.tiles, tile)
 	}
 	sort.Slice(graph.tiles, func(i, j int) bool { return graph.tiles[i].ID < graph.tiles[j].ID })
 	positions := movementPositionIndex(graph.tiles)
 	graph.neighbors = make([][]int, len(graph.tiles))
 	for i, tile := range graph.tiles {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		graph.byID[tile.ID] = i
 		graph.neighbors[i] = movementNeighborIndices(tile, positions, p.geometry)
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	p.graphs[domain] = graph
-	return graph
+	return graph, nil
 }
 
-func (p *MovementPlanner) mover(unit UnitProjection, graph *movementGraph) *movementMover {
+func (p *MovementPlanner) mover(ctx context.Context, unit UnitProjection, graph *movementGraph, future bool) (*movementMover, error) {
 	if mover, ok := p.movers[unit.ID]; ok {
-		return mover
+		if future && !mover.futureCapacityReady {
+			if err := validateFutureMembers(ctx, mover.members); err != nil {
+				return nil, err
+			}
+			mover.futureCapacityReady = true
+		}
+		return mover, nil
 	}
 	members := projectedMovers(p.projection, unit)
+	if future {
+		if err := validateFutureMembers(ctx, members); err != nil {
+			return nil, err
+		}
+	}
 	mover := &movementMover{
 		graph: graph, members: members, armyMax: int(^uint(0) >> 1), allAir: true,
 		allowed: make([]bool, len(graph.tiles)), best: make([]int, len(graph.tiles)),
 		stamps: make([]uint32, len(graph.tiles)), scratch: make([]int, len(members)),
 	}
+	mover.futureCapacityReady = future
 	mover.corrected = p.projection.Rules != nil && p.projection.Rules.Movement != nil && p.projection.Rules.Movement.RetailMovementVersion == 1
+	stationary := make(map[string]bool)
+	if mover.corrected {
+		for _, definition := range p.projection.Rules.Units {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if definition.Movement == 0 {
+				stationary[definition.ID] = true
+			}
+		}
+	}
+	blockedMember, cantCapture := false, false
 	for _, member := range members {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		blockedMember = blockedMember || stationary[member.TypeID]
+		cantCapture = cantCapture || hasEffect(member.Effects, engine.EffectCantCaptureCity)
 		allowance := member.MaxMovement
 		if allowance < 1 {
 			allowance = max(1, member.Movement)
@@ -205,14 +249,40 @@ func (p *MovementPlanner) mover(unit UnitProjection, graph *movementGraph) *move
 		mover.allAir = mover.allAir && member.Domain == engine.DomainAir
 	}
 	occupied := make(map[string]bool)
+	stackCounts := make(map[string]int)
+	foreignCity := make(map[string]bool)
+	for _, city := range p.projection.Cities {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if city.OwnerID != unit.OwnerID {
+			foreignCity[city.TileID] = true
+		}
+	}
 	for _, other := range p.projection.Units {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if other.TransportID == "" {
+			stackCounts[other.TileID]++
+		}
 		if other.OwnerID != unit.OwnerID && other.ID != unit.ID {
 			occupied[other.TileID] = true
 		}
 	}
 	mover.minimum = [2]int{int(^uint(0) >> 1), int(^uint(0) >> 1)}
 	for i, tile := range graph.tiles {
-		mover.allowed[i] = tile.Planning.Accessible && !occupied[tile.ID] && projectedCanEnter(p.projection, unit, tile)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		canEnter := true
+		for _, member := range members {
+			canEnter = canEnter && projectedDomainAllows(tile.Planning.Domains, member.Domain)
+		}
+		if mover.corrected {
+			canEnter = canEnter && !blockedMember && stackCounts[tile.ID]+len(members) <= 12 && (!cantCapture || !foreignCity[tile.ID])
+		}
+		mover.allowed[i] = tile.Planning.Accessible && !occupied[tile.ID] && canEnter
 		for policy := range mover.minimum {
 			mover.minimum[policy] = min(mover.minimum[policy], engine.MovementRouteCost(engine.Tile{}, engine.Tile{}, tile.Planning.Cost, mover.armyMax, mover.allAir, policy == 1))
 		}
@@ -225,8 +295,11 @@ func (p *MovementPlanner) mover(unit UnitProjection, graph *movementGraph) *move
 			mover.minimum[policy] = 0
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	p.movers[unit.ID] = mover
-	return mover
+	return mover, nil
 }
 
 func (p *MovementPlanner) delta(from, to TileProjection) (int, int) {
@@ -237,6 +310,15 @@ func (p *MovementPlanner) delta(from, to TileProjection) (int, int) {
 }
 
 func (p *MovementPlanner) plan(unitID, targetTileID string, pretty bool) ([]string, error) {
+	return p.search(context.Background(), unitID, targetTileID, pretty, false)
+}
+func (p *MovementPlanner) search(ctx context.Context, unitID, targetTileID string, pretty, future bool) ([]string, error) {
+	if ctx == nil {
+		return nil, errors.New("movement planning requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if p == nil {
 		return nil, errors.New("planner inputs are unavailable")
 	}
@@ -246,7 +328,15 @@ func (p *MovementPlanner) plan(unitID, targetTileID string, pretty bool) ([]stri
 	if !exists || unit.Domain == "" || unit.TileID == "" || unit.Movement < 0 || targetTileID == "" {
 		return nil, errors.New("planner inputs are unavailable")
 	}
-	graph := p.graph(unit.Domain)
+	if future {
+		if err := p.validateFutureGeometry(ctx); err != nil {
+			return nil, err
+		}
+	}
+	graph, err := p.graph(ctx, unit.Domain)
+	if err != nil {
+		return nil, err
+	}
 	origin, ok := graph.byID[unit.TileID]
 	if !ok {
 		return nil, errors.New("planner origin is not currently visible")
@@ -256,40 +346,74 @@ func (p *MovementPlanner) plan(unitID, targetTileID string, pretty bool) ([]stri
 		return nil, errors.New("planner target is not currently visible")
 	}
 	if origin == target {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		return nil, nil
 	}
-	mover := p.mover(unit, graph)
+	mover, err := p.mover(ctx, unit, graph, future)
+	if err != nil {
+		return nil, err
+	}
 	policy := 0
 	if pretty {
 		policy = 1
 	}
 	estimate := func(tile int) int {
 		dx, dy := p.delta(graph.tiles[tile], graph.tiles[target])
-		return max(abs(dx), abs(dy)) * mover.minimum[policy]
+		distance := max(abs(dx), abs(dy))
+		if future && mover.minimum[policy] > 0 && distance > int(^uint(0)>>1)/mover.minimum[policy] {
+			return 0
+		}
+		return distance * mover.minimum[policy]
 	}
-	mover.beginSearch(origin, estimate(origin))
+	mover.beginSearch(origin, estimate(origin), future)
+	work := 0
 	for len(mover.open) > 0 {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		entry := heap.Pop(&mover.open).(movementHeapEntry)
 		current := mover.nodes[entry.node]
 		if current.tile == target {
-			return mover.path(entry.node), nil
+			path := mover.path(entry.node)
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			return path, nil
 		}
 		if mover.best[current.tile] != current.spent {
 			continue
 		}
 		from := graph.tiles[current.tile]
 		for _, neighbor := range graph.neighbors[current.tile] {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if future {
+				work++
+				if work > MaxFutureRouteWork {
+					return nil, errors.New("future route work exceeds bound")
+				}
+			}
 			to := graph.tiles[neighbor]
 			if !mover.allowed[neighbor] || (to.Planning.EnemyZOC && neighbor != target) {
 				continue
 			}
-			if !mover.prepareStep(p, entry.node, to) {
+			if future {
+				if !mover.prepareFutureStep(p, to) {
+					continue
+				}
+			} else if !mover.prepareStep(p, entry.node, to) {
 				continue
 			}
 			dx, dy := p.delta(from, to)
 			cost := engine.MovementRouteCost(engine.Tile{}, engine.Tile{X: dx, Y: dy}, to.Planning.Cost, mover.armyMax, mover.allAir, pretty)
 			if !mover.corrected {
 				cost = to.Planning.Cost * 100
+			}
+			if future && (cost < 1 || cost > int(^uint(0)>>1)-current.spent) {
+				return nil, errors.New("future route cost overflow")
 			}
 			spent := current.spent + cost
 			if mover.stamps[neighbor] == mover.generation && mover.best[neighbor] <= spent {
@@ -299,15 +423,24 @@ func (p *MovementPlanner) plan(unitID, targetTileID string, pretty bool) ([]stri
 			mover.best[neighbor] = spent
 			index := len(mover.nodes)
 			mover.nodes = append(mover.nodes, movementSearchNode{tile: neighbor, spent: spent, parent: entry.node})
-			mover.remaining = append(mover.remaining, mover.scratch...)
-			heap.Push(&mover.open, movementHeapEntry{node: index, tileID: to.ID, spent: spent, estimate: spent + estimate(neighbor)})
+			if !future {
+				mover.remaining = append(mover.remaining, mover.scratch...)
+			}
+			heuristic := estimate(neighbor)
+			if future && heuristic > int(^uint(0)>>1)-spent {
+				heuristic = 0
+			}
+			heap.Push(&mover.open, movementHeapEntry{node: index, tileID: to.ID, spent: spent, estimate: spent + heuristic})
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return nil, errors.New("no legal visible route")
 }
 
 // beginSearch reuses storage without clearing every world cell on every target.
-func (m *movementMover) beginSearch(origin, estimate int) {
+func (m *movementMover) beginSearch(origin, estimate int, future bool) {
 	m.generation++
 	if m.generation == 0 {
 		clear(m.stamps)
@@ -317,8 +450,10 @@ func (m *movementMover) beginSearch(origin, estimate int) {
 	m.remaining = m.remaining[:0]
 	m.open = m.open[:0]
 	m.nodes = append(m.nodes, movementSearchNode{tile: origin, parent: -1})
-	for _, member := range m.members {
-		m.remaining = append(m.remaining, member.Movement)
+	if !future {
+		for _, member := range m.members {
+			m.remaining = append(m.remaining, member.Movement)
+		}
 	}
 	m.best[origin] = 0
 	m.stamps[origin] = m.generation

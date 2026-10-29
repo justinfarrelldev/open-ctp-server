@@ -722,12 +722,16 @@
       "sha256": "07efd7b98b3ff19cd718bebf8a238ad2ff439a7cb4e523f5d29e4f0eab5fa93f"
     },
     {
+      "path": "internal/gameplay/visibility/movement_future_route.go",
+      "sha256": "b81e8d78cd16187fb66f38902dc9aa8fc093fa0f811cd734556be62b543fde99"
+    },
+    {
       "path": "internal/gameplay/visibility/movement_neighbors.go",
       "sha256": "8a342c8521aa1537aabd781c2bfa5114e37337e1690a08daa3b290354a160661"
     },
     {
       "path": "internal/gameplay/visibility/movement_planner.go",
-      "sha256": "8bd3785940222cee86e43a3ebab9b1deaa807a5dc4348313cdd175a8685081a9"
+      "sha256": "c7dce051efad416bdf7397d126b43361a8e2b10f6a4e47b45747161082bb1967"
     },
     {
       "path": "internal/gameplay/visibility/player_identity.go",
