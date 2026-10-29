@@ -627,7 +627,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "ef27a477f656d89be86d321e734414e4d0078ba127a254a0ec74bb25cd00c39c"
+      "sha256": "b27e2220e3f866441daa53c8d7411690318c2b5896911d47c7b6fe350561ada7"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -635,7 +635,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "f0b6e66d7d9695315fa31adef9ecbffb01f56be5f5869e27e29466590ff7b3ef"
+      "sha256": "cc9e0c06e3b6c487f02d592715055847060f3c9680288c8b75e9ea4c006358d7"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -652,6 +652,10 @@
     {
       "path": "internal/gameplay/rules/unit_mobility.go",
       "sha256": "ad4a28a2da16b773310b7b22dea56140f1f540ba6b308763334e8060164fbdfe"
+    },
+    {
+      "path": "internal/gameplay/rules/unit_order_abilities.go",
+      "sha256": "463019712e1d83f2ef6a9c9d91288c98ae250c84daf45c0594bf4391e74e0233"
     },
     {
       "path": "internal/gameplay/service/ai.go",

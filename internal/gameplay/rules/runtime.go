@@ -95,46 +95,47 @@ type RuntimeFeatDefinition struct {
 }
 
 type RuntimeUnitDefinition struct {
-	Mobility                     *RuntimeUnitMobility   `json:"mobility,omitempty"`
-	OriginalClass                *RuntimeUnitClass      `json:"original_class,omitempty"`
-	SourceIndex                  int                    `json:"source_index,omitempty"`
-	ID                           string                 `json:"id"`
-	Role                         string                 `json:"role,omitempty"`
-	Domain                       string                 `json:"domain"`
-	Movement                     int                    `json:"movement"`
-	Attack                       int                    `json:"attack"`
-	Defense                      int                    `json:"defense"`
-	Ranged                       int                    `json:"ranged,omitempty"`
-	BombardRange                 int                    `json:"bombard_range,omitempty"`
-	BombRounds                   int                    `json:"bomb_rounds,omitempty"`
-	ActiveDefenseRange           int                    `json:"active_defense_range,omitempty"`
-	Strength                     int                    `json:"strength"`
-	Armor                        int                    `json:"armor"`
-	Firepower                    int                    `json:"firepower,omitempty"`
-	Health                       int                    `json:"health"`
-	MaxFuel                      int                    `json:"max_fuel,omitempty"`
-	ZOC                          bool                   `json:"zoc"`
-	TransportCapacity            int                    `json:"transport_capacity,omitempty"`
-	CargoDomains                 []string               `json:"cargo_domains,omitempty"`
-	CargoClasses                 []string               `json:"cargo_classes,omitempty"`
-	Size                         string                 `json:"size,omitempty"`
-	ProductionCost               int                    `json:"production_cost,omitempty"`
-	PowerPoints                  int                    `json:"power_points,omitempty"`
-	Upkeep                       int                    `json:"upkeep,omitempty"`
-	ShieldHunger                 int                    `json:"shield_hunger,omitempty"`
-	FoodHunger                   int                    `json:"food_hunger,omitempty"`
-	NeedsNoSupport               bool                   `json:"needs_no_support,omitempty"`
-	IsSpecialForces              bool                   `json:"is_special_forces,omitempty"`
-	Prerequisites                []string               `json:"prerequisites,omitempty"`
-	RequiredGovernmentID         string                 `json:"required_government_id,omitempty"`
-	RequiredGovernmentIDs        []string               `json:"required_government_ids,omitempty"`
-	NeedsCityGoodID              string                 `json:"needs_city_good_id,omitempty"`
-	SettleCityTypeID             string                 `json:"settle_city_type_id,omitempty"`
-	CityGrowthCoefficientPercent int                    `json:"city_growth_coefficient_percent,omitempty"`
-	ObsoleteBy                   []string               `json:"obsolete_by,omitempty"`
-	UpgradeTo                    []string               `json:"upgrade_to,omitempty"`
-	VisibilityRange              int                    `json:"visibility_range,omitempty"`
-	Effects                      []RuntimeStarterEffect `json:"effects,omitempty"`
+	OrderAbilities               *RuntimeUnitOrderAbilities `json:"order_abilities,omitempty"`
+	Mobility                     *RuntimeUnitMobility       `json:"mobility,omitempty"`
+	OriginalClass                *RuntimeUnitClass          `json:"original_class,omitempty"`
+	SourceIndex                  int                        `json:"source_index,omitempty"`
+	ID                           string                     `json:"id"`
+	Role                         string                     `json:"role,omitempty"`
+	Domain                       string                     `json:"domain"`
+	Movement                     int                        `json:"movement"`
+	Attack                       int                        `json:"attack"`
+	Defense                      int                        `json:"defense"`
+	Ranged                       int                        `json:"ranged,omitempty"`
+	BombardRange                 int                        `json:"bombard_range,omitempty"`
+	BombRounds                   int                        `json:"bomb_rounds,omitempty"`
+	ActiveDefenseRange           int                        `json:"active_defense_range,omitempty"`
+	Strength                     int                        `json:"strength"`
+	Armor                        int                        `json:"armor"`
+	Firepower                    int                        `json:"firepower,omitempty"`
+	Health                       int                        `json:"health"`
+	MaxFuel                      int                        `json:"max_fuel,omitempty"`
+	ZOC                          bool                       `json:"zoc"`
+	TransportCapacity            int                        `json:"transport_capacity,omitempty"`
+	CargoDomains                 []string                   `json:"cargo_domains,omitempty"`
+	CargoClasses                 []string                   `json:"cargo_classes,omitempty"`
+	Size                         string                     `json:"size,omitempty"`
+	ProductionCost               int                        `json:"production_cost,omitempty"`
+	PowerPoints                  int                        `json:"power_points,omitempty"`
+	Upkeep                       int                        `json:"upkeep,omitempty"`
+	ShieldHunger                 int                        `json:"shield_hunger,omitempty"`
+	FoodHunger                   int                        `json:"food_hunger,omitempty"`
+	NeedsNoSupport               bool                       `json:"needs_no_support,omitempty"`
+	IsSpecialForces              bool                       `json:"is_special_forces,omitempty"`
+	Prerequisites                []string                   `json:"prerequisites,omitempty"`
+	RequiredGovernmentID         string                     `json:"required_government_id,omitempty"`
+	RequiredGovernmentIDs        []string                   `json:"required_government_ids,omitempty"`
+	NeedsCityGoodID              string                     `json:"needs_city_good_id,omitempty"`
+	SettleCityTypeID             string                     `json:"settle_city_type_id,omitempty"`
+	CityGrowthCoefficientPercent int                        `json:"city_growth_coefficient_percent,omitempty"`
+	ObsoleteBy                   []string                   `json:"obsolete_by,omitempty"`
+	UpgradeTo                    []string                   `json:"upgrade_to,omitempty"`
+	VisibilityRange              int                        `json:"visibility_range,omitempty"`
+	Effects                      []RuntimeStarterEffect     `json:"effects,omitempty"`
 }
 
 type RuntimeTerrainImprovementDefinition struct {
@@ -808,6 +809,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 		}
 		if _, exists := seenUnits[unit.ID]; exists {
 			return fmt.Errorf("runtime unit %q is duplicated", unit.ID)
+		}
+		if err := ValidateRuntimeUnitOrderAbilities(unit.OrderAbilities); err != nil {
+			return fmt.Errorf("runtime unit %q: %w", unit.ID, err)
 		}
 		if err := ValidateRuntimeUnitMobility(unit.Mobility); err != nil {
 			return fmt.Errorf("runtime unit %q: %w", unit.ID, err)
