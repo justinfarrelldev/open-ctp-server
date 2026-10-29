@@ -33,6 +33,19 @@ func ObserveOwnedRally(ctx context.Context, projection visibility.Projection, co
 	if err != nil {
 		return OwnedRallyObservation{}, err
 	}
+	result, err = observeOwnedRallyAgents(ctx, projection, frame, committedIDs)
+	if err != nil {
+		return OwnedRallyObservation{}, err
+	}
+	result.Assessment, err = retail.AssessRallyCompletion(ctx, result.Grid, result.Agents)
+	if err != nil {
+		return OwnedRallyObservation{}, err
+	}
+	return result, nil
+}
+
+// Produces owned facts once; callers may reuse them across many goal queries.
+func observeOwnedRallyAgents(ctx context.Context, projection visibility.Projection, frame ownedResourceFrame, committedIDs []string) (result OwnedRallyObservation, err error) {
 	world := projection.World
 	if world == nil || world.Width <= 0 || world.Height <= 0 || world.Width > retail.MaxAnalysisGridCells/world.Height || len(projection.Tiles) > retail.MaxAnalysisGridCells || len(committedIDs) > len(frame.roster.Agents) {
 		return OwnedRallyObservation{}, fmt.Errorf("rally observation requires bounded public geometry/commitments")
@@ -121,10 +134,6 @@ func ObserveOwnedRally(ctx context.Context, projection visibility.Projection, co
 			agent.PositionFilled = retail.RallyDecision{Value: full, Known: true, Estimated: !full}
 		}
 		result.Agents = append(result.Agents, agent)
-	}
-	result.Assessment, err = retail.AssessRallyCompletion(ctx, result.Grid, result.Agents)
-	if err != nil {
-		return OwnedRallyObservation{}, err
 	}
 	return result, nil
 }

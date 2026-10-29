@@ -159,7 +159,7 @@
     },
     {
       "path": "internal/gameplay/ai/own_rally.go",
-      "sha256": "111e2fd004b8f460bf2fdafcd3a7b8f31b317f30b6c4bb1492e7bfd42a0cb2ce"
+      "sha256": "51c73c4e2423fb45a4ce40e54a1f219e20239ac4bfcf2236b91f3f352f4c450c"
     },
     {
       "path": "internal/gameplay/ai/own_resources.go",
@@ -176,6 +176,10 @@
     {
       "path": "internal/gameplay/ai/owned_rally_group_checkpoint.go",
       "sha256": "0b2852ba6fdd8c6a785691beab75450ad011b7411d3ab8b79044abb2053929a5"
+    },
+    {
+      "path": "internal/gameplay/ai/owned_rally_planner.go",
+      "sha256": "9ecc527d28fe07f0ab23d60d7b65e7fd4cce88dc03589e79d67e561b567a995e"
     },
     {
       "path": "internal/gameplay/ai/owned_refuel.go",
@@ -344,6 +348,10 @@
     {
       "path": "internal/gameplay/ai/retail/rally.go",
       "sha256": "f83f061852de1c1db9ac238cda0e854cf9dc08de74dd777676b1dd0ee6ba0600"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/rally_eligibility.go",
+      "sha256": "a5d0c04fa37590d42abcda346d7532c8e790bac6abceb0b36ffe072c19864ae6"
     },
     {
       "path": "internal/gameplay/ai/retail/reconciliation.go",
