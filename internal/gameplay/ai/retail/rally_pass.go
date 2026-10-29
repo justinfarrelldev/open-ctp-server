@@ -212,16 +212,29 @@ func (pass *RallyPass) Next(ctx context.Context, frame RallyPassFrame) (next *Ra
 	if err != nil {
 		return nil, RallyPassStep{}, err
 	}
-	// AI-041: never force a move into already-complete full positions. A known
-	// cost/permission skip is also independent of unavailable completeness facts.
-	skipExact := frame.Permission.Known && !frame.Permission.Value && !frame.Permission.Estimated || frame.TooExpensive.Known && frame.TooExpensive.Value && !frame.TooExpensive.Estimated
-	skip := frame.Permission.Known && !frame.Permission.Value || frame.TooExpensive.Known && frame.TooExpensive.Value
+	// Execute_Task checks expense before permission, even for a complete rally.
+	// A failed expense gate is GOAL_FAILED, never permission to pursue the goal.
+	if !frame.TooExpensive.Known {
+		return next, rallyPassStep(*cp, false), nil
+	}
+	if frame.TooExpensive.Value {
+		cp.Done = true
+		cp.Failed = true
+		cp.Pair = nil
+		cp.Stage = "done"
+		cp.Estimated = frame.TooExpensive.Estimated
+		return next, rallyPassStep(*cp, true), nil
+	}
+	// AI-041: after the earlier expense check, do not force already-complete
+	// positions to move. Permission alone may skip rally, not the expense test.
+	skipExact := frame.Permission.Known && !frame.Permission.Value && !frame.Permission.Estimated
+	skip := frame.Permission.Known && !frame.Permission.Value
 	if assessment.Complete.Known && assessment.Complete.Value || skip {
 		cp.Done = true
 		cp.ReadyForGoal = true
 		cp.Pair = nil
 		cp.Stage = "done"
-		cp.Estimated = !skipExact && !(assessment.Complete.Known && assessment.Complete.Value && !assessment.Complete.Estimated)
+		cp.Estimated = frame.TooExpensive.Estimated || !skipExact && !(assessment.Complete.Known && assessment.Complete.Value && !assessment.Complete.Estimated)
 		return next, rallyPassStep(*cp, true), nil
 	}
 	if !assessment.Complete.Known || !frame.Permission.Known || !frame.TooExpensive.Known {

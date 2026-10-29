@@ -117,6 +117,26 @@ func (b *ControllerWorkBatch) Append(ctx context.Context, transition *engine.AIW
 // opaque fresh work CAS is not evidence of task birth, immutable refs or safe
 // terminal clear. Only changed task components need this additional check.
 func validateControllerTaskDraft(ctx context.Context, previous ControllerInput, before map[string]json.RawMessage, next ControllerInput, after map[string]json.RawMessage) error {
+	if !bytes.Equal(before[ownedRallyPassWorkKey], after[ownedRallyPassWorkKey]) {
+		pass, err := ownedRallyPassFromRoot(ctx, next, after)
+		if err != nil {
+			return err
+		}
+		expected, err := PrepareOwnedRallyPassCheckpoint(ctx, previous, pass)
+		if err != nil {
+			return err
+		}
+		if expected == nil {
+			return fmt.Errorf("rally pass raw draft has no source transition")
+		}
+		var expectedRoot map[string]json.RawMessage
+		if err := json.Unmarshal(expected.Next.Data, &expectedRoot); err != nil {
+			return err
+		}
+		if !bytes.Equal(expectedRoot[ownedRallyPassWorkKey], after[ownedRallyPassWorkKey]) {
+			return fmt.Errorf("rally pass raw draft forged source generation/component header")
+		}
+	}
 	if !bytes.Equal(before[ownedTransportWorkKey], after[ownedTransportWorkKey]) {
 		plan, err := ownedTransportFromRoot(ctx, next, after)
 		if err != nil {
@@ -156,6 +176,10 @@ func validateControllerTaskResources(ctx context.Context, input ControllerInput,
 		return err
 	}
 	group, err := ownedRallyGroupFromRoot(ctx, input, root)
+	if err != nil {
+		return err
+	}
+	pass, err := ownedRallyPassFromRoot(ctx, input, root)
 	if err != nil {
 		return err
 	}
@@ -200,8 +224,26 @@ func validateControllerTaskResources(ctx context.Context, input ControllerInput,
 		}
 		resources[ownedRallyGroupWorkKey] = keys
 	}
+	if pass != nil {
+		var keys []string
+		for _, slot := range pass.OriginalSlots {
+			keys = append(keys, "agent:"+slot.AgentID)
+			for _, id := range slot.UnitIDs {
+				keys = append(keys, "unit:"+id)
+			}
+		}
+		for _, slot := range pass.Slots {
+			if !slot.Absorbed {
+				keys = append(keys, "agent:"+slot.AgentID)
+			}
+		}
+		if pass.Group != nil {
+			keys = append(keys, "agent:army:"+pass.Group.TargetArmyID)
+		}
+		resources[ownedRallyPassWorkKey] = keys
+	}
 	// Fixed type order keeps deterministic first conflict diagnostics too.
-	for _, kind := range []string{ownedTransportWorkKey, ownedRefuelWorkKey, ownedRallyGroupWorkKey} {
+	for _, kind := range []string{ownedTransportWorkKey, ownedRefuelWorkKey, ownedRallyGroupWorkKey, ownedRallyPassWorkKey} {
 		for _, key := range resources[kind] {
 			if err := claim(kind, key); err != nil {
 				return err

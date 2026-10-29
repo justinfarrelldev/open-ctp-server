@@ -98,7 +98,7 @@ func TestRallyPassSkipsAlreadyCompleteFullCellsAndIrrelevantGates(t *testing.T) 
 		f.Agents[i].PositionFilled = RallyDecision{Value: true, Known: true}
 	}
 	f.Permission = RallyDecision{}
-	f.TooExpensive = RallyDecision{}
+	f.TooExpensive = RallyDecision{Known: true}
 	_, step, err := newTestRallyPass(t, f).Next(context.Background(), f)
 	if err != nil || !step.Done || !step.ReadyForGoal || step.Action != nil {
 		t.Fatal("AI-041 complete full cells forced unnecessary move", err)
@@ -179,9 +179,10 @@ func TestRallyPassKnownSkipFailureAndUnavailableDoNotDefaultToSuccess(t *testing
 		t.Fatal("unknown rally gates fabricated permission/failure")
 	}
 	f.Permission = RallyDecision{Known: true}
+	f.TooExpensive = RallyDecision{Known: true}
 	_, step, err = newTestRallyPass(t, f).Next(context.Background(), f)
 	if err != nil || !step.Done || !step.ReadyForGoal {
-		t.Fatal("independent known not-permitted gate did not skip rally")
+		t.Fatal("known not-permitted gate did not skip rally after passed expense")
 	}
 	f = rallyPassFrame()
 	pass := newTestRallyPass(t, f)
