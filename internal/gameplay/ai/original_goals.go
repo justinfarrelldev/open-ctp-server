@@ -51,6 +51,12 @@ func (g OriginalGoalPolicy) DiplomacyPolicy(goodOrNeutral bool) retail.GoalDiplo
 	return policy
 }
 
+// BidPretestPolicy retains Pretest_Bid's independent class/target predicates,
+// not needed-force branch precedence or a guessed actor movement domain.
+func (g OriginalGoalPolicy) BidPretestPolicy() retail.GoalBidPretestPolicy {
+	return retail.GoalBidPretestPolicy{RequireBombardTarget: g.RequiredClass&retail.ClassBombard != 0, RequireLand: g.Targets&retail.GoalTargetGoodyHut != 0 || g.Targets&retail.GoalTargetCity != 0 && g.Owners&retail.GoalOwnerSelf != 0}
+}
+
 // PriorityWeights requires the active strategy GoalElement priority explicitly;
 // no obsolete base strategy priority or previous turn overlay is cached here.
 func (g OriginalGoalPolicy) PriorityWeights(priority retail.Utility) retail.PriorityWeights {

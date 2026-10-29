@@ -316,6 +316,12 @@ The output `defend_unit_count` is set to zero and never incremented for any top-
 
 **Chosen exclusion:** the authorized position-strength producer must count supported positive-defense observed contributions explicitly, reject dangling entries, and keep incomplete/estimated foreign information labelled rather than copying an always-zero counter or unsafe pool dereference. Do not change the source strength satisfaction OR predicate to compensate for the bug. This producer/correction remains unfinished; the needed-force core only consumes explicit supplied authorized strength observations.
 
+## AI-034 — Fuel bids ignore missing refuel destinations
+
+**Source:** `CTPGoal::Pretest_Bid` ignores the boolean result of `CtpAi::GetNearestRefuel`; that function initializes the returned distance to -1 and returns false when no own refuel location exists. The bid compares remaining tiles with target distance plus this negative distance, discounting a nonexistent return leg and admitting a fuel-limited one-way task.
+
+**Chosen exclusion:** known no refuel destination rejects an ordinary fuel-limited bid; unavailable own refuel intelligence remains unknown. Preserve valid native fuel/100 and sqrt-to-integer truncation and inclusive equality, but use checked wide sums rather than signed32 overflow. Nuclear direct-launch policy is separate and is not generalized into a suicide-mission exception. Observer-only bid pretests and exact pinned goal-class/land policy projection are implemented/tested, with explicit no-refuel/fuel truncation/source ceiling/return-overflow and cargo/normal early-return cases. Full refuel producer/opportunity/task/controller integration remains unfinished. Source `GetCargo`/`HasCargo`/`GetCargoMovementType` also unconditionally dereference nullable cargo lists; AI-018's admitted owned graph/pinned-capacity approach applies instead of copying those queries.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
