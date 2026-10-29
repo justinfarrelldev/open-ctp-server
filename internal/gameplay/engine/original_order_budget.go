@@ -13,7 +13,7 @@ func spendBoundOriginalOrderMove(state *State, unit *Unit, runtime *rules.Runtim
 		return errors.New("native ordinary action policy is unavailable")
 	}
 	// Fuel-limited special-actor deduction/refill/crash sequencing is not yet
-	// implemented by this flat nonfuel party profile. Reject rather than silently
+	// implemented by these nonfuel special-action profiles. Reject rather than silently
 	// granting fuel or borrowing the legacy movement-only special-spend helper.
 	if hasEffect(unit.Effects, EffectNoFuelThenCrash) {
 		return errors.New("fuel-limited native special order is unsupported")

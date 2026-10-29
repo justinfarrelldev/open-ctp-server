@@ -1858,9 +1858,10 @@ func specialActions(projection Projection, tiles map[string]TileProjection, citi
 		return nil
 	}
 	if unit.Movement < 1 {
-		return zeroMoveNativePartyActions(projection, tiles, cities, unit, playerID)
+		return zeroMoveNativeSpecialActions(projection, tiles, cities, unit, playerID)
 	}
 	partyReady := hasEffect(unit.Effects, engine.EffectThrowParty) && projectedPartyUnitAllowed(projection, unit)
+	embassyReady := hasEffect(unit.Effects, engine.EffectSpecialEmbassy) && projectedOriginalUnitAllowed(projection, unit, engine.CommandEstablishEmbassy)
 	origin, ok := tiles[unit.TileID]
 	if !ok {
 		return nil
@@ -1877,7 +1878,7 @@ func specialActions(projection Projection, tiles map[string]TileProjection, citi
 			}
 			continue
 		}
-		if hasEffect(unit.Effects, engine.EffectSpecialEmbassy) && !containsString(projection.EmbassyPlayerIDs, city.OwnerID) {
+		if embassyReady && projectedOriginalTargetAllowed(projection, city.OwnerID, engine.CommandEstablishEmbassy) && !containsString(projection.EmbassyPlayerIDs, city.OwnerID) {
 			actions = append(actions, action(engine.CommandEstablishEmbassy, "establish-embassy", unit.ID, city.ID, map[string]string{"unit_id": unit.ID, "city_id": city.ID}, []string{"unit_id", "city_id"}))
 		}
 		if hasEffect(unit.Effects, engine.EffectSpecialSoothsaying) {

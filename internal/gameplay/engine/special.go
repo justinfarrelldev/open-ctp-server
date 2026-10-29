@@ -140,7 +140,27 @@ func applySpecialCommand(state *State, command Command, sources Sources, runtime
 			if !hasEffect(unit.Effects, EffectSpecialEmbassy) || HasActiveWonderEffect(*state, city.OwnerID, EffectCloseEmbassies) || HasEffectiveEmbassyWith(*state, command.ActorPlayerID, city.OwnerID) {
 				return "", nil, errors.New("special action is not authorized")
 			}
-			if err := spendSpecialMove(unit, runtime); err != nil {
+			var payment rules.OriginalOrderPayment
+			bound := false
+			if runtime != nil {
+				var err error
+				payment, bound, err = rules.OriginalOrderPaymentForCommand(*runtime, CommandEstablishEmbassy)
+				if err != nil {
+					return "", nil, err
+				}
+			}
+			if bound {
+				if playersAtWar(*state, unit.OwnerID, city.OwnerID) {
+					return "", nil, errors.New("embassy target is unavailable during war")
+				}
+				if actorNation.Gold < payment.Gold {
+					return "", nil, errors.New("embassy cost is not available")
+				}
+				if err := spendBoundOriginalOrderMove(state, unit, runtime, payment); err != nil {
+					return "", nil, err
+				}
+				actorNation.Gold -= payment.Gold
+			} else if err := spendSpecialMove(unit, runtime); err != nil {
 				return "", nil, err
 			}
 			actorNation.Embassies = append(actorNation.Embassies, targetNation.ID)

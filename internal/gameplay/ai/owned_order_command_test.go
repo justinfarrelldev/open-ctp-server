@@ -13,7 +13,8 @@ import (
 	"time"
 )
 
-func TestActualNativeOrderPreviewOrdinarySinglePartyPaymentAndSpentResultAcrossRestart(t *testing.T) {
+func actualNativePartyState(t *testing.T) (engine.State, string) {
+	t.Helper()
 	fixture := ownedOrderFixture()
 	definitions := fixture.Projection.Rules.Units
 	for i := range definitions {
@@ -31,6 +32,10 @@ func TestActualNativeOrderPreviewOrdinarySinglePartyPaymentAndSpentResultAcrossR
 	}
 	first := false
 	state := engine.State{SchemaVersion: engine.StateSchemaV1, Rules: engine.RulesPin{Version: rules.CTP2CompatibilityVersion, ContentHash: hash, Definitions: raw}, Revision: 1, EventSequence: 1, Phase: engine.PhaseState{Mode: "sequential", ModeVersion: "turn-policy-v1", Turn: 12, ActivePlayerOrder: []string{"own", "enemy"}}, Players: []engine.Player{{ID: "own", NationID: "own", Lifecycle: engine.PlayerActive, Controller: engine.ControllerAI}, {ID: "enemy", NationID: "enemy", Lifecycle: engine.PlayerActive, Controller: engine.ControllerHuman}}, Nations: []engine.Nation{{ID: "own", Gold: 1000}, {ID: "enemy"}}, Tiles: []engine.Tile{{ID: "tile", Terrain: engine.TerrainPlains, Open: true}, {ID: "target", X: 1, Terrain: engine.TerrainPlains, Open: true}}, Cities: []engine.City{{ID: "foreign", OwnerID: "enemy", TileID: "target", Population: 1, Happiness: 100}}, Units: []engine.Unit{{ID: "diplomat", TypeID: "A", OwnerID: "own", TileID: "tile", Domain: engine.DomainLand, Movement: 300, MaxMovement: 300, FirstMove: &first, ActionState: engine.NewUnitActionState(&rt), Health: 3, MaxHealth: 10, Firepower: 1, VisibilityRange: 3, Effects: []engine.Effect{{Kind: engine.EffectThrowParty}}}}, RNG: []engine.RNGDomainState{{Domain: engine.RNGDomainAI}, {Domain: engine.RNGDomainCombat}, {Domain: engine.RNGDomainSpecialAction}}}
+	return state, hash
+}
+func TestActualNativeOrderPreviewOrdinarySinglePartyPaymentAndSpentResultAcrossRestart(t *testing.T) {
+	state, hash := actualNativePartyState(t)
 	input := func() ControllerInput {
 		p, err := visibility.Project(state, "own")
 		if err != nil {
