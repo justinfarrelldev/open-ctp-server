@@ -95,6 +95,7 @@ type RuntimeFeatDefinition struct {
 }
 
 type RuntimeUnitDefinition struct {
+	Mobility                     *RuntimeUnitMobility   `json:"mobility,omitempty"`
 	OriginalClass                *RuntimeUnitClass      `json:"original_class,omitempty"`
 	SourceIndex                  int                    `json:"source_index,omitempty"`
 	ID                           string                 `json:"id"`
@@ -807,6 +808,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 		}
 		if _, exists := seenUnits[unit.ID]; exists {
 			return fmt.Errorf("runtime unit %q is duplicated", unit.ID)
+		}
+		if err := validateOriginalUnitMobility(unit.Mobility); err != nil {
+			return fmt.Errorf("runtime unit %q: %w", unit.ID, err)
 		}
 		if err := validateOriginalUnitClass(unit.OriginalClass); err != nil {
 			return fmt.Errorf("runtime unit %q: %w", unit.ID, err)

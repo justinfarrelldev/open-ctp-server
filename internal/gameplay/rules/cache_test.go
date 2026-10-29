@@ -129,6 +129,12 @@ func filledRulesValue(typ reflect.Type, marker string) reflect.Value {
 		} else {
 			result.SetInt(2)
 		}
+	case reflect.Uint8, reflect.Uint16, reflect.Uint32:
+		if marker == "original" {
+			result.SetUint(1)
+		} else {
+			result.SetUint(2)
+		}
 	case reflect.Float64:
 		if marker == "original" {
 			result.SetFloat(1)
@@ -175,6 +181,8 @@ func mutateRulesLeaves(value reflect.Value) {
 		value.SetBool(!value.Bool())
 	case reflect.Int, reflect.Int64:
 		value.SetInt(9)
+	case reflect.Uint8, reflect.Uint16, reflect.Uint32:
+		value.SetUint(9)
 	case reflect.Float64:
 		value.SetFloat(9)
 	default:
