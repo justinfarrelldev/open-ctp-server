@@ -581,7 +581,9 @@ func undergroundRailway(state *State, unit *Unit, city *City, actorNation *Natio
 		delete(city.Specialists, "POP_SLAVE")
 	}
 	if home := nearestOwnedCity(state, unit.OwnerID, unit.TileID); home != nil {
+		previousPopulation := home.Population
 		home.Population++
+		recordAICityPopulation(state, *home, previousPopulation)
 	}
 	upsertNationEffect(actorNation, EffectFreedPopulation, 1)
 	maybeResolveSpecialDeath(state, unit.ID, EffectSpecialUndergroundRailway, sources)
@@ -800,10 +802,12 @@ func plantNuke(state *State, unit *Unit, city *City, actorNation *Nation, target
 		if killed < 1 {
 			killed = 1
 		}
+		previousPopulation := city.Population
 		city.Population -= killed
 		if city.Population < 1 {
 			city.Population = 1
 		}
+		recordAICityPopulation(state, *city, previousPopulation)
 	} else {
 		removeCityByID(state, cityID)
 	}
@@ -904,6 +908,7 @@ func addNukeGlobalPollution(state *State, runtime *rules.RuntimeRules) {
 func removeCityByID(state *State, cityID string) {
 	for index := range state.Cities {
 		if state.Cities[index].ID == cityID {
+			recordAICityObservation(state, AICityLost, state.Cities[index], state.Cities[index].Population)
 			state.Cities = append(state.Cities[:index], state.Cities[index+1:]...)
 			state.TradeRoutes = removeTradeRoutesTouchingCity(state.TradeRoutes, cityID)
 			refreshCityInfluence(state, nil)
@@ -1183,7 +1188,9 @@ func slaveRaid(state *State, unit *Unit, city *City, commandType string, sources
 		}
 	}
 	if city.Population > 1 {
+		previousPopulation := city.Population
 		city.Population--
+		recordAICityPopulation(state, *city, previousPopulation)
 	}
 	maybeResolveSpecialDeath(state, unit.ID, requiredEffect, sources)
 	return EventSlaveRaidApplied, json.RawMessage(`{"disclosed":true}`), nil
@@ -1221,7 +1228,9 @@ func cityTerror(state *State, unit *Unit, city *City, commandType string, source
 		}
 	}
 	if city.Population > 1 {
+		previousPopulation := city.Population
 		city.Population--
+		recordAICityPopulation(state, *city, previousPopulation)
 	}
 	maybeResolveSpecialDeath(state, unit.ID, requiredEffect, sources)
 	return successEvent, json.RawMessage(`{"disclosed":true}`), nil
@@ -1335,7 +1344,9 @@ func transferRevoltingCity(state *State, city *City) {
 	if newOwner == "" {
 		return
 	}
+	recordAICityObservation(state, AICityLost, *city, city.Population)
 	city.OwnerID = newOwner
+	recordAICityObservation(state, AICityCaptured, *city, 0)
 	city.Governor = nil
 	normalizeCityConversionOwner(city)
 	city.Queue = nil

@@ -19,7 +19,9 @@ func legacyStateClone(state State) (State, error) {
 
 // State deliberately uses ordinary exported JSON fields. If future schema work
 // introduces embedding/private fields, audit codec promotion/omission before the
-// execution copy is allowed to silently diverge from encoding/json.
+// execution copy is allowed to silently diverge from encoding/json. The one
+// explicitly audited transient trace is omitted and covered by the nonnil
+// canonical-round-trip oracle below; new omissions still require an audit.
 func TestExecutionCopyCoversTheCompleteStateSchema(t *testing.T) {
 	seen := make(map[reflect.Type]bool)
 	var inspect func(reflect.Type)
@@ -37,6 +39,12 @@ func TestExecutionCopyCoversTheCompleteStateSchema(t *testing.T) {
 				field := typ.Field(index)
 				if field.Anonymous || field.PkgPath != "" {
 					t.Fatalf("audit execution JSON-copy semantics for %s.%s", typ, field.Name)
+				}
+				if field.Tag.Get("json") == "-" {
+					if typ != reflect.TypeOf(State{}) || field.Name != "AIObservationTrace" || field.Type != reflect.TypeOf((*aiObservationTrace)(nil)) {
+						t.Fatalf("audit new execution JSON omission for %s.%s", typ, field.Name)
+					}
+					continue
 				}
 				inspect(field.Type)
 			}
@@ -61,6 +69,7 @@ func TestOwnedStateCloneIsExactlyTheCanonicalJSONRoundTrip(t *testing.T) {
 		fixture.Policy.Queue = []TurnPolicyCommand{}
 		fixture.Rules.Definitions = json.RawMessage("null")
 		fixture.Audit.UpdatedAt = time.Now()
+		fixture.AIObservationTrace = &aiObservationTrace{coordinates: map[string][2]int{"own": {1, 2}}, cities: []AICityObservation{{PlayerID: "player-a", CityID: "private-noncanonical-trace"}}}
 		fixture.Cities = append(fixture.Cities, City{ID: "clone-city", OwnerID: "player-a", TileID: "tile-a", Name: "invalid\xff\xff<name>", Specialists: map[string]int{}})
 		want, err := legacyStateClone(fixture)
 		if err != nil {

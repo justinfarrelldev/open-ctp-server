@@ -548,9 +548,11 @@ type Audit struct {
 
 // State is the complete versioned dynamic authority. Storage bytes retain audit timestamps; gameplay hashes exclude them.
 type State struct {
-	AIControl  *AIControlState `json:"ai_control,omitempty"`
-	RetailRNG  *ctp2rng.State  `json:"retail_rng,omitempty"`
-	Barbarians *BarbarianState `json:"barbarians,omitempty"`
+	// Execution-only private observation trace; never canonical/client state.
+	AIObservationTrace *aiObservationTrace `json:"-"`
+	AIControl          *AIControlState     `json:"ai_control,omitempty"`
+	RetailRNG          *ctp2rng.State      `json:"retail_rng,omitempty"`
+	Barbarians         *BarbarianState     `json:"barbarians,omitempty"`
 	// Nil topology preserves bounded legacy saves. New games pin explicit geometry.
 	Topology                    *topology.Grid       `json:"topology,omitempty"`
 	SchemaVersion               int                  `json:"schema_version"`
@@ -596,15 +598,16 @@ type Command struct {
 }
 
 type Event struct {
-	SchemaVersion int             `json:"schema_version"`
-	ID            string          `json:"id"`
-	Sequence      int64           `json:"sequence"`
-	Ordinal       int             `json:"ordinal"`
-	Type          string          `json:"type"`
-	ActorPlayerID string          `json:"actor_player_id"`
-	CommandID     string          `json:"command_id"`
-	Payload       json.RawMessage `json:"payload,omitempty"`
-	AuditAt       time.Time       `json:"audit_at,omitempty"`
+	AIObservations *AIObservationBatch `json:"ai_observations,omitempty"`
+	SchemaVersion  int                 `json:"schema_version"`
+	ID             string              `json:"id"`
+	Sequence       int64               `json:"sequence"`
+	Ordinal        int                 `json:"ordinal"`
+	Type           string              `json:"type"`
+	ActorPlayerID  string              `json:"actor_player_id"`
+	CommandID      string              `json:"command_id"`
+	Payload        json.RawMessage     `json:"payload,omitempty"`
+	AuditAt        time.Time           `json:"audit_at,omitempty"`
 }
 
 type Result struct {
@@ -747,7 +750,7 @@ func finalizeApply(next State, command Command, eventType string, eventPayload j
 	next.Revision++
 	next.EventSequence++
 	next.Audit.UpdatedAt = sources.Clock.Now().UTC()
-	event := Event{SchemaVersion: EventSchemaV1, ID: sources.IDs.Next(), Sequence: next.EventSequence, Ordinal: 0, Type: eventType, ActorPlayerID: command.ActorPlayerID, CommandID: command.ID, Payload: eventPayload, AuditAt: next.Audit.UpdatedAt}
+	event := Event{AIObservations: takeAIObservationBatch(&next), SchemaVersion: EventSchemaV1, ID: sources.IDs.Next(), Sequence: next.EventSequence, Ordinal: 0, Type: eventType, ActorPlayerID: command.ActorPlayerID, CommandID: command.ID, Payload: eventPayload, AuditAt: next.Audit.UpdatedAt}
 	if err := CheckInvariants(next); err != nil {
 		return State{}, nil, Result{}, err
 	}
@@ -919,6 +922,7 @@ func planningCommandTrial(state State, command Command, runtime *rules.RuntimeRu
 		if err != nil {
 			return State{}, "", nil, err
 		}
+		copyAIObservationTrace(&trial, state)
 	}
 	eventType, payload, _, err := applyValidatedMutation(&trial, command, runtime, sources)
 	return trial, eventType, payload, err

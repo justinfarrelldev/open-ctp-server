@@ -1,0 +1,92 @@
+package engine
+
+// Private observation facts are durably coupled to accepted ordinary command
+// events, never to an independent mutable AI store. Legacy games emit none.
+const AIObservationVersion = "ctp2-2003-ai-own-city-events-v1"
+const (
+	AICityCreated           = "city-created"
+	AICityCaptured          = "city-captured"
+	AICityLost              = "city-lost"
+	AICityPopulationChanged = "city-population-changed"
+)
+
+type AICityObservation struct {
+	Ordinal            int    `json:"ordinal"`
+	Turn               int    `json:"turn"`
+	Kind               string `json:"kind"`
+	PlayerID           string `json:"player_id"`
+	CityID             string `json:"city_id"`
+	TypeID             string `json:"type_id,omitempty"`
+	TileID             string `json:"tile_id"`
+	PositionKnown      bool   `json:"position_known"`
+	X                  int    `json:"x"`
+	Y                  int    `json:"y"`
+	Population         int    `json:"population"`
+	PreviousPopulation int    `json:"previous_population,omitempty"`
+}
+type AIObservationBatch struct {
+	Schema      string              `json:"schema"`
+	GameID      int64               `json:"game_id"`
+	RulesHash   string              `json:"rules_hash"`
+	CatalogHash string              `json:"catalog_hash"`
+	Cities      []AICityObservation `json:"cities"`
+}
+
+// This transient, non-serialized trace is created only inside accepted-mechanics
+// execution. Initial Apply cloning discards any caller-supplied trace. Internal
+// trial/round clones explicitly copy entries, sharing only immutable geometry.
+type aiObservationTrace struct {
+	coordinates map[string][2]int
+	cities      []AICityObservation
+}
+
+func copyAIObservationTrace(next *State, previous State) {
+	if previous.AIObservationTrace == nil {
+		return
+	}
+	trace := *previous.AIObservationTrace
+	trace.cities = append([]AICityObservation(nil), trace.cities...)
+	next.AIObservationTrace = &trace
+}
+func observesAICities(state *State, owner string) bool {
+	if state == nil || state.AIControl == nil || state.AIControl.Version != AIControllerVersion {
+		return false
+	}
+	for _, player := range state.Players {
+		if player.ID == owner {
+			return player.Controller == ControllerAI
+		}
+	}
+	return false
+}
+func recordAICityObservation(state *State, kind string, city City, previousPopulation int) {
+	if !observesAICities(state, city.OwnerID) {
+		return
+	}
+	if state.AIObservationTrace == nil {
+		coordinates := make(map[string][2]int, len(state.Tiles))
+		for _, tile := range state.Tiles {
+			coordinates[tile.ID] = [2]int{tile.X, tile.Y}
+		}
+		state.AIObservationTrace = &aiObservationTrace{coordinates: coordinates}
+	}
+	trace := state.AIObservationTrace
+	// Do not drop a real ownership/population event for malformed legacy map
+	// references or invent known (0,0); consumers must retain missing geometry.
+	position, known := trace.coordinates[city.TileID]
+	trace.cities = append(trace.cities, AICityObservation{PositionKnown: known, Ordinal: len(trace.cities), Turn: state.Phase.Turn, Kind: kind, PlayerID: city.OwnerID, CityID: city.ID, TypeID: city.TypeID, TileID: city.TileID, X: position[0], Y: position[1], Population: city.Population, PreviousPopulation: previousPopulation})
+}
+func recordAICityPopulation(state *State, city City, previousPopulation int) {
+	if city.Population != previousPopulation {
+		recordAICityObservation(state, AICityPopulationChanged, city, previousPopulation)
+	}
+}
+func takeAIObservationBatch(state *State) *AIObservationBatch {
+	trace := state.AIObservationTrace
+	state.AIObservationTrace = nil
+	if trace == nil || len(trace.cities) == 0 || state.AIControl == nil {
+		return nil
+	}
+	control := state.AIControl
+	return &AIObservationBatch{Schema: AIObservationVersion, GameID: control.GameID, RulesHash: control.RulesHash, CatalogHash: control.CatalogHash, Cities: append([]AICityObservation(nil), trace.cities...)}
+}

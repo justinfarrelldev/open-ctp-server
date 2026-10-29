@@ -429,6 +429,8 @@ func removeFloodedOccupants(state *State, tileID string) {
 	for _, city := range state.Cities {
 		if city.TileID != tileID {
 			cities = append(cities, city)
+		} else {
+			recordAICityObservation(state, AICityLost, city, city.Population)
 		}
 	}
 	state.Cities = cities

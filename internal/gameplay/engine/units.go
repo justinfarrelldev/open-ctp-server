@@ -398,10 +398,12 @@ func detonateNukeAtCity(state *State, cityID, sourceUnitID string, runtime *rule
 		if killed < 1 {
 			killed = 1
 		}
+		previousPopulation := city.Population
 		city.Population -= killed
 		if city.Population < 1 {
 			city.Population = 1
 		}
+		recordAICityPopulation(state, *city, previousPopulation)
 	} else {
 		removeCityByID(state, cityID)
 	}
@@ -624,9 +626,11 @@ func captureCityAt(state *State, actorID, tileID string, runtimes ...*rules.Runt
 			defeatedOwnerID := state.Cities[i].OwnerID
 			defeatedCityCount := ownerCityCount(*state, defeatedOwnerID)
 			recapturedByFounder := state.Cities[i].FounderID != "" && state.Cities[i].FounderID == actorID
+			recordAICityObservation(state, AICityLost, state.Cities[i], state.Cities[i].Population)
 			removeCapturedCapitolBuildings(&state.Cities[i])
 			resetCapturedCityEffects(&state.Cities[i])
 			state.Cities[i].OwnerID = actorID
+			recordAICityObservation(state, AICityCaptured, state.Cities[i], 0)
 			state.Cities[i].Governor = nil
 			normalizeCityConversionOwner(&state.Cities[i])
 			state.Cities[i].ConquestDistress = conquestDistressForOwner(*state, actorID)

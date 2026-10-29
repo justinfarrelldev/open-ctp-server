@@ -619,6 +619,7 @@ func foundCity(state *State, actor string, payload FoundCityPayload, runtimeOpti
 	city := City{ID: payload.CityID, TypeID: cityTypeID, Name: payload.Name, OwnerID: actor, FounderID: actor, TileID: tileID, Population: population, Buildings: buildings, Goods: cityGoodsInRadius(*state, tileID)}
 	seedStartingAgeCityBuildings(*state, &city, runtime)
 	state.Cities = append(state.Cities, city)
+	recordAICityObservation(state, AICityCreated, city, 0)
 	for index := range state.Tiles {
 		if state.Tiles[index].ID == tileID {
 			state.Tiles[index].Ruin = nil
@@ -1215,6 +1216,7 @@ func recalculateRoundForCompletedTurn(state State, completedTurn int) (State, er
 	if err != nil {
 		return State{}, err
 	}
+	copyAIObservationTrace(&next, state)
 	next, err = WithQueueIdentities(next)
 	if err != nil {
 		return State{}, err
@@ -1260,7 +1262,7 @@ func recalculateRoundForCompletedTurn(state State, completedTurn int) (State, er
 		if nation := nationForID(&next, nationForPlayer(next, city.OwnerID)); nation != nil {
 			advanceConquestDistress(city, *nation)
 		}
-		advanceCityFoodWithRuntime(city, runtime, cityMaxPopulation(next, *city), cityStarvationProtection(next, *city), foodVatPercent(next, *city), cityFoodConsumptionForNation(next, *city))
+		advanceObservedCityFood(&next, city, runtime, cityMaxPopulation(next, *city), cityStarvationProtection(next, *city), foodVatPercent(next, *city), cityFoodConsumptionForNation(next, *city))
 		if cityPollutionEnabled(runtime) {
 			applyCityPollution(&next, *city, runtimePollutionModel(runtime), runtime)
 		}
@@ -1650,8 +1652,22 @@ func advanceCityFoodWithRuntime(city *City, runtime *rules.RuntimeRules, maxPopu
 }
 
 func advanceCityFoodWithGrowthCoefficient(city *City, maxPopulation int, starvationProtection int, foodVatPercent int, consumption int, growthCoefficientBase int, growthCoefficientPercent int) {
+	advanceCityFoodWithPopulationEvents(city, maxPopulation, starvationProtection, foodVatPercent, consumption, growthCoefficientBase, growthCoefficientPercent, nil)
+}
+func advanceObservedCityFood(state *State, city *City, runtime *rules.RuntimeRules, maxPopulation, starvationProtection, foodVatPercent, consumption int) {
+	if !observesAICities(state, city.OwnerID) {
+		advanceCityFoodWithRuntime(city, runtime, maxPopulation, starvationProtection, foodVatPercent, consumption)
+		return
+	}
+	advanceCityFoodWithPopulationEvents(city, maxPopulation, starvationProtection, foodVatPercent, consumption, cityGrowthCoefficientBase(runtime), cityGrowthCoefficientPercent(*city, runtime), func(previous int) { recordAICityPopulation(state, *city, previous) })
+}
+func advanceCityFoodWithPopulationEvents(city *City, maxPopulation int, starvationProtection int, foodVatPercent int, consumption int, growthCoefficientBase int, growthCoefficientPercent int, onChange func(int)) {
 	if city.Population < 1 {
+		previous := city.Population
 		city.Population = 1
+		if onChange != nil {
+			onChange(previous)
+		}
 	}
 	if consumption < 0 {
 		consumption = 0
@@ -1673,7 +1689,11 @@ func advanceCityFoodWithGrowthCoefficient(city *City, maxPopulation int, starvat
 			}
 		}
 		if city.Population > 1 {
+			previous := city.Population
 			city.Population--
+			if onChange != nil {
+				onChange(previous)
+			}
 		}
 		city.StoredFood = 0
 		return
@@ -1684,7 +1704,11 @@ func advanceCityFoodWithGrowthCoefficient(city *City, maxPopulation int, starvat
 			return
 		}
 		city.StoredFood -= cityFoodGrowthThresholdWithCoefficient(city.Population, growthCoefficientBase, growthCoefficientPercent)
+		previous := city.Population
 		city.Population++
+		if onChange != nil {
+			onChange(previous)
+		}
 	}
 }
 
@@ -2972,13 +2996,14 @@ func convertPollutedCitiesToParks(state *State, ownerID, excludedCityID string, 
 		cityID    string
 		tileID    string
 		pollution int
+		cityIndex int // Stable until the city filtering below; avoid copying whole cities.
 	}
 	candidates := make([]candidate, 0, len(state.Cities))
-	for _, city := range state.Cities {
+	for cityIndex, city := range state.Cities {
 		if city.ID == excludedCityID || tilePollution[city.TileID] <= 0 {
 			continue
 		}
-		candidates = append(candidates, candidate{cityID: city.ID, tileID: city.TileID, pollution: tilePollution[city.TileID]})
+		candidates = append(candidates, candidate{cityID: city.ID, tileID: city.TileID, pollution: tilePollution[city.TileID], cityIndex: cityIndex})
 	}
 	sort.Slice(candidates, func(i, j int) bool {
 		if candidates[i].pollution != candidates[j].pollution {
@@ -2992,6 +3017,8 @@ func convertPollutedCitiesToParks(state *State, ownerID, excludedCityID string, 
 	removedCities := make(map[string]bool, limit)
 	parkedTiles := make(map[string]bool, limit)
 	for _, candidate := range candidates[:limit] {
+		city := state.Cities[candidate.cityIndex]
+		recordAICityObservation(state, AICityLost, city, city.Population)
 		removedCities[candidate.cityID] = true
 		parkedTiles[candidate.tileID] = true
 		for index := range state.Tiles {
@@ -3183,7 +3210,9 @@ func completeUnitProduction(state *State, city *City, item ProductionItem, runti
 	}
 	state.Units = append(state.Units, unit)
 	if hasEffect(unit.Effects, EffectBuildingRemovesPopulation) && city.Population > 1 {
+		previous := city.Population
 		city.Population--
+		recordAICityPopulation(state, *city, previous)
 	}
 	return nil
 }

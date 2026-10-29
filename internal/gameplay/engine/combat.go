@@ -149,7 +149,9 @@ func applyVictoryEnslavement(state *State, armyID string) int {
 			continue
 		}
 		if city := nearestOwnedCity(state, unit.OwnerID, unit.TileID); city != nil {
+			previousPopulation := city.Population
 			city.Population++
+			recordAICityPopulation(state, *city, previousPopulation)
 			return 1
 		}
 	}
@@ -399,7 +401,9 @@ func bombardUndefendedCity(state *State, actorID string, unit *Unit, targetTile 
 	}
 	populationKilled := 0
 	if city.Population > 1 && bombardPercentThreshold(retailBombardKillPopulationPercent(runtime), probability) > int(combatRoll(state, sources)%100) {
+		previousPopulation := city.Population
 		city.Population--
+		recordAICityPopulation(state, *city, previousPopulation)
 		populationKilled = 1
 	}
 	unit.Movement--

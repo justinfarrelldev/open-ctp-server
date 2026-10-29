@@ -178,6 +178,7 @@ func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRu
 				}
 				seedStartingAgeCityBuildings(*state, &city, runtime)
 				state.Cities = append(state.Cities, city)
+				recordAICityObservation(state, AICityCreated, city, 0)
 				initializeCityTerritory(state, city, runtime)
 				notice.RewardKind = "city"
 				notice.CityID = id
