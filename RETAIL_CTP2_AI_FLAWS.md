@@ -284,6 +284,14 @@ Unfranchised cities initialize remaining turns to -1, and active franchises also
 
 **Chosen exclusion:** do not port the reversed/nonsemantic remaining-turn completion guard. Use an authorized known actor-owned franchise/completed-action predicate; lack of foreign franchise intelligence remains unknown, not an invented clear target or a hidden canonical lookup. Ordinary franchise command admission remains authoritative. This is documented ahead of the total-completion/task port; that integration is not yet implemented or claimed complete.
 
+## AI-030 — Expulsion goals treat an expellable intruder as complete
+
+**Source:** `CTPGoal::Get_Totally_Complete` returns complete for EnemySpecialUnit targets when `CanBeExpelled()` is positive; `Unit::CanBeExpelled`, `ArmyData::Expel`, `Orders.txt:ORDER_EXPEL`, selected `Goals.txt:GOAL_EXPEL`.
+
+The unit predicate is positive eligibility (public CanBeExpelled type flag and standing outside its own owner's territory). The normal expulsion command requires at least one visible expellable foreign unit. Marking that positive condition complete prevents the intended expulsion rather than recognizing that no eligible intruder remains. The released goal call also references an army-level CanBeExpelled member absent from the supplied Army/ArmyData declarations; do not recreate that stale member/pointer dependency.
+
+**Chosen exclusion:** retain the goal for an authorized visible expellable intruder in own territory, and complete it only on known lack of an eligible target or another independently justified completion reason. Missing foreign visibility/counts remain unknown; no hidden army census or foreign private trait read is allowed. Normal expulsion commands enforce legality. This is documented ahead of total-completion/task integration, not a claim that the running controller is complete.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.

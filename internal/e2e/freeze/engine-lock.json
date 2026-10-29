@@ -166,6 +166,10 @@
       "sha256": "ca0743070c1419f8a72c4d06b0b90823e4e4f6165bb0291c66fbcc1a35f68b7f"
     },
     {
+      "path": "internal/gameplay/ai/retail/diplomatic_effective_regard.go",
+      "sha256": "b69915d0cf2de3f804951ebaa5c22496bb09da12d25f79a3ea1be3c1c6b49c32"
+    },
+    {
       "path": "internal/gameplay/ai/retail/diplomatic_enemy.go",
       "sha256": "1ed86c18708a4178f00ae7932d793e944cad839297017a977b14cf7511950888"
     },
