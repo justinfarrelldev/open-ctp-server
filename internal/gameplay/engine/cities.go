@@ -3176,6 +3176,7 @@ func completeUnitProduction(state *State, city *City, item ProductionItem, runti
 		Movement:           definition.Movement,
 		MaxMovement:        definition.Movement,
 		FirstMove:          NewFirstMove(runtime),
+		ActionState:        NewUnitActionState(runtime),
 		Fuel:               definition.MaxFuel,
 		MaxFuel:            definition.MaxFuel,
 		CargoCapacity:      definition.TransportCapacity,

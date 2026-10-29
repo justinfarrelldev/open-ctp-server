@@ -1769,6 +1769,9 @@ func spendSpecialMove(unit *Unit, runtime ...*rules.RuntimeRules) error {
 	}
 	unit.Movement -= cost
 	consumeFirstMove(unit)
+	if len(runtime) > 0 {
+		markUnitSpecialAction(unit, runtime[0])
+	}
 	return nil
 }
 func rngValue(state State, domain string) uint64 {

@@ -332,7 +332,11 @@ The capability else-if chain never handles CanSueFranchise, so its legitimate so
 
 **Source:** `ArmyData::CargoTestOrderHere` tests the cargo unit's UnitValidForOrder result but then calls `m_array[army_index].CanPerformSpecialAction`, the top-level carrier's readiness.
 
-A spent carrier can hide a ready cargo actor and a ready carrier can make a spent cargo actor appear ready. Use the actual admitted acting cargo unit's current readiness and ordinary authoritative command validation; do not copy this mismatched index. Nullable cargo iteration is already excluded by AI-018. Capability readiness/order-result production and full cargo task execution remain unfinished.
+A spent carrier can hide a ready cargo actor and a ready carrier can make a spent cargo actor appear ready. Use the actual admitted acting cargo unit's current readiness and ordinary authoritative command validation; do not copy this mismatched index. Nullable cargo iteration is already excluded by AI-018. Optional canonical owner action history now records actual ordinary special-action spends/bombards, actual participating-army fights, birth and turn reset, preserving missing legacy history rather than inferring it. The shared own-resource observer computes each acting cargo unit's native ordered readiness independently from its carrier; spent-carrier/ready-cargo and the reverse are tested, and owner-only data never becomes foreign intelligence. This corrects the readiness fact producer only: complete Army/CargoTestOrderHere order results, ordinary cargo action authority/tasks and full controller integration remain unfinished. See [actual owned readiness](docs/retail-ai-owned-readiness.md).
+
+### Native readiness import safety (server projection, not an original AI defect)
+
+The existing server ordinary-cost projection narrows the native double SPECIAL_ACTION_MOVE_COST to an integer. Do not certify that lossy number as exact native readiness: preserve the raw double and activate the integer-threshold readiness profile only for an explicitly present, exactly representable positive integer. Missing/fractional thresholds remain unavailable to this profile; legacy ordinary cost/pin behavior is not silently migrated. A 100.75 -> 100 mis-certification runtime regression is tested. This is not blamed on original CTP2 or claimed as completed fractional-mechanics support.
 
 ## AI-037 — Position transport strength subtracts loaded cargo twice
 

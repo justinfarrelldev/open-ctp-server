@@ -149,6 +149,7 @@ func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.R
 		unit := Unit{ID: id, OwnerID: state.Barbarians.PlayerID, TileID: tile.ID, ArmyID: "army:" + id}
 		applyUnitDefinition(&unit, definition)
 		unit.FirstMove = NewFirstMove(runtime)
+		unit.ActionState = NewUnitActionState(runtime)
 		state.Units = append(state.Units, unit)
 		state.Armies = append(state.Armies, Army{ID: unit.ArmyID, OwnerID: unit.OwnerID, UnitIDs: []string{id}})
 		count++

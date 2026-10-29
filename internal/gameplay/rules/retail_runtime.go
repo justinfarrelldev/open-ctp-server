@@ -47,6 +47,9 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 	for _, feat := range db.Feats {
 		runtime.Feats = append(runtime.Feats, projectRetailFeat(feat))
 	}
+	if nativeCost := db.Constants.NativeSpecialActionMoveCost; len(runtime.Orders) > 0 && nativeCost != nil && runtime.Constants.SpecialActionMoveCost > 0 && *nativeCost == float64(runtime.Constants.SpecialActionMoveCost) {
+		runtime.UnitActionStateVersion = OriginalUnitActionStateVersion
+	}
 	if len(runtime.Orders) > 0 {
 		runtime.OrderSchemaVersion = OriginalOrderSchemaVersion
 	}

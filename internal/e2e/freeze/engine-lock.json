@@ -55,7 +55,7 @@
     },
     {
       "path": "internal/game/start_gameplay.go",
-      "sha256": "3784cac3b6d11124fb7fa9fb874780cde08d6fca788bb755975eee2ad49a6d3d"
+      "sha256": "a1e934171be160a51037b45ae776b1343429d89318aa9b890409d0e70ee047c9"
     },
     {
       "path": "internal/game/starting_advances.go",
@@ -162,8 +162,12 @@
       "sha256": "51c73c4e2423fb45a4ce40e54a1f219e20239ac4bfcf2236b91f3f352f4c450c"
     },
     {
+      "path": "internal/gameplay/ai/own_readiness.go",
+      "sha256": "5dc53439b10d0429455842bb77505cb26da6963a8ce22543fd62be75de70605a"
+    },
+    {
       "path": "internal/gameplay/ai/own_resources.go",
-      "sha256": "b9a38564100318ae78ed64aed0b8d684b34ef9579c3f5d854c18421f3b0494fd"
+      "sha256": "d26f6bbc0080eccecc1f432bd8036d97a47749f314e893192861c96a26e18167"
     },
     {
       "path": "internal/gameplay/ai/own_squads.go",
@@ -443,11 +447,11 @@
     },
     {
       "path": "internal/gameplay/engine/barbarians.go",
-      "sha256": "76073c49b8e8dcd0026257aa7a379e1944f59d32e8196da77051ed26c4e0d25e"
+      "sha256": "4c7858e23c710d6d269099753953e3d5f56f789323cd7477047c097c1f7c7a00"
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "7c5dfd165ea6127ddd38f5b8001007bce4d868e9aa674d45fb15d00cdcff7588"
+      "sha256": "bb3d2dc665abee98f7fb486c4ec8d158a592540fc298be125e56353be9d3e2f0"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -467,7 +471,7 @@
     },
     {
       "path": "internal/gameplay/engine/combat.go",
-      "sha256": "adb9c6214d37db516c9683acbb440d47ee69e86ae18a3eed3ef9e2ef900a13b2"
+      "sha256": "6926bd868d3ec737dfb1f40fa88d7c7ade7b7d72d67bdcb2c12f3017b7d1a898"
     },
     {
       "path": "internal/gameplay/engine/decode_cache.go",
@@ -491,7 +495,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "3b06b29f71b50ea434c69ee511e66bd93dbb8d8b26c18192e021b94b0d08e8a4"
+      "sha256": "42085a6ea3bdb497d5174220f40dc8f24d8d868c17e7615069c3593d6bbdbafe"
     },
     {
       "path": "internal/gameplay/engine/forecasts.go",
@@ -511,7 +515,7 @@
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
-      "sha256": "44f98ee6a625e2842be2cab443abb4d5ad43b854367c6fb1567bee1d9d997a68"
+      "sha256": "350a293e8064a1ef02e9293f1305e223dc3081276467936d633958370e4e567f"
     },
     {
       "path": "internal/gameplay/engine/movement_astar.go",
@@ -571,7 +575,7 @@
     },
     {
       "path": "internal/gameplay/engine/ruins.go",
-      "sha256": "10fa022349d4719e0bc4b54e838616a9c2b86ca06e6240624f9e0a94a56e2195"
+      "sha256": "b838aed4573dbb6b3bdbbf32b112c99b63ae4e05d6ed49743e2cf7ac48c21475"
     },
     {
       "path": "internal/gameplay/engine/settlement_site.go",
@@ -579,7 +583,7 @@
     },
     {
       "path": "internal/gameplay/engine/special.go",
-      "sha256": "364beb8425cd342fd633c8817e7ba06a9bed4f2b8e62f0d2c4d9fd7dfa56560d"
+      "sha256": "1d01df943d44b56ba5b3dc4aade3299878d4a04991b7dec7f0d6574426ebbcd1"
     },
     {
       "path": "internal/gameplay/engine/starting_advances.go",
@@ -592,6 +596,10 @@
     {
       "path": "internal/gameplay/engine/turns/turns.go",
       "sha256": "d418914a7d89cd29813623328aaab78d8ba65221c94c49edef6ef83664af6efe"
+    },
+    {
+      "path": "internal/gameplay/engine/unit_action_state.go",
+      "sha256": "c132b182d25c57d77b2f7007f2dcefd0eb7804bb663a94fe3674ee2ec7ae3469"
     },
     {
       "path": "internal/gameplay/engine/units.go",
@@ -675,7 +683,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_catalog.go",
-      "sha256": "05aa4aac9617990051003e439dd6c8f2f76317abb261bc9c04086a2e8ed6c800"
+      "sha256": "ef7427734867d9bdaaaed4fd10ca7c93aed831ac39f01ffb4389df47837dee4c"
     },
     {
       "path": "internal/gameplay/rules/retail_city_naming.go",
@@ -699,7 +707,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "f791efce14121d3d9d2561f634e47b6d944dd85bc126f53275affee6233268ba"
+      "sha256": "9ab7e90ea58a7c3bf04954b3d79a2fe963adb8a6fd39d29cafd1479b6789fe14"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -707,7 +715,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "5fd6d83652f0e613726e7e9bf8f223a9f0c9ca41140a8ba8a8206bf547e3b467"
+      "sha256": "23d34136296cf9720c251a6e5d579b57c9c1caf18e30ff1770ba741a52c926d0"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -716,6 +724,10 @@
     {
       "path": "internal/gameplay/rules/starting_advances.go",
       "sha256": "797a3d35c313bb4012f9af46eb103fe84d804a4a36a7e325777d09f7de89dd46"
+    },
+    {
+      "path": "internal/gameplay/rules/unit_actions.go",
+      "sha256": "6bd4597deb86c4abc236ae975600bb1c1e3da8790c08f7e95cb19a35f903ca77"
     },
     {
       "path": "internal/gameplay/rules/unit_classification.go",
@@ -822,8 +834,12 @@
       "sha256": "69ae149c2f9cb53bbf9432ebcc18632e3e4c93050d9b0ddc34034d91992d1448"
     },
     {
+      "path": "internal/gameplay/visibility/unit_action_state.go",
+      "sha256": "5e82057291a6652814284d3d11ece2c3e45695e2a257e8d77ef36e4b8791ddc8"
+    },
+    {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "e94cc19e2aca51a512a8d05919d2b0bc20330168ca682b91ac1a98bb71c255e7"
+      "sha256": "687c7f6cb7cb16cb69fc2af707147de5f383b8560cdd8d3bb7e104e2dedead0f"
     },
     {
       "path": "internal/runtime/runtime.go",

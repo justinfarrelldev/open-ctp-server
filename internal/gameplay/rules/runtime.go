@@ -15,40 +15,41 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
-	OrderSchemaVersion   string                                `json:"order_schema_version,omitempty"`
-	OrderSourceSHA256    string                                `json:"order_source_sha256,omitempty"`
-	Orders               []RuntimeOrderDefinition              `json:"orders,omitempty"`
-	RandomPolicy         string                                `json:"random_policy,omitempty"`
-	NetworkGame          bool                                  `json:"network_game,omitempty"`
-	Bloodlust            bool                                  `json:"bloodlust,omitempty"`
-	Risk                 *RuntimeRisk                          `json:"risk,omitempty"`
-	Family               string                                `json:"family,omitempty"`
-	CompatibilityVersion string                                `json:"compatibility_version"`
-	ContentHash          string                                `json:"content_hash"`
-	Victory              []RuntimeVictory                      `json:"victory"`
-	Calendar             RuntimeCalendar                       `json:"calendar"`
-	Constants            RuntimeConstants                      `json:"constants,omitempty"`
-	Gaia                 RuntimeGaia                           `json:"gaia"`
-	Feats                []RuntimeFeatDefinition               `json:"feats,omitempty"`
-	Production           []RuntimeProduction                   `json:"production"`
-	Effects              []RuntimeEffect                       `json:"effects"`
-	Starter              RuntimeStarter                        `json:"starter"`
-	Movement             RuntimeMovement                       `json:"movement"`
-	Ages                 []RuntimeAgeDefinition                `json:"ages,omitempty"`
-	StartAgeID           string                                `json:"start_age_id,omitempty"`
-	StartingAdvances     *RuntimeStartingAdvances              `json:"starting_advances,omitempty"`
-	CityNaming           *RuntimeCityNaming                    `json:"city_naming,omitempty"`
-	CityTerritory        *RuntimeCityTerritory                 `json:"city_territory,omitempty"`
-	EndAgeID             string                                `json:"end_age_id,omitempty"`
-	Advances             []RuntimeAdvanceDefinition            `json:"advances,omitempty"`
-	TerrainImprovements  []RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
-	PollutionSources     []RuntimePollutionSourceDefinition    `json:"pollution_sources,omitempty"`
-	PollutionTriggers    []RuntimePollutionTriggerDefinition   `json:"pollution_triggers,omitempty"`
-	PollutionModel       *RuntimePollutionModel                `json:"pollution_model,omitempty"`
-	PollutionDisabled    bool                                  `json:"pollution_disabled,omitempty"`
-	Governments          []RuntimeGovernmentDefinition         `json:"governments,omitempty"`
-	Units                []RuntimeUnitDefinition               `json:"units"`
-	AI                   *RuntimeAI                            `json:"ai,omitempty"`
+	UnitActionStateVersion string                                `json:"unit_action_state_version,omitempty"`
+	OrderSchemaVersion     string                                `json:"order_schema_version,omitempty"`
+	OrderSourceSHA256      string                                `json:"order_source_sha256,omitempty"`
+	Orders                 []RuntimeOrderDefinition              `json:"orders,omitempty"`
+	RandomPolicy           string                                `json:"random_policy,omitempty"`
+	NetworkGame            bool                                  `json:"network_game,omitempty"`
+	Bloodlust              bool                                  `json:"bloodlust,omitempty"`
+	Risk                   *RuntimeRisk                          `json:"risk,omitempty"`
+	Family                 string                                `json:"family,omitempty"`
+	CompatibilityVersion   string                                `json:"compatibility_version"`
+	ContentHash            string                                `json:"content_hash"`
+	Victory                []RuntimeVictory                      `json:"victory"`
+	Calendar               RuntimeCalendar                       `json:"calendar"`
+	Constants              RuntimeConstants                      `json:"constants,omitempty"`
+	Gaia                   RuntimeGaia                           `json:"gaia"`
+	Feats                  []RuntimeFeatDefinition               `json:"feats,omitempty"`
+	Production             []RuntimeProduction                   `json:"production"`
+	Effects                []RuntimeEffect                       `json:"effects"`
+	Starter                RuntimeStarter                        `json:"starter"`
+	Movement               RuntimeMovement                       `json:"movement"`
+	Ages                   []RuntimeAgeDefinition                `json:"ages,omitempty"`
+	StartAgeID             string                                `json:"start_age_id,omitempty"`
+	StartingAdvances       *RuntimeStartingAdvances              `json:"starting_advances,omitempty"`
+	CityNaming             *RuntimeCityNaming                    `json:"city_naming,omitempty"`
+	CityTerritory          *RuntimeCityTerritory                 `json:"city_territory,omitempty"`
+	EndAgeID               string                                `json:"end_age_id,omitempty"`
+	Advances               []RuntimeAdvanceDefinition            `json:"advances,omitempty"`
+	TerrainImprovements    []RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
+	PollutionSources       []RuntimePollutionSourceDefinition    `json:"pollution_sources,omitempty"`
+	PollutionTriggers      []RuntimePollutionTriggerDefinition   `json:"pollution_triggers,omitempty"`
+	PollutionModel         *RuntimePollutionModel                `json:"pollution_model,omitempty"`
+	PollutionDisabled      bool                                  `json:"pollution_disabled,omitempty"`
+	Governments            []RuntimeGovernmentDefinition         `json:"governments,omitempty"`
+	Units                  []RuntimeUnitDefinition               `json:"units"`
+	AI                     *RuntimeAI                            `json:"ai,omitempty"`
 }
 
 // RuntimeAdvanceDefinition is the bounded synthetic technology model. It keeps
@@ -792,6 +793,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 		return err
 	}
 	if err := validateRuntimeProjectionVictory(runtime.Victory); err != nil {
+		return err
+	}
+	if err := validateRuntimeUnitActions(runtime); err != nil {
 		return err
 	}
 	if err := validateRuntimeCityDefense(runtime.Production, runtime.Governments); err != nil {

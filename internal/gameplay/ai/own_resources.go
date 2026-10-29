@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"fmt"
+	"math"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
@@ -14,12 +15,15 @@ type OwnedResourceObservation struct {
 	Armies       OwnedArmyObservation
 	Fuel         OwnedFuelObservation
 	Capabilities []OwnedArmyCapabilities
+	Readiness    OwnedReadinessObservation
 }
 type ownedResourceFrame struct {
-	roster      OwnedArmyObservation
-	definitions map[string]rules.RuntimeUnitDefinition
-	own         map[string]visibility.UnitProjection
-	crashing    map[string]bool
+	roster        OwnedArmyObservation
+	definitions   map[string]rules.RuntimeUnitDefinition
+	own           map[string]visibility.UnitProjection
+	crashing      map[string]bool
+	nativeActions bool
+	specialCost   int
 }
 
 func prepareOwnedResourceFrame(ctx context.Context, projection visibility.Projection) (ownedResourceFrame, error) {
@@ -28,6 +32,13 @@ func prepareOwnedResourceFrame(ctx context.Context, projection visibility.Projec
 		return ownedResourceFrame{}, err
 	}
 	frame := ownedResourceFrame{roster: roster, definitions: make(map[string]rules.RuntimeUnitDefinition, len(projection.Rules.Units)), own: make(map[string]visibility.UnitProjection), crashing: make(map[string]bool)}
+	if policy := projection.Rules.UnitActions; policy != nil {
+		if policy.Version != rules.OriginalUnitActionStateVersion || projection.Rules.Movement == nil || !projection.Rules.Movement.Configured || projection.Rules.Movement.RetailMovementVersion != 1 || policy.SpecialActionMoveCost <= 0 || int64(policy.SpecialActionMoveCost) > math.MaxInt32 {
+			return ownedResourceFrame{}, fmt.Errorf("unsupported/incomplete native action observation policy")
+		}
+		frame.nativeActions = true
+		frame.specialCost = policy.SpecialActionMoveCost
+	}
 	work := 0
 	for _, definition := range projection.Rules.Units {
 		if err := ctx.Err(); err != nil {
@@ -64,6 +75,9 @@ func prepareOwnedResourceFrame(ctx context.Context, projection visibility.Projec
 		if err := validateOwnedFuel(unit, frame.definitions[unit.TypeID]); err != nil {
 			return ownedResourceFrame{}, err
 		}
+		if unit.ActionState != nil && unit.ActionState.Version != rules.OriginalUnitActionStateVersion {
+			return ownedResourceFrame{}, fmt.Errorf("unsupported own unit action history")
+		}
 		frame.own[unit.ID] = unit
 	}
 	return frame, nil
@@ -85,5 +99,9 @@ func ObserveOwnedResources(ctx context.Context, projection visibility.Projection
 	if err != nil {
 		return OwnedResourceObservation{}, err
 	}
-	return OwnedResourceObservation{Armies: frame.roster, Fuel: fuel, Capabilities: capabilities}, nil
+	readiness, err := observeOwnedSpecialReadiness(ctx, frame)
+	if err != nil {
+		return OwnedResourceObservation{}, err
+	}
+	return OwnedResourceObservation{Armies: frame.roster, Fuel: fuel, Capabilities: capabilities, Readiness: readiness}, nil
 }

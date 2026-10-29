@@ -135,6 +135,7 @@ func advanceYearEffects(state *State, runtime *rules.RuntimeRules) {
 	advanceTemporaryNationEffects(state)
 	advanceDiplomaticRegard(state)
 	advanceSpaceReentry(state)
+	resetUnitActionStates(state, runtime)
 	if runtime == nil || runtime.Starter.Movement < 1 {
 		return
 	}

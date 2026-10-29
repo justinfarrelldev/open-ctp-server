@@ -69,6 +69,12 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 		return nil, nil, errors.New("combat target is unavailable")
 	}
 	setWarState(state, attackers.OwnerID, defenders.OwnerID, true)
+	for _, unit := range attackerUnits {
+		markUnitFought(unit, runtime)
+	}
+	for _, unit := range defenderUnits {
+		markUnitFought(unit, runtime)
+	}
 
 	result := &CombatResult{AttackerArmyID: attackers.ID, DefenderArmyID: defenders.ID}
 	// The fixed CTP2-derived sequence is attacker ranged, defender ranged,
@@ -333,6 +339,7 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 	if unit.Health <= 0 {
 		unit.Movement--
 		consumeFirstMove(unit)
+		markUnitSpecialAction(unit, runtime)
 		removeUnitAndCargo(state, unit.ID)
 		payloadJSON, _ := json.Marshal(struct {
 			UnitID            string `json:"unit_id"`
@@ -361,6 +368,7 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 	counterBombardHits := counterBombard(state, sources, unit, livingCombatUnits(bombardTargets(*state, command.ActorPlayerID, payload.TargetTileID)), runtime)
 	unit.Movement--
 	consumeFirstMove(unit)
+	markUnitSpecialAction(unit, runtime)
 	destroyed := 0
 	for _, target := range bombardTargets(*state, command.ActorPlayerID, payload.TargetTileID) {
 		if target.Health <= 0 {
@@ -408,6 +416,7 @@ func bombardUndefendedCity(state *State, actorID string, unit *Unit, targetTile 
 	}
 	unit.Movement--
 	consumeFirstMove(unit)
+	markUnitSpecialAction(unit, runtime)
 	if unit.Health <= 0 || hasEffect(unit.Effects, EffectSingleUse) {
 		removeUnitAndCargo(state, unit.ID)
 	}

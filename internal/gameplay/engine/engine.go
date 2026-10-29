@@ -261,51 +261,52 @@ type Tile struct {
 }
 
 type Unit struct {
-	ID                     string   `json:"id"`
-	TypeID                 string   `json:"type_id,omitempty"`
-	OwnerID                string   `json:"owner_id"`
-	TileID                 string   `json:"tile_id"`
-	ArmyID                 string   `json:"army_id,omitempty"`
-	TransportID            string   `json:"transport_id,omitempty"`
-	Domain                 string   `json:"domain,omitempty"`
-	Movement               int      `json:"movement,omitempty"`
-	MaxMovement            int      `json:"max_movement,omitempty"`
-	FirstMove              *bool    `json:"first_move,omitempty"`
-	Fuel                   int      `json:"fuel,omitempty"`
-	MaxFuel                int      `json:"max_fuel,omitempty"`
-	CargoCapacity          int      `json:"cargo_capacity,omitempty"`
-	CargoDomains           []string `json:"cargo_domains,omitempty"`
-	CargoClasses           []string `json:"cargo_classes,omitempty"`
-	Size                   string   `json:"size,omitempty"`
-	Upkeep                 int      `json:"upkeep,omitempty"`
-	ShieldHunger           int      `json:"shield_hunger,omitempty"`
-	FoodHunger             int      `json:"food_hunger,omitempty"`
-	NeedsNoSupport         bool     `json:"needs_no_support,omitempty"`
-	IsProfessional         bool     `json:"is_professional,omitempty"`
-	IsSpecialForces        bool     `json:"is_special_forces,omitempty"`
-	ZOC                    bool     `json:"zoc,omitempty"`
-	Fortified              bool     `json:"fortified,omitempty"`
-	Asleep                 bool     `json:"asleep,omitempty"`
-	Veteran                bool     `json:"veteran,omitempty"`
-	Effects                []Effect `json:"effects,omitempty"`
-	Attack                 int      `json:"attack,omitempty"`
-	Defense                int      `json:"defense,omitempty"`
-	Ranged                 int      `json:"ranged,omitempty"`
-	BombardRange           int      `json:"bombard_range,omitempty"`
-	BombRounds             int      `json:"bomb_rounds,omitempty"`
-	ActiveDefenseRange     int      `json:"active_defense_range,omitempty"`
-	UsedActiveDefense      bool     `json:"used_active_defense,omitempty"`
-	Strength               int      `json:"strength,omitempty"`
-	Armor                  int      `json:"armor,omitempty"`
-	Firepower              int      `json:"firepower,omitempty"`
-	Health                 int      `json:"health,omitempty"`
-	MaxHealth              int      `json:"max_health,omitempty"`
-	VisibilityRange        int      `json:"visibility_range,omitempty"`
-	CircumnavigatedColumns []int    `json:"circumnavigated_columns,omitempty"`
-	InSpace                bool     `json:"in_space,omitempty"`
-	ReentryTileID          string   `json:"reentry_tile_id,omitempty"`
-	ReentryTurns           int      `json:"reentry_turns,omitempty"`
-	SettleCityTypeID       string   `json:"settle_city_type_id,omitempty"`
+	ActionState            *UnitActionState `json:"action_state,omitempty"`
+	ID                     string           `json:"id"`
+	TypeID                 string           `json:"type_id,omitempty"`
+	OwnerID                string           `json:"owner_id"`
+	TileID                 string           `json:"tile_id"`
+	ArmyID                 string           `json:"army_id,omitempty"`
+	TransportID            string           `json:"transport_id,omitempty"`
+	Domain                 string           `json:"domain,omitempty"`
+	Movement               int              `json:"movement,omitempty"`
+	MaxMovement            int              `json:"max_movement,omitempty"`
+	FirstMove              *bool            `json:"first_move,omitempty"`
+	Fuel                   int              `json:"fuel,omitempty"`
+	MaxFuel                int              `json:"max_fuel,omitempty"`
+	CargoCapacity          int              `json:"cargo_capacity,omitempty"`
+	CargoDomains           []string         `json:"cargo_domains,omitempty"`
+	CargoClasses           []string         `json:"cargo_classes,omitempty"`
+	Size                   string           `json:"size,omitempty"`
+	Upkeep                 int              `json:"upkeep,omitempty"`
+	ShieldHunger           int              `json:"shield_hunger,omitempty"`
+	FoodHunger             int              `json:"food_hunger,omitempty"`
+	NeedsNoSupport         bool             `json:"needs_no_support,omitempty"`
+	IsProfessional         bool             `json:"is_professional,omitempty"`
+	IsSpecialForces        bool             `json:"is_special_forces,omitempty"`
+	ZOC                    bool             `json:"zoc,omitempty"`
+	Fortified              bool             `json:"fortified,omitempty"`
+	Asleep                 bool             `json:"asleep,omitempty"`
+	Veteran                bool             `json:"veteran,omitempty"`
+	Effects                []Effect         `json:"effects,omitempty"`
+	Attack                 int              `json:"attack,omitempty"`
+	Defense                int              `json:"defense,omitempty"`
+	Ranged                 int              `json:"ranged,omitempty"`
+	BombardRange           int              `json:"bombard_range,omitempty"`
+	BombRounds             int              `json:"bomb_rounds,omitempty"`
+	ActiveDefenseRange     int              `json:"active_defense_range,omitempty"`
+	UsedActiveDefense      bool             `json:"used_active_defense,omitempty"`
+	Strength               int              `json:"strength,omitempty"`
+	Armor                  int              `json:"armor,omitempty"`
+	Firepower              int              `json:"firepower,omitempty"`
+	Health                 int              `json:"health,omitempty"`
+	MaxHealth              int              `json:"max_health,omitempty"`
+	VisibilityRange        int              `json:"visibility_range,omitempty"`
+	CircumnavigatedColumns []int            `json:"circumnavigated_columns,omitempty"`
+	InSpace                bool             `json:"in_space,omitempty"`
+	ReentryTileID          string           `json:"reentry_tile_id,omitempty"`
+	ReentryTurns           int              `json:"reentry_turns,omitempty"`
+	SettleCityTypeID       string           `json:"settle_city_type_id,omitempty"`
 }
 
 type City struct {
@@ -957,6 +958,7 @@ func completePolicyRound(state *State, runtime *rules.RuntimeRules) error {
 }
 
 func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) {
+	resetUnitActionStates(state, runtime)
 	if runtime == nil || runtime.Starter.Movement < 1 {
 		return
 	}
@@ -1032,6 +1034,11 @@ func ValidateState(state State) error {
 	}
 	if err := uniqueIDs("unit", unitIDs(state.Units)); err != nil {
 		return err
+	}
+	for _, unit := range state.Units {
+		if err := validateUnitActionState(unit.ActionState); err != nil {
+			return err
+		}
 	}
 	if err := uniqueIDs("city", cityIDs(state.Cities)); err != nil {
 		return err
@@ -1357,6 +1364,7 @@ func cloneStateForNormalization(state State) State {
 	}
 	state.Units = append([]Unit(nil), state.Units...)
 	for index := range state.Units {
+		state.Units[index].ActionState = cloneUnitActionState(state.Units[index].ActionState)
 		if state.Units[index].FirstMove != nil {
 			value := *state.Units[index].FirstMove
 			state.Units[index].FirstMove = &value
