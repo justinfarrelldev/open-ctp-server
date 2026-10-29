@@ -258,6 +258,16 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Current typed policy components contain no overwritten/mislabelled source advice strings. Full owner-only controller diagnostics remain unfinished; no retail UI callback parity is claimed.
 
+## AI-027 — Regard/trust loses severe events, has unsafe ordering/explanations and unbounded negative trust
+
+**Source:** `ai/diplomacy/foreigner.cpp:RecomputeRegard/GetBestRegardExplain/GetEffectiveRegard`; `Foreigner.h:RegardEvent::operator>`; `diplomat.cpp:ApplyTrustChange/LogRegardEvent/GetBaseRegard`.
+
+**Evidence:** An event that reaches/exceeds the category threshold is wholly ignored (e.g. +1000 from neutral500 fails strict `<1500`), so a larger event can have less effect than a smaller one. The sort comparator `(regard > other.regard && turn > other.turn)` is not a strict weak ordering; it also conflicts with the documented biggest-influence intent. Explain getters dereference an empty list and retain a stale overall explanation after all events expire. Effective regard returns a shared static mutable reference; trust caps only the upper bound, allowing negative trust and signed16 arithmetic wrap. Regard deltas/timestamps/durations also narrow to signed16 (AI-025). Reapplying a decay round to already-updated events can multiply decay again without a round guard.
+
+**Chosen mitigation:** Use owned wider event state, checked source double decay/truncation, explicit one-application-per-decay-round admission and source no-decay UpdateRegard(-1). Sum each category in wider integers, cap its delta at +/-1000 rather than discarding severe events, preserve legal interior results, and clamp effective regard/trust to0..1000. Order explanations/history by descending absolute influence, newest timestamp, then explicit stable input order; empty/expired explanations are absent. Preserve source turn+1 decay protection and strict finite-duration expiry, without claiming those are one-tick lifetimes. No hidden observers receive global trust changes automatically; authorized own events must be supplied.
+
+**Status:** Owned bounded regard/trust arithmetic, seven-category source double decay/strict duration/no-decay cadence, same-round guard, wide sums/saturation, safe explanation ordering/reset, effective/trust clamps and treaty base priorities are implemented/tested. Required pinned decay-block projection preserves known constructor zero and rejects absent/invalid blocks; selected-cohort static-policy -> regard tests pass. Complete actor-event production, identity-bound persistent diplomatic/controller integration remain unfinished.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.

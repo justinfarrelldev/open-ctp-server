@@ -106,6 +106,10 @@
       "sha256": "c8b73b0c65f1f163ac378a79d43f45cd5d7247a1661794fb876791197bfce5e2"
     },
     {
+      "path": "internal/gameplay/ai/diplomatic_regard.go",
+      "sha256": "b3f40cf60af651a75e2052a6cd0dd89207ecf883961562e694dde3c9d7be1e9d"
+    },
+    {
       "path": "internal/gameplay/ai/original_personality.go",
       "sha256": "4b930bffec26fb66de4768a8ec7e480e12cedd2d0041278d2a5e376dd5989438"
     },
@@ -164,6 +168,10 @@
     {
       "path": "internal/gameplay/ai/retail/diplomatic_history.go",
       "sha256": "2b0af86b26ac85a5fb5e84d2e0db6450b1b223681b84e3146b8662f5d1e42432"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/diplomatic_regard.go",
+      "sha256": "cdf89df0ba0e75ce99e503308472017caead37dff46a67bf30be379556487ab8"
     },
     {
       "path": "internal/gameplay/ai/retail/diplomatic_state.go",
