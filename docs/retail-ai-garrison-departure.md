@@ -1,0 +1,15 @@
+# Typed source garrison departure predicate
+
+`retail.AssessGarrisonDeparture` ports `CTPGoal::NeededForGarrison` without AI-042's unset output references. The result separates a Known/Estimated required-garrison predicate from an OPTIONAL proposed remaining cache observation. It neither mutates a city nor persists independent AI resources.
+
+No city, non-ground mask, same-position destination, nondefender/special/transport class independently requires no garrison reservation and emits **no cache update**. This excludes `FollowPathToTask` writing uninitialized count/strength after the original non-ground early return. Relevant departures require actual current/needed own-city observations, departing defender count/defense and city bonus. Both remaining count>=required count AND remaining strength>=required strength must hold. Unknown relevance can agree on false when the hypothetical remainder is sufficient, but cannot emit a cache update for an unproven departure. A rejected/blocked bid likewise has no update to apply.
+
+`CityData::GetDefendersBonus` is DOUBLE (effective building bonus times government defense coefficient), not a raw integer or an inferred gameplay defense percentage. Preserve source `sint32 defense_strength += double bonus*count` by truncating the COMPLETE sum toward zero before subtracting from current strength. Example base30 +.75*2 =31.5 truncates31; current100 becomes69. Negative−.5 truncates0, not−1. Wide checked counts/products/conversions replace source sint8/int32 hazards; no absent native bonus/current cache/needed threat is silently defaulted. Needed threat estimates label the required decision but do not contaminate the independent remaining own-cache observation.
+
+## Evidence
+
+Missing-API RED `/tmp/ctp-retail-ai-garrison-departure-red.log`, GREEN/review `...-garrison-departure-green.log`, `...-garrison-departure-review.log`. Source double-bonus refinement has a distinct API-contract RED (`...-garrison-fractional-bonus-red.log`), not a fabricated runtime assertion. Initial test constant spelling was corrected to existing ClassDefend/ClassTransport; it is not claimed as a production defect.
+
+Literal current4/100, departure2 defenders/base30/bonus5 → remaining2/60: equality permits an update; required count3 or strength61 blocks and emits none. Valid wide count200−130=70 cannot narrow through signed8; negative remainder blocks; unsafe large products fail. Tests cover unknown cache/relevance/class/destination, irrelevant army branches, estimate dependency, fractional/negative compound truncation, caller ownership, invalid/NaN/Inf/class/count and canceled early exemption.
+
+This completes the source predicate and safe proposed-update protocol ONLY. Actual current own city/garrison/bonus/strategic-threat producers, source cache cadence, ordinary movement/task/work transaction integration and full rally/goal/controller/complete-game acceptance remain unfinished. The live heuristic/legacy pin policy is not switched; independent executable comparison remains deferred.

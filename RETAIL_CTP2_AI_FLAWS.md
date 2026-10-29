@@ -376,7 +376,7 @@ A Medium-first/Small-second request fits a flexible-one-slot then Small-only-one
 
 **Required exclusion:** Return a typed optional initialized garrison transition, with explicit current own-city state/needed state and source ground/class guards. An irrelevant army/no-city branch must not invent or mutate a cache. Use owned observer-authorized values, checked wide subtraction/products and ordinary command-coupled progress; do not copy narrow/uninitialized output parameters or foreign private city intelligence. Preserve the actual >= required count AND >= required strength departure test when relevant.
 
-**Status:** Source defect identified before the full rally/goal departure producer and cached-garrison integration. Current ordinary movement/refuel/grouping adapters do not call the defective original routine or write an AI-only canonical city cache. Complete source garrison eligibility and controller sequencing remain unfinished.
+**Status:** A typed observed departure predicate now emits no update on irrelevant/blocked/unknown branches and an owned optional remaining-state proposal only for relevant permitted departures. It preserves actual DOUBLE city/government bonus and native compound-sum truncation, checked wide counts/products and explicit current/needed estimate confidence. Current ordinary adapters do not call the defective original routine or write an AI-only canonical city cache. Actual city/bonus/strategic/cache producers and ordinary source movement/transaction/controller sequencing remain unfinished. [Evidence](docs/retail-ai-garrison-departure.md).
 
 ## SERVER-001 — Completed capability-only improvements were discarded
 
