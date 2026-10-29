@@ -27,27 +27,12 @@ func ownedTransportFromRoot(ctx context.Context, input ControllerInput, root map
 	if !present {
 		return nil, nil
 	}
-	var envelope controllerComponentEnvelope
-	if err := decodeStrictControllerJSON(raw, &envelope); err != nil {
-		return nil, err
-	}
-	if len(envelope.Data) == 0 || len(envelope.Data) > MaxOwnedTransportWorkBytes || !controllerHashValid(envelope.SHA256) {
-		return nil, fmt.Errorf("invalid transport work bytes/digest")
-	}
-	sum := sha256.Sum256(envelope.Data)
-	if hex.EncodeToString(sum[:]) != envelope.SHA256 {
-		return nil, fmt.Errorf("transport work digest mismatch")
-	}
 	var work ownedTransportWork
-	if err := decodeStrictControllerJSON(envelope.Data, &work); err != nil {
+	if err := decodeCanonicalControllerEnvelope(ctx, raw, MaxOwnedTransportWorkBytes, &work); err != nil {
 		return nil, err
 	}
 	if work.Schema != ownedTransportWorkVersion || work.Identity != input.Identity() {
 		return nil, fmt.Errorf("foreign/unsupported transport work")
-	}
-	canonical, err := json.Marshal(work)
-	if err != nil || !bytes.Equal(canonical, envelope.Data) {
-		return nil, fmt.Errorf("noncanonical transport work")
 	}
 	if work.Plan != nil {
 		if err := validateOwnedTransportReservation(ctx, input, *work.Plan); err != nil {
@@ -102,6 +87,9 @@ func PrepareOwnedTransportCheckpoint(ctx context.Context, input ControllerInput,
 	} else {
 		if err := validateOwnedTransportReservation(ctx, input, *plan); err != nil {
 			return nil, err
+		}
+		if previous == nil && (plan.CreatedRevision != input.Projection.Revision || plan.CreatedTurn != input.Projection.Turn) {
+			return nil, fmt.Errorf("new transport reservation must begin at current snapshot")
 		}
 		if previous != nil {
 			before, _ := json.Marshal(previous)

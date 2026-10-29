@@ -40,6 +40,9 @@ func NewOwnedRoutePlanner(ctx context.Context, projection visibility.Projection)
 	if err != nil {
 		return nil, err
 	}
+	return newOwnedRoutePlanner(ctx, projection, frame)
+}
+func newOwnedRoutePlanner(ctx context.Context, projection visibility.Projection, frame ownedResourceFrame) (*OwnedRoutePlanner, error) {
 	if projection.World == nil || projection.World.Width <= 0 || projection.World.Height <= 0 || projection.World.Width > visibility.MaxFutureRouteCells/projection.World.Height || projection.Rules.Movement == nil || !projection.Rules.Movement.Configured || projection.Rules.Movement.RetailMovementVersion != 1 || len(projection.Tiles) > visibility.MaxFutureRouteCells {
 		return nil, fmt.Errorf("owned movement tasks require supported current native movement facts")
 	}

@@ -82,6 +82,40 @@ func prepareControllerComponentWork(input ControllerInput, root map[string]json.
 	return transition, nil
 }
 
+// decodeCanonicalControllerEnvelope owns and bounds the bytes before domain
+// graph validation. Base64 preserves exact component bytes through JSONB while
+// unrelated root fields keep their original number lexemes.
+func decodeCanonicalControllerEnvelope(ctx context.Context, raw []byte, maxBytes int, target any) error {
+	if ctx == nil {
+		return fmt.Errorf("controller component requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if maxBytes < 1 || maxBytes > engine.MaxAIWorkBytes || len(raw) == 0 || len(raw) > 2*maxBytes+512 {
+		return fmt.Errorf("controller component envelope exceeds bound")
+	}
+	var envelope controllerComponentEnvelope
+	if err := decodeStrictControllerJSON(raw, &envelope); err != nil {
+		return err
+	}
+	if len(envelope.Data) == 0 || len(envelope.Data) > maxBytes || !controllerHashValid(envelope.SHA256) {
+		return fmt.Errorf("invalid controller component bytes/digest")
+	}
+	sum := sha256.Sum256(envelope.Data)
+	if hex.EncodeToString(sum[:]) != envelope.SHA256 {
+		return fmt.Errorf("controller component digest mismatch")
+	}
+	if err := decodeStrictControllerJSON(envelope.Data, target); err != nil {
+		return err
+	}
+	canonical, err := json.Marshal(target)
+	if err != nil || !bytes.Equal(canonical, envelope.Data) {
+		return fmt.Errorf("noncanonical controller component")
+	}
+	return ctx.Err()
+}
+
 func validateControllerComponentTurn(input ControllerInput, turn int) error {
 	if input.Work != nil && turn > input.Work.Turn {
 		return fmt.Errorf("controller component postdates its saved work turn")

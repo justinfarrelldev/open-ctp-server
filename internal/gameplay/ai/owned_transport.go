@@ -123,6 +123,9 @@ func ReserveOwnedTransport(ctx context.Context, input ControllerInput, taskID, r
 	if err != nil {
 		return OwnedTransportReservationDecision{}, err
 	}
+	return reserveOwnedTransport(ctx, input, frame, taskID, requestID, targetID)
+}
+func reserveOwnedTransport(ctx context.Context, input ControllerInput, frame ownedResourceFrame, taskID, requestID, targetID string) (OwnedTransportReservationDecision, error) {
 	var request, target *OwnedArmyAgent
 	for index := range frame.roster.Agents {
 		agent := &frame.roster.Agents[index]
@@ -199,6 +202,9 @@ func NextOwnedTransportCommand(ctx context.Context, input ControllerInput, plan 
 	if err != nil {
 		return OwnedTransportStep{}, err
 	}
+	return nextOwnedTransportCommand(ctx, input, frame, plan)
+}
+func nextOwnedTransportCommand(ctx context.Context, input ControllerInput, frame ownedResourceFrame, plan OwnedTransportReservation) (OwnedTransportStep, error) {
 	failed := OwnedTransportStep{Known: true, Status: retail.TaskFailed}
 	loaded := ownedTransportCargoCounts(frame)
 	pending := make([]OwnedTransportAssignment, 0, len(plan.Assignments))

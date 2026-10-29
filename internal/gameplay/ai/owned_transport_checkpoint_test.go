@@ -97,4 +97,7 @@ func TestOwnedTransportReservationCheckpointsImmutablePlanAndClearsOnlyTerminalM
 	if err != nil || restored != nil {
 		t.Fatal("terminal cargo membership retained stale task refs")
 	}
+	if _, err := PrepareOwnedTransportCheckpoint(context.Background(), input, decision.Reservation); err == nil {
+		t.Fatal("completed transport plan resurrected from an older creation snapshot")
+	}
 }

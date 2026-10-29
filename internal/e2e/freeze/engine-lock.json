@@ -99,7 +99,7 @@
     },
     {
       "path": "internal/gameplay/ai/controller_component.go",
-      "sha256": "4510721e67947e700eddf4c743d84defcbb7bcc050fd3985797dada11e295a72"
+      "sha256": "f442b21dc9555245d315ea4ab9628e2c830a20ac3334e7acdfd1606f3e801dde"
     },
     {
       "path": "internal/gameplay/ai/controller_input.go",
@@ -162,16 +162,24 @@
       "sha256": "ffeba988e532d33ffa4ccca2a43821342df74f0a70c7b2d477981846d75759ab"
     },
     {
+      "path": "internal/gameplay/ai/owned_refuel.go",
+      "sha256": "2e7cbaa46ab08b8a3705e2b9fe201e275f28d2fdb1a36aaf30910ee935b7a75c"
+    },
+    {
+      "path": "internal/gameplay/ai/owned_refuel_checkpoint.go",
+      "sha256": "958fe19484f3891818728a66983625c1b2a060e352c0e9a5ab8e5b5ad1ae7c1f"
+    },
+    {
       "path": "internal/gameplay/ai/owned_route.go",
-      "sha256": "8c22110bc5cd09361a99708a08c48d21e84c3a4b7487adf2d30c6db946bc2d7e"
+      "sha256": "6064a4a444088ae8895002c5299514df135a4cca4f20e9ffbd919d4e18efaa1c"
     },
     {
       "path": "internal/gameplay/ai/owned_transport.go",
-      "sha256": "84dd2286b5082fef37c9856b1211528c5c0808698acfeaf674bb713323ea02b6"
+      "sha256": "3ff30b4fdbefee8adf0d6a052247b5a2e71567fe0f2ca28d3b16570c8037f54c"
     },
     {
       "path": "internal/gameplay/ai/owned_transport_checkpoint.go",
-      "sha256": "25b1b4a3507f64fbff921b4130585e86ea777b46eb474062baed0624bde5f5f6"
+      "sha256": "1b682bb0a87cf48fcaea9ec4930aed958050da5b72af8b07f4df10f376d03af2"
     },
     {
       "path": "internal/gameplay/ai/production_choices.go",
@@ -183,7 +191,7 @@
     },
     {
       "path": "internal/gameplay/ai/refuel.go",
-      "sha256": "c0d4485ceff1e3189e37a1937e3a855c2b19014d06b1eed8e89365b50e96e741"
+      "sha256": "a2d41e3b6fb7fd7bc8bebd7d769e934545dc72882346ce36f3c2fde17d7d8181"
     },
     {
       "path": "internal/gameplay/ai/retail/allocation.go",
@@ -523,7 +531,7 @@
     },
     {
       "path": "internal/gameplay/engine/special.go",
-      "sha256": "952365c0c02ff39e508517bc5c7416804d03f1fd43ffb8c126d1eb2275760d1a"
+      "sha256": "364beb8425cd342fd633c8817e7ba06a9bed4f2b8e62f0d2c4d9fd7dfa56560d"
     },
     {
       "path": "internal/gameplay/engine/starting_advances.go",

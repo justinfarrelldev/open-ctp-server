@@ -77,6 +77,31 @@ func NewObservedRefuelPlanner(ctx context.Context, projection visibility.Project
 	if err != nil {
 		return nil, err
 	}
+	return newObservedRefuelPlanner(ctx, projection, frame)
+}
+func newObservedRefuelPlanner(ctx context.Context, projection visibility.Projection, frame ownedResourceFrame) (*ObservedRefuelPlanner, error) {
+	fuel, err := observeOwnedArmyFuel(ctx, frame)
+	if err != nil {
+		return nil, err
+	}
+	return newObservedRefuelPlannerWithFuel(ctx, projection, frame, fuel)
+}
+
+// The private variant reuses already produced SAME-frame fuel; validate the
+// pairing so a later caller cannot attach another agent's range or panic on a
+// truncated memoized slice. It does not admit independent fuel authority.
+func newObservedRefuelPlannerWithFuel(ctx context.Context, projection visibility.Projection, frame ownedResourceFrame, fuel OwnedFuelObservation) (*ObservedRefuelPlanner, error) {
+	if len(fuel.Armies) != len(frame.roster.Agents) {
+		return nil, fmt.Errorf("prepared refuel fuel/agent roster mismatch")
+	}
+	for index, agent := range frame.roster.Agents {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if fuel.Armies[index].AgentID != agent.Agent.ID {
+			return nil, fmt.Errorf("prepared refuel fuel/agent identity mismatch")
+		}
+	}
 	world := projection.World
 	if world == nil || world.Width <= 0 || world.Height <= 0 || world.Width > retail.MaxAnalysisGridCells/world.Height || len(projection.Tiles) > retail.MaxAnalysisGridCells || len(projection.Cities) > retail.MaxAnalysisGridCells || len(projection.Installations) > retail.MaxAnalysisGridCells {
 		return nil, fmt.Errorf("refuel planner requires bounded public geometry/objects")
@@ -109,10 +134,6 @@ func NewObservedRefuelPlanner(ctx context.Context, projection visibility.Project
 			}
 			positions[tile.ID] = refuelPoint{tile: tile.ID, x: x, y: y, known: true}
 		}
-	}
-	fuel, err := observeOwnedArmyFuel(ctx, frame)
-	if err != nil {
-		return nil, err
 	}
 	loaded := make(map[string]int64)
 	for _, unit := range frame.own {

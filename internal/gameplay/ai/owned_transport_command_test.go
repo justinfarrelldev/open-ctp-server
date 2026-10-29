@@ -13,7 +13,8 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
-func TestOwnedTransportActuallyLoadsReservedMediumThenSmallWithAtomicRestartAndCleanup(t *testing.T) {
+func ownedCarrierTaskState(t *testing.T) engine.State {
+	t.Helper()
 	fixture := ownedTransportFixture()
 	runtime := rules.RuntimeRules{Family: "retail", CompatibilityVersion: rules.CTP2CompatibilityVersion, Starter: rules.RuntimeStarter{Domain: engine.DomainAir, Movement: 800, Health: 10}, Units: fixture.Projection.Rules.Units, Movement: rules.RuntimeMovement{Configured: true, RetailMovementVersion: 1, Terrains: []rules.RuntimeTerrain{{ID: engine.TerrainPlains, Cost: 100, Domains: []string{engine.DomainAir, engine.DomainSea}}}}}
 	for index := range runtime.Units {
@@ -49,6 +50,13 @@ func TestOwnedTransportActuallyLoadsReservedMediumThenSmallWithAtomicRestartAndC
 		state.Units = append(state.Units, engine.Unit{ID: projected.ID, TypeID: definition.ID, OwnerID: "own", ArmyID: projected.ArmyID, TileID: "home", Domain: definition.Domain, Movement: definition.Movement, MaxMovement: definition.Movement, Health: 10, MaxHealth: 10, Firepower: 1, CargoCapacity: definition.TransportCapacity, CargoClasses: append([]string(nil), definition.CargoClasses...), Size: definition.Size, MaxFuel: definition.MaxFuel, Fuel: definition.MaxFuel, VisibilityRange: 1})
 	}
 	state.Units = append(state.Units, engine.Unit{ID: "enemy", TypeID: "plane", OwnerID: "enemy", TileID: "other", Domain: engine.DomainAir, Movement: 800, MaxMovement: 800, Health: 10, MaxHealth: 10})
+	return state
+}
+func TestOwnedTransportActuallyLoadsReservedMediumThenSmallWithAtomicRestartAndCleanup(t *testing.T) {
+	state := ownedCarrierTaskState(t)
+	hash := state.Rules.ContentHash
+	fixture := ownedTransportFixture()
+	var err error
 	input := func() ControllerInput {
 		p, err := visibility.Project(state, "own")
 		if err != nil {

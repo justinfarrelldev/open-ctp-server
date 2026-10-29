@@ -1629,12 +1629,23 @@ func filterCompletedOneShotImprovements(overlays []TileOverlay) []TileOverlay {
 		if overlay.Kind == "improvement" && overlay.Remaining == 0 && overlay.TargetTerrain != "" {
 			continue
 		}
-		if overlay.Kind == "improvement" && overlay.Remaining == 0 && overlay.MovementCostDelta == 0 && overlay.YieldFood == 0 && overlay.YieldProduction == 0 && overlay.YieldGold == 0 {
+		if overlay.Kind == "improvement" && overlay.Remaining == 0 && !hasPersistentImprovementEffects(overlay) {
 			continue
 		}
 		kept = append(kept, overlay)
 	}
 	return kept
+}
+
+// Completion consumes terraform/cleanup jobs, not zero-yield installations.
+// Keep capability-only airports, forts, sensors and endgame structures just as
+// ordinary economic improvements. The exhaustive persistence test requires
+// classifying every future TileOverlay field rather than silently dropping it.
+func hasPersistentImprovementEffects(overlay TileOverlay) bool {
+	economy := overlay.MovementCostDelta != 0 || overlay.YieldFood != 0 || overlay.YieldProduction != 0 || overlay.YieldGold != 0
+	defenseOrSight := overlay.DefenseBonusPercent != 0 || overlay.HealRatePercent != 0 || overlay.VisionRange != 0 || overlay.RadarRange != 0 || len(overlay.CanSee) != 0
+	installation := overlay.Airport || overlay.Radar || overlay.ListeningPost || overlay.CanUpgrade || overlay.Endgame || overlay.Freight != 0 || overlay.IntBorderRadius != 0 || overlay.SquaredBorderRadius != 0
+	return economy || defenseOrSight || installation
 }
 
 func validateSpecialState(state State) error {
