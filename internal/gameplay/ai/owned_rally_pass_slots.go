@@ -34,7 +34,7 @@ func validateOwnedRallySlotHistory(ctx context.Context, input ControllerInput, p
 		}
 		target, knownTarget := index[action.ActorID]
 		source, knownSource := index[action.OtherID]
-		if action.Kind != retail.RallyGroup || action.ID != group.TaskID || action.Serial <= lastSerial || action.Serial > p.Protocol.Serial || action.Revision > group.CreatedRevision || action.ActorUnits != int64(len(group.TargetUnits)) || action.OtherUnits != int64(len(group.Transfers)) || !knownTarget || !knownSource || target == source || slots[target].Absorbed || slots[source].Absorbed || slots[target].AgentID != group.TargetAgentID || slots[source].AgentID != group.SourceAgentID {
+		if action.Kind != retail.RallyGroup || action.ID != group.TaskID || action.Serial <= lastSerial || action.Serial > p.Protocol.Serial || action.Revision > group.CreatedRevision || action.ActorUnits != int64(len(group.TargetUnits)) || action.OtherUnits != int64(len(group.Transfers)+len(group.SourceRemainder)) || !knownTarget || !knownSource || target == source || slots[target].Absorbed || slots[source].Absorbed || slots[target].AgentID != group.TargetAgentID || slots[source].AgentID != group.SourceAgentID {
 			return fmt.Errorf("owned rally merge receipt/source alias is invalid")
 		}
 		lastSerial = action.Serial
@@ -50,7 +50,7 @@ func validateOwnedRallySlotHistory(ctx context.Context, input ControllerInput, p
 		if !found {
 			return fmt.Errorf("owned rally merged without historical source cursor progress")
 		}
-		for _, pair := range []struct{ expected, actual []string }{{slots[target].UnitIDs, group.TargetUnits}, {slots[source].UnitIDs, group.Transfers}} {
+		for _, pair := range []struct{ expected, actual []string }{{slots[target].UnitIDs, group.TargetUnits}, {slots[source].UnitIDs, append(append([]string(nil), group.Transfers...), group.SourceRemainder...)}} {
 			allowed := make(map[string]bool, len(pair.expected))
 			for _, id := range pair.expected {
 				allowed[id] = true
@@ -63,7 +63,11 @@ func validateOwnedRallySlotHistory(ctx context.Context, input ControllerInput, p
 		}
 		slots[target].AgentID = "army:" + group.TargetArmyID
 		slots[target].UnitIDs = append(append([]string(nil), group.TargetUnits...), group.Transfers...)
-		slots[source].Absorbed = true
+		if len(group.SourceRemainder) == 0 {
+			slots[source].Absorbed = true
+		} else {
+			slots[source].UnitIDs = append([]string(nil), group.SourceRemainder...)
+		}
 	}
 	if len(slots) == 0 && len(p.Slots) == 0 {
 		return ctx.Err()

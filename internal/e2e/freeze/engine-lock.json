@@ -107,7 +107,7 @@
     },
     {
       "path": "internal/gameplay/ai/controller_work_batch.go",
-      "sha256": "49f6977fcae9e9e0fdc3da02fe18ff00ea797fb71e2227368fcc7e9f428a1157"
+      "sha256": "0da49a17a4f8b748b251d8ecb82e4e99d12048a4386882bc3fde1d97459ba073"
     },
     {
       "path": "internal/gameplay/ai/defender_research.go",
@@ -191,7 +191,7 @@
     },
     {
       "path": "internal/gameplay/ai/owned_rally_group.go",
-      "sha256": "0f497ceccd9158e95d2deb5aef71724376adb45238ef2d1232460c1749661148"
+      "sha256": "9ca6be258c88d1433e0e47adc6ab4f4b2659e967e75598340ab5b38c7b478176"
     },
     {
       "path": "internal/gameplay/ai/owned_rally_group_checkpoint.go",
@@ -199,15 +199,15 @@
     },
     {
       "path": "internal/gameplay/ai/owned_rally_pass.go",
-      "sha256": "2b24bab7d2b7da38a5b284a3a1bf8e5f1a40ff353c26270ff0a3556ec680dd1a"
+      "sha256": "82ff5b8247180272cb1551d7b4c77c5a0423279fef06c36db863cb329a2ebb4a"
     },
     {
       "path": "internal/gameplay/ai/owned_rally_pass_checkpoint.go",
-      "sha256": "28216598df5762ac95b9ad0a796205f783ea29f6ebdc186f62b7dab68354ec37"
+      "sha256": "8a5c94c930a8a84a98fd8347edd4c1b2474b26dc04e4cf10b5f9a15044f259f6"
     },
     {
       "path": "internal/gameplay/ai/owned_rally_pass_slots.go",
-      "sha256": "587f2a8df07c42ddd69a9a7608c20ab7f77ea09c56754567da1e9bf6f4c21170"
+      "sha256": "fddb910d211e74c441a24c6fdf7f486ad8c9b8688e73c4c42a3ae17a4a338d7d"
     },
     {
       "path": "internal/gameplay/ai/owned_rally_planner.go",
@@ -399,7 +399,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/rally_pass.go",
-      "sha256": "0d939759b64a09528f1f6c4faab015180305fa9de19ed242441e9eba83d4525f"
+      "sha256": "5a15d80b990a455d47b80eb91d464d5eada6c7129b58c5ca3b3d0c9d4a25b718"
     },
     {
       "path": "internal/gameplay/ai/retail/rally_pass_checkpoint.go",

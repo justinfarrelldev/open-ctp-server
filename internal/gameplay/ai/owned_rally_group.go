@@ -27,7 +27,8 @@ type OwnedRallyGroup struct {
 	TileID          string             `json:"tile_id"`
 	CreateTarget    bool               `json:"create_target,omitempty"`
 	TargetUnits     []string           `json:"target_units"`
-	Transfers       []string           `json:"transfers"` // exact Group_With reverse source order
+	Transfers       []string           `json:"transfers"`                  // capacity-safe Group_With reverse prefix
+	SourceRemainder []string           `json:"source_remainder,omitempty"` // original source order; NEVER detach
 }
 type OwnedRallyGroupBegin struct {
 	Group *OwnedRallyGroup
@@ -53,8 +54,12 @@ func validateOwnedRallyGroup(ctx context.Context, input ControllerInput, group O
 	if err := validateOwnedTransportInput(ctx, input); err != nil {
 		return err
 	}
-	if group.Schema != OwnedRallyGroupVersion || group.Identity != input.Identity() || !ownObservationID(group.TaskID) || len(group.TaskID) > 192 || group.CreatedRevision < 0 || group.CreatedRevision > input.Projection.Revision || group.CreatedTurn < 0 || group.CreatedTurn > input.Projection.Turn || !ownObservationID(group.TileID) || !ownObservationID(group.TargetArmyID) || group.SourceAgentID == group.TargetAgentID || len(group.TargetUnits) < 1 || len(group.Transfers) < 1 || len(group.TargetUnits)+len(group.Transfers) > 12 {
+	if group.Schema != OwnedRallyGroupVersion || group.Identity != input.Identity() || !ownObservationID(group.TaskID) || len(group.TaskID) > 192 || group.CreatedRevision < 0 || group.CreatedRevision > input.Projection.Revision || group.CreatedTurn < 0 || group.CreatedTurn > input.Projection.Turn || !ownObservationID(group.TileID) || !ownObservationID(group.TargetArmyID) || group.SourceAgentID == group.TargetAgentID {
 		return fmt.Errorf("invalid/foreign/unbounded rally group")
+	}
+	targetCount, sourceCount := len(group.TargetUnits), len(group.Transfers)+len(group.SourceRemainder)
+	if targetCount < 1 || targetCount > 12 || sourceCount < 1 || sourceCount > 12 || len(group.Transfers) != min(12-targetCount, sourceCount) {
+		return fmt.Errorf("rally group does not bind the exact fitting reverse prefix")
 	}
 	if group.CreateTarget {
 		if len(group.TargetUnits) != 1 || group.TargetAgentID != "unit:"+group.TargetUnits[0] || group.TargetArmyID != rallyCreatedArmyID(group) {
@@ -67,11 +72,22 @@ func validateOwnedRallyGroup(ctx context.Context, input ControllerInput, group O
 		if group.SourceAgentID != "army:"+group.SourceArmyID || group.SourceArmyID == group.TargetArmyID {
 			return fmt.Errorf("rally source army binding changed")
 		}
-	} else if len(group.Transfers) != 1 || group.SourceAgentID != "unit:"+group.Transfers[0] {
-		return fmt.Errorf("rally source unit binding changed")
+	} else {
+		if sourceCount != 1 {
+			return fmt.Errorf("rally source unit binding changed")
+		}
+		sourceID := ""
+		if len(group.Transfers) > 0 {
+			sourceID = group.Transfers[0]
+		} else {
+			sourceID = group.SourceRemainder[0]
+		}
+		if group.SourceAgentID != "unit:"+sourceID {
+			return fmt.Errorf("rally source unit binding changed")
+		}
 	}
-	seen := make(map[string]bool, len(group.TargetUnits)+len(group.Transfers))
-	for _, members := range [][]string{group.TargetUnits, group.Transfers} {
+	seen := make(map[string]bool, len(group.TargetUnits)+len(group.Transfers)+len(group.SourceRemainder))
+	for _, members := range [][]string{group.TargetUnits, group.Transfers, group.SourceRemainder} {
 		for _, id := range members {
 			if err := ctx.Err(); err != nil {
 				return err
@@ -117,7 +133,7 @@ func BeginOwnedRallyGroup(ctx context.Context, input ControllerInput, taskID, ta
 	if target == nil || source == nil || targetID == sourceID {
 		return OwnedRallyGroupBegin{}, fmt.Errorf("rally group requires distinct current owned resources")
 	}
-	if target.InSpace || source.InSpace || target.TileID == "" || target.TileID != source.TileID || len(target.UnitIDs)+len(source.UnitIDs) > 12 {
+	if target.InSpace || source.InSpace || target.TileID == "" || target.TileID != source.TileID {
 		return OwnedRallyGroupBegin{Known: true}, nil
 	}
 	group := OwnedRallyGroup{Schema: OwnedRallyGroupVersion, Identity: input.Identity(), TaskID: taskID, CreatedRevision: input.Projection.Revision, CreatedTurn: input.Projection.Turn, TargetAgentID: targetID, SourceAgentID: sourceID, TargetArmyID: frame.own[target.UnitIDs[0]].ArmyID, SourceArmyID: frame.own[source.UnitIDs[0]].ArmyID, TileID: target.TileID, TargetUnits: append([]string(nil), target.UnitIDs...)}
@@ -125,9 +141,13 @@ func BeginOwnedRallyGroup(ctx context.Context, input ControllerInput, taskID, ta
 		group.CreateTarget = true
 		group.TargetArmyID = rallyCreatedArmyID(group)
 	}
-	for index := len(source.UnitIDs) - 1; index >= 0; index-- {
+	// AI-046: Insert's capacity failure must not follow source deletion. Only
+	// this immutable reverse prefix gets ordinary leave/join commands.
+	transferCount := min(len(source.UnitIDs), 12-len(target.UnitIDs))
+	for index := len(source.UnitIDs) - 1; index >= len(source.UnitIDs)-transferCount; index-- {
 		group.Transfers = append(group.Transfers, source.UnitIDs[index])
 	}
+	group.SourceRemainder = append([]string(nil), source.UnitIDs[:len(source.UnitIDs)-transferCount]...)
 	if err := validateOwnedRallyGroup(ctx, input, group); err != nil {
 		return OwnedRallyGroupBegin{}, err
 	}
@@ -158,6 +178,13 @@ func NextOwnedRallyGroupCommand(ctx context.Context, input ControllerInput, grou
 	for _, id := range group.Transfers {
 		allowed[id] = true
 		sources[id] = true
+	}
+	for _, id := range group.SourceRemainder {
+		sources[id] = true
+		unit, present := frame.own[id]
+		if !present || unit.TransportID != "" || unit.InSpace || unit.TileID != group.TileID || unit.ArmyID != group.SourceArmyID {
+			return failed, nil
+		}
 	}
 	targetCount := 0
 	for id, unit := range frame.own {

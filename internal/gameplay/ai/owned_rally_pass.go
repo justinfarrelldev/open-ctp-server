@@ -213,9 +213,24 @@ func BeginOwnedRallyPass(ctx context.Context, input ControllerInput, taskID stri
 	return &p, nil
 }
 
-// A whole source body yields progress only from actual canonical observations.
-// Pending ordinary moves/groups reserve their original physical resources; no
-// command issuance, standalone-to-army alias guess or zero-MP wait proves done.
+// Terminal task receipts do not require the old unmodified physical roster:
+// earlier accepted partial transfers remain real even if a later body fails.
+func ownedRallyPassTerminal(next *OwnedRallyPass) (OwnedRallyPassDecision, bool) {
+	if !next.Protocol.Done {
+		return OwnedRallyPassDecision{}, false
+	}
+	step := OwnedRallyPassDecision{Next: next, Known: true, ReadyForGoal: next.Protocol.ReadyForGoal, Status: retail.TaskInProgress}
+	if next.Protocol.Failed {
+		step.Status = retail.TaskFailed
+	} else if next.Protocol.ReadyForGoal {
+		step.Status = retail.TaskComplete
+	}
+	return step, true
+}
+
+// NextOwnedRallyPassCommand yields source body progress only from canonical
+// observations. Original physical refs remain reserved across partial bodies;
+// issuance, alias guesses and zero-MP waits never prove actual arrival/merging.
 func NextOwnedRallyPassCommand(ctx context.Context, input ControllerInput, saved OwnedRallyPass, garrison *OwnedCityGarrison) (result OwnedRallyPassDecision, err error) {
 	defer func() {
 		if err == nil && ctx != nil {
@@ -234,6 +249,9 @@ func NextOwnedRallyPassCommand(ctx context.Context, input ControllerInput, saved
 	}
 	result.Next = &next
 	result.Status = retail.TaskInProgress
+	if terminal, done := ownedRallyPassTerminal(&next); done {
+		return terminal, nil
+	}
 	if input.Projection.PlanningStatus == visibility.PlanningStatusQueued || input.Projection.PlanningStatus == visibility.PlanningStatusClosed {
 		result.Known = true
 		result.Status = retail.TaskAlreadyMoved
@@ -257,6 +275,9 @@ func NextOwnedRallyPassCommand(ctx context.Context, input ControllerInput, saved
 	}
 	var movementPlanner *OwnedGoalMovementPlanner
 	for budget := 0; budget < 4*len(next.Slots)+4; budget++ {
+		if terminal, done := ownedRallyPassTerminal(&next); done {
+			return terminal, nil
+		}
 		if err := ctx.Err(); err != nil {
 			return OwnedRallyPassDecision{}, err
 		}
@@ -316,7 +337,11 @@ func NextOwnedRallyPassCommand(ctx context.Context, input ControllerInput, saved
 				source := rallyPassSlotIndex(&next, action.OtherID)
 				next.Slots[target].AgentID = "army:" + next.Group.TargetArmyID
 				next.Slots[target].UnitIDs = append(append([]string(nil), next.Group.TargetUnits...), next.Group.Transfers...)
-				next.Slots[source].Absorbed = true
+				if len(next.Group.SourceRemainder) == 0 {
+					next.Slots[source].Absorbed = true
+				} else {
+					next.Slots[source].UnitIDs = append([]string(nil), next.Group.SourceRemainder...)
+				}
 				next.Merges = append(next.Merges, OwnedRallyPassMerge{Action: *action, Group: *next.Group})
 				frame, err = ownedRallyPassFrame(ctx, input, next, byID, rallyPlanner)
 				if err != nil {

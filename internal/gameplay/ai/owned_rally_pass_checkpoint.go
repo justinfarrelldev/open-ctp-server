@@ -97,7 +97,7 @@ func validateOwnedRallyPass(ctx context.Context, input ControllerInput, p OwnedR
 		if target < 0 || source < 0 || p.Group.TargetAgentID != p.Slots[target].AgentID || p.Group.SourceAgentID != p.Slots[source].AgentID {
 			return fmt.Errorf("nested rally group physical alias rebound")
 		}
-		for _, members := range [][]string{p.Group.TargetUnits, p.Group.Transfers} {
+		for _, members := range [][]string{p.Group.TargetUnits, p.Group.Transfers, p.Group.SourceRemainder} {
 			for _, id := range members {
 				if !originalUnits[id] {
 					return fmt.Errorf("nested rally group acquired unreserved unit")

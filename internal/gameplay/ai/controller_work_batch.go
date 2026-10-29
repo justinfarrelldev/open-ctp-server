@@ -217,7 +217,7 @@ func validateControllerTaskResources(ctx context.Context, input ControllerInput,
 	}
 	if group != nil {
 		keys := []string{"agent:" + group.TargetAgentID, "agent:" + group.SourceAgentID, "agent:army:" + group.TargetArmyID}
-		for _, members := range [][]string{group.TargetUnits, group.Transfers} {
+		for _, members := range [][]string{group.TargetUnits, group.Transfers, group.SourceRemainder} {
 			for _, id := range members {
 				keys = append(keys, "unit:"+id)
 			}

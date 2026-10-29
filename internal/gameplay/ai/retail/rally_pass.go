@@ -383,8 +383,13 @@ func (pass *RallyPass) Resolve(ctx context.Context, frame RallyPassFrame, outcom
 	cp.LastRevision = frame.Revision
 	if outcome.Success && action.Kind == RallyGroup {
 		primary, partner := byID[action.ActorID], byID[action.OtherID]
-		if primary.Dead || !partner.Dead || primary.Units != action.ActorUnits+action.OtherUnits || !primary.Position.Known || primary.Position != action.Destination {
-			return nil, fmt.Errorf("successful rally group lacks fresh merged resource observation")
+		// AI-046: only the reverse prefix which fits may change armies. A
+		// surviving source remainder must be observed, never fabricated dead.
+		transferred := min(12-action.ActorUnits, action.OtherUnits)
+		remaining := action.OtherUnits - transferred
+		sourceProven := remaining == 0 && partner.Dead || remaining > 0 && !partner.Dead && partner.Units == remaining && partner.Position.Known && partner.Position == action.Destination
+		if primary.Dead || !sourceProven || primary.Units != action.ActorUnits+transferred || !primary.Position.Known || primary.Position != action.Destination {
+			return nil, fmt.Errorf("successful rally group lacks fresh target/source capacity observation")
 		}
 	}
 	cp.Pending = nil
