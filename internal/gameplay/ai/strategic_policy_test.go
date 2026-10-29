@@ -11,12 +11,16 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-func strategicPolicyProgram(t *testing.T, missing bool) *rules.OriginalAIProgram {
-	t.Helper()
+func originalPolicyTestFiles() map[string][]byte {
 	files := make(map[string][]byte)
 	for _, name := range rules.OriginalAIFilenames() {
 		files[name] = []byte("ROOT {}")
 	}
+	return files
+}
+func strategicPolicyProgram(t *testing.T, missing bool) *rules.OriginalAIProgram {
+	t.Helper()
+	files := originalPolicyTestFiles()
 	files["personalities.txt"] = []byte("PERSONALITY_ZERO {} PERSONALITY_LEADER { Exploration:Minimal Expansion:Average Discovery:Military Conquest:Neutral Trustworthiness:Lawful Alignment:Good }")
 	files["strategies.txt"] = []byte("STRATEGY_BARBARIAN {} STRATEGY_MILITARIST_DEFAULT { SciencePercent 60 MinSettleDistance 4 DefensiveGarrisonCount 1 } STRATEGY_DEFENSE_VERY_HIGH { DefensiveGarrisonCount 4 } STRATEGY_EXPLORE_NEAR {} STRATEGY_SETTLE_COMPACT { MinSettleDistance 5 }")
 	if missing {
@@ -61,7 +65,8 @@ func TestOriginalStrategicPolicyUsesCatalogPersonalityAndSafeComposition(t *test
 		t.Fatal("missing personality silently became database0")
 	}
 }
-func TestSelectedInstallationStrategicPolicyLiteralValues(t *testing.T) {
+func selectedOriginalPolicyProgram(t *testing.T) *rules.OriginalAIProgram {
+	t.Helper()
 	root := os.Getenv("CTP_ORIGINAL_AI_INSTALLATION")
 	if root == "" {
 		t.Skip("selected original-schema installation is opt-in, not independently authenticated")
@@ -81,6 +86,10 @@ func TestSelectedInstallationStrategicPolicyLiteralValues(t *testing.T) {
 	if program.ContentHash() != "748534a8a5056043782e1795ddbd4ec55b86b590c5aebaab939aaf1d4e921142" {
 		t.Fatal("unexpected selected installation cohort")
 	}
+	return program
+}
+func TestSelectedInstallationStrategicPolicyLiteralValues(t *testing.T) {
+	program := selectedOriginalPolicyProgram(t)
 	policy, err := ComposeOriginalStrategicPolicy(context.Background(), program, "PERSONALITY_STALIN", strategicPolicyFacts())
 	if err != nil {
 		t.Fatal(err)

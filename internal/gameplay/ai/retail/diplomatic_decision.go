@@ -1,0 +1,55 @@
+package retail
+
+// DiplomaticDecision separates unavailable intelligence from known false. A
+// known decision may still depend on explicitly labelled observed estimates.
+type DiplomaticDecision struct{ Value, Known, Estimated bool }
+
+func diplomaticKnown(value bool) DiplomaticDecision {
+	return DiplomaticDecision{Value: value, Known: true}
+}
+func diplomaticNot(value DiplomaticDecision) DiplomaticDecision {
+	if value.Known {
+		value.Value = !value.Value
+	}
+	return value
+}
+func diplomaticAnd(values ...DiplomaticDecision) DiplomaticDecision {
+	result := diplomaticKnown(true)
+	for _, value := range values {
+		if value.Known && !value.Value {
+			return value
+		}
+		result.Known = result.Known && value.Known
+		result.Estimated = result.Estimated || value.Estimated
+	}
+	if !result.Known {
+		return DiplomaticDecision{}
+	}
+	return result
+}
+func diplomaticOr(values ...DiplomaticDecision) DiplomaticDecision {
+	result := diplomaticKnown(false)
+	for _, value := range values {
+		if value.Known && value.Value {
+			return value
+		}
+		result.Known = result.Known && value.Known
+		result.Estimated = result.Estimated || value.Estimated
+	}
+	if !result.Known {
+		return DiplomaticDecision{}
+	}
+	return result
+}
+func diplomaticNumber(value *int64, predicate func(int64) bool, estimated bool) DiplomaticDecision {
+	if value == nil {
+		return DiplomaticDecision{}
+	}
+	return DiplomaticDecision{Value: predicate(*value), Known: true, Estimated: estimated}
+}
+func diplomaticRelative(value DiplomaticStrengthKnowledge, predicate func(DiplomaticStrength) bool) DiplomaticDecision {
+	if !value.Known {
+		return DiplomaticDecision{}
+	}
+	return DiplomaticDecision{Value: predicate(value.Category), Known: true, Estimated: value.Estimated}
+}

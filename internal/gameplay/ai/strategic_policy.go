@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -32,19 +31,7 @@ func ComposeOriginalStrategicPolicy(ctx context.Context, program *rules.Original
 	if !known {
 		return OriginalStrategicPolicy{}, fmt.Errorf("strategic personality is unavailable")
 	}
-	has := func(group, flag string) bool {
-		for _, field := range indexed.Record.Fields {
-			if !strings.EqualFold(field.Key, group) {
-				continue
-			}
-			for _, value := range field.Values {
-				if strings.EqualFold(value, flag) {
-					return true
-				}
-			}
-		}
-		return false
-	}
+	has := originalPersonalityPredicate(indexed.Record)
 	facts.Personality = retail.StrategicPersonality{
 		Barbarian:          indexed.Ordinal == 0,
 		Scientist:          has("Discovery", "Scientist"),

@@ -1,0 +1,27 @@
+# Observer-relative diplomatic policy kernels
+
+This is an unfinished subsystem of the retail controller, **not live policy activation or complete diplomacy**. New code is Go-only and read-only. It neither opens canonical foreign state nor sends proposals, changes treaties/resources, mutates private memory or consumes RNG.
+
+## Source-backed decisions
+
+Sources: `Player::GetRelativeStrength`; `Diplomat::{IsBestHotwarEnemy,ComputeDesireWarWith,ConsiderDiplomaticState,ChangeDiplomacy}`; all `dstateevent.cpp` callbacks; `AgreementMatrix::{TurnsSinceLastWar,TurnsAtWar}`; `Foreigner::{GetLastHotwarAttack,GetLastColdwarAttack}`.
+
+- `ObserveDiplomaticStrength` retains the five-category units/gold/buildings/wonders/production sum and strict double2.0/1.5 comparison order. At own100/other200 the category is weak, not very weak; at own200/other100 it is strong, not very strong. Admitted wider totals must still be exactly representable in the source double sum. A missing foreign observation is unavailable, not source's absent-player fallback or an invented actual zero treasury/census. Estimates remain labelled.
+- `SelectObservedWarEnemy` chooses the first minimum opponent-relative category among supplied current wars, excluding barbarians and self. No current wars retains source's unrestricted prospective-candidate result. Unknown strength cannot certify a ranking. AI-024 fixes the source initial VERY_STRONG hole and self-variable defect; global foreign statistics and unprojected human/controller targeting are explicitly excluded, not silently reproduced.
+- `ComputeDiplomaticWarDesire` retains passive/neutral/aggressive risk thresholds20/25/30, peace>14/>29 and -1 sentinel, relative strength gates, diplomatic/economic restraint at elapsed attack age>10/regard>100/trust>300, and ideal war lengths30/45/90 with strict `<`. Inputs are own history/authorized observed risk, strength and enemy-selection facts. Native regard/trust thresholds use the source0..1000 actor-private scale, not an automatic reinterpretation of an older server relation scale. Unknown differs from false; a conclusive known false can avoid requiring unrelated unknown facts. Estimates and unavailable facts cannot be certified as actual foreign intelligence.
+- `SelectDiplomaticState` retains default initialization priority0, next default1, provoke75 and friend80. Passive/good/lawful or passive/diplomatic/economic friendship and chaotic/good/very-strong friendship retain source predicate precedence. Non-chaotic provocation respects good regard>=300, neutral regard>=500 and very-weak avoidance. Friend80 wins without needing weaker-priority unknown war desire. Next-state decisions require contact; initialization does not infer foreign private facts.
+- `ObserveDiplomaticClocks` derives own active/ended/never-war and hot/cold attack durations with source0/-1/9999 meanings. Known never-attacked9999 is not timestamp0; getters use elapsed ages. AI-025 excludes signed16 timestamp/age wrap. Tests include rounds40000/70000/100000, independent owned pointer outputs and explicit unknowns. Contradictory, future and inverted histories fail closed rather than producing phantom durations from sentinel endpoints.
+
+## Pinned personality and composition
+
+`ComputeOriginalDiplomaticWarDesire` and `ComposeOriginalDiplomaticPolicy` use the same admitted program personality bits, never a competing personality supplied in dynamic facts. The latter resolves selected diplomacy inheritance/merge with the existing exact generated composition implementation. Missing personality/selected record is an error, not record0. The shared source-bit reader also serves strategic policy without altering existing outcomes.
+
+Source war desire is a cached actor attribute; complete orchestration must retain its actual compute/cache boundary before next-state callbacks, not recompute it at arbitrary command boundaries. Returned scalar/slice/record values are components to embed in identity-bound command-coupled controller work, not an independently mutable AI authority. The producer must supply the complete own war/public participant roster and native input order; kernel admission cannot independently prove provenance or roster completeness.
+
+Always-on synthetic composition checks personality authority, inherited values and missing references. The opt-in read-only selected cohort pins the previously admitted catalog and literal Ghandi ordinal1 -> friend/Threaten10, Stalin ordinal2 -> provoke/Threaten70 and inherited fields. These are source/data-backed tests, **not independently authenticated retail traces**.
+
+## Evidence and remaining work
+
+Missing-API RED: `/tmp/ctp-retail-ai-diplomatic-{war,state,enemy,composition,clocks,coldwar-clock}-red.log`. Focused/source/cohort GREEN: `/tmp/ctp-retail-ai-diplomatic-focused.log`; review GREEN: `/tmp/ctp-retail-ai-diplomatic-review.log`. Review invariants that already passed are not fabricated runtime failures. An own-history -> war-desire -> state timeline checks aggressive war continuation at50 rounds and stopping at90, with estimate confidence only where relevant.
+
+Complete authorized economic/intelligence/risk producers, event-ledger clocks/history, persistent regard/trust/motivations, source cache cadence, native proposals/counterproposals/threats/reactions/agreements, authoritative ordinary commands, typed durable controller work and complete-game/replay/huge-map policy acceptance remain unfinished. None are checked complete from these kernels.

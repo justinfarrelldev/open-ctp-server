@@ -228,6 +228,36 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Corrected bounded strategic selection and pinned personality/ordinal -> generated strategy composition are implemented/tested. Literal callback tie order, wide threat, fractional demand, strongest10, unknown intelligence and selected-cohort multi-state/reset outcomes are covered. Authorized complete dynamic facts/previous-demand/incursion memory and source-cadenced durable controller integration remain unfinished. No live behavior replacement is claimed.
 
+## AI-024 — War-enemy selection bypasses strongest enemies and reads controller/global strength
+
+**Source:** `ai/diplomacy/diplomat.cpp:IsBestHotwarEnemy`; `gs/gameobj/Player.cpp:GetRelativeStrength`.
+
+**Evidence:** The weakest-enemy accumulator starts at VERY_STRONG and only updates for strictly smaller categories. If every current enemy is VERY_STRONG, no enemy is selected and every candidate passes the `weakest_enemy == -1` fallback, defeating weakest-current-enemy prioritization. The loop's self exclusion also compares the requested `foreignerId`, not the iterated `otherId`. Selection reads actual global foreign strength/treasury/buildings/wonders and prioritizes humans based on foreign controller type, which the ordinary viewer does not provide.
+
+**Chosen mitigation:** Choose the first actual minimum among supplied current-war observations, including VERY_STRONG, with explicit source input ties. No-current-war remains the source unrestricted-candidate result. Validate actors/self-war and preserve unknown relative strength as unavailable, never zero. Use only observer-authorized strength estimates (AI-001); exclude controller-type targeting rather than acquiring unprojected metagame intelligence. This controller-type exclusion is an explicit anti-privilege/fairness deviation, not a claim that the original lacked that bias.
+
+**Status:** Observer-relative strength comparison, bounded current-war minimum selection and source war-desire/state kernels with pinned personality/composition are implemented/tested. All-VERY_STRONG/first-tie/unknown/self/estimate and selected-cohort cases are covered. Full authorized dynamic fact/event/command/memory/controller integration remains unfinished; this is not full native diplomacy.
+
+## AI-025 — Diplomatic history truncates round numbers and elapsed attack ages
+
+**Source:** `ai/diplomacy/diplomattypes.h:ai::Agreement::start/end`; `Foreigner.h:m_hotwarAttackedMe/m_coldwarAttackedMe`; `foreigner.cpp:SetHotwarAttack/GetLastHotwarAttack`; `agreementmatrix.cpp:TurnsSinceLastWar/TurnsAtWar`.
+
+**Evidence:** Agreement rounds and attack rounds are sint16, and the attack-age getter also returns sint16. A legitimate wider game round above32767 can become negative/a sentinel or produce a negative age, reversing recency/war-duration decisions. The attack getter actually computes elapsed age, not an absolute timestamp: that behavior must be retained rather than incorrectly 'fixed' a second time. Known never-attacked returns9999.
+
+**Chosen mitigation:** Read-only own-history clock production uses checked nonnegative wider native rounds and explicit unknown/never/active/ended states; no signed16 narrowing. Retain source active-war peace0, inactive war-1, never-war peace-1, elapsed attack age and never-attacked9999. Reject contradictory/future/inverted supplied histories instead of deriving phantom ages from absent sentinel endpoints.
+
+**Status:** Read-only own supplied-history war/peace and hot/cold attack clocks are implemented/tested at rounds40000/70000/100000, including unknowns, sentinels, ownership, contradictory inputs and a war-desire/state timeline. Complete actor-authorized event/history production and persistent diplomatic/controller integration remain unfinished.
+
+## AI-026 — Strategic/diplomatic callback advice metadata is overwritten or mislabelled
+
+**Source:** `ai/diplomacy/sstateevent.cpp:BuildupStrength_NextSStateEvent/SeigeCities_NextSStateEvent`; `dstateevent.cpp:MakeFriend_NextDStateEvent`.
+
+**Evidence:** Buildup/siege assign the ADVICE string result into `state.spyStrId`, overwriting the spy text and leaving advice unset. MakeFriend copies the SPY/ADVICE/NEWS_PROVOKE_WAR identifiers, misreporting the opposite policy.
+
+**Chosen mitigation:** Do not port those invalid raw UI callbacks/IDs. Typed strategic/diplomatic policy results identify the actual selected state; future actor-authorized diagnostics must derive correct descriptions from that state without leaking foreign private intent. No client repository/source assets are rewritten.
+
+**Status:** Current typed policy components contain no overwritten/mislabelled source advice strings. Full owner-only controller diagnostics remain unfinished; no retail UI callback parity is claimed.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.
