@@ -31,6 +31,8 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 
 - [x] Locate/read-only admit the separate client-installation cohort; explicit opt-in Go test pins all 12 byte digests/173 records, selected defaults and all strategy/diplomacy reconstructions. Fresh repository/race suites run with the installation selected. Native sandbox probe reaches initial progress UI but yields no gameplay trace; independent authentication/reference verification is deferred. [Evidence](../../docs/retail-ai-reference-installation.md).
 
+- [x] Missing-API RED/GREEN/review: separately versioned exact original order.cdb admission for execution gold/move/range/target/unit flags, raw source order/default/presence preservation, typed/public runtime and ordinary viewer pins with strict closure/ownership/legacy omission. Explicit strict loader/`--retail --original-orders` keeps ordinary legacy imports unchanged and rejects bundled CanUpgrade extension; selected45-record source-byte/coefficient/ordinal CLI/runtime/viewer tests pass. Full original Goal Border/Random/Self masks admitted without new generic branches. [Evidence](../../docs/retail-ai-original-orders.md). Goal binding/command tasks remain open.
+
 ## Retail composition and allocation core (current batch)
 - [x] Read generated Strategy/Diplomacy Merge, Diplomat inheritance, Goal/Plan/Squad strength/commitment and scheduler matching/pruning source.
 - [x] RED: immutable compiled policy, exact inherited/ordered strategy and diplomacy overlay semantics, constructor/presence behavior, scalar/struct/list replacement, ownership and restart/rebuild. Missing API compile RED recorded separately.

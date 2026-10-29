@@ -1,3 +1,4 @@
 # Imported schema fixtures must retain the original CRLF/trailing-space bytes.
 # Exact source digests guard these data files; ordinary code checks are unchanged.
 internal/gameplay/rules/data/original-ai/*.cdb -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
+internal/gameplay/rules/data/original-orders/*.cdb -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab

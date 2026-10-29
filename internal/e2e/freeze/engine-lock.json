@@ -215,11 +215,11 @@
     },
     {
       "path": "internal/gameplay/ai/retail/goal_diplomacy.go",
-      "sha256": "930dc9935ad06c99465164fdf1dc7a701a52ab611dc5945cf9f6d84e793e35de"
+      "sha256": "9bf79daeb806a9a3b13ada06c40b3fa29af356a0a2dad9d5760be0c46aea4f90"
     },
     {
       "path": "internal/gameplay/ai/retail/goal_validity.go",
-      "sha256": "a82a6141e2356272be52b06007ddc2bbd089166acb6f7e26826022313e3f93d3"
+      "sha256": "e3688f8c037775c0a212eed95b83c7cc905935e073a9cc5464be009b99bca9fe"
     },
     {
       "path": "internal/gameplay/ai/retail/governor.go",
@@ -538,8 +538,16 @@
       "sha256": "50cf08d664f5d69b57e5457039acc79d7446941766412f966b07d9cd94f2714f"
     },
     {
+      "path": "internal/gameplay/rules/original_orders.go",
+      "sha256": "2e36c85405dfd2875e65d9de22a7f7e78eaa6b13eb4e3df1f6d95b6b6e94820f"
+    },
+    {
+      "path": "internal/gameplay/rules/original_orders_runtime.go",
+      "sha256": "39014b23eaf2265f7480dfe6771f1d9119176608303525bc1914a7c8a63c91c8"
+    },
+    {
       "path": "internal/gameplay/rules/retail_catalog.go",
-      "sha256": "41c1328cda64166b42ed1173a877602da4c481b4188fe0579ba5f037168e6e19"
+      "sha256": "05aa4aac9617990051003e439dd6c8f2f76317abb261bc9c04086a2e8ed6c800"
     },
     {
       "path": "internal/gameplay/rules/retail_city_naming.go",
@@ -563,7 +571,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "95c6833eb749615cff96032b6e7c7c20e1d7ae75f218789e244e446cf1f44da2"
+      "sha256": "d3fc9a70f864eeeec35377ecf68531a20addc60ede93a5d823033ef181d58d5e"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -571,7 +579,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "887a08d5582bec3a41e7614fd413df53060b6053423bd2fccded01c9443e83a0"
+      "sha256": "c980298124bb8f64040c87981dc365c40014aac2050f19527cd27e938760b00f"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -671,7 +679,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "d14f42a72b4796f1cd5e1c2471fed6cbd1b55e157f6e652b0b991a0367cf3f9a"
+      "sha256": "0def085ee0cbca190d714fcbf17c63af3d14d2943548b63ed3a0f9cbe25ea72a"
     },
     {
       "path": "internal/runtime/runtime.go",

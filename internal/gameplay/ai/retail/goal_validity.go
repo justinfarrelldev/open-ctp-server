@@ -20,8 +20,10 @@ const (
 	GoalTargetSettleSea
 	GoalTargetGoodyHut
 	GoalTargetChokePoint
+	GoalTargetBorder
+	GoalTargetRandom
 )
-const allGoalTargetTypes = GoalTargetAttackUnit | GoalTargetSpecialUnit | GoalTargetCity | GoalTargetTradeRoute | GoalTargetImprovement | GoalTargetEndgame | GoalTargetUnexplored | GoalTargetSettleLand | GoalTargetSettleSea | GoalTargetGoodyHut | GoalTargetChokePoint
+const allGoalTargetTypes = GoalTargetAttackUnit | GoalTargetSpecialUnit | GoalTargetCity | GoalTargetTradeRoute | GoalTargetImprovement | GoalTargetEndgame | GoalTargetUnexplored | GoalTargetSettleLand | GoalTargetSettleSea | GoalTargetGoodyHut | GoalTargetChokePoint | GoalTargetBorder | GoalTargetRandom
 
 // GoalDecision never promotes absent intelligence to actual false/zero. Unknown
 // invalidity is NOT proof of validity or permission to execute an ordinary order.

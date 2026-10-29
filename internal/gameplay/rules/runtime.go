@@ -15,6 +15,9 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	OrderSchemaVersion   string                                `json:"order_schema_version,omitempty"`
+	OrderSourceSHA256    string                                `json:"order_source_sha256,omitempty"`
+	Orders               []RuntimeOrderDefinition              `json:"orders,omitempty"`
 	RandomPolicy         string                                `json:"random_policy,omitempty"`
 	NetworkGame          bool                                  `json:"network_game,omitempty"`
 	Bloodlust            bool                                  `json:"bloodlust,omitempty"`
@@ -809,6 +812,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 			return fmt.Errorf("runtime unit %q: %w", unit.ID, err)
 		}
 		seenUnits[unit.ID] = struct{}{}
+	}
+	if err := validateRuntimeOrders(runtime.OrderSchemaVersion, runtime.OrderSourceSHA256, runtime.Orders); err != nil {
+		return err
 	}
 	if err := validateRuntimeAges(runtime.Ages, runtime.StartAgeID, runtime.EndAgeID); err != nil {
 		return err

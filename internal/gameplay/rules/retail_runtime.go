@@ -13,6 +13,7 @@ import (
 // AI, and future engine work.
 func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 	runtime := RuntimeRules{
+		Orders: projectRetailOrders(db.Orders), OrderSourceSHA256: db.OrderSourceSHA256,
 		Family:               "retail",
 		CityNaming:           cloneCityNaming(db.CityNaming),
 		CityTerritory:        cloneCityTerritory(db.CityTerritory),
@@ -45,6 +46,9 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 	}
 	for _, feat := range db.Feats {
 		runtime.Feats = append(runtime.Feats, projectRetailFeat(feat))
+	}
+	if len(runtime.Orders) > 0 {
+		runtime.OrderSchemaVersion = OriginalOrderSchemaVersion
 	}
 	for index, unit := range db.Units {
 		projected := projectRetailUnit(unit)

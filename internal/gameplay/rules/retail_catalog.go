@@ -13,6 +13,8 @@ import (
 // records the released-game catalog and exact source values before server
 // gameplay support is implemented for each behavior-bearing field.
 type RetailRules struct {
+	Orders                      []RetailOrder                `json:"orders,omitempty"`
+	OrderSourceSHA256           string                       `json:"order_source_sha256,omitempty"`
 	Units                       []RetailUnit                 `json:"units"`
 	Advances                    []RetailAdvance              `json:"advances"`
 	Ages                        []RetailAge                  `json:"ages,omitempty"`

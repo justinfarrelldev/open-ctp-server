@@ -19,6 +19,7 @@ type rulesetIdentity struct {
 }
 
 type runtimeCounts struct {
+	Orders              int `json:"orders,omitempty"`
 	Units               int `json:"units"`
 	Advances            int `json:"advances"`
 	Production          int `json:"production"`
@@ -36,6 +37,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	flags.SetOutput(stderr)
 	dataDir := flags.String("data-dir", "", "user-owned CTP2 gamedata directory")
 	retail := flags.Bool("retail", false, "import the released-game retail gamedata catalog instead of the bounded synthetic format")
+	originalOrders := flags.Bool("original-orders", false, "strictly admit/pin original 2003 execution orders (requires --retail; no legacy fallback)")
 	format := flags.String("format", "identity", "output format: identity or definitions")
 	if err := flags.Parse(args); err != nil {
 		return 2
@@ -53,8 +55,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	if *originalOrders && !*retail {
+		fmt.Fprintln(stderr, "--original-orders requires --retail")
+		return 2
+	}
 	if *retail {
-		return runRetailImport(*dataDir, *format, stdout, stderr)
+		return runRetailImport(*dataDir, *format, *originalOrders, stdout, stderr)
 	}
 	return runSyntheticImport(*dataDir, *format, stdout, stderr)
 }
@@ -75,8 +81,12 @@ func runSyntheticImport(dataDir, format string, stdout, stderr io.Writer) int {
 	return writeIdentity(stdout, stderr, rulesetIdentity{CompatibilityVersion: ruleset.CompatibilityVersion, ContentHash: ruleset.ContentHash})
 }
 
-func runRetailImport(dataDir, format string, stdout, stderr io.Writer) int {
-	db, err := rules.LoadRetailRulesFromDirectory(dataDir)
+func runRetailImport(dataDir, format string, originalOrders bool, stdout, stderr io.Writer) int {
+	load := rules.LoadRetailRulesFromDirectory
+	if originalOrders {
+		load = rules.LoadRetailRulesWithOriginalOrders
+	}
+	db, err := load(dataDir)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
@@ -103,6 +113,7 @@ func runRetailImport(dataDir, format string, stdout, stderr io.Writer) int {
 		ContentHash:          contentHash,
 		RulesetType:          "retail-runtime-projection",
 		RuntimeCounts: &runtimeCounts{
+			Orders:              len(runtime.Orders),
 			Units:               len(runtime.Units),
 			Advances:            len(runtime.Advances),
 			Production:          len(runtime.Production),

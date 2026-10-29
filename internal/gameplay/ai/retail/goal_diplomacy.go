@@ -13,8 +13,9 @@ const (
 	GoalOwnerHotEnemy
 	GoalOwnerAlly
 	GoalOwnerNoContact
+	GoalOwnerSelf
 )
-const allGoalOwnerMasks = GoalOwnerNeutral | GoalOwnerColdEnemy | GoalOwnerHotEnemy | GoalOwnerAlly | GoalOwnerNoContact
+const allGoalOwnerMasks = GoalOwnerNeutral | GoalOwnerColdEnemy | GoalOwnerHotEnemy | GoalOwnerAlly | GoalOwnerNoContact | GoalOwnerSelf
 
 // GoalDiplomacyPolicy comes from pinned goal and OWN personality records. Source
 // flags are alternatives; NoContact is permission, not a required target state.

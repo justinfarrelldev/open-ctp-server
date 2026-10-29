@@ -194,6 +194,9 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
+	OrderSchemaVersion  string                                      `json:"order_schema_version,omitempty"`
+	OrderSourceSHA256   string                                      `json:"order_source_sha256,omitempty"`
+	Orders              []rules.RuntimeOrderDefinition              `json:"orders,omitempty"`
 	CityTerritory       *rules.RuntimeCityTerritory                 `json:"city_territory,omitempty"`
 	Setup               *SetupSettingsProjection                    `json:"setup,omitempty"`
 	StartingDifficulty  string                                      `json:"starting_difficulty,omitempty"`
@@ -612,6 +615,7 @@ func rulesProjection(state engine.State) *RulesProjection {
 		}
 	}
 	return &RulesProjection{
+		OrderSchemaVersion: runtime.OrderSchemaVersion, OrderSourceSHA256: runtime.OrderSourceSHA256, Orders: append([]rules.RuntimeOrderDefinition(nil), runtime.Orders...),
 		Setup:              setup,
 		StartingDifficulty: startingDifficulty, StartAgeID: startAgeID,
 		Family:              family,
