@@ -66,6 +66,26 @@ DIPLOMACY_CHILD {
 	return program
 }
 
+func TestOriginalAIProgramIndexedRecordOwnsNativeOrdinalAndFields(t *testing.T) {
+	program := originalAIProgramFixture(t)
+	record, known := program.Record("Goal", "goal_other")
+	if !known || record.Ordinal != 1 || record.Record.FirstValue("Execute") != "ORDER_MOVE" {
+		t.Fatalf("indexed source record=%+v %v", record, known)
+	}
+	record.Record.Fields[0].Values[0] = "corrupted"
+	again, _ := program.Record("Goal", "GOAL_OTHER")
+	if again.Record.FirstValue("Execute") != "ORDER_MOVE" {
+		t.Fatal("indexed record aliases compiled policy")
+	}
+	var absent *OriginalAIProgram
+	if _, known := absent.Record("Goal", "GOAL_OTHER"); known {
+		t.Fatal("nil program invented record")
+	}
+	if _, known := program.Record("Goal", "missing"); known {
+		t.Fatal("missing record lookup fabricated ordinal0")
+	}
+}
+
 // Purpose: SetStrategy recursively copies the root then uses generated Merge;
 // a shorter government overlay overwrites a prefix without truncating its tail.
 // Source: Diplomat::SetStrategy and StrategyRecord::Merge.

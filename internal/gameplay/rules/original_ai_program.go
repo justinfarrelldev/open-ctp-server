@@ -9,9 +9,10 @@ import (
 // verifies and owns the complete graph once; composition never rereads files,
 // recompiles schemas or consults world/player state. It is not the AI driver.
 type OriginalAIProgram struct {
-	hash    string
-	schemas map[string]aiRecordSchema
-	records map[string]map[string]RetailRawRecord
+	hash     string
+	schemas  map[string]aiRecordSchema
+	records  map[string]map[string]RetailRawRecord
+	ordinals map[string]map[string]int
 }
 
 func NewOriginalAIProgram(catalog OriginalAICatalog) (*OriginalAIProgram, error) {
@@ -27,17 +28,46 @@ func NewOriginalAIProgram(catalog OriginalAICatalog) (*OriginalAIProgram, error)
 	if err != nil {
 		return nil, err
 	}
-	program := &OriginalAIProgram{hash: hash, schemas: schemas, records: make(map[string]map[string]RetailRawRecord)}
+	program := &OriginalAIProgram{hash: hash, schemas: schemas, records: make(map[string]map[string]RetailRawRecord), ordinals: make(map[string]map[string]int)}
 	for _, file := range owned.Files {
 		for _, record := range file.Records {
 			if program.records[record.Kind] == nil {
 				program.records[record.Kind] = make(map[string]RetailRawRecord)
+				program.ordinals[record.Kind] = make(map[string]int)
 			}
-			program.records[record.Kind][strings.ToLower(record.ID)] = record
+			key := strings.ToLower(record.ID)
+			program.ordinals[record.Kind][key] = len(program.records[record.Kind])
+			program.records[record.Kind][key] = record
 		}
 	}
 	return program, nil
 }
+
+// OriginalAIIndexedRecord owns a raw schema record and its native per-kind DB
+// ordinal. In particular personality0 is the source barbarian policy, not an
+// invented spelling-based test. IDs are case-insensitive; kinds are schema names.
+type OriginalAIIndexedRecord struct {
+	Ordinal int
+	Record  RetailRawRecord
+}
+
+func (p *OriginalAIProgram) Record(kind, id string) (OriginalAIIndexedRecord, bool) {
+	if p == nil {
+		return OriginalAIIndexedRecord{}, false
+	}
+	key := strings.ToLower(id)
+	record, known := p.records[kind][key]
+	if !known {
+		return OriginalAIIndexedRecord{}, false
+	}
+	ordinal, indexed := p.ordinals[kind][key]
+	if !indexed {
+		return OriginalAIIndexedRecord{}, false
+	}
+	record.Fields = cloneRetailFields(record.Fields)
+	return OriginalAIIndexedRecord{Ordinal: ordinal, Record: record}, true
+}
+
 func (p *OriginalAIProgram) ContentHash() string {
 	if p == nil {
 		return ""

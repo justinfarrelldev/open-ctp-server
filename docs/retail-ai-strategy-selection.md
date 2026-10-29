@@ -1,0 +1,27 @@
+# Source strategic-state selection and composition
+
+This is a read-only policy component, **not an activated or complete retail controller**. `retail.SelectStrategicStates` implements the released `ai/diplomacy/sstateevent.cpp` initialization/next-state predicates: discovery defaults, personality0 barbarian bypass, full attack, buildup, siege, opening, nuclear readiness/strike, expansion, exploration, island and defense levels. `ai.ComposeOriginalStrategicPolicy` connects these selections to admitted immutable personality records/native ordinals and the existing exact generated inheritance/merge implementation.
+
+## Source chronology and identity
+
+`GameEventHook::AddCallback` inserts before equal priorities; `PointerList::Walker::Insert` calls InsertBefore. Consequently Pre handlers execute in reverse registration order, not registration order. Stable equal strategic priorities retain that actual chronology: island precedes nuclear strike at150; opening precedes siege at200. Names deliberately preserve source `SEIGE`, `AGRESSIVE` and `Agressive` spellings.
+
+`OriginalAIProgram.Record` returns an independently owned record and native per-kind ordinal. Personality0 selects the source barbarian policy regardless of its spelling; the selected cohort calls that first record PERSONALITY_KAHN. The composition adapter always replaces supplied personality flags with pinned record values. Missing personalities/bases/overlays fail closed, never fall back to record0 after a failed GetNamedItem.
+
+Each query initializes the correct discovery base before applying current overlays. Prior-turn attack/launch/defense choices cannot linger merely because their new condition is false. This matches InitSState before Primary ComputeCurrentStrategy; it does **not** permit moving the new strategy ahead of source early-turn commands. `CtpAi::BeginTurn` changes government, taxes and research using the prior active strategy, then performs map analysis and Diplomat::BeginTurn/queued NextStrategicState. Governor demand fractions must correspond to the source previously computed demand cache, not silently recomputed/reordered fresh demand. Complete typed memory, event cadence and command orchestration remain unfinished.
+
+## Explicit exclusions and incomplete intelligence
+
+AI-023 repairs three source bugs: decrement-before-insert priority inversion/capacity loss, defense threat narrowed to sint16, and integer division before PercentUnbuilt's double return. Selection uses stable ascending priorities, retaining the strongest10 states; checked wide observed threats can reach the >50000 branch; actual fractional signed demand preserves the <=/>=0.5 gates. At one missing unit of two, both buildup and attack gates can legitimately apply. Round75 still has opening but uses late defense; opening ends only after75.
+
+All dynamic inputs are explicit authorized observations/own history. Counts, fractions, round, opponent identity/war-count consistency and source-range values are validated. The full authorized producer must supply the complete public roster; a kernel alone cannot prove roster completeness. Unknown pointer facts are not invented zero. Independent conditions can still be selected while the result is incomplete; irrelevant missing demands/incursions cannot contaminate a known-false gate. Native round is an explicit input, not an assumed conversion from another game's turn counter. `ObserveStrategicWarIncursions` preserves the source strict <15-round predicate over supplied own history/current wars, excludes barbarians, keeps unknown history unknown, and rejects future/duplicate/malformed events; it does not itself create the missing durable event feed.
+
+Nuclear readiness excludes source omniscient global arsenal access (AI-001). Only contacted non-barbarian opponent intelligence contributes; visible-type lower bounds can select a correspondingly labelled provisional policy. Missing/classification-incomplete arsenals keep the result incomplete. The ordinary public weapon producer supplies incomplete foreign counts; no private world, IO, command or RNG handle exists in the selector. Observation completeness is not certification of an unseen world census.
+
+## Evidence
+
+Missing-API REDs: `/tmp/ctp-retail-ai-strategic-selection-red.log`, `/tmp/ctp-retail-ai-policy-record-red.log`, `/tmp/ctp-retail-ai-strategic-composition-red.log`, `/tmp/ctp-retail-ai-strategic-incursion-red.log`. Genuine runtime admission REDs: `/tmp/ctp-retail-ai-strategic-roster-red.log`, `/tmp/ctp-retail-ai-strategic-wide-threat-red.log` (retain aggregate int64 threat beyond per-actor sint32 bounds). GREEN/focused: `/tmp/ctp-retail-ai-strategic-selection-focused.log`.
+
+Always-on Go fixtures cover all10 simultaneous states and corrected order, exact threat/round/nuclear boundaries, discovery priority, fractional demand and unknown/irrelevant information, bounded stable state admission/copying, source ordinal0, catalog-only personality authority and absent references. Opt-in read-only selected-installation acceptance pins catalog748534a8a5056043782e1795ddbd4ec55b86b590c5aebaab939aaf1d4e921142 and literal Stalin ordinal2/compact5/high-defense3 values. A full callback/cohort composition checks higher-priority ATTACK replaces SEIGE priority with600000, distance-150, and a fresh later base restores distance-50.
+
+These are source-backed Go component/pipeline tests, not independent retail traces, provenance certification, a complete producer/diplomatic controller or durable live policy activation.

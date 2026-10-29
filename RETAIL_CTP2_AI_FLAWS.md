@@ -218,6 +218,16 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Observer strategic-risk arithmetic, explicit all-hostile aggregation, source-order vulnerable retargeting and count/defense/confidence admission are implemented/tested. The viewer producer counts only public unit types (including own cargo/space exactly once), labels foreign stockpiles incomplete and keeps unclassified types unknown. The ordinary owner-only city inspector/projection supplies effective protection without foreign building disclosure. Full observer-frame/diplomatic/task/controller integration remains unfinished; no live policy replacement is claimed.
 
+## AI-023 — Strategic-state insertion, threat narrowing and missing-unit fractions
+
+**Source:** `ai/diplomacy/diplomat.cpp:ConsiderStrategicState`, `ai/diplomacy/sstateevent.cpp:DefenseLevel_NextSStateEvent`, `ai/CityManagement/governor.cpp:PercentUnbuilt`; callback chronology is `gs/events/GameEventHook.cpp:AddCallback` plus `ctp/ctp2_utils/pointerlist.h:Walker::Insert`.
+
+**Evidence:** State insertion decrements the first greater-priority iterator before insertion, so [150,800] plus200 becomes [200,150,800], allowing lower priorities to overwrite higher ones. At capacity a new smallest state is inserted in the wrong place and the discarded head need not be the smallest. DefenseLevel narrows the threat to sint16, making the >50000 branch unreachable and wrapping other strong threats negative. PercentUnbuilt performs signed integer division before returning double, so one missing unit out of two returns0 instead of0.5 and changes attack/buildup gates. Same-priority callbacks execute in reverse registration order because AddCallback inserts before equal priority; this safe chronology must not be mistaken for registration order.
+
+**Chosen mitigation:** Stable ascending strategic priority with source actual callback tie order, retain at most the strongest10 states; evaluate defense on checked wide observed threat and use actual fractional demand for >=/<=0.5. Unknown intelligence stays explicitly unavailable/incomplete. Do not read global foreign arsenals for nuclear readiness (AI-001).
+
+**Status:** Corrected bounded strategic selection and pinned personality/ordinal -> generated strategy composition are implemented/tested. Literal callback tie order, wide threat, fractional demand, strongest10, unknown intelligence and selected-cohort multi-state/reset outcomes are covered. Authorized complete dynamic facts/previous-demand/incursion memory and source-cadenced durable controller integration remain unfinished. No live behavior replacement is claimed.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.

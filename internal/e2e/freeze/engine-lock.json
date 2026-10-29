@@ -194,6 +194,14 @@
       "sha256": "c3c114ad6b30c010b8ae6561e6d92dc3af02e0dfc51b941c893117727fb96193"
     },
     {
+      "path": "internal/gameplay/ai/retail/strategy_selection.go",
+      "sha256": "ebbc3d87f9bdb15a97adff80cbd8b5668496c1a168f431f69e7a3b62b6e6526c"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/strategy_state.go",
+      "sha256": "cc26024b7559297ae2812155cf9ebcc704eb5d8034f784852695f946ac790eb3"
+    },
+    {
       "path": "internal/gameplay/ai/settlement_memory.go",
       "sha256": "34cee08e9346829d5958ea24231b0accdd20f2ce8ea3f0d42f249e9dd0574611"
     },
@@ -204,6 +212,10 @@
     {
       "path": "internal/gameplay/ai/settlement_planner.go",
       "sha256": "001aac93a1eac40b885e468da82d22ceb2c0f5b92e6d4b6bd5d161634dbf1295"
+    },
+    {
+      "path": "internal/gameplay/ai/strategic_policy.go",
+      "sha256": "4d218f32c1a653d22e71dee96b4d9a7185e6933c5992317b3324d045e61b2cbb"
     },
     {
       "path": "internal/gameplay/combat/http.go",
@@ -423,7 +435,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_program.go",
-      "sha256": "41411cd36b8d340c2f4d953ebf3399e1f4d2de63f8ba593e5352eadfe57018d5"
+      "sha256": "93b5f0f1167173116cb08257c3d5a6eb986967d44c7539d5163a6ecbb0cb107c"
     },
     {
       "path": "internal/gameplay/rules/original_ai_references.go",
