@@ -142,6 +142,10 @@
       "sha256": "9aff2afd3f576d4092bd040723b2f28467d081f0f5a950e81ec1377177cf2a9d"
     },
     {
+      "path": "internal/gameplay/ai/original_governor_build.go",
+      "sha256": "89af9558a892cd680d25ddc9460a6b9910c6e3f1d572845ff078c5c3247cf4c0"
+    },
+    {
       "path": "internal/gameplay/ai/original_personality.go",
       "sha256": "4b930bffec26fb66de4768a8ec7e480e12cedd2d0041278d2a5e376dd5989438"
     },
@@ -180,6 +184,10 @@
     {
       "path": "internal/gameplay/ai/owned_goal_movement.go",
       "sha256": "d60300f0730313138a53230e20374f7a0bc80669be9716986df90437914c1b65"
+    },
+    {
+      "path": "internal/gameplay/ai/owned_governor_build.go",
+      "sha256": "116ea8712186ee49fb55be4097e25470fbadd3eb062fcf7bf92a664290ff952f"
     },
     {
       "path": "internal/gameplay/ai/owned_order.go",
@@ -703,7 +711,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_program.go",
-      "sha256": "af4cc6cdf5f5f14ac70eb682b59795f41fa9213c715fc28e0d208ba8ed2e457d"
+      "sha256": "92ae3876a2215de972222ce3f6ad84504df2d29cc8939031b0ca43714ff6f760"
     },
     {
       "path": "internal/gameplay/rules/original_ai_references.go",

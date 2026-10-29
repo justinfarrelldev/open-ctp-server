@@ -95,10 +95,20 @@ func (p *OriginalAIProgram) ContentHash() string {
 // the destination. Absent getters return an explicit false, never an undefined
 // out-parameter. All array/struct returns are defensive copies.
 type OriginalAIEffectiveRecord struct {
-	kind    string
-	schema  []aiSchemaField
-	values  map[string][]RetailRawField
-	present map[string]bool
+	catalogHash string
+	kind        string
+	schema      []aiSchemaField
+	values      map[string][]RetailRawField
+	present     map[string]bool
+}
+
+// CatalogHash retains composition provenance without changing pinned catalog or
+// runtime bytes. A derived strategy must never borrow another program's pin.
+func (r *OriginalAIEffectiveRecord) CatalogHash() string {
+	if r == nil {
+		return ""
+	}
+	return r.catalogHash
 }
 
 // Strategy follows Diplomat::SetStrategy then ordered MergeStrategy calls. The
@@ -153,7 +163,7 @@ func (p *OriginalAIProgram) resolve(kind, id string) (*OriginalAIEffectiveRecord
 	if err != nil {
 		return nil, err
 	}
-	result := &OriginalAIEffectiveRecord{kind: kind, schema: p.schemas[kind].Fields, values: make(map[string][]RetailRawField), present: make(map[string]bool)}
+	result := &OriginalAIEffectiveRecord{catalogHash: p.hash, kind: kind, schema: p.schemas[kind].Fields, values: make(map[string][]RetailRawField), present: make(map[string]bool)}
 	for _, field := range chain[len(chain)-1].Fields {
 		result.values[field.Key] = append(result.values[field.Key], cloneRetailFields([]RetailRawField{field})[0])
 		result.present[field.Key] = true
