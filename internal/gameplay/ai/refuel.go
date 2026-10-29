@@ -50,15 +50,11 @@ type refuelPoint struct {
 	x, y     int
 	known    bool
 }
-type refuelMember struct {
-	typeID string
-	free   int64
-}
 type refuelAgent struct {
 	id        string
 	point     refuelPoint
 	space     bool
-	members   []refuelMember
+	members   []ownedTransportMember
 	remaining *int64
 }
 
@@ -151,7 +147,7 @@ func NewObservedRefuelPlanner(ctx context.Context, projection visibility.Project
 				}
 				p.types[definition.ID] = copied
 			}
-			owned.members = append(owned.members, refuelMember{typeID: definition.ID, free: int64(definition.TransportCapacity) - loaded[id]})
+			owned.members = append(owned.members, ownedTransportMember{id: id, typeID: definition.ID, free: int64(definition.TransportCapacity) - loaded[id]})
 		}
 		p.byID[owned.id] = len(p.agents)
 		if agent.Agent.Strength.Transport > 0 && !agent.InSpace {
@@ -208,17 +204,17 @@ func NewObservedRefuelPlanner(ctx context.Context, projection visibility.Project
 	return p, nil
 }
 
-type refuelWork struct {
+type observerDecisionWork struct {
 	ctx  context.Context
 	used uint64
 }
 
-func (w *refuelWork) step() error {
+func (w *observerDecisionWork) step() error {
 	if err := w.ctx.Err(); err != nil {
 		return err
 	}
 	if w.used >= uint64(retail.MaxAnalysisGridWork) {
-		return fmt.Errorf("refuel selection exceeds bounded work")
+		return fmt.Errorf("observer decision exceeds bounded work")
 	}
 	w.used++
 	return nil
@@ -239,7 +235,7 @@ func (p *ObservedRefuelPlanner) squared(x, y int, point refuelPoint) float64 {
 	}
 	return float64(dx*dx + dy*dy)
 }
-func (p *ObservedRefuelPlanner) nearest(points []refuelPoint, x, y int, kind RefuelTargetKind, work *refuelWork) (*RefuelDestination, error) {
+func (p *ObservedRefuelPlanner) nearest(points []refuelPoint, x, y int, kind RefuelTargetKind, work *observerDecisionWork) (*RefuelDestination, error) {
 	var result *RefuelDestination
 	for _, point := range points {
 		if err := work.step(); err != nil {
@@ -272,7 +268,7 @@ func (p *ObservedRefuelPlanner) Find(ctx context.Context, agentID string, x, y i
 		return RefuelSelection{}, fmt.Errorf("refuel requester is not an owned source agent")
 	}
 	request := p.agents[index]
-	work := &refuelWork{ctx: ctx}
+	work := &observerDecisionWork{ctx: ctx}
 	result := func(destination *RefuelDestination, known bool) (RefuelSelection, error) {
 		if err := ctx.Err(); err != nil {
 			return RefuelSelection{}, err
