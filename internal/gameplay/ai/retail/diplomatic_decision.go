@@ -41,6 +41,21 @@ func diplomaticOr(values ...DiplomaticDecision) DiplomaticDecision {
 	}
 	return result
 }
+
+// Unknown conditions can still choose a known outcome when BOTH branches
+// independently agree. Preserve either branch's possible estimate dependency.
+func diplomaticChoice(condition *bool, positive, negative DiplomaticDecision) DiplomaticDecision {
+	if condition != nil {
+		if *condition {
+			return positive
+		}
+		return negative
+	}
+	if positive.Known && negative.Known && positive.Value == negative.Value {
+		return DiplomaticDecision{Value: positive.Value, Known: true, Estimated: positive.Estimated || negative.Estimated}
+	}
+	return DiplomaticDecision{}
+}
 func diplomaticNumber(value *int64, predicate func(int64) bool, estimated bool) DiplomaticDecision {
 	if value == nil {
 		return DiplomaticDecision{}

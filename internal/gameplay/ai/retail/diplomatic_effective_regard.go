@@ -52,8 +52,5 @@ func TestEffectiveRegard(ctx context.Context, threshold int64, facts EffectiveRe
 	default:
 		normal = diplomaticNumber(facts.Regard, func(value int64) bool { return value >= DiplomaticFriendRegard }, false)
 	}
-	if facts.War != nil || normal.Known && normal.Value == warValue {
-		return normal, nil
-	}
-	return DiplomaticDecision{}, nil
+	return diplomaticChoice(facts.War, diplomaticKnown(warValue), normal), nil
 }

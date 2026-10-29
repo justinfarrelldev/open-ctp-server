@@ -282,7 +282,7 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 Unfranchised cities initialize remaining turns to -1, and active franchises also use -1. The normal franchise command admits a foreign city unless its franchise owner is already the actor; it does not require a positive remaining-turn counter. The AI guard therefore deletes/completes a legal first-franchise goal on an ordinary unfranchised foreign city, instead of recognizing successful ownership of that franchise.
 
-**Chosen exclusion:** do not port the reversed/nonsemantic remaining-turn completion guard. Use an authorized known actor-owned franchise/completed-action predicate; lack of foreign franchise intelligence remains unknown, not an invented clear target or a hidden canonical lookup. Ordinary franchise command admission remains authoritative. This is documented ahead of the total-completion/task port; that integration is not yet implemented or claimed complete.
+**Chosen exclusion:** do not port the reversed/nonsemantic remaining-turn completion guard. Use an authorized known actor-owned franchise/completed-action predicate; lack of foreign franchise intelligence remains unknown, not an invented clear target or a hidden canonical lookup. Ordinary franchise command admission remains authoritative. The observer-only total-completion kernel now implements/tests the actor-franchise predicate, explicit unknown intelligence and legal first-franchise baseline; it excludes the counter guard. Authorized live target producers, ordinary franchise tasks and full controller integration remain unfinished.
 
 ## AI-030 — Expulsion goals treat an expellable intruder as complete
 
@@ -290,7 +290,7 @@ Unfranchised cities initialize remaining turns to -1, and active franchises also
 
 The unit predicate is positive eligibility (public CanBeExpelled type flag and standing outside its own owner's territory). The normal expulsion command requires at least one visible expellable foreign unit. Marking that positive condition complete prevents the intended expulsion rather than recognizing that no eligible intruder remains. The released goal call also references an army-level CanBeExpelled member absent from the supplied Army/ArmyData declarations; do not recreate that stale member/pointer dependency.
 
-**Chosen exclusion:** retain the goal for an authorized visible expellable intruder in own territory, and complete it only on known lack of an eligible target or another independently justified completion reason. Missing foreign visibility/counts remain unknown; no hidden army census or foreign private trait read is allowed. Normal expulsion commands enforce legality. This is documented ahead of total-completion/task integration, not a claim that the running controller is complete.
+**Chosen exclusion:** retain the goal for an authorized visible expellable intruder in own territory, and complete it only on known lack of an eligible target or another independently justified completion reason. Missing foreign visibility/counts remain unknown; no hidden army census or foreign private trait read is allowed. Normal expulsion commands enforce legality. The observer-only total-completion kernel now implements/tests positive eligible-target retention, known no-target completion, own-cell/legal-target gates and explicit unknowns without that stale member. Authorized live target producers, ordinary expulsion tasks and full controller integration remain unfinished.
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 
