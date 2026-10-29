@@ -46,8 +46,10 @@ func TestActualNativeEmbassyPreviewOrdinaryRelationAndReadinessAfterRestart(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := knownOrderTarget(before, "ORDER_ESTABLISH_EMBASSY", retail.OrderArmy)
-	target.AgentID = "unit:diplomat"
+	target, err := tester.ObserveTarget(context.Background(), "unit:diplomat", "ORDER_ESTABLISH_EMBASSY", retail.OrderArmy, "target")
+	if err != nil {
+		t.Fatal(err)
+	}
 	preview, err := tester.Test(context.Background(), target)
 	if err != nil || !preview.Decision.Known || preview.Decision.Value != retail.GoalOrderOK || !preview.AllTopLevelReady.Value {
 		t.Fatalf("actual native embassy preview %+v/%v", preview, err)
@@ -80,8 +82,10 @@ func TestActualNativeEmbassyPreviewOrdinaryRelationAndReadinessAfterRestart(t *t
 	if _, err := tester.Test(context.Background(), target); err == nil {
 		t.Fatal("pre-embassy context reused after ordinary event/restart")
 	}
-	target = knownOrderTarget(after, "ORDER_ESTABLISH_EMBASSY", retail.OrderArmy)
-	target.AgentID = "unit:diplomat"
+	target, err = tester.ObserveTarget(context.Background(), "unit:diplomat", "ORDER_ESTABLISH_EMBASSY", retail.OrderArmy, "target")
+	if err != nil {
+		t.Fatal(err)
+	}
 	preview, err = tester.Test(context.Background(), target)
 	if err != nil || !preview.Decision.Known || preview.Decision.Value != retail.GoalOrderNoMovement || preview.AllTopLevelReady.Value {
 		t.Fatal("native post-embassy actual readiness not consumed")

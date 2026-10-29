@@ -60,8 +60,10 @@ func TestActualNativeOrderPreviewOrdinarySinglePartyPaymentAndSpentResultAcrossR
 	if !targetValid {
 		t.Fatal("actual observer city prerequisite missing")
 	}
-	target := knownOrderTarget(before, "ORDER_THROW_PARTY", retail.OrderArmy)
-	target.AgentID = "unit:diplomat"
+	target, err := tester.ObserveTarget(context.Background(), "unit:diplomat", "ORDER_THROW_PARTY", retail.OrderArmy, "target")
+	if err != nil {
+		t.Fatal(err)
+	}
 	result, err := tester.Test(context.Background(), target)
 	if err != nil || !result.Decision.Known || result.Decision.Value != retail.GoalOrderOK {
 		t.Fatalf("actual current ordinary native order result %+v/%v", result, err)
@@ -93,8 +95,10 @@ func TestActualNativeOrderPreviewOrdinarySinglePartyPaymentAndSpentResultAcrossR
 	if _, err := tester.Test(context.Background(), target); err == nil {
 		t.Fatal("pre-action native target frame reused after accepted command/restart")
 	}
-	target = knownOrderTarget(after, "ORDER_THROW_PARTY", retail.OrderArmy)
-	target.AgentID = "unit:diplomat"
+	target, err = tester.ObserveTarget(context.Background(), "unit:diplomat", "ORDER_THROW_PARTY", retail.OrderArmy, "target")
+	if err != nil {
+		t.Fatal(err)
+	}
 	result, err = tester.Test(context.Background(), target)
 	if err != nil || !result.Decision.Known || result.Decision.Value != retail.GoalOrderNoMovement {
 		t.Fatalf("actual spent actor/remaining500 did not produce native NO_MOVEMENT after restart %+v/%v", result, err)

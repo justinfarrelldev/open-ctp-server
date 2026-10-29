@@ -183,7 +183,11 @@
     },
     {
       "path": "internal/gameplay/ai/owned_order.go",
-      "sha256": "d3f1804e742867e87e2b0f53bc01de8d101b4afca65b8d58326864348480ed2d"
+      "sha256": "ef4a5fdfb640078b58cf55e152b340b2b338e1217634ce9a4b9e2abf6d61b33a"
+    },
+    {
+      "path": "internal/gameplay/ai/owned_order_targets.go",
+      "sha256": "dda8ab2fa8f999d0b553a0ded3722b411324e8fb1815d827f493fd1f8fac6838"
     },
     {
       "path": "internal/gameplay/ai/owned_rally_group.go",

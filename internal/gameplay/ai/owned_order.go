@@ -119,6 +119,7 @@ type ownedOrderPolicy struct {
 // by this agent's actual top-level/direct cargo roster, not the map/empire size.
 // No independent mutable order, target, resource or AI authority is introduced.
 type OwnedOrderTester struct {
+	targets   ownedOrderTargetIndex
 	identity  ControllerIdentity
 	revision  int64
 	turn      int
@@ -212,6 +213,10 @@ func NewOwnedOrderTester(ctx context.Context, input ControllerInput) (*OwnedOrde
 		result.orders[order.ID] = ownedOrderPolicy{order: cloneOriginalOrderPolicy(order), policy: policy}
 	}
 	if err := result.prepareGeometry(ctx, projection); err != nil {
+		return nil, err
+	}
+	result.targets, err = prepareOwnedOrderTargets(ctx, projection)
+	if err != nil {
 		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
