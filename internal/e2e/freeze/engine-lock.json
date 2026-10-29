@@ -99,11 +99,15 @@
     },
     {
       "path": "internal/gameplay/ai/controller_component.go",
-      "sha256": "f442b21dc9555245d315ea4ab9628e2c830a20ac3334e7acdfd1606f3e801dde"
+      "sha256": "08712d4752ad6d42c6e978cfa1fd4aee02de9d580e15aac441412716142f6266"
     },
     {
       "path": "internal/gameplay/ai/controller_input.go",
       "sha256": "6346cf6cbcba8d8469d1a920b98ca14dcaa45161f7854f34685073c204879e43"
+    },
+    {
+      "path": "internal/gameplay/ai/controller_work_batch.go",
+      "sha256": "411aa064fbcb96cfc16e2685a8ab3e45346eea9dd67b8eebc4e67af42f2eb677"
     },
     {
       "path": "internal/gameplay/ai/defender_research.go",

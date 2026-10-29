@@ -1,0 +1,17 @@
+# Source-pure work batches and one ordinary command CAS
+
+`ControllerWorkBatch` stages multiple validated component transitions from the SAME immutable current observer input, then emits one original expected sequence/hash work transition for the next real ordinary action/pass. It does not issue bookkeeping noops, persist separately or mutate canonical progress/resources. Draft work is independently owned; the observer snapshot is read-only. Local draft counters are kept at the original sequence (1 for a previously empty draft) so pure planning cannot consume the finite ordinary work counter or overflow it early.
+
+`Append` rejects stale/foreign actor/turn/hash/sequence/digest values and silent root-field loss, preserves unrelated exact numeric lexemes, and reuses the SAME domain task preparers for changed transport/refuel components. Opaque valid work bytes are not evidence of valid task birth, immutable target/member reservations or terminal clear. Original saved task components are validated before advancing any draft turn; final task graphs are validated again and overlapping passenger/carrier/agent reservations are rejected. Source-pure terminal clear followed by new task preparation can therefore share a real command rather than consuming two authoritative sequences.
+
+No callback is executed by the batch itself, no canonical action/fuel/movement/RNG permission is granted, and an empty batch emits no transition. `Checkpoint` uses the original—not a locally staged—CAS, with existing bounded `engine.NewAIPlayerWork` ownership/schema validation. SQL/event/receipt atomicity remains with the ordinary gateway.
+
+## Evidence
+
+Missing-API RED `/tmp/ctp-retail-ai-controller-work-batch-red.log`; GREEN/review `...-controller-work-batch-green.log`, `...-controller-work-batch-review.log`.
+
+Genuine runtime REDs fixed original saved-task postdating being laundered by an unrelated draft-turn advance (`...-controller-batch-postdated-red.log`) and raw fresh opaque CAS bypassing the task's creation frontier (`...-controller-batch-frontier-red.log`). Three pure source components turn base sequence8 into9, not11; sequence max−1 can stage multiple components and emit the one remaining actual sequence max without wrapping. Caller mutation, empty/canceled drafts, stale hash, dropped unrelated root data, exact integer9007199254740993 and duplicate actual task reservations are covered.
+
+The REAL compiled-rule multi-round refuel scenario now stages an explicit same-snapshot owned settlement baseline plus the refuel mission before the FIRST actual move. Both share one accepted ordinary work sequence1. Rejected mechanics commit neither; canonical restart after every action/pass preserves both; later movement and ordinary terminal cleanup/refill cannot erase or falsely advance the fixed baseline (`...-controller-work-batch-command.log`). Initial test fixture omitted the required uninitialized EmpireBounds checkpoint VERSION and was corrected; that fixture error is not a production runtime defect.
+
+This is component-work batching and transport/refuel resource graph validation, **not** a completed typed whole-controller graph/cadence/activation. Complete goal/squad/catalog/event/strategy/diplomatic/governor reference validation, explicit goal-change abort handling, full source phase orchestration and complete-game/replay/huge-map acceptance remain required. The live legacy heuristic is not switched by this addition; independent executable verification remains deferred.

@@ -18,7 +18,7 @@ func TestOwnedRefuelMissionOrdinaryMultiRoundPrefixesRestartAndPhysicalRefill(t 
 	fixture := ownedRefuelFixture()
 	definition := fixture.Projection.Rules.Units[0]
 	definition.Movement = 100
-	runtime := rules.RuntimeRules{Family: "retail", CompatibilityVersion: rules.CTP2CompatibilityVersion, Starter: rules.RuntimeStarter{Domain: engine.DomainAir, Movement: 100, Health: 10, MaxFuel: 500}, Units: []rules.RuntimeUnitDefinition{definition}, Production: []rules.RuntimeProduction{{ID: definition.ID, Kind: "unit"}}, Movement: rules.RuntimeMovement{Configured: true, RetailMovementVersion: 1, Terrains: []rules.RuntimeTerrain{{ID: engine.TerrainPlains, Cost: 100, Domains: []string{engine.DomainAir}}}}, TerrainImprovements: []rules.RuntimeTerrainImprovementDefinition{{ID: "AIRPORT", Airport: true}}}
+	runtime := rules.RuntimeRules{Family: "retail", CompatibilityVersion: rules.CTP2CompatibilityVersion, Starter: rules.RuntimeStarter{Domain: engine.DomainAir, Movement: 100, Health: 10, MaxFuel: 500}, Units: []rules.RuntimeUnitDefinition{definition}, Production: []rules.RuntimeProduction{{ID: definition.ID, Kind: "unit"}}, Movement: rules.RuntimeMovement{Configured: true, RetailMovementVersion: 1, Terrains: []rules.RuntimeTerrain{{ID: engine.TerrainPlains, Cost: 100, Domains: []string{engine.DomainAir}}}}, TerrainImprovements: []rules.RuntimeTerrainImprovementDefinition{{ID: "AIRPORT", Airport: true}}, CityTerritory: &rules.RuntimeCityTerritory{Version: rules.CityTerritoryVersion, BorderIntRadius: 1, BorderSquaredRadius: 1, Sizes: []rules.RuntimeCityInfluenceSize{{ID: "SIZE_SMALL", Population: 2147483647, IntRadius: 2, SquaredRadius: 4}}}}
 	raw, hash, err := rules.CanonicalRuntimeDefinitions(runtime)
 	if err != nil {
 		t.Fatal(err)
@@ -74,9 +74,41 @@ func TestOwnedRefuelMissionOrdinaryMultiRoundPrefixesRestartAndPhysicalRefill(t 
 		if err != nil || step.Command == nil || step.Command.Type != engine.CommandMoveUnit {
 			t.Fatalf("real source prefix%d=%+v %v units=%+v sites=%+v tiles=%+v", index, step, err, in.Projection.Units, in.Projection.Installations, in.Projection.Tiles)
 		}
-		transition, err := PrepareOwnedRefuelCheckpoint(context.Background(), in, mission)
-		if err != nil {
-			t.Fatal(err)
+		var transition *engine.AIWorkTransition
+		if index == 0 {
+			batch, err := NewControllerWorkBatch(context.Background(), in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			world := in.Projection.World
+			base := SettlementMemory{Version: SettlementMemoryVersion, Bounds: retail.EmpireBoundsCheckpoint{Version: retail.EmpireBoundsVersion}, Identity: in.Identity(), Grid: retail.AnalysisGridConfig{Width: world.Width, Height: world.Height, Resolution: 1, WrapX: world.WrapX, WrapY: world.WrapY}, OriginX: world.MinX, OriginY: world.MinY, LastRevision: in.Projection.Revision, LastTurn: in.Projection.Turn}
+			history, err := BeginSettlementCityHistory(context.Background(), in, base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			historyWork, err := PrepareSettlementHistoryCheckpoint(context.Background(), batch.Input(), history)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := batch.Append(context.Background(), historyWork); err != nil {
+				t.Fatal(err)
+			}
+			refuelWork, err := PrepareOwnedRefuelCheckpoint(context.Background(), batch.Input(), mission)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := batch.Append(context.Background(), refuelWork); err != nil {
+				t.Fatal(err)
+			}
+			transition, err = batch.Checkpoint(context.Background())
+			if err != nil || transition.Next.Sequence != 1 {
+				t.Fatal("baseline + source task consumed more than one ordinary work CAS")
+			}
+		} else {
+			transition, err = PrepareOwnedRefuelCheckpoint(context.Background(), in, mission)
+			if err != nil {
+				t.Fatal(err)
+			}
 		}
 		command := engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: fmt.Sprintf("refuel-prefix-%d", index), ActorPlayerID: "own", Type: step.Command.Type, Payload: step.Command.Payload, AI: transition}
 		if index == 0 {
@@ -125,6 +157,9 @@ func TestOwnedRefuelMissionOrdinaryMultiRoundPrefixesRestartAndPhysicalRefill(t 
 	apply(engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: "refuel-terminal-pass", ActorPlayerID: "own", Type: engine.CommandRoundComplete, Payload: []byte(`{}`), AI: transition})
 	if mission, err := OwnedRefuelFromWork(context.Background(), input()); err != nil || mission != nil {
 		t.Fatal("ordinary source pass did not clear completed refuel mission")
+	}
+	if baseline, err := SettlementHistoryFromWork(context.Background(), input()); err != nil || baseline == nil || baseline.State.LastRevision != 1 || baseline.Cursor.Sequence != 1 {
+		t.Fatal("batched immutable settlement baseline disappeared or falsely advanced during refuel execution")
 	}
 	for _, unit := range state.Units {
 		if unit.ID == "a" && (unit.TileID != "t2" || unit.Fuel != 500) {

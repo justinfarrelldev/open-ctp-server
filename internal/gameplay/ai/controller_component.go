@@ -63,6 +63,12 @@ func prepareControllerComponentWork(input ControllerInput, root map[string]json.
 		return nil, err
 	}
 	root[key] = encoded
+	return prepareControllerRootWork(input, root)
+}
+func prepareControllerRootWork(input ControllerInput, root map[string]json.RawMessage) (*engine.AIWorkTransition, error) {
+	if root == nil {
+		return nil, fmt.Errorf("nil prepared controller root")
+	}
 	raw, err := json.Marshal(root)
 	if err != nil {
 		return nil, err
