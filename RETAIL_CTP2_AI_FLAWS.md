@@ -300,6 +300,22 @@ The outer strategy loop admits either GoodyHut or ChokePoint goal types. The cho
 
 **Chosen exclusion:** only observed/authorized hut facts may create GoodyHut-enabled goals; only authorized choke facts may create ChokePoint-enabled goals. Do not attach a hut to another target family or scan hidden canonical cells to decide which goals exist. The source map-target queue kernel now implements/tests the correct target-family guard, source family/type/cell ordering, sparse authorized positive observations, memory labels and no hidden canonical scan. Full actor-bound producers, persistent creation/lifecycle and task/controller integration remain unfinished; no activated controller parity is claimed.
 
+## AI-032 — Needed-force selection dereferences absent strategy data
+
+**Source:** `CTPGoal::Compute_Needed_Troop_Flow`; generated `StrategyRecord.h:Get{Offensive,Defensive,StealthAttack,Bombard,Special,Harass}Ptr` and garrison-count accessors.
+
+The goal ForceMatch bits are used in an exact single-bit switch. Missing/compound values reach a debug-only assert with a null pointer; an absent selected optional strategy block also returns null. The subsequent force-ratio getters dereference it. Own-city garrison locals are uninitialized when optional getters return false, and the defensive/offensive sum is narrowed through signed16 setters.
+
+**Chosen exclusion:** require exactly one supported force mode and an actually available active-strategy block, respecting generated base optional masks rather than inventing overlay presence. Explicitly require garrison facts only in the source own-city branch that consumes them; use checked wide count sums. Missing/compound/unsupported data returns an error, never a null dereference, random count, arbitrary first-bit/default or omitted army. Needed-force core and active-strategy force/count projection are implemented/tested, including all six modes, selected40 goal/default-block bindings, optional-mask behavior, absent/compound modes, missing counts and source constructor zero fields. Live fact/position-strength/task integration remains unfinished.
+
+## AI-033 — Position-strength defender counts are never accumulated
+
+**Source:** `CellUnitList::ComputeStrength`, used by `Squad_Strength::Set_Pos_Strength`.
+
+The output `defend_unit_count` is set to zero and never incremented for any top-level or cargo unit, while ranged counts are accumulated. The surrounding target-strength value loop also dereferences every cell-list entry without the validity guard used by ComputeStrength. Own/cargo live statistics and foreign unknown/private statistics must not be recovered from hidden pools to reproduce these counters.
+
+**Chosen exclusion:** the authorized position-strength producer must count supported positive-defense observed contributions explicitly, reject dangling entries, and keep incomplete/estimated foreign information labelled rather than copying an always-zero counter or unsafe pool dereference. Do not change the source strength satisfaction OR predicate to compensate for the bug. This producer/correction remains unfinished; the needed-force core only consumes explicit supplied authorized strength observations.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.

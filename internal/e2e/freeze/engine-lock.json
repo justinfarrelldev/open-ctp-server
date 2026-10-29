@@ -130,6 +130,10 @@
       "sha256": "18c66aa063d7bbb663394f7bc6befa65d877c1d0223f8cb3408f3d001eba2c33"
     },
     {
+      "path": "internal/gameplay/ai/original_goal_strength.go",
+      "sha256": "a69913cb20ec0aa0847d92f7163bae5d6ead863eb93ffa626ffebad6383ffe33"
+    },
+    {
       "path": "internal/gameplay/ai/original_goals.go",
       "sha256": "3b1515f1a890c038c5141759de4947f424da18eb1e426b2c3232c0fd75a1b656"
     },
@@ -236,6 +240,10 @@
     {
       "path": "internal/gameplay/ai/retail/goal_diplomacy.go",
       "sha256": "9bf79daeb806a9a3b13ada06c40b3fa29af356a0a2dad9d5760be0c46aea4f90"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/goal_strength.go",
+      "sha256": "261cfe25f6acef62cd9d0b12a20608ec73bf6cb97381f0e3c988eb88c37ad28d"
     },
     {
       "path": "internal/gameplay/ai/retail/goal_targets.go",
