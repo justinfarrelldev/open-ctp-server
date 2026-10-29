@@ -193,6 +193,7 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
+	CityTerritory       *rules.RuntimeCityTerritory                 `json:"city_territory,omitempty"`
 	Setup               *SetupSettingsProjection                    `json:"setup,omitempty"`
 	StartingDifficulty  string                                      `json:"starting_difficulty,omitempty"`
 	StartAgeID          string                                      `json:"start_age_id,omitempty"`
@@ -621,8 +622,18 @@ func rulesProjection(state engine.State) *RulesProjection {
 		TerrainImprovements: append([]rules.RuntimeTerrainImprovementDefinition(nil), runtime.TerrainImprovements...),
 		PollutionModel:      cloneRuntimePollutionModel(runtime.PollutionModel),
 		Movement:            &movement,
+		CityTerritory:       cloneRuntimeCityTerritory(runtime.CityTerritory),
 		AI:                  ai,
 	}
+}
+
+func cloneRuntimeCityTerritory(policy *rules.RuntimeCityTerritory) *rules.RuntimeCityTerritory {
+	if policy == nil {
+		return nil
+	}
+	copy := *policy
+	copy.Sizes = append([]rules.RuntimeCityInfluenceSize(nil), policy.Sizes...)
+	return &copy
 }
 
 func cloneCityReports(reports []engine.CityReport) []engine.CityReport {

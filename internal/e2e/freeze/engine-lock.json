@@ -431,7 +431,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "53ab75fad9923dd685d25704434a7783c9962169db0154e769e3fdb4754b94f5"
+      "sha256": "390548eb2f4d51471b1e09149bd023cfd65791a0d1422933f4039cca347dcc4e"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -439,7 +439,11 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "077ccf4ed8ce108ab29ff7b60bfebf36759d138074cb8f35604929d036b2d5af"
+      "sha256": "bcbf1e16945348417593682610ea4924109a1cc971a21ae0074015b4c156882c"
+    },
+    {
+      "path": "internal/gameplay/rules/settlement_score.go",
+      "sha256": "fd171f82b0fa758c44da888f4a2ca2652afc23af1eea03dec6e0ddfb7ad2bffe"
     },
     {
       "path": "internal/gameplay/rules/starting_advances.go",
@@ -523,7 +527,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "80582f5479d7c6929d517e7476bfd7831533a68bc39175134483a77a0096d3e7"
+      "sha256": "74a15e9fc735b23149ef4da4164fea53ac3babcdef6612ac4ea1a3518de24509"
     },
     {
       "path": "internal/runtime/runtime.go",

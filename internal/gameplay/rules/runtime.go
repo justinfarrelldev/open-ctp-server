@@ -245,6 +245,7 @@ type RuntimeGovernmentDefinition struct {
 }
 
 type RuntimeMovement struct {
+	SettlementScoreVersion string `json:"settlement_score_version,omitempty"`
 	// RetailMovementVersion 1 enables released foreign-terrain and first-move rules.
 	// Zero preserves immutable legacy pins.
 	RetailMovementVersion int              `json:"retail_movement_version,omitempty"`
@@ -258,6 +259,7 @@ type RuntimeMovement struct {
 type RuntimeTerrain struct {
 	StartScore               int      `json:"start_score,omitempty"`
 	RiverStartScore          int      `json:"river_start_score,omitempty"`
+	CityStartScore           int      `json:"city_start_score,omitempty"`
 	ID                       string   `json:"id"`
 	Cost                     int      `json:"cost"`
 	Domains                  []string `json:"domains"`
@@ -760,6 +762,9 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if err := validateCellSettlementScores(runtime.Movement); err != nil {
+		return err
+	}
 	if runtime.RandomPolicy != "" && runtime.RandomPolicy != ctp2rng.Version {
 		return errors.New("unsupported runtime random policy")
 	}

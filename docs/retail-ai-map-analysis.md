@@ -74,6 +74,14 @@ AI-020 corrections handle empty/single lists, count the first retained target, a
 
 An exact spatial bucket index replaces the source all-retained-target spacing scan. Integer distance windows split at public wrap seams, including partial final buckets; a naive modulo bucket-neighbor scheme misses some of those cases. Distance comparisons/work and candidate collections are bounded, with independently owned outputs and no global scratch/RNG. Literal source/deviation tests preceded the API (`/tmp/ctp-retail-ai-settlement-selection-red.log`, missing-API RED); GREEN and direct-scanner compatibility/work cases are `/tmp/ctp-retail-ai-settlement-selection-green.log`. The direct scanner is a source-style spacing compatibility reference, not an independent retail execution oracle.
 
-Source score-footprint computation, actual-center city-growth invalidation/penalties, observer empire bounding-area/eligibility production and command/task integration remain unfinished; this selector does not complete the settlement controller.
+### Versioned static settlement facts
+
+New retail runtime projections pin `ctp2-cell-settlement-score-v1` and include the previously missing terrain city score alongside base/river scores. `RuntimeMovement.CellSettlementScore` ports `Cell::GetScore`: base plus observed city/river coefficients, plus base **again** for an observed good. It does not substitute food/production/gold yields. Source signed32 coefficient/sum bounds, known terrain and explicit configuration/version are required; missing legacy coefficients remain unavailable. Unknown versions, duplicate/missing terrain IDs and unversioned city coefficients fail compilation. Empty catalogs do not advertise this capability.
+
+These optional static fields are omitted from absent/legacy pins, preserving their bytes/hashes and behavior. New imports acquire a new ordinary rules hash; no existing save or AI policy is silently upgraded. Source city-size radii are exposed as independently owned static `RulesProjection.CityTerritory` facts; no private live data is added. The additive viewer fields require no client changes to understand existing commands.
+
+Missing-API RED: `/tmp/ctp-retail-ai-settlement-score-data-red.log`, `/tmp/ctp-retail-ai-settlement-public-data-red.log`. Runtime data-admission RED: `/tmp/ctp-retail-ai-settlement-score-data-admission-red.log`. GREEN: `/tmp/ctp-retail-ai-settlement-score-facts-green.log`. Values in formula fixtures are literal source examples, not independently authenticated retail goldens.
+
+Source footprint computation, actual-center city-growth invalidation/penalties, observer empire bounding-area/eligibility production and command/task integration remain unfinished; this selector/static data capability does not complete the settlement controller.
 
 Complete authorized snapshot/city/army-modifier production, strategic-risk accounting, empire summaries, native port/canal/tunnel connectivity, full settlement, path production/trade planning/commands, and policy integration remain unfinished. This is not a complete retail observer-analysis port or live-controller activation.
