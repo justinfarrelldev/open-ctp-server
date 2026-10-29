@@ -132,6 +132,9 @@ func TestOwnedRallyPassProductionMoveOrVirtualGroupingAndEveryCommandRestart(t *
 			if commands != wantCommands || lastAction == "" || pass == nil || !pass.Protocol.Done || !pass.Protocol.ReadyForGoal {
 				t.Fatalf("production command/body count or ready truth incorrect commands=%d pass=%+v", commands, pass)
 			}
+			if pass.ExecutionVersion != OwnedRallyExecutionVersion || !pass.Slots[1].Disabled || !virtual && !pass.Slots[0].Disabled || virtual && pass.Slots[0].Disabled {
+				t.Fatal("actual move/group callbacks lost source flags or disabled unchanged target")
+			}
 			if !pass.Slots[1].Absorbed || pass.Slots[0].AgentID == "unit:medium" {
 				t.Fatal("actual grouping did not durably advance logical aliases")
 			}

@@ -199,15 +199,15 @@
     },
     {
       "path": "internal/gameplay/ai/owned_rally_pass.go",
-      "sha256": "82ff5b8247180272cb1551d7b4c77c5a0423279fef06c36db863cb329a2ebb4a"
+      "sha256": "86be4a4abb661c7b5afdd9cf364b80f1613a1b28db18a26e0c63f981142687e6"
     },
     {
       "path": "internal/gameplay/ai/owned_rally_pass_checkpoint.go",
-      "sha256": "8a5c94c930a8a84a98fd8347edd4c1b2474b26dc04e4cf10b5f9a15044f259f6"
+      "sha256": "06f643993d51904e82350f4212ce544d0e815f2255f567c7ab4073eae27c643e"
     },
     {
       "path": "internal/gameplay/ai/owned_rally_pass_slots.go",
-      "sha256": "fddb910d211e74c441a24c6fdf7f486ad8c9b8688e73c4c42a3ae17a4a338d7d"
+      "sha256": "c5a99aa487ca203038a63b8032be6fa7e7e7e8c10d29c20ebb9fcb7e6f6d683d"
     },
     {
       "path": "internal/gameplay/ai/owned_rally_planner.go",

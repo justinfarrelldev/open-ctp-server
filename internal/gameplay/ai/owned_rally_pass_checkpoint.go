@@ -36,6 +36,9 @@ func validateOwnedRallyPass(ctx context.Context, input ControllerInput, p OwnedR
 	if p.Schema != OwnedRallyPassVersion || p.Identity != input.Identity() || p.Generation == 0 || !ownObservationID(p.TaskID) || len(p.TaskID) > 192 || !ownObservationID(p.TargetTileID) || p.CreatedRevision < 0 || p.CreatedRevision > input.Projection.Revision || p.CreatedTurn < 0 || p.CreatedTurn > input.Projection.Turn || world == nil || p.Protocol.Grid != (retail.AnalysisGridConfig{Width: world.Width, Height: world.Height, Resolution: 1, WrapX: world.WrapX, WrapY: world.WrapY}) || p.Protocol.LastRevision < p.CreatedRevision || p.Protocol.LastRevision > input.Projection.Revision || len(p.OriginalSlots) < 1 || len(p.Slots) != len(p.OriginalSlots) || len(p.Slots) != len(p.Protocol.SourceIDs) || len(p.Slots) > retail.MaxRallyPassAgents || p.Move != nil && p.Group != nil {
 		return fmt.Errorf("invalid/foreign owned rally pass header/geometry/bodies")
 	}
+	if p.ExecutionVersion != "" && p.ExecutionVersion != OwnedRallyExecutionVersion || p.ExecutionVersion == "" && len(p.Attempts) != 0 || len(p.Attempts) > 3*len(p.Slots) {
+		return fmt.Errorf("invalid source rally execution version/attempt history")
+	}
 	originalUnits := make(map[string]bool)
 	logical := make(map[string]bool)
 	for i, slot := range p.OriginalSlots {
@@ -44,6 +47,9 @@ func validateOwnedRallyPass(ctx context.Context, input ControllerInput, p OwnedR
 		}
 		if !rallyPhysicalKey(slot.ID) || slot.ID != slot.AgentID || slot.Absorbed || len(slot.UnitIDs) < 1 || len(slot.UnitIDs) > 12 || logical[slot.ID] || p.Slots[i].ID != slot.ID || p.Protocol.SourceIDs[i] != slot.ID {
 			return fmt.Errorf("invalid original owned rally source slot")
+		}
+		if p.ExecutionVersion == "" && slot.Disabled {
+			return fmt.Errorf("legacy rally work cannot acquire invented execution flags")
 		}
 		logical[slot.ID] = true
 		for _, id := range slot.UnitIDs {
@@ -221,7 +227,11 @@ func PrepareOwnedRallyPassCheckpoint(ctx context.Context, input ControllerInput,
 			for i, slot := range next.OriginalSlots {
 				ids[i] = slot.ID
 			}
-			born, err := BeginOwnedRallyPass(ctx, input, next.TaskID, ids, next.TargetTileID, next.Needed)
+			flags := make(map[string]bool, len(ids))
+			for _, slot := range next.OriginalSlots {
+				flags[slot.ID] = !slot.Disabled
+			}
+			born, err := BeginOwnedRallyPassWithExecution(ctx, input, next.TaskID, ids, next.TargetTileID, next.Needed, flags)
 			if err != nil {
 				return nil, err
 			}
@@ -235,7 +245,7 @@ func PrepareOwnedRallyPassCheckpoint(ctx context.Context, input ControllerInput,
 				}
 			}
 		} else if !sameRallyPass(previous, next) {
-			if previous.Generation != next.Generation || previous.Schema != next.Schema || previous.Identity != next.Identity || previous.TaskID != next.TaskID || previous.CreatedRevision != next.CreatedRevision || previous.CreatedTurn != next.CreatedTurn || previous.TargetTileID != next.TargetTileID || previous.Needed != next.Needed || !reflect.DeepEqual(previous.OriginalSlots, next.OriginalSlots) {
+			if previous.Generation != next.Generation || previous.Schema != next.Schema || previous.Identity != next.Identity || previous.TaskID != next.TaskID || previous.CreatedRevision != next.CreatedRevision || previous.CreatedTurn != next.CreatedTurn || previous.TargetTileID != next.TargetTileID || previous.Needed != next.Needed || previous.ExecutionVersion != next.ExecutionVersion || !reflect.DeepEqual(previous.OriginalSlots, next.OriginalSlots) {
 				return nil, fmt.Errorf("owned rally parent/source birth rebound")
 			}
 			step, err := NextOwnedRallyPassCommand(ctx, input, *previous, garrison)

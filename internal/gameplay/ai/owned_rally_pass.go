@@ -13,12 +13,14 @@ import (
 )
 
 const OwnedRallyPassVersion = "ctp2-observed-rally-pass-v1"
+const OwnedRallyExecutionVersion = "ctp2-source-rally-execution-v1"
 
 type OwnedRallyPassSlot struct {
 	ID       string   `json:"id"`       // immutable logical source slot
 	AgentID  string   `json:"agent_id"` // actual physical alias, changed only by proved grouping
 	UnitIDs  []string `json:"unit_ids"`
 	Absorbed bool     `json:"absorbed,omitempty"`
+	Disabled bool     `json:"disabled,omitempty"`
 }
 type OwnedRallyPassMove struct {
 	ActionID     string             `json:"action_id"`
@@ -31,21 +33,27 @@ type OwnedRallyPassMerge struct {
 	Action retail.RallyAction `json:"action"`
 	Group  OwnedRallyGroup    `json:"group"`
 }
+type OwnedRallyPassAttempt struct {
+	Action   retail.RallyAction `json:"action"`
+	Revision int64              `json:"revision"`
+}
 type OwnedRallyPass struct {
-	Schema          string                         `json:"schema"`
-	Identity        ControllerIdentity             `json:"identity"`
-	Generation      uint64                         `json:"generation"`
-	TaskID          string                         `json:"task_id"`
-	CreatedRevision int64                          `json:"created_revision"`
-	CreatedTurn     int                            `json:"created_turn"`
-	TargetTileID    string                         `json:"target_tile_id"`
-	Needed          retail.GoalStrengthObservation `json:"needed"`
-	OriginalSlots   []OwnedRallyPassSlot           `json:"original_slots"`
-	Slots           []OwnedRallyPassSlot           `json:"slots"`
-	Protocol        retail.RallyPassCheckpoint     `json:"protocol"`
-	Merges          []OwnedRallyPassMerge          `json:"merges,omitempty"`
-	Group           *OwnedRallyGroup               `json:"group,omitempty"`
-	Move            *OwnedRallyPassMove            `json:"move,omitempty"`
+	Schema           string                         `json:"schema"`
+	Identity         ControllerIdentity             `json:"identity"`
+	Generation       uint64                         `json:"generation"`
+	TaskID           string                         `json:"task_id"`
+	CreatedRevision  int64                          `json:"created_revision"`
+	CreatedTurn      int                            `json:"created_turn"`
+	TargetTileID     string                         `json:"target_tile_id"`
+	Needed           retail.GoalStrengthObservation `json:"needed"`
+	OriginalSlots    []OwnedRallyPassSlot           `json:"original_slots"`
+	Slots            []OwnedRallyPassSlot           `json:"slots"`
+	Protocol         retail.RallyPassCheckpoint     `json:"protocol"`
+	Merges           []OwnedRallyPassMerge          `json:"merges,omitempty"`
+	ExecutionVersion string                         `json:"execution_version,omitempty"`
+	Attempts         []OwnedRallyPassAttempt        `json:"attempts,omitempty"`
+	Group            *OwnedRallyGroup               `json:"group,omitempty"`
+	Move             *OwnedRallyPassMove            `json:"move,omitempty"`
 }
 type OwnedRallyPassDecision struct {
 	Next                *OwnedRallyPass
@@ -151,7 +159,23 @@ func ownedRallyPassFrame(ctx context.Context, input ControllerInput, p OwnedRall
 	}
 	return frame, ctx.Err()
 }
+
+// BeginOwnedRallyPass is the source RESET-execution boundary convenience API.
+// Within an existing scheduler pass use explicit inherited execution facts.
 func BeginOwnedRallyPass(ctx context.Context, input ControllerInput, taskID string, ids []string, targetTileID string, needed retail.GoalStrengthObservation) (*OwnedRallyPass, error) {
+	if err := validateOwnedTransportInput(ctx, input); err != nil {
+		return nil, err
+	}
+	if len(ids) < 1 || len(ids) > retail.MaxRallyPassAgents {
+		return nil, fmt.Errorf("source rally commitment bound")
+	}
+	flags := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		flags[id] = true
+	}
+	return BeginOwnedRallyPassWithExecution(ctx, input, taskID, ids, targetTileID, needed, flags)
+}
+func BeginOwnedRallyPassWithExecution(ctx context.Context, input ControllerInput, taskID string, ids []string, targetTileID string, needed retail.GoalStrengthObservation, executable map[string]bool) (*OwnedRallyPass, error) {
 	if err := validateOwnedTransportInput(ctx, input); err != nil {
 		return nil, err
 	}
@@ -169,6 +193,9 @@ func BeginOwnedRallyPass(ctx context.Context, input ControllerInput, taskID stri
 	if work.Pass != nil || work.Generation == ^uint64(0) {
 		return nil, fmt.Errorf("owned rally pass already active/exhausted")
 	}
+	if len(executable) != len(ids) {
+		return nil, fmt.Errorf("source rally execution facts omit/add commitments")
+	}
 	own, err := ObserveOwnedArmies(ctx, input.Projection)
 	if err != nil {
 		return nil, err
@@ -178,14 +205,19 @@ func BeginOwnedRallyPass(ctx context.Context, input ControllerInput, taskID stri
 		byID[agent.Agent.ID] = agent
 	}
 	p := OwnedRallyPass{Schema: OwnedRallyPassVersion, Identity: input.Identity(), Generation: work.Generation + 1, TaskID: taskID, CreatedRevision: input.Projection.Revision, CreatedTurn: input.Projection.Turn, TargetTileID: targetTileID, Needed: needed}
+	p.ExecutionVersion = OwnedRallyExecutionVersion
 	seen := make(map[string]bool)
 	for _, id := range ids {
 		agent, present := byID[id]
 		if !present || seen[id] {
 			return nil, fmt.Errorf("rally source agent is foreign/missing/duplicate")
 		}
+		canExecute, known := executable[id]
+		if !known {
+			return nil, fmt.Errorf("source execution fact is unavailable for commitment")
+		}
 		seen[id] = true
-		slot := OwnedRallyPassSlot{ID: id, AgentID: id, UnitIDs: append([]string(nil), agent.UnitIDs...)}
+		slot := OwnedRallyPassSlot{ID: id, AgentID: id, UnitIDs: append([]string(nil), agent.UnitIDs...), Disabled: !canExecute}
 		p.OriginalSlots = append(p.OriginalSlots, slot)
 		slot.UnitIDs = append([]string(nil), slot.UnitIDs...)
 		p.Slots = append(p.Slots, slot)
@@ -211,6 +243,14 @@ func BeginOwnedRallyPass(ctx context.Context, input ControllerInput, taskID stri
 		return nil, err
 	}
 	return &p, nil
+}
+
+func recordRallyAttempt(p *OwnedRallyPass, action retail.RallyAction, revision int64) {
+	if p.ExecutionVersion != OwnedRallyExecutionVersion {
+		return
+	}
+	p.Attempts = append(p.Attempts, OwnedRallyPassAttempt{Action: action, Revision: revision})
+	p.Slots[rallyPassSlotIndex(p, action.ActorID)].Disabled = true
 }
 
 // Terminal task receipts do not require the old unmodified physical roster:
@@ -303,6 +343,9 @@ func NextOwnedRallyPassCommand(ctx context.Context, input ControllerInput, saved
 				physical, _, _ := ownAgentKey(u)
 				arrived = arrived && present && !u.InSpace && u.TransportID == "" && u.TileID == next.Move.TargetTileID && physical == expectedAlias
 			}
+			if arrived {
+				recordRallyAttempt(&next, *next.Protocol.Pending, input.Projection.Revision)
+			}
 			protocol, err = protocol.Resolve(ctx, frame, retail.RallyActionOutcome{ActionID: next.Move.ActionID, Success: arrived})
 			if err != nil {
 				return result, err
@@ -341,6 +384,9 @@ func NextOwnedRallyPassCommand(ctx context.Context, input ControllerInput, saved
 					next.Slots[source].Absorbed = true
 				} else {
 					next.Slots[source].UnitIDs = append([]string(nil), next.Group.SourceRemainder...)
+				}
+				if next.ExecutionVersion == OwnedRallyExecutionVersion {
+					next.Slots[source].Disabled = true
 				}
 				next.Merges = append(next.Merges, OwnedRallyPassMerge{Action: *action, Group: *next.Group})
 				frame, err = ownedRallyPassFrame(ctx, input, next, byID, rallyPlanner)
@@ -416,6 +462,11 @@ func NextOwnedRallyPassCommand(ctx context.Context, input ControllerInput, saved
 		if err != nil {
 			return result, err
 		}
+		if actor.Disabled && next.ExecutionVersion == OwnedRallyExecutionVersion && movement.Command != nil {
+			movement.Command = nil
+			movement.Status = retail.TaskAlreadyMoved
+			movement.Garrison.Update = nil
+		}
 		result.Known = movement.Known
 		result.Garrison = movement.Garrison
 		if !movement.Known {
@@ -423,6 +474,9 @@ func NextOwnedRallyPassCommand(ctx context.Context, input ControllerInput, saved
 		}
 		if movement.Command == nil {
 			success := movement.Status != retail.TaskFailed
+			if success {
+				recordRallyAttempt(&next, action, input.Projection.Revision)
+			}
 			protocol, err = protocol.Resolve(ctx, frame, retail.RallyActionOutcome{ActionID: action.ID, Success: success})
 			if err != nil {
 				return result, err
