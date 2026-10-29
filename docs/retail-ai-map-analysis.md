@@ -90,6 +90,16 @@ Geometry-compatible unions/expansions own their state; enumeration is cell-bound
 
 Literal source/deviation/restart fixtures preceded the API (`/tmp/ctp-retail-ai-empire-bounds-red.log`, missing-API RED); GREEN and direct small-wrapped-interval/minimality/overflow/work review cases are `/tmp/ctp-retail-ai-empire-bounds-green.log`. The independent geometry checks are ordinary Go review invariants, not an independently executed retail AI oracle.
 
-Source footprint computation, actual-center city-growth invalidation/penalties, actor-event empire-history/bounding-area/eligibility production and command/task integration remain unfinished; these selector/static data/geometry components do not complete the settlement controller.
+### Observer score footprints and city influence
+
+`EvaluateSettlementCandidates` now scores supplied cells inside an explicit empire area, using the source minimum radius2/squared4 on the existing rectangular metric. Public wrap axes are respected and duplicate physical cells on tiny wrapped maps count once. Complete off-map footprints are rejected rather than admitted by the source upper-border off-by-one. Missing footprint/score information is unavailable, never zero or hidden terrain. Known cell sums are checked against source signed32 range.
+
+Current/last-seen city facts keep their actual center. Geometric exclusions use `2*IntRadius+1`; score penalties within MinSettleDistance halve the original sum once with integer truncation, rather than compounding. Fresh derivation after an observed removal/shrink eliminates obsolete source cache rings. Missing public city radius within its admitted maximum exclusion keeps the candidate uncertain. Last-seen score/city effects carry `BasedOnMemory` through the selected target; current continent connectivity does not certify an old center tile. Candidate/city/footprint work is bounded and cancellation discards partial work.
+
+`ai.ObserveSettlement` supplies these facts from only the ordinary viewer DTO/public versioned coefficients and city-radius policy. Unknown river/good/terrain/radius/legacy score facts remain unknown. It validates matching observed city/tile provenance and coordinates, never reads canonical city growth or private terrain. Integration tests feed actual DTO facts through score generation, footprint/exclusion and the selector with literal source outcomes. These are geometric planning candidates, not authority to found a city or bypass unit/rules gates.
+
+Missing-API REDs: `/tmp/ctp-retail-ai-settlement-scoring-red.log`, `/tmp/ctp-retail-ai-settlement-observation-red.log`. GREEN/pipeline/review cases: `/tmp/ctp-retail-ai-settlement-scoring-green.log`. Clipped-border/tiny-wrap/removed-city changes are explicit AI-020 safety/cache deviations, not independently verified retail behavior.
+
+Actor-event empire-history/bounding-area/site/task eligibility and goal/governor/command integration remain unfinished; this component pipeline does not complete the running settlement controller.
 
 Complete authorized snapshot/city/army-modifier production, strategic-risk accounting, empire summaries, native port/canal/tunnel connectivity, full settlement, path production/trade planning/commands, and policy integration remain unfinished. This is not a complete retail observer-analysis port or live-controller activation.

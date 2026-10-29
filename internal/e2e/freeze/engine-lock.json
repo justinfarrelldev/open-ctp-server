@@ -179,7 +179,15 @@
     },
     {
       "path": "internal/gameplay/ai/retail/settlement.go",
-      "sha256": "fb302537719c59d629426a2db057fd299d32b9ca3e0a044becf671169d7bfcc2"
+      "sha256": "d4f905b42faf4f9f8a085a453953ed41b2088f1ad43f985e64dd5873685baa1b"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/settlement_scoring.go",
+      "sha256": "c3c114ad6b30c010b8ae6561e6d92dc3af02e0dfc51b941c893117727fb96193"
+    },
+    {
+      "path": "internal/gameplay/ai/settlement_observation.go",
+      "sha256": "d2ab567b9992cd3fa6593f5c7bd7a046367fbf949ac29323ea190b42c95c79d7"
     },
     {
       "path": "internal/gameplay/combat/http.go",

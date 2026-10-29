@@ -11,23 +11,25 @@ import (
 const SettlementTargetsPerContinent = 25
 
 type SettlementCandidate struct {
-	ID          string
-	X, Y        int
-	Value       *float64
-	Land        bool
-	ContinentID *int
-	CanSettle   bool
+	ID            string
+	X, Y          int
+	Value         *float64
+	Land          bool
+	ContinentID   *int
+	CanSettle     bool
+	BasedOnMemory bool
 }
 type SettlementPolicy struct {
 	MinimumScore, MinimumDistance int64
 	Water                         bool
 }
 type SettlementTarget struct {
-	ID          string
-	X, Y        int
-	Value       float64
-	Land        bool
-	ContinentID int
+	ID            string
+	X, Y          int
+	Value         float64
+	Land          bool
+	ContinentID   int
+	BasedOnMemory bool
 }
 type SettlementSelection struct {
 	Targets                        []SettlementTarget
@@ -83,7 +85,7 @@ func SelectSettlementTargets(ctx context.Context, config AnalysisGridConfig, can
 			result.SkippedUnknown++
 			continue
 		}
-		targets = append(targets, SettlementTarget{ID: candidate.ID, X: candidate.X, Y: candidate.Y, Value: *candidate.Value, Land: candidate.Land, ContinentID: *candidate.ContinentID})
+		targets = append(targets, SettlementTarget{ID: candidate.ID, X: candidate.X, Y: candidate.Y, Value: *candidate.Value, Land: candidate.Land, ContinentID: *candidate.ContinentID, BasedOnMemory: candidate.BasedOnMemory})
 	}
 	sort.SliceStable(targets, func(i, j int) bool { return targets[i].Value > targets[j].Value })
 	counts := make(map[settlementRegion]int)
