@@ -1,0 +1,13 @@
+# Observer-only source goal invalidity/removal
+
+`retail.AssessGoalInvalidity` ports released `CTPGoal::Get_Invalid`; `AssessGoalRemoval` ports its `Get_Removal_Time` boolean composition. These are goal lifecycle predicates, not target producers, `Get_Totally_Complete`, bids or real task bodies.
+
+The source returns immediately for attack/special army targets, and for endgame/unexplored targets. A valid nonempty army does not fall through into unrelated hut/cell flags. City/trade/improvement targets require a known existing city and the specified self/nonself ownership; valid city branches continue to subsequent cell checks. Settlement invalidity is failed source settlement-map eligibility OR known city presence; this is not complete found-city command legality. Hut absence invalidates a hut target.
+
+AI-001 excludes hidden canonical army/unit pools, global city owners, unseen huts and unexplored live settlement occupancy. Every current predicate is supplied explicitly from authorized observation/intelligence. Missing/stale/estimated knowledge is nil, never fabricated false/zero. A visible live member can certify `ArmyNonempty=true` without an exact foreign army census; optional exact army count is independently checked and cannot contradict that predicate or known absence. Unknown invalidity is neither deletion nor permission to execute. Known independent removal reasons can still prove removal despite another unknown gate.
+
+Removal is exactly invalid OR (pinned RemoveWhenComplete AND supplied total-completion decision). Both decisions retain known/unknown; malformed unknown-true states are rejected. Source record identity, target memory, current fact production, diplomacy/total-completion checks and ordinary-command task legality remain separate unfinished work.
+
+Missing-API REDs `/tmp/ctp-retail-ai-goal-validity-red.log` and `...-goal-visible-member-red.log`; GREEN/review `/tmp/ctp-retail-ai-goal-validity-{green,review}.log`. Literal cases cover branch precedence, known lost/foreign/self cities, exploration, absent endgame/huts, unknown settlement predicates, known independent removal, visible-member confidence without hidden counts, malformed flags/counts/contradictions and nil/canceled contexts. These are source-backed deterministic no-RNG predicates, not whole-game or independent retail verification.
+
+Source review also confirmed a distinct original completion bug, AI-029, against `ArmyData::Franchise`, `CityData` initialization and the actual ORDER_FRANCHISE/GOAL_FRANCHISING records. It is documented before implementing total completion; this invalidity helper does not copy that counter-based franchise completion guard.

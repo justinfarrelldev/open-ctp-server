@@ -198,6 +198,10 @@
       "sha256": "e64b5e37496f71ec0f9a177ecd849b866a63aa7985fef11e453fe23fa4c05647"
     },
     {
+      "path": "internal/gameplay/ai/retail/goal_validity.go",
+      "sha256": "577a7d19ac2bd284ff98bfb1a28a91a72c228d9f942c65949c6089497ed0bcfd"
+    },
+    {
       "path": "internal/gameplay/ai/retail/governor.go",
       "sha256": "43f224fc25c5d24412de74348184b137cb1fd40465cc96638ce1434dcc8b4585"
     },

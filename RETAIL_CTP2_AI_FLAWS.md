@@ -276,6 +276,14 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Deviation:** recompute surviving commitments from admitted owned live armies/match references using bounded wide values; remove empty/dead/class-changed references by immutable IDs rather than copying invalid pointer/iterator lifetimes. Goal removals use explicit IDs and retain safe list chronology. No dead/foreign army can become an active resource. Owned-roster reconciliation implements/tests safe dead used/unused/both removal, class/empty/reference cleanup, supported commitment carry and invalid/flagged-complete goal removal; no pointer/iterator lifetime is ported. Complete authorized target/army producers and whole-scheduler/task integration remain unfinished.
 
+## AI-029 — Franchise goals complete before a legal first franchise
+
+**Source:** `CTPGoal::Get_Totally_Complete` checks `UnitPretest_CanCreateFranchise` and returns complete when `GetFranchiseTurnsRemaining() <= 0`; `CityData` constructor/`MakeFranchise`; `ArmyData::Franchise`; `Orders.txt:ORDER_FRANCHISE` and selected `Goals.txt:GOAL_FRANCHISING` (Execute ORDER_FRANCHISE).
+
+Unfranchised cities initialize remaining turns to -1, and active franchises also use -1. The normal franchise command admits a foreign city unless its franchise owner is already the actor; it does not require a positive remaining-turn counter. The AI guard therefore deletes/completes a legal first-franchise goal on an ordinary unfranchised foreign city, instead of recognizing successful ownership of that franchise.
+
+**Chosen exclusion:** do not port the reversed/nonsemantic remaining-turn completion guard. Use an authorized known actor-owned franchise/completed-action predicate; lack of foreign franchise intelligence remains unknown, not an invented clear target or a hidden canonical lookup. Ordinary franchise command admission remains authoritative. This is documented ahead of the total-completion/task port; that integration is not yet implemented or claimed complete.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`.
