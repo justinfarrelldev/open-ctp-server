@@ -6,9 +6,10 @@ import (
 	"math"
 )
 
-// These are the source switch/flag cases relevant to total completion. Other
-// admitted order target pretests map to zero and use TargetValidForOrder.
-type GoalOrderTarget uint8
+// Keep ALL original target bits even where only a subset has explicit source
+// completion cases. Dropping an unrelated bit could turn a compound mask into
+// an exact switch case and change native completion/ordinary target semantics.
+type GoalOrderTarget uint16
 
 const (
 	GoalOrderEnemyArmy GoalOrderTarget = 1 << iota
@@ -18,8 +19,14 @@ const (
 	GoalOrderAttackPosition
 	GoalOrderTradeRoute
 	GoalOrderTerrainImprovement
+	GoalOrderNone
+	GoalOrderEnemyCity
+	GoalOrderOwnCity
+	GoalOrderMovePosition
+	GoalOrderTransport
+	GoalOrderAdjacentPosition
 )
-const allGoalOrderTargets = GoalOrderEnemyArmy | GoalOrderEnemySpecialUnit | GoalOrderEnemySettler | GoalOrderEnemyTradeUnit | GoalOrderAttackPosition | GoalOrderTradeRoute | GoalOrderTerrainImprovement
+const allGoalOrderTargets = GoalOrderEnemyArmy | GoalOrderEnemySpecialUnit | GoalOrderEnemySettler | GoalOrderEnemyTradeUnit | GoalOrderAttackPosition | GoalOrderTradeRoute | GoalOrderTerrainImprovement | GoalOrderNone | GoalOrderEnemyCity | GoalOrderOwnCity | GoalOrderMovePosition | GoalOrderTransport | GoalOrderAdjacentPosition
 
 type GoalActionCheck uint16
 

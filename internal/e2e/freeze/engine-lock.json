@@ -114,6 +114,10 @@
       "sha256": "b3f40cf60af651a75e2052a6cd0dd89207ecf883961562e694dde3c9d7be1e9d"
     },
     {
+      "path": "internal/gameplay/ai/original_goals.go",
+      "sha256": "cd38d54c144df2384826229d9f45e023dd5f85313f8a45f8570b09bb8df8ff67"
+    },
+    {
       "path": "internal/gameplay/ai/original_personality.go",
       "sha256": "4b930bffec26fb66de4768a8ec7e480e12cedd2d0041278d2a5e376dd5989438"
     },
@@ -211,7 +215,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/goal_completion.go",
-      "sha256": "bd52d26964eb2122618b66ea58b69ad86f263513cf6abfeabf1a8d0d2238e395"
+      "sha256": "29f73cc5008e4a89172076d930fce4edd53f04d23ff6fc90e72d8a62c57c5edb"
     },
     {
       "path": "internal/gameplay/ai/retail/goal_diplomacy.go",
@@ -527,7 +531,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_program.go",
-      "sha256": "93b5f0f1167173116cb08257c3d5a6eb986967d44c7539d5163a6ecbb0cb107c"
+      "sha256": "af4cc6cdf5f5f14ac70eb682b59795f41fa9213c715fc28e0d208ba8ed2e457d"
     },
     {
       "path": "internal/gameplay/rules/original_ai_references.go",
@@ -543,7 +547,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_orders_runtime.go",
-      "sha256": "39014b23eaf2265f7480dfe6771f1d9119176608303525bc1914a7c8a63c91c8"
+      "sha256": "a8ce8e65ec08071369303e4fab02af1a3440cfb4668a972132c1d5e09f571020"
     },
     {
       "path": "internal/gameplay/rules/retail_catalog.go",
@@ -579,7 +583,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "c980298124bb8f64040c87981dc365c40014aac2050f19527cd27e938760b00f"
+      "sha256": "7d6ce8aa528584af8f69f8d95806790135fc1794c3525beb6fe07a0d5f0a99ac"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",

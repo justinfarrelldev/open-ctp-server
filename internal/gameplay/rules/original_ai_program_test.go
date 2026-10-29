@@ -66,6 +66,23 @@ DIPLOMACY_CHILD {
 	return program
 }
 
+func TestOriginalAIProgramRecordCollectionOwnsNativeOrderAndFields(t *testing.T) {
+	program := originalAIProgramFixture(t)
+	records := program.Records("Goal")
+	if len(records) != 2 || records[0].Ordinal != 0 || records[0].Record.ID != "GOAL_ROOT" || records[1].Ordinal != 1 || records[1].Record.ID != "GOAL_OTHER" {
+		t.Fatalf("native record collection=%+v", records)
+	}
+	records[0].Record.Fields[0].Values[0] = "mutated"
+	again := program.Records("Goal")
+	if again[0].Record.FirstValue("Execute") != "ORDER_MOVE" {
+		t.Fatal("record collection aliases immutable program")
+	}
+	var absent *OriginalAIProgram
+	if absent.Records("Goal") != nil || program.Records("Unknown") != nil {
+		t.Fatal("missing kind/program invented record collection")
+	}
+}
+
 func TestOriginalAIProgramIndexedRecordOwnsNativeOrdinalAndFields(t *testing.T) {
 	program := originalAIProgramFixture(t)
 	record, known := program.Record("Goal", "goal_other")

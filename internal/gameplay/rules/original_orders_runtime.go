@@ -74,7 +74,11 @@ func projectRetailOrders(orders []RetailOrder) []RuntimeOrderDefinition {
 	}
 	return result
 }
-func validateRuntimeOrders(version, sourceHash string, orders []RuntimeOrderDefinition) error {
+
+// ValidateRuntimeOrders admits complete native order flags/ordinals/coefficients
+// or explicit legacy absence. An activated original-policy binder must separately
+// require presence and close its goal Execute references against this table.
+func ValidateRuntimeOrders(version, sourceHash string, orders []RuntimeOrderDefinition) error {
 	if version == "" && sourceHash == "" && len(orders) == 0 {
 		return nil
 	}

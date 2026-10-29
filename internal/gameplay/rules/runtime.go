@@ -813,7 +813,7 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 		}
 		seenUnits[unit.ID] = struct{}{}
 	}
-	if err := validateRuntimeOrders(runtime.OrderSchemaVersion, runtime.OrderSourceSHA256, runtime.Orders); err != nil {
+	if err := ValidateRuntimeOrders(runtime.OrderSchemaVersion, runtime.OrderSourceSHA256, runtime.Orders); err != nil {
 		return err
 	}
 	if err := validateRuntimeAges(runtime.Ages, runtime.StartAgeID, runtime.EndAgeID); err != nil {

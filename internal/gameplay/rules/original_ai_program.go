@@ -2,6 +2,7 @@ package rules
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -68,6 +69,20 @@ func (p *OriginalAIProgram) Record(kind, id string) (OriginalAIIndexedRecord, bo
 	return OriginalAIIndexedRecord{Ordinal: ordinal, Record: record}, true
 }
 
+// Records returns independently owned records in native per-kind database
+// order. A missing kind/program is absent, not an invented ordinal0 record.
+func (p *OriginalAIProgram) Records(kind string) []OriginalAIIndexedRecord {
+	if p == nil || len(p.records[kind]) == 0 {
+		return nil
+	}
+	result := make([]OriginalAIIndexedRecord, 0, len(p.records[kind]))
+	for id, record := range p.records[kind] {
+		record.Fields = cloneRetailFields(record.Fields)
+		result = append(result, OriginalAIIndexedRecord{Ordinal: p.ordinals[kind][id], Record: record})
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i].Ordinal < result[j].Ordinal })
+	return result
+}
 func (p *OriginalAIProgram) ContentHash() string {
 	if p == nil {
 		return ""

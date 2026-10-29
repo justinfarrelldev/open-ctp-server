@@ -7,6 +7,16 @@ import (
 	"testing"
 )
 
+func TestGoalCompletionPreservesFullCombinedNativeOrderTargetMask(t *testing.T) {
+	policy := GoalCompletionPolicy{OrderTarget: GoalOrderEnemyArmy | GoalOrderOwnCity, ArmyTargetReference: true}
+	facts := goalCompletionBaseline()
+	facts.TargetArmySelf = goalBool(true)
+	got, err := AssessGoalCompletion(context.Background(), policy, facts)
+	if err != nil || got != diplomaticKnown(false) {
+		t.Fatalf("compound native mask wrongly became exact EnemyArmy switch case: %+v %v", got, err)
+	}
+}
+
 func TestGoalCompletionSourceOrderAndActionFamilies(t *testing.T) {
 	for _, test := range []struct {
 		name   string
