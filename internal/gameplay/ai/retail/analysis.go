@@ -35,6 +35,7 @@ type AnalysisObservation struct {
 	Relations []AnalysisRelation
 	Forces    []AnalysisForce
 	Cities    []AnalysisCity
+	Routes    []AnalysisTradeRoute
 }
 type AnalysisValues struct {
 	Threat, Power, EnemyValue, AlliedValue int64
@@ -43,9 +44,11 @@ type AnalysisValues struct {
 	ValueIncomplete, Estimated bool
 }
 type analysisActor struct {
-	relation                   AnalysisRelation
-	threat, value              *AnalysisGrid
-	valueIncomplete, estimated bool
+	relation                    AnalysisRelation
+	threat, value               *AnalysisGrid
+	valueIncomplete, estimated  bool
+	tradeRisk, piracyLoss       *AnalysisGrid
+	tradeRiskKnown, piracyKnown bool
 }
 type ObserverAnalysis struct {
 	config                                AnalysisGridConfig
@@ -58,6 +61,8 @@ type ObserverAnalysis struct {
 	ownValuesComplete, ownMetricsComplete bool
 	ownTotalValue                         int64
 	maxima                                AnalysisValues
+	piracyIncome                          map[[2]string]int64
+	piracyValuesIncomplete                bool
 }
 
 // NewObserverAnalysis consumes an explicit authorized observation frame, never
@@ -71,7 +76,7 @@ func NewObserverAnalysis(ctx context.Context, input AnalysisObservation) (*Obser
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(input.ViewerID) == "" || len(input.Relations) == 0 || len(input.Relations) > 64 || len(input.Forces) > MaxAnalysisGridCells || len(input.Cities) > MaxAnalysisGridCells-len(input.Forces) {
+	if strings.TrimSpace(input.ViewerID) == "" || len(input.Relations) == 0 || len(input.Relations) > 64 || len(input.Forces) > MaxAnalysisGridCells || len(input.Cities) > MaxAnalysisGridCells-len(input.Forces) || len(input.Routes) > MaxAnalysisGridCells-len(input.Forces)-len(input.Cities) {
 		return nil, fmt.Errorf("invalid observer analysis identity/size")
 	}
 	model := &ObserverAnalysis{config: input.Grid, viewerID: input.ViewerID, byActor: make(map[string]int, len(input.Relations)), byOwnCity: make(map[string]int), ownValuesComplete: true, ownMetricsComplete: true}
@@ -99,7 +104,7 @@ func NewObserverAnalysis(ctx context.Context, input AnalysisObservation) (*Obser
 	cells := width * height
 	// Retained fields plus conservative construction/copy/relaxation scratch
 	// allowance are bounded together, before allocating any dense field arrays.
-	if cells > MaxAnalysisGridCells/(len(model.actors)*2+3) {
+	if cells > MaxAnalysisGridCells/(len(model.actors)*4+3) {
 		return nil, fmt.Errorf("observer analysis exceeds total field bound")
 	}
 	if cells > MaxAnalysisGridWork/(len(model.actors)*16) {
@@ -157,6 +162,9 @@ func NewObserverAnalysis(ctx context.Context, input AnalysisObservation) (*Obser
 			model.cities = append(model.cities, city)
 		}
 	}
+	if err := model.admitTradeRoutes(ctx, input.Routes, valueSeeds, MaxAnalysisGridCells-len(input.Forces)-len(input.Cities)); err != nil {
+		return nil, err
+	}
 	for actor := range model.actors {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -187,7 +195,7 @@ func NewObserverAnalysis(ctx context.Context, input AnalysisObservation) (*Obser
 	return model, nil
 }
 func (m *ObserverAnalysis) aggregate(x, y int, maxima bool) AnalysisValues {
-	var result AnalysisValues
+	result := AnalysisValues{ValueIncomplete: m.piracyValuesIncomplete}
 	for _, actor := range m.actors {
 		relation := actor.relation
 		if relation.PlayerID != m.viewerID && !relation.Contact {

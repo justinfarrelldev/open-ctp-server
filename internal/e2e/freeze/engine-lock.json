@@ -82,6 +82,10 @@
       "sha256": "9db838784e725e384fc57e515274556873996f861b18eb6d2e863da261ed7b90"
     },
     {
+      "path": "internal/gameplay/ai/analysis_routes.go",
+      "sha256": "7446c912f36811e6d85d12325b8f2b20e306347c53bf648ae17be1e405ff7281"
+    },
+    {
       "path": "internal/gameplay/ai/controller_input.go",
       "sha256": "dc46dd91b195e6473b336a303fb8848a185bf7f1ad5f048e81f62c128b5ceae0"
     },
@@ -107,11 +111,15 @@
     },
     {
       "path": "internal/gameplay/ai/retail/analysis.go",
-      "sha256": "dfed07338b4e2131d4fbc16c429e2cb506a177ec3af2f38e4bed758c9fce352c"
+      "sha256": "edfc4ae47ae960af7a3d400be8a6f873f05df9c8fe6bff94062cb165304a56d2"
     },
     {
       "path": "internal/gameplay/ai/retail/analysis_grid.go",
       "sha256": "a0acb0beb092165b7ec0e37702389d64baa4aebf31c92df68a5eba56b7efeeda"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/analysis_trade.go",
+      "sha256": "59b2991f60ec7e312d313b300de15570a12f9d71dcb9530af112b241655afa5d"
     },
     {
       "path": "internal/gameplay/ai/retail/arithmetic.go",

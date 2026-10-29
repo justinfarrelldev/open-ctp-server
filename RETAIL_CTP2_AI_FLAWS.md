@@ -40,7 +40,7 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Chosen mitigation:** Validate an optional route path before analysis, skip invalid/empty paths for per-cell attribution, preserve valid-route integer rounding, and emit a bounded private diagnostic without hidden path contents. The controller must not repair or mutate authoritative routes. Test empty/missing/stale paths and positive valid paths.
 
-**Status:** Documented port requirement; full retail trade-risk analysis is **not implemented**.
+**Status:** The observer trade-risk core now handles missing/empty paths as explicitly unknown/unusable per-cell risk, retains source floating/truncation order for valid paths and never mutates/repairs authoritative routes. The viewer-route producer rejects stale endpoints and does not invent the path omitted by the current DTO. Scoped knowledge flags/finite admission provide bounded private diagnostics without path contents. Complete authorized path production, trade planning and live integration remain unfinished.
 
 ## AI-005 — Unchecked goal-limit narrowing
 
@@ -177,6 +177,16 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 **Chosen mitigation:** Use each authorized contributing unit's own health, keep hidden cargo absent, and label public-type estimates as estimates rather than hidden actual strength. Retain source category/transport semantics only where safe and supported by authorized facts.
 
 **Status:** The viewer-DTO force producer now uses each authorized cargo unit's own HP, omits absent hidden cargo, labels foreign public-type strength estimates and never consumes foreign private live counters. Source loaded-carrier contribution semantics are otherwise retained. Checked products/public-type/position admission and cancellation are tested, including real-projector hidden-live-state noninterference. Complete army/combat modifier production, nested-transport support, full observer-frame/task integration and live activation remain unfinished.
+
+## AI-019 — Piracy value depends on player clear order
+
+**Source:** `ai/mapanalysis/mapanalysis.cpp:BeginTurn`, `AddPiracyIncome`; `mapanalysis.h:GetTradeAtRisk/GetPiracyLoss`.
+
+**Evidence:** The per-player loop clears that player's value grid, then processing a victim's routes adds value to the pirate's grid. A pirate processed later subsequently clears that contribution, so identical piracy can produce different asset value by player ordinal. Route/income/cell accessors also narrow sint32 accounting to sint16. Unknown/empty paths must not be divided into per-cell amounts or filled from hidden geography (AI-004/001).
+
+**Chosen mitigation:** Admit all observer-authorized route contributions before constructing any actor field, retain source scaled-per-cell floating truncation and no-relax trade/loss fields, use checked/wider accounting, and carry explicit unknown path/value/piracy states. Unknown intelligence is not zero real trade or a license to query hidden route paths.
+
+**Status:** Observer trade-risk/loss/income/value-credit core and viewer-route observation producer are implemented/tested. Contributions precede field builds, source scaled path truncation and unrelaxed trade/loss fields are preserved, accounting is widened/checked, and unknown route/path/piracy states remain explicit. Runtime review REDs corrected known-no-piracy versus unknown amount and accidental consumption of a foreign route's private amount. Complete authorized path production, trade planning/commands and activation remain unfinished.
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 
