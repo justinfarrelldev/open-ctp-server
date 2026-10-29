@@ -196,7 +196,7 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Chosen mitigation:** Fresh observer-relative, owned settlement facts; preserve the actual city center; safely handle zero/one target, count and bonus the candidate actually retained, then enforce per-continent caps/spacing with stable deterministic ties and bounded checked geometry. Unknown/unobserved scores/terrain/continents must not be filled from canonical state.
 
-**Status:** Source audit recorded; complete settlement implementation/producer/integration remains unfinished. No crash/iterator bug is carried into a live replacement.
+**Status:** Safe source-ranked candidate selection now handles zero/one target, counts/bonuses the actual first retained target, preserves stable ties and per-land/water-continent caps, and enforces exact spacing with a bounded spatial index instead of quadratic all-retained scans. Scoring, actual-center growth/invalidation, bounding-area/eligibility producers and full live integration remain unfinished. No iterator crash is copied into the selector.
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 
