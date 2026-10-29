@@ -374,6 +374,8 @@ A Medium-first/Small-second request fits a flexible-one-slot then Small-only-one
 
 **Status:** Required for the full rally-pass coordinator; current corrected completion/partner predicates and actual co-located ordinary grouping body do not submit these defective full-pass move sequences. Complete pass/goal/scheduler integration remains unfinished.
 
+The source-pure full rally-pass coordinator now short-circuits corrected completion, yields whole body requests in historical temporary-list order, waits for body outcomes, groups actual co-location before any reciprocal, and constructs legitimate counter destinations from fresh primary positions. Literal source/strict restart cases and real ordinary move/reverse-group/CAS/every-command-restart/terminal-pass scenarios exercise these exclusions. The latter explicitly uses a test-only protocol envelope; production logical-slot/alias/reservation wrapper and all native task variants/controller orchestration remain unfinished. See [rally pass](docs/retail-ai-rally-pass.md).
+
 ## AI-042 — Non-ground city departure writes uninitialized garrison outputs
 
 **Source:** `ai/strategy/goals/ctpgoal.cpp:CTPGoal::NeededForGarrison` returns false for a movement mask without Land/Mountain BEFORE assigning its `sint8 &new_garrison` and `double &new_garrison_strength` outputs. `FollowPathToTask` declares both locals without initialization and, for an army in a city, writes them to CityData whenever the predicate returns false. An air/sea departure can therefore overwrite cached city garrison count/strength with indeterminate values; the no-city branch's unset outputs must not be consumed either.

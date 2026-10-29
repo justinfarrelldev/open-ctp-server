@@ -386,6 +386,18 @@
       "sha256": "a5d0c04fa37590d42abcda346d7532c8e790bac6abceb0b36ffe072c19864ae6"
     },
     {
+      "path": "internal/gameplay/ai/retail/rally_pass.go",
+      "sha256": "ac9ba05294aaec280a9624ff02be7cca86da494b441f5113c2684a8044e87f9f"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/rally_pass_checkpoint.go",
+      "sha256": "74aa03d0f40e294545045279fee7fb26add08b7947f70dc69cfd35856e26fa99"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/rally_pass_progress.go",
+      "sha256": "374d5944120174bcdb92ebacf2c0865d54f7889087da672a8232d8edc4dd697b"
+    },
+    {
       "path": "internal/gameplay/ai/retail/reconciliation.go",
       "sha256": "049659a677b669742f7a380cf85cf01b8c6abeb25f091b455253fce87d74b167"
     },
