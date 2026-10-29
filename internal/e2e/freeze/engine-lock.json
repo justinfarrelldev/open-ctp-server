@@ -186,8 +186,16 @@
       "sha256": "c3c114ad6b30c010b8ae6561e6d92dc3af02e0dfc51b941c893117727fb96193"
     },
     {
+      "path": "internal/gameplay/ai/settlement_memory.go",
+      "sha256": "34cee08e9346829d5958ea24231b0accdd20f2ce8ea3f0d42f249e9dd0574611"
+    },
+    {
       "path": "internal/gameplay/ai/settlement_observation.go",
       "sha256": "d2ab567b9992cd3fa6593f5c7bd7a046367fbf949ac29323ea190b42c95c79d7"
+    },
+    {
+      "path": "internal/gameplay/ai/settlement_planner.go",
+      "sha256": "001aac93a1eac40b885e468da82d22ceb2c0f5b92e6d4b6bd5d161634dbf1295"
     },
     {
       "path": "internal/gameplay/combat/http.go",
