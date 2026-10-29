@@ -2,7 +2,6 @@ package ai
 
 import (
 	"context"
-	"encoding/hex"
 	"fmt"
 	"math"
 	"strconv"
@@ -113,13 +112,7 @@ func (p *OriginalGoalPolicies) Goals() []OriginalGoalPolicy {
 	}
 	return result
 }
-func originalGoalHashValid(value string) bool {
-	if len(value) != 64 || value != strings.ToLower(value) {
-		return false
-	}
-	_, err := hex.DecodeString(value)
-	return err == nil
-}
+func originalGoalHashValid(value string) bool { return controllerHashValid(value) }
 
 // CompileOriginalGoalPolicies closes every admitted Goal Execute reference
 // against the exact public order pin. It cannot turn an ID-only legacy table or

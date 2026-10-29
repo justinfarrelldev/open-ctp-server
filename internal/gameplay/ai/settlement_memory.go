@@ -18,12 +18,8 @@ import (
 const SettlementMemoryVersion = "ctp2-observed-settlement-memory-v1"
 const MaxSettlementMemoryBytes = 8 << 20
 
-type SettlementIdentity struct {
-	GameID    int64  `json:"game_id"`
-	PlayerID  string `json:"player_id"`
-	RulesHash string `json:"rules_hash"`
-	AIHash    string `json:"ai_hash"`
-}
+// Alias keeps existing snapshot/event-memory API and canonical bytes unchanged.
+type SettlementIdentity = ControllerIdentity
 type SettlementCityHistory struct {
 	ID              string `json:"id"`
 	TileID          string `json:"tile_id"`
@@ -44,18 +40,9 @@ type SettlementMemory struct {
 	Cities       []SettlementCityHistory       `json:"cities,omitempty"`
 }
 
-func settlementHashValid(value string) bool {
-	if len(value) != 64 || value != strings.ToLower(value) {
-		return false
-	}
-	_, err := hex.DecodeString(value)
-	return err == nil
-}
+func settlementHashValid(value string) bool { return controllerHashValid(value) }
 func validateSettlementIdentity(identity SettlementIdentity) error {
-	if identity.GameID < 1 || strings.TrimSpace(identity.PlayerID) == "" || !utf8.ValidString(identity.PlayerID) || !settlementHashValid(identity.RulesHash) || !settlementHashValid(identity.AIHash) {
-		return fmt.Errorf("invalid settlement game/actor/rules/catalog identity")
-	}
-	return nil
+	return validateControllerIdentity(identity)
 }
 func validateSettlementMemory(ctx context.Context, memory SettlementMemory, expected SettlementIdentity) error {
 	if ctx == nil {

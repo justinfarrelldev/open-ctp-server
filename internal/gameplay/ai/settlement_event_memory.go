@@ -7,24 +7,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"math"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
-
-func decodeStrictSettlementJSON(raw []byte, target any) error {
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil {
-		return err
-	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
-		return fmt.Errorf("trailing settlement component JSON")
-	}
-	return nil
-}
 
 const SettlementEventMemoryVersion = "ctp2-observed-settlement-events-v1"
 
@@ -121,7 +108,7 @@ func DecodeSettlementEventMemory(ctx context.Context, raw []byte, hash string, e
 		return SettlementEventMemory{}, fmt.Errorf("settlement event memory digest mismatch")
 	}
 	var memory SettlementEventMemory
-	if err := decodeStrictSettlementJSON(raw, &memory); err != nil {
+	if err := decodeStrictControllerJSON(raw, &memory); err != nil {
 		return SettlementEventMemory{}, err
 	}
 	if err := validateSettlementEventMemory(ctx, memory, expected); err != nil {

@@ -98,6 +98,10 @@
       "sha256": "03642bb8bbf6a0d367e03f1e1d3cd98f5cfacdfe10dc402e2c9fdd5674d25f21"
     },
     {
+      "path": "internal/gameplay/ai/controller_component.go",
+      "sha256": "4510721e67947e700eddf4c743d84defcbb7bcc050fd3985797dada11e295a72"
+    },
+    {
       "path": "internal/gameplay/ai/controller_input.go",
       "sha256": "6346cf6cbcba8d8469d1a920b98ca14dcaa45161f7854f34685073c204879e43"
     },
@@ -114,8 +118,20 @@
       "sha256": "b3f40cf60af651a75e2052a6cd0dd89207ecf883961562e694dde3c9d7be1e9d"
     },
     {
+      "path": "internal/gameplay/ai/goal_checkpoint.go",
+      "sha256": "883c0642f5313e7771e3fb99dda888f467e36ee15db1fd340522b5b7a3dfaeb6"
+    },
+    {
+      "path": "internal/gameplay/ai/goal_memory.go",
+      "sha256": "e760b485a9522c331905c6e1b295f5009df52f1c1897fb0c24b620cd3575d3b2"
+    },
+    {
+      "path": "internal/gameplay/ai/goal_roster.go",
+      "sha256": "18c66aa063d7bbb663394f7bc6befa65d877c1d0223f8cb3408f3d001eba2c33"
+    },
+    {
       "path": "internal/gameplay/ai/original_goals.go",
-      "sha256": "cd38d54c144df2384826229d9f45e023dd5f85313f8a45f8570b09bb8df8ff67"
+      "sha256": "3b1515f1a890c038c5141759de4947f424da18eb1e426b2c3232c0fd75a1b656"
     },
     {
       "path": "internal/gameplay/ai/original_personality.go",
@@ -283,11 +299,11 @@
     },
     {
       "path": "internal/gameplay/ai/settlement_checkpoint.go",
-      "sha256": "d10941643a66111b9611b73ffe4145a38883fe4bc44f55164caca6d4b33233e3"
+      "sha256": "eaaa8578ca249e414f84a34ac2e267016ce98f7ed29743778362c2f40d8bcb88"
     },
     {
       "path": "internal/gameplay/ai/settlement_event_memory.go",
-      "sha256": "80b5a9a9b8178c04d9476d54e17eaafb7fbe1ced8f5d0df1d8d08e77801aa54d"
+      "sha256": "645806ada238b2c7e7acdbc63fa8e31ca38ecbd30077cbc697b83fa9acea8838"
     },
     {
       "path": "internal/gameplay/ai/settlement_events.go",
@@ -295,7 +311,7 @@
     },
     {
       "path": "internal/gameplay/ai/settlement_memory.go",
-      "sha256": "34cee08e9346829d5958ea24231b0accdd20f2ce8ea3f0d42f249e9dd0574611"
+      "sha256": "e44408aceab32b7a66fd47de062081d3a9c79affbfeb1fc022c430cf9b451958"
     },
     {
       "path": "internal/gameplay/ai/settlement_observation.go",

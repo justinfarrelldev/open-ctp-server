@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
@@ -12,42 +11,10 @@ import (
 
 const settlementHistoryWorkKey = "settlement_history"
 
-type settlementHistoryEnvelope struct {
-	Data   []byte `json:"data"`
-	SHA256 string `json:"sha256"`
-}
+type settlementHistoryEnvelope = controllerComponentEnvelope
 
 func settlementWorkRoot(ctx context.Context, input ControllerInput) (map[string]json.RawMessage, error) {
-	if ctx == nil {
-		return nil, fmt.Errorf("settlement checkpoint requires context")
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	identity := SettlementIdentity{GameID: input.GameID, PlayerID: input.Projection.ViewerPlayerID, RulesHash: input.RulesHash, AIHash: input.CatalogHash}
-	if err := validateSettlementIdentity(identity); err != nil {
-		return nil, err
-	}
-	if input.Version != engine.AIControllerVersion {
-		return nil, fmt.Errorf("unsupported settlement checkpoint controller")
-	}
-	schema, _ := json.Marshal(engine.AIControllerVersion)
-	if input.Work == nil {
-		return map[string]json.RawMessage{"schema": schema}, nil
-	}
-	work := input.Work
-	if work.PlayerID != identity.PlayerID || work.Turn > input.Projection.Turn {
-		return nil, fmt.Errorf("foreign/future settlement checkpoint work")
-	}
-	checked, err := engine.NewAIPlayerWork(work.PlayerID, work.Turn, work.Sequence, work.Data)
-	if err != nil || checked.ContentHash != work.ContentHash {
-		return nil, fmt.Errorf("invalid private work bytes/digest")
-	}
-	var root map[string]json.RawMessage
-	if err := json.Unmarshal(work.Data, &root); err != nil {
-		return nil, err
-	}
-	return root, nil
+	return controllerWorkRoot(ctx, input)
 }
 func settlementHistoryFromRoot(ctx context.Context, input ControllerInput, root map[string]json.RawMessage) (*SettlementEventMemory, error) {
 	raw, present := root[settlementHistoryWorkKey]
@@ -55,12 +22,15 @@ func settlementHistoryFromRoot(ctx context.Context, input ControllerInput, root 
 		return nil, nil
 	}
 	var envelope settlementHistoryEnvelope
-	if err := decodeStrictSettlementJSON(raw, &envelope); err != nil {
+	if err := decodeStrictControllerJSON(raw, &envelope); err != nil {
 		return nil, err
 	}
 	identity := SettlementIdentity{GameID: input.GameID, PlayerID: input.Projection.ViewerPlayerID, RulesHash: input.RulesHash, AIHash: input.CatalogHash}
 	memory, err := DecodeSettlementEventMemory(ctx, envelope.Data, envelope.SHA256, identity)
 	if err != nil {
+		return nil, err
+	}
+	if err := validateControllerComponentTurn(input, memory.State.LastTurn); err != nil {
 		return nil, err
 	}
 	if err := validateSettlementEventInput(ctx, input, memory); err != nil {
@@ -129,26 +99,5 @@ func PrepareSettlementHistoryCheckpoint(ctx context.Context, input ControllerInp
 	if err != nil {
 		return nil, err
 	}
-	encoded, err := json.Marshal(settlementHistoryEnvelope{Data: data, SHA256: hash})
-	if err != nil {
-		return nil, err
-	}
-	root[settlementHistoryWorkKey] = encoded
-	raw, err := json.Marshal(root)
-	if err != nil {
-		return nil, err
-	}
-	transition := &engine.AIWorkTransition{}
-	if input.Work != nil {
-		if input.Work.Sequence == math.MaxUint64 {
-			return nil, fmt.Errorf("private work sequence exhausted")
-		}
-		transition.ExpectedSequence = input.Work.Sequence
-		transition.ExpectedHash = input.Work.ContentHash
-	}
-	transition.Next, err = engine.NewAIPlayerWork(input.Projection.ViewerPlayerID, input.Projection.Turn, transition.ExpectedSequence+1, raw)
-	if err != nil {
-		return nil, err
-	}
-	return transition, nil
+	return prepareControllerComponentWork(input, root, settlementHistoryWorkKey, data, hash)
 }

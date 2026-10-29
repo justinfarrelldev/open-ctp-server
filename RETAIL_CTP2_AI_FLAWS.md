@@ -88,7 +88,7 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Chosen mitigation:** Make equal-priority order explicit: recorded creation sequence (oldest first), then stable goal ID if sequences coincide. Preserve historical plan/agent order for equal matching values and goal database ordinal for cross-type undercommit ties. This matches priority-only stable-list intent and deliberately avoids pointer-dependent behavior on implementations selecting the standard pair comparator. Exact original-binary tie behavior still requires an independent trace; the source header alone is not proof.
 
-**Status:** Implemented and tested in the allocation kernel. The running controller has not switched; durable recording/versioning of new-policy creation sequences remains part of the unimplemented AI-memory integration.
+**Status:** Allocation ordering and actor/pin-bound map-goal creation sequences are implemented/tested. Versioned pending/live queues preserve native per-type order and settlement-only duplicate merge, consume IDs without reuse, survive canonical checkpoints and ordinary-command work CAS/restart, and reject rewinds/rebinding/resurrected IDs. The running controller has not switched; complete event/target lifecycle, whole-controller memory/actions and activation remain unfinished.
 
 ## AI-010 — Packed vision references and overflowing legacy ranges
 
