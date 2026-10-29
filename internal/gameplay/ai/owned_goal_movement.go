@@ -32,6 +32,7 @@ type OwnedGoalMovementPlanner struct {
 	revision int64
 	turn     int
 	cities   map[string]string
+	bonuses  map[string]float64
 	agents   map[string]ownedGarrisonAgent
 	route    *OwnedRoutePlanner
 }
@@ -59,7 +60,7 @@ func NewOwnedGoalMovementPlanner(ctx context.Context, input ControllerInput) (*O
 	if err != nil {
 		return nil, err
 	}
-	planner := &OwnedGoalMovementPlanner{identity: input.Identity(), revision: input.Projection.Revision, turn: input.Projection.Turn, cities: make(map[string]string), agents: make(map[string]ownedGarrisonAgent, len(frame.roster.Agents)), route: route}
+	planner := &OwnedGoalMovementPlanner{identity: input.Identity(), revision: input.Projection.Revision, turn: input.Projection.Turn, cities: make(map[string]string), bonuses: make(map[string]float64), agents: make(map[string]ownedGarrisonAgent, len(frame.roster.Agents)), route: route}
 	seenCities := make(map[string]bool)
 	for _, city := range input.Projection.Cities {
 		if err := ctx.Err(); err != nil {
@@ -73,6 +74,12 @@ func NewOwnedGoalMovementPlanner(ctx context.Context, input ControllerInput) (*O
 		}
 		seenCities[city.ID] = true
 		planner.cities[city.TileID] = city.ID
+		if city.DefenderBonus != nil {
+			if math.IsNaN(*city.DefenderBonus) || math.IsInf(*city.DefenderBonus, 0) {
+				return nil, fmt.Errorf("invalid current own native defender bonus")
+			}
+			planner.bonuses[city.ID] = *city.DefenderBonus
+		}
 	}
 	for _, agent := range frame.roster.Agents {
 		if err := ctx.Err(); err != nil {
@@ -144,10 +151,17 @@ func (p *OwnedGoalMovementPlanner) Plan(ctx context.Context, agentID, targetID s
 	class := agent.class
 	count, defense := agent.defenders, agent.defense
 	facts := retail.GarrisonDepartureFacts{CityPresent: &city, GroundMovement: agent.ground, SamePosition: &same, Class: &class, DefenseCount: &count, DefenseStrength: &defense}
+	bonus, nativeBonusKnown := p.bonuses[cityID]
+	if nativeBonusKnown {
+		facts.CityDefenderBonus = &bonus
+	}
 	if cache != nil {
 		facts.Current = cache.Current
 		facts.Needed = cache.Needed
 		if cache.DefenderBonus != nil {
+			if nativeBonusKnown && *cache.DefenderBonus != bonus {
+				return OwnedGoalMovementDecision{}, fmt.Errorf("cached garrison bonus contradicts actual current native city fact")
+			}
 			bonus := *cache.DefenderBonus
 			facts.CityDefenderBonus = &bonus
 		}

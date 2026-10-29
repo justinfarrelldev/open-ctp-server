@@ -16,13 +16,13 @@ import (
 
 func TestOwnedGoalMovementActualRemainingGarrisonAndOrdinaryAtomicProposalAcrossRestart(t *testing.T) {
 	fixture := ownGoalMovementFixture()
-	runtime := rules.RuntimeRules{Family: "retail", CompatibilityVersion: rules.CTP2CompatibilityVersion, Starter: rules.RuntimeStarter{Domain: engine.DomainLand, Movement: 300, Health: 10, MaxFuel: 500}, Units: fixture.Projection.Rules.Units, Production: []rules.RuntimeProduction{{ID: "A", Kind: "unit"}, {ID: "B", Kind: "unit"}}, Movement: rules.RuntimeMovement{Configured: true, RetailMovementVersion: 1, Terrains: []rules.RuntimeTerrain{{ID: engine.TerrainPlains, Cost: 100, Domains: []string{engine.DomainLand}}}}}
+	runtime := rules.RuntimeRules{Family: "retail", CompatibilityVersion: rules.CTP2CompatibilityVersion, Starter: rules.RuntimeStarter{Domain: engine.DomainLand, Movement: 300, Health: 10, MaxFuel: 500}, Units: fixture.Projection.Rules.Units, Production: []rules.RuntimeProduction{{ID: "A", Kind: "unit"}, {ID: "B", Kind: "unit"}, {ID: "WALL", Kind: "building", OriginalDefense: &rules.RuntimeBuildingDefense{Version: rules.OriginalCityDefenseVersion, SourceIndex: 1, DefendersPercent: 5}}}, Governments: []rules.RuntimeGovernmentDefinition{{ID: "G", DefenseCoef: 1, OriginalDefense: &rules.RuntimeGovernmentDefense{Version: rules.OriginalCityDefenseVersion}}}, Movement: rules.RuntimeMovement{Configured: true, RetailMovementVersion: 1, Terrains: []rules.RuntimeTerrain{{ID: engine.TerrainPlains, Cost: 100, Domains: []string{engine.DomainLand}}}}}
 	raw, hash, err := rules.CanonicalRuntimeDefinitions(runtime)
 	if err != nil {
 		t.Fatal(err)
 	}
 	spent := false
-	state := engine.State{SchemaVersion: engine.StateSchemaV1, Rules: engine.RulesPin{Version: rules.CTP2CompatibilityVersion, ContentHash: hash, Definitions: raw}, Revision: 1, EventSequence: 1, Phase: engine.PhaseState{Mode: "sequential", ModeVersion: "turn-policy-v1", Turn: 12, ActivePlayerOrder: []string{"own", "enemy"}}, Players: []engine.Player{{ID: "own", NationID: "own", Lifecycle: engine.PlayerActive, Controller: engine.ControllerAI}, {ID: "enemy", NationID: "enemy", Lifecycle: engine.PlayerActive, Controller: engine.ControllerHuman}}, Nations: []engine.Nation{{ID: "own"}, {ID: "enemy"}}, AIControl: &engine.AIControlState{Version: engine.AIControllerVersion, GameID: 44, RulesHash: hash, CatalogHash: strings.Repeat("b", 64)}, RNG: []engine.RNGDomainState{{Domain: engine.RNGDomainAI}, {Domain: engine.RNGDomainCombat}, {Domain: engine.RNGDomainSpecialAction}}, Cities: []engine.City{{ID: "city", OwnerID: "own", TileID: "t0", Population: 1, Happiness: 100}}, Armies: []engine.Army{{ID: "stack", OwnerID: "own", UnitIDs: []string{"a", "b"}}, {ID: "reserve", OwnerID: "own", UnitIDs: []string{"c", "d"}}}}
+	state := engine.State{SchemaVersion: engine.StateSchemaV1, Rules: engine.RulesPin{Version: rules.CTP2CompatibilityVersion, ContentHash: hash, Definitions: raw}, Revision: 1, EventSequence: 1, Phase: engine.PhaseState{Mode: "sequential", ModeVersion: "turn-policy-v1", Turn: 12, ActivePlayerOrder: []string{"own", "enemy"}}, Players: []engine.Player{{ID: "own", NationID: "own", Lifecycle: engine.PlayerActive, Controller: engine.ControllerAI}, {ID: "enemy", NationID: "enemy", Lifecycle: engine.PlayerActive, Controller: engine.ControllerHuman}}, Nations: []engine.Nation{{ID: "own", GovernmentID: "G"}, {ID: "enemy"}}, AIControl: &engine.AIControlState{Version: engine.AIControllerVersion, GameID: 44, RulesHash: hash, CatalogHash: strings.Repeat("b", 64)}, RNG: []engine.RNGDomainState{{Domain: engine.RNGDomainAI}, {Domain: engine.RNGDomainCombat}, {Domain: engine.RNGDomainSpecialAction}}, Cities: []engine.City{{ID: "city", OwnerID: "own", TileID: "t0", Population: 1, Happiness: 100, Buildings: []engine.Building{{ID: "WALL"}}}}, Armies: []engine.Army{{ID: "stack", OwnerID: "own", UnitIDs: []string{"a", "b"}}, {ID: "reserve", OwnerID: "own", UnitIDs: []string{"c", "d"}}}}
 	for index, id := range []string{"t0", "t1", "t2", "t3"} {
 		state.Tiles = append(state.Tiles, engine.Tile{ID: id, X: index, Terrain: engine.TerrainPlains, Open: true})
 	}
@@ -50,6 +50,7 @@ func TestOwnedGoalMovementActualRemainingGarrisonAndOrdinaryAtomicProposalAcross
 	}
 	in := input()
 	cache := ownGoalGarrisonFixture(in)
+	cache.DefenderBonus = nil // consume ACTUAL owner-projected native building/government bonus
 	cache.Current.State = retail.GarrisonState{Count: 4, Strength: 52}
 	cache.Needed.State = retail.GarrisonState{Count: 2, Strength: 26}
 	planner, err := NewOwnedGoalMovementPlanner(context.Background(), in)

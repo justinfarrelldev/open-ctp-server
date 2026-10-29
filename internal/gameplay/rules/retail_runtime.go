@@ -60,10 +60,10 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 		}
 	}
 	buildingEffects := make(map[string][]RuntimeStarterEffect, len(db.Buildings))
-	for _, building := range db.Buildings {
+	for buildingIndex, building := range db.Buildings {
 		effects := retailBuildingRuntimeEffects(building)
 		buildingEffects[building.ID] = effects
-		runtime.Production = append(runtime.Production, RuntimeProduction{ID: building.ID, Kind: "building", Cost: building.ProductionCost, Upkeep: building.Upkeep, Prerequisites: singleOrEmpty(building.EnableAdvance), RequiredBuildings: append([]string(nil), building.PrerequisiteBuilding...), CantBuildInSea: retailContainsString(building.Flags, "CantBuildInSea"), CantBuildOnLand: retailContainsString(building.Flags, "CantBuildOnLand"), CoastalOnly: retailContainsString(building.Flags, "CoastalBuilding"), ObsoleteBy: append([]string(nil), building.ObsoleteAdvance...), Effects: effects})
+		runtime.Production = append(runtime.Production, RuntimeProduction{OriginalDefense: &RuntimeBuildingDefense{Version: OriginalCityDefenseVersion, SourceIndex: buildingIndex + 1, DefendersPercent: building.FloatValues["DefendersPercent"]}, ID: building.ID, Kind: "building", Cost: building.ProductionCost, Upkeep: building.Upkeep, Prerequisites: singleOrEmpty(building.EnableAdvance), RequiredBuildings: append([]string(nil), building.PrerequisiteBuilding...), CantBuildInSea: retailContainsString(building.Flags, "CantBuildInSea"), CantBuildOnLand: retailContainsString(building.Flags, "CantBuildOnLand"), CoastalOnly: retailContainsString(building.Flags, "CoastalBuilding"), ObsoleteBy: append([]string(nil), building.ObsoleteAdvance...), Effects: effects})
 		runtime.Effects = append(runtime.Effects, RuntimeEffect{ID: building.ID, Kind: "building"})
 	}
 	for _, wonder := range db.Wonders {
@@ -83,8 +83,13 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 		runtime.TerrainImprovements = append(runtime.TerrainImprovements, projectRetailTerrainImprovement(improvement))
 	}
 	for _, government := range db.Governments {
+		var originalDefense *RuntimeGovernmentDefense
+		if _, present := government.FloatValues["DefenseCoef"]; present {
+			originalDefense = &RuntimeGovernmentDefense{Version: OriginalCityDefenseVersion}
+		}
 		maxSciencePercent := percentPoints(government.MaxScienceRate)
 		runtime.Governments = append(runtime.Governments, RuntimeGovernmentDefinition{
+			OriginalDefense:           originalDefense,
 			ID:                        government.ID,
 			EnableAdvanceID:           government.EnableAdvance,
 			ResearchPercent:           signedCoefficientPercentPoints(government.FloatValues["KnowledgeCoef"]),

@@ -171,7 +171,7 @@
     },
     {
       "path": "internal/gameplay/ai/owned_goal_movement.go",
-      "sha256": "d006ba9a6c9bf10871bf2958a90ce6730eb14d6480965942693260b6b2320310"
+      "sha256": "d60300f0730313138a53230e20374f7a0bc80669be9716986df90437914c1b65"
     },
     {
       "path": "internal/gameplay/ai/owned_rally_group.go",
@@ -446,6 +446,10 @@
       "sha256": "2f9bd4ec5abc6b7c542abcb69641cf4659a4d9506714c16f1b28bec91dfad68a"
     },
     {
+      "path": "internal/gameplay/engine/city_native_defense.go",
+      "sha256": "689002d38f46253ba800c46da6b9e22bc6e243beb4516f81aa33c154a0029680"
+    },
+    {
       "path": "internal/gameplay/engine/city_orders.go",
       "sha256": "ea246fad89b46f5534b6d4a1fd1a10139c9ddbbe465f544913667e775d779a3a"
     },
@@ -610,6 +614,10 @@
       "sha256": "cf6b4035ad1cb7a46ecdfd2d2699e89ba78f3b602d9cc32b95b30120f662e998"
     },
     {
+      "path": "internal/gameplay/rules/city_defense.go",
+      "sha256": "015b18deeb7d018b5f20dd402a6c3a70ebb7fa21915d3098e6bb4eb4d3d385c2"
+    },
+    {
       "path": "internal/gameplay/rules/city_naming.go",
       "sha256": "3e72799747be2a71c853a6d070fb6dc6e97bbf299edbfa4e77075788615a2191"
     },
@@ -683,7 +691,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "b27e2220e3f866441daa53c8d7411690318c2b5896911d47c7b6fe350561ada7"
+      "sha256": "f791efce14121d3d9d2561f634e47b6d944dd85bc126f53275affee6233268ba"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -691,7 +699,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "cc9e0c06e3b6c487f02d592715055847060f3c9680288c8b75e9ea4c006358d7"
+      "sha256": "5fd6d83652f0e613726e7e9bf8f223a9f0c9ca41140a8ba8a8206bf547e3b467"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -807,7 +815,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "289bdb5c9655ed4fd74e3578f2d108d3c2db05567502abee7e97a94490dbdb2c"
+      "sha256": "e94cc19e2aca51a512a8d05919d2b0bc20330168ca682b91ac1a98bb71c255e7"
     },
     {
       "path": "internal/runtime/runtime.go",

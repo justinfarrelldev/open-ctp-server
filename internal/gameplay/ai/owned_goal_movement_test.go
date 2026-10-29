@@ -53,6 +53,27 @@ func TestOwnedGoalMovementUsesActualOwnDefenseAndKnownGarrisonBeforeRouting(t *t
 		t.Fatal("missing current own native garrison data became a movement permission")
 	}
 }
+func TestOwnedGoalMovementUsesCurrentProjectedNativeBonusAndRejectsContradictoryCache(t *testing.T) {
+	input := ownGoalMovementFixture()
+	bonus := float64(5)
+	input.Projection.Cities[0].DefenderBonus = &bonus
+	planner, err := NewOwnedGoalMovementPlanner(context.Background(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache := ownGoalGarrisonFixture(input)
+	cache.DefenderBonus = nil
+	bonus = 999
+	decision, err := planner.Plan(context.Background(), "army:stack", "t3", cache)
+	if err != nil || decision.Command == nil || decision.Garrison.Update == nil || decision.Garrison.Update.State.Strength != 74 {
+		t.Fatal("actual current own native bonus omitted or caller mutated prepared bonus")
+	}
+	wrong := float64(7)
+	cache.DefenderBonus = &wrong
+	if _, err := planner.Plan(context.Background(), "army:stack", "t3", cache); err == nil {
+		t.Fatal("cached bonus contradicted current native owner fact")
+	}
+}
 func TestOwnedGoalMovementNeverUsesLossyDomainOrUpdatesOnNoActualDeparture(t *testing.T) {
 	input := ownGoalMovementFixture()
 	for index := range input.Projection.Rules.Units {
