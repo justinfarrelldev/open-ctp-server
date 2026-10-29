@@ -72,6 +72,8 @@ type OwnedOrderResult struct {
 	AgentID, OrderID, TargetTileID string
 	Mode                           retail.ArmyOrderMode
 	Decision                       retail.ArmyOrderDecision
+	// Separate ExecuteOrder ALL-member readiness guard, not command permission.
+	AllTopLevelReady retail.GoalDecision
 }
 
 // BidResult owns the known source enum. A missing result must remain nil; it
@@ -91,7 +93,23 @@ type ownedOrderMember struct {
 type ownedOrderAgent struct {
 	tileID        string
 	normal, cargo []ownedOrderMember
+	allReady      retail.GoalDecision
 }
+
+func allOwnedOrderMembersReady(members []ownedOrderMember) retail.GoalDecision {
+	missing := false
+	for _, member := range members {
+		if member.ready.Known && !member.ready.Value {
+			return retail.GoalDecision{Known: true}
+		}
+		missing = missing || !member.ready.Known
+	}
+	if missing {
+		return retail.GoalDecision{}
+	}
+	return retail.GoalDecision{Value: true, Known: true}
+}
+
 type ownedOrderPolicy struct {
 	order  rules.RuntimeOrderDefinition
 	policy retail.ArmyOrderPolicy
@@ -180,6 +198,7 @@ func NewOwnedOrderTester(ctx context.Context, input ControllerInput) (*OwnedOrde
 				}
 			}
 		}
+		owned.allReady = allOwnedOrderMembersReady(owned.normal)
 		result.agents[agent.Agent.ID] = owned
 	}
 	for _, order := range projection.Rules.Orders {
@@ -321,5 +340,5 @@ func (tester *OwnedOrderTester) Test(ctx context.Context, target OwnedOrderTarge
 	if err := ctx.Err(); err != nil {
 		return OwnedOrderResult{}, err
 	}
-	return OwnedOrderResult{Identity: tester.identity, Revision: tester.revision, Turn: tester.turn, AgentID: target.AgentID, OrderID: target.OrderID, TargetTileID: target.TargetTileID, Mode: target.Mode, Decision: decision}, nil
+	return OwnedOrderResult{Identity: tester.identity, Revision: tester.revision, Turn: tester.turn, AgentID: target.AgentID, OrderID: target.OrderID, TargetTileID: target.TargetTileID, Mode: target.Mode, Decision: decision, AllTopLevelReady: agent.allReady}, nil
 }

@@ -396,6 +396,12 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Chosen exclusion:** typed ordinary native-order execution must reject an absent/ambiguous/unsupported event-to-command binding instead of borrowing MOVE/record-zero price or effects. Data/order identifiers and capability tests are not proof of an executable event binding. The prepared own pretest rejects missing/unpinned order IDs, and the new ordinary flat-party binding explicitly rejects missing/ambiguous/mismatched command/order/event references without a record-zero substitute. Complete native event-to-ordinary-command execution closure is still open; do not claim that static admission alone closes it. No original-binary reproduction is claimed.
 
+## AI-045 — Embassy event path omits the declared acting-unit action debit
+
+**Source:** `ArmyData::EstablishEmbassy` (2558+) queues `GEV_EstablishEmbassyUnit` and returns INCOMPLETE without `AddSpecialActionUsed`; generic ExecuteOrder deducts movement/clears FIRST_MOVE only for USED_SPECIAL_ACTION_JUST_NOW members. `Unit::EstablishEmbassy` (1800), `EstablishEmbassyUnitEvent` (244) and `UnitData::EstablishEmbassy` (4129+) forward/set the relation/animation but do not set those flags or deduct movement. The released ORDER_ESTABLISH_EMBASSY declares Move100.
+
+**Chosen exclusion:** do not create native embassy actions with free/reusable acting-unit movement/readiness merely because the callback omitted its marker. The new typed shared native embassy body must apply its declared order Move and actual used-special/first-move transition once, with the separate ALL-top-level execution readiness guard. Existing legacy Go embassy actions already spend their legacy special-action move, but full typed native embassy binding/source peace/failure/task semantics remain unfinished. This is source-derived, not independently traced behavior.
+
 ## SERVER-001 — Completed capability-only improvements were discarded
 
 **Server defect, not original CTP2:** `engine.filterCompletedOneShotImprovements` classified all zero movement/yield overlays as one-shot. A real multi-round refuel mission exposed disappearance of an ordinary completed Airport after the first pass. Defense/heal/sight/radar/listening/upgrade/endgame/freight/border-only objects had the same problem. Original `gs/gameobj/TerrImproveData.cpp:Complete` instead inserts non-terraform DB improvements and creates persistent installations.

@@ -20,9 +20,25 @@ func projectedPartyUnitAllowed(projection Projection, unit UnitProjection) bool 
 	if !bound {
 		return true
 	}
-	if projection.Rules.UnitActions == nil || projection.Rules.UnitActions.Version != rules.OriginalUnitActionStateVersion || hasEffect(unit.Effects, engine.EffectNoFuelThenCrash) {
+	if projection.Rules.UnitActions == nil || projection.Rules.UnitActions.Version != rules.OriginalUnitActionStateVersion || hasEffect(unit.Effects, engine.EffectNoFuelThenCrash) || unit.TransportID != "" {
 		return false
 	}
+	if unit.ArmyID == "" {
+		return projectedNativeUnitReady(unit, projection.Rules.UnitActions.SpecialActionMoveCost)
+	}
+	found := false
+	for _, member := range projection.Units {
+		if member.OwnerID != unit.OwnerID || member.ArmyID != unit.ArmyID {
+			continue
+		}
+		if member.TransportID != "" || !projectedNativeUnitReady(member, projection.Rules.UnitActions.SpecialActionMoveCost) {
+			return false
+		}
+		found = found || member.ID == unit.ID
+	}
+	return found
+}
+func projectedNativeUnitReady(unit UnitProjection, cost int) bool {
 	var used, fought *bool
 	if unit.ActionState != nil {
 		if unit.ActionState.Version != rules.OriginalUnitActionStateVersion {
@@ -30,7 +46,7 @@ func projectedPartyUnitAllowed(projection Projection, unit UnitProjection) bool 
 		}
 		used, fought = unit.ActionState.UsedSpecial, unit.ActionState.Fought
 	}
-	ready, known, err := rules.OriginalSpecialReadiness(context.Background(), unit.FirstMove, unit.Movement, projection.Rules.UnitActions.SpecialActionMoveCost, used, fought)
+	ready, known, err := rules.OriginalSpecialReadiness(context.Background(), unit.FirstMove, unit.Movement, cost, used, fought)
 	return err == nil && known && ready
 }
 

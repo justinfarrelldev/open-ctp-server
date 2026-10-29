@@ -1860,6 +1860,7 @@ func specialActions(projection Projection, tiles map[string]TileProjection, citi
 	if unit.Movement < 1 {
 		return zeroMoveNativePartyActions(projection, tiles, cities, unit, playerID)
 	}
+	partyReady := hasEffect(unit.Effects, engine.EffectThrowParty) && projectedPartyUnitAllowed(projection, unit)
 	origin, ok := tiles[unit.TileID]
 	if !ok {
 		return nil
@@ -1908,7 +1909,7 @@ func specialActions(projection Projection, tiles map[string]TileProjection, citi
 		if hasEffect(unit.Effects, engine.EffectSpecialPlantNuke) {
 			actions = append(actions, action(engine.CommandPlantNuke, "plant-nuke", unit.ID, city.ID, map[string]string{"unit_id": unit.ID, "city_id": city.ID}, []string{"unit_id", "city_id"}))
 		}
-		if hasEffect(unit.Effects, engine.EffectThrowParty) && partyActionAllowed(projection, city.OwnerID) && projectedPartyUnitAllowed(projection, unit) {
+		if partyReady && partyActionAllowed(projection, city.OwnerID) {
 			actions = append(actions, action(engine.CommandThrowParty, "throw-party", unit.ID, city.ID, map[string]string{"unit_id": unit.ID, "city_id": city.ID}, []string{"unit_id", "city_id"}))
 		}
 		if hasEffect(unit.Effects, engine.EffectSpecialAssassinateRuler) {

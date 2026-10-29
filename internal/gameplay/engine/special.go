@@ -854,7 +854,7 @@ func throwParty(state *State, unit *Unit, city *City, actorNation *Nation, targe
 		return "", nil, errors.New("party target is not ready")
 	}
 	if bound {
-		if err := spendBoundOriginalOrderMove(unit, runtime, payment); err != nil {
+		if err := spendBoundOriginalOrderMove(state, unit, runtime, payment); err != nil {
 			return "", nil, err
 		}
 	} else if err := spendSpecialMove(unit, runtime); err != nil {

@@ -183,7 +183,7 @@
     },
     {
       "path": "internal/gameplay/ai/owned_order.go",
-      "sha256": "beb7ca9c0b8f046c0003556e6b439d6190c08df614228971488618166dc3f76d"
+      "sha256": "d3f1804e742867e87e2b0f53bc01de8d101b4afca65b8d58326864348480ed2d"
     },
     {
       "path": "internal/gameplay/ai/owned_rally_group.go",
@@ -547,7 +547,7 @@
     },
     {
       "path": "internal/gameplay/engine/original_order_budget.go",
-      "sha256": "8c80375251cc0a1eae2a72377050bc8ec596eadec3780c993d761c62e80d4c1b"
+      "sha256": "9b72b6be7a1b306677ec0e2481f3ac26636f4af1db2bdcefa669445a1f9fb256"
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
@@ -595,7 +595,7 @@
     },
     {
       "path": "internal/gameplay/engine/special.go",
-      "sha256": "be8c7b8ddf4673b095240025e700c6f1975c8692b0c3a55fc069524cca909af7"
+      "sha256": "786c2f2ce25d8b5c9db20a515d1874eecc9e152c56c90868f1ee79d6ff204ce9"
     },
     {
       "path": "internal/gameplay/engine/starting_advances.go",
@@ -835,7 +835,7 @@
     },
     {
       "path": "internal/gameplay/visibility/original_party_order.go",
-      "sha256": "2b4848bb6e37181fc7281173f79840e80078b42b230649ff8dac012308a56be1"
+      "sha256": "46bd944b7770f0f939577135e9ac27a0b20eddebb66956244934e30513862da6"
     },
     {
       "path": "internal/gameplay/visibility/player_identity.go",
@@ -859,7 +859,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "6920fdcf5ebd10ee590fb0b2ee7dfe299234d60f701461a1f62ec83d0a78475a"
+      "sha256": "45599fa9c2499f6e62a90bc701986cc40aa087df38e2cd6518252e03239155e1"
     },
     {
       "path": "internal/runtime/runtime.go",
