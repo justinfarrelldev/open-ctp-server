@@ -292,6 +292,14 @@ The unit predicate is positive eligibility (public CanBeExpelled type flag and s
 
 **Chosen exclusion:** retain the goal for an authorized visible expellable intruder in own territory, and complete it only on known lack of an eligible target or another independently justified completion reason. Missing foreign visibility/counts remain unknown; no hidden army census or foreign private trait read is allowed. Normal expulsion commands enforce legality. The observer-only total-completion kernel now implements/tests positive eligible-target retention, known no-target completion, own-cell/legal-target gates and explicit unknowns without that stale member. Authorized live target producers, ordinary expulsion tasks and full controller integration remain unfinished.
 
+## AI-031 — Misc map targets attach huts to unrelated choke-point goals
+
+**Source:** `CtpAi::AddMiscMapTargets`.
+
+The outer strategy loop admits either GoodyHut or ChokePoint goal types. The choke branch checks GetTargetTypeChokePoint, but the subsequent hut branch only checks `cell->GetGoodyHut()!=NULL`; it adds the current goal even when that goal is choke-only. Together with the canonical whole-map scan, this can produce unrelated choke goals and reveal unseen huts.
+
+**Chosen exclusion:** only observed/authorized hut facts may create GoodyHut-enabled goals; only authorized choke facts may create ChokePoint-enabled goals. Do not attach a hut to another target family or scan hidden canonical cells to decide which goals exist. The source map-target queue kernel now implements/tests the correct target-family guard, source family/type/cell ordering, sparse authorized positive observations, memory labels and no hidden canonical scan. Full actor-bound producers, persistent creation/lifecycle and task/controller integration remain unfinished; no activated controller parity is claimed.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.

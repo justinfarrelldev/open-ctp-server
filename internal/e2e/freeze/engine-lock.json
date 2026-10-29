@@ -222,6 +222,10 @@
       "sha256": "9bf79daeb806a9a3b13ada06c40b3fa29af356a0a2dad9d5760be0c46aea4f90"
     },
     {
+      "path": "internal/gameplay/ai/retail/goal_targets.go",
+      "sha256": "bb1df79642535c1c8c2209d42893eda09989563dd4e62cf2663259fe24a7167d"
+    },
+    {
       "path": "internal/gameplay/ai/retail/goal_validity.go",
       "sha256": "e3688f8c037775c0a212eed95b83c7cc905935e073a9cc5464be009b99bca9fe"
     },
