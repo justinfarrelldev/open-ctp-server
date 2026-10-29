@@ -138,6 +138,10 @@
       "sha256": "bd7454987d67968227a87d25f25dbc6f03e40d3e4916b6e5bdc78805809ca1ac"
     },
     {
+      "path": "internal/gameplay/ai/retail/empire_bounds.go",
+      "sha256": "81138916174f686549d28c9452552fe6f10098ac95e0c9631c79ae3ac1db9578"
+    },
+    {
       "path": "internal/gameplay/ai/retail/execution.go",
       "sha256": "de6452c7aba3f736d433c3e5f2fdb3abbc12c5cabf3c9fd4f286d5c35ce99f00"
     },

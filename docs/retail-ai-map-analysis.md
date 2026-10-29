@@ -82,6 +82,14 @@ These optional static fields are omitted from absent/legacy pins, preserving the
 
 Missing-API RED: `/tmp/ctp-retail-ai-settlement-score-data-red.log`, `/tmp/ctp-retail-ai-settlement-public-data-red.log`. Runtime data-admission RED: `/tmp/ctp-retail-ai-settlement-score-data-admission-red.log`. GREEN: `/tmp/ctp-retail-ai-settlement-score-facts-green.log`. Values in formula fixtures are literal source examples, not independently authenticated retail goldens.
 
-Source footprint computation, actual-center city-growth invalidation/penalties, observer empire bounding-area/eligibility production and command/task integration remain unfinished; this selector/static data capability does not complete the settlement controller.
+### Safe observed empire bounds
+
+`EmpireBounds` now supplies immutable public-coordinate intervals for the source bounding rectangle role. It preserves half-open extents/zero-radius anchors, performs correct rectangular row-major enumeration, handles empty extents without division, keeps X/Y wrapped centers independent, saturates full axes before multi-wrap expansion and uses checked circular unions. Equal minimal unions retain the existing/history anchor. These explicit safe geometry rules replace AI-021 wrong-axis flags, wrong row stop and undefined Y center rather than copying them as parity requirements. Current rectangular storage remains unchanged, not a native skew migration.
+
+Geometry-compatible unions/expansions own their state; enumeration is cell-bounded and cancellation-aware before/during work. Versioned value checkpoints validate dimensions, canonical full-axis intervals and optional absence before reconstruction. This component does not bind itself to a player/game or prove a full controller history; those belong to the private command-coupled controller context. Actor-event history must use only that actor's own city/army events, never hidden foreign centers.
+
+Literal source/deviation/restart fixtures preceded the API (`/tmp/ctp-retail-ai-empire-bounds-red.log`, missing-API RED); GREEN and direct small-wrapped-interval/minimality/overflow/work review cases are `/tmp/ctp-retail-ai-empire-bounds-green.log`. The independent geometry checks are ordinary Go review invariants, not an independently executed retail AI oracle.
+
+Source footprint computation, actual-center city-growth invalidation/penalties, actor-event empire-history/bounding-area/eligibility production and command/task integration remain unfinished; these selector/static data/geometry components do not complete the settlement controller.
 
 Complete authorized snapshot/city/army-modifier production, strategic-risk accounting, empire summaries, native port/canal/tunnel connectivity, full settlement, path production/trade planning/commands, and policy integration remain unfinished. This is not a complete retail observer-analysis port or live-controller activation.

@@ -206,7 +206,7 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Chosen mitigation:** Checked public geometry and explicit, owned axis intervals; independent X/Y operations, correct finite row-major enumeration, empty rectangle handling, full-axis/multi-wrap normalization and deterministic centers/unions. Empire history may use only this actor's authorized city/army events, never global foreign centers.
 
-**Status:** Source audit recorded; complete safe empire-bound implementation/event integration remains unfinished. No axis/undefined-center/indexing bug is accepted as a parity requirement.
+**Status:** Safe owned interval bounds, half-open row-major iteration, zero-size anchors, independent wrapped centers, saturating expansion, minimal circular unions, bounded cancellation-aware enumeration and versioned checkpoint reconstruction are implemented/tested. Equal union spans retain the history anchor explicitly. Full actor-event history/settlement integration remains unfinished; the component never receives canonical foreign centers. No axis/undefined-center/indexing bug is retained.
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 
