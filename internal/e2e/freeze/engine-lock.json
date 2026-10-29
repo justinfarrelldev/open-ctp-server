@@ -79,7 +79,7 @@
     },
     {
       "path": "internal/gameplay/ai/analysis_forces.go",
-      "sha256": "9db838784e725e384fc57e515274556873996f861b18eb6d2e863da261ed7b90"
+      "sha256": "a805004d86db94a2e5ea5262f4d75763aba4e9fdd35e9df0c892b089799429db"
     },
     {
       "path": "internal/gameplay/ai/analysis_geography.go",
@@ -116,6 +116,14 @@
     {
       "path": "internal/gameplay/ai/original_personality.go",
       "sha256": "4b930bffec26fb66de4768a8ec7e480e12cedd2d0041278d2a5e376dd5989438"
+    },
+    {
+      "path": "internal/gameplay/ai/own_armies.go",
+      "sha256": "f597536cf1866d28b2ace3c6a19682da2e58f4950f8a4db9d9732343e0eb2d0f"
+    },
+    {
+      "path": "internal/gameplay/ai/own_squads.go",
+      "sha256": "ffeba988e532d33ffa4ccca2a43821342df74f0a70c7b2d477981846d75759ab"
     },
     {
       "path": "internal/gameplay/ai/production_choices.go",
@@ -555,7 +563,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "390548eb2f4d51471b1e09149bd023cfd65791a0d1422933f4039cca347dcc4e"
+      "sha256": "95c6833eb749615cff96032b6e7c7c20e1d7ae75f218789e244e446cf1f44da2"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -563,7 +571,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "bcbf1e16945348417593682610ea4924109a1cc971a21ae0074015b4c156882c"
+      "sha256": "887a08d5582bec3a41e7614fd413df53060b6053423bd2fccded01c9443e83a0"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -572,6 +580,10 @@
     {
       "path": "internal/gameplay/rules/starting_advances.go",
       "sha256": "797a3d35c313bb4012f9af46eb103fe84d804a4a36a7e325777d09f7de89dd46"
+    },
+    {
+      "path": "internal/gameplay/rules/unit_classification.go",
+      "sha256": "7cd6e68695c2e4c3f5efdd62fc87281b3a317d3e58e8b49ad488a0b032423ba0"
     },
     {
       "path": "internal/gameplay/service/ai.go",

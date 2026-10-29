@@ -17,8 +17,9 @@ type ObservedForceSnapshot struct {
 }
 
 // ObserveAnalysisForces has only the ordinary viewer DTO/public rules as input.
-// Own contributors use their authorized current statistics; foreign contributors
-// use labelled public-type estimates, never omitted private live counters.
+// Own contributors use native public-type attack/ranged/firepower plus authorized
+// current HP; foreign contributors use labelled type/HP estimates, never private
+// live counters. Unit::GetAttack is the record getter, not combat-context attack.
 // This is the force producer, not a complete observer snapshot or active policy.
 func ObserveAnalysisForces(ctx context.Context, projection visibility.Projection, resolution int) (ObservedForceSnapshot, error) {
 	if ctx == nil {
@@ -127,7 +128,12 @@ func ObserveAnalysisForces(ctx context.Context, projection visibility.Projection
 		}
 		attack, ranged, health, firepower := definition.Attack, definition.Ranged, definition.Health, definition.Firepower
 		if own {
-			attack, ranged, health, firepower = unit.Attack, unit.Ranged, unit.Health, unit.Firepower
+			// Preserve malformed-owner snapshot admission, but do not use transient
+			// combat-context counters in source ArmyData::GetArmyStrength arithmetic.
+			if unit.Attack < 0 || int64(unit.Attack) > math.MaxInt32 || unit.Ranged < 0 || int64(unit.Ranged) > math.MaxInt32 || unit.Firepower < 0 || int64(unit.Firepower) > math.MaxInt32 {
+				return ObservedForceSnapshot{}, fmt.Errorf("invalid own force snapshot counters")
+			}
+			health = unit.Health
 		}
 		if attack < 0 || attack > math.MaxInt32 || ranged < 0 || ranged > math.MaxInt32 || health < 0 || health > math.MaxInt32 || (!own && health == 0) || firepower < 0 || firepower > math.MaxInt32 || definition.ProductionCost < 0 || definition.ProductionCost > math.MaxInt32 {
 			return ObservedForceSnapshot{}, fmt.Errorf("invalid observed force statistics")

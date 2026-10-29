@@ -17,6 +17,20 @@ func observedForceFixture() visibility.Projection {
 		{ID: "visible-enemy", TypeID: "foreign", OwnerID: "enemy", TileID: "foreign"},
 	}}
 }
+func TestObserveAnalysisForcesUsesNativeRecordStatsNotCombatContextCounters(t *testing.T) {
+	input := observedForceFixture()
+	input.Units[1].Attack = 999
+	input.Units[1].Ranged = 777
+	input.Units[1].Firepower = 99
+	snapshot, err := ObserveAnalysisForces(context.Background(), input, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Forces[0].Attack != 40 || snapshot.Forces[0].Ranged != 16 {
+		t.Fatalf("MapAnalysis::BeginTurn -> ArmyData::GetArmyStrength reads Unit::GetAttack/record ranged/firepower, not combat context: %+v", snapshot.Forces[0])
+	}
+}
+
 func TestObserveAnalysisForcesUsesOwnCargoHealthAndPublicForeignEstimates(t *testing.T) {
 	// Source: ArmyData::GetArmyStrength. AI-018 uses cargo's own HP instead of
 	// carrier HP; nonempty loaded-carrier semantics otherwise remain source-like.

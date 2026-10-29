@@ -168,15 +168,15 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Documented requirement; full road/public-works implementation remains unfinished.
 
-## AI-018 — Cargo army strength uses the carrier's hitpoints
+## AI-018 — Cargo army strength uses carrier hitpoints and dereferences absent cargo
 
 **Source:** `gs/gameobj/ArmyData.cpp:GetArmyStrength` cargo branch.
 
-**Evidence:** Iterates cargo records but reads m_array[i].GetHP(), the carrier, for every cargo contribution. A damaged carrier therefore changes the modeled health of unrelated cargo. Foreign cargo/health are also not automatically viewer-authorized.
+**Evidence:** Iterates cargo records but reads m_array[i].GetHP(), the carrier, for every cargo contribution. A damaged carrier therefore changes the modeled health of unrelated cargo. Foreign cargo/health are also not automatically viewer-authorized. The cargo branch also narrows own HP to sint16 rather than retaining the normal branch's wider HP. The same routine dereferences `GetCargoList()->Num()` without a nil check, while ordinary nontransport units initialize `m_cargo_list=NULL` (`UnitData` constructor and inline getter); the Go port must not recreate this crash path.
 
-**Chosen mitigation:** Use each authorized contributing unit's own health, keep hidden cargo absent, and label public-type estimates as estimates rather than hidden actual strength. Retain source category/transport semantics only where safe and supported by authorized facts.
+**Chosen mitigation:** Use each authorized contributing unit's own health, represent an ordinary no-cargo list as safely empty, keep hidden cargo absent, and label public-type estimates as estimates rather than hidden actual strength. Retain source category/transport semantics only where safe and supported by authorized facts.
 
-**Status:** The viewer-DTO force producer now uses each authorized cargo unit's own HP, omits absent hidden cargo, labels foreign public-type strength estimates and never consumes foreign private live counters. Source loaded-carrier contribution semantics are otherwise retained. Checked products/public-type/position admission and cancellation are tested, including real-projector hidden-live-state noninterference. Complete army/combat modifier production, nested-transport support, full observer-frame/task integration and live activation remain unfinished.
+**Status:** The viewer-DTO force producer now uses each authorized cargo unit's own HP, omits absent hidden cargo, labels foreign public-type strength estimates and never consumes foreign private live counters. Source loaded-carrier contribution semantics are otherwise retained. Checked products/public-type/position admission and cancellation are tested, including real-projector hidden-live-state noninterference. Source-owned army resources now have pinned public classification, base-record strength/cargo/count production and source scheduler grouping/order/reset bridges; per-instance combat-context counters are not substituted for Unit::GetAttack/GetDefense/record ranged/firepower/capacity. Own HP stays checked/wide and no-cargo lists safely empty. Complete opponent-sensitive combat modifiers, nested-transport support, full observer-frame/task integration and live activation remain unfinished.
 
 ## AI-019 — Piracy value depends on player clear order
 
