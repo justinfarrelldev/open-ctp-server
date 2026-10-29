@@ -170,6 +170,10 @@
       "sha256": "ffeba988e532d33ffa4ccca2a43821342df74f0a70c7b2d477981846d75759ab"
     },
     {
+      "path": "internal/gameplay/ai/owned_goal_movement.go",
+      "sha256": "d006ba9a6c9bf10871bf2958a90ce6730eb14d6480965942693260b6b2320310"
+    },
+    {
       "path": "internal/gameplay/ai/owned_rally_group.go",
       "sha256": "0f497ceccd9158e95d2deb5aef71724376adb45238ef2d1232460c1749661148"
     },

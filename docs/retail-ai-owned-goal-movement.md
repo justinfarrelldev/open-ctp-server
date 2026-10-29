@@ -1,0 +1,17 @@
+# Actual own garrison gates before ordinary goal movement
+
+`NewOwnedGoalMovementPlanner` prepares one admitted own resource frame and the existing ordinary route planner for the same immutable ControllerInput. `Plan` implements `FollowPathToTask`'s departure guard BEFORE routing: actual owned army native class, TOP-LEVEL native Land/Mountain intersection, defender count, pinned base defense/current HP and current owned city identity feed the safe typed garrison predicate. Cargo bid OR, lossy gameplay Domain and missing native profiles cannot invent ground eligibility or city bonus data.
+
+Explicit `OwnedCityGarrison` facts bind game/player/rules/catalog/current revision/turn/city to current/needed source-cache observations and an actual double defender bonus. Missing native cache/bonus/need is unknown; foreign, mismatched or stale frames fail. Foreign private city caches are never read. Cache producers/strategy/government/building calculations remain separate and cannot be replaced by a guessed gameplay defense percentage.
+
+A required garrison returns source task failure without a move/update. Unknown eligibility returns no action, not a default movement permission. A permitted departure delegates full-route actual fuel and affordable current prefix to ordinary movement. Even a permitted guard emits NO cache proposal if movement is exhausted, unavailable, blocked or already at the destination. Any returned update is only a proposal for the SAME accepted ordinary command/work transaction; bid evaluation/rejected mechanics cannot deduct it independently. Prepared current HP/class/native movement/city facts and proposed updates are owned, not caller aliases.
+
+## Evidence
+
+Missing-API RED `/tmp/ctp-retail-ai-owned-goal-movement-red.log`; GREEN/review `...-owned-goal-movement-green.log`, `...-owned-goal-movement-review.log`.
+
+Literal source frame: own two-defender army/base defense16 at own city, bonus5; current4/100 → proposed2/74. Need strength74 permits current ordinary prefix,75 blocks; missing cache stays unknown; exhausted movement/same-position/non-ground native mask emits no update. Explicit native Air versus lossy Domain Land proves no domain fallback. Stale/cross-game cache and caller mutations are covered.
+
+REAL compiled-rule projector→guard→ordinary army movement test has four actual defenders in two own armies, current4/(32+5*4)=4/52, need2/26. Departing army contributes16+5*2=26, leaving the actual reserve2/26 at the city. The ordinary affordable prefix moves only departing units t0→t1,100MP→0,fuel400→300; reserve resources remain unchanged. Rejected path cannot commit the attached opaque proposal, stale CAS cannot replay, canonical save/reload preserves its exact2/26 bytes, and a fresh snapshot rejects the old revision then blocks the remaining required reserve using the accepted remainder. RNG panics on any draw (`...-owned-goal-movement-command.log`).
+
+The atomic envelope is explicitly TEST-ONLY, not a claim that the complete production cached-garrison component/cadence is integrated. Its first fixture embedded a noncanonical nested struct rather than opaque bytes; that fixture was corrected, not labelled a production runtime defect. Actual city/bonus/current/needed producers, full native cache lifecycle, source role/order/goal/rally/scheduler orchestration and complete-game/replay acceptance remain unfinished. The live heuristic/pinned legacy policy is unchanged; independent executable verification remains deferred.
