@@ -354,6 +354,14 @@ A Medium-first/Small-second request fits a flexible-one-slot then Small-only-one
 
 **Status:** Own-facility mission begin/completion excludes the assumption; foreign-city-at-origin policy test and real multi-round owned-airfield/ordinary physical-refill acceptance pass. Complete activated opportunity/controller orchestration remains unfinished.
 
+## AI-040 — Rally completion compares an army's position with itself
+
+**Source:** `ai/strategy/goals/ctpgoal.cpp:CTPGoal::RallyComplete`, approximately 2259–2325. Inside the adjacent-agent loop, `adjacent_pos = ctpagent_ptr->Get_Pos()` uses the outer army instead of `ctpadjacent_ptr`. The resulting self-position test cannot establish actual neighbors. Both neighbor and total counts are `sint8`, unsafe for a large committed roster. `RallyTroops` separately uses army size to prefer matching full/partial partners; do not confuse that with `IsArmyPosFilled`, which counts actual cell units.
+
+**Required exclusion:** Compare distinct observed own army positions, retain native at-most-one-unfilled-position and min(3, other live armies) neighbor requirements, use checked wide counts and observer-labelled current cell fullness rather than hidden foreign units. Preserve historical same-partiality partner preference/first ties and normal source rally/grouping chronology. Do not copy the typo, narrow counter wrap or claim that distance-only/ordinary movement adapters implement complete rally.
+
+**Status:** Source defect identified; corrected rally predicates, current observation producer and complete ordinary grouping/rally task/controller integration remain unfinished. Existing source task movement/refuel bodies do not execute this defective original routine.
+
 ## SERVER-001 — Completed capability-only improvements were discarded
 
 **Server defect, not original CTP2:** `engine.filterCompletedOneShotImprovements` classified all zero movement/yield overlays as one-shot. A real multi-round refuel mission exposed disappearance of an ordinary completed Airport after the first pass. Defense/heal/sight/radar/listening/upgrade/endgame/freight/border-only objects had the same problem. Original `gs/gameobj/TerrImproveData.cpp:Complete` instead inserts non-terraform DB improvements and creates persistent installations.
