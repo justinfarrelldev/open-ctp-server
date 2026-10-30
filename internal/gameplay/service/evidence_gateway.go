@@ -29,6 +29,9 @@ func evidenceSources(ctx context.Context, tx *sqlx.Tx, state engine.State, sourc
 		if !ok || player.Controller != engine.ControllerAI || player.Lifecycle != engine.PlayerActive || request.GameID != game || request.RulesHash != rules || request.CatalogHash != catalog || request.Revision != state.Revision || request.ThroughSequence != state.EventSequence || request.Turn != state.Phase.Turn {
 			return fmt.Errorf("evidence verifier lost locked command scope")
 		}
+		if err := verifyLockedEarlyQueueAbsences(ctx, state, request); err != nil {
+			return err
+		}
 		if len(request.Claims) > engine.MaxAIEvidenceParents {
 			return fmt.Errorf("evidence proof parent bound exceeded")
 		}

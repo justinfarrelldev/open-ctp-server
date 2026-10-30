@@ -43,11 +43,18 @@ func strategicCheckpointFromRoot(ctx context.Context, input ControllerInput, roo
 	return &memory, nil
 }
 func validateStrategicCheckpoint(ctx context.Context, input ControllerInput, memory StrategicCheckpoint) error {
+	if err := validateStrategicInvocation(ctx, input, memory); err != nil {
+		return err
+	}
+	return validateEarlyCadenceReconciliation(ctx, input, memory)
+}
+
+func validateStrategicInvocation(ctx context.Context, input ControllerInput, memory StrategicCheckpoint) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	c := memory.Constructor
-	if memory.Schema != EarlyCadenceVersion || memory.Identity != input.Identity() || c.Identity != memory.Identity || !ownObservationID(c.PersonalityID) || c.Revision < 0 || c.Sequence < 0 || c.Turn < 1 || memory.Turn < c.Turn || memory.Turn > input.Projection.Turn || memory.StartRevision < c.Revision || memory.StartRevision > input.Projection.Revision || memory.StartSequence < c.Sequence || memory.StartSequence > input.EventSequence || memory.Completed == nil || len(memory.Completed) > 6 || earlyCadencePhaseIndex(memory.Phase) != len(memory.Completed) {
+	if (memory.Schema != EarlyCadenceVersion && memory.Schema != EarlyCadenceVersionV2) || memory.Identity != input.Identity() || c.Identity != memory.Identity || !ownObservationID(c.PersonalityID) || c.Revision < 0 || c.Sequence < 0 || c.Turn < 1 || memory.Turn < c.Turn || memory.Turn > input.Projection.Turn || memory.StartRevision < c.Revision || memory.StartRevision > input.Projection.Revision || memory.StartSequence < c.Sequence || memory.StartSequence > input.EventSequence || memory.Completed == nil || len(memory.Completed) > 6 || earlyCadencePhaseIndex(memory.Phase) != len(memory.Completed) {
 		return fmt.Errorf("invalid strategic checkpoint identity/birth/phase/clock")
 	}
 	for _, retained := range []RetainedOriginalStrategicPolicy{memory.Previous, memory.Current} {
@@ -204,6 +211,13 @@ func validateEarlyCadencePolicy(ctx context.Context, input ControllerInput, prog
 	if err := validateStrategicCheckpoint(ctx, input, memory); err != nil {
 		return err
 	}
+	if err := validateEarlyCadencePolicyFields(ctx, input, program, memory); err != nil {
+		return err
+	}
+	return ctx.Err()
+}
+
+func validateEarlyCadencePolicyFields(ctx context.Context, input ControllerInput, program *rules.OriginalAIProgram, memory StrategicCheckpoint) error {
 	record, known := program.Record("Personality", memory.Constructor.PersonalityID)
 	if !known || record.Record.ID != memory.Constructor.PersonalityID || !reflect.DeepEqual(originalStrategicPersonality(record), memory.Constructor.Personality) {
 		return fmt.Errorf("constructor personality disagrees with exact pinned record")
@@ -231,6 +245,13 @@ func validateEarlyCadencePolicy(ctx context.Context, input ControllerInput, prog
 		}
 		if !reflect.DeepEqual(next, memory.Current) {
 			return fmt.Errorf("retained Next strategy differs from pinned source transition")
+		}
+	}
+	if memory.Reconciliation != nil && memory.Reconciliation.LastArchive != nil {
+		invocation := StrategicCheckpoint(memory.Reconciliation.LastArchive.Invocation)
+		invocation.Reconciliation = &EarlyCadenceReconciliation{Version: EarlyCadenceReconciliationVersion, Generation: memory.Reconciliation.LastArchive.Generation}
+		if err := validateEarlyCadencePolicyFields(ctx, input, program, invocation); err != nil {
+			return err
 		}
 	}
 	return ctx.Err()
@@ -289,6 +310,13 @@ func ValidateEarlyCadenceDraft(ctx context.Context, previous, next ControllerInp
 	if after == nil {
 		return fmt.Errorf("strategic memory cannot be cleared/reborn")
 	}
+	if after.Schema == EarlyCadenceVersionV2 || before != nil && before.Schema == EarlyCadenceVersionV2 {
+		return validateEarlyCadenceReconciliationDraft(ctx, next, before, after)
+	}
+	return validateEarlyCadenceInvocationDraft(ctx, next, before, after)
+}
+
+func validateEarlyCadenceInvocationDraft(ctx context.Context, next ControllerInput, before, after *StrategicCheckpoint) error {
 	start := 0
 	current := after.Previous
 	policy := after.PreviousPolicy
@@ -351,6 +379,9 @@ func ValidateEarlyCadenceDraft(ctx context.Context, previous, next ControllerInp
 		return fmt.Errorf("strategy changed outside source selection callback")
 	}
 	if after.Pending != nil && (before == nil || !reflect.DeepEqual(before.Pending, after.Pending)) {
+		if earlyCadencePhaseOutstanding(*after, after.Pending.Phase) {
+			return fmt.Errorf("new pending overlaps old executable phase")
+		}
 		known, command, err := planEarlyCadencePhase(ctx, next, *after)
 		if err != nil || !known || command == nil || !reflect.DeepEqual(*command, after.Pending.Command) || after.Pending.Revision != next.Projection.Revision || after.Pending.Sequence != next.EventSequence {
 			return fmt.Errorf("raw pending command was not the current ordinary source proposal: %v", err)
@@ -366,6 +397,22 @@ func earlyCadenceCommandToken(memory StrategicCheckpoint) string {
 	return earlyCadenceCommandTokenForPhase(memory, memory.Phase)
 }
 func earlyCadenceCommandTokenForPhase(memory StrategicCheckpoint, phase EarlyCadencePhase) string {
+	if memory.Schema == EarlyCadenceVersionV2 {
+		generation := uint64(0)
+		if memory.Reconciliation != nil {
+			generation = memory.Reconciliation.Generation
+		}
+		raw, _ := json.Marshal(struct {
+			Version                                  string
+			Identity                                 ControllerIdentity
+			ConstructorRevision, ConstructorSequence int64
+			ConstructorTurn, Turn                    int
+			Generation                               uint64
+			Phase                                    EarlyCadencePhase
+		}{EarlyCadenceReconciliationVersion, memory.Identity, memory.Constructor.Revision, memory.Constructor.Sequence, memory.Constructor.Turn, memory.Turn, generation, phase})
+		sum := sha256.Sum256(raw)
+		return "early-cadence:" + hex.EncodeToString(sum[:])
+	}
 	raw, _ := json.Marshal(struct {
 		Identity            ControllerIdentity
 		ConstructorRevision int64

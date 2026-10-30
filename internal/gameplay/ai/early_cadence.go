@@ -158,8 +158,10 @@ type StrategicCheckpoint struct {
 	Phase          EarlyCadencePhase               `json:"phase"`
 	Completed      []earlyCadenceCompletion        `json:"completed"`
 	Pending        *EarlyCadencePending            `json:"pending,omitempty"`
+	Reconciliation *EarlyCadenceReconciliation     `json:"reconciliation,omitempty"`
 }
 type EarlyCadenceRequest struct {
+	ReconciliationVersion string
 	// Yield before the source map/diplomacy strategy boundary or before the
 	// later readiness callback. This is a pure planning handoff, never a pass,
 	// issued body or permission to skip the intervening native phases.
@@ -226,6 +228,9 @@ func PlanEarlyCadence(ctx context.Context, input ControllerInput, program *rules
 	if err != nil {
 		return zero, err
 	}
+	if request.ReconciliationVersion != "" && (request.ReconciliationVersion != EarlyCadenceReconciliationVersion || memory != nil || request.Constructor == nil) {
+		return zero, fmt.Errorf("reconciliation selection requires new explicit constructor")
+	}
 	if memory == nil {
 		c := request.Constructor
 		if c == nil {
@@ -243,6 +248,10 @@ func PlanEarlyCadence(ctx context.Context, input ControllerInput, program *rules
 			return zero, err
 		}
 		memory = &StrategicCheckpoint{Schema: EarlyCadenceVersion, Identity: input.Identity(), Constructor: *c, Turn: c.Turn, StartRevision: c.Revision, StartSequence: c.Sequence, Previous: retained, Current: retained, PreviousPolicy: policy, CurrentPolicy: policy, Phase: EarlyCadenceGovernment, Completed: []earlyCadenceCompletion{}}
+		if request.ReconciliationVersion != "" {
+			memory.Schema = EarlyCadenceVersionV2
+			memory.Reconciliation = &EarlyCadenceReconciliation{Version: EarlyCadenceReconciliationVersion, Generation: 1, Outstanding: []EarlyCadenceReference{}, Settled: []EarlyCadenceSettlement{}}
+		}
 	} else if request.Constructor != nil && !reflect.DeepEqual(memory.Constructor, *request.Constructor) {
 		return zero, fmt.Errorf("saved constructor personality/identity cannot rebind")
 	}
@@ -255,7 +264,12 @@ func PlanEarlyCadence(ctx context.Context, input ControllerInput, program *rules
 	if request.YieldBefore != "" && request.YieldBefore != EarlyCadenceSelection && request.YieldBefore != EarlyCadenceReadiness {
 		return zero, fmt.Errorf("unsupported early source integration boundary")
 	}
-	if memory.Phase == EarlyCadenceDone && memory.Turn < input.Projection.Turn {
+	if memory.Reconciliation != nil {
+		if err := reconcileEarlyCadence(ctx, input, memory, request.Outcomes); err != nil {
+			return zero, err
+		}
+	}
+	if memory.Schema == EarlyCadenceVersion && memory.Phase == EarlyCadenceDone && memory.Turn < input.Projection.Turn {
 		memory.Turn = input.Projection.Turn
 		memory.StartRevision = input.Projection.Revision
 		memory.StartSequence = input.EventSequence
@@ -332,6 +346,9 @@ func PlanEarlyCadence(ctx context.Context, input ControllerInput, program *rules
 			break
 		}
 		if command != nil {
+			if earlyCadencePhaseOutstanding(*memory, memory.Phase) {
+				break
+			}
 			memory.Pending = &EarlyCadencePending{Phase: memory.Phase, CommandID: earlyCadenceCommandToken(*memory), Command: *command, Revision: input.Projection.Revision, Sequence: input.EventSequence, Turn: input.Projection.Turn}
 			break
 		}

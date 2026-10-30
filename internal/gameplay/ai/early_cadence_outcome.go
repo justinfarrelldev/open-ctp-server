@@ -87,7 +87,8 @@ func EarlyCadenceOutcomeFromRejection(ctx context.Context, input ControllerInput
 	if err != nil {
 		return zero, err
 	}
-	if memory == nil || memory.Pending == nil {
+	pending := savedEarlyCadencePending(memory, entry.Observation.Notification.CommandID)
+	if pending == nil {
 		return zero, fmt.Errorf("no saved early rejected body request")
 	}
 	owned, err := cloneEarlyCadence(entry)
@@ -95,7 +96,7 @@ func EarlyCadenceOutcomeFromRejection(ctx context.Context, input ControllerInput
 		return zero, err
 	}
 	out := EarlyCadenceOutcome{Schema: EarlyCadenceOutcomeVersion, Identity: input.Identity(), CommandID: entry.Observation.Notification.CommandID, CommandType: entry.Observation.CommandType, Revision: entry.Revision, Sequence: entry.Sequence, Turn: entry.Observation.Notification.Turn, Rejection: &owned}
-	return out, validateEarlyCadenceOutcome(input, *memory.Pending, out)
+	return out, validateEarlyCadenceOutcome(input, *pending, out)
 }
 func canonicalEarlyCadencePayload(raw json.RawMessage) (json.RawMessage, error) {
 	var value map[string]any

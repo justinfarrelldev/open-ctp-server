@@ -187,7 +187,7 @@
     },
     {
       "path": "internal/gameplay/ai/early_cadence.go",
-      "sha256": "9d9788c051d394755c7aff5ebe998f305501888041c4cb0c6bafeffaf6bb7ab5"
+      "sha256": "a04d404564cbb0ff0215ba48e27550a80ca2ee20db2ed4407922194ef201e8c5"
     },
     {
       "path": "internal/gameplay/ai/early_cadence_fiscal.go",
@@ -195,11 +195,19 @@
     },
     {
       "path": "internal/gameplay/ai/early_cadence_history.go",
-      "sha256": "1585d3b208a63a8ecedd5e0a533a65421dc041ebe5137d2b608e8cba37f6e8b6"
+      "sha256": "0943052939187a0f193078c5f4991a0af54ef8bd06e6ce6d2951cd8bb53cfd0c"
     },
     {
       "path": "internal/gameplay/ai/early_cadence_outcome.go",
-      "sha256": "7a9d691c20f6a31b62df7cb88886bf169c863cee26abc022eb027335ef5e52c8"
+      "sha256": "11764c24a8a7346324451cb28ee8232373d0a1120a9bef577b158b48537ed9fa"
+    },
+    {
+      "path": "internal/gameplay/ai/early_cadence_reconciliation.go",
+      "sha256": "59568b2992b83f61150c7d5628df3752cc5ce9c456b7b5e2124b81b45c08bdaf"
+    },
+    {
+      "path": "internal/gameplay/ai/early_cadence_reference_history.go",
+      "sha256": "426b137dec0ceeb592190a2459ac31fcbd10ceaaf1710133cbd16942970d5ebe"
     },
     {
       "path": "internal/gameplay/ai/economic_forecast.go",
@@ -703,7 +711,7 @@
     },
     {
       "path": "internal/gameplay/ai/strategic_checkpoint.go",
-      "sha256": "f0713c657a0820cf94bcf45e047ee0b772c4c7c49a54ac30af926c9f482efb1c"
+      "sha256": "e1bd307f5e44f6b761a7587590083d126bb3db2401039f5ced8fec1ea26a380f"
     },
     {
       "path": "internal/gameplay/ai/strategic_demand.go",
@@ -823,7 +831,11 @@
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
-      "sha256": "582bace93d1f53545fd7d8ba71bf327912b2feed5ac96372238b95ec211719e3"
+      "sha256": "76f2e62ba41823956854c6dc2a22d7c3e0ba4724c0e9b954d7215a3f874bca0f"
+    },
+    {
+      "path": "internal/gameplay/engine/evidence_reconciliation.go",
+      "sha256": "72fdbabf3950d7bfe460f2580287c695d28f1c192da7e5691eb11f85af35e96c"
     },
     {
       "path": "internal/gameplay/engine/fiscal_rates.go",
@@ -1295,7 +1307,11 @@
     },
     {
       "path": "internal/gameplay/service/evidence_gateway.go",
-      "sha256": "52c4cdf462cb808fdd840e657f9611cc74f47ac4dbadba713f08ea6b62154480"
+      "sha256": "a50df47db458b0e497a7bde541109816e582cc28f7874b50652fae43ae9d029a"
+    },
+    {
+      "path": "internal/gameplay/service/evidence_reconciliation.go",
+      "sha256": "668cbbd2ae53e3a03e30030886ed56902787419239e369640e9d63ddba0cdfe5"
     },
     {
       "path": "internal/gameplay/service/rejections.go",

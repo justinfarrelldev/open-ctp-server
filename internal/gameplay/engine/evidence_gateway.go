@@ -15,14 +15,24 @@ const MaxAIEvidenceParents = 32
 
 // AIEvidenceRequest is constructed from the old canonical work and proposed
 // transition, never accepted as caller authentication. The trusted verifier must
-// retrieve the actual accepted-event records within this locked old frontier.
-// No canonical world/foreign objects are exposed to the controller.
+// retrieve actual event records and independently check scalar queue absence
+// within this locked old frontier. No canonical world/foreign objects are
+// exposed to the controller.
 type AIEvidenceRequest struct {
 	GameID                           int64
 	PlayerID, RulesHash, CatalogHash string
 	Revision, ThroughSequence        int64
 	Turn                             int
 	Claims                           []AIEvidenceClaim
+	Retirements                      []AIEvidenceQueueAbsence
+	NewPending                       *AIEvidenceQueueAbsence
+}
+
+// Queue absence proves only a scalar token is not currently queued, never its
+// result. The trusted verifier checks actual locked canonical queues for both
+// retirement and new-birth collision claims, never a caller-owned DTO.
+type AIEvidenceQueueAbsence struct {
+	CommandID, CommandType string
 }
 type AIEvidenceClaim struct {
 	Sequence, Revision     int64
@@ -81,12 +91,16 @@ type evidenceCompletion struct {
 	Facts    json.RawMessage  `json:"facts,omitempty"`
 }
 type evidenceCheckpoint struct {
-	Turn        int
-	Phase       string
-	Identity    evidenceIdentity
-	Constructor json.RawMessage
-	Completed   []json.RawMessage
-	Pending     *evidencePending
+	Schema                       string
+	Fields                       map[string]json.RawMessage
+	StartRevision, StartSequence int64
+	Reconciliation               *evidenceReconciliation
+	Turn                         int
+	Phase                        string
+	Identity                     evidenceIdentity
+	Constructor                  json.RawMessage
+	Completed                    []json.RawMessage
+	Pending                      *evidencePending
 }
 
 func InitializeAIEvidenceVerification(state State) (State, error) {
@@ -178,7 +192,10 @@ func readEvidenceCheckpoint(data []byte) (*evidenceCheckpoint, error) {
 	if envelope.SHA256 != hex.EncodeToString(sum[:]) {
 		return nil, fmt.Errorf("strategic evidence digest mismatch")
 	}
-	raw = envelope.Data
+	return readEvidenceInvocation(envelope.Data, true)
+}
+
+func readEvidenceInvocation(raw []byte, metadata bool) (*evidenceCheckpoint, error) {
 	if err := validateEvidenceJSON(raw); err != nil {
 		return nil, err
 	}
@@ -186,20 +203,21 @@ func readEvidenceCheckpoint(data []byte) (*evidenceCheckpoint, error) {
 	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
 		return nil, fmt.Errorf("invalid strategic evidence checkpoint")
 	}
-	// New outcome/archive channels require an explicit verifier update, not
-	// silently ignored same-version fields which could bypass authentication.
+	var schema string
+	if err := json.Unmarshal(fields["schema"], &schema); err != nil || (schema != "ctp2-source-early-cadence-v1" && schema != evidenceCadenceV2) {
+		return nil, fmt.Errorf("unsupported strategic evidence checkpoint")
+	}
+	// V2's explicit channels do not make v1 unknown fields permissive.
 	for key := range fields {
 		switch key {
 		case "schema", "identity", "constructor", "turn", "start_revision", "start_sequence", "previous", "current", "previous_policy", "current_policy", "phase", "completed", "pending":
 		default:
-			return nil, fmt.Errorf("unhandled strict strategic evidence field %s", key)
+			if key != "reconciliation" || schema != evidenceCadenceV2 || !metadata {
+				return nil, fmt.Errorf("unhandled strict strategic evidence field %s", key)
+			}
 		}
 	}
-	var schema string
-	if err := json.Unmarshal(fields["schema"], &schema); err != nil || schema != "ctp2-source-early-cadence-v1" {
-		return nil, fmt.Errorf("unsupported strategic evidence checkpoint")
-	}
-	c := new(evidenceCheckpoint)
+	c := &evidenceCheckpoint{Schema: schema, Fields: fields}
 	for _, f := range []struct {
 		key  string
 		dest any
@@ -222,6 +240,11 @@ func readEvidenceCheckpoint(data []byte) (*evidenceCheckpoint, error) {
 			return nil, fmt.Errorf("invalid strict strategic completion chronology")
 		}
 	}
+	if schema == evidenceCadenceV2 {
+		if err := readEvidenceV2(c, metadata); err != nil {
+			return nil, err
+		}
+	}
 	return c, nil
 }
 func evidencePhaseIndex(phase string) int {
@@ -233,8 +256,11 @@ func evidencePhaseIndex(phase string) int {
 	return -1
 }
 func verifyAIEvidence(state State, command Command, sources Sources) error {
-	if state.AIControl == nil || state.AIControl.EvidenceVerificationVersion == "" || command.AI == nil {
+	if state.AIControl == nil || state.AIControl.EvidenceVerificationVersion == "" {
 		return nil
+	}
+	if command.AI == nil {
+		return verifyV2ReservedWithoutWork(state, command)
 	}
 	if sources.VerifyAIEvidence == nil {
 		return fmt.Errorf("strict AI evidence verifier unavailable")
@@ -256,6 +282,9 @@ func verifyAIEvidence(state State, command Command, sources Sources) error {
 		return fmt.Errorf("strict strategic evidence cannot be discarded")
 	}
 	identity := evidenceIdentity{request.GameID, request.PlayerID, request.RulesHash, request.CatalogHash}
+	if after != nil && after.Schema == evidenceCadenceV2 || before != nil && before.Schema == evidenceCadenceV2 {
+		return verifyAIEvidenceV2(state, command, sources, request, identity, before, after)
+	}
 	start := 0
 	if after != nil {
 		if after.Identity != identity {

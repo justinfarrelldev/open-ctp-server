@@ -27,6 +27,11 @@ func EvidenceGatewayTestFixture(t *testing.T) (engine.State, *rules.OriginalAIPr
 	state.Phase.Turn = 76
 	return state, program, sources
 }
+func EvidenceGatewayV2TokenTestOnly(in ControllerInput, constructor EarlyCadenceConstructor, generation uint64, phase EarlyCadencePhase) string {
+	memory := StrategicCheckpoint{Schema: EarlyCadenceVersionV2, Identity: in.Identity(), Constructor: constructor, Turn: constructor.Turn, Reconciliation: &EarlyCadenceReconciliation{Version: EarlyCadenceReconciliationVersion, Generation: generation}}
+	return earlyCadenceCommandTokenForPhase(memory, phase)
+}
+
 func EvidenceGatewayForgedTestWork(t *testing.T, in ControllerInput, rejected bool) *engine.AIWorkTransition {
 	t.Helper()
 	memory, err := StrategicCheckpointFromWork(context.Background(), in)
@@ -60,9 +65,10 @@ func EvidenceGatewayMutateTestWork(t *testing.T, work *engine.AIWorkTransition, 
 	if err := json.Unmarshal(envelope.Data, &memory); err != nil {
 		t.Fatal(err)
 	}
+	identity := memory.Identity
 	mutate(&memory)
-	in := ControllerInput{GameID: memory.Identity.GameID, Version: engine.AIControllerVersion, RulesHash: memory.Identity.RulesHash, CatalogHash: memory.Identity.AIHash, EventSequence: memory.StartSequence}
-	in.Projection.ViewerPlayerID = memory.Identity.PlayerID
+	in := ControllerInput{GameID: identity.GameID, Version: engine.AIControllerVersion, RulesHash: identity.RulesHash, CatalogHash: identity.AIHash, EventSequence: memory.StartSequence}
+	in.Projection.ViewerPlayerID = identity.PlayerID
 	in.Projection.Turn = work.Next.Turn
 	// Raw component writer only; this intentionally does not invoke semantic
 	// validation, as the final ordinary gateway must reject bad private drafts.

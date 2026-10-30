@@ -26,7 +26,7 @@ Timing metadata rejects unknown versions, null/wrong shape, duplicate (including
 - Tests cover four modes ×two controllers, repeated PW58→37, canonical restart, actual unrelated queued fortify, no phase/deadline/queue/RNG mutation, closed/locked/inactive/component gates, exact legacy queue behavior, actual repeated production insertion/edit/rush20gold/cancel/specialists, paid unitless road4PW with remaining2 job, unit-bound farm still queued, closed family and strict metadata.
 - Minimal rule fixture initially lacked required production records; corrected to a valid ordinary unit/production closure. Legacy malformed-rule error precedence regression discovered by full rules tests was corrected before GREEN. Neither is an original source defect.
 
-## Reconciliation direction / currently pending
+## Subsequent reconciliation direction (not part of timing checkpoint)
 
 Supervisor approved explicit new-invocation v2 only, immutable EXPIRED snapshots rather than DONE, actual retained CURRENT strategy, old exact prefix/pending/birth/turn/pins, monotone generation/highwater, bounded last snapshot and separate live refs. V1 remains unmigrated. Newly archived actual outcome proofs require strict419 historical authentication in original locked transaction before mechanics/clock/IDs/RNG.
 
@@ -38,4 +38,4 @@ Combined07a8675/444957d integration preserves native personality/economic fields
 
 ## Remaining acceptance
 
-Reconciliation/archives/gateway extensions and their actual PostgreSQL tests pending. Genuine fresh initialization, all ten supported retail subsystems, complete-game/whole-turn huge-map acceptance, and external binary/vendor certification remain unclaimed. Parent owns shared freeze/count/audit/main checklist and final integration.
+Subsequent explicit V2 reconciliation/archives/gateway extensions and their actual PostgreSQL evidence are in `docs/retail-ai-early-reconciliation.md` (not included in timing07a8675). Genuine fresh initialization, all ten supported retail subsystems, complete-game/whole-turn huge-map acceptance, and external binary/vendor certification remain unclaimed. Parent owns shared freeze/count/audit/main checklist and final integration.

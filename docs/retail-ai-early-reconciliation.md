@@ -1,0 +1,64 @@
+# Explicit early invocation V2 expiry and actual-history reconciliation
+
+## Integration units / scope
+
+Own prior commits: immutable4196080 historical gateway; management07a8675; read-only owned queue444957d. Dependency-only c406013 (exact parent8525 APIs) and7bcd3fa (exact ca5b21f inspector/context test) must NOT be relanded. This document covers the subsequent V2 unit, not full AI activation, factual-strategy authentication, ten-subsystem completion, complete-game/huge-turn certification or external binary/vendor parity. Parent owns activation, permanent inventory/count, audit IDs and primary checklist.
+
+### Source/mechanics audit
+
+Read-only original `ai/ctpai.cpp`1367-1545 and1703-1750, `ai/CityManagement/governor.cpp`1049/2372, Diplomat strategy transitions, Player government/readiness/research setters establish current-management ordering. There is no native permission to retroactively run an old invocation's unrun Next/readiness using today's facts. Expiry is an explicit safe async server adaptation, not an original source defect.
+
+Actual shared `turns.resolvePlanning` copies/drains Policy.Queue BEFORE replay; hybrid can enter conflict at the SAME global turn. `applyPolicyCommand` records actual body execution frontier/turn, which may differ from birth turn. Global turn change and queued acceptance are NOT body proofs. Closed government/PW/science/research/readiness setters execute only via immediate dispatcher or this policy replay; their Nation/effect/research-progress state is an effect, not another future command-ID execution store. Physical movement orders, overlay jobs and production have other future stores and cannot use this scalar retirement proof.
+
+## Explicit selector / persistent shape
+
+- `EarlyCadenceRequest.ReconciliationVersion = EarlyCadenceReconciliationVersion` (`ctp2-source-early-reconciliation-v1`) only with genuinely new constructor and NO saved strategic checkpoint. Unknown selector, any saved-v1 upgrade, or reused generation/history claim rejects.
+- Root `Schema = EarlyCadenceVersionV2` (`ctp2-source-early-cadence-v2`), optional `StrategicCheckpoint.Reconciliation`. V1 omits it and retains old tokens/wire/semantics.
+- Reconciliation contains exact Version, Generation, HighWater, UnknownCount, LastArchive, Outstanding and Settled. Generation starts1; HighWater=Generation-1. Each actual new invocation increments exactly once even if several native turns elapsed; no fictitious skipped invocations.
+- LastArchive contains generation, EXPIRED disposition, and the COMPLETE source invocation snapshot excluding administrative reconciliation history (prevents recursive archives). Identity, constructor, old completed prefix, pending token/body/birth/turn, policies and actually retained CURRENT strategy are preserved exactly. Snapshot phase is never rewritten to DONE. Already-completed snapshot truth stays intact; EXPIRED means no longer the active invocation.
+- New invocation starts from old actual CURRENT strategy/policy, never unrun old Next/readiness, at actual current frontier. Selection/Readiness yields remain explicit and source-pure, one original work CAS. Old/current same-turn callback is not expired merely because hybrid drained; queue absence does not complete it.
+- Exact outstanding origins remain separately: original identity/pins, generation/turn/start frontier and pending body. At most ONE per scalar phase and ONE per generation, max5 total with bounded current settlements. Older references are never replaced with newest-only. New conflicting same-phase body is blocked; actual independently known no-command and unrelated phases can progress. Metadata never cancels or removes canonical queues.
+
+### Result and retirement are different facts
+
+Actual matched successful/rejected outcomes settle old references only through canonical actor history. Missing proof remains UNKNOWN. A complete correctly scoped current owned queue observation can authorize UNKNOWN retirement ONLY for the closed scalar family. Present token blocks retirement even if an actual old result is also known; missing/stale/wrong-version/wrong-scope/partial/oversized/ambiguous snapshot is unavailable, not empty. Current scalar values never authenticate old execution.
+
+`BeginEarlyCadenceReferenceRecovery(ctx,input,reference)` admits only an exact still-outstanding reference and preserves original sparse cursor plus current fixed read frontier. Existing successful-history and rejection adapters now match exact current OR outstanding requests; they cannot resurrect retired/compacted tokens. Context, page, byte and duplicate/conflict bounds remain existing ones.
+
+Settled outcomes/UNKNOWN tombstones are immutable within the invocation. On next archive rotation, prior finished administrative rows compact while conserved UnknownCount/highwater and exact live refs remain. Late reconciliation of arbitrarily old COMPACTED UNKNOWN is deliberately unavailable: no receipt, failure, success or body credit is invented. The old generation cannot return to the pool, and the actual historical event database is not rewritten. Actual PG tests span eight rounds; trace remains bounded/nonrecursive.
+
+## Final locked authority
+
+Strict419 remains the explicit fresh server policy. V2 extends its CLOSED extractor without permitting new fields on v1. New archive channels/unknown versions, recursive metadata, null/missing shape, prefix substitutions, pending discard, generation jumps, counter changes, unissued/ref resurrection and expired callback advancement fail closed. Old invocation may remain byte-identical during unrelated work, but changed old callbacks must first expire.
+
+Archive snapshot is compared against ALL prior canonical invocation fields, not a tuple hash. New completed-prefix consumption must bind current revision/sequence; exact old proof execution revision/sequence/turn are preserved. Every new successful/rejected settlement AND current completion becomes a normal `AIEvidenceClaim`, authenticated by existing sparse exact-parent actual SQL inside the ORIGINAL locked transaction. ≤32 proof parents and ≤8MiB returned historical evidence remain unchanged; new bounds are at most5 old references and one new pending birth.
+
+`AIEvidenceRequest.Retirements []AIEvidenceQueueAbsence` and `NewPending *AIEvidenceQueueAbsence` carry only closed scalar ID/type checks, not authentication. Service overrides configured callbacks, independently scans ACTUAL old canonical own Policy.Queue once with context checks, rejects present/unknown IDs, and requires known turn-policy-v1 drain semantics. Caller public DTOs never authorize canonical retirement. All checks run after original work sequence/hash CAS and before mechanics, IDs, clock/RNG. Rejected/stale claims alter neither state/work/RNG/IDs/events/receipts.
+
+### Strict-V2-only reserved namespace hardening (parent approved)
+
+Actual service allows CommandID reuse with a NEW IdempotencyKey; the ID-only queue DTO is NOT unique request identity. Under an ACTUAL selected strict V2 actor component, `early-cadence:` is reserved: execution requires a genuinely NEW exact current-frontier pending birth, actual actor/pins/normalized body, derived generation/phase token, and actual own queue absence at birth. No-work or unchanged-pending reuse rejects. Original immutable receipt replay returns before the guard. Preselection queued collisions reject at new birth. V1/opaque/nil and humans without that V2 component retain old ID behavior. This protocol restriction adds no gameplay permission, table or history scan; other future full-native family namespaces need their own parent-owned binding.
+
+## Executed TDD / review evidence
+
+- V2 API compile RED: `/tmp/ctp-reconciliation-api-red.log`; core expiry/retained-current/gen-highwater GREEN. Test temporarily held only while independent queue444957d checkpoint was committed; restored immediately afterward.
+- Actual PG runtime RED for unhandled reconciliation: `/tmp/ctp-reconciliation-postgres-red.log`; closed V2 extraction/authentication GREEN all4 modes×actual proof/explicitUNKNOWN plus archive/strategy/parent/counter/discard attacks.
+- Locked current queue runtime RED: `/tmp/ctp-reconciliation-locked-queue-red.log` (live token retired); GREEN direct canonical queue checks including same-turn hybrid, foreign canary and reinserted token.
+- Missing archived-reference recovery API compile RED: `/tmp/ctp-reconciliation-reference-red.log`; five exact older phase refs retained GREEN. Later actual PG runtime RED exposed history adapter still using current pending; exact saved-current/outstanding lookup fixed it (`/tmp/ctp-reconciliation-multiround-green.log`).
+- New-receipt-key reserved token runtime RED: `/tmp/ctp-reconciliation-namespace-red.log`; GREEN namespace/birth collision/unchanged-pending denial, immutable receipt replay, preselection collision and forged empty/open DTO against restored executable queue. Genuine ordinary reinsertion is denied; the restored-queue PG case is explicitly a stale/corrupt canonical canary, not claimed ordinary behavior.
+- Review-found current consumption-clock runtime RED: `/tmp/ctp-reconciliation-consumption-clock-red.log`; fixed exact consumption frontier before authentication. Review-found raw old callback runtime RED: `/tmp/ctp-reconciliation-old-callback-red.log`; fixed changed-old invocation expiry guard. Both are port gaps discovered/fixed before publication, NOT original source flaws.
+- Actual PG every pending phase×four modes×proof present/withheld (40 cases): `/tmp/ctp-reconciliation-phases.log`; exact old full prefix/pending/retained policy/effect-turn and new current-policy behavior.
+- Real queued research rejection after earlier theft, expiry, separately retained ref, late actual rejection recovery/authentication, substituted failed-body payload rejection: `/tmp/ctp-reconciliation-rejection.log`. First attempted independent fortify carrier was correctly unavailable after theft; use real independent war/peace bodies, not fabricated unit completion or noop.
+- Actual hybrid same-global-turn before/after drain: `/tmp/ctp-reconciliation-hybrid.log`; accepted queued isn't success, absence isn't result, real own body advances same invocation at actual old execution turn.
+- Eight actual PG rounds, conserved UNKNOWN/highwater, nonrecursive bounded trace, denied post-rotation old-token reuse/resurrection, two older/current exact parent authentications, archive immutability: `/tmp/ctp-reconciliation-multiround-green.log`.
+- V1 omission/no upgrade, unknown selector/snapshot, 13 scope/shape/bound failures, cancellation, proof bounds, all-five-origin retention, Selection/Readiness handoffs and original CAS: `/tmp/ctp-reconciliation-bounds-yields.log`.
+
+Fixture corrections are not defects: initial round helper canonical role8 was human despite TEMP rowAI; explicit fixture now consistently selects bothAI. Multi-round trace initially auto-researched cost1 A and selected Z before the intended fourth callback; explicit fresh A-cost99 scenario preserves seed123/offer slots/minimum2 and exercises all5 phases using ACTUAL round mechanics. JSONB receipt comparison normalizes wire objects rather than comparing raw JSON field order. Preselection/restore attack fixtures deliberately forge advertisement/open/empty DTOs; final canonical queue remains authority.
+
+## Parent integration review
+
+Parent reviewed actual locked extraction, archive equality, exact pending birth, original CAS chronology, real-history claims and actual canonical queue recheck. The unit merges into the newer native identity/economics/founding/diplomatic roots without removing any independent schema. Fresh focused/full selected-installation and actual disposable-PG tests, AI/engine/service/store/visibility race, vet and exact384-file inventory pass; `/tmp/ctp-reconciliation-integrated-{focused,all,race,vet}.log`. This resolves the bounded early scalar stale-invocation/namespace/queue-retirement findings, NOT all-family source/history proof or full-controller activation/acceptance.
+
+## Worker checkpoint evidence and remaining activation gate
+
+Final full `go test ./... -count=1`, seven affected packages `go test -race ... -count=1`, and `go vet ./...` passed with selected installation and actual PG16 DSN after final review fixes/tests. Logs `/tmp/ctp-reconciliation-{all-green,race-green,vet-green}.log`; AI race suite81.509s. Exact temporary production freeze335 validated; both shared inventory/count files restored byte-for-byte and excluded. `git diff --check` clean. Parent integration/review and permanent inventory are now complete as noted above. Genuine fresh constructor selector/profile and all-family actual source/history authority still require implementation and end-to-end acceptance. No broad ten-subsystem or whole-controller checklist completion is claimed. External original executable/vendor certification remains deferred.

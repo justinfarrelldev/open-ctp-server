@@ -13,7 +13,7 @@ import (
 
 // Runs actual ordinary bodies; callers can stop at a body boundary or attach the
 // final source-pure completion to a REAL ordinary pass, never bookkeeping noop.
-func runEarlyCadenceBodies(t *testing.T, state engine.State, program *rules.OriginalAIProgram, constructor bool, stop string) (engine.State, []string, *EarlyCadenceOutcome) {
+func runEarlyCadenceBodies(t *testing.T, state engine.State, program *rules.OriginalAIProgram, constructor bool, stop string, reconciliation ...string) (engine.State, []string, *EarlyCadenceOutcome) {
 	t.Helper()
 	ctx := context.Background()
 	var request EarlyCadenceRequest
@@ -23,6 +23,9 @@ func runEarlyCadenceBodies(t *testing.T, state engine.State, program *rules.Orig
 			t.Fatal(err)
 		}
 		request.Constructor = &c
+		if len(reconciliation) > 0 {
+			request.ReconciliationVersion = reconciliation[0]
+		}
 	}
 	commands := []string{}
 	for n := 0; n < 7; n++ {
