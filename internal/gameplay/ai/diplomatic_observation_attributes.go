@@ -156,6 +156,9 @@ func advancePersistentDiplomaticAttributes(ctx context.Context, in ControllerInp
 	if err := validatePersistentDiplomaticInput(ctx, in, p); err != nil {
 		return PersistentDiplomacy{}, err
 	}
+	return advanceDiplomaticCoreAttributes(ctx, in, p, m, b)
+}
+func advanceDiplomaticCoreAttributes(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, m PersistentDiplomacy, b *DiplomaticAttributesBoundary) (PersistentDiplomacy, error) {
 	sequence := uint64(0)
 	hash := ""
 	if in.Work != nil {

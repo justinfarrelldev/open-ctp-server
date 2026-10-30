@@ -49,6 +49,15 @@ func validatePersistentDiplomaticStructure(ctx context.Context, in ControllerInp
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if in.Projection.OwnNativeIdentity != nil || s.NativeIdentityHash != "" {
+		hash, err := actualDiplomaticIdentityHash(in, s.PersonalityID)
+		if err != nil {
+			return err
+		}
+		if hash != s.NativeIdentityHash {
+			return fmt.Errorf("persistent actual constructor identity changed or became unavailable")
+		}
+	}
 	if s.CacheGeneration == 0 && s.AttributesFrame != nil || s.CacheGeneration > 0 && (s.AttributesFrame == nil || s.AttributesFrame.Turn != int(s.CacheGeneration) || s.AttributesFrame.Revision < 0 || s.AttributesFrame.Revision > s.Revision || s.AttributesFrame.Sequence < 0 || s.AttributesFrame.Sequence > s.Frontier) {
 		return fmt.Errorf("invalid attributes read frame")
 	}
@@ -183,7 +192,7 @@ func validatePersistentDiplomaticStructure(ctx context.Context, in ControllerInp
 }
 
 func persistentConstructorFromSummary(s PersistentDiplomaticState) PersistentDiplomacy {
-	return PersistentDiplomacy{state: PersistentDiplomaticState{Participants: append([]string{}, s.Participants...), Version: PersistentDiplomacyVersion, RegardPolicy: ObserverDiplomaticRegardPolicy, Identity: s.Identity, Source: s.Source, PersonalityID: s.PersonalityID, Turn: 1, Cursor: DiplomaticHistoryCursor{ActorOrdinal: -1}, FriendCountKnown: true, EnemyCountKnown: true, AttributesPending: true, InitialStrategy: s.InitialStrategy, Strategy: s.InitialStrategy}}
+	return PersistentDiplomacy{state: PersistentDiplomaticState{NativeIdentityHash: s.NativeIdentityHash, Participants: append([]string{}, s.Participants...), Version: PersistentDiplomacyVersion, RegardPolicy: ObserverDiplomaticRegardPolicy, Identity: s.Identity, Source: s.Source, PersonalityID: s.PersonalityID, Turn: 1, Cursor: DiplomaticHistoryCursor{ActorOrdinal: -1}, FriendCountKnown: true, EnemyCountKnown: true, AttributesPending: true, InitialStrategy: s.InitialStrategy, Strategy: s.InitialStrategy}}
 }
 func finishRecord(b *DiplomaticStrategyBoundary) *diplomaticFinishRecord {
 	if b == nil {
@@ -301,7 +310,7 @@ func PersistentDiplomacyFromWork(ctx context.Context, in ControllerInput, p *rul
 	if !reflect.DeepEqual(expected, record.State.Source) {
 		return nil, fmt.Errorf("saved source diplomacy policy changed")
 	}
-	if err := validatePersistentSourceBindings(ctx, p, *record); err != nil {
+	if err := validatePersistentSourceBindings(ctx, in, p, *record); err != nil {
 		return nil, err
 	}
 	return &PersistentDiplomacy{state: record.State}, nil
@@ -338,7 +347,7 @@ func PreparePersistentDiplomacyCheckpoint(ctx context.Context, in ControllerInpu
 			return nil, fmt.Errorf("persistent birth cannot reconstruct missing history")
 		}
 	} else {
-		if !reflect.DeepEqual(old.State.Participants, m.state.Participants) || old.State.PersonalityID != m.state.PersonalityID || old.State.Identity != m.state.Identity || !reflect.DeepEqual(old.State.Source, m.state.Source) || !reflect.DeepEqual(old.State.InitialStrategy, m.state.InitialStrategy) {
+		if !reflect.DeepEqual(old.State.Participants, m.state.Participants) || old.State.NativeIdentityHash != m.state.NativeIdentityHash || old.State.PersonalityID != m.state.PersonalityID || old.State.Identity != m.state.Identity || !reflect.DeepEqual(old.State.Source, m.state.Source) || !reflect.DeepEqual(old.State.InitialStrategy, m.state.InitialStrategy) {
 			return nil, fmt.Errorf("persistent identity/personality/source constructor rebound")
 		}
 		base := old.State
@@ -347,7 +356,7 @@ func PreparePersistentDiplomacyCheckpoint(ctx context.Context, in ControllerInpu
 	for _, step := range m.draft {
 		record.Transitions = append(record.Transitions, diplomaticDeltaRecord{Page: step.Page, Finish: finishRecord(step.Boundary), Attributes: attributeRecord(step.Attributes)})
 	}
-	if err := validatePersistentSourceBindings(ctx, p, record); err != nil {
+	if err := validatePersistentSourceBindings(ctx, in, p, record); err != nil {
 		return nil, err
 	}
 	if _, err := replayPersistentCheckpointMode(ctx, in, nil, record, true); err != nil {

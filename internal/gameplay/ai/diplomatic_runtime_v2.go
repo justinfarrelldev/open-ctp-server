@@ -73,6 +73,7 @@ type PersistentDiplomaticProposal struct {
 }
 type PersistentDiplomaticState struct {
 	LocalUnsupportedEffects bool                               `json:"local_unsupported_effects"`
+	NativeIdentityHash      string                             `json:"native_identity_hash,omitempty"`
 	Participants            []string                           `json:"participants"`
 	Source                  DiplomaticSourceSnapshot           `json:"source"`
 	Version                 string                             `json:"version"`
@@ -145,6 +146,10 @@ func NewPersistentDiplomacy(ctx context.Context, in ControllerInput, p *rules.Or
 	if version != PersistentDiplomacyVersion || in.EventSequence != 0 || in.Projection.Revision != 0 || in.Projection.Turn != 1 || in.Work != nil || len(in.Projection.Diplomacy.Proposals) != 0 || len(in.Projection.Diplomacy.Relations) != 0 {
 		return PersistentDiplomacy{}, fmt.Errorf("persistent diplomacy requires explicit fresh constructor")
 	}
+	identityHash, err := actualDiplomaticIdentityHash(in, personality)
+	if err != nil {
+		return PersistentDiplomacy{}, err
+	}
 	retained, policy, err := InitializeOriginalStrategicPolicy(ctx, p, personality)
 	if err != nil {
 		return PersistentDiplomacy{}, err
@@ -160,7 +165,7 @@ func NewPersistentDiplomacy(ctx context.Context, in ControllerInput, p *rules.Or
 	if err != nil {
 		return PersistentDiplomacy{}, err
 	}
-	return PersistentDiplomacy{state: PersistentDiplomaticState{Participants: participants, Source: source, Version: version, RegardPolicy: ObserverDiplomaticRegardPolicy, Identity: in.Identity(), PersonalityID: retained.PersonalityID, Turn: 1, Cursor: DiplomaticHistoryCursor{ActorOrdinal: -1}, FriendCountKnown: true, EnemyCountKnown: true, AttributesPending: true, InitialStrategy: retained, Strategy: retained}}, nil
+	return PersistentDiplomacy{state: PersistentDiplomaticState{NativeIdentityHash: identityHash, Participants: participants, Source: source, Version: version, RegardPolicy: ObserverDiplomaticRegardPolicy, Identity: in.Identity(), PersonalityID: retained.PersonalityID, Turn: 1, Cursor: DiplomaticHistoryCursor{ActorOrdinal: -1}, FriendCountKnown: true, EnemyCountKnown: true, AttributesPending: true, InitialStrategy: retained, Strategy: retained}}, nil
 }
 
 func persistentPeer(s *PersistentDiplomaticState, id string) (*PersistentDiplomaticPeer, error) {
@@ -388,6 +393,9 @@ func finishDiplomaticTurn(ctx context.Context, in ControllerInput, p *rules.Orig
 	if err := validatePersistentDiplomaticInput(ctx, in, p); err != nil {
 		return PersistentDiplomacy{}, err
 	}
+	return finishDiplomaticCoreTurn(ctx, in, p, m, b)
+}
+func finishDiplomaticCoreTurn(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, m PersistentDiplomacy, b *DiplomaticStrategyBoundary) (PersistentDiplomacy, error) {
 	s := m.Snapshot()
 	sequence := uint64(0)
 	hash := ""

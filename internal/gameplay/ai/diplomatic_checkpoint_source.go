@@ -7,7 +7,14 @@ import (
 	"reflect"
 )
 
-func validatePersistentSourceBindings(ctx context.Context, p *rules.OriginalAIProgram, r persistentDiplomaticCheckpoint) error {
+func validatePersistentSourceBindings(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, r persistentDiplomaticCheckpoint) error {
+	identityHash, err := actualDiplomaticIdentityHash(in, r.State.PersonalityID)
+	if err != nil {
+		return err
+	}
+	if identityHash != r.State.NativeIdentityHash {
+		return fmt.Errorf("saved diplomacy lacks actual constructor identity binding")
+	}
 	initial, _, err := InitializeOriginalStrategicPolicy(ctx, p, r.State.PersonalityID)
 	if err != nil {
 		return err

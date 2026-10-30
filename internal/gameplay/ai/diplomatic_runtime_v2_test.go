@@ -13,7 +13,7 @@ func persistentDiplomacyProgram(t *testing.T) *rules.OriginalAIProgram {
 	t.Helper()
 	files := originalPolicyTestFiles()
 	files["personalities.txt"] = []byte("P0 {} P { Discovery:Economic Conquest:Passive Alignment:Good Trustworthiness:Lawful }")
-	files["strategies.txt"] = []byte("STRATEGY_ECONOMIC_DEFAULT { DesireMakeFriend 1000 DesireGold 900 }")
+	files["strategies.txt"] = []byte("STRATEGY_BARBARIAN { DesireMakeFriend 1000 DesireGold 900 } STRATEGY_ECONOMIC_DEFAULT { DesireMakeFriend 1000 DesireGold 900 }")
 	files["diplomacyproposal.txt"] = []byte("PROPOSAL_TREATY_PEACE {} PROPOSAL_TREATY_TRADE_PACT {}")
 	var text strings.Builder
 	text.WriteString("DIPLOMACY_DEFAULT { NoWarTrustBonus 3 PreemptiveAttackRegardCost -10 PreemptiveAttackTrustCost -50 ")

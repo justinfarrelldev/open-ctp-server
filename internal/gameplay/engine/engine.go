@@ -563,7 +563,8 @@ type Audit struct {
 
 // State is the complete versioned dynamic authority. Storage bytes retain audit timestamps; gameplay hashes exclude them.
 type State struct {
-	ResearchStopsVersion string `json:"research_stops_version,omitempty"`
+	NativeDiplomaticGenesis *NativeDiplomaticGenesisState `json:"native_diplomatic_genesis,omitempty"`
+	ResearchStopsVersion    string                        `json:"research_stops_version,omitempty"`
 	// Execution-only private observation trace; never canonical/client state.
 	AIObservationTrace *aiObservationTrace `json:"-"`
 	AIControl          *AIControlState     `json:"ai_control,omitempty"`
@@ -1026,6 +1027,9 @@ func ValidateState(state State) error {
 	if err := validateAIControl(state); err != nil {
 		return err
 	}
+	if err := validateNativeDiplomaticGenesis(state); err != nil {
+		return err
+	}
 	if err := validateNativeIdentities(state); err != nil {
 		return err
 	}
@@ -1395,6 +1399,7 @@ func cloneIntMap(input map[string]int) map[string]int {
 }
 
 func cloneStateForNormalization(state State) State {
+	state.NativeDiplomaticGenesis = cloneNativeDiplomaticGenesis(state.NativeDiplomaticGenesis)
 	state.AIControl = cloneAIControl(state.AIControl)
 	state.Overlays = append([]TileOverlay(nil), state.Overlays...)
 	for index := range state.Overlays {

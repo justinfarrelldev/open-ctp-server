@@ -238,5 +238,9 @@ func initializeNativeBornIdentity(state *State, actor, gender string, runtime *r
 		return err
 	}
 	nation.NativeIdentity = &identity
+	if err := initializeBornNativeDiplomaticGenesis(state, actor, runtime); err != nil {
+		nation.NativeIdentity = nil
+		return err
+	}
 	return nil
 }

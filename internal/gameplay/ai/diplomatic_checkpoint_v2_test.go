@@ -215,3 +215,37 @@ func TestPersistentDiplomacyUnsupportedOwnLossSurvivesRestartAndLaterContact(t *
 		t.Fatal("fresh current quote certified missing past effects", next.state)
 	}
 }
+
+func TestDiplomaticSourceAdmissionCannotOverrideActualOwnedIdentityDTO(t *testing.T) {
+	ctx := context.Background()
+	p := persistentDiplomacyProgram(t)
+	in := diplomaticRuntimeInput(p)
+	in.Projection.Diplomacy.DiplomaticHistoryVersion = engine.AIDiplomaticObservationVersion2
+	ctor, _, err := InitializeOriginalStrategicPolicy(ctx, p, "P")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Projection.OwnNativeIdentity = &engine.NativePlayerIdentity{Version: engine.NativePlayerIdentityVersion, GameID: in.GameID, PlayerID: "own", NationID: "nation-own", NativeIndex: 1, CreatedTurn: 1, CivilizationID: "CIV", Gender: "male", PersonalityID: "P0", RulesHash: in.RulesHash, CatalogHash: in.CatalogHash}
+	if _, err := AdmitOriginalDiplomaticSource(ctx, in, p, ctor); err == nil {
+		t.Fatal("library name selected a different actual own personality")
+	}
+	in.Projection.OwnNativeIdentity.PersonalityID = "P"
+	admitted, err := AdmitOriginalDiplomaticSource(ctx, in, p, ctor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := NewPersistentDiplomacy(ctx, admitted, p, "P", PersistentDiplomacyVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateDiplomaticSourceBirth(admitted, m.state); err != nil {
+		t.Fatal(err)
+	}
+	changed := admitted
+	identity := *in.Projection.OwnNativeIdentity
+	identity.Gender = "female"
+	changed.Projection.OwnNativeIdentity = &identity
+	if err := validateDiplomaticSourceBirth(changed, m.state); err == nil {
+		t.Fatal("source admission borrowed another actual identity record with same tuple")
+	}
+}

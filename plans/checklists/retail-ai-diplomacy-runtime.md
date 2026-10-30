@@ -35,3 +35,19 @@
 - [ ] Native global RNG follow-through inside ONE shared ordinary body/CAS; source no-draw/strict chance/removal order, attempt highwater, no retry oracle. Existing RetailRNG is already shared; do not add another stream.
 - [ ] Genuine own never-launched history, observer-safe nuclear fear, legal ordinary nuke targeting; source FearNukesFrom is NOT static own personality.
 - [ ] Dynamic participant birth/death/native-slot lifecycle, complete source caches/motivation families, whole-turn/complete-game/huge-map new-profile activation acceptance.
+
+## Current native protocol work (not yet a complete checkpoint)
+- [x] Import ONLY parent actual identity/helper and own DTO dependencies; no whole engine/runtime overwrite, no source/client edits.
+- [x] RED/GREEN bind actual OwnNativeIdentity hash/personality/pins when present in V2 constructor/admission/reload; immutable accepted-base hash; focused/targeted-race pass.
+- [x] WIP source-first explicit shared commands version, actual source-closed own coefficient compiler and fresh all-participant protocol constructor; no duplicated assignment or static fear.
+- [x] WIP source-first ordinary original-direction counter/FIRST-then-SECOND, separate native pacts/war cancellation, original-FIRST-only accepted threat, AI063 typed active/AI069 original parties, actual embargo trade authority; source-focused unit bodies GREEN.
+- [ ] V3 actual typed owner event producers/strict SQL/gateway/native runtime, own projections and authoritative source/phase wiring. Initial V3 producer test is RED.
+- [ ] Actual shared global-RNG follow-through and ordinary queued physical nuke resolution (pure preflight only, no effect/RNG oracle), source callback completion and all selected native term families.
+
+## Approved isolated canonical genesis bridge
+- [x] Fresh canonical source catalog compiled once from actual NativePersonalities/program; all human/AI entries bind real identity+birth frontier, optional closed schema, no legacy backfill.
+- [x] Existing private actual late identity-birth hook installs genesis atomically; current turn/revision/sequence, no caller hash/cursor proof.
+- [x] Owner-only genesis DTO, actual source-closed prepare/admit and opaque attributes -> actual retained Next -> Finish bridge; source own0/counterpart0/personality0 guards independent.
+- [x] Runtime nonfinite RED/GREEN, late birth/rollback/restart and role0/ordinal0 phase tests.
+- [x] Parent integrates cce0836+fac6585 with all current queue/context/sale/native roots; review reproduces five canonical source/participant/owner closure failures and fixes via runtime RED/GREEN. Full/selected/actual-PG/six-package race/vet/freeze407 pass. This is namespace/admission validation, not historical authentication or live activation.
+- [ ] Complete V3 protocol runtime/drain/checkpoint, actual driver/read+locked-submit integration and all source callback/term families. Bridge is not their completion.

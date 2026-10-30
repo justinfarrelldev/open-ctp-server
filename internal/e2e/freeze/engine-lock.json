@@ -123,15 +123,15 @@
     },
     {
       "path": "internal/gameplay/ai/diplomatic_checkpoint_domain.go",
-      "sha256": "c3dc58fe221a627fcbf2597e6aff5aca37eb1d7a080766289ab5681d4f31c43d"
+      "sha256": "c4486f71767b04cac3a3e738cbb11a48e8756fd701479a09d7086ef07955bc73"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_checkpoint_source.go",
-      "sha256": "335e14129711198b48697122cb628dcd700797e1acb0146a974b855bdc300bb0"
+      "sha256": "0055622be8837eb35c9435774c4e88a4ad50f4f2c37dd085318f137a489dd797"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_checkpoint_v2.go",
-      "sha256": "55c0986ce48a8d9afcb673808cf8ec6009f25ccd8a31b97d7065d4389b02258b"
+      "sha256": "87914beada9c8cc3113bd6a863abc0a40e9a991eca65fafd75e0b118729d1c75"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_observation.go",
@@ -139,7 +139,7 @@
     },
     {
       "path": "internal/gameplay/ai/diplomatic_observation_attributes.go",
-      "sha256": "9527028b841a778f822a8500c1e1d6e1a82e09c83791e2c1be601244e40b7359"
+      "sha256": "f3673f41b6f56157a204a0bfafb95ad3fb526dab6b2c900642ff59425ba809d9"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_observation_v2.go",
@@ -171,7 +171,7 @@
     },
     {
       "path": "internal/gameplay/ai/diplomatic_runtime_v2.go",
-      "sha256": "90fb1a191278ca17fe454cd31bf5c7fdb358449563a73f3558e0384938a12f76"
+      "sha256": "cba71757fb34358d9ddb282a6f54a15a41f44820b4e21b6e8962cf67181f906e"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_runtime_v2_plan.go",
@@ -179,7 +179,7 @@
     },
     {
       "path": "internal/gameplay/ai/diplomatic_source_admission.go",
-      "sha256": "bb2d013d5b6473764f500de5e489cfe91db8df859999b46a0346be1ee898d95c"
+      "sha256": "23c6b33d4043b9bd94779fe0e5aad6d562d914a15ffefac142d56fa0086ac7ed"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_violation_summary.go",
@@ -252,6 +252,10 @@
     {
       "path": "internal/gameplay/ai/native_city_order.go",
       "sha256": "3d6a36bb3ce85a3e326c077627b5fe0504df18c99c9ed77a9e574fd2b6d4ff35"
+    },
+    {
+      "path": "internal/gameplay/ai/native_diplomatic_genesis.go",
+      "sha256": "5f4763ee76cffd1d2b17f33b5301980e55ab02e22f1eb813a243275473ce51e4"
     },
     {
       "path": "internal/gameplay/ai/native_economy_money.go",
@@ -831,7 +835,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "5153300ab2bb7bd7a517925ea129cd288b9b268f6526209033a720ce1f6e0cf1"
+      "sha256": "54379c12185c479825937ff69a739a4af0fadd2637d3798e66cb0418853be69f"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -892,6 +896,10 @@
     {
       "path": "internal/gameplay/engine/native_connectivity.go",
       "sha256": "4d23a2c6f2bac8e3151a626b2bca26dfa38e2d97adb515d2eb2f00bec6f0bcb5"
+    },
+    {
+      "path": "internal/gameplay/engine/native_diplomatic_genesis.go",
+      "sha256": "21367071dd3143988d5a1adec3294b2a1aa58b206a14def70d0dbfeba269d9f8"
     },
     {
       "path": "internal/gameplay/engine/native_economy.go",
@@ -979,7 +987,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_identity.go",
-      "sha256": "1d26baec254a0b7b8f20a02921319e7136e787e1e0736d6d882783e5f1504dfd"
+      "sha256": "72830082854cff5fb0d298f7d4d1bc7f94d05e6b1236e4da3c9d45afc8618f57"
     },
     {
       "path": "internal/gameplay/engine/native_player_indices.go",
@@ -1132,6 +1140,10 @@
     {
       "path": "internal/gameplay/rules/difficulty_effects.go",
       "sha256": "be535793e9067b8a3bba56203629def30d7f147d3af2f61999a71da15cdfbda7"
+    },
+    {
+      "path": "internal/gameplay/rules/diplomatic_participant_policy.go",
+      "sha256": "c41659b05d0e09e6d8732ba6e18a8b90a03826ea3cf2ea60bc5843b5d72ead97"
     },
     {
       "path": "internal/gameplay/rules/economic_forecast.go",
@@ -1503,7 +1515,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "ea2b63172c327fb9bd76aa02730b16627894012072f5c1996dc47ca985a9f1a3"
+      "sha256": "2515a55cb9d69d746cd4124b5f4197f2d13409c8b3d669debb4ece1b26908eb7"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

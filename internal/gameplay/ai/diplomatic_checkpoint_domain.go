@@ -156,7 +156,7 @@ func validatePersistentDiplomaticDraft(ctx context.Context, previous ControllerI
 			return fmt.Errorf("persistent delta invented nonfresh birth")
 		}
 	} else {
-		if record.Base == nil || !reflect.DeepEqual(old.State, *record.Base) || !reflect.DeepEqual(old.State.Participants, record.State.Participants) || old.State.Identity != record.State.Identity || old.State.PersonalityID != record.State.PersonalityID || !reflect.DeepEqual(old.State.Source, record.State.Source) || !reflect.DeepEqual(old.State.InitialStrategy, record.State.InitialStrategy) {
+		if record.Base == nil || !reflect.DeepEqual(old.State, *record.Base) || !reflect.DeepEqual(old.State.Participants, record.State.Participants) || old.State.NativeIdentityHash != record.State.NativeIdentityHash || old.State.Identity != record.State.Identity || old.State.PersonalityID != record.State.PersonalityID || !reflect.DeepEqual(old.State.Source, record.State.Source) || !reflect.DeepEqual(old.State.InitialStrategy, record.State.InitialStrategy) {
 			return fmt.Errorf("persistent delta rewrote its accepted base/source/personality")
 		}
 	}

@@ -7,13 +7,16 @@ import (
 	"reflect"
 	"sort"
 
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 // Never serialized: a source hash alone cannot authenticate a partial source
 // closure or a personality assignment supplied in raw work JSON.
 type diplomaticSourceAdmission struct {
+	genesis            *engine.OwnNativeDiplomaticGenesisObservation
 	identity           ControllerIdentity
+	nativeIdentityHash string
 	version            string
 	turn               int
 	revision, sequence int64
@@ -41,6 +44,10 @@ func AdmitOriginalDiplomaticSource(ctx context.Context, in ControllerInput, p *r
 	if in.EventSequence != 0 || in.Projection.Revision != 0 || in.Projection.Turn != 1 {
 		return ControllerInput{}, fmt.Errorf("diplomatic source admission requires fresh actual constructor snapshot")
 	}
+	identityHash, err := actualDiplomaticIdentityHash(in, constructor.PersonalityID)
+	if err != nil {
+		return ControllerInput{}, err
+	}
 	expected, _, err := InitializeOriginalStrategicPolicy(ctx, p, constructor.PersonalityID)
 	if err != nil {
 		return ControllerInput{}, err
@@ -65,7 +72,7 @@ func AdmitOriginalDiplomaticSource(ctx context.Context, in ControllerInput, p *r
 		return ControllerInput{}, err
 	}
 	expected.Composition.Overlays = append([]string{}, expected.Composition.Overlays...)
-	a := &diplomaticSourceAdmission{identity: in.Identity(), version: in.Version, turn: in.Projection.Turn, revision: in.Projection.Revision, sequence: in.EventSequence, participants: participants, source: owned, constructor: expected}
+	a := &diplomaticSourceAdmission{identity: in.Identity(), nativeIdentityHash: identityHash, version: in.Version, turn: in.Projection.Turn, revision: in.Projection.Revision, sequence: in.EventSequence, participants: participants, source: owned, constructor: expected}
 	if in.Work != nil {
 		a.workSequence = in.Work.Sequence
 		a.workHash = in.Work.ContentHash
@@ -81,7 +88,11 @@ func validateDiplomaticSourceBirth(in ControllerInput, state PersistentDiplomati
 		sequence = in.Work.Sequence
 		hash = in.Work.ContentHash
 	}
-	if a == nil || a.identity != in.Identity() || a.version != in.Version || a.turn != in.Projection.Turn || a.revision != in.Projection.Revision || a.sequence != in.EventSequence || a.workSequence != sequence || a.workHash != hash {
+	identityHash, err := actualDiplomaticIdentityHash(in, state.PersonalityID)
+	if err != nil {
+		return err
+	}
+	if a == nil || a.nativeIdentityHash != identityHash || state.NativeIdentityHash != identityHash || a.identity != in.Identity() || a.version != in.Version || a.turn != in.Projection.Turn || a.revision != in.Projection.Revision || a.sequence != in.EventSequence || a.workSequence != sequence || a.workHash != hash {
 		return fmt.Errorf("missing/stale diplomatic constructor source admission")
 	}
 	if !reflect.DeepEqual(state.Participants, a.participants) || state.PersonalityID != a.constructor.PersonalityID || !reflect.DeepEqual(state.InitialStrategy, a.constructor) || !reflect.DeepEqual(state.Source, a.source) {
@@ -108,4 +119,23 @@ func initialDiplomaticParticipants(in ControllerInput) ([]string, error) {
 	}
 	sort.Strings(result)
 	return result, nil
+}
+
+func actualDiplomaticIdentityHash(in ControllerInput, personality string) (string, error) {
+	identity := in.Projection.OwnNativeIdentity
+	if identity == nil {
+		return "", nil
+	}
+	if identity.PlayerID != in.Identity().PlayerID || identity.GameID != in.GameID || identity.RulesHash != in.RulesHash || identity.CatalogHash != in.CatalogHash || identity.PersonalityID != personality || identity.CreatedTurn != 1 {
+		return "", fmt.Errorf("actual owned identity/personality/constructor scope mismatch")
+	}
+	for _, player := range in.Projection.Players {
+		if player.ID != identity.PlayerID {
+			continue
+		}
+		if player.NationID != "" && player.NationID != identity.NationID || player.NativeIndex != nil && *player.NativeIndex != identity.NativeIndex || player.CivilizationID != "" && player.CivilizationID != identity.CivilizationID {
+			return "", fmt.Errorf("actual owned native identity rebound from public participant")
+		}
+	}
+	return engine.NativePlayerIdentityHash(*identity)
 }
