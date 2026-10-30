@@ -32,9 +32,9 @@ func validateRuins(state State) error {
 
 // exploreRuin is called only after successful entry, never by visibility or a
 // preview. Atomic moves validate the entire path before opening intermediate huts.
-func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRules) {
+func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRules) error {
 	if runtime == nil {
-		return
+		return nil
 	}
 	index := -1
 	for i := range state.Tiles {
@@ -44,22 +44,22 @@ func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRu
 		}
 	}
 	if index < 0 || state.Tiles[index].Ruin == nil {
-		return
+		return nil
 	}
 	tile := state.Tiles[index]
 	if isWaterTerrain(EffectiveTerrain(*state, tileID)) {
-		return
+		return nil
 	}
 	nation := nationForID(state, nationForPlayer(*state, playerID))
 	if nation == nil {
-		return
+		return nil
 	}
 	ruin := *tile.Ruin
 	state.Tiles[index].Ruin = nil
 	notice := Notification{ID: "ruin:" + tileID, PlayerID: playerID, Kind: "ruin.explored", Turn: state.Phase.Turn, TileID: tileID, RewardKind: "empty"}
 	if isBarbarianPlayer(*state, playerID) {
 		appendNotification(state, notice)
-		return
+		return nil
 	}
 	risk := rules.RuntimeRisk{HutGold: 30, HutAdvance: 15, HutUnit: 25, HutCity: 5, HutSettler: 5, MinGold: 150, MaxGold: 300, MaxAdvancePrerequisites: 1, MaxUnitPrerequisites: 2}
 	if runtime.Risk != nil {
@@ -99,6 +99,9 @@ func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRu
 			maybeEnterAdvanceAge(nation, advance, *runtime)
 			applyAdvanceTriggerFeat(state, nation, advance, runtime)
 			clearCompletedResearchGoal(nation)
+			if err := recordNativeResearchDiscovery(state, nation, runtime, advance.ID); err != nil {
+				return err
+			}
 			if nation.ResearchTargetID == advance.ID {
 				nation.ResearchProgress = 0
 				nation.ResearchTargetID = nextResearchAdvance(*nation, *runtime)
@@ -187,6 +190,7 @@ func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRu
 		}
 	}
 	appendNotification(state, notice)
+	return nil
 }
 
 // Like Advances::GetMinPrerequisites, counts unknown advances including the

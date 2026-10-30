@@ -1590,7 +1590,22 @@ func stealTechnology(state *State, unit *Unit, city *City, actor, target *Nation
 	}
 	next, choice := sources.RNG.Next(RNGDomainSpecialAction, next)
 	setRNG(state, RNGDomainSpecialAction, next)
-	actor.Advances = append(actor.Advances, eligible[int(choice%uint64(len(eligible)))])
+	id := eligible[int(choice%uint64(len(eligible)))]
+	actor.Advances = append(actor.Advances, id)
+	if actor.ResearchOffers != nil {
+		if advance, known := runtime.Advance(id); known {
+			maybeEnterAdvanceAge(actor, advance, *runtime)
+			applyAdvanceTriggerFeat(state, actor, advance, runtime)
+		}
+		clearCompletedResearchGoal(actor)
+		if err := recordNativeResearchDiscovery(state, actor, runtime, id); err != nil {
+			return "", nil, err
+		}
+		if actor.ResearchTargetID == id {
+			actor.ResearchProgress = 0
+			actor.ResearchTargetID = nextResearchAdvance(*actor, *runtime)
+		}
+	}
 	return EventTechnologyStolen, json.RawMessage(`{"disclosed":true}`), nil
 }
 

@@ -145,12 +145,13 @@ type CityProjection struct {
 }
 
 type ResearchProjection struct {
-	Advances  []string         `json:"advances,omitempty"`
-	TargetID  string           `json:"target_id,omitempty"`
-	GoalID    string           `json:"goal_id,omitempty"`
-	Progress  int              `json:"progress,omitempty"`
-	Available []string         `json:"available,omitempty"`
-	Forecast  *engine.Forecast `json:"forecast,omitempty"`
+	NativeOffers *engine.NativeResearchOfferCache `json:"native_offers,omitempty"`
+	Advances     []string                         `json:"advances,omitempty"`
+	TargetID     string                           `json:"target_id,omitempty"`
+	GoalID       string                           `json:"goal_id,omitempty"`
+	Progress     int                              `json:"progress,omitempty"`
+	Available    []string                         `json:"available,omitempty"`
+	Forecast     *engine.Forecast                 `json:"forecast,omitempty"`
 }
 
 type TradeRouteProjection struct {
@@ -603,7 +604,7 @@ func projectCity(city engine.City, playerID string, observed int) CityProjection
 }
 
 func researchProjection(state engine.State, nation engine.Nation) *ResearchProjection {
-	projection := &ResearchProjection{Advances: append([]string(nil), nation.Advances...), TargetID: nation.ResearchTargetID, GoalID: nation.ResearchGoalID, Progress: nation.ResearchProgress}
+	projection := &ResearchProjection{NativeOffers: engine.SnapshotNativeResearchOffers(nation), Advances: append([]string(nil), nation.Advances...), TargetID: nation.ResearchTargetID, GoalID: nation.ResearchGoalID, Progress: nation.ResearchProgress}
 	if runtime, ok := runtimeRules(state); ok {
 		for _, advance := range runtime.Advances {
 			if projectionAdvanceAvailable(nation, runtime, advance.ID) {
@@ -613,7 +614,7 @@ func researchProjection(state engine.State, nation engine.Nation) *ResearchProje
 	}
 	sort.Strings(projection.Advances)
 	sort.Strings(projection.Available)
-	if len(projection.Advances) == 0 && projection.TargetID == "" && projection.Progress == 0 && len(projection.Available) == 0 {
+	if projection.NativeOffers == nil && len(projection.Advances) == 0 && projection.TargetID == "" && projection.Progress == 0 && len(projection.Available) == 0 {
 		return nil
 	}
 	return projection

@@ -623,7 +623,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "62fed05e7b69989b3cb822de8dd75fd10d32873ff2292ce3841595eb3028f7ee"
+      "sha256": "bde6a36f9c527d6d104fcacd818ed1f002f12d89a95bb3ff3413f144c60b4c36"
     },
     {
       "path": "internal/gameplay/engine/forecasts.go",
@@ -643,7 +643,7 @@
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
-      "sha256": "350a293e8064a1ef02e9293f1305e223dc3081276467936d633958370e4e567f"
+      "sha256": "bc82fa6cd2ade9534f6bb67d7596d80486ef357784e4796c1a7d3352eb3dcf1b"
     },
     {
       "path": "internal/gameplay/engine/movement_astar.go",
@@ -694,6 +694,10 @@
       "sha256": "2e6d528b20397d9e7725a1105a2475d72ba1a00933d4deba4d00b75efc8f53fd"
     },
     {
+      "path": "internal/gameplay/engine/research_offers.go",
+      "sha256": "e2a4a2fb49876b5e4a27d79b1b85c95139b6643e83409dda5026eaa87351f03c"
+    },
+    {
       "path": "internal/gameplay/engine/retail_random_source.go",
       "sha256": "3ad1cd37b15b811c34894e4b03503c050de5cfad2f349527c8e670f966546f52"
     },
@@ -707,7 +711,7 @@
     },
     {
       "path": "internal/gameplay/engine/ruins.go",
-      "sha256": "b838aed4573dbb6b3bdbbf32b112c99b63ae4e05d6ed49743e2cf7ac48c21475"
+      "sha256": "12ba3704260549da6011577740181574480993da59978bf749e9f88f3492f6b8"
     },
     {
       "path": "internal/gameplay/engine/settlement_site.go",
@@ -715,7 +719,7 @@
     },
     {
       "path": "internal/gameplay/engine/special.go",
-      "sha256": "477783a52d16a1a82f3e45a5bea6cace3ca312ddaef707a94fec5c4c72307ecf"
+      "sha256": "2f2f7258b19e27cdf8ee238086de90256beb9a26381df165f9ef9294414719ec"
     },
     {
       "path": "internal/gameplay/engine/starting_advances.go",
@@ -739,7 +743,7 @@
     },
     {
       "path": "internal/gameplay/engine/units.go",
-      "sha256": "f6a47d7e8e7cf06edd5c88b9cd8b96df79d1721c9e9fce2a82e5af0ad8d6ecae"
+      "sha256": "e8da54e862cd723e2909e62f4ade1cb5b6455cfcd160c50b289ded5d36341ae5"
     },
     {
       "path": "internal/gameplay/engine/war.go",
@@ -1027,7 +1031,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "75f094b36814914a505dcac582835f9bda218aebc0ff9a7ca3ef9cd888752917"
+      "sha256": "309a21dd91efb8f923099f4732076b86cda4fffda41c6878dc266abfcd39c791"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

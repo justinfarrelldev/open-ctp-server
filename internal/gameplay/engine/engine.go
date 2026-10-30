@@ -353,35 +353,36 @@ type PeaceMovementState struct {
 }
 
 type Nation struct {
-	DifficultyStrengths  *DifficultyStrengths `json:"difficulty_strengths,omitempty"`
-	GoldIncomeStrength   *int                 `json:"gold_income_strength,omitempty"`
-	LeaderName           string               `json:"leader_name,omitempty"`
-	CivilizationID       string               `json:"civilization_id,omitempty"`
-	ID                   string               `json:"id"`
-	Effects              []Effect             `json:"effects,omitempty"`
-	Advances             []string             `json:"advances,omitempty"`
-	Embassies            []string             `json:"embassies,omitempty"`
-	CityReports          []CityReport         `json:"city_reports,omitempty"`
-	Statistics           []StatisticsSample   `json:"statistics,omitempty"`
-	PublicWorks          int                  `json:"public_works,omitempty"`
-	Gold                 int                  `json:"gold,omitempty"`
-	FranchiseProduction  int                  `json:"franchise_production,omitempty"`
-	TradeTransportPoints int                  `json:"trade_transport_points,omitempty"`
-	SciencePercent       *int                 `json:"science_percent,omitempty"`
-	PublicWorksPercent   *int                 `json:"public_works_percent,omitempty"`
-	Workday              *int                 `json:"workday,omitempty"`
-	Wages                *int                 `json:"wages,omitempty"`
-	Rations              *int                 `json:"rations,omitempty"`
-	Readiness            string               `json:"readiness,omitempty"`
-	GovernmentID         string               `json:"government_id,omitempty"`
-	ResearchTargetID     string               `json:"research_target_id,omitempty"`
-	ResearchGoalID       string               `json:"research_goal_id,omitempty"`
-	ResearchProgress     int                  `json:"research_progress,omitempty"`
-	CurrentAgeID         string               `json:"current_age_id,omitempty"`
-	GaiaCompletionTurn   int                  `json:"gaia_completion_turn,omitempty"`
-	MaxCityCount         int                  `json:"max_city_count,omitempty"`
-	LastPartyTurn        int                  `json:"last_party_turn,omitempty"`
-	PeaceMovement        *PeaceMovementState  `json:"peace_movement,omitempty"`
+	ResearchOffers       *NativeResearchOfferCache `json:"research_offers,omitempty"`
+	DifficultyStrengths  *DifficultyStrengths      `json:"difficulty_strengths,omitempty"`
+	GoldIncomeStrength   *int                      `json:"gold_income_strength,omitempty"`
+	LeaderName           string                    `json:"leader_name,omitempty"`
+	CivilizationID       string                    `json:"civilization_id,omitempty"`
+	ID                   string                    `json:"id"`
+	Effects              []Effect                  `json:"effects,omitempty"`
+	Advances             []string                  `json:"advances,omitempty"`
+	Embassies            []string                  `json:"embassies,omitempty"`
+	CityReports          []CityReport              `json:"city_reports,omitempty"`
+	Statistics           []StatisticsSample        `json:"statistics,omitempty"`
+	PublicWorks          int                       `json:"public_works,omitempty"`
+	Gold                 int                       `json:"gold,omitempty"`
+	FranchiseProduction  int                       `json:"franchise_production,omitempty"`
+	TradeTransportPoints int                       `json:"trade_transport_points,omitempty"`
+	SciencePercent       *int                      `json:"science_percent,omitempty"`
+	PublicWorksPercent   *int                      `json:"public_works_percent,omitempty"`
+	Workday              *int                      `json:"workday,omitempty"`
+	Wages                *int                      `json:"wages,omitempty"`
+	Rations              *int                      `json:"rations,omitempty"`
+	Readiness            string                    `json:"readiness,omitempty"`
+	GovernmentID         string                    `json:"government_id,omitempty"`
+	ResearchTargetID     string                    `json:"research_target_id,omitempty"`
+	ResearchGoalID       string                    `json:"research_goal_id,omitempty"`
+	ResearchProgress     int                       `json:"research_progress,omitempty"`
+	CurrentAgeID         string                    `json:"current_age_id,omitempty"`
+	GaiaCompletionTurn   int                       `json:"gaia_completion_turn,omitempty"`
+	MaxCityCount         int                       `json:"max_city_count,omitempty"`
+	LastPartyTurn        int                       `json:"last_party_turn,omitempty"`
+	PeaceMovement        *PeaceMovementState       `json:"peace_movement,omitempty"`
 }
 
 type CityReport struct {
@@ -738,7 +739,9 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 		for _, id := range sortedKeys(previousLocations) {
 			previous := previousLocations[id]
 			if unit, ok := unitByID(*state, id); ok && unit.TileID != "" && unit.TileID != previous {
-				exploreRuin(state, unit.OwnerID, unit.TileID, runtime)
+				if err := exploreRuin(state, unit.OwnerID, unit.TileID, runtime); err != nil {
+					return "", nil, nil, err
+				}
 			}
 		}
 		refreshCityInfluence(state, runtime)
@@ -950,7 +953,9 @@ func completePolicyRound(state *State, runtime *rules.RuntimeRules) error {
 	}
 	*state = next
 	updateGaiaCountdown(state, runtime, state.Phase.Turn-1)
-	advanceYearEffects(state, runtime)
+	if err := advanceYearEffects(state, runtime); err != nil {
+		return err
+	}
 	if winner, reason := evaluateVictory(*state, runtime); winner != "" {
 		endGame(state, winner, reason)
 	}
@@ -1153,6 +1158,9 @@ func ValidateState(state State) error {
 		return err
 	}
 	if err := validateRNG(state.RNG); err != nil {
+		return err
+	}
+	if err := validateNativeResearchOffers(state); err != nil {
 		return err
 	}
 	if err := validateRetailRandomState(state); err != nil {
@@ -1409,6 +1417,7 @@ func cloneStateForNormalization(state State) State {
 	for index := range state.Nations {
 		state.Nations[index].Effects = append([]Effect(nil), state.Nations[index].Effects...)
 		state.Nations[index].Advances = append([]string(nil), state.Nations[index].Advances...)
+		state.Nations[index].ResearchOffers = cloneNativeResearchOffers(state.Nations[index].ResearchOffers)
 		state.Nations[index].Embassies = append([]string(nil), state.Nations[index].Embassies...)
 		if state.Nations[index].PeaceMovement != nil {
 			peaceMovement := *state.Nations[index].PeaceMovement

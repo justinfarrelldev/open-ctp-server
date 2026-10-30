@@ -153,7 +153,11 @@ func TestCorrectedPerMemberFirstMoveAndFuel(t *testing.T) {
 }
 
 func TestCorrectedCargoReceivesPerUnitRefresh(t *testing.T) {
-	for _, refresh := range []func(*State, *rules.RuntimeRules){refreshStarterMovement, advanceRound} {
+	for _, refresh := range []func(*State, *rules.RuntimeRules){refreshStarterMovement, func(state *State, runtime *rules.RuntimeRules) {
+		if err := advanceRound(state, runtime); err != nil {
+			t.Fatal(err)
+		}
+	}} {
 		s := correctedMovementState(t)
 		s.Units[0].TransportID = "ship"
 		s.Units[0].Movement = 0

@@ -73,7 +73,9 @@ func applyLifecycleCommand(state *State, command Command, runtime *rules.Runtime
 		}
 		*state = next
 		updateGaiaCountdown(state, runtime, state.Phase.Turn)
-		advanceRound(state, runtime)
+		if err := advanceRound(state, runtime); err != nil {
+			return "", nil, err
+		}
 		if winner, reason := evaluateVictory(*state, runtime); winner != "" {
 			endGame(state, winner, reason)
 			return EventTerminal, terminalPayload(state), nil
@@ -117,17 +119,17 @@ func setResearch(state *State, actorID string, payload setResearchPayload, runti
 	return "research.selected", payloadJSON, nil
 }
 
-func advanceRound(state *State, runtime *rules.RuntimeRules) {
+func advanceRound(state *State, runtime *rules.RuntimeRules) error {
 	state.Phase.Turn++
 	if len(state.Phase.ActivePlayerOrder) > 0 {
 		state.Phase.ActivePlayerIndex = (state.Phase.ActivePlayerIndex + 1) % len(state.Phase.ActivePlayerOrder)
 	}
-	advanceYearEffects(state, runtime)
+	return advanceYearEffects(state, runtime)
 }
 
 // Shared by explicit lifecycle commands and the production policy scheduler.
 // Neither path may omit setup-dependent economy, pollution, or barbarian risk.
-func advanceYearEffects(state *State, runtime *rules.RuntimeRules) {
+func advanceYearEffects(state *State, runtime *rules.RuntimeRules) error {
 	if runtime != nil {
 		advancePollution(state, runtime)
 		advanceBarbarians(state, runtime)
@@ -137,7 +139,7 @@ func advanceYearEffects(state *State, runtime *rules.RuntimeRules) {
 	advanceSpaceReentry(state)
 	resetUnitActionStates(state, runtime)
 	if runtime == nil || runtime.Starter.Movement < 1 {
-		return
+		return nil
 	}
 	crashedUnits := make([]string, 0)
 	for index := range state.Units {
@@ -163,8 +165,11 @@ func advanceYearEffects(state *State, runtime *rules.RuntimeRules) {
 		removeUnitAndCargo(state, unitID)
 	}
 	advanceTreasury(state, runtime)
-	advanceResearch(state, runtime)
+	if err := advanceResearch(state, runtime); err != nil {
+		return err
+	}
 	recordDifficultyStrengths(state, runtime)
+	return nil
 }
 
 func advanceSpaceReentry(state *State) {
@@ -554,9 +559,9 @@ func boatMovementBonus(state State, ownerID string) int {
 	return bonus
 }
 
-func advanceResearch(state *State, runtime *rules.RuntimeRules) {
+func advanceResearch(state *State, runtime *rules.RuntimeRules) error {
 	if runtime == nil || len(runtime.Advances) == 0 {
-		return
+		return nil
 	}
 	for index := range state.Nations {
 		nation := &state.Nations[index]
@@ -582,12 +587,16 @@ func advanceResearch(state *State, runtime *rules.RuntimeRules) {
 			maybeEnterAdvanceAge(nation, advance, *runtime)
 			applyAdvanceTriggerFeat(state, nation, advance, runtime)
 			clearCompletedResearchGoal(nation)
+			if err := recordNativeResearchDiscovery(state, nation, runtime, advance.ID); err != nil {
+				return err
+			}
 			nation.ResearchTargetID = nextResearchAdvance(*nation, *runtime)
 			if nation.ResearchTargetID == "" {
 				nation.ResearchProgress = 0
 			}
 		}
 	}
+	return nil
 }
 
 func applyAdvanceTriggerFeat(state *State, nation *Nation, advance rules.RuntimeAdvanceDefinition, runtime *rules.RuntimeRules) {
@@ -1006,6 +1015,23 @@ func GrantStartingAgeAdvances(state *State, runtime *rules.RuntimeRules, startAg
 }
 
 func nextResearchAdvance(nation Nation, runtime rules.RuntimeRules) string {
+	if nation.ResearchOffers != nil && runtime.ResearchOffers != nil {
+		if nation.ResearchGoalID != "" {
+			if next, err := researchGoalNext(nation, runtime, nation.ResearchGoalID); err == nil && nativeResearchOffered(nation, runtime, next) {
+				return next
+			}
+		}
+		order, err := rules.OriginalResearchAdvanceOrder(runtime)
+		if err != nil {
+			return ""
+		}
+		for i, advance := range order {
+			if i < len(nation.ResearchOffers.Offered) && nation.ResearchOffers.Offered[i] {
+				return advance.ID
+			}
+		}
+		return ""
+	}
 	if nation.ResearchGoalID != "" {
 		if next, err := researchGoalNext(nation, runtime, nation.ResearchGoalID); err == nil && next != "" {
 			return next
@@ -1025,7 +1051,7 @@ func CanResearchAdvance(nation Nation, runtime rules.RuntimeRules, advanceID str
 
 func canResearchAdvance(nation Nation, runtime rules.RuntimeRules, advanceID string) bool {
 	advance, ok := runtime.Advance(advanceID)
-	if !ok || containsString(nation.Advances, advanceID) || advanceBeyondEndAge(advance, runtime) {
+	if !ok || containsString(nation.Advances, advanceID) || ((runtime.ResearchOffers == nil || runtime.NetworkGame) && advanceBeyondEndAge(advance, runtime)) {
 		return false
 	}
 	for _, prerequisite := range advance.Prerequisites {
