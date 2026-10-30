@@ -36,6 +36,9 @@ func validateGovernorBuildLedger(ctx context.Context, input ControllerInput, led
 	if ledger.Schema != GovernorBuildLedgerVersion || ledger.Identity != input.Identity() || ledger.Generation == 0 || ledger.CreatedRevision < 0 || ledger.CreatedRevision > input.Projection.Revision || ledger.CreatedTurn < 0 || ledger.CreatedTurn > input.Projection.Turn || ledger.Baseline.ActorOrdinal != -1 || !validProductionCursor(ledger.Baseline) || !validProductionCursor(ledger.Cursor) || compareProductionCursor(ledger.Cursor, ledger.Baseline) < 0 || ledger.ThroughSequence < ledger.Cursor.Sequence || ledger.ThroughSequence > input.EventSequence || ledger.LastRevision < ledger.CreatedRevision || ledger.LastRevision > input.Projection.Revision || ledger.LastTurn < ledger.CreatedTurn || ledger.LastTurn > input.Projection.Turn || ledger.Draining == (ledger.Cursor.Sequence == ledger.ThroughSequence && ledger.Cursor.ActorOrdinal == -1) || len(ledger.Requests) > MaxGovernorBuildRequests || len(ledger.Receipts) > len(ledger.Requests) || len(ledger.Requests)-resolved > 1 {
 		return fmt.Errorf("invalid/foreign source accepted-build ledger")
 	}
+	if err := validateGovernorCityPass(ctx, input, ledger); err != nil {
+		return err
+	}
 	commands, cities := make(map[string]bool), make(map[string]bool)
 	lastRevision, lastTurn := ledger.CreatedRevision, ledger.CreatedTurn
 	for _, request := range ledger.Requests {
@@ -174,7 +177,7 @@ func PrepareGovernorBuildLedgerCheckpoint(ctx context.Context, input ControllerI
 		if err != nil {
 			return nil, err
 		}
-		if previous.Draining || len(previous.Requests) != resolved {
+		if previous.Draining || len(previous.Requests) != resolved || previous.CityPass != nil && len(previous.CityPass.Visits) != len(previous.CityPass.CityIDs) {
 			return nil, fmt.Errorf("source build ledger cannot clear pending/unconsumed work")
 		}
 	} else {
@@ -183,20 +186,33 @@ func PrepareGovernorBuildLedgerCheckpoint(ctx context.Context, input ControllerI
 		}
 		if previous == nil {
 			born, err := BeginGovernorBuildLedger(ctx, input, next.BaseDemand)
+			if next.CityPass != nil {
+				born, err = beginNormalGovernorBuildPass(ctx, input, next.CityPass.Policy, next.BaseDemand)
+			}
 			if err != nil {
 				return nil, err
 			}
 			if !sameGovernorLedger(born, next) {
-				if len(next.Requests) != 1 || len(next.Receipts) != 0 || len(next.Failures) != 0 {
-					return nil, fmt.Errorf("source ledger birth borrowed past receipts")
-				}
-				request := next.Requests[0]
-				tracked, err := TrackGovernorBuildRequest(ctx, input, *born, request.CityID, request.CommandID, request.Decision)
-				if err != nil {
-					return nil, err
-				}
-				if !sameGovernorLedger(&tracked, next) {
-					return nil, fmt.Errorf("source ledger is not current birth/request")
+				if next.CityPass != nil {
+					expected, err := replayGovernorCityStep(ctx, input, *born, *next)
+					if err != nil {
+						return nil, err
+					}
+					if !sameGovernorLedger(&expected, next) {
+						return nil, fmt.Errorf("native city pass birth lacks current ordered step")
+					}
+				} else {
+					if len(next.Requests) != 1 || len(next.Receipts) != 0 || len(next.Failures) != 0 {
+						return nil, fmt.Errorf("source ledger birth borrowed past receipts")
+					}
+					request := next.Requests[0]
+					tracked, err := TrackGovernorBuildRequest(ctx, input, *born, request.CityID, request.CommandID, request.Decision)
+					if err != nil {
+						return nil, err
+					}
+					if !sameGovernorLedger(&tracked, next) {
+						return nil, fmt.Errorf("source ledger is not current birth/request")
+					}
 				}
 			}
 		} else if !sameGovernorLedger(previous, next) {
@@ -204,7 +220,9 @@ func PrepareGovernorBuildLedgerCheckpoint(ctx context.Context, input ControllerI
 				return nil, fmt.Errorf("source build demand/baseline/birth rebound")
 			}
 			var expected GovernorBuildLedger
-			if !reflect.DeepEqual(previous.LastPage, next.LastPage) {
+			if !reflect.DeepEqual(previous.CityPass, next.CityPass) {
+				expected, err = replayGovernorCityStep(ctx, input, *previous, *next)
+			} else if !reflect.DeepEqual(previous.LastPage, next.LastPage) {
 				if next.LastPage == nil {
 					return nil, fmt.Errorf("source accepted evidence disappeared")
 				}

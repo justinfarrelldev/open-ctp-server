@@ -135,15 +135,19 @@
     },
     {
       "path": "internal/gameplay/ai/governor_build_ledger.go",
-      "sha256": "c1b8c5410c92607e1cd45863e3718c0f770939755d6e0abcf1391d6d1929df06"
+      "sha256": "02d7e012855b74fcbe2b946fae3a0998b403a5ed3a601fb022416129fbe99768"
     },
     {
       "path": "internal/gameplay/ai/governor_build_ledger_checkpoint.go",
-      "sha256": "80adc12e7ba3ca70ae10590b6da9776d7971773dd006c71c584266757e99b878"
+      "sha256": "ec8252e4fc0a8cb0bcc578aa0011f83cbb5b177405d33c36ddabaee9715c8f8f"
     },
     {
       "path": "internal/gameplay/ai/governor_build_outcome.go",
       "sha256": "8d962fbb887bb9212a31fe649fff4eefb51fe59078a1130cde6cbd578b424b8a"
+    },
+    {
+      "path": "internal/gameplay/ai/governor_city_pass.go",
+      "sha256": "5ca088afb82a184fc81d0bf780b199b002b1efe29ff3fcdad691afa72940300a"
     },
     {
       "path": "internal/gameplay/ai/native_city_order.go",

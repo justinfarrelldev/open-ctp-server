@@ -31,7 +31,8 @@ func actualNativeCityPage(input ControllerInput, from CityHistoryCursor, events 
 	}
 	return page
 }
-func TestNativeCityOrderActualFoundingRestartRejectedStaleCASAndOrdinaryPass(t *testing.T) {
+func nativeOrderedCitiesFixture(t *testing.T) (engine.State, SettlementEventMemory) {
+	t.Helper()
 	ctx := context.Background()
 	state, _ := ownedGovernorBuildFixture(t)
 	var runtime rules.RuntimeRules
@@ -105,6 +106,13 @@ func TestNativeCityOrderActualFoundingRestartRejectedStaleCASAndOrdinaryPass(t *
 			t.Fatal(err)
 		}
 	}
+	return state, memory
+}
+func TestNativeCityOrderActualFoundingRestartRejectedStaleCASAndOrdinaryPass(t *testing.T) {
+	ctx := context.Background()
+	state, memory := nativeOrderedCitiesFixture(t)
+	in := ownedRallyPassInput(t, state)
+	sources := engine.Sources{Clock: testkit.NewFakeClock(time.Unix(100, 0)), IDs: testkit.NewIDSource("native-city-list-pass"), RNG: noSettlementCheckpointRNG{}}
 	order, known, err := ObservedNativeCityOrder(ctx, in, memory)
 	if err != nil || !known || !reflect.DeepEqual(order, []string{"Z", "A"}) {
 		t.Fatal("actual founding order replaced by canonical sorted snapshot", order, err)

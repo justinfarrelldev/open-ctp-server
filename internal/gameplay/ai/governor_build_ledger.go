@@ -44,6 +44,7 @@ type GovernorBuildLedger struct {
 	Receipts        []GovernorBuildReceipt  `json:"receipts,omitempty"`
 	Failures        []GovernorBuildFailure  `json:"failures,omitempty"`
 	LastPage        *ProductionHistoryPage  `json:"last_page,omitempty"`
+	CityPass        *GovernorCityPass       `json:"city_pass,omitempty"`
 }
 
 func cloneGovernorBuildLedger(ledger GovernorBuildLedger) (GovernorBuildLedger, error) {
@@ -106,6 +107,9 @@ func BeginGovernorBuildLedger(ctx context.Context, input ControllerInput, demand
 	return &ledger, nil
 }
 func TrackGovernorBuildRequest(ctx context.Context, input ControllerInput, ledger GovernorBuildLedger, cityID, commandID string, decision OriginalGovernorBuildDecision) (GovernorBuildLedger, error) {
+	return trackGovernorBuildRequest(ctx, input, ledger, cityID, commandID, decision, nil, nil)
+}
+func trackGovernorBuildRequest(ctx context.Context, input ControllerInput, ledger GovernorBuildLedger, cityID, commandID string, decision OriginalGovernorBuildDecision, visit *GovernorCityVisit, facts *GovernorBuildCityFacts) (GovernorBuildLedger, error) {
 	if err := validateGovernorBuildLedger(ctx, input, ledger); err != nil {
 		return GovernorBuildLedger{}, err
 	}
@@ -137,6 +141,15 @@ func TrackGovernorBuildRequest(ctx context.Context, input ControllerInput, ledge
 		return next, err
 	}
 	next.Requests = append(next.Requests, GovernorBuildRequest{CommandID: commandID, CityID: cityID, Revision: input.Projection.Revision, Turn: input.Projection.Turn, Decision: decision, Item: payload.Item})
+	if next.CityPass != nil {
+		if visit == nil {
+			return GovernorBuildLedger{}, fmt.Errorf("ordered native pass request bypassed its city step")
+		}
+		next.CityPass.Visits = append(next.CityPass.Visits, *visit)
+		next.CityPass.LastFacts = facts
+	} else if visit != nil {
+		return GovernorBuildLedger{}, fmt.Errorf("native city visit lacks source pass")
+	}
 	if err := validateGovernorBuildLedger(ctx, input, next); err != nil {
 		return GovernorBuildLedger{}, err
 	}
