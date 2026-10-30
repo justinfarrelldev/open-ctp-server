@@ -78,6 +78,18 @@ type AIObservationWindowRow struct {
 // AIObservationWindow is canonical-side only. Service must verify pins, parent
 // continuity, actor/ordinal/entry admission before exposing any controller DTO.
 func (s *Store) AIObservationWindow(ctx context.Context, gameID int64, playerID string, start, through, afterSequence int64, afterOrdinal, entryLimit int) ([]AIObservationWindowRow, error) {
+	return s.aiObservationWindow(ctx, selectAIObservationWindowQuery, gameID, playerID, start, through, afterSequence, afterOrdinal, entryLimit)
+}
+
+// Closed family variants share the SAME bounded/filter-before-number query and
+// row envelope. CitiesKind is the historical internal column alias for the
+// selected family shape, not a claim that production facts are city events.
+var selectAIProductionWindowQuery = strings.NewReplacer("->'cities'", "->'production'", "->>'schema'", "->>'production_schema'").Replace(selectAIObservationWindowQuery)
+
+func (s *Store) AIProductionWindow(ctx context.Context, gameID int64, playerID string, start, through, afterSequence int64, afterOrdinal, entryLimit int) ([]AIObservationWindowRow, error) {
+	return s.aiObservationWindow(ctx, selectAIProductionWindowQuery, gameID, playerID, start, through, afterSequence, afterOrdinal, entryLimit)
+}
+func (s *Store) aiObservationWindow(ctx context.Context, query string, gameID int64, playerID string, start, through, afterSequence int64, afterOrdinal, entryLimit int) ([]AIObservationWindowRow, error) {
 	if ctx == nil {
 		return nil, errors.New("AI observation history requires context")
 	}
@@ -90,7 +102,7 @@ func (s *Store) AIObservationWindow(ctx context.Context, gameID int64, playerID 
 	if gameID < 1 || strings.TrimSpace(playerID) == "" || start < 1 || through < start || afterSequence < 0 || afterSequence > through || afterOrdinal < -1 || entryLimit < 1 || entryLimit > MaxAIObservationPageEntries {
 		return nil, errors.New("invalid AI observation history window")
 	}
-	rows, err := s.db.QueryxContext(ctx, selectAIObservationWindowQuery, gameID, playerID, start, through, MaxAIObservationWindowRows, afterSequence, afterOrdinal, entryLimit+1)
+	rows, err := s.db.QueryxContext(ctx, query, gameID, playerID, start, through, MaxAIObservationWindowRows, afterSequence, afterOrdinal, entryLimit+1)
 	if err != nil {
 		return nil, fmt.Errorf("reading AI observation history: %w", err)
 	}

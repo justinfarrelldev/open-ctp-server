@@ -25,11 +25,13 @@ type AICityObservation struct {
 	PreviousPopulation int    `json:"previous_population,omitempty"`
 }
 type AIObservationBatch struct {
-	Schema      string              `json:"schema"`
-	GameID      int64               `json:"game_id"`
-	RulesHash   string              `json:"rules_hash"`
-	CatalogHash string              `json:"catalog_hash"`
-	Cities      []AICityObservation `json:"cities"`
+	Schema           string                    `json:"schema"`
+	GameID           int64                     `json:"game_id"`
+	RulesHash        string                    `json:"rules_hash"`
+	CatalogHash      string                    `json:"catalog_hash"`
+	Cities           []AICityObservation       `json:"cities"`
+	ProductionSchema string                    `json:"production_schema,omitempty"`
+	Production       []AIProductionObservation `json:"production,omitempty"`
 }
 
 // This transient, non-serialized trace is created only inside accepted-mechanics
@@ -38,6 +40,7 @@ type AIObservationBatch struct {
 type aiObservationTrace struct {
 	coordinates map[string][2]int
 	cities      []AICityObservation
+	production  []AIProductionObservation
 }
 
 func copyAIObservationTrace(next *State, previous State) {
@@ -46,9 +49,10 @@ func copyAIObservationTrace(next *State, previous State) {
 	}
 	trace := *previous.AIObservationTrace
 	trace.cities = append([]AICityObservation(nil), trace.cities...)
+	trace.production = append([]AIProductionObservation(nil), trace.production...)
 	next.AIObservationTrace = &trace
 }
-func observesAICities(state *State, owner string) bool {
+func observesAIOwner(state *State, owner string) bool {
 	if state == nil || state.AIControl == nil || state.AIControl.Version != AIControllerVersion {
 		return false
 	}
@@ -60,15 +64,18 @@ func observesAICities(state *State, owner string) bool {
 	return false
 }
 func recordAICityObservation(state *State, kind string, city City, previousPopulation int) {
-	if !observesAICities(state, city.OwnerID) {
+	if !observesAIOwner(state, city.OwnerID) {
 		return
 	}
 	if state.AIObservationTrace == nil {
+		state.AIObservationTrace = &aiObservationTrace{}
+	}
+	if state.AIObservationTrace.coordinates == nil {
 		coordinates := make(map[string][2]int, len(state.Tiles))
 		for _, tile := range state.Tiles {
 			coordinates[tile.ID] = [2]int{tile.X, tile.Y}
 		}
-		state.AIObservationTrace = &aiObservationTrace{coordinates: coordinates}
+		state.AIObservationTrace.coordinates = coordinates
 	}
 	trace := state.AIObservationTrace
 	// Do not drop a real ownership/population event for malformed legacy map
@@ -84,9 +91,14 @@ func recordAICityPopulation(state *State, city City, previousPopulation int) {
 func takeAIObservationBatch(state *State) *AIObservationBatch {
 	trace := state.AIObservationTrace
 	state.AIObservationTrace = nil
-	if trace == nil || len(trace.cities) == 0 || state.AIControl == nil {
+	if trace == nil || len(trace.cities) == 0 && len(trace.production) == 0 || state.AIControl == nil {
 		return nil
 	}
 	control := state.AIControl
-	return &AIObservationBatch{Schema: AIObservationVersion, GameID: control.GameID, RulesHash: control.RulesHash, CatalogHash: control.CatalogHash, Cities: append([]AICityObservation(nil), trace.cities...)}
+	batch := &AIObservationBatch{Schema: AIObservationVersion, GameID: control.GameID, RulesHash: control.RulesHash, CatalogHash: control.CatalogHash, Cities: append([]AICityObservation{}, trace.cities...)}
+	if len(trace.production) > 0 {
+		batch.ProductionSchema = AIProductionObservationVersion
+		batch.Production = append([]AIProductionObservation(nil), trace.production...)
+	}
+	return batch
 }

@@ -296,7 +296,11 @@ func applyCityCommand(state *State, command Command, runtime *rules.RuntimeRules
 		if err := decodePayload(command.Payload, &payload); err != nil {
 			return "", err
 		}
-		return "production.queued", queueProduction(state, command.ActorPlayerID, payload, runtime)
+		if err := queueProduction(state, command.ActorPlayerID, payload, runtime); err != nil {
+			return "", err
+		}
+		recordAIProductionInsertion(state, command, payload.CityID)
+		return "production.queued", nil
 	case CommandCancelProduction:
 		var payload CancelProductionPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
@@ -1655,7 +1659,7 @@ func advanceCityFoodWithGrowthCoefficient(city *City, maxPopulation int, starvat
 	advanceCityFoodWithPopulationEvents(city, maxPopulation, starvationProtection, foodVatPercent, consumption, growthCoefficientBase, growthCoefficientPercent, nil)
 }
 func advanceObservedCityFood(state *State, city *City, runtime *rules.RuntimeRules, maxPopulation, starvationProtection, foodVatPercent, consumption int) {
-	if !observesAICities(state, city.OwnerID) {
+	if !observesAIOwner(state, city.OwnerID) {
 		advanceCityFoodWithRuntime(city, runtime, maxPopulation, starvationProtection, foodVatPercent, consumption)
 		return
 	}

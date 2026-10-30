@@ -246,6 +246,10 @@
       "sha256": "bcf75b82cbed8681439289e1c557eeac4335db2063fe0e4bb01b7a5f0ed29716"
     },
     {
+      "path": "internal/gameplay/ai/production_history.go",
+      "sha256": "b1f18cfb1dd0ec0ccd072a45ba9a28c64a477b0e77a4d6cda9cb08697580f887"
+    },
+    {
       "path": "internal/gameplay/ai/projection_model.go",
       "sha256": "191c928b0df84b3f24d09aba92ff5fadfe1e98e87f80f438dacc756062ee9f7d"
     },
@@ -479,7 +483,11 @@
     },
     {
       "path": "internal/gameplay/engine/ai_observations.go",
-      "sha256": "fab1b86261cb19b62a99e5a6faacf6cb1c8ff95f98671d40000166c2758637f9"
+      "sha256": "950557a9be042109269123042656de84b19ac6a19662a805751a3d65ab170d0b"
+    },
+    {
+      "path": "internal/gameplay/engine/ai_production_observations.go",
+      "sha256": "014649c3e3d50c2f44945b2722b961f143b9e5ae91847ed5e6960f6fb29b4e81"
     },
     {
       "path": "internal/gameplay/engine/ai_work.go",
@@ -495,7 +503,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "bb3d2dc665abee98f7fb486c4ec8d158a592540fc298be125e56353be9d3e2f0"
+      "sha256": "2502aefa6be50bd8311b8bc9b86d1eeb8a1ce495e547164d8b4f7a4243159bab"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -802,6 +810,10 @@
       "sha256": "951b72cb281bf129636b12ee6de37777fa1f85e03e9fe2381b0240f057ae285f"
     },
     {
+      "path": "internal/gameplay/service/ai_production_history.go",
+      "sha256": "05db07f1021efdfa87f8d26112f17e4adb1d802f7b4ae3ed6be0aa75f5d1adf1"
+    },
+    {
       "path": "internal/gameplay/service/ai_wakeup.go",
       "sha256": "c8d7ad990dad3ca966c207a220d400001b9bfab658897eb148f406c3cb048a29"
     },
@@ -831,7 +843,7 @@
     },
     {
       "path": "internal/gameplay/store/ai_observations.go",
-      "sha256": "96ddb23559573108099cc03823d218ce721a44a8a86f3fe97266b73c834e3a78"
+      "sha256": "055fe22775fe2f963a43c77649462e3c79aa57ef217ad2f04438b184827ce2a8"
     },
     {
       "path": "internal/gameplay/store/ai_scheduling.go",
