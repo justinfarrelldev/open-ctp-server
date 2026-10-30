@@ -9,7 +9,8 @@ import (
 )
 
 // This is an actual shared-mechanics forecast, NOT a native numeric-parity
-// certificate. Native PopDB, CitySizeDB and global happiness remain unported.
+// certificate. Source numeric mechanics require the separate explicit native
+// profile/API; never relabel this shared-v1 producer as a native certificate.
 const SharedEconomicForecastVersion = "ctp-shared-own-economic-forecast-v1"
 
 type EconomicSocialSettings struct {
@@ -42,16 +43,26 @@ type NativeCityEconomicMetrics struct {
 	Happiness       *float64 `json:"happiness"`
 }
 
+type NativePopulationForecast struct {
+	MinimumWorkers      int64   `json:"minimum_workers"`
+	MaximumWorkers      int64   `json:"maximum_workers"`
+	FoodWorkersFeasible bool    `json:"food_workers_feasible"`
+	EntertainerMinimum  int64   `json:"entertainer_minimum"`
+	EntertainerMaximum  int64   `json:"entertainer_maximum"`
+	Available           [5]bool `json:"available"`
+}
+
 type OwnEconomicCityForecast struct {
-	NativeMetrics   NativeCityEconomicMetrics `json:"native_metrics"`
-	ID              string                    `json:"id"`
-	Population      int                       `json:"population"`
-	Specialists     map[string]int            `json:"specialists,omitempty"`
-	ProducedFood    int                       `json:"produced_food"`
-	NetFood         int                       `json:"net_food"`
-	GrossProduction int                       `json:"gross_production"`
-	NetProduction   int                       `json:"net_production"`
-	GrossGold       int                       `json:"gross_gold"`
+	NativePopulation *NativePopulationForecast `json:"native_population,omitempty"`
+	NativeMetrics    NativeCityEconomicMetrics `json:"native_metrics"`
+	ID               string                    `json:"id"`
+	Population       int                       `json:"population"`
+	Specialists      map[string]int            `json:"specialists,omitempty"`
+	ProducedFood     int                       `json:"produced_food"`
+	NetFood          int                       `json:"net_food"`
+	GrossProduction  int                       `json:"gross_production"`
+	NetProduction    int                       `json:"net_production"`
+	GrossGold        int                       `json:"gross_gold"`
 	// NetGold excludes the explicit WagesNeeded/BuildingUpkeep costs, but retains
 	// signed post-crime shortfall before ordinary execution's zero-gold clamp.
 	NetGold        int `json:"net_gold"`
@@ -111,6 +122,9 @@ func (i *Inspector) OwnEconomicForecast(ctx context.Context, request OwnEconomic
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if i != nil && i.runtime != nil && i.runtime.NativeEconomy != nil {
+		return i.OwnNativeEconomicForecast(ctx, request)
 	}
 	if i == nil || i.runtime == nil || i.runtime.PopulationVersion != rules.SharedPopulationVersion {
 		return nil, nil

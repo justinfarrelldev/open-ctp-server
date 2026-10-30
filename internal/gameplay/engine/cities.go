@@ -571,7 +571,7 @@ func setSpecialists(state *State, actor string, payload SetSpecialistsPayload, r
 	if !ok || city.OwnerID != actor {
 		return errors.New("city is unavailable")
 	}
-	if runtime != nil && runtime.PopulationVersion == rules.SharedPopulationVersion {
+	if runtime != nil && (runtime.PopulationVersion == rules.SharedPopulationVersion || runtime.NativeEconomy != nil) {
 		if _, err := conservedPopulation(*city, payload.Specialists); err != nil {
 			return err
 		}
@@ -641,7 +641,7 @@ func foundCity(state *State, actor string, payload FoundCityPayload, runtimeOpti
 		}
 	}
 	initializeCityTerritory(state, city, runtime)
-	return nil
+	return initializeNativeCityEconomy(state, city.ID, runtime)
 }
 
 func cityGoodsInRadius(state State, tileID string) []string {
@@ -1286,6 +1286,12 @@ func recalculateRoundForCompletedTurn(state State, completedTurn int) (State, er
 		}
 		if err := fillGovernorQueue(&next, city, runtime); err != nil {
 			return State{}, err
+		}
+		if runtime != nil && runtime.NativeEconomy != nil {
+			if err := advanceNativeCityEconomy(&next, city, runtime); err != nil {
+				return State{}, err
+			}
+			continue
 		}
 		var franchiseOwnerID string
 		var franchiseLoss int
@@ -3322,6 +3328,9 @@ func cityYieldAndFranchiseLossWithRuntime(state State, city City, runtime *rules
 }
 
 func cityEconomicYieldWithRuntime(state State, city City, runtime *rules.RuntimeRules) (economicYield, error) {
+	if runtime != nil && runtime.NativeEconomy != nil {
+		return nativeEconomicYield(state, city, runtime)
+	}
 	yield, err := cityTileYieldWithRuntime(state, city.TileID, runtime)
 	if err != nil {
 		return economicYield{}, err
@@ -3754,6 +3763,17 @@ func validateProductionItem(item ProductionItem) error {
 }
 
 func validateCityState(state State) error {
+	var nativeRuntime *rules.RuntimeRules
+	for _, city := range state.Cities {
+		if city.NativeEconomy != nil {
+			var err error
+			nativeRuntime, err = runtimeRulesForState(state)
+			if err != nil {
+				return err
+			}
+			break
+		}
+	}
 	for _, city := range state.Cities {
 		if err := validateGovernorState(city); err != nil {
 			return err
@@ -3768,6 +3788,9 @@ func validateCityState(state State) error {
 	for _, city := range state.Cities {
 		if city.ID == "" || city.OwnerID == "" || city.TileID == "" {
 			return errors.New("city is invalid")
+		}
+		if err := validateNativeCityEconomy(state, city, nativeRuntime); err != nil {
+			return err
 		}
 		if len(state.Tiles) > 0 {
 			if _, ok := tileByID(state, city.TileID); !ok {

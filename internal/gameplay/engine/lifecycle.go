@@ -168,7 +168,9 @@ func advanceYearEffects(state *State, runtime *rules.RuntimeRules) error {
 	for _, unitID := range crashedUnits {
 		removeUnitAndCargo(state, unitID)
 	}
-	advanceTreasury(state, runtime)
+	if err := advanceTreasury(state, runtime); err != nil {
+		return err
+	}
 	if err := advanceResearch(state, runtime); err != nil {
 		return err
 	}
@@ -648,10 +650,13 @@ func applyRuntimeFeat(state *State, nation *Nation, feat rules.RuntimeFeatDefini
 	return true
 }
 
-func advanceTreasury(state *State, runtimes ...*rules.RuntimeRules) {
+func advanceTreasury(state *State, runtimes ...*rules.RuntimeRules) error {
 	var runtime *rules.RuntimeRules
 	if len(runtimes) > 0 {
 		runtime = runtimes[0]
+	}
+	if runtime != nil && runtime.NativeEconomy != nil {
+		return advanceNativeTreasury(state, runtime)
 	}
 	for index := range state.Nations {
 		nation := &state.Nations[index]
@@ -698,6 +703,7 @@ func advanceTreasury(state *State, runtimes ...*rules.RuntimeRules) {
 			nation.Gold = 0
 		}
 	}
+	return nil
 }
 
 func wonderGoldForPlayer(state State, playerID string) int {
@@ -892,6 +898,9 @@ func effectiveResearchRate(state State, nation Nation) int {
 }
 
 func researchRate(state State, nation Nation) int {
+	if runtime, err := runtimeRulesForState(state); err == nil && runtime != nil && runtime.NativeEconomy != nil {
+		return nativeResearchRate(state, nation)
+	}
 	native := stateDifficulty(state) != nil
 	rate := 1
 	if native {

@@ -1,0 +1,549 @@
+package engine
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"reflect"
+	"sync"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+var ErrNativeEconomyUnavailable = errors.New("native economic state unavailable")
+
+const NativeEconomicForecastVersion = "ctp2-source-own-economic-forecast-v1"
+
+// Only a genuine ordinary fresh-city boundary creates this state. Nil legacy
+// caches are unknown, never reconstructed from integer Happiness/CrimePercent.
+// All fields are required in persisted nonnil state, including explicit zeros.
+type NativeCityEconomyState struct {
+	Version             string  `json:"version"`
+	OwnerID             string  `json:"owner_id"`
+	CityID              string  `json:"city_id"`
+	RulesHash           string  `json:"rules_hash"`
+	CreatedTurn         int     `json:"created_turn"`
+	Turn                int     `json:"turn"`
+	Happiness           float64 `json:"happiness"`
+	Crime               float64 `json:"crime"`
+	TooManyCities       float64 `json:"too_many_cities"`
+	ConquestDistress    float64 `json:"conquest_distress"`
+	EmpireDistance      float64 `json:"empire_distance"`
+	Timed               float64 `json:"timed"`
+	FoodConsumed        float64 `json:"food_consumed"`
+	FoodDelta           float64 `json:"food_delta"`
+	GrowthRate          int     `json:"growth_rate"`
+	PartialPopulation   int     `json:"partial_population"`
+	ProducedFood        int     `json:"produced_food"`
+	GrossProduction     int     `json:"gross_production"`
+	NetProduction       int     `json:"net_production"`
+	GrossGold           int     `json:"gross_gold"`
+	NetGold             int     `json:"net_gold"`
+	Science             int     `json:"science"`
+	ConvertedGold       int     `json:"converted_gold"`
+	ConvertedToPlayerID string  `json:"converted_to_player_id"`
+	Value               int     `json:"value"`
+	RouteGold           int     `json:"route_gold"`
+	Evaluated           bool    `json:"evaluated"`
+}
+
+func (p *NativeCityEconomyState) UnmarshalJSON(raw []byte) error {
+	type plain NativeCityEconomyState
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	token, err := decoder.Token()
+	if err != nil || token != json.Delim('{') {
+		return fmt.Errorf("native city cache requires object")
+	}
+	expected := map[string]bool{}
+	typ := reflect.TypeOf(plain{})
+	for n := 0; n < typ.NumField(); n++ {
+		expected[typ.Field(n).Tag.Get("json")] = true
+	}
+	seen := map[string]bool{}
+	for decoder.More() {
+		token, err = decoder.Token()
+		if err != nil {
+			return err
+		}
+		key, ok := token.(string)
+		if !ok || !expected[key] || seen[key] {
+			return fmt.Errorf("unknown/duplicate native city field")
+		}
+		seen[key] = true
+		var value json.RawMessage
+		if err = decoder.Decode(&value); err != nil || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+			return fmt.Errorf("null/invalid native city field")
+		}
+	}
+	if _, err = decoder.Token(); err != nil {
+		return err
+	}
+	if decoder.Decode(new(any)) != io.EOF || len(seen) != len(expected) {
+		return fmt.Errorf("incomplete native city cache")
+	}
+	var next plain
+	if err = json.Unmarshal(raw, &next); err != nil {
+		return err
+	}
+	*p = NativeCityEconomyState(next)
+	return nil
+}
+func cloneNativeCityEconomy(p *NativeCityEconomyState) *NativeCityEconomyState {
+	if p == nil {
+		return nil
+	}
+	next := *p
+	return &next
+}
+func validateNativeCityEconomy(state State, city City, runtime *rules.RuntimeRules) error {
+	p := city.NativeEconomy
+	if p == nil {
+		return nil
+	}
+	if runtime == nil || runtime.NativeEconomy == nil || p.Version != rules.NativeEconomyVersion || p.OwnerID != city.OwnerID || p.CityID != city.ID || p.RulesHash != state.Rules.ContentHash || p.CreatedTurn < 0 || p.Turn < p.CreatedTurn || p.Turn > state.Phase.Turn || p.PartialPopulation < 0 || p.PartialPopulation >= 10000 || p.Crime < 0 || p.Crime > 1 {
+		return fmt.Errorf("invalid/unpinned native city cache")
+	}
+	for _, value := range []float64{p.Happiness, p.Crime, p.TooManyCities, p.ConquestDistress, p.EmpireDistance, p.Timed, p.FoodConsumed, p.FoodDelta} {
+		if math.IsNaN(value) || math.IsInf(value, 0) || math.Abs(value) > 1<<53 {
+			return fmt.Errorf("nonfinite/unbounded native city cache")
+		}
+	}
+	return nil
+}
+
+func initializeNativeCityEconomy(state *State, cityID string, runtime *rules.RuntimeRules) error {
+	if runtime == nil || runtime.NativeEconomy == nil {
+		return nil
+	}
+	city, ok := cityByID(*state, cityID)
+	if !ok || city.NativeEconomy != nil {
+		return fmt.Errorf("native economy constructor requires fresh city")
+	}
+	difficulty := runtime.DifficultyEffects()
+	if difficulty == nil {
+		return ErrNativeEconomyUnavailable
+	}
+	city.NativeEconomy = &NativeCityEconomyState{Version: rules.NativeEconomyVersion, OwnerID: city.OwnerID, CityID: city.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Happiness: float64(difficulty.BaseContentment)}
+	return nil
+}
+
+type NativeCityEconomicResult struct {
+	ProducedFood, GrossProduction, NetProduction, GrossGold, NetGold, Science, Wages, Upkeep, RouteGold, ConvertedGold, FranchiseLoss, Value int
+	FoodConsumed, FoodDelta, Happiness, NextCrime                                                                                            float64
+	GrowthRate                                                                                                                               int
+	FranchiseOwnerID                                                                                                                         string
+	HappinessKnown                                                                                                                           bool
+	Unavailable                                                                                                                              []string
+	cache                                                                                                                                    NativeCityEconomyState
+}
+
+func (r NativeCityEconomicResult) State() *NativeCityEconomyState {
+	if !r.HappinessKnown {
+		return nil
+	}
+	next := r.cache
+	next.Evaluated = true
+	next.RouteGold = r.RouteGold
+	next.ProducedFood = r.ProducedFood
+	next.GrossProduction = r.GrossProduction
+	next.NetProduction = r.NetProduction
+	next.GrossGold = r.GrossGold
+	next.NetGold = r.NetGold
+	next.Science = r.Science
+	next.ConvertedGold = r.ConvertedGold
+	next.FoodConsumed = r.FoodConsumed
+	next.FoodDelta = r.FoodDelta
+	next.Happiness = r.Happiness
+	next.Crime = r.NextCrime
+	next.GrowthRate = r.GrowthRate
+	next.Value = r.Value
+	return &next
+}
+func (r NativeCityEconomicResult) Yield() Yield {
+	return Yield{Food: r.ProducedFood, Production: r.NetProduction, Gold: r.NetGold, Science: r.Science}
+}
+
+// NativeEconomicInspector stays canonical-side, like Inspector. It returns only
+// authorized own city facts. Prepared coordinate/static indexes are reused for
+// all absolute candidates; neither State nor this object is controller input.
+type NativeEconomicInspector struct {
+	state              State
+	runtime            *rules.RuntimeRules
+	coordinates        map[[2]int]Tile
+	cities             map[string]int
+	centers            map[string]Tile
+	overlays           map[string][]TileOverlay
+	effectiveTerrain   map[string]string
+	buildings, wonders map[string]rules.NativeEconomyAsset
+	effectsMu          sync.Mutex
+	ownUnits           map[string][]Unit
+	unitPositions      map[string]Tile
+	peace              map[string]nativeOwnPeaceTerms
+	effects            map[string]nativeEconomicEffects
+}
+
+func NewNativeEconomicInspector(state State) (*NativeEconomicInspector, error) {
+	runtime, err := runtimeRulesForState(state)
+	if err != nil {
+		return nil, err
+	}
+	return newNativeEconomicInspector(state, runtime, nil)
+}
+func newNativeEconomicInspector(state State, runtime *rules.RuntimeRules, coordinates map[[2]int]Tile) (*NativeEconomicInspector, error) {
+	if runtime == nil || runtime.NativeEconomy == nil {
+		return nil, ErrNativeEconomyUnavailable
+	}
+	if err := rules.ValidateNativeEconomy(*runtime); err != nil {
+		return nil, err
+	}
+	if coordinates == nil {
+		coordinates = map[[2]int]Tile{}
+		for _, tile := range state.Tiles {
+			key := [2]int{tile.X, tile.Y}
+			if _, duplicate := coordinates[key]; duplicate {
+				return nil, fmt.Errorf("duplicate native economic cell")
+			}
+			coordinates[key] = tile
+		}
+	}
+	out := &NativeEconomicInspector{state: state, runtime: runtime, coordinates: coordinates, cities: map[string]int{}, buildings: map[string]rules.NativeEconomyAsset{}, wonders: map[string]rules.NativeEconomyAsset{}, effects: map[string]nativeEconomicEffects{}, centers: map[string]Tile{}, overlays: map[string][]TileOverlay{}, effectiveTerrain: map[string]string{}, ownUnits: map[string][]Unit{}, unitPositions: map[string]Tile{}, peace: map[string]nativeOwnPeaceTerms{}}
+	wanted := map[string]string{}
+	unitTiles := map[string]bool{}
+	for _, unit := range state.Units {
+		if unit.TransportID == "" && !unit.InSpace {
+			out.ownUnits[unit.OwnerID] = append(out.ownUnits[unit.OwnerID], unit)
+			unitTiles[unit.TileID] = true
+		}
+	}
+	for n, city := range state.Cities {
+		out.cities[city.ID] = n
+		wanted[city.TileID] = city.ID
+	}
+	for _, tile := range state.Tiles {
+		if city, ok := wanted[tile.ID]; ok {
+			out.centers[city] = tile
+		}
+		if unitTiles[tile.ID] {
+			out.unitPositions[tile.ID] = tile
+		}
+	}
+	seenOverlay := map[string]bool{}
+	for _, overlay := range state.Overlays {
+		if !seenOverlay[overlay.TileID] {
+			seenOverlay[overlay.TileID] = true
+			if overlay.Kind == "terraform" && overlay.Remaining == 0 {
+				out.effectiveTerrain[overlay.TileID] = overlay.TargetTerrain
+			}
+		}
+		if overlay.Kind == "improvement" && overlay.Remaining == 0 {
+			out.overlays[overlay.TileID] = append(out.overlays[overlay.TileID], overlay)
+		}
+	}
+	for _, a := range runtime.NativeEconomy.Buildings {
+		out.buildings[a.ID] = a
+	}
+	for _, a := range runtime.NativeEconomy.Wonders {
+		out.wonders[a.ID] = a
+	}
+	return out, nil
+}
+
+func nativeInt(value float64) (int, error) {
+	if math.IsNaN(value) || math.IsInf(value, 0) || value < math.MinInt32 || value > math.MaxInt32 {
+		return 0, fmt.Errorf("native economic integer exceeds source range")
+	}
+	return int(value), nil
+}
+func nativeStep(value float64, err *error) int {
+	if *err != nil {
+		return 0
+	}
+	next, e := nativeInt(value)
+	if e != nil {
+		*err = e
+	}
+	return next
+}
+
+func (i *NativeEconomicInspector) City(ctx context.Context, cityID, actor string, counts map[string]int, social *EconomicSocialSettings) (*NativeCityEconomicResult, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("native forecast requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	n, ok := i.cities[cityID]
+	if !ok || i.state.Cities[n].OwnerID != actor {
+		return nil, nil
+	}
+	city := i.state.Cities[n]
+	if city.NativeEconomy == nil {
+		return nil, nil
+	}
+	if err := validateNativeCityEconomy(i.state, city, i.runtime); err != nil {
+		return nil, err
+	}
+	nation := nationForID(&i.state, nationForPlayer(i.state, actor))
+	if nation == nil || nation.Workday == nil || nation.Wages == nil || nation.Rations == nil || nation.SciencePercent == nil {
+		return nil, nil
+	}
+	for _, effect := range city.Effects {
+		switch effect.Kind {
+		case EffectCapitol, EffectFranchise, EffectTemporaryFullHappiness, EffectHappiness:
+		default:
+			return nil, fmt.Errorf("unsupported active native city effect %s", effect.Kind)
+		}
+	}
+	if counts != nil {
+		if _, err := conservedPopulation(city, counts); err != nil {
+			return nil, err
+		}
+		city.Specialists = cloneIntMap(counts)
+	}
+	workers, err := conservedPopulation(city, city.Specialists)
+	if err != nil {
+		return nil, err
+	}
+	workers -= city.Specialists["POP_SLAVE"]
+	settings := EconomicSocialSettings{Workday: *nation.Workday, Wages: *nation.Wages, Rations: *nation.Rations}
+	if social != nil {
+		settings = *social
+	}
+	for _, v := range []int{settings.Workday, settings.Wages, settings.Rations} {
+		if v < -2 || v > 2 {
+			return nil, fmt.Errorf("invalid native social setting")
+		}
+	}
+	var government map[string]float64
+	for _, g := range i.runtime.NativeEconomy.Governments {
+		if g.ID == nation.GovernmentID {
+			government = g.Values
+			break
+		}
+	}
+	if government == nil {
+		return nil, nil
+	}
+	effects, err := i.cityEffects(city, *nation)
+	if err != nil {
+		return nil, err
+	}
+	basis, err := i.collect(ctx, city, workers)
+	if err != nil {
+		return nil, err
+	}
+	specialists := i.specialists(*nation)
+	c := i.runtime.NativeEconomy.Constants
+	result := &NativeCityEconomicResult{GrossGold: basis.Gold, cache: *city.NativeEconomy}
+	result.cache.Turn = i.state.Phase.Turn
+	result.cache.ConvertedToPlayerID = city.ConvertedToPlayerID
+	// citydata.h declares gross/produced food DOUBLE. Preserve the building
+	// fraction until the separate source wonder-int and government-ceil steps.
+	// Food crime uses FLOOR, unlike production's ceil loss.
+	grossFood := float64(basis.Food)
+	grossFood += float64(basis.Food) * effects.food
+	grossFood += float64(nativeStep(math.Ceil(grossFood*effects.wonderFood*.01), &err))
+	grossFood += float64(nativeStep(float64(city.Specialists["POP_FARMER"]*specialists[1]), &err))
+	food := nativeStep(math.Ceil(grossFood*government["FoodCoef"]), &err)
+	food -= max(0, nativeStep(math.Floor(float64(food)*city.NativeEconomy.Crime), &err))
+	result.ProducedFood = food
+	result.FoodConsumed = float64(city.Population-city.Specialists["POP_SLAVE"]) * (float64(settings.Rations)*c.UnitRations + c.BaseRations)
+	result.FoodDelta = float64(food) - result.FoodConsumed
+	workday := -float64(settings.Workday)*c.UnitWorkday + c.BaseWorkday
+	production := nativeStep(math.Ceil(float64(basis.Production)*workday), &err)
+	production += nativeStep(math.Ceil(float64(production)*effects.production), &err)
+	production += nativeStep(math.Ceil(float64(production)*effects.featProduction*.01), &err)
+	production += nativeStep(math.Ceil(float64(production)*effects.wonderProduction*.01), &err)
+	production = nativeStep(math.Ceil(float64(production)*government["ProductionCoef"]), &err)
+	production += nativeStep(float64(city.Specialists["POP_LABORER"]*specialists[2]), &err)
+	result.GrossProduction = production
+	production -= max(0, nativeStep(math.Ceil(float64(production)*city.NativeEconomy.Crime), &err))
+	result.FranchiseOwnerID = cityFranchiseOwnerID(city)
+	if result.FranchiseOwnerID != "" {
+		result.FranchiseLoss = nativeStep(math.Ceil(float64(production)*c.FranchiseEffect), &err)
+		production -= result.FranchiseLoss
+	}
+	result.NetProduction = production
+	wage := nativeStep(float64(settings.Wages)*c.UnitWages+c.BaseWages, &err)
+	result.Wages = nativeStep(float64(wage*(city.Population-city.Specialists["POP_SLAVE"])), &err)
+	result.Upkeep = effects.upkeep
+	trade := basis.Gold - result.Wages - result.Upkeep
+	// Source shortage/sale callbacks are not approximated by clamping a forecast.
+	if trade < 0 {
+		return nil, fmt.Errorf("native wage/building shortfall callbacks unsupported")
+	}
+	percent := nationSciencePercent(*nation, maxSciencePercentForNation(*nation))
+	science := nativeStep(math.Ceil(float64(max(0, trade))*float64(percent)/100), &err)
+	trade -= science
+	science += nativeStep(math.Ceil(float64(science)*effects.science), &err)
+	science += nativeStep(math.Ceil(float64(science)*effects.wonderKnowledge*.01), &err)
+	// CityData::GetScienceFromPops applies the bonus-only science path BEFORE
+	// actual scientist citizens, then SplitScience applies final crime/government.
+	popScience := nativeStep((effects.localScientists+effects.wonderSpecialists)*float64(specialists[4]), &err)
+	popScience += nativeStep(effects.sciencePerPop*float64(city.Population-city.Specialists["POP_SLAVE"]), &err)
+	popScience += nativeStep(float64(popScience)*effects.science, &err)
+	popScience = nativeStep(float64(popScience)*government["KnowledgeCoef"], &err)
+	popScience += nativeStep(float64(popScience)*effects.wonderKnowledge*.01, &err)
+	popScience += nativeStep(float64(city.Specialists["POP_SCIENTIST"]*specialists[4]), &err)
+	science += popScience
+	science -= nativeStep(math.Ceil(float64(science)*city.NativeEconomy.Crime), &err)
+	result.Science = nativeStep(math.Ceil(float64(science)*government["KnowledgeCoef"]), &err)
+	if trade > 0 {
+		trade += nativeStep(float64(trade)*effects.commerce, &err)
+		trade += nativeStep(float64(trade)*effects.featCommerce*.01, &err)
+	}
+	trade += nativeStep(float64(effects.goldPerCitizen*city.Population+city.Specialists["POP_MERCHANT"]*specialists[3]), &err)
+	for _, route := range i.state.TradeRoutes {
+		if route.SourceCityID == city.ID && route.PiratingArmyID == "" {
+			if route.Gold < 0 {
+				return nil, fmt.Errorf("invalid native trade receipt")
+			}
+			result.RouteGold += route.Gold
+		}
+	}
+	result.RouteGold += nativeStep(float64(result.RouteGold)*effects.localTradeMultiplier*.01, &err)
+	trade += result.RouteGold
+	if trade > 0 {
+		trade = nativeStep(float64(trade)*government["GoldCoef"], &err)
+	}
+	if city.ConvertedToPlayerID != "" {
+		factor := c.ClericConversionFactor
+		switch city.ConvertedBy {
+		case "cleric":
+		case "televangelist":
+			if effects.doubleTelevangelists {
+				factor = c.TelevangelistConversionFactor
+			}
+		default:
+			return nil, fmt.Errorf("unsupported native conversion origin")
+		}
+		result.ConvertedGold = max(1, nativeStep(float64(trade)*factor, &err))
+		trade -= result.ConvertedGold
+	}
+	trade -= max(0, nativeStep(float64(trade)*city.NativeEconomy.Crime, &err))
+	result.NetGold = trade
+	if err != nil {
+		return nil, err
+	}
+	result.GrowthRate, err = i.growth(city, result.FoodDelta, effects)
+	if err != nil {
+		return nil, err
+	}
+	result.Value = nativeStep(float64(effects.value+result.NetProduction+result.NetGold+result.RouteGold), &err)
+	if err != nil {
+		return nil, err
+	}
+	result.Happiness, result.NextCrime, result.cache, err = i.happiness(ctx, city, *nation, settings, government, effects, result.cache, false)
+	if err != nil {
+		result.Unavailable = []string{err.Error()}
+	} else {
+		result.HappinessKnown = true
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (i *NativeEconomicInspector) specialists(nation Nation) [5]int {
+	var result [5]int
+	known := map[string]bool{"": true}
+	for _, id := range nation.Advances {
+		known[id] = true
+	}
+	for _, p := range i.runtime.NativeEconomy.Pops {
+		if !known[p.EnableAdvance] {
+			continue
+		}
+		for n, v := range [5]int{p.Happiness, p.Food, p.Production, p.Commerce, p.Science} {
+			if v > result[n] {
+				result[n] = v
+			}
+		}
+	}
+	return result
+}
+func (i *NativeEconomicInspector) collect(ctx context.Context, city City, workers int) (Yield, error) {
+	sizes := i.runtime.NativeEconomy.Sizes
+	// AI-065: source AdjustSizeIndices used only ordinary workers while the
+	// collection numerator also counted slaves, allowing >100% utilization.
+	// Select resource rings from the SAME actual terrain-working population;
+	// city size/vision still use PopCount independently.
+	total := int64(workers) + int64(city.Specialists["POP_SLAVE"])
+	if workers < 0 || total < 0 || total > math.MaxInt32 || total > int64(city.Population) {
+		return Yield{}, fmt.Errorf("invalid native terrain-working population")
+	}
+	full, partial := -1, 0
+	for n, size := range sizes {
+		if total >= int64(size.MaxWorkers) {
+			full = n
+			partial = n + 1
+		}
+	}
+	fullRadius, fullWorkers := 0, 0
+	if full >= 0 {
+		fullRadius = sizes[full].SquaredRadius
+		fullWorkers = sizes[full].MaxWorkers
+	}
+	partRadius, radius := 0, sizes[min(partial, len(sizes)-1)].IntRadius
+	ratio := 0.0
+	if partial < len(sizes) {
+		partRadius = sizes[partial].SquaredRadius
+		if num := int(total) - fullWorkers; num > 0 {
+			span := sizes[partial].MaxWorkers - fullWorkers
+			if span <= 0 {
+				return Yield{}, fmt.Errorf("native partial radius has zero worker span")
+			}
+			ratio = float64(num) / float64(span)
+		}
+	}
+	center, ok := i.centers[city.ID]
+	if !ok {
+		return Yield{}, fmt.Errorf("native city center missing")
+	}
+	fullYield, partYield := Yield{}, Yield{}
+	seen := map[string]bool{}
+	for dy := -radius; dy <= radius; dy++ {
+		if err := ctx.Err(); err != nil {
+			return Yield{}, err
+		}
+		for dx := -radius; dx <= radius; dx++ {
+			point, valid := i.state.coordinate(center.X+dx, center.Y+dy)
+			if !valid {
+				continue
+			}
+			tile, ok := i.coordinates[point]
+			if !ok || seen[tile.ID] || tile.InfluenceCityID != city.ID {
+				continue
+			}
+			seen[tile.ID] = true
+			x, y := i.state.TileDelta(center, tile)
+			distance := x*x + y*y
+			if distance > fullRadius && !(partRadius > 0 && distance <= partRadius) {
+				continue
+			}
+			// Native cells use ordinary pre-policy terrain/river/improvement output;
+			// no legacy per-city center free resource is added a second time.
+			output, err := i.cellYield(tile, tile.ID == city.TileID)
+			if err != nil {
+				return Yield{}, err
+			}
+			if distance <= fullRadius {
+				fullYield = addYield(fullYield, output)
+			} else {
+				partYield = addYield(partYield, output)
+			}
+		}
+	}
+	if city.Rioting {
+		fullYield.Gold = 0
+		partYield.Gold = 0
+	}
+	var err error
+	result := Yield{Food: nativeStep(float64(fullYield.Food)+math.Ceil(ratio*float64(partYield.Food)), &err), Production: nativeStep(float64(fullYield.Production)+math.Ceil(ratio*float64(partYield.Production)), &err), Gold: nativeStep(float64(fullYield.Gold)+math.Ceil(ratio*float64(partYield.Gold)), &err)}
+	return result, err
+}

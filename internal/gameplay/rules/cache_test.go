@@ -165,6 +165,17 @@ func TestCloneRuntimeOwnsEveryNestedFieldAndPreservesNil(t *testing.T) {
 }
 func mutateRulesLeaves(value reflect.Value) {
 	switch value.Kind() {
+	case reflect.Map:
+		if value.Type().Key().Kind() != reflect.String {
+			panic("extend exhaustive closed rules map key test")
+		}
+		iter := value.MapRange()
+		for iter.Next() {
+			child := reflect.New(value.Type().Elem()).Elem()
+			child.Set(iter.Value())
+			mutateRulesLeaves(child)
+			value.SetMapIndex(iter.Key(), child)
+		}
 	case reflect.Struct:
 		for i := 0; i < value.NumField(); i++ {
 			mutateRulesLeaves(value.Field(i))

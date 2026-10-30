@@ -16,6 +16,7 @@ const calendarFinalTurn = 48
 
 type RuntimeRules struct {
 	NativeConnectivity         *RuntimeNativeConnectivity            `json:"native_connectivity,omitempty"`
+	NativeEconomy              *RuntimeNativeEconomy                 `json:"native_economy,omitempty"`
 	PopulationVersion          string                                `json:"population_version,omitempty"`
 	ResearchGoalAliasesVersion string                                `json:"research_goal_aliases_version,omitempty"`
 	PlayerIndexVersion         string                                `json:"player_index_version,omitempty"`
@@ -787,6 +788,9 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
 	if err := ValidateNativeConnectivity(runtime); err != nil {
+		return err
+	}
+	if err := ValidateNativeEconomy(runtime); err != nil {
 		return err
 	}
 	if runtime.PopulationVersion != "" && runtime.PopulationVersion != SharedPopulationVersion {

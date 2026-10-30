@@ -663,7 +663,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "dadd11f473d9d3427cf19eb88550d9218841883180a1229dd6ea01ab051ad2df"
+      "sha256": "2cbd76fdf2b8fe70ac4e895e81b3b50632795c0111e890c4146ca734853c3473"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -711,11 +711,11 @@
     },
     {
       "path": "internal/gameplay/engine/economic_forecast.go",
-      "sha256": "b8ba232505c17622afaa079595ba037206ed6917aecc349ef3ce35b2458717f8"
+      "sha256": "cdfb7df5b2a2b786876dff83e4af437f8fe827d9780515c7ce110b84b1d645e7"
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "e5d1cd1b86871498f733b6f0c8ff5742a52c87c13913a08972bc93ab91bb12f5"
+      "sha256": "b95165f637ea0270b05a183536c5c36c99f4315a2d66309c80452dc36444ef90"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -739,11 +739,11 @@
     },
     {
       "path": "internal/gameplay/engine/inspection.go",
-      "sha256": "c9a05a530461368337c1ae732e4c1f23842e4762de28cbe4526d1cd29d005972"
+      "sha256": "63088805b662563b2f3105fee46069884efaa2a92a0ca3748b7d6d9092410087"
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
-      "sha256": "40079f50d89808a3c19f4df4283346f970a62da78fe6566acda51a08ce55b6b4"
+      "sha256": "3f034d3bbdeffdcd541be1ab049721f88b4241a40f8b074665f967fbc8f0439d"
     },
     {
       "path": "internal/gameplay/engine/movement_astar.go",
@@ -768,6 +768,34 @@
     {
       "path": "internal/gameplay/engine/native_connectivity.go",
       "sha256": "4d23a2c6f2bac8e3151a626b2bca26dfa38e2d97adb515d2eb2f00bec6f0bcb5"
+    },
+    {
+      "path": "internal/gameplay/engine/native_economy.go",
+      "sha256": "0c4c8b128e5c2b4a05627952ace8eabf892eb89fdd76e10e7b66aaa76bcf8977"
+    },
+    {
+      "path": "internal/gameplay/engine/native_economy_cells.go",
+      "sha256": "e0e0cb4c3e75dab1d1afd616b8ecf721e988903ab80ea9b9ac41f1b312c34628"
+    },
+    {
+      "path": "internal/gameplay/engine/native_economy_effects.go",
+      "sha256": "e74c7b54de4e05097db2b8eed63c1d4e4e035891b66d650fa9d85c06d330aa66"
+    },
+    {
+      "path": "internal/gameplay/engine/native_economy_forecast.go",
+      "sha256": "c3ac7a067e4eac9342e9c49bcef120d0d9b8f6b9ed232118e0e53dfeb47a9159"
+    },
+    {
+      "path": "internal/gameplay/engine/native_economy_happiness.go",
+      "sha256": "7a71d8a362d81ff8d7f92402b26d8e5e43cc32b13efb5604967370fbd88e3a3b"
+    },
+    {
+      "path": "internal/gameplay/engine/native_economy_ordinary.go",
+      "sha256": "b4feefe41dd52afa211f7738b40a302885d66678578834b8d1c2b63e67e55ee6"
+    },
+    {
+      "path": "internal/gameplay/engine/native_economy_peace.go",
+      "sha256": "19dcf8a2a23517a47675ac8d0fef1c071aa37e65f251478521b5766a6a6fc57f"
     },
     {
       "path": "internal/gameplay/engine/native_player_indices.go",
@@ -891,7 +919,7 @@
     },
     {
       "path": "internal/gameplay/rules/cache.go",
-      "sha256": "85dff662b3751ddb3a9f709f1c58356fca84a42fbdd4162708dd37b4554d662b"
+      "sha256": "72957451ef6b676210949b52eaa0aad7d8640f3f65e99bd281cc1c65a2047f98"
     },
     {
       "path": "internal/gameplay/rules/calendar.go",
@@ -940,6 +968,14 @@
     {
       "path": "internal/gameplay/rules/native_connectivity_json.go",
       "sha256": "3e77e79bc14ffbcc63a0acce2ddd56b379dd4c982cbc67ccb5c33e7ee8ddc128"
+    },
+    {
+      "path": "internal/gameplay/rules/native_economy.go",
+      "sha256": "9f167820b7093ced54812a7ee277d445893beb0e0db55ca9097ca718492fd861"
+    },
+    {
+      "path": "internal/gameplay/rules/native_economy_import.go",
+      "sha256": "141b99510ecd496eb25b30c00836bc59938911d20c4407a1502dad02d477437a"
     },
     {
       "path": "internal/gameplay/rules/original_ai.go",
@@ -1027,7 +1063,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "f447d308ab2ad321bfb383ed080929e0d05f73d0c923b7b3edb009b28f8a4d65"
+      "sha256": "edb5157b44c0539036f0443caff34041c10d3f095ebd24fb82ebca887ea80a06"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",

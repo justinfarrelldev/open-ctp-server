@@ -3,6 +3,7 @@ package rules
 import (
 	"bytes"
 	"reflect"
+	"strings"
 	"sync"
 )
 
@@ -125,6 +126,12 @@ func referenceFields(root reflect.Type) map[reflect.Type][]int {
 		case reflect.Pointer, reflect.Slice:
 			inspect(typ.Elem())
 			return true
+		case reflect.Map:
+			if typ.Key().Kind() != reflect.String {
+				panic("unsupported closed rules map key")
+			}
+			inspect(typ.Elem())
+			return true
 		case reflect.Struct:
 			if fields, ok := result[typ]; ok {
 				return len(fields) > 0
@@ -167,6 +174,21 @@ func cloneRulesValue(value reflect.Value) reflect.Value {
 			}
 		}
 		return next
+	case reflect.Map:
+		if value.Type().Key().Kind() != reflect.String {
+			panic("unsupported closed rules map key")
+		}
+		if value.IsNil() {
+			return reflect.Zero(value.Type())
+		}
+		next := reflect.MakeMapWithSize(value.Type(), value.Len())
+		iter := value.MapRange()
+		for iter.Next() {
+			key := reflect.New(value.Type().Key()).Elem()
+			key.SetString(strings.Clone(iter.Key().String()))
+			next.SetMapIndex(key, cloneRulesValue(iter.Value()))
+		}
+		return next
 	case reflect.Struct:
 		fields := rulesCloneFields[value.Type()]
 		if len(fields) == 0 {
@@ -178,7 +200,9 @@ func cloneRulesValue(value reflect.Value) reflect.Value {
 			next.Field(index).Set(cloneRulesValue(value.Field(index)))
 		}
 		return next
+	case reflect.String, reflect.Bool, reflect.Int, reflect.Int64, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Float64:
+		return value
 	default:
-		return value // Current leaves are immutable scalar values, not references.
+		panic("unsupported closed rules leaf " + value.Type().String())
 	}
 }

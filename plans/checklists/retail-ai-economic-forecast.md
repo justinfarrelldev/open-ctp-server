@@ -14,3 +14,14 @@ Approved bounded intermediate: shared ordinary economy, **not** native numerical
 - [x] Parent integration: authenticated active owner/pin/revision/turn/terminal-bound prepared source, one immutable cancellable Inspector per search, no per-candidate database reread; owned concurrent quotes and foreign/stale/legacy guards.
 - [x] Parent runtime RED/GREEN: blocked SQL cancellation and nil private-read context panic; context-aware exact aggregate adapter, actual disposable PostgreSQL TEMP-only query cancellation, unchanged aggregate admission.
 - [ ] Complete native economic numerical profile, full source bounds/metric producers, persistent governor phase/city order and activated source transport/controller integration (NOT completed by this lane).
+
+## Native arithmetic core checkpoint (not full native acceptance)
+
+- [x] Explicit opt-in source-ordered Pop/CitySize/Government/constants/assets profile and selected-installation import; no default/legacy/shared activation.
+- [x] Genuine literal native food/production/commerce/science/growth/value/fractional-happiness kernels shared with ordinary human/AI callbacks; native treasury/research consume once.
+- [x] Closed optional canonical City cache, actual founding constructor, clone/JSON and real TEMP PostgreSQL16 fractional callback restart checks; historical nil stays unknown.
+- [x] Owner-only fresh native forecast and current actual getter APIs, per-metric unknowns, cash unavailable; prepared readonly concurrent/cancel/privacy/RNG and100k-unrelated-cell allocation checks.
+- [x] Source-first runtime RED/GREEN for double food chronology, effect multipliers, valid government cache-map isolation, AI-065 slave amplification correction and explicit unprotected-starvation failure.
+- [x] Audited AI-065 correction total terrain-worker ring selection with literal6full+1partial, all-slave conservation and ordinary both-controller/restart evidence; source robot war-discontent exemption excluded under neutral profile.
+- [ ] Full native player fractional histories/casualties, capital paths, ecology, shortages/bankruptcy/sales, signed starvation/death and remaining lifecycle/effect callbacks.
+- [ ] Native source transport/controller/governor integration, full default-game support and complete-game/whole-turn huge-map acceptance; no broad checklist item closed.

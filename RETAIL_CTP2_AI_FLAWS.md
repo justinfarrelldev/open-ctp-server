@@ -520,11 +520,11 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 ## AI-059 — Controller-specific difficulty privileges and neutral map knowledge
 
-**Source:** `gs/gameobj/Player.cpp:421,461–466,502+` (neutral full-world exploration; robot gold/materials and initial-advance caps/chances); `gs/utility/gameinit.cpp:400–439` (robot starter counts); `gs/gameobj/Advances.cpp:800–822`, `bldque.cpp:973,1011`, `Player.cpp:2017`, `gs/database/DiffDB.cpp:796–918` (controller-specific science/production/income with global handicap ranks).
+**Source:** `gs/gameobj/Player.cpp:421,461–466,502+` (neutral full-world exploration; robot gold/materials and initial-advance caps/chances); `gs/utility/gameinit.cpp:400–439` (robot starter counts); `gs/gameobj/Advances.cpp:800–822`, `bldque.cpp:973,1011`, `Player.cpp:2017`, `gs/database/DiffDB.cpp:796–918` (controller-specific science/production/income with global handicap ranks); `gs/gameobj/PlayHap.cpp:111+` (robot-only military-outside-city discontent exemption).
 
 **Finding:** These are intentional original difficulty handicaps, not alleged original crashes or unintended bugs. They create different resources/prices/knowledge solely from controller type and can make ordinary AI prices depend on hidden opponents. The requested anti-privilege contract excludes them. Source human-only science discounts are also controller-specific and cannot remain if changing controller must preserve ordinary mechanics.
 
-**Chosen exclusion:** Explicit `DifficultyEffects.ControllerPolicy = ctp2-controller-neutral-v1` disables AI rank-dependent cost/income adjustments and human-only science discounts; preserves shared base+per-discovery science cost and exact ordinary production/net income without floating conversion. Use the human baseline initial-advance caps/chances for every controller with actual shared RNG chronology, explicit ordinary starting gold/zeroPW, and the same location compensation for all controllers regardless of human count. Preserve explicit settler overrides. Neutral initialization uses ordinary difficulty starting-gold baseline/zeroPW and receives no unobserved geography grant. Source coefficients remain captured; absent/legacy/source policies do not silently migrate.
+**Chosen exclusion:** Explicit `DifficultyEffects.ControllerPolicy = ctp2-controller-neutral-v1` disables AI rank-dependent cost/income adjustments and human-only science discounts; preserves shared base+per-discovery science cost and exact ordinary production/net income without floating conversion. Use the human baseline initial-advance caps/chances for every controller with actual shared RNG chronology, explicit ordinary starting gold/zeroPW, and the same location compensation for all controllers regardless of human count. Preserve explicit settler overrides. Native economic peace movement also uses the same physical own-army military discontent for both controllers, without the robot exemption. Neutral initialization uses ordinary difficulty starting-gold baseline/zeroPW and receives no unobserved geography grant. Source coefficients remain captured; absent/legacy/source policies do not silently migrate.
 
 **Status:** Opt-in immutable shared mechanics/startup dependency implemented and tested, including literal science161 instead of human97, production101 instead of AI51, exact integers above2^53, neutral8000/500 grant exclusion, identical actual startup unit rosters and actual chance/cap/restart draw chronology. Unsupported versions and overflowing new-profile research-price ranges reject (the latter is Go-port hardening, not blamed on original source). Full versioned controller/profile activation is still pending and the live heuristic is unchanged. [Evidence](docs/retail-ai-controller-privileges.md). Independent binary/vendor verification remains deferred/unverified.
 
@@ -551,6 +551,38 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 **Chosen correction:** Explicit checked ASCENDING priority (source `<`, not an invented maximum/descending heuristic), preserving actual source callback insertion chronology for equal priorities and retaining typed arguments. No pointer/controller/lexical-ID tie break. This is a documented deterministic portability/correctness choice; original-binary tie equivalence is not claimed.
 
 **Status:** Source header/sort/front audited; corrected motivation implementation and Go counterexample/ascending/tie fixtures are **pending** in the multi-turn diplomacy lane. Do not reproduce the invalid comparator or signed16 priority wrap. Independent binary verification remains deferred.
+
+## AI-063 — Newly active threats fail the threat-presence predicate
+
+**Source:** `ai/diplomacy/diplomat.cpp:AddThreat:1898–1945` creates a real threat with start=current round and end=-1, then retains it when execution is deferred. `HasThreat:2066–2083` only returns true when that end is >=current round. Thus an active never-ended threat is invisible to the later follow-through query. This is source-level control-flow evidence, not an original-binary trace.
+
+**Chosen correction:** Explicit versioned nullable end: nil means actually active, an actual end means closed under the supported protocol. Preserve source-supported closure/removal and ordered war/embargo/destroy follow-through. Never invent a timeout, outcome, random draw or declaration from missing history.
+
+**Status:** Source audited and correction approved; full multi-turn protocol/body implementation and regression integration remain pending in the diplomacy lane. No live profile activation is claimed.
+
+## AI-064 — A stale incursion date permanently suppresses fresh visible incursions
+
+**Source:** `ai/diplomacy/diplomat.cpp:4715–4719` skips a foreigner's entire current incursion scan when last_incursion>=0 and last_incursion+5<current round. No future visible entry can refresh that old date because its scan is never reached.
+
+**Chosen correction:** Remove only the stale-date scan suppression. Preserve actual current attributes-phase observation, current-round equality/once-per-round handling and war/military-pact/alliance exclusions. Attack/capture/ZOC/bombard capability requires authorized current evidence; missing cargo/territory facts do not become known absence. Do not scan a hidden global roster.
+
+**Status:** Source finding and observer-safe producer correction approved; multi-turn event/cadence integration and full runtime acceptance remain pending in the diplomacy lane.
+
+## AI-065 — Slave workers amplify terrain yields beyond physical utilization
+
+**Source:** `gs/gameobj/CityData.cpp:AdjustSizeIndices:5302` passes `WorkerCount()` (5183: POP_WORKER only) to `ComputeSizeIndexes:5257`. `CollectResources:1424` adds `SlaveCount()` to the partial worker numerator. Five ordinary workers plus two slaves choose a six-worker ring but use7/6 utilization; all-slave cities amplify it further. The computed terrain result can exceed that selected terrain maximum. This is a source arithmetic finding, not an observed binary crash.
+
+**Chosen correction:** Choose full/partial resource utilization rings from total actual terrain workers, including reserved slaves. Preserve independent PopCount city size/vision, actual influence-cell authority, source ceil boundaries and unaffected no-slave arithmetic. Check source-width totals/positive partial spans; do not create slaves or apply a blanket anti-slavery rebalance.
+
+**Status:** Implemented in the opt-in shared native economic core; literal original11 versus corrected10, all slave splits at population7, all-slave50 bounded by physical21-yield cells, both-controller actual callbacks and canonical restart are tested. The profile remains unactivated and full native economics remains incomplete. [Evidence](docs/retail-ai-economic-forecast.md). Independent binary verification is deferred.
+
+## AI-066 — Nuclear/nano fear reads the sender's regard toward itself
+
+**Source:** `ai/diplomacy/diplomat.cpp:FearNukesFrom:6001+` obtains the sender diplomat, then calls `GetPublicRegard(foreignerId)` with that SAME sender ID for the `hate_us` predicate. The analogous nano fear routine repeats this self-reference. The predicate's stated relation is sender toward receiver, not sender toward self. At-war independently satisfies the earlier disjunction, so the wrong relation can be irrelevant in declared-war follow-through; no change there is inferred without evaluating dependencies.
+
+**Chosen correction/privacy boundary:** Use the actual sender-to-receiver public relation only where ordinarily authorized, never self-regard or private receiver trust/arsenal/relative-strength queries. Actual own never-launched=false independently disproves `used_nukes` and therefore the whole fear conjunction; otherwise inaccessible receiver-dependent conditions stay unknown. Preserve independent known branches and original draw/no-draw chronology; authority-side secret peeks are not permitted just because the helper is closed.
+
+**Status:** Source audited; no static-personality fear flag is implemented. Observer-safe follow-through and actual launch history remain pending in the diplomacy lane. This does not certify complete native fear after a launch or any original-binary behavior.
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 
