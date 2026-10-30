@@ -656,6 +656,9 @@ func Apply(state State, command Command, pin RulesPin, sources Sources) (State, 
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
+	if immediateManagement(runtime, command) {
+		return applyManagementCommand(next, command, runtime, sources)
+	}
 	if command.Type != CommandSetWar && command.Type != CommandTakeoverAI && (command.Type == CommandPass || next.Phase.Mode == turns.ModeLongTurn || next.Phase.Mode == turns.ModeSimultaneous || next.Phase.Mode == turns.ModeHybrid) {
 		return applyPolicyCommand(next, command, runtime, sources)
 	}

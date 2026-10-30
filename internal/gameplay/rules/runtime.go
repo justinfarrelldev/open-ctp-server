@@ -16,6 +16,7 @@ const calendarFinalTurn = 48
 
 type RuntimeRules struct {
 	NativePersonalities        *RuntimeNativePersonalities           `json:"native_personalities,omitempty"`
+	ManagementTimingVersion    string                                `json:"management_timing_version,omitempty"`
 	NativeConnectivity         *RuntimeNativeConnectivity            `json:"native_connectivity,omitempty"`
 	NativeEconomy              *RuntimeNativeEconomy                 `json:"native_economy,omitempty"`
 	PopulationVersion          string                                `json:"population_version,omitempty"`
@@ -633,6 +634,9 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(definitions, &top); err != nil {
 		return RuntimeRules{}, errors.New("rules definitions are malformed")
+	}
+	if err := validateManagementTimingJSON(definitions); err != nil {
+		return RuntimeRules{}, err
 	}
 	if _, hasRecords := top["records"]; !hasRecords {
 		return compileRuntimeProjectionDefinitions(definitions, contentHash)

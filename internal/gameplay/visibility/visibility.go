@@ -213,6 +213,7 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
+	ManagementTimingVersion    string                                      `json:"management_timing_version,omitempty"`
 	NativeConnectivity         *rules.RuntimeNativeConnectivity            `json:"native_connectivity,omitempty"`
 	ResearchGoalAliasesVersion string                                      `json:"research_goal_aliases_version,omitempty"`
 	PlayerIndexVersion         string                                      `json:"player_index_version,omitempty"`
@@ -253,32 +254,33 @@ type ActionProjection struct {
 }
 
 type Projection struct {
-	UnitBuildability *engine.PlayerUnitBuildability `json:"unit_buildability,omitempty"`
-	Installations    []InstallationProjection       `json:"installations,omitempty"`
-	ViewerPlayerID   string                         `json:"viewer_player_id"`
-	Players          []PlayerIdentity               `json:"players"`
-	CityNaming       *engine.CityNamingSuggestion   `json:"city_naming,omitempty"`
-	Revision         int64                          `json:"revision"`
-	Turn             int                            `json:"turn"`
-	Tiles            []TileProjection               `json:"tiles"`
-	Units            []UnitProjection               `json:"units"`
-	Cities           []CityProjection               `json:"cities"`
-	TradeRoutes      []TradeRouteProjection         `json:"trade_routes,omitempty"`
-	Research         *ResearchProjection            `json:"research,omitempty"`
-	Diplomacy        *DiplomacyProjection           `json:"diplomacy,omitempty"`
-	Rules            *RulesProjection               `json:"rules,omitempty"`
-	CityReports      []engine.CityReport            `json:"city_reports,omitempty"`
-	Notifications    []engine.Notification          `json:"notifications,omitempty"`
-	MovementOrders   []engine.MovementOrder         `json:"movement_orders,omitempty"`
-	Statistics       []engine.StatisticsSample      `json:"statistics,omitempty"`
-	LegalActions     []ActionProjection             `json:"legal_actions,omitempty"`
-	ActionIntents    []ActionProjection             `json:"action_intents,omitempty"`
-	Contract         *ContractProjection            `json:"contract"`
-	EmbassyPlayerIDs []string                       `json:"embassy_player_ids,omitempty"`
-	PlanningStatus   string                         `json:"planning_status,omitempty"`
-	World            *WorldProjection               `json:"world,omitempty"`
-	Calendar         *engine.CalendarDisplay        `json:"calendar,omitempty"`
-	TurnContext      *TurnContext                   `json:"turn_context"`
+	OwnCommandQueue  *engine.OwnCommandQueueObservation `json:"own_command_queue,omitempty"`
+	UnitBuildability *engine.PlayerUnitBuildability     `json:"unit_buildability,omitempty"`
+	Installations    []InstallationProjection           `json:"installations,omitempty"`
+	ViewerPlayerID   string                             `json:"viewer_player_id"`
+	Players          []PlayerIdentity                   `json:"players"`
+	CityNaming       *engine.CityNamingSuggestion       `json:"city_naming,omitempty"`
+	Revision         int64                              `json:"revision"`
+	Turn             int                                `json:"turn"`
+	Tiles            []TileProjection                   `json:"tiles"`
+	Units            []UnitProjection                   `json:"units"`
+	Cities           []CityProjection                   `json:"cities"`
+	TradeRoutes      []TradeRouteProjection             `json:"trade_routes,omitempty"`
+	Research         *ResearchProjection                `json:"research,omitempty"`
+	Diplomacy        *DiplomacyProjection               `json:"diplomacy,omitempty"`
+	Rules            *RulesProjection                   `json:"rules,omitempty"`
+	CityReports      []engine.CityReport                `json:"city_reports,omitempty"`
+	Notifications    []engine.Notification              `json:"notifications,omitempty"`
+	MovementOrders   []engine.MovementOrder             `json:"movement_orders,omitempty"`
+	Statistics       []engine.StatisticsSample          `json:"statistics,omitempty"`
+	LegalActions     []ActionProjection                 `json:"legal_actions,omitempty"`
+	ActionIntents    []ActionProjection                 `json:"action_intents,omitempty"`
+	Contract         *ContractProjection                `json:"contract"`
+	EmbassyPlayerIDs []string                           `json:"embassy_player_ids,omitempty"`
+	PlanningStatus   string                             `json:"planning_status,omitempty"`
+	World            *WorldProjection                   `json:"world,omitempty"`
+	Calendar         *engine.CalendarDisplay            `json:"calendar,omitempty"`
+	TurnContext      *TurnContext                       `json:"turn_context"`
 }
 
 // Update records only what each player can currently observe. The returned state
@@ -330,6 +332,19 @@ func Update(state engine.State) (engine.State, error) {
 }
 
 func Project(state engine.State, playerID string) (Projection, error) {
+	return ProjectContext(context.Background(), state, playerID)
+}
+
+// ProjectContext cancels owned queue/inspection preparation and major output
+// loops. Legacy helpers such as sight remain synchronous; this is not a claim
+// that every projection suboperation is preemptible.
+func ProjectContext(ctx context.Context, state engine.State, playerID string) (Projection, error) {
+	if ctx == nil {
+		return Projection{}, errors.New("projection requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return Projection{}, err
+	}
 	if playerID == "" {
 		return Projection{}, errors.New("viewer player is required")
 	}
@@ -340,7 +355,7 @@ func Project(state engine.State, playerID string) (Projection, error) {
 	if err != nil {
 		return Projection{}, err
 	}
-	inspector, err := engine.NewInspector(state)
+	inspector, err := engine.NewInspectorContext(ctx, state)
 	if err != nil {
 		return Projection{}, err
 	}
@@ -361,6 +376,10 @@ func Project(state engine.State, playerID string) (Projection, error) {
 	}
 	result := Projection{Revision: state.Revision, Turn: state.Phase.Turn, PlanningStatus: planningStatus(state, playerID), Rules: rulesProjection(state), World: worldProjection(state), Calendar: inspector.Calendar()}
 	result.ViewerPlayerID = playerID
+	result.OwnCommandQueue, err = inspector.OwnCommandQueue(ctx, playerID)
+	if err != nil {
+		return Projection{}, err
+	}
 	result.UnitBuildability = inspector.PlayerUnitBuildability(playerID)
 	result.Players = playerIdentities(state)
 	result.CityNaming = inspector.CityNaming(playerID)
@@ -407,7 +426,12 @@ func Project(state engine.State, playerID string) (Projection, error) {
 			result.Notifications = append(result.Notifications, notification)
 		}
 	}
-	for _, tile := range state.Tiles {
+	for index, tile := range state.Tiles {
+		if index%256 == 0 {
+			if err := ctx.Err(); err != nil {
+				return Projection{}, err
+			}
+		}
 		if visible[tile.ID] {
 			projected := TileProjection{ID: tile.ID, X: tile.X, Y: tile.Y, Terrain: engine.EffectiveTerrain(state, tile.ID), River: copyValue(&tile.River), GoodID: copyValue(&tile.GoodID), Ruin: ruinPresence(tile), OwnerID: copyValue(&tile.OwnerID), InfluenceCityID: copyValue(&tile.InfluenceCityID), Observed: state.Phase.Turn, Planning: planning[tile.ID]}
 			applyInspection(&projected, inspector.Tile(tile.ID))
@@ -428,7 +452,12 @@ func Project(state engine.State, playerID string) (Projection, error) {
 			return Projection{}, err
 		}
 	}
-	for _, unit := range state.Units {
+	for index, unit := range state.Units {
+		if index%256 == 0 {
+			if err := ctx.Err(); err != nil {
+				return Projection{}, err
+			}
+		}
 		if unitVisibleToPlayer(state, playerID, visible, unit) {
 			projected := UnitProjection{ID: unit.ID, TypeID: unit.TypeID, OwnerID: unit.OwnerID, TileID: unit.TileID, TransportID: unit.TransportID, ArmyID: unit.ArmyID, Fortified: unit.Fortified}
 			if unit.OwnerID != playerID {
@@ -469,7 +498,12 @@ func Project(state engine.State, playerID string) (Projection, error) {
 			result.Units = append(result.Units, projected)
 		}
 	}
-	for _, city := range state.Cities {
+	for index, city := range state.Cities {
+		if index%256 == 0 {
+			if err := ctx.Err(); err != nil {
+				return Projection{}, err
+			}
+		}
 		if visible[city.TileID] {
 			projected := projectCity(city, playerID, state.Phase.Turn)
 			projected.Art = inspector.CityArt(city.ID)
@@ -497,6 +531,9 @@ func Project(state engine.State, playerID string) (Projection, error) {
 	result.ActionIntents = movementIntents(state, result, playerID)
 	result.TurnContext = turnContext(state)
 	result.Contract = contractProjection(result)
+	if err := ctx.Err(); err != nil {
+		return Projection{}, err
+	}
 	return result, nil
 }
 
@@ -682,6 +719,7 @@ func rulesProjection(state engine.State) *RulesProjection {
 		}
 	}
 	return &RulesProjection{
+		ManagementTimingVersion:    runtime.ManagementTimingVersion,
 		NativeConnectivity:         rules.CloneNativeConnectivity(runtime.NativeConnectivity),
 		PlayerIndexVersion:         runtime.PlayerIndexVersion,
 		ResearchStopsVersion:       runtime.ResearchStopsVersion,
@@ -786,25 +824,29 @@ func legalActions(state engine.State, projection Projection, playerID string, in
 	actions := make([]ActionProjection, 0)
 	if projection.PlanningStatus == PlanningStatusOpen || projection.PlanningStatus == PlanningStatusQueued {
 		actions = append(actions, action(engine.CommandRoundComplete, "round-complete", playerID, "", map[string]any{}, nil))
-		if projection.PlanningStatus == PlanningStatusQueued {
+		if projection.PlanningStatus == PlanningStatusQueued && !managementTimingEnabled(projection) {
 			return actions
 		}
 	} else {
 		actions = append(actions, action(engine.CommandPass, "pass", playerID, "", map[string]any{}, nil))
 	}
-	for _, order := range projection.MovementOrders {
-		actions = append(actions, action(engine.CommandCancelMovementOrder, "cancel-movement-order", order.UnitID, "", map[string]string{"unit_id": order.UnitID}, []string{"unit_id"}))
+	if projection.PlanningStatus == PlanningStatusQueued {
+		actions = append(actions, managementActions(state, projection, playerID, inspector)...)
+	} else {
+		for _, order := range projection.MovementOrders {
+			actions = append(actions, action(engine.CommandCancelMovementOrder, "cancel-movement-order", order.UnitID, "", map[string]string{"unit_id": order.UnitID}, []string{"unit_id"}))
+		}
+		actions = append(actions, researchActions(projection, playerID)...)
+		actions = append(actions, researchGoalActions(state, playerID, inspector)...)
+		actions = append(actions, governmentActions(projection, playerID)...)
+		actions = append(actions, diplomacyActions(projection, playerID)...)
+		actions = append(actions, tradeRouteActions(state, projection, playerID)...)
+		actions = append(actions, specialistActions(projection, playerID)...)
+		actions = append(actions, productionActions(state, projection, playerID)...)
+		actions = append(actions, governorActions(projection, playerID)...)
+		actions = append(actions, publicWorksTerrainActions(projection, playerID)...)
+		actions = append(actions, unitActions(projection, playerID)...)
 	}
-	actions = append(actions, researchActions(projection, playerID)...)
-	actions = append(actions, researchGoalActions(state, playerID, inspector)...)
-	actions = append(actions, governmentActions(projection, playerID)...)
-	actions = append(actions, diplomacyActions(projection, playerID)...)
-	actions = append(actions, tradeRouteActions(state, projection, playerID)...)
-	actions = append(actions, specialistActions(projection, playerID)...)
-	actions = append(actions, productionActions(state, projection, playerID)...)
-	actions = append(actions, governorActions(projection, playerID)...)
-	actions = append(actions, publicWorksTerrainActions(projection, playerID)...)
-	actions = append(actions, unitActions(projection, playerID)...)
 	filtered := actions[:0]
 	for _, candidate := range actions {
 		if engine.IsBarbarianPlayer(state, playerID) && !engine.BarbarianCommandAllowed(candidate.Command) {
@@ -886,7 +928,14 @@ func researchGoalActions(state engine.State, playerID string, inspector *engine.
 // grants queue eligibility nor changes the legacy queued-view action policy.
 func ProductionEditsAuthorized(state engine.State, playerID string) bool {
 	status := planningStatus(state, playerID)
-	return status != PlanningStatusQueued && viewerCanAct(state, Projection{PlanningStatus: status}, playerID)
+	if !viewerCanAct(state, Projection{PlanningStatus: status}, playerID) {
+		return false
+	}
+	if status != PlanningStatusQueued {
+		return true
+	}
+	runtime, known := runtimeRules(state)
+	return known && runtime.ManagementTimingVersion == rules.OriginalManagementTimingVersion
 }
 
 func viewerCanAct(state engine.State, projection Projection, playerID string) bool {
@@ -1425,6 +1474,10 @@ func productionActions(state engine.State, projection Projection, playerID strin
 	if err != nil {
 		return nil
 	}
+	return preparedProductionActions(projection, playerID, inspector)
+}
+
+func preparedProductionActions(projection Projection, playerID string, inspector *engine.Inspector) []ActionProjection {
 	actions := make([]ActionProjection, 0)
 	for _, city := range projection.Cities {
 		if city.OwnerID != playerID || city.Stale {

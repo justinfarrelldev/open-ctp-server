@@ -12,15 +12,16 @@ import (
 const ContractVersion = "turn-policy-v1"
 
 const (
-	ModeSequential   = "sequential"
-	ModeLongTurn     = "long_turn"
-	ModeSimultaneous = "simultaneous"
-	ModeHybrid       = "hybrid"
-	StagePlanning    = "planning"
-	StageConflict    = "conflict"
-	CommandAction    = "action"
-	CommandPass      = "pass"
-	CommandEarlyEnd  = "early_end"
+	ModeSequential    = "sequential"
+	ModeLongTurn      = "long_turn"
+	ModeSimultaneous  = "simultaneous"
+	ModeHybrid        = "hybrid"
+	StagePlanning     = "planning"
+	StageConflict     = "conflict"
+	CommandAction     = "action"
+	CommandManagement = "management"
+	CommandPass       = "pass"
+	CommandEarlyEnd   = "early_end"
 )
 
 type Player struct {
@@ -182,7 +183,7 @@ func (p policy) applySequential(s State, c Command, now time.Time) (State, Resul
 		return State{}, Result{}, &Error{422, "only the active player may act"}
 	}
 	switch c.Kind {
-	case CommandAction:
+	case CommandAction, CommandManagement:
 		return s, Result{Immediate: true}, nil
 	case CommandPass:
 		resolved := p.advance(&s, now)
@@ -192,6 +193,12 @@ func (p policy) applySequential(s State, c Command, now time.Time) (State, Resul
 	}
 }
 func (p policy) applyPlanning(s State, c Command, now time.Time, hybrid bool) (State, Result, error) {
+	if c.Kind == CommandManagement {
+		if s.HasEarlyEnd(c.ActorID) {
+			return State{}, Result{}, &Error{422, "management is unavailable after early end"}
+		}
+		return s, Result{Immediate: true}, nil
+	}
 	if c.Kind == CommandEarlyEnd {
 		if !s.HasEarlyEnd(c.ActorID) {
 			s.EarlyEnds = append(s.EarlyEnds, c.ActorID)
@@ -242,7 +249,7 @@ func (p policy) applyConflict(s State, c Command, now time.Time) (State, Result,
 	if c.ActorID != s.ActivePlayer() || !contains(component, c.ActorID) {
 		return State{}, Result{}, &Error{422, "only the active component player may act"}
 	}
-	if c.Kind == CommandAction {
+	if c.Kind == CommandAction || c.Kind == CommandManagement {
 		if c.Hostile && !contains(component, c.TargetPlayerID) {
 			return State{}, Result{}, &Error{422, "hostile action crosses conflict components"}
 		}
