@@ -23,6 +23,7 @@ type RuntimeRules struct {
 	NativeEconomy              *RuntimeNativeEconomy                 `json:"native_economy,omitempty"`
 	PopulationVersion          string                                `json:"population_version,omitempty"`
 	ResearchGoalAliasesVersion string                                `json:"research_goal_aliases_version,omitempty"`
+	NativeController           *RuntimeNativeController              `json:"native_controller,omitempty"`
 	PlayerIndexVersion         string                                `json:"player_index_version,omitempty"`
 	ResearchStopsVersion       string                                `json:"research_stops_version,omitempty"`
 	ResearchCommandsVersion    string                                `json:"research_commands_version,omitempty"`
@@ -637,6 +638,9 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 	if err := json.Unmarshal(definitions, &top); err != nil {
 		return RuntimeRules{}, errors.New("rules definitions are malformed")
 	}
+	if err := validateNativeControllerJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validateManagementTimingJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -795,6 +799,9 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
 	if err := ValidateNativePublicWorksRuntime(runtime); err != nil {
+		return err
+	}
+	if err := validateNativeController(runtime); err != nil {
 		return err
 	}
 	if err := ValidateNativePersonalities(runtime.NativePersonalities); err != nil {

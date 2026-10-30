@@ -44,7 +44,9 @@ func TestLatentBarbarianPolicyBirthGetsActualReservedNativeSlotWithoutReindexing
 	if _, exists := playerByIDValue(state, "barbarian"); exists {
 		t.Fatal("fixture's neutral template unexpectedly created an active source actor")
 	}
-	ensureBarbarianActor(&state, &runtime)
+	if err := ensureBarbarianActor(&state, &runtime); err != nil {
+		t.Fatal(err)
+	}
 	neutral, known := playerByIDValue(state, "barbarian")
 	a, _ := playerByIDValue(state, "player-a")
 	b, _ := playerByIDValue(state, "player-b")

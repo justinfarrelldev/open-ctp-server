@@ -73,7 +73,11 @@ func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRu
 	settlerEnd := cityEnd + risk.HutSettler
 	switch {
 	case ruin.TypeRoll < barbarianEnd:
-		if addBarbarians(state, tileID, true, runtime) {
+		added, err := addBarbarians(state, tileID, true, runtime)
+		if err != nil {
+			return err
+		}
+		if added {
 			notice.RewardKind = "barbarians"
 		}
 	case ruin.TypeRoll < goldEnd:

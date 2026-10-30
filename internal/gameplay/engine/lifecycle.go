@@ -141,7 +141,9 @@ func advanceYearEffects(state *State, runtime *rules.RuntimeRules) (err error) {
 	}()
 	if runtime != nil {
 		advancePollution(state, runtime)
-		advanceBarbarians(state, runtime)
+		if err := advanceBarbarians(state, runtime); err != nil {
+			return err
+		}
 	}
 	advanceTemporaryNationEffects(state)
 	advanceDiplomaticRegard(state)

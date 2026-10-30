@@ -45,7 +45,9 @@ func TestLastBarbarianYearStopsBirthsButNotTheOriginalAnnualChanceDraw(t *testin
 	state, runtime := barbarianFixture(t)
 	state.Phase.Turn = runtime.Risk.LastTurn + 1
 	runtime.Risk.BarbarianChanceBPS = 0
-	advanceBarbarians(&state, runtime)
+	if err := advanceBarbarians(&state, runtime); err != nil {
+		t.Fatal(err)
+	}
 	if state.RetailRNG.Calls != 1 || len(state.Units) != 0 {
 		t.Fatal("BeginYear must still consume its chance draw after AddBarbarians expires")
 	}
@@ -78,7 +80,7 @@ func TestBarbarianSpawnPreservesSourceModuloOneDrawsAndOrder(t *testing.T) {
 	state, runtime := barbarianFixture(t)
 	rng := ctp2rng.New(123)
 	state.RetailRNG = &rng
-	if !addBarbarians(&state, fmtTile(6, 6), false, runtime) {
+	if added, err := addBarbarians(&state, fmtTile(6, 6), false, runtime); err != nil || !added {
 		t.Fatal("source spawn failed")
 	}
 	if state.RetailRNG.Calls != 3 {

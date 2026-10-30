@@ -775,7 +775,7 @@
     },
     {
       "path": "internal/gameplay/engine/barbarians.go",
-      "sha256": "80f43093a4c3e6331c73d982ea0276b94233b6b3487ee4b185c6a2c651388b7d"
+      "sha256": "14e84eed7ba5c3ea9e517b598868ccaa7c0c53327a0837b4cb2a431ace0939fd"
     },
     {
       "path": "internal/gameplay/engine/cities.go",
@@ -867,7 +867,7 @@
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
-      "sha256": "e266afeff21dbddd74edbccfab71dca864e71c65a793e45490d077628b343fdd"
+      "sha256": "25d6efa80a0c1fa642eec5caee48daabc588d0c6c9c94e8c374921477be194e5"
     },
     {
       "path": "internal/gameplay/engine/management_timing.go",
@@ -892,6 +892,10 @@
     {
       "path": "internal/gameplay/engine/movement_sight.go",
       "sha256": "a06459bb3655a9b08617c35c0199d19a8587eabf9c4ae57e928842dc1fa7fad3"
+    },
+    {
+      "path": "internal/gameplay/engine/native_barbarian_birth.go",
+      "sha256": "203427681afeb1e7c6357855afe574379a1f67d4200788d4197890791a5d05bb"
     },
     {
       "path": "internal/gameplay/engine/native_connectivity.go",
@@ -990,6 +994,10 @@
       "sha256": "72830082854cff5fb0d298f7d4d1bc7f94d05e6b1236e4da3c9d45afc8618f57"
     },
     {
+      "path": "internal/gameplay/engine/native_participant_constructor.go",
+      "sha256": "9923002826a121e31fed324df83d12228717d32e709ed1860182513a95ad2aa0"
+    },
+    {
       "path": "internal/gameplay/engine/native_player_indices.go",
       "sha256": "5bcc6a56eaf54fdb3d4fe1c43fae24f308761167ea3090f621d7e79cb6a06b92"
     },
@@ -1059,7 +1067,7 @@
     },
     {
       "path": "internal/gameplay/engine/ruins.go",
-      "sha256": "12ba3704260549da6011577740181574480993da59978bf749e9f88f3492f6b8"
+      "sha256": "1aa8430ea11ebececd903233a3b6ceb58c7b30b7b7dda605f6ba92729bda60bc"
     },
     {
       "path": "internal/gameplay/engine/settlement_site.go",
@@ -1176,6 +1184,10 @@
     {
       "path": "internal/gameplay/rules/native_connectivity_json.go",
       "sha256": "b364a4acca8267886567cebab9eae564dd256da02dfc2aeb8aa768a9cff9be72"
+    },
+    {
+      "path": "internal/gameplay/rules/native_controller.go",
+      "sha256": "5c5f884586a9a9d3bace65e23a0cbfd9670e9b4192f45616f9cacbf510e5133d"
     },
     {
       "path": "internal/gameplay/rules/native_economy.go",
@@ -1299,7 +1311,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "ba4094b560e7c419159583659a3d49878b760d85ae490b488cbd609a835d9231"
+      "sha256": "ddf0014fb10d2e2494c0d561bc4484263ccf7fe0750f0854edbccaed3faa6c58"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",

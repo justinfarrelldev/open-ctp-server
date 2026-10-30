@@ -89,29 +89,29 @@ func barbarianTileIndex(state State) map[[2]int]Tile {
 
 // Source: barbarians.cpp::AddBarbarians. The last turn is exclusive; the random
 // count is 1..max-1, not 1..max. Neighbor attempts are without replacement.
-func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.RuntimeRules) bool {
+func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.RuntimeRules) (bool, error) {
 	if runtime == nil || runtime.Risk == nil || state.Barbarians == nil || state.RetailRNG == nil {
-		return false
+		return false, nil
 	}
 	risk := runtime.Risk
 	round := state.Phase.Turn - 1 // engine turn 1 is CTP2 round 0
 	if round < risk.FirstTurn || round >= risk.LastTurn {
-		return false
+		return false, nil
 	}
 	maximum := risk.MaxSpontaneousBarbarians
 	if fromHut {
 		maximum = risk.MaxHutBarbarians
 	}
 	if maximum <= 1 {
-		return false
+		return false, nil
 	}
 	definition, ok := chooseBarbarianUnit(state, runtime)
 	if !ok {
-		return false
+		return false, nil
 	}
 	center, ok := tileByID(*state, centerID)
 	if !ok {
-		return false
+		return false, nil
 	}
 	wanted := nextBarbarianRoll(state, maximum-1) + 1
 	neighbors := barbarianNeighbors(*state, center, barbarianTileIndex(*state))
@@ -143,7 +143,9 @@ func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.R
 		if blocked {
 			continue
 		}
-		ensureBarbarianActor(state, runtime)
+		if err := ensureBarbarianActor(state, runtime); err != nil {
+			return false, err
+		}
 		state.Barbarians.SpawnSequence++
 		id := fmt.Sprintf("barbarian-unit-%d", state.Barbarians.SpawnSequence)
 		unit := Unit{ID: id, OwnerID: state.Barbarians.PlayerID, TileID: tile.ID, ArmyID: "army:" + id}
@@ -154,7 +156,7 @@ func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.R
 		state.Armies = append(state.Armies, Army{ID: unit.ArmyID, OwnerID: unit.OwnerID, UnitIDs: []string{id}})
 		count++
 	}
-	return count > 0
+	return count > 0, nil
 }
 
 func IsBarbarianPlayer(state State, playerID string) bool { return isBarbarianPlayer(state, playerID) }
@@ -168,17 +170,20 @@ func BarbarianCommandAllowed(command string) bool {
 	}
 }
 
-func ensureBarbarianActor(state *State, runtime *rules.RuntimeRules) {
+func ensureBarbarianActor(state *State, runtime *rules.RuntimeRules) error {
 	id := state.Barbarians.PlayerID
 	if _, exists := playerByID(state, id); exists {
-		return
+		return nil
 	}
+	candidate := *state
+	candidate.Players = append([]Player(nil), state.Players...)
+	candidate.Nations = append([]Nation(nil), state.Nations...)
 	player := Player{ID: id, NationID: "nation-barbarian", Lifecycle: PlayerActive, Controller: ControllerAI}
 	if runtime != nil && runtime.PlayerIndexVersion == rules.OriginalPlayerIndexVersion {
 		index := 0
 		player.NativeIndex = &index
 	}
-	state.Players = append(state.Players, player)
+	candidate.Players = append(candidate.Players, player)
 	nation := Nation{ID: "nation-barbarian", CivilizationID: "BARBARIAN", LeaderName: "Barbarians"}
 	if template := state.Barbarians.NationTemplate; template != nil {
 		nation = *template
@@ -196,7 +201,16 @@ func ensureBarbarianActor(state *State, runtime *rules.RuntimeRules) {
 		nation.GovernmentID = government.ID
 		upsertGovernmentEffects(&nation, government)
 	}
-	state.Nations = append(state.Nations, nation)
+	if runtime != nil && runtime.NativeController != nil {
+		// A dormant/live template is not the late participant's own history.
+		nation.NativeIdentity = nil
+		nation.NativeEconomy = nil
+	}
+	candidate.Nations = append(candidate.Nations, nation)
+	if err := initializeNativeBarbarianBirth(&candidate, runtime); err != nil {
+		return err
+	}
+	*state = candidate
 	state.Phase.ActivePlayerOrder = append([]string{id}, state.Phase.ActivePlayerOrder...)
 	state.Phase.ActivePlayerIndex++ // preserve the actor if a hut opened mid-turn
 	for _, player := range state.Players {
@@ -204,14 +218,20 @@ func ensureBarbarianActor(state *State, runtime *rules.RuntimeRules) {
 			setWarState(state, id, player.ID, true)
 		}
 	}
+	return nil
 }
 
-func spawnAnnualBarbarians(state *State, tileID string, runtime *rules.RuntimeRules) {
+func spawnAnnualBarbarians(state *State, tileID string, runtime *rules.RuntimeRules) error {
 	_, existed := playerByID(state, state.Barbarians.PlayerID)
-	if addBarbarians(state, tileID, false, runtime) && !existed {
+	added, err := addBarbarians(state, tileID, false, runtime)
+	if err != nil {
+		return err
+	}
+	if added && !existed {
 		state.Phase.ActivePlayerIndex = 0 // original Vandals take the first turn of the new year
 		state.Policy.Deadline = nil
 	}
+	return nil
 }
 
 func barbarianTileVisible(state State, tileID string) bool {
@@ -225,14 +245,14 @@ func barbarianTileVisible(state State, tileID string) bool {
 
 // Source: Barbarians::BeginYear. Bound all searches. Fix the original
 // single-human loop that accidentally ignored other empires' current visibility.
-func advanceBarbarians(state *State, runtime *rules.RuntimeRules) {
+func advanceBarbarians(state *State, runtime *rules.RuntimeRules) error {
 	if runtime == nil || runtime.Risk == nil || state.Barbarians == nil || state.RetailRNG == nil || len(state.Tiles) == 0 {
-		return
+		return nil
 	}
 	risk := runtime.Risk
 	round := state.Phase.Turn - 1
 	if round < risk.FirstTurn || nextBarbarianRoll(state, 10000) >= risk.BarbarianChanceBPS {
-		return
+		return nil
 	}
 	humans := []string{}
 	for _, player := range state.Players {
@@ -250,11 +270,10 @@ func advanceBarbarians(state *State, runtime *rules.RuntimeRules) {
 			x, y := nextBarbarianRoll(state, width), nextBarbarianRoll(state, height)
 			tile, exists := tileAtXY(*state, x, y)
 			if exists && !barbarianTileVisible(*state, tile.ID) {
-				spawnAnnualBarbarians(state, tile.ID, runtime)
-				return
+				return spawnAnnualBarbarians(state, tile.ID, runtime)
 			}
 		}
-		return
+		return nil
 	}
 	cities := []City{}
 	for _, city := range state.Cities {
@@ -263,12 +282,12 @@ func advanceBarbarians(state *State, runtime *rules.RuntimeRules) {
 		}
 	}
 	if len(cities) == 0 {
-		return
+		return nil
 	}
 	city := cities[nextBarbarianRoll(state, len(cities))]
 	origin, ok := tileByID(*state, city.TileID)
 	if !ok {
-		return
+		return nil
 	}
 	current := origin
 	visited := map[string]bool{current.ID: true}
@@ -276,7 +295,7 @@ func advanceBarbarians(state *State, runtime *rules.RuntimeRules) {
 	for steps := 0; steps < 4000; steps++ {
 		neighbors := barbarianNeighbors(*state, current, index)
 		if len(neighbors) == 0 {
-			return
+			return nil
 		}
 		candidate := neighbors[nextBarbarianRoll(state, len(neighbors))]
 		if candidate.ID == "" || visited[candidate.ID] {
@@ -298,8 +317,8 @@ func advanceBarbarians(state *State, runtime *rules.RuntimeRules) {
 			}
 		}
 		if !close {
-			spawnAnnualBarbarians(state, current.ID, runtime)
-			return
+			return spawnAnnualBarbarians(state, current.ID, runtime)
 		}
 	}
+	return nil
 }

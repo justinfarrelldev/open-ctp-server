@@ -9,7 +9,9 @@ import (
 func TestNeutralLeaderUsesCivilizationDefaultNotSystemAccountLabel(t *testing.T) {
 	state, runtime := barbarianFixture(t)
 	runtime.CityNaming = &rules.RuntimeCityNaming{Civilizations: []rules.RuntimeCivilization{{ID: "BARBARIAN", LeaderName: "Attila"}}}
-	addBarbarians(&state, fmtTile(6, 6), true, runtime)
+	if _, err := addBarbarians(&state, fmtTile(6, 6), true, runtime); err != nil {
+		t.Fatal(err)
+	}
 	if n := nationForID(&state, "nation-barbarian"); n == nil || n.LeaderName != "Attila" {
 		t.Fatal("neutral leader does not use civilization metadata")
 	}
@@ -17,7 +19,7 @@ func TestNeutralLeaderUsesCivilizationDefaultNotSystemAccountLabel(t *testing.T)
 
 func TestBarbarianFactionCannotBePacifiedOrResearch(t *testing.T) {
 	state, runtime := barbarianFixture(t)
-	if !addBarbarians(&state, fmtTile(6, 6), true, runtime) {
+	if added, err := addBarbarians(&state, fmtTile(6, 6), true, runtime); err != nil || !added {
 		t.Fatal("fixture spawn failed")
 	}
 	body, _ := json.Marshal(map[string]any{"target_player_id": "barbarian", "at_war": false})
@@ -38,7 +40,9 @@ func TestBarbarianFactionCannotBePacifiedOrResearch(t *testing.T) {
 
 func TestOriginalFirstCitySupportRuleKeepsRoamingBarbariansAlive(t *testing.T) {
 	state, runtime := barbarianFixture(t)
-	addBarbarians(&state, fmtTile(6, 6), true, runtime)
+	if _, err := addBarbarians(&state, fmtTile(6, 6), true, runtime); err != nil {
+		t.Fatal(err)
+	}
 	for i := range state.Units {
 		state.Units[i].ShieldHunger = 5
 	}

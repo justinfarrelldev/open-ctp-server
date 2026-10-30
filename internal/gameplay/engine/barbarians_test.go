@@ -41,8 +41,8 @@ func TestBarbarianSpawnSourceTurnBoundsCountAndNeutralVictoryExclusion(t *testin
 	}{{20, false}, {21, true}, {350, true}, {351, false}} {
 		state, runtime := barbarianFixture(t)
 		state.Phase.Turn = tc.turn
-		if got := addBarbarians(&state, fmtTile(6, 6), false, runtime); got != tc.spawn {
-			t.Fatalf("turn %d spawn=%v", tc.turn, got)
+		if got, err := addBarbarians(&state, fmtTile(6, 6), false, runtime); err != nil || got != tc.spawn {
+			t.Fatalf("turn %d spawn=%v err=%v", tc.turn, got, err)
 		}
 		if tc.spawn {
 			if len(state.Units) != 1 {
@@ -89,8 +89,8 @@ func TestBarbarianRiskControlsHutIntervalsAndGoldAmounts(t *testing.T) {
 func TestBarbarianUnitSelectionSafelyHandlesNoEligibleUnits(t *testing.T) {
 	state, runtime := barbarianFixture(t)
 	runtime.Units[0].Attack = 0
-	if addBarbarians(&state, fmtTile(6, 6), true, runtime) {
-		t.Fatal("spawned ineligible unit")
+	if added, err := addBarbarians(&state, fmtTile(6, 6), true, runtime); err != nil || added {
+		t.Fatal("spawned ineligible unit", err)
 	}
 	if len(state.Players) != 2 {
 		t.Fatal("empty spawn created a neutral turn that cannot act")
