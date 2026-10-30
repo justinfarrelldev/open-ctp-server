@@ -15,6 +15,7 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	ResearchStopsVersion    string                                `json:"research_stops_version,omitempty"`
 	ResearchCommandsVersion string                                `json:"research_commands_version,omitempty"`
 	ResearchOffers          *RuntimeResearchOfferPolicy           `json:"research_offers,omitempty"`
 	WarHistoryVersion       string                                `json:"war_history_version,omitempty"`

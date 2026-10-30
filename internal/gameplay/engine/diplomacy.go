@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 type contactPayload struct {
@@ -11,6 +12,7 @@ type contactPayload struct {
 }
 
 type proposeAgreementPayload struct {
+	AdvanceID      string `json:"advance_id,omitempty"`
 	ProposalID     string `json:"proposal_id"`
 	TargetPlayerID string `json:"target_player_id"`
 	Kind           string `json:"kind"`
@@ -25,6 +27,12 @@ func applyDiplomacyCommand(state *State, command Command) (string, json.RawMessa
 	switch command.Type {
 	case CommandSetWar:
 		return applyWarStateCommand(state, command)
+	case CommandCancelResearchStop:
+		var payload contactPayload
+		if err := json.Unmarshal(command.Payload, &payload); err != nil {
+			return "", nil, errors.New("research stop cancellation payload invalid")
+		}
+		return cancelResearchStops(state, command.ActorPlayerID, payload.TargetPlayerID)
 	case CommandEstablishContact:
 		var payload contactPayload
 		if err := json.Unmarshal(command.Payload, &payload); err != nil {
@@ -65,6 +73,15 @@ func proposeAgreement(state *State, actorID string, payload proposeAgreementPayl
 	if payload.ProposalID == "" || !validAgreementKind(payload.Kind) || !playersCanRelate(*state, actorID, payload.TargetPlayerID) {
 		return "", nil, errors.New("diplomacy proposal is invalid")
 	}
+	if isResearchStopKind(payload.Kind) || payload.AdvanceID != "" {
+		r, err := rules.CompileRuntime(state.Rules.Definitions, state.Rules.ContentHash)
+		if err != nil {
+			return "", nil, err
+		}
+		if err := validateResearchStopTerms(*state, r, payload.Kind, payload.AdvanceID); err != nil {
+			return "", nil, err
+		}
+	}
 	relation := relationForPlayers(*state, actorID, payload.TargetPlayerID)
 	if relation == nil || !relation.Contact {
 		return "", nil, errors.New("diplomacy contact is required")
@@ -74,7 +91,7 @@ func proposeAgreement(state *State, actorID string, payload proposeAgreementPayl
 			return "", nil, errors.New("diplomacy proposal already exists")
 		}
 	}
-	state.Proposals = append(state.Proposals, DiplomaticProposal{ID: payload.ProposalID, FromPlayerID: actorID, ToPlayerID: payload.TargetPlayerID, Kind: payload.Kind, CreatedTurn: state.Phase.Turn})
+	state.Proposals = append(state.Proposals, DiplomaticProposal{AdvanceID: payload.AdvanceID, ID: payload.ProposalID, FromPlayerID: actorID, ToPlayerID: payload.TargetPlayerID, Kind: payload.Kind, CreatedTurn: state.Phase.Turn})
 	encoded, _ := json.Marshal(payload)
 	return EventAgreementProposed, encoded, nil
 }
@@ -98,7 +115,11 @@ func respondAgreement(state *State, actorID string, payload respondAgreementPayl
 	if payload.Accept {
 		relation := ensureRelation(state, proposal.FromPlayerID, proposal.ToPlayerID)
 		relation.Contact = true
-		applyAcceptedAgreement(state, relation, proposal.Kind)
+		if isResearchStopKind(proposal.Kind) {
+			enactResearchStop(state, relation, proposal)
+		} else {
+			applyAcceptedAgreement(state, relation, proposal.Kind)
+		}
 	}
 	encoded, _ := json.Marshal(struct {
 		ProposalID string `json:"proposal_id"`
@@ -208,7 +229,7 @@ func sortedPlayers(left, right string) (string, string) {
 }
 
 func validAgreementKind(kind string) bool {
-	return kind == "trade" || kind == "peace" || kind == "union"
+	return kind == "trade" || kind == "peace" || kind == "union" || isResearchStopKind(kind)
 }
 func validTreaty(treaty string) bool {
 	return treaty == "" || treaty == "trade" || treaty == "peace" || treaty == "union"

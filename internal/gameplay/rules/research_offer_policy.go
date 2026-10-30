@@ -13,6 +13,7 @@ import (
 // does not establish that callback contract or activate/migrate existing pins.
 const OriginalResearchOfferVersion = "ctp2-source-default-research-offers-v1"
 const OriginalResearchCommandsVersion = "ctp2-source-research-commands-v1"
+const OriginalResearchStopsVersion = "ctp2-source-research-stop-agreements-v1"
 
 type RuntimeResearchOfferPolicy struct {
 	Version        string `json:"version"`
@@ -70,6 +71,9 @@ func (p *RuntimeResearchOfferPolicy) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func ValidateRuntimeResearchOfferPolicy(runtime RuntimeRules) error {
+	if runtime.ResearchStopsVersion != "" && runtime.ResearchStopsVersion != OriginalResearchStopsVersion {
+		return fmt.Errorf("unsupported research-stop agreement version")
+	}
 	if runtime.ResearchCommandsVersion != "" && (runtime.ResearchCommandsVersion != OriginalResearchCommandsVersion || runtime.ResearchOffers == nil) {
 		return fmt.Errorf("unsupported/unbound native research command version")
 	}

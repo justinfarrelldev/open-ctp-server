@@ -88,10 +88,11 @@ func SelectOriginalResearch(ctx context.Context, policy *OriginalResearchPolicy,
 }
 
 type OwnedResearchDecision struct {
-	Known         bool
-	AdvanceID     string
-	Command       *Candidate
-	StopsRequired bool
+	Known                bool
+	AdvanceID            string
+	Command              *Candidate
+	StopsRequired        bool
+	PartnerOrderRequired bool
 }
 
 // PlanOwnedResearch uses ACTUAL owner-native offered bits, not manual Available,
@@ -153,7 +154,17 @@ func PlanOwnedResearch(ctx context.Context, input ControllerInput, policy *Origi
 		return OwnedResearchDecision{Known: true}, nil
 	}
 	if !policy.trust.Chaotic {
-		return OwnedResearchDecision{StopsRequired: true}, nil
+		choice, known, needsOrder, err := observedResearchStopChoice(ctx, input, policy, facts)
+		if err != nil {
+			return zero, err
+		}
+		if !known {
+			return OwnedResearchDecision{StopsRequired: !needsOrder, PartnerOrderRequired: needsOrder}, nil
+		}
+		first = choice
+		if first == "" {
+			return OwnedResearchDecision{Known: true}, nil
+		}
 	}
 	if first == p.Research.TargetID {
 		return OwnedResearchDecision{Known: true, AdvanceID: first}, nil

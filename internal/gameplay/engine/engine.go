@@ -30,6 +30,7 @@ const (
 	CommandNoop               = "noop"
 	CommandSetWar             = "set-war"
 	CommandEstablishContact   = "establish-contact"
+	CommandCancelResearchStop = "cancel-research-stop"
 	CommandProposeAgreement   = "propose-agreement"
 	CommandRespondAgreement   = "respond-agreement"
 	CommandSetGovernment      = "set-government"
@@ -403,21 +404,23 @@ type Effect struct {
 }
 
 type DiplomaticRelation struct {
-	WarHistory      *DiplomaticWarHistory `json:"war_history,omitempty"`
-	ID              string                `json:"id"`
-	PlayerAID       string                `json:"player_a_id"`
-	PlayerBID       string                `json:"player_b_id"`
-	Contact         bool                  `json:"contact"`
-	Treaty          string                `json:"treaty,omitempty"`
-	Trade           bool                  `json:"trade,omitempty"`
-	EstablishedAt   int                   `json:"established_at,omitempty"`
-	RegardBonusAToB int                   `json:"regard_bonus_a_to_b,omitempty"`
-	RegardTurnsAToB int                   `json:"regard_turns_a_to_b,omitempty"`
-	RegardBonusBToA int                   `json:"regard_bonus_b_to_a,omitempty"`
-	RegardTurnsBToA int                   `json:"regard_turns_b_to_a,omitempty"`
+	ResearchStops   []ResearchStopAgreement `json:"research_stops,omitempty"`
+	WarHistory      *DiplomaticWarHistory   `json:"war_history,omitempty"`
+	ID              string                  `json:"id"`
+	PlayerAID       string                  `json:"player_a_id"`
+	PlayerBID       string                  `json:"player_b_id"`
+	Contact         bool                    `json:"contact"`
+	Treaty          string                  `json:"treaty,omitempty"`
+	Trade           bool                    `json:"trade,omitempty"`
+	EstablishedAt   int                     `json:"established_at,omitempty"`
+	RegardBonusAToB int                     `json:"regard_bonus_a_to_b,omitempty"`
+	RegardTurnsAToB int                     `json:"regard_turns_a_to_b,omitempty"`
+	RegardBonusBToA int                     `json:"regard_bonus_b_to_a,omitempty"`
+	RegardTurnsBToA int                     `json:"regard_turns_b_to_a,omitempty"`
 }
 
 type DiplomaticProposal struct {
+	AdvanceID    string `json:"advance_id,omitempty"`
 	ID           string `json:"id"`
 	FromPlayerID string `json:"from_player_id"`
 	ToPlayerID   string `json:"to_player_id"`
@@ -551,6 +554,7 @@ type Audit struct {
 
 // State is the complete versioned dynamic authority. Storage bytes retain audit timestamps; gameplay hashes exclude them.
 type State struct {
+	ResearchStopsVersion string `json:"research_stops_version,omitempty"`
 	// Execution-only private observation trace; never canonical/client state.
 	AIObservationTrace *aiObservationTrace `json:"-"`
 	AIControl          *AIControlState     `json:"ai_control,omitempty"`
@@ -715,7 +719,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 		eventType, err = applyMovementOrder(state, command, runtime)
 	case CommandSetGovernor:
 		eventType, err = setGovernor(state, command, runtime)
-	case CommandSetWar, CommandEstablishContact, CommandProposeAgreement, CommandRespondAgreement:
+	case CommandSetWar, CommandEstablishContact, CommandProposeAgreement, CommandRespondAgreement, CommandCancelResearchStop:
 		eventType, eventPayload, err = applyDiplomacyCommand(state, command)
 	case CommandSetGovernment, CommandSetScienceRate, CommandSetPublicWorksRate, CommandSetSocialPolicy, CommandSetReadiness:
 		eventType, eventPayload, err = applyGovernmentCommand(state, command, runtime)
@@ -1160,6 +1164,9 @@ func ValidateState(state State) error {
 	if err := validateRNG(state.RNG); err != nil {
 		return err
 	}
+	if err := validateResearchStops(state); err != nil {
+		return err
+	}
 	if err := validateNativeResearchOffers(state); err != nil {
 		return err
 	}
@@ -1436,6 +1443,7 @@ func cloneStateForNormalization(state State) State {
 	state.Diplomacy = append([]DiplomaticRelation(nil), state.Diplomacy...)
 	for i := range state.Diplomacy {
 		state.Diplomacy[i].WarHistory = cloneDiplomaticWarHistory(state.Diplomacy[i].WarHistory)
+		state.Diplomacy[i].ResearchStops = cloneResearchStops(state.Diplomacy[i].ResearchStops)
 	}
 	state.TradeRoutes = append([]TradeRoute(nil), state.TradeRoutes...)
 	state.Proposals = append([]DiplomaticProposal(nil), state.Proposals...)

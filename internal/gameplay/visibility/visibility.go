@@ -180,20 +180,21 @@ type DiplomacyProposalProjection struct {
 }
 
 type DiplomacyProjection struct {
-	OwnWars                  *OwnWarProjection             `json:"own_wars,omitempty"`
-	GovernmentID             string                        `json:"government_id,omitempty"`
-	PublicWorks              int                           `json:"public_works,omitempty"`
-	Gold                     int                           `json:"gold,omitempty"`
-	SciencePercent           *int                          `json:"science_percent,omitempty"`
-	PublicWorksPercent       *int                          `json:"public_works_percent,omitempty"`
-	Workday                  *int                          `json:"workday,omitempty"`
-	Wages                    *int                          `json:"wages,omitempty"`
-	Rations                  *int                          `json:"rations,omitempty"`
-	Readiness                string                        `json:"readiness,omitempty"`
-	TradeTransportPoints     int                           `json:"trade_transport_points,omitempty"`
-	UsedTradeTransportPoints int                           `json:"used_trade_transport_points,omitempty"`
-	Relations                []DiplomacyRelationProjection `json:"relations,omitempty"`
-	Proposals                []DiplomacyProposalProjection `json:"proposals,omitempty"`
+	OwnResearchStops         *engine.OwnResearchStopsProjection `json:"own_research_stops,omitempty"`
+	OwnWars                  *OwnWarProjection                  `json:"own_wars,omitempty"`
+	GovernmentID             string                             `json:"government_id,omitempty"`
+	PublicWorks              int                                `json:"public_works,omitempty"`
+	Gold                     int                                `json:"gold,omitempty"`
+	SciencePercent           *int                               `json:"science_percent,omitempty"`
+	PublicWorksPercent       *int                               `json:"public_works_percent,omitempty"`
+	Workday                  *int                               `json:"workday,omitempty"`
+	Wages                    *int                               `json:"wages,omitempty"`
+	Rations                  *int                               `json:"rations,omitempty"`
+	Readiness                string                             `json:"readiness,omitempty"`
+	TradeTransportPoints     int                                `json:"trade_transport_points,omitempty"`
+	UsedTradeTransportPoints int                                `json:"used_trade_transport_points,omitempty"`
+	Relations                []DiplomacyRelationProjection      `json:"relations,omitempty"`
+	Proposals                []DiplomacyProposalProjection      `json:"proposals,omitempty"`
 }
 
 type SetupSettingsProjection struct {
@@ -206,6 +207,7 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
+	ResearchStopsVersion    string                                      `json:"research_stops_version,omitempty"`
 	ResearchCommandsVersion string                                      `json:"research_commands_version,omitempty"`
 	WarHistoryVersion       string                                      `json:"war_history_version,omitempty"`
 	UnitBuildPolicyVersion  string                                      `json:"unit_build_policy_version,omitempty"`
@@ -365,6 +367,12 @@ func Project(state engine.State, playerID string) (Projection, error) {
 		}
 		result.Research.Forecast = inspector.Research(playerID)
 		result.Diplomacy = diplomacyProjection(state, playerID, nation)
+		if stops := inspector.OwnResearchStops(playerID); stops != nil {
+			if result.Diplomacy == nil {
+				result.Diplomacy = &DiplomacyProjection{}
+			}
+			result.Diplomacy.OwnResearchStops = stops
+		}
 		result.CityReports = cloneCityReports(nation.CityReports)
 		result.Statistics = append([]engine.StatisticsSample(nil), nation.Statistics...)
 		for _, embassyPlayer := range state.Players {
@@ -645,6 +653,7 @@ func rulesProjection(state engine.State) *RulesProjection {
 		}
 	}
 	return &RulesProjection{
+		ResearchStopsVersion:    runtime.ResearchStopsVersion,
 		ResearchCommandsVersion: runtime.ResearchCommandsVersion,
 		WarHistoryVersion:       runtime.WarHistoryVersion,
 		UnitBuildPolicyVersion:  runtime.UnitBuildPolicyVersion,
@@ -1119,6 +1128,27 @@ func diplomacyActions(projection Projection, playerID string) []ActionProjection
 	}
 	if projection.Diplomacy == nil {
 		return actions
+	}
+	if own := projection.Diplomacy.OwnResearchStops; own != nil && own.Complete {
+		partners := map[string]bool{}
+		for _, stop := range own.Agreements {
+			if stop.EndedTurn != nil {
+				continue
+			}
+			target := stop.PartnerID
+			if stop.ResearcherID != playerID {
+				target = stop.ResearcherID
+			}
+			partners[target] = true
+		}
+		ids := make([]string, 0, len(partners))
+		for id := range partners {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		for _, target := range ids {
+			actions = append(actions, action(engine.CommandCancelResearchStop, "cancel-research-stop", playerID, target, map[string]string{"target_player_id": target}, []string{"target_player_id"}))
+		}
 	}
 	pending := make(map[string]bool, len(projection.Diplomacy.Proposals))
 	for _, proposal := range projection.Diplomacy.Proposals {

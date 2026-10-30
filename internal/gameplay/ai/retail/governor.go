@@ -86,7 +86,7 @@ func SelectResearch(order []string, facts []ResearchAdvance, stops []ResearchSto
 		}
 		// Preserve the exact source else-if chain, including lawful falling through
 		// to the generic >20 test when the >50 clause did not match.
-		if blocked && !trust.Chaotic && !(trust.Lawful && duration > 50) && duration <= 20 {
+		if blocked && ResearchStopBlocks(trust, duration) {
 			continue
 		}
 		return advance.ID, nil
@@ -94,6 +94,13 @@ func SelectResearch(order []string, facts []ResearchAdvance, stops []ResearchSto
 	// Never propagate SetResearch's -1/unavailable-final-record bug. Exhaustion
 	// does not itself justify inventing an unsupported science-tax command.
 	return "", nil
+}
+
+// ResearchStopBlocks is the exact source else-if predicate, independent of
+// native partner identity/order. Consumers with unknown order may compare ALL
+// possible first matching outcomes without fabricating a source player slot.
+func ResearchStopBlocks(trust ResearchTrust, duration int) bool {
+	return !trust.Chaotic && !(trust.Lawful && duration > 50) && duration <= 20
 }
 
 type BuildAvailability struct {
