@@ -90,7 +90,9 @@ func setResearchGoal(state *State, actor string, payload setResearchPayload, run
 		}
 		if next != "" && next != nation.ResearchTargetID {
 			nation.ResearchTargetID = next
-			nation.ResearchProgress = 0
+			if runtime.ResearchCommandsVersion != rules.OriginalResearchCommandsVersion {
+				nation.ResearchProgress = 0
+			}
 		}
 	}
 	// Clearing a goal cancels future routing, not the currently accumulated work.

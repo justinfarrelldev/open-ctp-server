@@ -206,29 +206,30 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
-	WarHistoryVersion      string                                      `json:"war_history_version,omitempty"`
-	UnitBuildPolicyVersion string                                      `json:"unit_build_policy_version,omitempty"`
-	OrderBindingsVersion   string                                      `json:"order_bindings_version,omitempty"`
-	OrderBindings          []rules.RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
-	UnitActions            *UnitActionPolicyProjection                 `json:"unit_actions,omitempty"`
-	OrderSchemaVersion     string                                      `json:"order_schema_version,omitempty"`
-	OrderSourceSHA256      string                                      `json:"order_source_sha256,omitempty"`
-	Orders                 []rules.RuntimeOrderDefinition              `json:"orders,omitempty"`
-	CityTerritory          *rules.RuntimeCityTerritory                 `json:"city_territory,omitempty"`
-	Setup                  *SetupSettingsProjection                    `json:"setup,omitempty"`
-	StartingDifficulty     string                                      `json:"starting_difficulty,omitempty"`
-	StartAgeID             string                                      `json:"start_age_id,omitempty"`
-	Family                 string                                      `json:"family"`
-	ContentHash            string                                      `json:"content_hash"`
-	GovernorPriorities     []string                                    `json:"governor_priorities,omitempty"`
-	Units                  []rules.RuntimeUnitDefinition               `json:"units,omitempty"`
-	Production             []rules.RuntimeProduction                   `json:"production,omitempty"`
-	Advances               []rules.RuntimeAdvanceDefinition            `json:"advances,omitempty"`
-	Governments            []rules.RuntimeGovernmentDefinition         `json:"governments,omitempty"`
-	TerrainImprovements    []rules.RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
-	PollutionModel         *rules.RuntimePollutionModel                `json:"pollution_model,omitempty"`
-	Movement               *rules.RuntimeMovement                      `json:"movement,omitempty"`
-	AI                     *rules.RuntimeAI                            `json:"ai,omitempty"`
+	ResearchCommandsVersion string                                      `json:"research_commands_version,omitempty"`
+	WarHistoryVersion       string                                      `json:"war_history_version,omitempty"`
+	UnitBuildPolicyVersion  string                                      `json:"unit_build_policy_version,omitempty"`
+	OrderBindingsVersion    string                                      `json:"order_bindings_version,omitempty"`
+	OrderBindings           []rules.RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
+	UnitActions             *UnitActionPolicyProjection                 `json:"unit_actions,omitempty"`
+	OrderSchemaVersion      string                                      `json:"order_schema_version,omitempty"`
+	OrderSourceSHA256       string                                      `json:"order_source_sha256,omitempty"`
+	Orders                  []rules.RuntimeOrderDefinition              `json:"orders,omitempty"`
+	CityTerritory           *rules.RuntimeCityTerritory                 `json:"city_territory,omitempty"`
+	Setup                   *SetupSettingsProjection                    `json:"setup,omitempty"`
+	StartingDifficulty      string                                      `json:"starting_difficulty,omitempty"`
+	StartAgeID              string                                      `json:"start_age_id,omitempty"`
+	Family                  string                                      `json:"family"`
+	ContentHash             string                                      `json:"content_hash"`
+	GovernorPriorities      []string                                    `json:"governor_priorities,omitempty"`
+	Units                   []rules.RuntimeUnitDefinition               `json:"units,omitempty"`
+	Production              []rules.RuntimeProduction                   `json:"production,omitempty"`
+	Advances                []rules.RuntimeAdvanceDefinition            `json:"advances,omitempty"`
+	Governments             []rules.RuntimeGovernmentDefinition         `json:"governments,omitempty"`
+	TerrainImprovements     []rules.RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
+	PollutionModel          *rules.RuntimePollutionModel                `json:"pollution_model,omitempty"`
+	Movement                *rules.RuntimeMovement                      `json:"movement,omitempty"`
+	AI                      *rules.RuntimeAI                            `json:"ai,omitempty"`
 }
 
 type ActionProjection struct {
@@ -644,9 +645,10 @@ func rulesProjection(state engine.State) *RulesProjection {
 		}
 	}
 	return &RulesProjection{
-		WarHistoryVersion:      runtime.WarHistoryVersion,
-		UnitBuildPolicyVersion: runtime.UnitBuildPolicyVersion,
-		OrderSchemaVersion:     runtime.OrderSchemaVersion, OrderSourceSHA256: runtime.OrderSourceSHA256, Orders: append([]rules.RuntimeOrderDefinition(nil), runtime.Orders...),
+		ResearchCommandsVersion: runtime.ResearchCommandsVersion,
+		WarHistoryVersion:       runtime.WarHistoryVersion,
+		UnitBuildPolicyVersion:  runtime.UnitBuildPolicyVersion,
+		OrderSchemaVersion:      runtime.OrderSchemaVersion, OrderSourceSHA256: runtime.OrderSourceSHA256, Orders: append([]rules.RuntimeOrderDefinition(nil), runtime.Orders...),
 		OrderBindingsVersion: runtime.OrderBindingsVersion, OrderBindings: append([]rules.RuntimeOrderBinding(nil), runtime.OrderBindings...),
 		UnitActions:        projectUnitActionPolicy(runtime),
 		Setup:              setup,
@@ -1018,11 +1020,18 @@ func clampSocialPolicy(value int) int {
 }
 
 func researchActions(projection Projection, playerID string) []ActionProjection {
-	if projection.Research == nil || projection.Research.TargetID != "" {
+	if projection.Research == nil {
+		return nil
+	}
+	native := projection.Rules != nil && projection.Rules.ResearchCommandsVersion == rules.OriginalResearchCommandsVersion
+	if !native && projection.Research.TargetID != "" || native && projection.Research.NativeOffers == nil {
 		return nil
 	}
 	actions := make([]ActionProjection, 0, len(projection.Research.Available))
 	for _, advanceID := range projection.Research.Available {
+		if native && advanceID == projection.Research.TargetID {
+			continue
+		}
 		actions = append(actions, action(engine.CommandSetResearch, "set-research", playerID, advanceID, map[string]string{"advance_id": advanceID}, []string{"advance_id"}))
 	}
 	return actions

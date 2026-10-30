@@ -111,8 +111,10 @@ func setResearch(state *State, actorID string, payload setResearchPayload, runti
 		return "", nil, errors.New("research prerequisite is not met")
 	}
 	nation.ResearchTargetID = payload.AdvanceID
-	nation.ResearchProgress = 0
-	nation.ResearchGoalID = "" // Explicit manual research replaces goal routing.
+	if runtime.ResearchCommandsVersion != rules.OriginalResearchCommandsVersion {
+		nation.ResearchProgress = 0
+		nation.ResearchGoalID = "" // Legacy explicit manual research replaces goal routing.
+	}
 	payloadJSON, _ := json.Marshal(struct {
 		AdvanceID string `json:"advance_id"`
 	}{AdvanceID: payload.AdvanceID})
@@ -1054,6 +1056,9 @@ func CanResearchAdvance(nation Nation, runtime rules.RuntimeRules, advanceID str
 }
 
 func canResearchAdvance(nation Nation, runtime rules.RuntimeRules, advanceID string) bool {
+	if runtime.ResearchCommandsVersion == rules.OriginalResearchCommandsVersion {
+		return nation.ResearchOffers != nil && !containsString(nation.Advances, advanceID) && nativeResearchOffered(nation, runtime, advanceID)
+	}
 	advance, ok := runtime.Advance(advanceID)
 	if !ok || containsString(nation.Advances, advanceID) || ((runtime.ResearchOffers == nil || runtime.NetworkGame) && advanceBeyondEndAge(advance, runtime)) {
 		return false
