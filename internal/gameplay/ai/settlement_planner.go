@@ -12,8 +12,9 @@ import (
 )
 
 type ObservedSettlementPlan struct {
-	Memory    SettlementMemory
-	Selection retail.SettlementSelection
+	Memory     SettlementMemory
+	Selection  retail.SettlementSelection
+	Candidates []retail.SettlementCandidate
 }
 
 // PlanObservedSettlement combines actor-bound observation history, source
@@ -150,6 +151,7 @@ func PlanObservedSettlement(ctx context.Context, input ControllerInput, prior *S
 	if err != nil {
 		return ObservedSettlementPlan{}, err
 	}
+	plan.Candidates = candidates
 	plan.Selection, err = retail.SelectSettlementTargets(ctx, frame.Grid, candidates, policy)
 	if err != nil {
 		return ObservedSettlementPlan{}, err

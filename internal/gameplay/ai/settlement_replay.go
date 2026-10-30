@@ -188,6 +188,9 @@ func ReplaySettlementCityHistory(ctx context.Context, input ControllerInput, mem
 		result.State.LastRevision = input.Projection.Revision
 		result.State.LastTurn = input.Projection.Turn
 	}
+	if err := captureSettlementFoundingProofs(ctx, input, &result, page); err != nil {
+		return SettlementEventMemory{}, err
+	}
 	if err := validateSettlementEventMemory(ctx, result, memory.State.Identity); err != nil {
 		return SettlementEventMemory{}, err
 	}

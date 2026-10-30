@@ -73,3 +73,158 @@ Mark only scoped current DTO/own summaries/base forces/native connectivity/histo
 - Frame currently uses resolution1 on supported rectangular storage; a different source-selected analysis resolution needs an explicit retained/public configuration binding, not a guessed native resolution.
 - Native connected continents are planning facts, not ordinary movement permission: shared tunnel land traversal/path body mechanics are not added here. Cargo/nested/combat-context variants retain existing supported boundaries. Current own-city snapshot order is not certified native risk-target chronology; parent must supply the existing actual native city-order history when invoking order-sensitive consumers.
 - No new original AI flaw candidate: port cascade and dense validation allocation were GO port defects; persistent tunnel classification extends SERVER-001. AI-001/016/018/023 exclusions continue. External binary traces/vendor certification remain deferred/unverified.
+
+# Revived scheduler increment (bounded land subphase; no controller switch)
+
+This increment is **not full scheduler/controller completion**. It joins actual
+observed settlement producers to durable native goals/owned agents/squads,
+`Match_Resources(true)`, real affordable movement/founding bodies and actual owner
+history. Missing nonzero source terms defer explicitly. Default strategy's other
+native goal types are returned as `UnsupportedGoalIDs`, never silently completed.
+Only the parent may finish the overall turn after all remaining families/phases.
+
+## Production seams and exact parent integration
+
+- `CompileSettlementRuntimePolicy(ctx, program, retainedEffectiveStrategy, publicRules)` binds actual source fields, active native land budgets, selected force blocks, distance modifier and pin/catalog hash. It rejects absent native order/force data; only the supported SettleOrder Gold0/Move100 mapping is admitted. Source policy is immutable, not a global registry. `UnsupportedGoals()` owns its result.
+- `InitializeSettlementRuntimeHistory(ctx,batch)` requires genuine empty current owned cities and contractv2; it cannot reconstruct nonempty or earlier city order. `DrainSettlementRuntimeHistory` consumes the real actor `CityObservationHistory` pages before generation. Snapshot hydration never replaces intermediate city events.
+- Root key `scheduler_runtime`, version `ctp2-observed-land-settlement-scheduler-v1`, owns embedded `GoalMemory`, allocation/execution checkpoint, immutable creation/generation/target/cohort births, historical demand boundary and optional existing nested rally pass. Removed goal IDs cannot be resurrected below the retained sequence highwater. Pass-local completion is distinct from native live-object removal.
+- `StepSettlementScheduler` returns one ordinary body or source-pure scoped completion/unknown. `Finished` means ONLY this land matching pass. It emits NO pass/round-complete. `Estimated` and target/foreign-center metadata explicitly label observer-only partial foreign empire bounds (`Complete:false`), not canonical empire centers.
+- `PlanSettlementSchedulerCommand` composes real city/rejection history and scheduler pure progress into ONE original work CAS. A nil Command may still return Work; the parent attaches that draft to its next meaningful ordinary action. There is no bookkeeping no-op. For founding, submit the exact returned deterministic actor/task-attempt-scoped `CommandID` unchanged; the native task identity includes actor/game/pass/serial and a failed attempt never reuses its receipt.
+- `SettlementSchedulerFromWork(ctx,input,nil)` is a bounded closed canonical STRUCTURAL reader. `ValidateSettlementSchedulerDraft(ctx,before,after)` accepts only same-observation-frame drafts, preserving generation/goal/cohort/center/demand and priority/bid/class/force births, creation counters and tombstones. Execution flags cannot be reenabled within a pass. This is NOT semantic source-outcome certification.
+- `PrepareSettlementSchedulerCheckpoint` MUST receive compiled pinned RETAINED policy and reexecutes the actual source step. Pending old bodies keep their birth policy; a completed older turn may begin a genuinely new policy/pass. `PrepareSettlementSchedulerRejectionCheckpoint` likewise requires compiled policy and exact current owner page replay, never a supplied failure enum.
+- `SettlementSchedulerResourceKeys` returns `agent:<source-agent-id>` and `unit:<physical-unit-id>` for exact commitments/current bodies plus nested rally aliases. **Parent must put these in the SAME reservation map** as existing transport/refuel/rally/governor task owners, validate ORIGINAL and FINAL headers and invoke the draft helper on changed components. Independent `goal_roster` ownership is rejected, as are overlapping external task units/agents. No shared root/reservation file is edited in this lane.
+- **Required before activation:** extend parent's authenticated4196080 history-claim extractor to scheduler founding proofs, nested city-created evidence and `Body.Rejections` pages/failure entries. New typed/digested fields are not independently authenticated historical authority. Program-aware production paths and the parent root/history gates are mandatory; these helpers do not grant a raw opaque-draft bypass.
+
+## Shared ordinary founding evidence (explicitly approved seam)
+
+`rules.RuntimeRules.FoundingHistoryVersion` is an explicit fresh-only immutable
+pin (`ctp2-2003-owned-founding-history-v1`), advertised through RulesProjection.
+Ordinary retail importing does NOT enable it automatically. Unknown/null versions
+reject; absence stays omitted. Existing persisted profile/event bytes are not
+migrated. The raw unit-order ability fix separately recognizes native
+`Settle:Land/Water` (Mountain/Space alone do not satisfy the released order getter);
+unknown extensions leave the profile unavailable. This was a Go producer defect,
+not an original AI flaw, and never rewrites old pinned capability bytes.
+
+After actual `foundCity` success, `applyCityCommand` annotates ONLY the matching NEW
+own city-created fact with optional closed `AIFoundingEvidence{Version,CommandID,
+UnitID}`. No proposal, queued acceptance, capture or missing unit creates this
+fact. No extra IDs/RNG/resources or AI-only mechanics are introduced. The trace
+and event copies own the optional metadata. Human/legacy event omission stays
+unchanged. The existing bounded actor-before-number city SQL carries only this
+actor's metadata; source admission checks the exact runtime profile and nested
+required/null/unknown/duplicate/version shapes.
+
+Settlement memory retains a task-indexed `FoundingProofs` collection captured
+ONLY from exact current immutable pending task/city/tile/unit/command matches in
+real owner pages. It does not retain newest-only actor-global results. Proofs
+remain through unrelated pages and are discarded only after an actual terminal
+source step in the same final ordinary-command CAS. Completion requires that
+exact drained post-body proof PLUS current exact owned city/target and original
+member consumption. Current own city plus absence alone is UNKNOWN. Exact
+ordinary queued failure comes from the existing retained rejection-history family,
+not missing receipts or evicted presentation notifications. An independently
+satisfied goal may complete in a later native task; that never relabels the
+original queued body as successful or prematurely releases its pending resource.
+
+## Literal source acceptance and source review
+
+Source reviewed: `CtpAi::AddSettleTargets`, `CTPGoal::Compute_Raw_Priority`,
+`Compute_Matching_Value`, `Execute_Task`/`FollowPathToTask`,
+`Scheduler::Match_Resources`, `Cell::GetIsChokePoint`,
+`World::Grassfire8/ClipGF/SaveGF`, original unit.cdb/ArmyData order getters, and
+ordinary shared `CitySiteAvailable`/founding/queued resolution/event mutation.
+
+- Synthetic source data, turn12/zero AI RNG: raw footprint1300, active base500 and observer center distance6*15=90 -> raw1890, bid1842. First-continent selector bonus+2 is selection-only (1302), NOT GetValue. Candidate pointers/results are owned and cannot contaminate memory, selection or subsequent queries.
+- Selected `/home/justi/Projects/ctp-client/ctp2` actual STRATEGY_DEFAULT/GOAL_SETTLE_LAND: Grassland80*13=1040; clipped observed foreign bounds x[6,9), center7; target2 distance5*15=75; priority900000+1040+75=901115; actual100MP settler -> matching901017. Actual isolated body sequence is move, TEST-ONLY parent pass, move, TEST-ONLY parent pass, found, TEST-ONLY parent pass. Every command canonical restarts; stale work and rejected mechanics commit neither work nor RNG. This is not a complete native controller/game trace.
+- Real simultaneous AND hybrid queues: accepted founding intent retains original pending body/reservation and is NOT success. Resolution creates exact consumed-unit authority. A genuinely earlier moving different founder uses the SAME task city ID, or original is ordinarily disbanded first: the original body's exact outcome is FAILED from real rejection history, never success from the other city's presence or original absence. Resolver order is actual unit ID then receipt sequence (not guessed submission order). Other newly requested tasks may independently recognize the now-satisfied city goal.
+- Actual TEMP-only PostgreSQL32794 tests use real `service.AIGateway.ControllerInput`, actor-filtered city SQL and strict admission into the real runtime: one genuine city and two genuine cities; later ordinary disband requires two owned cities, produces a real spent replacement unit and an actual city-lost fact. Historical empire bounds do not contract. Drain is coupled to a meaningful advertised ordinary fortification, not a bookkeeping pass, and survives JSONB/canonical restart. Only TEMP event/snapshot/state tables are created; no user/game data or original assets change. Engine CAS is tested; this TEMP harness is not a claim to test the entire production SQL submit transaction or whole native game.
+- Grassfire literal wrapped7x5 bridge/water output was derived from the released function bodies with a rectangular-neighbor adapter and initialized unsafe locals; no C++ implementation/compiler dependency is retained. Three-cell L corner must yield all false: native first ClipGF loop DOES store -curr, then clears it before ring transitions. The omitted-pass Go port regression was fixed, not attributed to original source. Chokes require complete CURRENT observed native geometry in this version; missing/stale cells never become false.
+
+### Source safety exclusion AI-070
+
+`WrldCont.cpp:Grassfire8` reads `mv` in its initial NW comparison before assigning
+WEST; edge paths can also lack a defining predecessor. `ClipGF` initializes
+count/going_up only when SE exists, then reads them on other boundary paths.
+Distances use sint16 and unbounded propagation may overflow. This version uses
+initialized locals and bounded distance saturation; source-defined WEST replacement,
+scan/clip/ring order and final boolean union are preserved. Public off-map edges
+are not hidden terrain. Parent source review assigned AI-070 to this safety exclusion. It is NOT a claimed original-binary crash; AI-001/016 geometry/privacy exclusions continue.
+
+## TDD and performance evidence (revived increment)
+
+Earlier missing-API REDs: site quotes `/tmp/ctp-scheduler-sites-red.log`, choke
+producer `/tmp/ctp-scheduler-choke-red.log`. Additional named missing-API REDs:
+`/tmp/ctp-scheduler-draft-red.log`, `/tmp/ctp-scheduler-founding-evidence-red.log`,
+`/tmp/ctp-scheduler-founding-admission-red.log`, `/tmp/ctp-scheduler-label-red.log`.
+These are distinguished from runtime assertion failures and fixture compile errors.
+
+Genuine runtime RED -> GREEN -> prepared/refactored paths:
+
+- `/tmp/ctp-scheduler-failed-execution-red.log`: unissued FAILED disabled an available army; flags now derive actual issued attempts/current membership and preserve an unattempted available actor.
+- `/tmp/ctp-scheduler-clip-native-red.log`: L-corner(2,1) false choke from omitted first remove/clear pass.
+- `/tmp/ctp-scheduler-policy-force-red.log`: changed selected Special force ratio shared a policy hash; compiled source forces/all active metadata now bind the snapshot.
+- `/tmp/ctp-scheduler-founding-absence-red.log`: actual own city + missing settler wrongly yielded Finished=true without body provenance; now fails closed.
+- `/tmp/ctp-scheduler-sparse-baseline-red.log`: three plans allocated227712 vs24242664 bytes merely validating1M public cells; `ObserveSettlement` now shares existing `ValidateAnalysisGridConfig`, retaining exact invalid-dimension/cell-limit errors and cancellation. Final measured224568 vs224360 bytes.
+- `/tmp/ctp-scheduler-bid-index-red.log`: ten warm bids allocated59352 vs6422136 bytes for45 vs5000 observed cells. One prepared coordinate/owned-unit snapshot now feeds all bids; final13560 vs13736 bytes (`/tmp/ctp-scheduler-allocation-final.log`). Route/order planners are also reused. These are component allocation tests, NOT whole-turn huge-map acceptance.
+
+Queued source fixtures initially used a later-sorting other-unit ID and therefore
+correctly let the original body win; correcting the fixture to the actual
+unit-ID/receipt resolver order was NOT a mechanics defect. Engine-only repetition
+without a work CAS is not receipt-idempotency authority; that remains the normal
+service boundary. Legacy history mock pins do not require executable runtime
+compilation; only the explicitly enabled new profile adds that validation.
+
+Final full/race/vet/lane-freeze/hook records appear below. Existing fullgame
+suites are regression evidence only, never new ten-subsystem native acceptance.
+
+## Remaining exact scope and server/client issue interactions
+
+- Current v1 has ONE globally active native body; independent multi-agent/goal queued-body fanout is still OPEN. The proof index is per task, but broad all-mode scheduler acceptance requires all immutable outstanding bodies be supplied, retained and reconciled without prune/rollover loss.
+- Complete other native goal/target/body families, positive scheduler transport-tail/rendezvous/cargo/group/escort/space/garrison variants, current native own-city asset and directed regard/intelligence producers, source full strategy/phase cadence and partial-map choke knowledge remain OPEN. Existing adapters/kernels do not close these requirements.
+- Choke requires full current observed geometry; own cities lacking actual native asset getters or contacted relations lacking native numeric regard defer. No zero coefficients, hidden global centers/ranks, foreign economy or strategic-frame threat-zero fallback are used.
+- Parent owns activation, overall phase/end-turn proof, shared root/reservation integration, authenticated history claims, integrated freeze and full seeded-game/whole-turn huge-map/replay/terminal acceptance. The committed earlier `strategic_frame.go` is NOT edited here; parent's threat uncertainty correction remains separate.
+- `known-server-issue.md`/both client reports distinguish catalog membership from permission, prospective quote from unit/order permission, queued receipt from mechanical execution, and phase-appropriate pass/round-complete. This code preserves those boundaries: quote only authorized requested current sites using ordinary predicates; revalidate actual advertised founding on arrival; actual post-body history proves consumption; ordinary movement prefixes do not replace shared retained-destination mechanics; only the overall parent ends a turn. Hidden tile/foreign histories remain private. No client, live user data, original asset, canonical-world bypass or credential diagnostics are changed.
+
+## Parent integrated root/resource validation
+
+Parent integration of0ac2c4c adds the SAME scheduler component to original/final batch structural admission, changed-key draft checks and shared `agent:`/`unit:` resource reservations. Genuine runtime REDs demonstrated malformed original scheduler acceptance, raw generation advancement before completion and a scheduler/rally double reservation; all now reject (`/tmp/ctp-scheduler-integrated-batch-{red,green}.log`). These checks preserve source births/headers/resources; they are NOT program-semantic or actual-history authentication. Newly consumed founding/rejection claims still need locked gateway coverage before activation.
+
+Fresh selected-installation full suite, seven-package race, vet, actual disposable PostgreSQL consumers and exact366-file freeze pass (`/tmp/ctp-scheduler-integrated-{focused,all,race,vet}.log`). Unchanged normal hook remains mandatory. Other native goal families/multiple-pending V2/full controller/whole-turn scope remain OPEN; this integration does not silently upgrade the bounded land version.
+
+## Final revived-increment review and validation
+
+Additional source/admission review caught and fixed two genuine runtime REDs:
+`/tmp/ctp-scheduler-choke-mask-red.log` (unsupported current movement bits falsely
+certified choke knowledge) and `/tmp/ctp-scheduler-space-unknown-red.log`
+(unported physical in-space body was labelled ineligible instead of UNKNOWN).
+A fixture first omitted required reentry location; that validation failure was
+NOT the behavioral RED. Both corrected admission tests are GREEN.
+
+Actual ordinary empty-city capture, after a real declaration of war, now supplies
+an additional negative body case: original genuine consumed-unit founding proof
+survives the later city-lost event, but current foreign ownership produces a
+FAILED objective, not fulfilled live settlement. The first attempted peace move
+correctly obstructed; declaring war was a fixture correction, not weakened rules.
+
+Thorough scoped review covered native source chronology/arithmetic/priority,
+immutable goal/squad/cohort births and non-reused source IDs, physical prefix and
+founding lineage, pending queued bodies, actual retained rejection semantics,
+profile/legacy omission, private actor SQL admission, prototype root ownership,
+cancellation and per-query preparation. There is **no activation approval**:
+parent shared root/authenticated history wiring and all broad remaining scope
+listed above are mandatory reviewer/integration gates.
+
+Passed with the selected original installation AND actual TEMP PostgreSQL32794:
+
+- `go test ./... -count=1` -> `/tmp/ctp-scheduler-final-all-green.log`, including exact lane-local freeze324 and existing fullgame regressions. Existing fullgames are NOT new full-native-controller acceptance.
+- `go test -race ./internal/gameplay/ai ./internal/gameplay/ai/retail ./internal/gameplay/rules ./internal/gameplay/engine ./internal/gameplay/visibility ./internal/gameplay/service ./internal/gameplay/store -count=1` -> `/tmp/ctp-scheduler-final-race-green.log` (all seven packages pass, including actual database consumers).
+- `go vet ./...` -> `/tmp/ctp-scheduler-final-vet-green.log` (no diagnostics).
+- Initial full run correctly failed stale frozen hashes inherited from the lane base; no mechanics/test was weakened. Supervisor-approved lane-local regeneration/count324 passed; ONLY `engine-lock.json` and `lock_test.go` are restored to lane HEAD before the final commit. Parent must regenerate the integrated freeze.
+- Dependency commits `2f4f919` and `5a86795` ran the unchanged normal `swag init` pre-commit hook. Hook SHA256 remains `22dc9147dcb125790232819e06ea03984cf82b46383e28e531e98b509f12bf55`; final runtime commit passed that same normal hook. No files remain staged; only lane changes are committed.
+
+The TEMP PostgreSQL harness uses engine ordinary-command CAS/restart and real
+private read gateways; existing production submit/receipt transactions remain
+separate authority. No tests claim whole-controller activation, full ten-system
+native games or whole-turn huge-map performance from these component/lifecycle
+measurements. Broad scheduler/controller requirements remain unchecked.

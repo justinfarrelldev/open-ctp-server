@@ -19,14 +19,16 @@ const SettlementEventMemoryVersion = "ctp2-observed-settlement-events-v1"
 // history cursor. A baseline is explicit; it never claims to reconstruct events
 // from before activation/observation. It is not an independent mutable store.
 type SettlementEventMemory struct {
-	Schema           string            `json:"schema"`
-	State            SettlementMemory  `json:"state"`
-	Cursor           CityHistoryCursor `json:"cursor"`
-	TargetSequence   int64             `json:"target_sequence"`
-	Draining         bool              `json:"draining"`
-	CityOrderVersion string            `json:"city_order_version,omitempty"`
-	CityOrder        []string          `json:"city_order,omitempty"`
-	CityOrderPage    *CityHistoryPage  `json:"city_order_page,omitempty"`
+	FoundingVersion  string                    `json:"founding_version,omitempty"`
+	FoundingProofs   []SettlementFoundingProof `json:"founding_proofs,omitempty"`
+	Schema           string                    `json:"schema"`
+	State            SettlementMemory          `json:"state"`
+	Cursor           CityHistoryCursor         `json:"cursor"`
+	TargetSequence   int64                     `json:"target_sequence"`
+	Draining         bool                      `json:"draining"`
+	CityOrderVersion string                    `json:"city_order_version,omitempty"`
+	CityOrder        []string                  `json:"city_order,omitempty"`
+	CityOrderPage    *CityHistoryPage          `json:"city_order_page,omitempty"`
 }
 
 func validCityHistoryCursor(cursor CityHistoryCursor) bool {
@@ -60,6 +62,9 @@ func validateSettlementEventMemory(ctx context.Context, memory SettlementEventMe
 	if err := validateNativeCityOrder(ctx, memory); err != nil {
 		return err
 	}
+	if err := validateSettlementFoundingMemory(ctx, memory); err != nil {
+		return err
+	}
 	if memory.Schema != SettlementEventMemoryVersion || !validCityHistoryCursor(memory.Cursor) || memory.TargetSequence < memory.Cursor.Sequence {
 		return fmt.Errorf("invalid settlement event memory/cursor")
 	}
@@ -77,6 +82,9 @@ func validateSettlementEventInput(ctx context.Context, input ControllerInput, me
 	projection := input.Projection
 	if input.Version != engine.AIControllerVersion || projection.Rules == nil || projection.Rules.ContentHash != input.RulesHash || projection.Rules.CityTerritory == nil || projection.World == nil || input.EventSequence < 0 || memory.Cursor.Sequence > input.EventSequence || memory.TargetSequence > input.EventSequence || memory.State.LastRevision > projection.Revision || memory.State.LastTurn > projection.Turn {
 		return fmt.Errorf("unsupported/stale settlement event input")
+	}
+	if memory.FoundingVersion != "" && memory.FoundingVersion != projection.Rules.FoundingHistoryVersion {
+		return fmt.Errorf("founding history profile differs from current immutable pin")
 	}
 	world := projection.World
 	grid := memory.State.Grid

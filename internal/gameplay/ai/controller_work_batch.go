@@ -117,6 +117,11 @@ func (b *ControllerWorkBatch) Append(ctx context.Context, transition *engine.AIW
 // opaque fresh work CAS is not evidence of task birth, immutable refs or safe
 // terminal clear. Only changed task components need this additional check.
 func validateControllerTaskDraft(ctx context.Context, previous ControllerInput, before map[string]json.RawMessage, next ControllerInput, after map[string]json.RawMessage) error {
+	if !bytes.Equal(before[schedulerRuntimeWorkKey], after[schedulerRuntimeWorkKey]) {
+		if err := ValidateSettlementSchedulerDraft(ctx, previous, next); err != nil {
+			return err
+		}
+	}
 	if !bytes.Equal(before[strategicCheckpointWorkKey], after[strategicCheckpointWorkKey]) {
 		if err := ValidateEarlyCadenceDraft(ctx, previous, next); err != nil {
 			return err
@@ -240,6 +245,15 @@ func validateControllerTaskResources(ctx context.Context, input ControllerInput,
 	if err != nil {
 		return err
 	}
+	scheduler, err := schedulerRuntimeFromRoot(ctx, input, nil, root)
+	if err != nil {
+		return err
+	}
+	if scheduler != nil {
+		if _, present := root[goalMemoryWorkKey]; present {
+			return fmt.Errorf("scheduler cannot duplicate independently owned goal roster")
+		}
+	}
 	reserved := make(map[string]string)
 	claim := func(owner, key string) error {
 		if err := ctx.Err(); err != nil {
@@ -252,6 +266,13 @@ func validateControllerTaskResources(ctx context.Context, input ControllerInput,
 		return nil
 	}
 	resources := make(map[string][]string)
+	if scheduler != nil {
+		keys, err := SettlementSchedulerResourceKeys(ctx, input, *scheduler)
+		if err != nil {
+			return err
+		}
+		resources[schedulerRuntimeWorkKey] = keys
+	}
 	if transport != nil {
 		keys := []string{"agent:" + transport.RequestAgentID, "agent:" + transport.TargetAgentID}
 		for _, assignment := range transport.Assignments {
@@ -300,7 +321,7 @@ func validateControllerTaskResources(ctx context.Context, input ControllerInput,
 		resources[ownedRallyPassWorkKey] = keys
 	}
 	// Fixed type order keeps deterministic first conflict diagnostics too.
-	for _, kind := range []string{ownedTransportWorkKey, ownedRefuelWorkKey, ownedRallyGroupWorkKey, ownedRallyPassWorkKey} {
+	for _, kind := range []string{ownedTransportWorkKey, ownedRefuelWorkKey, ownedRallyGroupWorkKey, ownedRallyPassWorkKey, schedulerRuntimeWorkKey} {
 		for _, key := range resources[kind] {
 			if err := claim(kind, key); err != nil {
 				return err

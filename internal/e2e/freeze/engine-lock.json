@@ -107,7 +107,7 @@
     },
     {
       "path": "internal/gameplay/ai/controller_work_batch.go",
-      "sha256": "cd20be7e7e9b49d114330ed35348db463a5171d78fe3b87c25a9c2541997e1f0"
+      "sha256": "42461a152513877355fd4276d89ebfd6f77cfdb957a74d9c7fa445c3853561df"
     },
     {
       "path": "internal/gameplay/ai/defender_research.go",
@@ -578,16 +578,48 @@
       "sha256": "c53f6c1be756296ab954c33fd2398bed7b82970779afedcf64ce088e3dd0c1e2"
     },
     {
+      "path": "internal/gameplay/ai/scheduler_runtime.go",
+      "sha256": "aa436549e6554a9508093a8ca0dc1906349a060594ab1e577c6e9cb0c74bfea9"
+    },
+    {
+      "path": "internal/gameplay/ai/scheduler_runtime_bid.go",
+      "sha256": "9780dc42ae1b9ab2ef930dae957fe2cee2b022fd31a3f0ab5fb833f3039a7a6b"
+    },
+    {
+      "path": "internal/gameplay/ai/scheduler_runtime_command.go",
+      "sha256": "9a1e96bf5b156e0277504689084a86d7ca20e2de00dc6df1a995a39c72912cae"
+    },
+    {
+      "path": "internal/gameplay/ai/scheduler_runtime_map.go",
+      "sha256": "6bc4d8f00a991f5d937707fd09c661835d592cf44a6a7019023ff14a22e009b9"
+    },
+    {
+      "path": "internal/gameplay/ai/scheduler_runtime_observation.go",
+      "sha256": "2e80098b383299684e73be82f3897e869360a022ba2252120f787b5c9341715c"
+    },
+    {
+      "path": "internal/gameplay/ai/scheduler_runtime_rejections.go",
+      "sha256": "3a3eadbd1e589f7fb87ccf8837484ab2efffb147b51082984c10fc10b3c8f02a"
+    },
+    {
+      "path": "internal/gameplay/ai/scheduler_runtime_validation.go",
+      "sha256": "842a20d21fa7a642eb5cd3cb0cbaf90d2511037c96ebff392ef87cf7da3e939a"
+    },
+    {
+      "path": "internal/gameplay/ai/scheduler_tasks.go",
+      "sha256": "75c70e9e6c06077727e7a4f2d8a7ca3095cadae52a77bebf3a666e109e2b57f3"
+    },
+    {
       "path": "internal/gameplay/ai/settlement_checkpoint.go",
-      "sha256": "7af8c380f74f5abbecd88de7d5193b3a409b89414f356f26a7bd60697a8fbcd1"
+      "sha256": "88efaf3d1727f2de57ec84eccbb65e184dc83d33521faa476360f8ee06b7625c"
     },
     {
       "path": "internal/gameplay/ai/settlement_event_memory.go",
-      "sha256": "a7a6445c1f987392609387b621c437dafe5b90510f5dd03ca9a0c8af1ea6b41f"
+      "sha256": "320047f71df37a9dd1639998e080818d3b861d730004e32bb1b4a11ad0319986"
     },
     {
       "path": "internal/gameplay/ai/settlement_events.go",
-      "sha256": "2f823923edc40b1281d4fcf1f543a43e46f309dd01c62685b3724ec57085c66a"
+      "sha256": "eddcaa58fba569f8aedd852d4d91ef49ac097a0392cfe118184a388093182400"
     },
     {
       "path": "internal/gameplay/ai/settlement_memory.go",
@@ -595,15 +627,31 @@
     },
     {
       "path": "internal/gameplay/ai/settlement_observation.go",
-      "sha256": "d2ab567b9992cd3fa6593f5c7bd7a046367fbf949ac29323ea190b42c95c79d7"
+      "sha256": "05adad320fbb2375ca1fcd99db97cb3ade94a58fd1305283656ce8fdaf25255b"
     },
     {
       "path": "internal/gameplay/ai/settlement_planner.go",
-      "sha256": "001aac93a1eac40b885e468da82d22ceb2c0f5b92e6d4b6bd5d161634dbf1295"
+      "sha256": "ef54b6a9eee58a6bed78424d75d2605b7991b6e52af905aa61150fc6b003f122"
     },
     {
       "path": "internal/gameplay/ai/settlement_replay.go",
-      "sha256": "4ffd382b20926251c5635c271f31b3d1e096a9644a7d3cf070ff7538ce9a1f94"
+      "sha256": "8d118cb15a0198e5da144584d3e1c027946f3b5eabc3354cce97a318cf55080c"
+    },
+    {
+      "path": "internal/gameplay/ai/settlement_runtime.go",
+      "sha256": "d87a64633344029ca1e4127e82dad92e17a9df2a5ff000f46fa671947430dffc"
+    },
+    {
+      "path": "internal/gameplay/ai/settlement_runtime_founding.go",
+      "sha256": "b4772e543c43cbaff01582d4d4a2edd05761cdab1fde8db799e10ea09c2a725f"
+    },
+    {
+      "path": "internal/gameplay/ai/settlement_runtime_policy.go",
+      "sha256": "61390dfecaa563f18c727d45c42a896c0ead31cdfc039204b17878af91a6f6a6"
+    },
+    {
+      "path": "internal/gameplay/ai/settlement_runtime_site.go",
+      "sha256": "ce2a153313c32663214bc66c806831c07a2d56aa84a408f5ac43492d47fd5ff0"
     },
     {
       "path": "internal/gameplay/ai/strategic_checkpoint.go",
@@ -1166,6 +1214,10 @@
       "sha256": "8ae8ef2b8e3eace7f83c5bc2ea9ce44a0ec2794a0e6243eff2cf5e48b32e4f4d"
     },
     {
+      "path": "internal/gameplay/service/ai_settlement_site.go",
+      "sha256": "aec5d1d1232f2eb5e3ea7448343c3ce34feea3f85fda466ea7d9d4c22c133f23"
+    },
+    {
       "path": "internal/gameplay/service/ai_wakeup.go",
       "sha256": "c8d7ad990dad3ca966c207a220d400001b9bfab658897eb148f406c3cb048a29"
     },
@@ -1280,6 +1332,10 @@
     {
       "path": "internal/gameplay/visibility/settlement_site.go",
       "sha256": "c9d1d5892adf04eb14c6d0e25af22df69b49aeaecd3a5e7694da5e09651591ab"
+    },
+    {
+      "path": "internal/gameplay/visibility/settlement_site_quote.go",
+      "sha256": "16beb9e0ddbc9397313167cd55af6f9a8d7e2adf3bc50e7002801e2f48e835da"
     },
     {
       "path": "internal/gameplay/visibility/topology.go",

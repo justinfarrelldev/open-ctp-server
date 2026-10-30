@@ -13,8 +13,9 @@ import (
 )
 
 type ObservedSettlementEventPlan struct {
-	Memory    SettlementEventMemory
-	Selection retail.SettlementSelection
+	Memory     SettlementEventMemory
+	Selection  retail.SettlementSelection
+	Candidates []retail.SettlementCandidate
 }
 
 // Only own current cities participate in replay reconciliation. No foreign
@@ -106,5 +107,5 @@ func PlanSettlementFromEventMemory(ctx context.Context, input ControllerInput, m
 		return ObservedSettlementEventPlan{}, err
 	}
 	memory.State = plan.Memory
-	return ObservedSettlementEventPlan{Memory: memory, Selection: plan.Selection}, nil
+	return ObservedSettlementEventPlan{Memory: memory, Selection: plan.Selection, Candidates: plan.Candidates}, nil
 }

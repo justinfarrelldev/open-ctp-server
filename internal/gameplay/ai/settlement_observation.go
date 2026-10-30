@@ -26,7 +26,7 @@ func ObserveSettlement(ctx context.Context, projection visibility.Projection, re
 	}
 	world := projection.World
 	frame := retail.SettlementObservation{Grid: retail.AnalysisGridConfig{Width: world.Width, Height: world.Height, Resolution: resolution, WrapX: world.WrapX, WrapY: world.WrapY}}
-	if _, err := retail.NewAnalysisGrid(frame.Grid, nil); err != nil {
+	if err := retail.ValidateAnalysisGridConfig(frame.Grid); err != nil {
 		return retail.SettlementObservation{}, err
 	}
 	movement := *projection.Rules.Movement

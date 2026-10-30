@@ -1,9 +1,10 @@
 package engine
 
 import (
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"reflect"
 	"testing"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 func TestFoundingEvidenceIsActualPostBodyCommandAndConsumedUnit(t *testing.T) {
@@ -44,10 +45,22 @@ func TestFoundingEvidenceIsActualPostBodyCommandAndConsumedUnit(t *testing.T) {
 	if !found || len(next.Units) != 0 {
 		t.Fatal("created evidence preceded actual settler consumption")
 	}
-	copied:=cloneAICityObservations(events[0].AIObservations.Cities);copied[0].Founding.UnitID="changed-copy"
-	if events[0].AIObservations.Cities[0].Founding.UnitID!="settler"{t.Fatal("founding event metadata aliases clone")}
-	human:=state;human.Players=append([]Player(nil),state.Players...);for i:=range human.Players{if human.Players[i].ID==command.ActorPlayerID{human.Players[i].Controller=ControllerHuman}}
-	humanNext,humanEvents,_,err:=Apply(human,command,human.Rules,fixtureSources());if err!=nil||!reflect.DeepEqual(humanNext.Units,next.Units)||!reflect.DeepEqual(humanNext.Cities,next.Cities)||!reflect.DeepEqual(humanNext.RNG,next.RNG)||humanEvents[0].AIObservations!=nil{t.Fatal("private body journal changed shared human/AI mechanics",err)}
+	copied := cloneAICityObservations(events[0].AIObservations.Cities)
+	copied[0].Founding.UnitID = "changed-copy"
+	if events[0].AIObservations.Cities[0].Founding.UnitID != "settler" {
+		t.Fatal("founding event metadata aliases clone")
+	}
+	human := state
+	human.Players = append([]Player(nil), state.Players...)
+	for i := range human.Players {
+		if human.Players[i].ID == command.ActorPlayerID {
+			human.Players[i].Controller = ControllerHuman
+		}
+	}
+	humanNext, humanEvents, _, err := Apply(human, command, human.Rules, fixtureSources())
+	if err != nil || !reflect.DeepEqual(humanNext.Units, next.Units) || !reflect.DeepEqual(humanNext.Cities, next.Cities) || !reflect.DeepEqual(humanNext.RNG, next.RNG) || humanEvents[0].AIObservations != nil {
+		t.Fatal("private body journal changed shared human/AI mechanics", err)
+	}
 	// Legacy profile omits the NEW metadata; no saved rules/profile migration.
 	runtime.FoundingHistoryVersion = ""
 	raw, hash, err = rules.CanonicalRuntimeDefinitions(runtime)

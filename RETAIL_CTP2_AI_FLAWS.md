@@ -608,6 +608,14 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Status:** Source audited and correction approved; actual protocol/ordinary message/queued physical follow-through implementation and wrong-party/generation fixtures remain pending in the diplomacy lane. No live activation or original-binary parity claim.
 
+## AI-070 — Choke grassfire/clipping reads uninitialized scan state
+
+**Source:** `gs/world/WrldCont.cpp:Grassfire8:675+` declares sint16 mv, compares NW against it before the later WEST assignment, and can reach increment/other boundary paths without a defining predecessor. `ClipGF:769+` initializes count/going_up only inside a successful SE-neighbor branch before reading them for other neighbors (829+). Wide propagation also uses narrow signed16 distances. This is source control-flow/width analysis, not an original-binary crash trace.
+
+**Chosen correction:** Initialize scan locals at each supported cell, bound/saturate distances, and preserve source WEST replacement, forward/reverse scan order, initial negative-mark/clear pass and ring transition/boolean union. Public off-map boundaries are not hidden geography; incomplete current observed geometry stays unknown rather than using a canonical map fallback.
+
+**Status:** Implemented in the bounded observer settlement/choke runtime with literal wrapped geometry, three-cell L-corner non-choke, mask/unknown admission and sparse allocation tests. An earlier Go port omission of the initial remove/clear pass was separately fixed by runtime RED; it is NOT blamed on original source. Full generic scheduler/controller and partial-map complete-policy acceptance remain unfinished. Independent binary verification stays deferred.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
