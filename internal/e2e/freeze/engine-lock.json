@@ -182,6 +182,10 @@
       "sha256": "4b930bffec26fb66de4768a8ec7e480e12cedd2d0041278d2a5e376dd5989438"
     },
     {
+      "path": "internal/gameplay/ai/original_public_works.go",
+      "sha256": "e27b1eae46e9d6621019c768e11b12b6c774da111513b4d3c256a6a45aac28f7"
+    },
+    {
       "path": "internal/gameplay/ai/own_armies.go",
       "sha256": "f597536cf1866d28b2ace3c6a19682da2e58f4950f8a4db9d9732343e0eb2d0f"
     },
@@ -240,6 +244,10 @@
     {
       "path": "internal/gameplay/ai/owned_player_buildability.go",
       "sha256": "6c8e84807d5f642779bf235d106afa0131d742d1e5c9ab3e271b7435626936ca"
+    },
+    {
+      "path": "internal/gameplay/ai/owned_public_works.go",
+      "sha256": "5575b09317a917da89da22897d4019477ffb67fc8200c57b3c96e46b89bcc162"
     },
     {
       "path": "internal/gameplay/ai/owned_rally_group.go",
@@ -440,6 +448,10 @@
     {
       "path": "internal/gameplay/ai/retail/governor_production.go",
       "sha256": "13c14e21672d0bdc533807f16bff555b340e4e989f44e514ff6f8dfa335a17b0"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/governor_public_works.go",
+      "sha256": "f137ac9730a1bf945d279f7ddb408617863ecbeaf1134637542047d0e009c4d8"
     },
     {
       "path": "internal/gameplay/ai/retail/governor_sliders.go",
