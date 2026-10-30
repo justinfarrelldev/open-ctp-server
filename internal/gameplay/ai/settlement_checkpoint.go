@@ -64,6 +64,9 @@ func PrepareSettlementHistoryCheckpoint(ctx context.Context, input ControllerInp
 	if err != nil {
 		return nil, err
 	}
+	if err := validateNativeCityOrderCheckpoint(ctx, input, previous, memory); err != nil {
+		return nil, err
+	}
 	if previous == nil {
 		if memory.Draining || memory.Cursor.Sequence != input.EventSequence || memory.Cursor.ActorOrdinal != -1 {
 			return nil, fmt.Errorf("initial settlement checkpoint must establish this snapshot baseline")

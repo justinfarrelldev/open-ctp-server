@@ -117,6 +117,32 @@ func (b *ControllerWorkBatch) Append(ctx context.Context, transition *engine.AIW
 // opaque fresh work CAS is not evidence of task birth, immutable refs or safe
 // terminal clear. Only changed task components need this additional check.
 func validateControllerTaskDraft(ctx context.Context, previous ControllerInput, before map[string]json.RawMessage, next ControllerInput, after map[string]json.RawMessage) error {
+	if !bytes.Equal(before[settlementHistoryWorkKey], after[settlementHistoryWorkKey]) {
+		oldMemory, err := settlementHistoryFromRoot(ctx, previous, before)
+		if err != nil {
+			return err
+		}
+		memory, err := settlementHistoryFromRoot(ctx, next, after)
+		if err != nil {
+			return err
+		}
+		if oldMemory != nil && oldMemory.CityOrderVersion != "" || memory != nil && memory.CityOrderVersion != "" {
+			if memory == nil {
+				return fmt.Errorf("native city-order work cannot be discarded")
+			}
+			expected, err := PrepareSettlementHistoryCheckpoint(ctx, previous, *memory)
+			if err != nil {
+				return err
+			}
+			var expectedRoot map[string]json.RawMessage
+			if err := json.Unmarshal(expected.Next.Data, &expectedRoot); err != nil {
+				return err
+			}
+			if !bytes.Equal(expectedRoot[settlementHistoryWorkKey], after[settlementHistoryWorkKey]) {
+				return fmt.Errorf("native city-list raw draft changed owner chronology/header")
+			}
+		}
+	}
 	if !bytes.Equal(before[governorBuildWorkKey], after[governorBuildWorkKey]) {
 		ledger, err := governorBuildLedgerFromRoot(ctx, next, after)
 		if err != nil {

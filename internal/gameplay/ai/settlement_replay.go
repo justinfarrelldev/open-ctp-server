@@ -110,6 +110,7 @@ func ReplaySettlementCityHistory(ctx context.Context, input ControllerInput, mem
 		return SettlementEventMemory{}, err
 	}
 	result := memory
+	result.CityOrder = append([]string(nil), memory.CityOrder...)
 	result.State.Cities = append([]SettlementCityHistory(nil), memory.State.Cities...)
 	cities := make(map[string]SettlementCityHistory, len(result.State.Cities))
 	for _, city := range result.State.Cities {
@@ -145,6 +146,12 @@ func ReplaySettlementCityHistory(ctx context.Context, input ControllerInput, mem
 		if err != nil {
 			return SettlementEventMemory{}, err
 		}
+		if result.CityOrderVersion != "" {
+			result.CityOrder, err = advanceNativeCityOrder(ctx, result.CityOrder, fact)
+			if err != nil {
+				return SettlementEventMemory{}, err
+			}
+		}
 		previousCursor = current
 		previousRevision = entry.Revision
 		previousTurn = fact.Turn
@@ -168,6 +175,12 @@ func ReplaySettlementCityHistory(ctx context.Context, input ControllerInput, mem
 	result.Cursor = page.Next
 	result.TargetSequence = page.ThroughSequence
 	result.Draining = !page.Complete
+	if result.CityOrderVersion != "" && (page.Next != page.From || len(page.Cities) > 0) {
+		result.CityOrderPage, err = retainNativeCityOrderPage(page)
+		if err != nil {
+			return SettlementEventMemory{}, err
+		}
+	}
 	if page.Complete && page.ThroughSequence == input.EventSequence {
 		if err := reconcileSettlementSnapshot(ctx, input, result.State); err != nil {
 			return SettlementEventMemory{}, err

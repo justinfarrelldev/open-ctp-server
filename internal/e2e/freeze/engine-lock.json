@@ -107,7 +107,7 @@
     },
     {
       "path": "internal/gameplay/ai/controller_work_batch.go",
-      "sha256": "c80e2219abee15b59904e7d1bab3f2932d05ecc6d8d63b52fd5e9f154b604e3b"
+      "sha256": "491563dba69292c4242fca9fa41d98fb2a7fc5c5a7a5ab9aef27afd2adc64da8"
     },
     {
       "path": "internal/gameplay/ai/defender_research.go",
@@ -144,6 +144,10 @@
     {
       "path": "internal/gameplay/ai/governor_build_outcome.go",
       "sha256": "8d962fbb887bb9212a31fe649fff4eefb51fe59078a1130cde6cbd578b424b8a"
+    },
+    {
+      "path": "internal/gameplay/ai/native_city_order.go",
+      "sha256": "3d6a36bb3ce85a3e326c077627b5fe0504df18c99c9ed77a9e574fd2b6d4ff35"
     },
     {
       "path": "internal/gameplay/ai/original_goal_strength.go",
@@ -455,11 +459,11 @@
     },
     {
       "path": "internal/gameplay/ai/settlement_checkpoint.go",
-      "sha256": "eaaa8578ca249e414f84a34ac2e267016ce98f7ed29743778362c2f40d8bcb88"
+      "sha256": "7af8c380f74f5abbecd88de7d5193b3a409b89414f356f26a7bd60697a8fbcd1"
     },
     {
       "path": "internal/gameplay/ai/settlement_event_memory.go",
-      "sha256": "645806ada238b2c7e7acdbc63fa8e31ca38ecbd30077cbc697b83fa9acea8838"
+      "sha256": "a7a6445c1f987392609387b621c437dafe5b90510f5dd03ca9a0c8af1ea6b41f"
     },
     {
       "path": "internal/gameplay/ai/settlement_events.go",
@@ -479,7 +483,7 @@
     },
     {
       "path": "internal/gameplay/ai/settlement_replay.go",
-      "sha256": "a9269fd14b5c6cef327d0e746bae30590fe3c8b10409eedeabc684f8b2466605"
+      "sha256": "4ffd382b20926251c5635c271f31b3d1e096a9644a7d3cf070ff7538ce9a1f94"
     },
     {
       "path": "internal/gameplay/ai/strategic_policy.go",
