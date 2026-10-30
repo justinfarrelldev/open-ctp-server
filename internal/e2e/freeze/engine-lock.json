@@ -174,6 +174,10 @@
       "sha256": "9af6045e06d5286bc901b723721d08d9123f825fc4ee986e6eb8b04e10a94537"
     },
     {
+      "path": "internal/gameplay/ai/ordinary_body_history.go",
+      "sha256": "0e359114493e43169265cb55538a0268f1e89c84ead523a54c44fd85c1150b40"
+    },
+    {
       "path": "internal/gameplay/ai/original_goal_strength.go",
       "sha256": "7ebd513eef50344cec853e8267093b2e54b28e9ad212ca16493af5d86b26f55f"
     },
@@ -575,7 +579,11 @@
     },
     {
       "path": "internal/gameplay/engine/ai_observations.go",
-      "sha256": "17da54b293f57a57c7be2e8827d565cd0e081671271f0a3ecedaf50017e5d453"
+      "sha256": "6679c56e62695cd5da15c2ec85c1974db378c90fc809ebd42baadadc2a6edc15"
+    },
+    {
+      "path": "internal/gameplay/engine/ai_ordinary_bodies.go",
+      "sha256": "2fa496b07b466dc92dbf217b09eae65814a11264f042c5b0a0f6f8359cc2a116"
     },
     {
       "path": "internal/gameplay/engine/ai_production_observations.go",
@@ -587,7 +595,7 @@
     },
     {
       "path": "internal/gameplay/engine/ai_work.go",
-      "sha256": "36a39ef0d070b18b0892345ec91cb18c69e49c526867e46d4bfca44cbb008c73"
+      "sha256": "b84a6b05ef0c760b06bbc7d76e3adf241ec81e2cb478d745ad7b93ff2a5850a3"
     },
     {
       "path": "internal/gameplay/engine/barbarian_bootstrap.go",
@@ -643,7 +651,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "623a85294651e24d41265e1109568fedccec289e952a3e4adccd7af578351339"
+      "sha256": "b4fbee145920467ffc33bc8c8da16496988b5ff1a67f77bb5f566d44831d71d9"
     },
     {
       "path": "internal/gameplay/engine/fiscal_rates.go",
@@ -979,11 +987,15 @@
     },
     {
       "path": "internal/gameplay/service/ai_actor_history.go",
-      "sha256": "d3116da892a256754d7551463c7abd9143bbc2e953f3beb0e8fa35c32e26148d"
+      "sha256": "8ef7a0e0d9ba228b24f5a7db92843998e38ab94e8b2d3b6c6922d760ed7508ce"
     },
     {
       "path": "internal/gameplay/service/ai_history.go",
       "sha256": "951b72cb281bf129636b12ee6de37777fa1f85e03e9fe2381b0240f057ae285f"
+    },
+    {
+      "path": "internal/gameplay/service/ai_ordinary_body_history.go",
+      "sha256": "2d756f895c0f373c0cd8d0dcced3ab1f0ba3cbb159ee9d848974d5271a39a006"
     },
     {
       "path": "internal/gameplay/service/ai_production_history.go",
@@ -1028,6 +1040,10 @@
     {
       "path": "internal/gameplay/store/ai_observations.go",
       "sha256": "827422e93a1cb5263ad903816329b375796aeccad63f68141d3bd447d77859f5"
+    },
+    {
+      "path": "internal/gameplay/store/ai_ordinary_bodies.go",
+      "sha256": "98913e256e7d867331437035c74f6bc6784ff17d88cbaca4bf7986d2566fbdce"
     },
     {
       "path": "internal/gameplay/store/ai_scheduling.go",

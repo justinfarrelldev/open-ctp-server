@@ -18,11 +18,12 @@ const AIControllerVersion = "ctp2-2003-ai-controller-v1"
 const MaxAIWorkBytes = 8 << 20
 
 type AIControlState struct {
-	Version     string         `json:"version"`
-	GameID      int64          `json:"game_id"`
-	RulesHash   string         `json:"rules_hash"`
-	CatalogHash string         `json:"catalog_hash"`
-	Players     []AIPlayerWork `json:"players,omitempty"`
+	OrdinaryBodyHistoryVersion string         `json:"ordinary_body_history_version,omitempty"`
+	Version                    string         `json:"version"`
+	GameID                     int64          `json:"game_id"`
+	RulesHash                  string         `json:"rules_hash"`
+	CatalogHash                string         `json:"catalog_hash"`
+	Players                    []AIPlayerWork `json:"players,omitempty"`
 }
 type AIPlayerWork struct {
 	PlayerID    string `json:"player_id"`
@@ -106,6 +107,9 @@ func validateAIControl(state State) error {
 	}
 	if control.Version != AIControllerVersion || control.GameID < 1 || control.RulesHash != state.Rules.ContentHash || !aiHashValid(control.CatalogHash) {
 		return fmt.Errorf("invalid private AI controller pin")
+	}
+	if control.OrdinaryBodyHistoryVersion != "" && control.OrdinaryBodyHistoryVersion != AIOrdinaryBodyObservationVersion {
+		return fmt.Errorf("unsupported ordinary body history version")
 	}
 	seen := make(map[string]bool, len(control.Players))
 	for _, work := range control.Players {

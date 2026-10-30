@@ -752,6 +752,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 		}
 		refreshCityInfluence(state, runtime)
 		pruneMovementOrders(state)
+		recordAIOrdinaryBody(state, command, eventType, eventPayload)
 	}
 	return eventType, eventPayload, combatResult, err
 }

@@ -25,25 +25,28 @@ type AICityObservation struct {
 	PreviousPopulation int    `json:"previous_population,omitempty"`
 }
 type AIObservationBatch struct {
-	Schema           string                    `json:"schema"`
-	GameID           int64                     `json:"game_id"`
-	RulesHash        string                    `json:"rules_hash"`
-	CatalogHash      string                    `json:"catalog_hash"`
-	Cities           []AICityObservation       `json:"cities"`
-	ProductionSchema string                    `json:"production_schema,omitempty"`
-	Production       []AIProductionObservation `json:"production,omitempty"`
-	RejectionSchema  string                    `json:"rejection_schema,omitempty"`
-	Rejections       []AIRejectionObservation  `json:"rejections,omitempty"`
+	OrdinaryBodySchema string                      `json:"ordinary_body_schema,omitempty"`
+	OrdinaryBodies     []AIOrdinaryBodyObservation `json:"ordinary_bodies,omitempty"`
+	Schema             string                      `json:"schema"`
+	GameID             int64                       `json:"game_id"`
+	RulesHash          string                      `json:"rules_hash"`
+	CatalogHash        string                      `json:"catalog_hash"`
+	Cities             []AICityObservation         `json:"cities"`
+	ProductionSchema   string                      `json:"production_schema,omitempty"`
+	Production         []AIProductionObservation   `json:"production,omitempty"`
+	RejectionSchema    string                      `json:"rejection_schema,omitempty"`
+	Rejections         []AIRejectionObservation    `json:"rejections,omitempty"`
 }
 
 // This transient, non-serialized trace is created only inside accepted-mechanics
 // execution. Initial Apply cloning discards any caller-supplied trace. Internal
 // trial/round clones explicitly copy entries, sharing only immutable geometry.
 type aiObservationTrace struct {
-	coordinates map[string][2]int
-	cities      []AICityObservation
-	production  []AIProductionObservation
-	rejections  []AIRejectionObservation
+	ordinaryBodies []AIOrdinaryBodyObservation
+	coordinates    map[string][2]int
+	cities         []AICityObservation
+	production     []AIProductionObservation
+	rejections     []AIRejectionObservation
 }
 
 func copyAIObservationTrace(next *State, previous State) {
@@ -54,6 +57,7 @@ func copyAIObservationTrace(next *State, previous State) {
 	trace.cities = append([]AICityObservation(nil), trace.cities...)
 	trace.production = append([]AIProductionObservation(nil), trace.production...)
 	trace.rejections = append([]AIRejectionObservation(nil), trace.rejections...)
+	trace.ordinaryBodies = cloneAIOrdinaryBodies(trace.ordinaryBodies)
 	next.AIObservationTrace = &trace
 }
 func observesAIOwner(state *State, owner string) bool {
@@ -95,7 +99,7 @@ func recordAICityPopulation(state *State, city City, previousPopulation int) {
 func takeAIObservationBatch(state *State) *AIObservationBatch {
 	trace := state.AIObservationTrace
 	state.AIObservationTrace = nil
-	if trace == nil || len(trace.cities) == 0 && len(trace.production) == 0 && len(trace.rejections) == 0 || state.AIControl == nil {
+	if trace == nil || len(trace.cities) == 0 && len(trace.production) == 0 && len(trace.rejections) == 0 && len(trace.ordinaryBodies) == 0 || state.AIControl == nil {
 		return nil
 	}
 	control := state.AIControl
@@ -107,6 +111,10 @@ func takeAIObservationBatch(state *State) *AIObservationBatch {
 	if len(trace.rejections) > 0 {
 		batch.RejectionSchema = AIRejectionObservationVersion
 		batch.Rejections = append([]AIRejectionObservation(nil), trace.rejections...)
+	}
+	if len(trace.ordinaryBodies) > 0 {
+		batch.OrdinaryBodySchema = AIOrdinaryBodyObservationVersion
+		batch.OrdinaryBodies = cloneAIOrdinaryBodies(trace.ordinaryBodies)
 	}
 	return batch
 }

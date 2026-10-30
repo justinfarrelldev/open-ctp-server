@@ -35,10 +35,13 @@ type actorHistoryResult[T any] struct {
 	Entries  []actorHistoryEntry[T]
 }
 type actorHistoryFamily[T any] struct {
-	schema string
-	gap    error
-	window func(context.Context, int64, string, int64, int64, int64, int, int) ([]store.AIObservationWindowRow, error)
-	admit  func([]byte, string, int, int) (T, error)
+	// Optional new-family admission uses the SAME canonical snapshot as the
+	// frontier/actor gate, never a racy independent preliminary state read.
+	authorize func(engine.State) error
+	schema    string
+	gap       error
+	window    func(context.Context, int64, string, int64, int64, int64, int, int) ([]store.AIObservationWindowRow, error)
+	admit     func([]byte, string, int, int) (T, error)
 }
 
 func admitActorHistoryRow[T any](row store.AIObservationWindowRow, scope actorHistoryScope, turn, limit int, family actorHistoryFamily[T]) ([]actorHistoryEntry[T], bool, error) {
@@ -116,6 +119,11 @@ func readActorHistory[T any](ctx context.Context, g *AIGateway, gameID int64, pl
 	}
 	if through > state.EventSequence {
 		return zero, commandError(409, "actor history frontier is in the future")
+	}
+	if family.authorize != nil {
+		if err := family.authorize(state); err != nil {
+			return zero, err
+		}
 	}
 	result := actorHistoryResult[T]{Scope: actorHistoryScope{GameID: gameID, PlayerID: playerID, RulesHash: state.Rules.ContentHash, CatalogHash: state.AIControl.CatalogHash, ThroughSequence: through, From: after}, Next: after, Entries: []actorHistoryEntry[T]{}}
 	if after.Sequence == through && after.ActorOrdinal == -1 {
