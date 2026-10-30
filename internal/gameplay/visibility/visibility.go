@@ -533,7 +533,10 @@ func ProjectContext(ctx context.Context, state engine.State, playerID string) (P
 			city.ProductionOptions = inspector.ProductionOptions(city.ID, playerID, canEdit)
 		}
 	}
-	result.LegalActions = legalActions(state, result, playerID, inspector)
+	result.LegalActions, err = legalActions(ctx, state, result, playerID, inspector)
+	if err != nil {
+		return Projection{}, err
+	}
 	result.ActionIntents = movementIntents(state, result, playerID)
 	result.TurnContext = turnContext(state)
 	result.Contract = contractProjection(result)
@@ -824,15 +827,15 @@ func projectionAdvanceAvailable(nation engine.Nation, runtime rules.RuntimeRules
 	return engine.CanResearchAdvance(nation, runtime, advanceID)
 }
 
-func legalActions(state engine.State, projection Projection, playerID string, inspector *engine.Inspector) []ActionProjection {
+func legalActions(ctx context.Context, state engine.State, projection Projection, playerID string, inspector *engine.Inspector) ([]ActionProjection, error) {
 	if !viewerCanAct(state, projection, playerID) {
-		return nil
+		return nil, nil
 	}
 	actions := make([]ActionProjection, 0)
 	if projection.PlanningStatus == PlanningStatusOpen || projection.PlanningStatus == PlanningStatusQueued {
 		actions = append(actions, action(engine.CommandRoundComplete, "round-complete", playerID, "", map[string]any{}, nil))
 		if projection.PlanningStatus == PlanningStatusQueued && !managementTimingEnabled(projection) {
-			return actions
+			return actions, nil
 		}
 	} else {
 		actions = append(actions, action(engine.CommandPass, "pass", playerID, "", map[string]any{}, nil))
@@ -854,6 +857,11 @@ func legalActions(state engine.State, projection Projection, playerID string, in
 		actions = append(actions, publicWorksTerrainActions(projection, playerID)...)
 		actions = append(actions, unitActions(projection, playerID)...)
 	}
+	sales, err := nativeBuildingSaleActions(ctx, projection, playerID, inspector)
+	if err != nil {
+		return nil, err
+	}
+	actions = append(actions, sales...)
 	filtered := actions[:0]
 	for _, candidate := range actions {
 		if engine.IsBarbarianPlayer(state, playerID) && !engine.BarbarianCommandAllowed(candidate.Command) {
@@ -877,7 +885,7 @@ func legalActions(state engine.State, projection Projection, playerID string, in
 		}
 		return actions[i].Command < actions[j].Command
 	})
-	return actions
+	return actions, ctx.Err()
 }
 
 // movementIntents authorizes input shape, not hidden legality or predicted

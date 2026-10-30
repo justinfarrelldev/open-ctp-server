@@ -33,5 +33,30 @@ Approved bounded intermediate: shared ordinary economy, **not** native numerical
 - [x] Actual integer casualty producer -> once-per-player pre-city decay/counter-reset, same-year guard, missing-year failure; fractional literal, ordinary body/RNG/clone/restart and unknown-history tests.
 - [x] Cancellation-aware native index constructor/lazy publication, actual runtime RED/GREEN; no mutex held through context callbacks.
 - [x] Parent1a44c15 single-feat correctness dependency integrated without whole parent roots.
-- [ ] Required live annual context/incremental actual dirty updates and whole-round large-map acceptance; current ordinary path still O(C*(T+U)).
+- [x] Required live annual context/incremental actual dirty updates: actual round1/20-city/100-vs20000-unrelated-cell allocation regression now removes per-city world reindexing. Complete whole-turn huge-map time/cancellation/full-controller acceptance remains open below.
 - [ ] Full v2 ecology/capital/shortage/signed-starvation/effect/lifecycle/source-own monetary closure and complete controller/default-game acceptance (not completed by raw history increment).
+
+## Full native pipeline mechanics (in progress; broad objective OPEN)
+
+- [x] New optional v2-only full PipelineVersion and separate source constants/government metadata; old v1/v2 omission/schema unchanged.
+- [x] Source-pre-city optional retained global peace, precise overseas/war normalization and current martiallaw separation.
+- [x] Native-only LIVE annual context shared by actual production/city callbacks; incremental births/global-wonder dirty refresh, local active effects, actual whole-round1/20-city map-allocation scaling.
+- [x] Signed starvation debt/protection/population loss/city death/sourcefresh3; literal/runtime RED/GREEN and restart.
+- [x] Source-rounded retained ecology, actual local shared RNG terrain-dead/improvement callback; source-reading dead-flag proposal withdrawn, no new Tile field.
+- [x] Actual weighted cached capital costs and first-pass/candidate distinction with literal300/.3.
+- [x] AI067/068 automatic wage/support correction, actual maintenance sale plus readonly signed deficit, both-controller actual cash/science/year/restart.
+- [x] Real ordinary manual sell-building command/query/price/once-turn/body/restart; parent closes normal HTTP/current-management all4 modes/bothcontrollers/actual selected owner Inspector->ProjectContext->ordinary body, foreign exclusion and scoped quote transport tests.
+- [x] Initial actual conquest/revolt city-cache namespace hooks preserve physical birth/debt; expanded path/current-refresh tests pending.
+- [x] Typed source-own slider money certificate +native AI boundary adapter without prophetic foreign income/double charges.
+- [ ] Full remaining pre-city/riot/world ecology/insolvency/infection/capital/conquest/neutral/mod/lifecycle closure and accepted-command/replay/SQL/rollback/identity/RNG coverage.
+- [ ] Complete seeded native years/default-game/controller acceptance and full work/time/cancellation huge-map budgets; no broad checklist requirement completed.
+
+### Source phase/order/income/AI073 follow-up
+- [x] ALLcity firstpass+fractionalriots BEFORE allcollection/production/readiness; current actual GP available before pollution; source inputs retained through local terrain changes.
+- [x] Optional genuine physical owned-city order, actual append/delete/capture hooks, missingold unknown; literal ZthenA actual RNG contrast for both controllers after canonical sorting.
+- [x] Real immediate own/conversion income before later wages/death; optional actual per-Nation source receipts preserve dead-city income, no duplicate treasury; actual cash/sale/conversion/restart/replay literals.
+- [x] Parent-audited Go local-footprint error corrected: actual city influence filter/no extra circle, explicit RECT row projection, actual wrapped POSITION multiplicity, bounds/cancellation.
+- [x] Parent-assigned AI073 original protected-center index correction; literal center/last/tiny-wrapped slots and unchanged conditional draw gates.
+- [x] Executed capital nil-cache PANIC RED ->safe unknown; constructor cost0 retained, no query path recompute. Actual current production->industrial pollution12/14 and35/39 regression.
+- [x] Parent integrates a928752+76b21c3 preserving newer NativeIdentity/founding/diplomacy/evidence/PW roots, additional genuine runtime HTTP404/deferred-sale/missing-project-action RED/GREEN and source/authority review; full/selected/actual-PG/seven-package race/vet/freeze404 pass.
+- [ ] Global native player/world pollution history/disasters, source phased per-player driver/export coordination, complete capital/ownership/infection/readiness/funding lifecycle and command/SQL/CAS/cancellation/default-game/controller acceptance remain OPEN.

@@ -44,6 +44,9 @@ func (i *Inspector) OwnNativeEconomicForecast(ctx context.Context, request OwnEc
 		social = *request.Social
 	}
 	out := &OwnEconomicForecast{Request: request, Social: social, Treasury: nation.Gold, FranchiseProduction: nation.FranchiseProduction}
+	if nativePipeline(i.runtime) {
+		out.SourceSliderMoney = &NativeSourceSliderMoney{Version: NativeSourceSliderMoneyVersion, WholeEmpire: request.CityID == "", Treasury: nation.Gold, Cities: []NativeSourceCityMoney{}}
+	}
 	out.Request.Specialists = cloneIntMap(request.Specialists)
 	if request.Social != nil {
 		value := *request.Social
@@ -63,6 +66,9 @@ func (i *Inspector) OwnNativeEconomicForecast(ctx context.Context, request OwnEc
 		}
 		if result == nil {
 			return nil, nil
+		}
+		if out.SourceSliderMoney != nil {
+			out.SourceSliderMoney.Cities = append(out.SourceSliderMoney.Cities, NativeSourceCityMoney{ID: city.ID, GrossGold: result.GrossGold, NetGoldBeforeExplicitCosts: int64(result.NetGold) + int64(result.Wages) + int64(result.Upkeep), Wages: result.Wages, Upkeep: result.Upkeep})
 		}
 		counts := city.Specialists
 		if request.Specialists != nil {
@@ -239,7 +245,7 @@ func (i *NativeEconomicInspector) minimumFoodWorkers(ctx context.Context, city C
 				if !valid {
 					continue
 				}
-				tile, ok := i.coordinates[point]
+				tile, ok := i.tileAt(point)
 				if !ok || seen[tile.ID] || tile.InfluenceCityID != city.ID {
 					continue
 				}

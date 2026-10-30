@@ -10,6 +10,11 @@ import (
 )
 
 type nativeEconomicEffects struct {
+	capitol                                                                                                                           bool
+	decreaseEmpireSize                                                                                                                float64
+	populationPollution, productionPollution, flatPollution                                                                           float64
+	noPollutionUnhappiness                                                                                                            bool
+	starvationProtection                                                                                                              int
 	wonderBrokerages, wonderCathedrals                                                                                                float64
 	food, production, commerce, science, sciencePerPop                                                                                float64
 	wonderFood, wonderProduction, wonderKnowledge, wonderHappy, wonderCrime, wonderSpecialists, localScientists, localTradeMultiplier float64
@@ -21,6 +26,13 @@ type nativeEconomicEffects struct {
 }
 
 func (e *nativeEconomicEffects) add(a nativeEconomicEffects) {
+	e.capitol = e.capitol || a.capitol
+	e.decreaseEmpireSize += a.decreaseEmpireSize
+	e.populationPollution += a.populationPollution
+	e.productionPollution += a.productionPollution
+	e.flatPollution += a.flatPollution
+	e.noPollutionUnhappiness = e.noPollutionUnhappiness || a.noPollutionUnhappiness
+	e.starvationProtection += a.starvationProtection
 	e.wonderBrokerages += a.wonderBrokerages
 	e.wonderCathedrals += a.wonderCathedrals
 	e.food += a.food
@@ -52,7 +64,7 @@ func (e *nativeEconomicEffects) add(a nativeEconomicEffects) {
 	e.buildingEverywhere = append(e.buildingEverywhere, a.buildingEverywhere...)
 }
 
-func nativeAssetEffects(asset rules.NativeEconomyAsset, wonder bool) (nativeEconomicEffects, error) {
+func nativeAssetEffects(asset rules.NativeEconomyAsset, wonder bool, pipeline ...bool) (nativeEconomicEffects, error) {
 	fields, err := asset.Fields()
 	if err != nil {
 		return nativeEconomicEffects{}, err
@@ -60,10 +72,14 @@ func nativeAssetEffects(asset rules.NativeEconomyAsset, wonder bool) (nativeEcon
 	var result nativeEconomicEffects
 	seen := map[string]bool{}
 	for _, field := range fields {
+		if field.Key == "OffenseBonusAir" && (len(pipeline) == 0 || !pipeline[0]) {
+			return result, fmt.Errorf("unsupported core field OffenseBonusAir")
+		}
 		// Non-economic fields are explicitly excluded, not treated as unknown yields.
 		switch field.Key {
-		case "Description", "DefaultIcon", "EnableAdvance", "ObsoleteAdvance", "PrerequisiteBuilding", "ProductionCost", "Upkeep", "Sound", "Movie", "CantBuildInSea", "CantBuildOnLand", "CoastalBuilding", "RequiresLandCity", "RequiresWaterCity", "IsReligious", "DefendersPercent", "OffenseBonusLand", "OffenseBonusWater", "CityWalls", "ProtectFromNukes", "ProtectFromBioAgents", "ProtectFromNanoVirus", "PreventConversion", "PreventSlavery", "DefendAgainstSpies", "PopulationPollutionPercent", "ProductionPollutionPercent", "PollutionAmount", "PollutionPercent", "LowerPeaceMovement", "RaiseOvercrowdingLevel", "RaiseMaxPopulation":
-			if field.Key != "LowerPeaceMovement" && field.Key != "RaiseOvercrowdingLevel" && field.Key != "RaiseMaxPopulation" {
+		case "Description", "DefaultIcon", "EnableAdvance", "ObsoleteAdvance", "PrerequisiteBuilding", "ProductionCost", "Upkeep", "Sound", "Movie", "CantBuildInSea", "CantBuildOnLand", "CoastalBuilding", "RequiresLandCity", "RequiresWaterCity", "IsReligious", "DefendersPercent", "OffenseBonusLand", "OffenseBonusWater", "OffenseBonusAir", "CityWalls", "ProtectFromNukes", "ProtectFromBioAgents", "ProtectFromNanoVirus", "PreventConversion", "PreventSlavery", "DefendAgainstSpies", "PopulationPollutionPercent", "ProductionPollutionPercent", "PollutionAmount", "PollutionPercent", "LowerPeaceMovement", "RaiseOvercrowdingLevel", "RaiseMaxPopulation":
+			pollution := len(pipeline) > 0 && pipeline[0] && (field.Key == "PopulationPollutionPercent" || field.Key == "ProductionPollutionPercent" || field.Key == "PollutionAmount" || field.Key == "PollutionPercent")
+			if !pollution && field.Key != "LowerPeaceMovement" && field.Key != "RaiseOvercrowdingLevel" && field.Key != "RaiseMaxPopulation" {
 				continue
 			}
 		}
@@ -72,6 +88,14 @@ func nativeAssetEffects(asset rules.NativeEconomyAsset, wonder bool) (nativeEcon
 		}
 		seen[field.Key] = true
 		switch field.Key {
+		case "Capitol":
+			result.capitol = true
+			continue
+		case "NoPollutionUnhappiness":
+			if len(pipeline) > 0 && pipeline[0] {
+				result.noPollutionUnhappiness = true
+			}
+			continue
 		case "Brokerage":
 			result.brokerage = true
 			continue
@@ -94,7 +118,7 @@ func nativeAssetEffects(asset rules.NativeEconomyAsset, wonder bool) (nativeEcon
 			result.buildingEverywhere = append(result.buildingEverywhere, field.Values[0])
 			continue
 		// These capabilities do not alter this city's source economic pipeline.
-		case "Capitol", "NuclearPlant", "Television", "ForceField", "Airport", "AllowGrunts", "HealUnits", "GlobalRadar", "IncreaseBoatMovement", "IncreaseHp", "IncreaseRegard", "FreeSlaves", "EliminateNukes", "ProtectFromBarbarians", "ReformCities", "RevoltingCitiesJoinPlayer", "SpiesEverywhere", "EmbassiesEverywhereEvenAtWar", "CloseEmbassies", "EnableParkRangers", "StartGaiaController", "ReduceReadinessCost", "PollutersToParks", "NoPollutionUnhappiness":
+		case "NuclearPlant", "Television", "ForceField", "Airport", "AllowGrunts", "HealUnits", "GlobalRadar", "IncreaseBoatMovement", "IncreaseHp", "IncreaseRegard", "FreeSlaves", "EliminateNukes", "ProtectFromBarbarians", "ReformCities", "RevoltingCitiesJoinPlayer", "SpiesEverywhere", "EmbassiesEverywhereEvenAtWar", "CloseEmbassies", "EnableParkRangers", "StartGaiaController", "ReduceReadinessCost", "PollutersToParks":
 			continue
 		}
 		if len(field.Values) != 1 || len(field.Fields) != 0 {
@@ -105,6 +129,36 @@ func nativeAssetEffects(asset rules.NativeEconomyAsset, wonder bool) (nativeEcon
 			return result, fmt.Errorf("invalid native economic coefficient %s", field.Key)
 		}
 		switch field.Key {
+		case "FoodVat":
+			if len(pipeline) == 0 || !pipeline[0] {
+				return result, fmt.Errorf("unsupported core FoodVat")
+			}
+			// Released code consumes this flag only in starvation-warning UI;
+			// no source food/vat-pollution production callback writes it.
+		case "TemporaryFullHappiness":
+			if len(pipeline) == 0 || !pipeline[0] {
+				return result, fmt.Errorf("unsupported core temporary happiness")
+			}
+			// Actual wonder completion creates the timed city effect once.
+		case "DecEmpireSize", "DecreaseEmpireSize":
+			if len(pipeline) == 0 || !pipeline[0] {
+				return result, fmt.Errorf("unsupported core empire distance modifier")
+			}
+			result.decreaseEmpireSize = value
+		case "PopulationPollutionPercent":
+			result.populationPollution = value
+		case "ProductionPollutionPercent":
+			result.productionPollution = value
+		case "PollutionPercent":
+			result.populationPollution = value
+			result.productionPollution = value
+		case "PollutionAmount":
+			result.flatPollution = value
+		case "StarvationProtection":
+			if len(pipeline) == 0 || !pipeline[0] {
+				return result, fmt.Errorf("unsupported core starvation protection")
+			}
+			result.starvationProtection = int(value)
 		case "FoodPercent":
 			result.food = value
 		case "ProductionPercent":
@@ -195,7 +249,7 @@ func (i *NativeEconomicInspector) cityEffects(city City, nation Nation) (nativeE
 		if obsolete {
 			continue
 		}
-		effects, err := nativeAssetEffects(asset, true)
+		effects, err := nativeAssetEffects(asset, true, nativePipeline(i.runtime))
 		if err != nil {
 			return result, err
 		}
@@ -210,6 +264,9 @@ func (i *NativeEconomicInspector) cityEffects(city City, nation Nation) (nativeE
 		} else {
 			effects.localScientists = 0
 			effects.localTradeMultiplier = 0
+			effects.populationPollution = 0
+			effects.productionPollution = 0
+			effects.flatPollution = 0
 		}
 		result.add(effects)
 	}
@@ -224,7 +281,7 @@ func (i *NativeEconomicInspector) cityEffects(city City, nation Nation) (nativeE
 		if obsolete {
 			continue
 		}
-		effects, err := nativeAssetEffects(asset, false)
+		effects, err := nativeAssetEffects(asset, false, nativePipeline(i.runtime))
 		if err != nil {
 			return result, err
 		}

@@ -23,17 +23,67 @@ func nativeEconomicYield(state State, city City, runtime *rules.RuntimeRules) (e
 	return economicYield{yield: result.Yield(), franchiseOwnerID: result.FranchiseOwnerID, franchiseLoss: result.FranchiseLoss, grossProduction: result.GrossProduction, grossGold: result.GrossGold, netGold: result.NetGold + result.Wages + result.Upkeep, wages: result.Wages, upkeep: result.Upkeep}, nil
 }
 
-func advanceNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeRules) error {
-	inspector, err := newNativeEconomicInspector(*state, runtime, nil)
+func advanceNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeRules, annualContexts ...*nativeAnnualContext) error {
+	ctx := context.Background()
+	var annual *nativeAnnualContext
+	var inspector *NativeEconomicInspector
+	var err error
+	if len(annualContexts) > 0 && annualContexts[0] != nil {
+		annual = annualContexts[0]
+		if err := annual.afterProduction(); err != nil {
+			return err
+		}
+		inspector = annual.inspector
+		ctx = annual.ctx
+	} else {
+		inspector, err = newNativeEconomicInspector(*state, runtime, nil)
+		if err != nil {
+			return err
+		}
+	}
+	if nativePipeline(runtime) {
+		if err := advanceNativeCityEcology(state, city, inspector); err != nil {
+			return err
+		}
+	}
+	result, err := inspector.City(ctx, city.ID, city.OwnerID, nil, nil)
 	if err != nil {
 		return err
 	}
-	result, err := inspector.City(context.Background(), city.ID, city.OwnerID, nil, nil)
-	if err != nil {
-		return err
-	}
-	if result == nil || !result.HappinessKnown {
+	if result == nil || (!result.HappinessKnown && !(nativePipeline(runtime) && city.NativeEconomy.OwnerTransition)) {
 		return ErrNativeEconomyUnavailable
+	}
+	if nativePipeline(runtime) {
+		before := *result
+		support, err := applyNativePipelineSupport(state, city, runtime, result.GrossGold, result.Wages, result.Upkeep)
+		if err != nil {
+			return err
+		}
+		if inspector.actualSupport == nil {
+			inspector.actualSupport = map[string]nativeSupportResult{}
+		}
+		inspector.actualSupport[city.ID] = support
+		defer delete(inspector.actualSupport, city.ID)
+		inspector.effects = map[string]nativeEconomicEffects{}
+		inspector.state = *state
+		result, err = inspector.City(ctx, city.ID, city.OwnerID, nil, nil)
+		if err != nil {
+			return err
+		}
+		if result == nil || (!result.HappinessKnown && !city.NativeEconomy.OwnerTransition) {
+			return ErrNativeEconomyUnavailable
+		}
+		// Food/production were processed before support sales; science/trade and
+		// final happiness consume the ACTUAL surviving buildings instead.
+		result.ProducedFood = before.ProducedFood
+		result.FoodConsumed = before.FoodConsumed
+		result.FoodDelta = before.FoodDelta
+		result.GrowthRate = before.GrowthRate
+		result.GrossProduction = before.GrossProduction
+		result.NetProduction = before.NetProduction
+		result.FranchiseLoss = before.FranchiseLoss
+		result.Wages = before.Wages
+		result.Upkeep = before.Upkeep
 	}
 	nation := nationForID(state, nationForPlayer(*state, city.OwnerID))
 	if nation == nil {
@@ -50,12 +100,19 @@ func advanceNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeRu
 	if err != nil {
 		return err
 	}
+	if annual != nil && annual.production != nil {
+		if production, known := annual.production[city.ID]; known {
+			result.GrossProduction = production.GrossProduction
+			result.NetProduction = production.NetProduction
+			result.FranchiseLoss = production.FranchiseLoss
+		}
+	}
 	social := EconomicSocialSettings{Workday: *nation.Workday, Wages: *nation.Wages, Rations: *nation.Rations}
-	result.Happiness, result.NextCrime, result.cache, err = inspector.happiness(context.Background(), *city, *nation, social, gov, effects, result.cache, true)
+	result.Happiness, result.NextCrime, result.cache, err = inspector.happiness(ctx, *city, *nation, social, gov, effects, result.cache, annual == nil || annual.production == nil)
 	if err != nil {
 		return err
 	}
-	if result.FoodDelta < 0 && result.GrowthRate < 0 && city.StarvationTurns <= 0 {
+	if !nativePipeline(runtime) && result.FoodDelta < 0 && result.GrowthRate < 0 && city.StarvationTurns <= 0 {
 		return fmt.Errorf("native unprotected starvation signed-debt callbacks unsupported")
 	}
 	city.Yields = result.Yield()
@@ -64,16 +121,26 @@ func advanceNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeRu
 	city.NativeEconomy.FoodDelta = math.Max(-maxFood, math.Min(result.FoodDelta, maxFood))
 	city.Happiness = int(result.Happiness)
 	city.CrimePercent = int(result.NextCrime * 100)
-	if result.FranchiseLoss > 0 {
+	if result.FranchiseLoss > 0 && (annual == nil || annual.production == nil) {
 		addFranchiseProduction(state, result.FranchiseOwnerID, result.FranchiseLoss)
 	}
-	applyCityRiotState(state, city)
-	if city.Rioting {
+	if !nativePipeline(runtime) {
+		applyCityRiotState(state, city)
+	}
+	if city.Rioting && !nativePipeline(runtime) {
 		city.NativeEconomy.NetProduction = 0
 		city.NativeEconomy.NetGold = 0
 		city.NativeEconomy.Science = 0
 	}
+	if nativePipeline(runtime) {
+		if err := creditNativeCityIncome(state, city, result); err != nil {
+			return err
+		}
+	}
 	advanceTemporaryCityEffects(city)
+	if nativePipeline(runtime) {
+		return advanceNativePipelinePopulation(state, city, runtime, result, effects)
+	}
 	// GrowOrStarve owns a 10,000-person fractional population accumulator. Never
 	// run the legacy food-store threshold growth on the native pin as well.
 	rate := result.GrowthRate
@@ -113,6 +180,11 @@ func nativeSizeIndex(profile *rules.RuntimeNativeEconomy, population int) int {
 // rank-dependent bonus is involved. Incoming conversion is an actual ordinary
 // transfer here, never an omniscient AI forecast of foreign city output.
 func advanceNativeTreasury(state *State, runtime *rules.RuntimeRules) error {
+	if nativePipeline(runtime) {
+		if err := preflightNativeCityIncomeReceipts(*state); err != nil {
+			return err
+		}
+	}
 	income := map[string]int64{}
 	for _, city := range state.Cities {
 		if city.NativeEconomy == nil || !city.NativeEconomy.Evaluated {
@@ -122,6 +194,9 @@ func advanceNativeTreasury(state *State, runtime *rules.RuntimeRules) error {
 			return err
 		}
 		cache := city.NativeEconomy
+		if nativePipeline(runtime) {
+			continue
+		}
 		income[nationForPlayer(*state, city.OwnerID)] += int64(cache.NetGold)
 		if cache.ConvertedGold > 0 && cache.ConvertedToPlayerID != "" {
 			recipient := nationForPlayer(*state, cache.ConvertedToPlayerID)
@@ -149,6 +224,23 @@ func advanceNativeTreasury(state *State, runtime *rules.RuntimeRules) error {
 			return fmt.Errorf("native treasury exceeds source range")
 		}
 		nation.Gold = int(next)
+	}
+	if nativePipeline(runtime) {
+		for n := range state.Nations {
+			if state.Nations[n].NativeEconomy != nil && state.Nations[n].NativeEconomy.Income != nil {
+				state.Nations[n].NativeEconomy.Income.Settled = true
+			}
+		}
+	}
+	if err := normalizeNativePipelineWages(state, runtime); err != nil {
+		return err
+	}
+	if nativePipeline(runtime) {
+		inspector, err := newNativeEconomicInspector(*state, runtime, nil)
+		if err != nil {
+			return err
+		}
+		return refreshNativePipelinePostCityHappiness(state, inspector)
 	}
 	return nil
 }

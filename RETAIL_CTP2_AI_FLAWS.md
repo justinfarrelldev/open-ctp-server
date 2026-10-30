@@ -590,7 +590,7 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Chosen correction:** Under the explicit new full economic pipeline only, recompute actual own non-slave wage requirement from zero for each bounded legal candidate and lower through-2 until the actual post-city treasury covers it or the minimum is reached. Preserve source post-city timing and ordinary happiness refresh. Do not perform a second payment: the later `UnitData::SupportBuildings:4920` and `PayWages:697` wrappers are assert/return stubs, whereas the real city support already paid. No human/AI distinction, fake money or rollback/RNG change.
 
-**Status:** Source audited and correction approved; actual automatic funding/callback implementation, source numeric fixtures and full pipeline integration are pending in the economic lane. No original-binary crash/trace claim.
+**Status:** Implemented in the explicit opt-in native pipeline with bounded per-candidate recomputation through-2 and real shared post-city callback tests. Parent integrates source-ordered all-city prepass/production/support/immediate income/post-treasury happiness, both controllers/restart and full/race/vet gates. Actual source per-participant/year/world-ecology/controller integration is still unfinished; no default activation or original-binary crash/trace claim.
 
 ## AI-068 — City funding re-debits a paid wage gap and mishandles sale overshoot
 
@@ -598,7 +598,7 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Chosen correction:** Clear only an actually paid/saturated wage gap before building support so the same gap is paid once. Read-only projected deficits remain truthful unpaid requirements; probes do not sell/debit. Saturate only the actual remaining building deficit. Preserve the source's DB-first tied cheapest-positive-upkeep building selection and half production-cost proceeds into CITY trade. Preserve the source's automatic-sale surplus discard rather than inventing a treasury bonus; never zero an unrelated wallet or invoke a negative debit for positive trade. New full-pipeline pin only; old v1/v2 remain unchanged.
 
-**Status:** Source control flow/literal counterexamples audited and corrected semantics approved; implementation and ordinary both-controller/year/restart/cash/RNG fixtures are pending in the economic lane. Independent binary verification is deferred.
+**Status:** Implemented in the opt-in shared native pipeline: literal100->97 (not94), positive-sale forfeiture without unrelated wallet wipe, DB-order maintenance sales and actual both-controller year/restart tests. Actual source per-city income/conversion receipts now survive later spending/city death without duplicate treasury credit. Manual sale is distinct, actual ordinary half-cost TREASURY payment; HTTP/current-phase management and owner-only actual Inspector->projection->body integration pass. Full per-player/world/controller acceptance remains open. Independent binary verification is deferred.
 
 ## AI-069 — Threat response overwrites sender and leaves receiver unset
 
@@ -638,7 +638,7 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Chosen correction:** Count every iterator position, including protected-center occurrences, consistently. The selected center has no effect; the final noncenter position is reachable. Preserve actual threshold/chance/target draw gates and normal terrain eligibility. Existing explicitly pinned server-rectangular geometry remains AI-016/021's adaptation: use its declared row/column projection, actual per-city influence membership and wrapped position multiplicity, not a fabricated source-skew ordinal claim. Foreign-city influence is not interchangeable with national ownership.
 
-**Status:** Independently reread source confirms the defect; correction and literal protected-center/final-position/competing-city/wrapped-multiplicity regressions are approved and pending in the economic pipeline lane. The earlier unfiltered circular footprint in an unmerged Go checkpoint was a SEPARATE Go-port/fixture error, not this source defect; its purported unfiltered-source comment has been withdrawn. No live activation or original-binary verification claimed.
+**Status:** Implemented and parent source reviewed in the opt-in economic pipeline: protected-center/final-position/competing-city/wrapped-position multiplicity literals preserve actual draw gates under the declared server-rectangular projection. The earlier unfiltered circular footprint in a preliminary Go checkpoint was a SEPARATE Go-port/fixture error, not this source defect; its purported unfiltered-source comment has been withdrawn and the corrected checkpoint is integrated. No live activation or original-binary verification claimed.
 
 ## AI-074 — Threatened nuclear launch validates a Unit against the Army pool
 
@@ -687,6 +687,14 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 **Chosen correction:** Mark the actual selected actor and charge the single actual source movement/fuel cost for accepted theft attempts/outcomes, identically for humans and AI. Do not charge another member, duplicate fees or allow repeat/free robot specials. Rejected/stale trials commit no mechanics or RNG.
 
 **Status:** Source/wrapper/debit chain independently reread; native accepted success/failure/stopped-by-spies, controller equality, exact actor/fuel/cargo/restart/journal regressions and shared body integration pending. No live activation claimed.
+
+## AI-080 — River-head search fails to reset its inner row cursor for later columns
+
+**Source:** `gs/world/wldgen.cpp:World::NewGenerateRivers:2827–2867` sets ysrch once before the outer xsrch loop. The inner `for(;ysrch<yend;ysrch++)` exhausts that cursor in the first column; later columns are not searched. A higher eligible head in a later column is omitted. Source control-flow evidence, not an original-binary trace.
+
+**Chosen correction:** Reset ysrch to the region start for EACH x column, preserving region order, eligibility, strict comparison/ties and normally nondrawing head selection. Validate positive cell dimensions and coordinates, preserve declared geometry adaptation and actual subsequent global terrain/river RNG chronology.
+
+**Status:** Parent independently reread source; correction and second-column head/ineligible/row/bounds/wrap/draw-count regressions are approved and pending in native world ecology/regeneration. No legacy migration, live activation or complete-world claim.
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 

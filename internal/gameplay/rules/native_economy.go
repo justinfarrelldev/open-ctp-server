@@ -12,19 +12,23 @@ import (
 
 const NativeEconomyVersion = "ctp2-source-economy-v1"
 const NativeEconomyVersionV2 = "ctp2-source-economy-v2"
+const NativeEconomicPipelineV1 = "ctp2-source-economic-pipeline-v1"
 const NativeEconomyGeometry = "ctp-server-rectangular-city-radius-v1"
 const NativeEconomyDefaultMod = "ctp2-source-default-city-happiness-v1"
 
 type RuntimeNativeEconomy struct {
-	Version     string                    `json:"version"`
-	Geometry    string                    `json:"geometry"`
-	ModPolicy   string                    `json:"mod_policy"`
-	Constants   NativeEconomyConstants    `json:"constants"`
-	Pops        []NativeEconomyPop        `json:"pops"`
-	Sizes       []NativeEconomyCitySize   `json:"sizes"`
-	Governments []NativeEconomyGovernment `json:"governments"`
-	Buildings   []NativeEconomyAsset      `json:"buildings"`
-	Wonders     []NativeEconomyAsset      `json:"wonders"`
+	PipelineGovernments []NativeEconomicPipelineGovernment `json:"pipeline_governments,omitempty"`
+	PipelineConstants   *NativeEconomicPipelineConstants   `json:"pipeline_constants,omitempty"`
+	PipelineVersion     string                             `json:"pipeline_version,omitempty"`
+	Version             string                             `json:"version"`
+	Geometry            string                             `json:"geometry"`
+	ModPolicy           string                             `json:"mod_policy"`
+	Constants           NativeEconomyConstants             `json:"constants"`
+	Pops                []NativeEconomyPop                 `json:"pops"`
+	Sizes               []NativeEconomyCitySize            `json:"sizes"`
+	Governments         []NativeEconomyGovernment          `json:"governments"`
+	Buildings           []NativeEconomyAsset               `json:"buildings"`
+	Wonders             []NativeEconomyAsset               `json:"wonders"`
 }
 
 type NativeEconomyConstants struct {
@@ -125,6 +129,8 @@ func nativeJSONShape(raw []byte, typ reflect.Type) error {
 		return fmt.Errorf("null native economic field")
 	}
 	switch typ.Kind() {
+	case reflect.Pointer:
+		return nativeJSONShape(raw, typ.Elem())
 	case reflect.Struct:
 		decoder := json.NewDecoder(bytes.NewReader(raw))
 		token, err := decoder.Token()
@@ -232,6 +238,31 @@ func ValidateNativeEconomy(runtime RuntimeRules) error {
 	}
 	if !knownNativeEconomyVersion(p.Version) || p.Geometry != NativeEconomyGeometry || p.ModPolicy != NativeEconomyDefaultMod || runtime.PopulationVersion != "" {
 		return fmt.Errorf("unsupported/ambiguous native economy profile")
+	}
+	if p.PipelineVersion != "" && (p.PipelineVersion != NativeEconomicPipelineV1 || p.Version != NativeEconomyVersionV2) {
+		return fmt.Errorf("unsupported native economic pipeline")
+	}
+	if p.PipelineVersion != "" {
+		if err := validateNativePipelineConstants(p.PipelineConstants); err != nil {
+			return err
+		}
+		if len(p.PipelineGovernments) != len(p.Governments) {
+			return fmt.Errorf("pipeline government cohort incomplete")
+		}
+		seen := map[string]bool{}
+		for _, g := range p.PipelineGovernments {
+			if math.IsNaN(g.ConquestDistress) || math.IsInf(g.ConquestDistress, 0) || math.Abs(g.ConquestDistress) > 1e6 || seen[g.ID] || math.IsNaN(g.PollutionCoefficient) || math.IsInf(g.PollutionCoefficient, 0) || g.PollutionCoefficient < 0 || g.PollutionCoefficient > 1e6 {
+				return fmt.Errorf("invalid pipeline government")
+			}
+			seen[g.ID] = true
+		}
+		for _, g := range p.Governments {
+			if !seen[g.ID] {
+				return fmt.Errorf("missing pipeline government coefficient")
+			}
+		}
+	} else if p.PipelineConstants != nil || p.PipelineGovernments != nil {
+		return fmt.Errorf("unbound pipeline constants")
 	}
 	if d := runtime.DifficultyEffects(); d != nil && d.ControllerPolicy != ControllerNeutralDifficultyV1 {
 		return fmt.Errorf("native economy requires controller-neutral difficulty")

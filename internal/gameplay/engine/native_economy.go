@@ -9,6 +9,7 @@ import (
 	"io"
 	"math"
 	"reflect"
+	"strings"
 	"sync"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -22,33 +23,37 @@ const NativeEconomicForecastVersion = "ctp2-source-own-economic-forecast-v1"
 // caches are unknown, never reconstructed from integer Happiness/CrimePercent.
 // All fields are required in persisted nonnil state, including explicit zeros.
 type NativeCityEconomyState struct {
-	Version             string  `json:"version"`
-	OwnerID             string  `json:"owner_id"`
-	CityID              string  `json:"city_id"`
-	RulesHash           string  `json:"rules_hash"`
-	CreatedTurn         int     `json:"created_turn"`
-	Turn                int     `json:"turn"`
-	Happiness           float64 `json:"happiness"`
-	Crime               float64 `json:"crime"`
-	TooManyCities       float64 `json:"too_many_cities"`
-	ConquestDistress    float64 `json:"conquest_distress"`
-	EmpireDistance      float64 `json:"empire_distance"`
-	Timed               float64 `json:"timed"`
-	FoodConsumed        float64 `json:"food_consumed"`
-	FoodDelta           float64 `json:"food_delta"`
-	GrowthRate          int     `json:"growth_rate"`
-	PartialPopulation   int     `json:"partial_population"`
-	ProducedFood        int     `json:"produced_food"`
-	GrossProduction     int     `json:"gross_production"`
-	NetProduction       int     `json:"net_production"`
-	GrossGold           int     `json:"gross_gold"`
-	NetGold             int     `json:"net_gold"`
-	Science             int     `json:"science"`
-	ConvertedGold       int     `json:"converted_gold"`
-	ConvertedToPlayerID string  `json:"converted_to_player_id"`
-	Value               int     `json:"value"`
-	RouteGold           int     `json:"route_gold"`
-	Evaluated           bool    `json:"evaluated"`
+	OwnerTransition     bool                    `json:"owner_transition,omitempty"`
+	ManualSaleTurn      *int                    `json:"manual_sale_turn,omitempty"`
+	Capital             *NativeCapitalCostState `json:"capital,omitempty"`
+	Ecology             *NativeCityEcologyState `json:"ecology,omitempty"`
+	Version             string                  `json:"version"`
+	OwnerID             string                  `json:"owner_id"`
+	CityID              string                  `json:"city_id"`
+	RulesHash           string                  `json:"rules_hash"`
+	CreatedTurn         int                     `json:"created_turn"`
+	Turn                int                     `json:"turn"`
+	Happiness           float64                 `json:"happiness"`
+	Crime               float64                 `json:"crime"`
+	TooManyCities       float64                 `json:"too_many_cities"`
+	ConquestDistress    float64                 `json:"conquest_distress"`
+	EmpireDistance      float64                 `json:"empire_distance"`
+	Timed               float64                 `json:"timed"`
+	FoodConsumed        float64                 `json:"food_consumed"`
+	FoodDelta           float64                 `json:"food_delta"`
+	GrowthRate          int                     `json:"growth_rate"`
+	PartialPopulation   int                     `json:"partial_population"`
+	ProducedFood        int                     `json:"produced_food"`
+	GrossProduction     int                     `json:"gross_production"`
+	NetProduction       int                     `json:"net_production"`
+	GrossGold           int                     `json:"gross_gold"`
+	NetGold             int                     `json:"net_gold"`
+	Science             int                     `json:"science"`
+	ConvertedGold       int                     `json:"converted_gold"`
+	ConvertedToPlayerID string                  `json:"converted_to_player_id"`
+	Value               int                     `json:"value"`
+	RouteGold           int                     `json:"route_gold"`
+	Evaluated           bool                    `json:"evaluated"`
 }
 
 func (p *NativeCityEconomyState) UnmarshalJSON(raw []byte) error {
@@ -69,9 +74,13 @@ func decodeNativeEconomyCache(raw []byte, target any) error {
 		return fmt.Errorf("native city cache requires object")
 	}
 	expected := map[string]bool{}
+	required := map[string]bool{}
 	typ := reflect.TypeOf(target).Elem()
 	for n := 0; n < typ.NumField(); n++ {
-		expected[typ.Field(n).Tag.Get("json")] = true
+		tag := typ.Field(n).Tag.Get("json")
+		name := strings.Split(tag, ",")[0]
+		expected[name] = true
+		required[name] = !strings.Contains(tag, ",omitempty")
 	}
 	seen := map[string]bool{}
 	for decoder.More() {
@@ -92,8 +101,13 @@ func decodeNativeEconomyCache(raw []byte, target any) error {
 	if _, err = decoder.Token(); err != nil {
 		return err
 	}
-	if decoder.Decode(new(any)) != io.EOF || len(seen) != len(expected) {
-		return fmt.Errorf("incomplete native city cache")
+	if decoder.Decode(new(any)) != io.EOF {
+		return fmt.Errorf("trailing native economy cache")
+	}
+	for name, needed := range required {
+		if needed && !seen[name] {
+			return fmt.Errorf("incomplete native economy cache")
+		}
 	}
 	return json.Unmarshal(raw, target)
 }
@@ -102,6 +116,18 @@ func cloneNativeCityEconomy(p *NativeCityEconomyState) *NativeCityEconomyState {
 		return nil
 	}
 	next := *p
+	if p.ManualSaleTurn != nil {
+		turn := *p.ManualSaleTurn
+		next.ManualSaleTurn = &turn
+	}
+	if p.Capital != nil {
+		capital := *p.Capital
+		next.Capital = &capital
+	}
+	if p.Ecology != nil {
+		ecology := *p.Ecology
+		next.Ecology = &ecology
+	}
 	return &next
 }
 func validateNativeCityEconomy(state State, city City, runtime *rules.RuntimeRules) error {
@@ -109,7 +135,7 @@ func validateNativeCityEconomy(state State, city City, runtime *rules.RuntimeRul
 	if p == nil {
 		return nil
 	}
-	if runtime == nil || runtime.NativeEconomy == nil || p.Version != runtime.NativeEconomy.Version || p.OwnerID != city.OwnerID || p.CityID != city.ID || p.RulesHash != state.Rules.ContentHash || p.CreatedTurn < 0 || p.Turn < p.CreatedTurn || p.Turn > state.Phase.Turn || p.PartialPopulation < 0 || p.PartialPopulation >= 10000 || p.Crime < 0 || p.Crime > 1 {
+	if runtime == nil || runtime.NativeEconomy == nil || p.Version != runtime.NativeEconomy.Version || p.OwnerID != city.OwnerID || p.CityID != city.ID || p.RulesHash != state.Rules.ContentHash || p.CreatedTurn < 0 || p.Turn < p.CreatedTurn || p.Turn > state.Phase.Turn || (!nativePipeline(runtime) && (p.PartialPopulation < 0 || p.PartialPopulation >= 10000)) || p.PartialPopulation < math.MinInt32 || p.PartialPopulation > math.MaxInt32 || p.Crime < 0 || p.Crime > 1 {
 		return fmt.Errorf("invalid/unpinned native city cache")
 	}
 	for _, value := range []float64{p.Happiness, p.Crime, p.TooManyCities, p.ConquestDistress, p.EmpireDistance, p.Timed, p.FoodConsumed, p.FoodDelta} {
@@ -117,7 +143,19 @@ func validateNativeCityEconomy(state State, city City, runtime *rules.RuntimeRul
 			return fmt.Errorf("nonfinite/unbounded native city cache")
 		}
 	}
-	return nil
+	if p.Ecology != nil && !nativePipeline(runtime) {
+		return fmt.Errorf("unbound native ecology")
+	}
+	if p.ManualSaleTurn != nil && (!nativePipeline(runtime) || *p.ManualSaleTurn < p.CreatedTurn || *p.ManualSaleTurn > state.Phase.Turn) {
+		return fmt.Errorf("invalid native manual sale turn")
+	}
+	if p.Capital != nil && !nativePipeline(runtime) {
+		return fmt.Errorf("unbound native capital cost")
+	}
+	if err := validateNativeCapitalCost(state, city); err != nil {
+		return err
+	}
+	return validateNativeCityEcology(state, city)
 }
 
 func initializeNativeCityEconomy(state *State, cityID string, runtime *rules.RuntimeRules) error {
@@ -142,6 +180,12 @@ func initializeNativeCityEconomy(state *State, cityID string, runtime *rules.Run
 		}
 	}
 	city.NativeEconomy = &NativeCityEconomyState{Version: runtime.NativeEconomy.Version, OwnerID: city.OwnerID, CityID: city.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Happiness: float64(difficulty.BaseContentment)}
+	if nativePipeline(runtime) {
+		appendNativeOwnedCity(state, city.OwnerID, city.ID)
+		city.StarvationTurns = runtime.NativeEconomy.PipelineConstants.BaseStarvationProtection
+		city.NativeEconomy.Capital = &NativeCapitalCostState{Version: NativeCapitalCostVersion, OwnerID: city.OwnerID, CityID: city.ID, RulesHash: state.Rules.ContentHash, Turn: state.Phase.Turn}
+		city.NativeEconomy.Ecology = &NativeCityEcologyState{Version: NativeCityEcologyVersion, OwnerID: city.OwnerID, CityID: city.ID, RulesHash: state.Rules.ContentHash, Turn: state.Phase.Turn}
+	}
 	return nil
 }
 
@@ -175,7 +219,7 @@ func (r NativeCityEconomicResult) State() *NativeCityEconomyState {
 	next.Crime = r.NextCrime
 	next.GrowthRate = r.GrowthRate
 	next.Value = r.Value
-	return &next
+	return cloneNativeCityEconomy(&next)
 }
 func (r NativeCityEconomicResult) Yield() Yield {
 	return Yield{Food: r.ProducedFood, Production: r.NetProduction, Gold: r.NetGold, Science: r.Science}
@@ -185,6 +229,8 @@ func (r NativeCityEconomicResult) Yield() Yield {
 // authorized own city facts. Prepared coordinate/static indexes are reused for
 // all absolute candidates; neither State nor this object is controller input.
 type NativeEconomicInspector struct {
+	actualSupport      map[string]nativeSupportResult
+	live               *nativeAnnualContext
 	state              State
 	runtime            *rules.RuntimeRules
 	coordinates        map[[2]int]Tile
@@ -429,9 +475,12 @@ func (i *NativeEconomicInspector) City(ctx context.Context, cityID, actor string
 	result.Upkeep = effects.upkeep
 	trade := basis.Gold - result.Wages - result.Upkeep
 	// Source shortage/sale callbacks are not approximated by clamping a forecast.
-	if trade < 0 {
+	if actual, known := i.actualSupport[city.ID]; known {
+		trade = actual.Trade
+	} else if trade < 0 && !nativePipeline(i.runtime) {
 		return nil, fmt.Errorf("native wage/building shortfall callbacks unsupported")
 	}
+
 	percent := nationSciencePercent(*nation, maxSciencePercentForNation(*nation))
 	science := nativeStep(math.Ceil(float64(max(0, trade))*float64(percent)/100), &err)
 	trade -= science
@@ -524,6 +573,11 @@ func (i *NativeEconomicInspector) specialists(nation Nation) [5]int {
 	return result
 }
 func (i *NativeEconomicInspector) collect(ctx context.Context, city City, workers int) (Yield, error) {
+	if i.live != nil {
+		if basis, known := i.live.collected[city.ID]; known {
+			return basis, nil
+		}
+	}
 	sizes := i.runtime.NativeEconomy.Sizes
 	// AI-065: source AdjustSizeIndices used only ordinary workers while the
 	// collection numerator also counted slaves, allowing >100% utilization.
@@ -572,7 +626,7 @@ func (i *NativeEconomicInspector) collect(ctx context.Context, city City, worker
 			if !valid {
 				continue
 			}
-			tile, ok := i.coordinates[point]
+			tile, ok := i.tileAt(point)
 			if !ok || seen[tile.ID] || tile.InfluenceCityID != city.ID {
 				continue
 			}

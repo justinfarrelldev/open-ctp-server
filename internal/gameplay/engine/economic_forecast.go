@@ -72,6 +72,7 @@ type OwnEconomicCityForecast struct {
 }
 
 type OwnEconomicForecast struct {
+	SourceSliderMoney *NativeSourceSliderMoney `json:"source_slider_money,omitempty"`
 	// False means cash is unavailable, not zero. Shared-v1 city probes omit
 	// authoritative science/conversion/difficulty/other-income bookkeeping.
 	// Independently known specialist/resource metrics remain usable.

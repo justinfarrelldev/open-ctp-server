@@ -80,6 +80,25 @@ func ImportNativeEconomy(directory string, runtime RuntimeRules) (*RuntimeNative
 	return importNativeEconomy(directory, runtime, NativeEconomyVersion)
 }
 
+// ImportNativeEconomicPipeline explicitly selects the complete source pipeline
+// contract. Admission is not an assertion that every execution callback exists.
+func ImportNativeEconomicPipeline(directory string, runtime RuntimeRules) (*RuntimeNativeEconomy, error) {
+	p, err := ImportNativeEconomyV2(directory, runtime)
+	if err != nil {
+		return nil, err
+	}
+	p.PipelineConstants, err = importNativePipelineConstants(directory)
+	if err != nil {
+		return nil, err
+	}
+	p.PipelineGovernments, err = importNativePipelineGovernments(directory)
+	if err != nil {
+		return nil, err
+	}
+	p.PipelineVersion = NativeEconomicPipelineV1
+	return p, nil
+}
+
 // ImportNativeEconomyV2 opts into required source player histories. It does not
 // upgrade v1 pins or initialize existing players; actual fresh-player creation
 // must explicitly construct the v2 canonical player cache.

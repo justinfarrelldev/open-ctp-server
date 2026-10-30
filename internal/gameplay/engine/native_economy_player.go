@@ -10,15 +10,18 @@ import (
 // NativeNationEconomyState retains PlayHap's source doubles, never shared centis.
 // Constructor-only zero history is explicit; nil is unknown, not zero.
 type NativeNationEconomyState struct {
-	Version           string  `json:"version"`
-	OwnerID           string  `json:"owner_id"`
-	NationID          string  `json:"nation_id"`
-	RulesHash         string  `json:"rules_hash"`
-	CreatedTurn       int     `json:"created_turn"`
-	Turn              int     `json:"turn"`
-	RawOverseasDefeat float64 `json:"raw_overseas_defeat"`
-	RawHomeDefeat     float64 `json:"raw_home_defeat"`
-	Evaluated         bool    `json:"evaluated"`
+	Income            *NativePlayerIncome     `json:"income,omitempty"`
+	CityOrder         *NativeOwnedCityOrder   `json:"city_order,omitempty"`
+	Peace             *NativePlayerPeaceState `json:"peace,omitempty"`
+	Version           string                  `json:"version"`
+	OwnerID           string                  `json:"owner_id"`
+	NationID          string                  `json:"nation_id"`
+	RulesHash         string                  `json:"rules_hash"`
+	CreatedTurn       int                     `json:"created_turn"`
+	Turn              int                     `json:"turn"`
+	RawOverseasDefeat float64                 `json:"raw_overseas_defeat"`
+	RawHomeDefeat     float64                 `json:"raw_home_defeat"`
+	Evaluated         bool                    `json:"evaluated"`
 }
 
 func (p *NativeNationEconomyState) UnmarshalJSON(raw []byte) error {
@@ -35,6 +38,20 @@ func cloneNativeNationEconomy(p *NativeNationEconomyState) *NativeNationEconomyS
 		return nil
 	}
 	next := *p
+	if p.Income != nil {
+		income := *p.Income
+		income.CityIDs = append([]string{}, p.Income.CityIDs...)
+		next.Income = &income
+	}
+	if p.CityOrder != nil {
+		order := *p.CityOrder
+		order.IDs = append([]string{}, p.CityOrder.IDs...)
+		next.CityOrder = &order
+	}
+	if p.Peace != nil {
+		peace := *p.Peace
+		next.Peace = &peace
+	}
 	return &next
 }
 
@@ -77,6 +94,10 @@ func InitializeNativeEconomyPlayer(state *State, actor string) error {
 		return fmt.Errorf("native player constructor cannot reconstruct prior casualties/history")
 	}
 	nation.NativeEconomy = &NativeNationEconomyState{Version: rules.NativeEconomyVersionV2, OwnerID: actor, NationID: nation.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn}
+	if nativePipeline(runtime) {
+		nation.NativeEconomy.CityOrder = &NativeOwnedCityOrder{Version: NativeOwnedCityOrderVersion, OwnerID: actor, RulesHash: state.Rules.ContentHash, IDs: []string{}}
+		nation.NativeEconomy.Peace = &NativePlayerPeaceState{Version: NativePlayerPeaceVersion, OwnerID: actor, RulesHash: state.Rules.ContentHash, Turn: state.Phase.Turn}
+	}
 	return nil
 }
 
@@ -107,7 +128,22 @@ func validateNativeNationEconomy(state State, nation Nation, runtime *rules.Runt
 	if !p.Evaluated && (p.RawHomeDefeat != 0 || p.RawOverseasDefeat != 0 || p.Turn != p.CreatedTurn) {
 		return fmt.Errorf("native constructor-only history is not source initial state")
 	}
-	return nil
+	if p.Peace != nil && !nativePipeline(runtime) {
+		return fmt.Errorf("unbound native player peace cache")
+	}
+	if p.Income != nil && !nativePipeline(runtime) {
+		return fmt.Errorf("unbound native actual income")
+	}
+	if err := validateNativePlayerIncome(state, p.Income, p.OwnerID); err != nil {
+		return err
+	}
+	if p.CityOrder != nil && !nativePipeline(runtime) {
+		return fmt.Errorf("unbound native city order")
+	}
+	if err := validateNativeOwnedCityOrder(state, p.CityOrder, p.OwnerID); err != nil {
+		return err
+	}
+	return validateNativePlayerPeace(state, nation)
 }
 
 func advanceNativePlayerPeaceMovement(state *State, runtime *rules.RuntimeRules) error {
@@ -116,6 +152,14 @@ func advanceNativePlayerPeaceMovement(state *State, runtime *rules.RuntimeRules)
 		value NativeNationEconomyState
 	}
 	updates := []update{}
+	var prepared *NativeEconomicInspector
+	if nativePipeline(runtime) {
+		var err error
+		prepared, err = newNativeEconomicInspector(*state, runtime, nil)
+		if err != nil {
+			return err
+		}
+	}
 	owners := map[string]string{}
 	for _, player := range state.Players {
 		if _, duplicate := owners[player.NationID]; duplicate {
@@ -134,10 +178,10 @@ func advanceNativePlayerPeaceMovement(state *State, runtime *rules.RuntimeRules)
 			return err
 		}
 		p := *nation.NativeEconomy
-		if p.Evaluated && p.Turn == state.Phase.Turn {
+		if p.Evaluated && p.Turn == state.Phase.Turn && (!nativePipeline(runtime) || p.Peace != nil) {
 			continue
 		}
-		if (p.Evaluated && state.Phase.Turn-p.Turn != 1) || (!p.Evaluated && state.Phase.Turn-p.CreatedTurn > 1) {
+		if (p.Evaluated && state.Phase.Turn != p.Turn && state.Phase.Turn-p.Turn != 1) || (!p.Evaluated && state.Phase.Turn-p.CreatedTurn > 1) {
 			return fmt.Errorf("native player callback history has missing years")
 		}
 		home, overseas := 0, 0
@@ -160,8 +204,17 @@ func advanceNativePlayerPeaceMovement(state *State, runtime *rules.RuntimeRules)
 		if g == nil && (home != 0 || overseas != 0 || p.RawHomeDefeat != 0 || p.RawOverseasDefeat != 0) {
 			return ErrNativeEconomyUnavailable
 		}
-		p.RawHomeDefeat = (1-g["HomeDefeatDecay"])*p.RawHomeDefeat + g["HomeDefeatCoef"]*float64(home)
-		p.RawOverseasDefeat = (1-g["OverseasDefeatDecay"])*p.RawOverseasDefeat + g["OverseasDefeatCoef"]*float64(overseas)
+		if !p.Evaluated || p.Turn != state.Phase.Turn {
+			p.RawHomeDefeat = (1-g["HomeDefeatDecay"])*p.RawHomeDefeat + g["HomeDefeatCoef"]*float64(home)
+			p.RawOverseasDefeat = (1-g["OverseasDefeatDecay"])*p.RawOverseasDefeat + g["OverseasDefeatCoef"]*float64(overseas)
+		}
+		if prepared != nil {
+			var err error
+			p.Peace, err = captureNativePlayerPeace(prepared, p.OwnerID, g)
+			if err != nil {
+				return err
+			}
+		}
 		p.Turn = state.Phase.Turn
 		p.Evaluated = true
 		copy := nation

@@ -50,6 +50,7 @@ type economicObservedCity struct {
 }
 
 type ownedEconomicReader struct {
+	version  string
 	identity ControllerIdentity
 	revision int64
 	turn     int
@@ -100,7 +101,11 @@ func (r *ownedEconomicReader) query(ctx context.Context, cityID string, counts m
 			}
 		}
 	}
-	request := engine.OwnEconomicForecastRequest{Version: engine.SharedEconomicForecastVersion, PlayerID: r.identity.PlayerID, Revision: r.revision, Turn: r.turn, RulesHash: r.identity.RulesHash, CityID: cityID, Specialists: counts, Social: social}
+	version := r.version
+	if version == "" {
+		version = engine.SharedEconomicForecastVersion
+	}
+	request := engine.OwnEconomicForecastRequest{Version: version, PlayerID: r.identity.PlayerID, Revision: r.revision, Turn: r.turn, RulesHash: r.identity.RulesHash, CityID: cityID, Specialists: counts, Social: social}
 	request = economicRequestCopy(request)
 	quote, err := r.source.EconomicForecast(ctx, r.identity, economicRequestCopy(request))
 	if err != nil {

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -327,6 +328,12 @@ func applyCityCommand(state *State, command Command, runtime *rules.RuntimeRules
 		}
 		recordAIProductionEdit(state, command, payload.CityID, before)
 		return "production.edited", nil
+	case CommandSellBuilding:
+		var payload SellBuildingPayload
+		if err := decodePayload(command.Payload, &payload); err != nil {
+			return "", err
+		}
+		return "building.sold", sellNativeBuilding(state, command.ActorPlayerID, payload)
 	case CommandRushBuy:
 		var payload RushBuyPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
@@ -1275,18 +1282,38 @@ func recalculateRoundForCompletedTurn(state State, completedTurn int) (State, er
 	if err := advancePeaceMovement(&next, runtime); err != nil {
 		return State{}, err
 	}
+	annual, err := newNativeAnnualContext(context.Background(), &next, runtime)
+	if err != nil {
+		return State{}, err
+	}
 	cityOrder := cityIDs(next.Cities)
-	sort.Strings(cityOrder)
+	if annual != nil {
+		cityOrder, err = nativePipelineCityOrder(next)
+		if err != nil {
+			return State{}, err
+		}
+	} else {
+		sort.Strings(cityOrder)
+	}
+	if annual != nil {
+		if err := annual.prepareProduction(cityOrder); err != nil {
+			return State{}, err
+		}
+	}
 	for _, cityID := range cityOrder {
 		city, ok := cityByID(next, cityID)
 		if !ok {
 			continue
 		}
-		city.Goods = cityGoodsInRadius(next, city.TileID)
+		if annual != nil {
+			city.Goods = annual.cityGoods(city.TileID)
+		} else {
+			city.Goods = cityGoodsInRadius(next, city.TileID)
+		}
 		if err := fillGovernorQueue(&next, city, runtime); err != nil {
 			return State{}, err
 		}
-		if err := completeProduction(&next, city, runtime); err != nil {
+		if err := completeProduction(&next, city, runtime, annual); err != nil {
 			return State{}, err
 		}
 		city, ok = cityByID(next, cityID)
@@ -1297,7 +1324,7 @@ func recalculateRoundForCompletedTurn(state State, completedTurn int) (State, er
 			return State{}, err
 		}
 		if runtime != nil && runtime.NativeEconomy != nil {
-			if err := advanceNativeCityEconomy(&next, city, runtime); err != nil {
+			if err := advanceNativeCityEconomy(&next, city, runtime, annual); err != nil {
 				return State{}, err
 			}
 			continue
@@ -1324,7 +1351,9 @@ func recalculateRoundForCompletedTurn(state State, completedTurn int) (State, er
 			applyCityPollution(&next, *city, runtimePollutionModel(runtime), runtime)
 		}
 	}
-	applyReadinessSupportTax(&next, runtime)
+	if annual == nil {
+		applyReadinessSupportTax(&next, runtime)
+	}
 	updateNationMaxCityCounts(&next)
 	recordTurnStatistics(&next, completedTurn)
 	next.RecalculatedTurn = next.Phase.Turn
@@ -1346,12 +1375,16 @@ func updateNationMaxCityCounts(state *State) {
 	}
 }
 
-func applyReadinessSupportTax(state *State, runtime *rules.RuntimeRules) {
+func applyReadinessSupportTax(state *State, runtime *rules.RuntimeRules, sourceOrders ...[]string) {
 	if state == nil {
 		return
 	}
 	cityOrder := cityIDs(state.Cities)
-	sort.Strings(cityOrder)
+	if len(sourceOrders) > 0 {
+		cityOrder = sourceOrders[0]
+	} else {
+		sort.Strings(cityOrder)
+	}
 	for nationIndex := range state.Nations {
 		nation := &state.Nations[nationIndex]
 		ownerIDs := playerIDsForNation(*state, nation.ID)
@@ -2650,11 +2683,17 @@ func runtimeRulesForState(state State) (*rules.RuntimeRules, error) {
 	return &runtime, nil
 }
 
-func completeProduction(state *State, city *City, runtime *rules.RuntimeRules) error {
+func completeProduction(state *State, city *City, runtime *rules.RuntimeRules, annualContexts ...*nativeAnnualContext) error {
 	if len(city.Queue) == 0 || hasEffect(city.Effects, EffectInjunction) {
 		return nil
 	}
-	yield, err := cityYieldWithRuntime(*state, *city, runtime)
+	var yield Yield
+	var err error
+	if len(annualContexts) > 0 && annualContexts[0] != nil {
+		yield, err = annualContexts[0].cityYield(*city)
+	} else {
+		yield, err = cityYieldWithRuntime(*state, *city, runtime)
+	}
 	if err != nil {
 		return err
 	}
@@ -3110,6 +3149,8 @@ func convertPollutedCitiesToParks(state *State, ownerID, excludedCityID string, 
 	for _, city := range state.Cities {
 		if !removedCities[city.ID] {
 			cities = append(cities, city)
+		} else {
+			removeNativeOwnedCity(state, city.OwnerID, city.ID)
 		}
 	}
 	state.Cities = cities

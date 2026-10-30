@@ -39,6 +39,7 @@ func TestClientReportedRoutesDispatchExactPayloads(t *testing.T) {
 		{"underground-railway", engine.CommandUndergroundRailway, `{"unit_id":"agent","city_id":"city"}`},
 		{"upgrade-unit", engine.CommandUpgradeUnit, `{"unit_id":"agent","upgrade_to":"warrior"}`},
 		{"pillage", engine.CommandPillage, `{"unit_id":"agent"}`},
+		{"sell-building", engine.CommandSellBuilding, `{"city_id":"city","building_id":"IMPROVE_FARM"}`},
 		{"edit-production", engine.CommandEditProduction, `{"city_id":"city","entries":[{"entry_id":"city:queue:1"},{"item_id":"unit"}]}`},
 		{"cancel-production", engine.CommandCancelProduction, `{"city_id":"city","entry_id":"city:queue:1"}`},
 		{"rename-city", engine.CommandRenameCity, `{"city_id":"city","name":"Memphis"}`},

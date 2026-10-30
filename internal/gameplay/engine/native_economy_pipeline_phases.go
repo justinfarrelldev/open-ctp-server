@@ -1,0 +1,132 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+)
+
+func refreshNativePipelineHappiness(state *State, i *NativeEconomicInspector, city *City, first bool) error {
+	nation := nationForID(state, nationForPlayer(*state, city.OwnerID))
+	if nation == nil || nation.Workday == nil || nation.Wages == nil || nation.Rations == nil || city.NativeEconomy == nil {
+		return ErrNativeEconomyUnavailable
+	}
+	var g map[string]float64
+	for _, government := range i.runtime.NativeEconomy.Governments {
+		if government.ID == nation.GovernmentID {
+			g = government.Values
+			break
+		}
+	}
+	if g == nil {
+		return ErrNativeEconomyUnavailable
+	}
+	effects, err := i.cityEffects(*city, *nation)
+	if err != nil {
+		return err
+	}
+	social := EconomicSocialSettings{Workday: *nation.Workday, Wages: *nation.Wages, Rations: *nation.Rations}
+	happy, crime, cache, err := i.happiness(context.Background(), *city, *nation, social, g, effects, *city.NativeEconomy, first)
+	if err != nil {
+		return err
+	}
+	cache.Happiness = happy
+	cache.Crime = crime
+	city.NativeEconomy = cloneNativeCityEconomy(&cache)
+	city.Happiness = int(happy)
+	city.CrimePercent = int(crime * 100)
+	return nil
+}
+func (c *nativeAnnualContext) prepareProduction(ids []string) error {
+	c.production = map[string]NativeCityEconomicResult{}
+	c.collected = map[string]Yield{}
+	for _, player := range c.state.Players {
+		if _, err := beginNativePlayerIncome(c.state, player.ID); err != nil {
+			return err
+		}
+	}
+	// ALL first-pass city happiness/crime/riot callbacks precede ANY production.
+	for _, id := range ids {
+		city, known := cityByID(*c.state, id)
+		if !known {
+			continue
+		}
+		if err := refreshNativePipelineHappiness(c.state, c.inspector, city, true); err != nil {
+			return err
+		}
+		city.Rioting = false
+		happy := city.NativeEconomy.Happiness
+		level := c.inspector.runtime.NativeEconomy.Constants.RiotLevel
+		if happy < float64(level) {
+			if c.state.RetailRNG == nil {
+				return fmt.Errorf("native riot requires actual global RNG")
+			}
+			difficulty := c.inspector.runtime.DifficultyEffects()
+			if difficulty == nil {
+				return ErrNativeEconomyUnavailable
+			}
+			city.Rioting = float64(c.state.RetailRNG.Next(100)) < (float64(level)-happy)*difficulty.RiotChance
+		}
+	}
+	for _, id := range ids {
+		city, known := cityByID(*c.state, id)
+		if !known {
+			continue
+		}
+		workers, err := conservedPopulation(*city, city.Specialists)
+		if err != nil {
+			return err
+		}
+		basis, err := c.inspector.collect(c.ctx, *city, workers-city.Specialists["POP_SLAVE"])
+		if err != nil {
+			return err
+		}
+		c.collected[id] = basis
+		result, err := c.inspector.City(c.ctx, id, city.OwnerID, nil, nil)
+		if err != nil {
+			return err
+		}
+		if result == nil {
+			return ErrNativeEconomyUnavailable
+		}
+		c.production[id] = *result
+		city.Yields = result.Yield()
+		city.NativeEconomy.GrossProduction = result.GrossProduction
+		if result.FranchiseLoss > 0 {
+			addFranchiseProduction(c.state, result.FranchiseOwnerID, result.FranchiseLoss)
+		}
+	}
+	// Source BeginTurnProduction pays readiness/franchises BEFORE TryToBuild;
+	// newborn units do not retroactively enter this year's support roster.
+	applyReadinessSupportTax(c.state, c.inspector.runtime, ids)
+	for _, id := range ids {
+		if city, known := cityByID(*c.state, id); known {
+			value := c.production[id]
+			value.NetProduction = city.Yields.Production
+			if city.Rioting {
+				value.NetProduction = 0
+			}
+			c.production[id] = value
+		}
+	}
+	c.rebuildUnits()
+	return nil
+}
+func refreshNativePipelinePostCityHappiness(state *State, runtimeInspector *NativeEconomicInspector) error {
+	ids, err := nativePipelineCityOrder(*state)
+	if err != nil {
+		return err
+	}
+	runtimeInspector.state = *state
+	runtimeInspector.state.Phase.Turn = nativeActualIncomeYear(*state)
+	runtimeInspector.effects = map[string]nativeEconomicEffects{}
+	for _, id := range ids {
+		city, known := cityByID(*state, id)
+		if !known {
+			continue
+		}
+		if err := refreshNativePipelineHappiness(state, runtimeInspector, city, false); err != nil {
+			return err
+		}
+	}
+	return nil
+}

@@ -60,6 +60,7 @@ const (
 	CommandCancelProduction      = "cancel-production"
 	CommandEditProduction        = "edit-production"
 	CommandRushBuy               = "rush-buy"
+	CommandSellBuilding          = "sell-building"
 	CommandSetSpecialists        = "set-specialists"
 	CommandCreateTradeRoute      = "create-trade-route"
 	CommandSetResearch           = "set-research"
@@ -745,7 +746,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 		eventType = EventCombatResolved
 	case CommandBombard:
 		eventType, eventPayload, err = applyBombard(state, command, sources, runtime)
-	case CommandFoundCity, CommandRenameCity, CommandDisbandCity, CommandQueueProduction, CommandCancelProduction, CommandEditProduction, CommandRushBuy, CommandSetSpecialists, CommandCreateTradeRoute:
+	case CommandFoundCity, CommandRenameCity, CommandDisbandCity, CommandQueueProduction, CommandCancelProduction, CommandEditProduction, CommandRushBuy, CommandSellBuilding, CommandSetSpecialists, CommandCreateTradeRoute:
 		eventType, err = applyCityCommand(state, command, runtime)
 	default:
 		if isSpecialCommand(command.Type) {
@@ -906,7 +907,7 @@ func policyEnvelope(command Command, receiptSequence int64) turns.Command {
 	class := "non_hostile"
 	if command.Type == CommandCombat {
 		class = "hostile"
-	} else if command.Type == CommandFoundCity || command.Type == CommandRenameCity || command.Type == CommandDisbandCity || command.Type == CommandQueueProduction || command.Type == CommandCancelProduction || command.Type == CommandEditProduction || command.Type == CommandRushBuy || command.Type == CommandSetGovernor {
+	} else if command.Type == CommandFoundCity || command.Type == CommandRenameCity || command.Type == CommandDisbandCity || command.Type == CommandQueueProduction || command.Type == CommandCancelProduction || command.Type == CommandEditProduction || command.Type == CommandRushBuy || command.Type == CommandSellBuilding || command.Type == CommandSetGovernor {
 		class = "economic"
 	}
 	return turns.Command{Kind: turns.CommandAction, ActorID: command.ActorPlayerID, ActionClass: class, UnitOrArmyID: unitOrArmyID, ReceiptSequence: receiptSequence, Hostile: class == "hostile", TargetPlayerID: metadata.TargetPlayerID, CommandID: persisted.ID, IdempotencyKey: persisted.IdempotencyKey, Payload: payload}

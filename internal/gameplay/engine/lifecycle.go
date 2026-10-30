@@ -447,6 +447,7 @@ func removeFloodedOccupants(state *State, tileID string) {
 		if city.TileID != tileID {
 			cities = append(cities, city)
 		} else {
+			removeNativeOwnedCity(state, city.OwnerID, city.ID)
 			recordAICityObservation(state, AICityLost, city, city.Population)
 		}
 	}

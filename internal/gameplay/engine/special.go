@@ -945,6 +945,7 @@ func addNukeGlobalPollution(state *State, runtime *rules.RuntimeRules) {
 func removeCityByID(state *State, cityID string) {
 	for index := range state.Cities {
 		if state.Cities[index].ID == cityID {
+			removeNativeOwnedCity(state, state.Cities[index].OwnerID, cityID)
 			recordAICityObservation(state, AICityLost, state.Cities[index], state.Cities[index].Population)
 			state.Cities = append(state.Cities[:index], state.Cities[index+1:]...)
 			state.TradeRoutes = removeTradeRoutesTouchingCity(state.TradeRoutes, cityID)
@@ -1383,6 +1384,7 @@ func transferRevoltingCity(state *State, city *City) {
 	}
 	recordAICityObservation(state, AICityLost, *city, city.Population)
 	city.OwnerID = newOwner
+	transferNativeCityEconomy(state, city, nil, false, oldOwner)
 	recordAICityObservation(state, AICityCaptured, *city, 0)
 	city.Governor = nil
 	normalizeCityConversionOwner(city)

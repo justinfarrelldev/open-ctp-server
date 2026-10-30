@@ -13,8 +13,14 @@ import (
 // the sum. Martial law precedes entertainers/buildings/wonders; crime is last.
 // The explicit default-mod profile excludes arbitrary CityHappiness callbacks.
 func (i *NativeEconomicInspector) happiness(ctx context.Context, city City, nation Nation, social EconomicSocialSettings, g map[string]float64, e nativeEconomicEffects, cache NativeCityEconomyState, firstPass bool) (float64, float64, NativeCityEconomyState, error) {
-	if !i.runtime.PollutionDisabled {
+	if !i.runtime.PollutionDisabled && !nativePipeline(i.runtime) {
 		return 0, 0, cache, fmt.Errorf("native ecology/pollution pipeline unsupported")
+	}
+	if cache.OwnerTransition && !firstPass {
+		return 0, 0, cache, ErrNativeEconomyUnavailable
+	}
+	if firstPass {
+		cache.OwnerTransition = false
 	}
 	difficulty := i.runtime.DifficultyEffects()
 	if difficulty == nil {
@@ -38,10 +44,17 @@ func (i *NativeEconomicInspector) happiness(ctx context.Context, city City, nati
 		// Source distance consumes a maintained path cost, not geometric distance.
 		// A genuine fresh first city/capital has known zero. Unsupported later path
 		// histories cannot be reconstructed from the legacy rounded cache.
-		if g["EmpireDistanceScale"] != 0 && count > 1 && !hasEffect(cityEffects(i.state, city), EffectCapitol) {
+		if !nativePipeline(i.runtime) && g["EmpireDistanceScale"] != 0 && count > 1 && !hasEffect(cityEffects(i.state, city), EffectCapitol) {
 			return 0, 0, cache, fmt.Errorf("native capital-path cost history unavailable")
 		}
 		cache.EmpireDistance = 0
+		if nativePipeline(i.runtime) {
+			distance, err := i.nativeEmpireDistance(city, nation, g, e)
+			if err != nil {
+				return 0, 0, cache, err
+			}
+			cache.EmpireDistance = distance
+		}
 		cache.Timed = 0
 		for _, effect := range city.Effects {
 			if effect.Kind == EffectHappiness {
@@ -50,6 +63,12 @@ func (i *NativeEconomicInspector) happiness(ctx context.Context, city City, nati
 		}
 	}
 	happy += cache.TooManyCities + cache.ConquestDistress + cache.EmpireDistance
+	if nativePipeline(i.runtime) && !i.runtime.PollutionDisabled && !e.noPollutionUnhappiness && g["PollutionUnhappyCoef"] != 0 {
+		if cache.Ecology == nil {
+			return 0, 0, cache, ErrNativeEconomyUnavailable
+		}
+		happy -= g["PollutionUnhappyCoef"] * float64(cache.Ecology.Total)
+	}
 	defeat := 0.0
 	if i.runtime.NativeEconomy.Version == rules.NativeEconomyVersionV2 {
 		if nation.NativeEconomy == nil {
@@ -62,9 +81,22 @@ func (i *NativeEconomicInspector) happiness(ctx context.Context, city City, nati
 	} else if nation.PeaceMovement != nil && (nation.PeaceMovement.RawHomeDefeat != 0 || nation.PeaceMovement.RawOverseasDefeat != 0) {
 		return 0, 0, cache, fmt.Errorf("native fractional peace-movement history unavailable")
 	}
-	overseas, war, err := i.ownPeaceTerms(ctx, city.OwnerID, g)
-	if err != nil {
-		return 0, 0, cache, err
+	var overseas, war float64
+	if nativePipeline(i.runtime) {
+		if nation.NativeEconomy == nil || nation.NativeEconomy.Peace == nil {
+			return 0, 0, cache, ErrNativeEconomyUnavailable
+		}
+		if err := validateNativePlayerPeace(i.state, nation); err != nil {
+			return 0, 0, cache, err
+		}
+		overseas = nation.NativeEconomy.Peace.Overseas / float64(max(1, ownedCityCount(i.state, city.OwnerID)))
+		war = nation.NativeEconomy.Peace.WarDiscontent
+	} else {
+		var err error
+		overseas, war, err = i.ownPeaceTerms(ctx, city.OwnerID, g)
+		if err != nil {
+			return 0, 0, cache, err
+		}
 	}
 	peace := defeat - overseas - war
 	peace += peace * e.lowerPeace
@@ -95,12 +127,7 @@ func (i *NativeEconomicInspector) happiness(ctx context.Context, city City, nati
 		}
 	}
 	if happy < g["MartialLawThreshold"] {
-		defenders := 0
-		for _, unit := range i.state.Units {
-			if unit.OwnerID == city.OwnerID && unit.TileID == city.TileID && unit.TransportID == "" && hasEffect(unit.Effects, EffectExertsMartialLaw) {
-				defenders++
-			}
-		}
+		defenders := i.martialLawDefenders(city)
 		happy = math.Min(happy+float64(min(defenders, int(g["MaxMartialLawUnits"])))*g["MartialLawEffect"], g["MartialLawThreshold"])
 	}
 	pops := i.specialists(nation)
