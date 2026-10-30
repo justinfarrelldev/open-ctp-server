@@ -696,6 +696,14 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Status:** Parent independently reread source; correction and second-column head/ineligible/row/bounds/wrap/draw-count regressions are approved and pending in native world ecology/regeneration. No legacy migration, live activation or complete-world claim.
 
+## AI-081 — Flooding excludes valid shallow-only units from shallow-water survival
+
+**Source:** `gs/world/WrldPoll.cpp:FloodArmies:238–263` preserves units only when GetMovementTypeSea is true; ConvertToShallowWater271 produces TERRAIN_WATER_SHALLOW. `Unit.cpp:708–718` confirms Sea and ShallowWater getters read distinct raw movement bits. A shallow-only unit can therefore be killed despite its capability matching the actual shallow result. This is source predicate/type evidence, not an original-binary trace.
+
+**Chosen correction:** For this actual shallow flooding path, preserve units with actual Sea OR ShallowWater capability. Retain other source flood/death behavior; do not expand survival to air-only units via an unrelated generic CanEnter inference. Use actual existing mobility masks, reverse actual cell roster order and normal cargo/ownership/removal callbacks; missing capability/order remains unknown, never guessed land/lexical identity.
+
+**Status:** Parent independently reread source; corrected ordinary world aftermath and shallow-only/sea/land/air/mixed-cargo/missing-data/restart/RNG regressions approved and pending in ecology/physical lifecycle lanes. Source phase0 versus later-phase improvement deletion is kept separate; no blanket overlay deletion or old-terrain bonus. No default activation.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
