@@ -1265,7 +1265,9 @@ func recalculateRoundForCompletedTurn(state State, completedTurn int) (State, er
 	}
 	advanceTerraform(&next)
 	resetFranchiseProduction(&next)
-	advancePeaceMovement(&next, runtime)
+	if err := advancePeaceMovement(&next, runtime); err != nil {
+		return State{}, err
+	}
 	cityOrder := cityIDs(next.Cities)
 	sort.Strings(cityOrder)
 	for _, cityID := range cityOrder {
@@ -1869,9 +1871,12 @@ func advanceConquestDistress(city *City, nation Nation) {
 	city.ConquestDistress -= city.ConquestDistress * decayCentis / 100
 }
 
-func advancePeaceMovement(state *State, runtime *rules.RuntimeRules) {
+func advancePeaceMovement(state *State, runtime *rules.RuntimeRules) error {
 	if state == nil {
-		return
+		return nil
+	}
+	if runtime != nil && runtime.NativeEconomy != nil && runtime.NativeEconomy.Version == rules.NativeEconomyVersionV2 {
+		return advanceNativePlayerPeaceMovement(state, runtime)
 	}
 	for index := range state.Nations {
 		nation := &state.Nations[index]
@@ -1888,6 +1893,7 @@ func advancePeaceMovement(state *State, runtime *rules.RuntimeRules) {
 			nation.PeaceMovement = nil
 		}
 	}
+	return nil
 }
 
 func peaceMovementGovernment(nation Nation, runtime *rules.RuntimeRules) (rules.RuntimeGovernmentDefinition, bool) {

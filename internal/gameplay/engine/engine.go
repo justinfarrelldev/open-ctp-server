@@ -360,6 +360,7 @@ type PeaceMovementState struct {
 
 type Nation struct {
 	NativeIdentity       *NativePlayerIdentity     `json:"native_identity,omitempty"`
+	NativeEconomy        *NativeNationEconomyState `json:"native_economy,omitempty"`
 	ResearchOffers       *NativeResearchOfferCache `json:"research_offers,omitempty"`
 	DifficultyStrengths  *DifficultyStrengths      `json:"difficulty_strengths,omitempty"`
 	GoldIncomeStrength   *int                      `json:"gold_income_strength,omitempty"`
@@ -1128,6 +1129,9 @@ func ValidateState(state State) error {
 		}
 	}
 	for _, nation := range state.Nations {
+		if err := validateNativeNationEconomy(state, nation, nil); err != nil {
+			return err
+		}
 		if name, err := rules.NormalizeLeaderName(nation.LeaderName); err != nil || name != nation.LeaderName {
 			return errors.New("nation leader name is invalid")
 		}
@@ -1447,6 +1451,7 @@ func cloneStateForNormalization(state State) State {
 	}
 	state.Nations = append([]Nation(nil), state.Nations...)
 	for index := range state.Nations {
+		state.Nations[index].NativeEconomy = cloneNativeNationEconomy(state.Nations[index].NativeEconomy)
 		state.Nations[index].Effects = append([]Effect(nil), state.Nations[index].Effects...)
 		state.Nations[index].Advances = append([]string(nil), state.Nations[index].Advances...)
 		state.Nations[index].ResearchOffers = cloneNativeResearchOffers(state.Nations[index].ResearchOffers)

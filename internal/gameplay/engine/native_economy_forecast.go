@@ -93,8 +93,8 @@ func (i *Inspector) preparedNativeEconomy(ctx context.Context) (*NativeEconomicI
 		i.nativeEconomyMu.Unlock()
 		return prepared, nil
 	}
-	prepared, err := newNativeEconomicInspector(i.state, i.runtime, i.coordinates)
 	i.nativeEconomyMu.Unlock()
+	prepared, err := newNativeEconomicInspectorContext(ctx, i.state, i.runtime, i.coordinates)
 	if err != nil {
 		return nil, err
 	}

@@ -53,13 +53,23 @@ type NativeCityEconomyState struct {
 
 func (p *NativeCityEconomyState) UnmarshalJSON(raw []byte) error {
 	type plain NativeCityEconomyState
+	var next plain
+	if err := decodeNativeEconomyCache(raw, &next); err != nil {
+		return err
+	}
+	*p = NativeCityEconomyState(next)
+	return nil
+}
+
+// Both canonical native cache types require every scalar; absent/null is not0.
+func decodeNativeEconomyCache(raw []byte, target any) error {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	token, err := decoder.Token()
 	if err != nil || token != json.Delim('{') {
 		return fmt.Errorf("native city cache requires object")
 	}
 	expected := map[string]bool{}
-	typ := reflect.TypeOf(plain{})
+	typ := reflect.TypeOf(target).Elem()
 	for n := 0; n < typ.NumField(); n++ {
 		expected[typ.Field(n).Tag.Get("json")] = true
 	}
@@ -85,12 +95,7 @@ func (p *NativeCityEconomyState) UnmarshalJSON(raw []byte) error {
 	if decoder.Decode(new(any)) != io.EOF || len(seen) != len(expected) {
 		return fmt.Errorf("incomplete native city cache")
 	}
-	var next plain
-	if err = json.Unmarshal(raw, &next); err != nil {
-		return err
-	}
-	*p = NativeCityEconomyState(next)
-	return nil
+	return json.Unmarshal(raw, target)
 }
 func cloneNativeCityEconomy(p *NativeCityEconomyState) *NativeCityEconomyState {
 	if p == nil {
@@ -104,7 +109,7 @@ func validateNativeCityEconomy(state State, city City, runtime *rules.RuntimeRul
 	if p == nil {
 		return nil
 	}
-	if runtime == nil || runtime.NativeEconomy == nil || p.Version != rules.NativeEconomyVersion || p.OwnerID != city.OwnerID || p.CityID != city.ID || p.RulesHash != state.Rules.ContentHash || p.CreatedTurn < 0 || p.Turn < p.CreatedTurn || p.Turn > state.Phase.Turn || p.PartialPopulation < 0 || p.PartialPopulation >= 10000 || p.Crime < 0 || p.Crime > 1 {
+	if runtime == nil || runtime.NativeEconomy == nil || p.Version != runtime.NativeEconomy.Version || p.OwnerID != city.OwnerID || p.CityID != city.ID || p.RulesHash != state.Rules.ContentHash || p.CreatedTurn < 0 || p.Turn < p.CreatedTurn || p.Turn > state.Phase.Turn || p.PartialPopulation < 0 || p.PartialPopulation >= 10000 || p.Crime < 0 || p.Crime > 1 {
 		return fmt.Errorf("invalid/unpinned native city cache")
 	}
 	for _, value := range []float64{p.Happiness, p.Crime, p.TooManyCities, p.ConquestDistress, p.EmpireDistance, p.Timed, p.FoodConsumed, p.FoodDelta} {
@@ -127,7 +132,16 @@ func initializeNativeCityEconomy(state *State, cityID string, runtime *rules.Run
 	if difficulty == nil {
 		return ErrNativeEconomyUnavailable
 	}
-	city.NativeEconomy = &NativeCityEconomyState{Version: rules.NativeEconomyVersion, OwnerID: city.OwnerID, CityID: city.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Happiness: float64(difficulty.BaseContentment)}
+	if runtime.NativeEconomy.Version == rules.NativeEconomyVersionV2 {
+		nation := nationForID(state, nationForPlayer(*state, city.OwnerID))
+		if nation == nil || nation.NativeEconomy == nil {
+			return ErrNativeEconomyUnavailable
+		}
+		if err := validateNativeNationEconomy(*state, *nation, runtime); err != nil {
+			return err
+		}
+	}
+	city.NativeEconomy = &NativeCityEconomyState{Version: runtime.NativeEconomy.Version, OwnerID: city.OwnerID, CityID: city.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Happiness: float64(difficulty.BaseContentment)}
 	return nil
 }
 
@@ -187,13 +201,34 @@ type NativeEconomicInspector struct {
 }
 
 func NewNativeEconomicInspector(state State) (*NativeEconomicInspector, error) {
+	return NewNativeEconomicInspectorContext(context.Background(), state)
+}
+
+// NewNativeEconomicInspectorContext prepares owned immutable indices. A failed
+// or cancelled build returns no inspector and never publishes partial maps.
+func NewNativeEconomicInspectorContext(ctx context.Context, state State) (*NativeEconomicInspector, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("native inspector requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	runtime, err := runtimeRulesForState(state)
 	if err != nil {
 		return nil, err
 	}
-	return newNativeEconomicInspector(state, runtime, nil)
+	return newNativeEconomicInspectorContext(ctx, state, runtime, nil)
 }
 func newNativeEconomicInspector(state State, runtime *rules.RuntimeRules, coordinates map[[2]int]Tile) (*NativeEconomicInspector, error) {
+	return newNativeEconomicInspectorContext(context.Background(), state, runtime, coordinates)
+}
+func newNativeEconomicInspectorContext(ctx context.Context, state State, runtime *rules.RuntimeRules, coordinates map[[2]int]Tile) (*NativeEconomicInspector, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("native inspector requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if runtime == nil || runtime.NativeEconomy == nil {
 		return nil, ErrNativeEconomyUnavailable
 	}
@@ -203,6 +238,9 @@ func newNativeEconomicInspector(state State, runtime *rules.RuntimeRules, coordi
 	if coordinates == nil {
 		coordinates = map[[2]int]Tile{}
 		for _, tile := range state.Tiles {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			key := [2]int{tile.X, tile.Y}
 			if _, duplicate := coordinates[key]; duplicate {
 				return nil, fmt.Errorf("duplicate native economic cell")
@@ -214,16 +252,25 @@ func newNativeEconomicInspector(state State, runtime *rules.RuntimeRules, coordi
 	wanted := map[string]string{}
 	unitTiles := map[string]bool{}
 	for _, unit := range state.Units {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if unit.TransportID == "" && !unit.InSpace {
 			out.ownUnits[unit.OwnerID] = append(out.ownUnits[unit.OwnerID], unit)
 			unitTiles[unit.TileID] = true
 		}
 	}
 	for n, city := range state.Cities {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		out.cities[city.ID] = n
 		wanted[city.TileID] = city.ID
 	}
 	for _, tile := range state.Tiles {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if city, ok := wanted[tile.ID]; ok {
 			out.centers[city] = tile
 		}
@@ -233,6 +280,9 @@ func newNativeEconomicInspector(state State, runtime *rules.RuntimeRules, coordi
 	}
 	seenOverlay := map[string]bool{}
 	for _, overlay := range state.Overlays {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if !seenOverlay[overlay.TileID] {
 			seenOverlay[overlay.TileID] = true
 			if overlay.Kind == "terraform" && overlay.Remaining == 0 {
@@ -244,9 +294,15 @@ func newNativeEconomicInspector(state State, runtime *rules.RuntimeRules, coordi
 		}
 	}
 	for _, a := range runtime.NativeEconomy.Buildings {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		out.buildings[a.ID] = a
 	}
 	for _, a := range runtime.NativeEconomy.Wonders {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		out.wonders[a.ID] = a
 	}
 	return out, nil

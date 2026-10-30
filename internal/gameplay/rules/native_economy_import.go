@@ -77,6 +77,17 @@ func parseNativeEconomyRecords(name string, data []byte, schemaText string) ([]R
 // Source record order, zero defaults and the complete referenced runtime cohort
 // survive canonical ID sorting; unknown active effects are rejected by mechanics.
 func ImportNativeEconomy(directory string, runtime RuntimeRules) (*RuntimeNativeEconomy, error) {
+	return importNativeEconomy(directory, runtime, NativeEconomyVersion)
+}
+
+// ImportNativeEconomyV2 opts into required source player histories. It does not
+// upgrade v1 pins or initialize existing players; actual fresh-player creation
+// must explicitly construct the v2 canonical player cache.
+func ImportNativeEconomyV2(directory string, runtime RuntimeRules) (*RuntimeNativeEconomy, error) {
+	return importNativeEconomy(directory, runtime, NativeEconomyVersionV2)
+}
+
+func importNativeEconomy(directory string, runtime RuntimeRules, version string) (*RuntimeNativeEconomy, error) {
 	read := func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(directory, name)) }
 	raw, err := read("Pop.txt")
 	if err != nil {
@@ -94,7 +105,7 @@ func ImportNativeEconomy(directory string, runtime RuntimeRules) (*RuntimeNative
 	if err != nil {
 		return nil, err
 	}
-	p := &RuntimeNativeEconomy{Version: NativeEconomyVersion, Geometry: NativeEconomyGeometry, ModPolicy: NativeEconomyDefaultMod, Pops: []NativeEconomyPop{}, Sizes: []NativeEconomyCitySize{}, Governments: []NativeEconomyGovernment{}, Buildings: []NativeEconomyAsset{}, Wonders: []NativeEconomyAsset{}}
+	p := &RuntimeNativeEconomy{Version: version, Geometry: NativeEconomyGeometry, ModPolicy: NativeEconomyDefaultMod, Pops: []NativeEconomyPop{}, Sizes: []NativeEconomyCitySize{}, Governments: []NativeEconomyGovernment{}, Buildings: []NativeEconomyAsset{}, Wonders: []NativeEconomyAsset{}}
 	for _, record := range pops {
 		out := NativeEconomyPop{ID: record.ID, EnableAdvance: record.FirstValue("EnableAdvance")}
 		targets := map[string]*int{"Science": &out.Science, "Happiness": &out.Happiness, "Food": &out.Food, "Production": &out.Production, "Commerce": &out.Commerce}
@@ -176,7 +187,7 @@ func ImportNativeEconomy(directory string, runtime RuntimeRules) (*RuntimeNative
 	}
 	for _, record := range governments {
 		g := NativeEconomyGovernment{ID: record.ID, Values: map[string]float64{}}
-		for _, key := range nativeGovernmentFields {
+		for _, key := range nativeGovernmentFieldsForVersion(version) {
 			values := record.Values(key)
 			if len(values) != 1 {
 				return nil, fmt.Errorf("native government %s requires %s", record.ID, key)

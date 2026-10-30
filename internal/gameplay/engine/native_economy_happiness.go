@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 // Happy::CalcHappiness: source positive social SUM grants a fixed +2, NOT
@@ -48,14 +50,23 @@ func (i *NativeEconomicInspector) happiness(ctx context.Context, city City, nati
 		}
 	}
 	happy += cache.TooManyCities + cache.ConquestDistress + cache.EmpireDistance
-	if nation.PeaceMovement != nil && (nation.PeaceMovement.RawHomeDefeat != 0 || nation.PeaceMovement.RawOverseasDefeat != 0) {
+	defeat := 0.0
+	if i.runtime.NativeEconomy.Version == rules.NativeEconomyVersionV2 {
+		if nation.NativeEconomy == nil {
+			return 0, 0, cache, ErrNativeEconomyUnavailable
+		}
+		if err := validateNativeNationEconomy(i.state, nation, i.runtime); err != nil {
+			return 0, 0, cache, err
+		}
+		defeat = (nation.NativeEconomy.RawHomeDefeat - nation.NativeEconomy.RawOverseasDefeat) / float64(max(1, ownedCityCount(i.state, city.OwnerID)))
+	} else if nation.PeaceMovement != nil && (nation.PeaceMovement.RawHomeDefeat != 0 || nation.PeaceMovement.RawOverseasDefeat != 0) {
 		return 0, 0, cache, fmt.Errorf("native fractional peace-movement history unavailable")
 	}
 	overseas, war, err := i.ownPeaceTerms(ctx, city.OwnerID, g)
 	if err != nil {
 		return 0, 0, cache, err
 	}
-	peace := -overseas - war
+	peace := defeat - overseas - war
 	peace += peace * e.lowerPeace
 	happy += peace
 	delta := func(value int, expect, positive, negative float64) float64 {

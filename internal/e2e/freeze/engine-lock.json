@@ -663,7 +663,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "2cbd76fdf2b8fe70ac4e895e81b3b50632795c0111e890c4146ca734853c3473"
+      "sha256": "6bf5bc7ae8978115f3f33df90b7b06592bc494f0348d24b05308ad6be17aaa75"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -715,7 +715,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "9a615fc7ac8d06636391083e3629e07ca2862ad23c329b5322be0e94bf4cc78a"
+      "sha256": "c3db9964823ccc361726382b362342670f41b40574b7d7c8b01110e6f5d5f4f1"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -771,7 +771,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy.go",
-      "sha256": "0c4c8b128e5c2b4a05627952ace8eabf892eb89fdd76e10e7b66aaa76bcf8977"
+      "sha256": "7558c264b2f83bf9c5d98fed1fd9b398612a61db4512b2ed9430e85dd918e440"
     },
     {
       "path": "internal/gameplay/engine/native_economy_cells.go",
@@ -783,11 +783,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_forecast.go",
-      "sha256": "c3ac7a067e4eac9342e9c49bcef120d0d9b8f6b9ed232118e0e53dfeb47a9159"
+      "sha256": "4d6b1a893f6916bf700e2cdc2ed970a0814c21ac6694389f32181c8fce27be73"
     },
     {
       "path": "internal/gameplay/engine/native_economy_happiness.go",
-      "sha256": "7a71d8a362d81ff8d7f92402b26d8e5e43cc32b13efb5604967370fbd88e3a3b"
+      "sha256": "e544b3375c7d23be217b696af3faa90e3b8c3f7c9d92b0460318b3cfcef119cf"
     },
     {
       "path": "internal/gameplay/engine/native_economy_ordinary.go",
@@ -796,6 +796,10 @@
     {
       "path": "internal/gameplay/engine/native_economy_peace.go",
       "sha256": "19dcf8a2a23517a47675ac8d0fef1c071aa37e65f251478521b5766a6a6fc57f"
+    },
+    {
+      "path": "internal/gameplay/engine/native_economy_player.go",
+      "sha256": "3d54a0ae5e6ea8704f6d47b852718cd0181a65a27807cea8826b1c710644e423"
     },
     {
       "path": "internal/gameplay/engine/native_identity.go",
@@ -975,11 +979,11 @@
     },
     {
       "path": "internal/gameplay/rules/native_economy.go",
-      "sha256": "9f167820b7093ced54812a7ee277d445893beb0e0db55ca9097ca718492fd861"
+      "sha256": "5c62a46d82da88572ed711bf6ff03cf7eca574820cc45b827720b80335f39e93"
     },
     {
       "path": "internal/gameplay/rules/native_economy_import.go",
-      "sha256": "141b99510ecd496eb25b30c00836bc59938911d20c4407a1502dad02d477437a"
+      "sha256": "1fc3108badee8ef0eb1593b3d207d99dc6fb32c43e799961972ac6097afb98bb"
     },
     {
       "path": "internal/gameplay/rules/native_personalities.go",

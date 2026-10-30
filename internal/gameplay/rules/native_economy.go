@@ -11,6 +11,7 @@ import (
 )
 
 const NativeEconomyVersion = "ctp2-source-economy-v1"
+const NativeEconomyVersionV2 = "ctp2-source-economy-v2"
 const NativeEconomyGeometry = "ctp-server-rectangular-city-radius-v1"
 const NativeEconomyDefaultMod = "ctp2-source-default-city-happiness-v1"
 
@@ -96,6 +97,18 @@ func (a NativeEconomyAsset) Fields() ([]RetailRawField, error) {
 }
 
 var nativeGovernmentFields = []string{"FoodCoef", "ProductionCoef", "GoldCoef", "KnowledgeCoef", "CrimeCoef", "CrimeOffset", "WorkdayExpectation", "PositiveWorkdayCoef", "NegativeWorkdayCoef", "WagesExpectation", "PositiveWagesCoef", "NegativeWagesCoef", "RationsExpectation", "PositiveRationsCoef", "NegativeRationsCoef", "TooManyCitiesThreshold", "TooManyCitiesCoefficient", "PollutionUnhappyCoef", "MaxMartialLawUnits", "MartialLawEffect", "MartialLawThreshold", "EmpireDistanceScale", "MinEmpireDistance", "MaxEmpireDistance", "ConquestDistressDecay", "OverseasCoef", "AtHomeRadius", "WarDiscontentMaxUnits", "WarDiscontentPerUnit"}
+
+var nativeGovernmentFieldsV2 = append(append([]string(nil), nativeGovernmentFields...), "OverseasDefeatDecay", "OverseasDefeatCoef", "HomeDefeatDecay", "HomeDefeatCoef")
+
+func nativeGovernmentFieldsForVersion(version string) []string {
+	if version == NativeEconomyVersionV2 {
+		return nativeGovernmentFieldsV2
+	}
+	return nativeGovernmentFields
+}
+func knownNativeEconomyVersion(version string) bool {
+	return version == NativeEconomyVersion || version == NativeEconomyVersionV2
+}
 
 // Reject duplicates, null required values, unknown keys and absent scalar fields
 // recursively BEFORE json.Unmarshal can collapse those distinctions. Optional
@@ -205,7 +218,7 @@ func (p *RuntimeNativeEconomy) UnmarshalJSON(raw []byte) error {
 	if err := json.Unmarshal(raw, &next); err != nil {
 		return err
 	}
-	if next.Version != NativeEconomyVersion {
+	if !knownNativeEconomyVersion(next.Version) {
 		return fmt.Errorf("unsupported native economy version")
 	}
 	*p = RuntimeNativeEconomy(next)
@@ -217,7 +230,7 @@ func ValidateNativeEconomy(runtime RuntimeRules) error {
 	if p == nil {
 		return nil
 	}
-	if p.Version != NativeEconomyVersion || p.Geometry != NativeEconomyGeometry || p.ModPolicy != NativeEconomyDefaultMod || runtime.PopulationVersion != "" {
+	if !knownNativeEconomyVersion(p.Version) || p.Geometry != NativeEconomyGeometry || p.ModPolicy != NativeEconomyDefaultMod || runtime.PopulationVersion != "" {
 		return fmt.Errorf("unsupported/ambiguous native economy profile")
 	}
 	if d := runtime.DifficultyEffects(); d != nil && d.ControllerPolicy != ControllerNeutralDifficultyV1 {
@@ -269,12 +282,19 @@ func ValidateNativeEconomy(runtime RuntimeRules) error {
 	}
 	seen = map[string]bool{}
 	for _, g := range p.Governments {
-		if _, ok := runtime.Government(g.ID); !ok || seen[g.ID] || len(g.Values) != len(nativeGovernmentFields) {
+		if _, ok := runtime.Government(g.ID); !ok || seen[g.ID] || len(g.Values) != len(nativeGovernmentFieldsForVersion(p.Version)) {
 			return fmt.Errorf("native government closure mismatch")
 		}
 		seen[g.ID] = true
-		for _, field := range nativeGovernmentFields {
+		for _, field := range nativeGovernmentFieldsForVersion(p.Version) {
 			v, ok := g.Values[field]
+			if p.Version == NativeEconomyVersionV2 && (field == "HomeDefeatDecay" || field == "OverseasDefeatDecay") && (v < 0 || v > 1) {
+				return fmt.Errorf("invalid native defeat decay")
+			}
+			if p.Version == NativeEconomyVersionV2 && (field == "HomeDefeatCoef" || field == "OverseasDefeatCoef") && v < 0 {
+				return fmt.Errorf("invalid native defeat coefficient")
+			}
+
 			switch field {
 			case "CrimeOffset", "WorkdayExpectation", "WagesExpectation", "RationsExpectation", "TooManyCitiesThreshold", "MaxMartialLawUnits", "MartialLawThreshold", "MinEmpireDistance", "MaxEmpireDistance", "AtHomeRadius", "WarDiscontentMaxUnits":
 				if math.Trunc(v) != v {

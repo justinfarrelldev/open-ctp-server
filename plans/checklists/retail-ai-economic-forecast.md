@@ -25,3 +25,13 @@ Approved bounded intermediate: shared ordinary economy, **not** native numerical
 - [x] Audited AI-065 correction total terrain-worker ring selection with literal6full+1partial, all-slave conservation and ordinary both-controller/restart evidence; source robot war-discontent exemption excluded under neutral profile.
 - [ ] Full native player fractional histories/casualties, capital paths, ecology, shortages/bankruptcy/sales, signed starvation/death and remaining lifecycle/effect callbacks.
 - [ ] Native source transport/controller/governor integration, full default-game support and complete-game/whole-turn huge-map acceptance; no broad checklist item closed.
+
+## V2 raw-player history increment
+
+- [x] Explicit v2 import/required raw defeat coefficients; v1 import/schema preserved without upgrades.
+- [x] Closed optional Nation raw-double cache, approved clone/validation hooks and exported actual fresh-player/late-neutral constructor (parent actual-constructor wiring pending).
+- [x] Actual integer casualty producer -> once-per-player pre-city decay/counter-reset, same-year guard, missing-year failure; fractional literal, ordinary body/RNG/clone/restart and unknown-history tests.
+- [x] Cancellation-aware native index constructor/lazy publication, actual runtime RED/GREEN; no mutex held through context callbacks.
+- [x] Parent1a44c15 single-feat correctness dependency integrated without whole parent roots.
+- [ ] Required live annual context/incremental actual dirty updates and whole-round large-map acceptance; current ordinary path still O(C*(T+U)).
+- [ ] Full v2 ecology/capital/shortage/signed-starvation/effect/lifecycle/source-own monetary closure and complete controller/default-game acceptance (not completed by raw history increment).
