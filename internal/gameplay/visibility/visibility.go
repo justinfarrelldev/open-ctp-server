@@ -2,6 +2,7 @@
 package visibility
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"sort"
@@ -26,24 +27,25 @@ const (
 )
 
 type TileProjection struct {
-	InfluenceCityID *string                 `json:"influence_city_id,omitempty"`
-	ID              string                  `json:"id"`
-	X               int                     `json:"x"`
-	Y               int                     `json:"y"`
-	Terrain         string                  `json:"terrain"`
-	River           *bool                   `json:"river,omitempty"`
-	RiverGeometry   *engine.RiverGeometry   `json:"river_geometry,omitempty"`
-	GoodID          *string                 `json:"good_id,omitempty"`
-	Ruin            *bool                   `json:"ruin,omitempty"`
-	OwnerID         *string                 `json:"owner_id,omitempty"`
-	Yields          *engine.TileYield       `json:"yields,omitempty"`
-	YieldContext    string                  `json:"yield_context,omitempty"`
-	MovementCost    *int                    `json:"movement_cost,omitempty"`
-	Pollution       int                     `json:"pollution,omitempty"`
-	Stale           bool                    `json:"stale"`
-	Observed        int                     `json:"observed_turn"`
-	Planning        *TilePlanning           `json:"planning,omitempty"`
-	Overlays        []TileOverlayProjection `json:"overlays,omitempty"`
+	NativeConnectivity *rules.NativeConnectivityCell `json:"native_connectivity,omitempty"`
+	InfluenceCityID    *string                       `json:"influence_city_id,omitempty"`
+	ID                 string                        `json:"id"`
+	X                  int                           `json:"x"`
+	Y                  int                           `json:"y"`
+	Terrain            string                        `json:"terrain"`
+	River              *bool                         `json:"river,omitempty"`
+	RiverGeometry      *engine.RiverGeometry         `json:"river_geometry,omitempty"`
+	GoodID             *string                       `json:"good_id,omitempty"`
+	Ruin               *bool                         `json:"ruin,omitempty"`
+	OwnerID            *string                       `json:"owner_id,omitempty"`
+	Yields             *engine.TileYield             `json:"yields,omitempty"`
+	YieldContext       string                        `json:"yield_context,omitempty"`
+	MovementCost       *int                          `json:"movement_cost,omitempty"`
+	Pollution          int                           `json:"pollution,omitempty"`
+	Stale              bool                          `json:"stale"`
+	Observed           int                           `json:"observed_turn"`
+	Planning           *TilePlanning                 `json:"planning,omitempty"`
+	Overlays           []TileOverlayProjection       `json:"overlays,omitempty"`
 }
 
 type TileOverlayProjection struct {
@@ -208,6 +210,7 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
+	NativeConnectivity         *rules.RuntimeNativeConnectivity            `json:"native_connectivity,omitempty"`
 	ResearchGoalAliasesVersion string                                      `json:"research_goal_aliases_version,omitempty"`
 	PlayerIndexVersion         string                                      `json:"player_index_version,omitempty"`
 	ResearchStopsVersion       string                                      `json:"research_stops_version,omitempty"`
@@ -415,6 +418,11 @@ func Project(state engine.State, playerID string) (Projection, error) {
 			if observation.CityID != "" {
 				result.Cities = append(result.Cities, CityProjection{ID: observation.CityID, Name: observation.CityName, TypeID: observation.CityTypeID, Art: copyValue(observation.CityArt), Population: knownPopulation(observation.CityPopulation), OwnerID: observation.CityOwnerID, TileID: tile.ID, Effects: append([]engine.Effect(nil), observation.CityEffects...), Stale: true, Observed: observation.Turn})
 			}
+		}
+	}
+	if result.Rules != nil {
+		if err := ProjectNativeConnectivity(context.Background(), result.Tiles, result.Turn, result.Rules.NativeConnectivity); err != nil {
+			return Projection{}, err
 		}
 	}
 	for _, unit := range state.Units {
@@ -662,6 +670,7 @@ func rulesProjection(state engine.State) *RulesProjection {
 		}
 	}
 	return &RulesProjection{
+		NativeConnectivity:         rules.CloneNativeConnectivity(runtime.NativeConnectivity),
 		PlayerIndexVersion:         runtime.PlayerIndexVersion,
 		ResearchStopsVersion:       runtime.ResearchStopsVersion,
 		ResearchCommandsVersion:    runtime.ResearchCommandsVersion,

@@ -13,6 +13,7 @@ import (
 // AI, and future engine work.
 func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 	runtime := RuntimeRules{
+		NativeConnectivity: projectNativeConnectivity(db),
 		PlayerIndexVersion: OriginalPlayerIndexVersion,
 		Orders:             projectRetailOrders(db.Orders), OrderSourceSHA256: db.OrderSourceSHA256,
 		UnitBuildPolicyVersion: OriginalUnitBuildPolicyVersion,

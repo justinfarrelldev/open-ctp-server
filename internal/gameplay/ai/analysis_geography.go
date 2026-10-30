@@ -31,7 +31,7 @@ func ObserveAnalysisGeography(ctx context.Context, projection visibility.Project
 	}
 	world := projection.World
 	config := retail.AnalysisGridConfig{Width: world.Width, Height: world.Height, Resolution: resolution, WrapX: world.WrapX, WrapY: world.WrapY}
-	if _, err := retail.NewAnalysisGrid(config, nil); err != nil {
+	if err := retail.ValidateAnalysisGridConfig(config); err != nil {
 		return ObservedGeographySnapshot{}, err
 	}
 	type classification struct{ land, known bool }

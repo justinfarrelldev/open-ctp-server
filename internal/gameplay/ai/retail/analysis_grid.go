@@ -51,6 +51,13 @@ func analysisGridDimensions(config AnalysisGridConfig) (int, int, error) {
 	}
 	return width, height, nil
 }
+
+// ValidateAnalysisGridConfig checks the identical cell bound without allocating
+// dense fields for sparse DTO producers that only need public geometry admission.
+func ValidateAnalysisGridConfig(config AnalysisGridConfig) error {
+	_, _, err := analysisGridDimensions(config)
+	return err
+}
 func NewAnalysisGrid(config AnalysisGridConfig, seeds []AnalysisGridSeed) (*AnalysisGrid, error) {
 	if len(seeds) > MaxAnalysisGridCells {
 		return nil, fmt.Errorf("analysis grid exceeds seed bound")

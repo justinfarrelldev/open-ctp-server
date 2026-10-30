@@ -384,7 +384,7 @@ func buildTerrainImprovement(state *State, actorID string, payload BuildImprovem
 		}
 	}
 	actorNation.PublicWorks -= effective.PublicWorksCost
-	state.Overlays = append(state.Overlays, TileOverlay{ID: "improvement:" + tile.ID + ":" + definition.ID, TileID: tile.ID, Kind: "improvement", OwnerID: actorID, Remaining: effective.BuildTurns, TargetTerrain: effective.TargetTerrain, ImprovementID: definition.ID, MovementCostDelta: effective.MovementCostDelta, YieldFood: effective.YieldFood, YieldProduction: effective.YieldProduction, YieldGold: effective.YieldGold, PollutionDelta: effective.PollutionDelta, DefenseBonusPercent: effective.DefenseBonusPercent, HealRatePercent: effective.HealRatePercent, VisionRange: effective.VisionRange, RadarRange: effective.RadarRange, Airport: effective.Airport, Radar: effective.Radar, ListeningPost: effective.ListeningPost, CanUpgrade: effective.CanUpgrade, Endgame: effective.Endgame, CanSee: append([]string(nil), effective.CanSee...), Freight: effective.Freight, IntBorderRadius: effective.IntBorderRadius, SquaredBorderRadius: effective.SquaredBorderRadius})
+	state.Overlays = append(state.Overlays, TileOverlay{NativeConnectivity: nativeImprovementConnectivity(runtime, definition.ID), ID: "improvement:" + tile.ID + ":" + definition.ID, TileID: tile.ID, Kind: "improvement", OwnerID: actorID, Remaining: effective.BuildTurns, TargetTerrain: effective.TargetTerrain, ImprovementID: definition.ID, MovementCostDelta: effective.MovementCostDelta, YieldFood: effective.YieldFood, YieldProduction: effective.YieldProduction, YieldGold: effective.YieldGold, PollutionDelta: effective.PollutionDelta, DefenseBonusPercent: effective.DefenseBonusPercent, HealRatePercent: effective.HealRatePercent, VisionRange: effective.VisionRange, RadarRange: effective.RadarRange, Airport: effective.Airport, Radar: effective.Radar, ListeningPost: effective.ListeningPost, CanUpgrade: effective.CanUpgrade, Endgame: effective.Endgame, CanSee: append([]string(nil), effective.CanSee...), Freight: effective.Freight, IntBorderRadius: effective.IntBorderRadius, SquaredBorderRadius: effective.SquaredBorderRadius})
 	return EventImprovementQueued, json.RawMessage(`{"disclosed":false}`), nil
 }
 
@@ -1696,10 +1696,14 @@ func hasPersistentImprovementEffects(overlay TileOverlay) bool {
 	economy := overlay.MovementCostDelta != 0 || overlay.YieldFood != 0 || overlay.YieldProduction != 0 || overlay.YieldGold != 0
 	defenseOrSight := overlay.DefenseBonusPercent != 0 || overlay.HealRatePercent != 0 || overlay.VisionRange != 0 || overlay.RadarRange != 0 || len(overlay.CanSee) != 0
 	installation := overlay.Airport || overlay.Radar || overlay.ListeningPost || overlay.CanUpgrade || overlay.Endgame || overlay.Freight != 0 || overlay.IntBorderRadius != 0 || overlay.SquaredBorderRadius != 0
-	return economy || defenseOrSight || installation
+	connectivity := overlay.NativeConnectivity != nil && (overlay.NativeConnectivity.AddsLand || overlay.NativeConnectivity.CanalTunnel)
+	return economy || defenseOrSight || installation || connectivity
 }
 
 func validateSpecialState(state State) error {
+	if err := validateNativeConnectivityOverlays(state); err != nil {
+		return err
+	}
 	for _, nation := range state.Nations {
 		if nation.ID == "" || nation.PublicWorks < 0 || nation.Gold < 0 || nation.LastPartyTurn < 0 || uniqueStrings(nation.Advances) || uniqueStrings(nation.Embassies) || invalidCityReports(nation.CityReports) {
 			return errors.New("nation special state is invalid")

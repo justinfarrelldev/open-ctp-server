@@ -79,11 +79,11 @@
     },
     {
       "path": "internal/gameplay/ai/analysis_forces.go",
-      "sha256": "a805004d86db94a2e5ea5262f4d75763aba4e9fdd35e9df0c892b089799429db"
+      "sha256": "1b1fe27e08538f256cf1e7ea8c02bd800134a41e02e17ffb7a78efd2aa522cbe"
     },
     {
       "path": "internal/gameplay/ai/analysis_geography.go",
-      "sha256": "0644c1408abd689b876150208a229c6ef458fab05e1648043e436156e7b9414e"
+      "sha256": "30b677ad12c6f9c408473f61e468d865ee8c08293c065d3acb71f83d0d976728"
     },
     {
       "path": "internal/gameplay/ai/analysis_routes.go",
@@ -359,7 +359,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/analysis_grid.go",
-      "sha256": "a0acb0beb092165b7ec0e37702389d64baa4aebf31c92df68a5eba56b7efeeda"
+      "sha256": "92093fbd864636fbee583667f8a79815fc21f5ab38b68415c170f2ac3a322b1c"
     },
     {
       "path": "internal/gameplay/ai/retail/analysis_trade.go",
@@ -566,6 +566,18 @@
       "sha256": "4ffd382b20926251c5635c271f31b3d1e096a9644a7d3cf070ff7538ce9a1f94"
     },
     {
+      "path": "internal/gameplay/ai/strategic_demand.go",
+      "sha256": "8406ace2f8a8ec9f8ab905210a71a68dd93038c42dcfef02a841821580d70664"
+    },
+    {
+      "path": "internal/gameplay/ai/strategic_frame.go",
+      "sha256": "d8da433f3980c8e0ff12c5c4c5850e9b77363b44f18313d39945db6e77a28935"
+    },
+    {
+      "path": "internal/gameplay/ai/strategic_observation_geography.go",
+      "sha256": "2e776e5438fca49b8eda3a5042288f329fae8292d081574f6beb69f040db4690"
+    },
+    {
       "path": "internal/gameplay/ai/strategic_policy.go",
       "sha256": "36ddbf2dcae02fbe30ac7084d84bcbd82ed24888ddb3dcf986ab253e01de72fd"
     },
@@ -651,7 +663,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "b4fbee145920467ffc33bc8c8da16496988b5ff1a67f77bb5f566d44831d71d9"
+      "sha256": "dc9c1acb79269332385950bbd81d28b1f6231d272654df1db4c69037cb77fa43"
     },
     {
       "path": "internal/gameplay/engine/fiscal_rates.go",
@@ -696,6 +708,10 @@
     {
       "path": "internal/gameplay/engine/movement_sight.go",
       "sha256": "a06459bb3655a9b08617c35c0199d19a8587eabf9c4ae57e928842dc1fa7fad3"
+    },
+    {
+      "path": "internal/gameplay/engine/native_connectivity.go",
+      "sha256": "4d23a2c6f2bac8e3151a626b2bca26dfa38e2d97adb515d2eb2f00bec6f0bcb5"
     },
     {
       "path": "internal/gameplay/engine/native_player_indices.go",
@@ -771,7 +787,7 @@
     },
     {
       "path": "internal/gameplay/engine/special.go",
-      "sha256": "2f2f7258b19e27cdf8ee238086de90256beb9a26381df165f9ef9294414719ec"
+      "sha256": "c843d782ef87a4e42724134e04bc3c41703a6cb320e230588979fb0ab1258768"
     },
     {
       "path": "internal/gameplay/engine/starting_advances.go",
@@ -858,6 +874,14 @@
       "sha256": "cb6ff0dd2a5f99e9b514792a9bd9db0bd68cd67f6f4eca0883e5033aca7846fd"
     },
     {
+      "path": "internal/gameplay/rules/native_connectivity.go",
+      "sha256": "aa56984f44e3e93ed89683ad06bd455fbc37fc522dc735fabc3a7d07466cd447"
+    },
+    {
+      "path": "internal/gameplay/rules/native_connectivity_json.go",
+      "sha256": "3e77e79bc14ffbcc63a0acce2ddd56b379dd4c982cbc67ccb5c33e7ee8ddc128"
+    },
+    {
       "path": "internal/gameplay/rules/original_ai.go",
       "sha256": "c9645cc345af2d12511bb9c301b74c8d0cff53bf9d7f9c30acfae7b67aacc820"
     },
@@ -935,7 +959,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "126fbec5d549e2ab307a8d96bb1902c070717c92c16b20d9b473efcdd14a13ab"
+      "sha256": "1941fd36790acb0bd97d2a3aa0b784e765dfd4e7d86ce11ea99b90c22a77bedf"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -943,7 +967,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "64b7fd487e3c94a6add4abd6cec08e220e60df318e410b3f7e0ea478a9734c53"
+      "sha256": "94f42141ede40bfd011e675657365212fe6cf007f2dae146331bf705d25229a0"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -1082,6 +1106,10 @@
       "sha256": "c7dce051efad416bdf7397d126b43361a8e2b10f6a4e47b45747161082bb1967"
     },
     {
+      "path": "internal/gameplay/visibility/native_connectivity.go",
+      "sha256": "ec8c0d65aac90c66e9d3e5f0132c628c16c0da92ecdb3862eeac59fbc76e5e5f"
+    },
+    {
       "path": "internal/gameplay/visibility/original_special_order.go",
       "sha256": "f131af5bb3e9dd6acda4765ad67ef421048734ecf58356fd0c18cc1e7b8d4d26"
     },
@@ -1107,7 +1135,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "a99c71fafdbd143c440f2826f50bf010146ea3930322f97cf20825e04c2630d6"
+      "sha256": "d0955cca098ba0a4b0c0583453f0430e518afc5d158c99a7752f35e3aec6d189"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

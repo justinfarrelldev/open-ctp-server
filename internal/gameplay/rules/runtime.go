@@ -15,6 +15,7 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	NativeConnectivity         *RuntimeNativeConnectivity            `json:"native_connectivity,omitempty"`
 	ResearchGoalAliasesVersion string                                `json:"research_goal_aliases_version,omitempty"`
 	PlayerIndexVersion         string                                `json:"player_index_version,omitempty"`
 	ResearchStopsVersion       string                                `json:"research_stops_version,omitempty"`
@@ -784,6 +785,9 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if err := ValidateNativeConnectivity(runtime); err != nil {
+		return err
+	}
 	if runtime.PlayerIndexVersion != "" && runtime.PlayerIndexVersion != OriginalPlayerIndexVersion {
 		return fmt.Errorf("unsupported native player index version")
 	}

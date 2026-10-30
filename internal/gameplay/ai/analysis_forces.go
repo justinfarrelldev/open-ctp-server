@@ -33,7 +33,7 @@ func ObserveAnalysisForces(ctx context.Context, projection visibility.Projection
 	}
 	world := projection.World
 	config := retail.AnalysisGridConfig{Width: world.Width, Height: world.Height, Resolution: resolution, WrapX: world.WrapX, WrapY: world.WrapY}
-	if _, err := retail.NewAnalysisGrid(config, nil); err != nil {
+	if err := retail.ValidateAnalysisGridConfig(config); err != nil {
 		return ObservedForceSnapshot{}, err
 	}
 	tiles := make(map[string]visibility.TileProjection, len(projection.Tiles))

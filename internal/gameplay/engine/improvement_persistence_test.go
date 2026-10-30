@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"reflect"
 	"testing"
 )
@@ -8,7 +9,7 @@ import (
 // TerrImproveData::Complete inserts non-terraform DB improvements and creates
 // persistent installations. Zero economic yields do NOT mean a one-shot job.
 func TestCompletedImprovementPreservesEveryPersistentCapabilityAcrossRounds(t *testing.T) {
-	persistent := map[string]bool{"MovementCostDelta": true, "YieldFood": true, "YieldProduction": true, "YieldGold": true, "DefenseBonusPercent": true, "HealRatePercent": true, "VisionRange": true, "RadarRange": true, "Airport": true, "Radar": true, "ListeningPost": true, "CanUpgrade": true, "Endgame": true, "CanSee": true, "Freight": true, "IntBorderRadius": true, "SquaredBorderRadius": true}
+	persistent := map[string]bool{"NativeConnectivity": true, "MovementCostDelta": true, "YieldFood": true, "YieldProduction": true, "YieldGold": true, "DefenseBonusPercent": true, "HealRatePercent": true, "VisionRange": true, "RadarRange": true, "Airport": true, "Radar": true, "ListeningPost": true, "CanUpgrade": true, "Endgame": true, "CanSee": true, "Freight": true, "IntBorderRadius": true, "SquaredBorderRadius": true}
 	metadata := map[string]bool{"ID": true, "TileID": true, "Kind": true, "OwnerID": true, "Remaining": true, "TargetTerrain": true, "ImprovementID": true, "PollutionDelta": true}
 	shape := reflect.TypeOf(TileOverlay{})
 	for index := 0; index < shape.NumField(); index++ {
@@ -26,6 +27,8 @@ func TestCompletedImprovementPreservesEveryPersistentCapabilityAcrossRounds(t *t
 				value.SetInt(1)
 			case reflect.Bool:
 				value.SetBool(true)
+			case reflect.Pointer:
+				value.Set(reflect.ValueOf(&rules.NativeConnectivityImprovement{ID: "IMPROVEMENT", AddsLand: true, CanalTunnel: true}))
 			case reflect.Slice:
 				value.Set(reflect.ValueOf([]string{"Standard"}))
 			default:
