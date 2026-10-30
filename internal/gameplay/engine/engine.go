@@ -203,6 +203,8 @@ type Sources struct {
 	Clock Clock
 	IDs   IDSource
 	RNG   RNGSource
+	// Canonical-side read-only authentication, installed by the locked gateway.
+	VerifyAIEvidence func(AIEvidenceRequest) error
 }
 
 // GenerationMetadata pins public map/catalog lineage without seeds or geography.
@@ -636,7 +638,8 @@ func (s State) RNGState(domain string) (RNGDomainState, bool) {
 	return RNGDomainState{}, false
 }
 
-// Apply has no IO or ambient authority. Future mechanics extend its command switch.
+// Apply has no ambient authority. Strict AI work authenticates history through
+// its explicit read-only verifier before any mechanics/ID/RNG source use.
 func Apply(state State, command Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
 	runtime, err := prepareApply(state, command, pin, sources)
 	if err != nil {
@@ -678,6 +681,9 @@ func prepareApply(state State, command Command, pin RulesPin, sources Sources) (
 		return nil, err
 	}
 	if err := validateAIWorkTransition(state, command); err != nil {
+		return nil, err
+	}
+	if err := verifyAIEvidence(state, command, sources); err != nil {
 		return nil, err
 	}
 	if err := validateSources(sources); err != nil {

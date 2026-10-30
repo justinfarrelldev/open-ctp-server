@@ -231,7 +231,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, fmt.Errorf("recording pre-command visibility: %w", err)
 	}
 	meter.step(&meter.metric.Engine)
-	next, engineEvents, applied, err := engine.Apply(state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: request.CommandID, ActorPlayerID: actorID, IdempotencyKey: request.IdempotencyKey, Type: request.Type, Payload: canonicalPayload(request.Payload), AI: request.AI}, rulesPin(aggregate.Ruleset), s.sources)
+	next, engineEvents, applied, err := engine.Apply(state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: request.CommandID, ActorPlayerID: actorID, IdempotencyKey: request.IdempotencyKey, Type: request.Type, Payload: canonicalPayload(request.Payload), AI: request.AI}, rulesPin(aggregate.Ruleset), evidenceSources(ctx, tx, state, s.sources))
 	if err != nil {
 		return Result{}, engineRejection(err)
 	}

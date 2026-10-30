@@ -49,6 +49,13 @@ func admitActorRejectionFact(raw []byte, actor string, ordinal, turn int) (engin
 	if err := engine.ValidateAIRejectionObservation(fact, actor, turn); err != nil {
 		return zero, err
 	}
+	if fact.CommandPayload != nil {
+		payload, err := engine.NormalizeAIEvidencePayload(fact.CommandType, fact.CommandPayload)
+		if err != nil {
+			return zero, err
+		}
+		fact.CommandPayload = payload
+	}
 	return fact, nil
 }
 

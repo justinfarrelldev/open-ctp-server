@@ -18,13 +18,14 @@ const AIControllerVersion = "ctp2-2003-ai-controller-v1"
 const MaxAIWorkBytes = 8 << 20
 
 type AIControlState struct {
-	OrdinaryBodyHistoryVersion string         `json:"ordinary_body_history_version,omitempty"`
-	DiplomaticHistoryVersion   string         `json:"diplomatic_history_version,omitempty"`
-	Version                    string         `json:"version"`
-	GameID                     int64          `json:"game_id"`
-	RulesHash                  string         `json:"rules_hash"`
-	CatalogHash                string         `json:"catalog_hash"`
-	Players                    []AIPlayerWork `json:"players,omitempty"`
+	EvidenceVerificationVersion string         `json:"evidence_verification_version,omitempty"`
+	OrdinaryBodyHistoryVersion  string         `json:"ordinary_body_history_version,omitempty"`
+	DiplomaticHistoryVersion    string         `json:"diplomatic_history_version,omitempty"`
+	Version                     string         `json:"version"`
+	GameID                      int64          `json:"game_id"`
+	RulesHash                   string         `json:"rules_hash"`
+	CatalogHash                 string         `json:"catalog_hash"`
+	Players                     []AIPlayerWork `json:"players,omitempty"`
 }
 type AIPlayerWork struct {
 	PlayerID    string `json:"player_id"`
@@ -113,6 +114,9 @@ func validateAIControl(state State) error {
 		return fmt.Errorf("unsupported ordinary body history version")
 	}
 	if err := validateDiplomaticHistoryControl(control); err != nil {
+		return err
+	}
+	if err := validateAIEvidenceControl(control); err != nil {
 		return err
 	}
 	seen := make(map[string]bool, len(control.Players))
@@ -229,7 +233,7 @@ func (c *AIControlState) UnmarshalJSON(raw []byte) error {
 		if err := d.Decode(&value); err != nil {
 			return err
 		}
-		if key == "diplomatic_history_version" || key == "ordinary_body_history_version" {
+		if key == "diplomatic_history_version" || key == "ordinary_body_history_version" || key == "evidence_verification_version" {
 			name := key.(string)
 			if seen[name] || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
 				return fmt.Errorf("duplicate/null AI history version %s", name)

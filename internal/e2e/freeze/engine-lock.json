@@ -635,7 +635,7 @@
     },
     {
       "path": "internal/gameplay/engine/ai_observations.go",
-      "sha256": "e30b4ccd9d9dd4751cf0017e46c62e69bcbe38566695c03c560e7ebd034fb5d7"
+      "sha256": "890d297735cbcf0cb11ced2125fedcd20a5321855f55cd3000170d13e5e481fd"
     },
     {
       "path": "internal/gameplay/engine/ai_ordinary_bodies.go",
@@ -647,11 +647,11 @@
     },
     {
       "path": "internal/gameplay/engine/ai_rejections.go",
-      "sha256": "a9f020abcd5f604f9df9ea717a1fc32c512017a161e8ea8a79e8fd73fccb9b6f"
+      "sha256": "cda23cc9ab6aed9b48a7a9b8c0bca74ea04a11e9b1b82b8bfc8101a2fc09a747"
     },
     {
       "path": "internal/gameplay/engine/ai_work.go",
-      "sha256": "d1385a82a90a4caf3996796f3285ca5539cc25b01c6e53dca8d0676b14303a4b"
+      "sha256": "953dabe65b43bec200b0905b4f067c7eb0f72421624cd03e65bfc3595925cc68"
     },
     {
       "path": "internal/gameplay/engine/barbarian_bootstrap.go",
@@ -715,7 +715,11 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "dc9c1acb79269332385950bbd81d28b1f6231d272654df1db4c69037cb77fa43"
+      "sha256": "e5d1cd1b86871498f733b6f0c8ff5742a52c87c13913a08972bc93ab91bb12f5"
+    },
+    {
+      "path": "internal/gameplay/engine/evidence_gateway.go",
+      "sha256": "582bace93d1f53545fd7d8ba71bf327912b2feed5ac96372238b95ec211719e3"
     },
     {
       "path": "internal/gameplay/engine/fiscal_rates.go",
@@ -1087,7 +1091,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_rejection_history.go",
-      "sha256": "a2014692ec0f84f4023fcfefcb83bc7db8dc4b5e93853d8a9b8d56b1a4acec5e"
+      "sha256": "8ae8ef2b8e3eace7f83c5bc2ea9ce44a0ec2794a0e6243eff2cf5e48b32e4f4d"
     },
     {
       "path": "internal/gameplay/service/ai_wakeup.go",
@@ -1110,12 +1114,16 @@
       "sha256": "b18188aeacbaf62a7a1b2329f7a939b3c0d2022e53b9cd3b8df50ab03563dc0c"
     },
     {
+      "path": "internal/gameplay/service/evidence_gateway.go",
+      "sha256": "52c4cdf462cb808fdd840e657f9611cc74f47ac4dbadba713f08ea6b62154480"
+    },
+    {
       "path": "internal/gameplay/service/rejections.go",
       "sha256": "7118c7857382de672f263a907cb4c439ca27d09a88ddd62f4a99b4a4d6e275a5"
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "7958e66d13e7f020715130e60b064463ffaa8d6fdf6d145035f494e15b84e471"
+      "sha256": "4af34f9ac88a9d29b3e317a3ce24e2f4b3d2c98fb4fb226049133d2a3065cc81"
     },
     {
       "path": "internal/gameplay/service/takeover.go",
@@ -1144,6 +1152,10 @@
     {
       "path": "internal/gameplay/store/diplomatic_history.go",
       "sha256": "16ebc9ba566e247d036521e07067c8b604d4753bbc1518d05ebcbcde7e1c01cb"
+    },
+    {
+      "path": "internal/gameplay/store/evidence_gateway.go",
+      "sha256": "6b6379496551e252e0dd10ed09d402ba94c6fcf255c7971f5f7e5706b4a28e54"
     },
     {
       "path": "internal/gameplay/store/store.go",

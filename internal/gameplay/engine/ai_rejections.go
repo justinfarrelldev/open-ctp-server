@@ -2,6 +2,7 @@ package engine
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
@@ -13,9 +14,11 @@ const AIRejectionObservationVersion = "ctp2-ai-own-command-rejections-v1"
 // after its presentation notification is evicted. It never represents proposal
 // admission, immediate command failure or a reconstructed missing result.
 type AIRejectionObservation struct {
-	Ordinal      int          `json:"ordinal"`
-	CommandType  string       `json:"command_type"`
-	Notification Notification `json:"notification"`
+	// Present only for actual supported failed bodies under strict verification.
+	CommandPayload json.RawMessage `json:"command_payload,omitempty"`
+	Ordinal        int             `json:"ordinal"`
+	CommandType    string          `json:"command_type"`
+	Notification   Notification    `json:"notification"`
 	// PlayerID is deliberately also a top-level closed family recipient, so SQL
 	// filters before numbering or reading the nested owner notification.
 	PlayerID string `json:"player_id"`
@@ -46,6 +49,11 @@ func ValidateAIRejectionObservation(fact AIRejectionObservation, actor string, t
 			return fmt.Errorf("invalid rejection command token")
 		}
 	}
+	if fact.CommandPayload != nil {
+		if _, err := NormalizeAIEvidencePayload(fact.CommandType, fact.CommandPayload); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -57,5 +65,7 @@ func recordAIRejection(state *State, command Command, notice Notification) {
 		state.AIObservationTrace = &aiObservationTrace{}
 	}
 	trace := state.AIObservationTrace
-	trace.rejections = append(trace.rejections, AIRejectionObservation{Ordinal: len(trace.rejections), CommandType: command.Type, PlayerID: command.ActorPlayerID, Notification: notice})
+	fact := AIRejectionObservation{Ordinal: len(trace.rejections), CommandType: command.Type, PlayerID: command.ActorPlayerID, Notification: notice}
+	recordAIEvidenceRejectedPayload(state, command, &fact)
+	trace.rejections = append(trace.rejections, fact)
 }

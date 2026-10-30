@@ -60,7 +60,7 @@ func copyAIObservationTrace(next *State, previous State) {
 	trace.diplomacy = append([]AIDiplomaticObservation(nil), trace.diplomacy...)
 	trace.cities = append([]AICityObservation(nil), trace.cities...)
 	trace.production = append([]AIProductionObservation(nil), trace.production...)
-	trace.rejections = append([]AIRejectionObservation(nil), trace.rejections...)
+	trace.rejections = cloneAIEvidenceRejections(trace.rejections)
 	trace.ordinaryBodies = cloneAIOrdinaryBodies(trace.ordinaryBodies)
 	next.AIObservationTrace = &trace
 }
@@ -114,7 +114,7 @@ func takeAIObservationBatch(state *State) *AIObservationBatch {
 	}
 	if len(trace.rejections) > 0 {
 		batch.RejectionSchema = AIRejectionObservationVersion
-		batch.Rejections = append([]AIRejectionObservation(nil), trace.rejections...)
+		batch.Rejections = cloneAIEvidenceRejections(trace.rejections)
 	}
 	if len(trace.ordinaryBodies) > 0 {
 		batch.OrdinaryBodySchema = AIOrdinaryBodyObservationVersion
