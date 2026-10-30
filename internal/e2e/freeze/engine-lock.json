@@ -139,7 +139,7 @@
     },
     {
       "path": "internal/gameplay/ai/governor_build_ledger_checkpoint.go",
-      "sha256": "c5b773f5b6ed7bd1e6fa7b817a1bf66fc01c9c1cdff7d8a10aa58c756d2f825a"
+      "sha256": "e91a3e795df384dcac07fba705d1120508ebc3019564ba9fce4d092d833ab8e0"
     },
     {
       "path": "internal/gameplay/ai/governor_build_outcome.go",
@@ -147,7 +147,11 @@
     },
     {
       "path": "internal/gameplay/ai/governor_city_pass.go",
-      "sha256": "f7b44e34804bd53f994fc81ea697234f555dfd19b5c6206b87407b3498907462"
+      "sha256": "501a3cdaf8089d22c0eeba96a5a0e6c6f5645c5ea3545f6831fce267876d5c68"
+    },
+    {
+      "path": "internal/gameplay/ai/governor_first_war.go",
+      "sha256": "afd08f6593343fb4a2ebf2696ae0b8f92ad3215fe81fc9a92dfe3f216936acc8"
     },
     {
       "path": "internal/gameplay/ai/native_city_order.go",
@@ -356,6 +360,10 @@
     {
       "path": "internal/gameplay/ai/retail/execution.go",
       "sha256": "e64b5e37496f71ec0f9a177ecd849b866a63aa7985fef11e453fe23fa4c05647"
+    },
+    {
+      "path": "internal/gameplay/ai/retail/first_war.go",
+      "sha256": "f0fdc25cf87ab6a28fdf9f3dbc168f57eba7bb9bfa2bee4d9230eb6796ba1d56"
     },
     {
       "path": "internal/gameplay/ai/retail/garrison_departure.go",

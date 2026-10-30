@@ -190,7 +190,7 @@ func PrepareGovernorBuildLedgerCheckpoint(ctx context.Context, input ControllerI
 		if previous == nil {
 			born, err := BeginGovernorBuildLedger(ctx, input, next.BaseDemand)
 			if next.CityPass != nil {
-				born, err = beginNormalGovernorBuildPass(ctx, input, next.CityPass.Policy, next.BaseDemand)
+				born, err = beginGovernorCityPass(ctx, input, next.CityPass.Policy, next.BaseDemand, next.CityPass.WarBoundary)
 			}
 			if err != nil {
 				return nil, err

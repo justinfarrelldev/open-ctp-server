@@ -24,13 +24,14 @@ type governorCityPolicy struct {
 	SettlerLevel   float64                         `json:"settler_level"`
 }
 type GovernorBuildCityFacts struct {
-	Identity ControllerIdentity    `json:"identity"`
-	Revision int64                 `json:"revision"`
-	Turn     int                   `json:"turn"`
-	CityID   string                `json:"city_id"`
-	Known    bool                  `json:"known"`
-	Build    retail.CityBuildInput `json:"build"`
-	Ranks    retail.CityRanks      `json:"ranks"`
+	Identity    ControllerIdentity        `json:"identity"`
+	Revision    int64                     `json:"revision"`
+	Turn        int                       `json:"turn"`
+	CityID      string                    `json:"city_id"`
+	Known       bool                      `json:"known"`
+	Build       retail.CityBuildInput     `json:"build"`
+	Ranks       retail.CityRanks          `json:"ranks"`
+	Replacement *GovernorReplacementQuote `json:"replacement,omitempty"`
 }
 type GovernorCityVisit struct {
 	CityID       string `json:"city_id"`
@@ -38,17 +39,21 @@ type GovernorCityVisit struct {
 	RequestIndex int    `json:"request_index"`
 }
 type GovernorCityPass struct {
-	Version   string                  `json:"version"`
-	Policy    governorCityPolicy      `json:"policy"`
-	CityIDs   []string                `json:"city_ids"`
-	Visits    []GovernorCityVisit     `json:"visits,omitempty"`
-	LastFacts *GovernorBuildCityFacts `json:"last_facts,omitempty"`
+	Version     string                  `json:"version"`
+	Policy      governorCityPolicy      `json:"policy"`
+	CityIDs     []string                `json:"city_ids"`
+	Visits      []GovernorCityVisit     `json:"visits,omitempty"`
+	LastFacts   *GovernorBuildCityFacts `json:"last_facts,omitempty"`
+	WarBoundary *GovernorWarBoundary    `json:"war_boundary,omitempty"`
 }
-type NormalGovernorBuildStep struct {
+type GovernorCityBuildStep struct {
 	Ledger                   GovernorBuildLedger
 	Command                  *Candidate
 	Known, Waiting, Complete bool
 }
+
+// NormalGovernorBuildStep preserves the existing normal-pass API type.
+type NormalGovernorBuildStep = GovernorCityBuildStep
 
 func snapshotGovernorCityPolicy(policy *OriginalGovernorBuildPolicy) (governorCityPolicy, error) {
 	if policy == nil {
@@ -122,6 +127,9 @@ func BeginNormalGovernorBuildPass(ctx context.Context, input ControllerInput, po
 	return beginNormalGovernorBuildPass(ctx, input, data, demand)
 }
 func beginNormalGovernorBuildPass(ctx context.Context, input ControllerInput, data governorCityPolicy, demand retail.GovernorDemand) (*GovernorBuildLedger, error) {
+	return beginGovernorCityPass(ctx, input, data, demand, nil)
+}
+func beginGovernorCityPass(ctx context.Context, input ControllerInput, data governorCityPolicy, demand retail.GovernorDemand, boundary *GovernorWarBoundary) (*GovernorBuildLedger, error) {
 	if data.CatalogHash != input.CatalogHash {
 		return nil, fmt.Errorf("foreign normal governor policy")
 	}
@@ -147,6 +155,10 @@ func beginNormalGovernorBuildPass(ctx context.Context, input ControllerInput, da
 		return nil, err
 	}
 	ledger.CityPass = &GovernorCityPass{Version: GovernorCityPassVersion, Policy: data, CityIDs: order}
+	if boundary != nil {
+		ledger.CityPass.Version = GovernorFirstWarPassVersion
+		ledger.CityPass.WarBoundary = boundary
+	}
 	copy, err := cloneGovernorBuildLedger(*ledger)
 	if err != nil {
 		return nil, err
@@ -161,8 +173,15 @@ func validateGovernorCityPass(ctx context.Context, input ControllerInput, ledger
 	if pass == nil {
 		return nil
 	}
-	if pass.Version != GovernorCityPassVersion || pass.Policy.CatalogHash != input.CatalogHash || len(pass.CityIDs) > MaxGovernorBuildRequests || len(pass.Visits) > len(pass.CityIDs) {
+	if pass.Version != GovernorCityPassVersion && pass.Version != GovernorFirstWarPassVersion || pass.Policy.CatalogHash != input.CatalogHash || len(pass.CityIDs) > MaxGovernorBuildRequests || len(pass.Visits) > len(pass.CityIDs) {
 		return fmt.Errorf("foreign/unsupported normal governor pass")
+	}
+	if pass.Version == GovernorFirstWarPassVersion {
+		if err := validateGovernorWarBoundary(ctx, input, ledger, pass.WarBoundary); err != nil {
+			return err
+		}
+	} else if pass.WarBoundary != nil {
+		return fmt.Errorf("normal governor pass acquired destructive war semantics")
 	}
 	if _, err := restoreGovernorCityPolicy(pass.Policy); err != nil {
 		return err
@@ -186,6 +205,9 @@ func validateGovernorCityPass(ctx context.Context, input ControllerInput, ledger
 		case "request":
 			if visit.RequestIndex != requests || requests >= len(ledger.Requests) || ledger.Requests[requests].CityID != visit.CityID {
 				return fmt.Errorf("normal governor visit/request mismatch")
+			}
+			if pass.Version == GovernorCityPassVersion && ledger.Requests[requests].Operation != "" {
+				return fmt.Errorf("normal source pass acquired replacement request")
 			}
 			requests++
 		case "busy", "lost", "no-choice", "unavailable":
@@ -234,6 +256,12 @@ func canonicalGovernorCityFacts(facts GovernorBuildCityFacts) (*GovernorBuildCit
 // through accepted insertion history or positive rejection before another city.
 // Economic/rank/buildability facts remain explicit bound producer inputs.
 func NextNormalGovernorBuild(ctx context.Context, input ControllerInput, ledger GovernorBuildLedger, facts *GovernorBuildCityFacts, commandID string) (NormalGovernorBuildStep, error) {
+	if ledger.CityPass == nil || ledger.CityPass.Version != GovernorCityPassVersion {
+		return NormalGovernorBuildStep{}, fmt.Errorf("normal entry requires its non-replacing source pass")
+	}
+	return nextGovernorCityBuild(ctx, input, ledger, facts, commandID)
+}
+func nextGovernorCityBuild(ctx context.Context, input ControllerInput, ledger GovernorBuildLedger, facts *GovernorBuildCityFacts, commandID string) (NormalGovernorBuildStep, error) {
 	if err := validateGovernorBuildLedger(ctx, input, ledger); err != nil {
 		return NormalGovernorBuildStep{}, err
 	}
@@ -284,7 +312,7 @@ func NextNormalGovernorBuild(ctx context.Context, input ControllerInput, ledger 
 	kind := ""
 	if !found || owner != input.Projection.ViewerPlayerID {
 		kind = "lost"
-	} else if busy {
+	} else if busy && pass.Version != GovernorFirstWarPassVersion {
 		kind = "busy"
 	}
 	if kind != "" {
@@ -320,7 +348,23 @@ func NextNormalGovernorBuild(ctx context.Context, input ControllerInput, ledger 
 	if err != nil {
 		return NormalGovernorBuildStep{}, err
 	}
-	command, err := PlanOwnedGovernorProduction(ctx, input, cityID, decision)
+	var replacement *GovernorReplacementQuote
+	var command OwnedGovernorProductionDecision
+	if busy && pass.Version == GovernorFirstWarPassVersion {
+		if decision.Choice.Kind == "" {
+			ownedFacts.Replacement = nil
+			command.Known = true
+		} else {
+			if ownedFacts.Replacement == nil {
+				return result, nil
+			}
+			replacement = ownedFacts.Replacement
+			command, err = PlanOwnedGovernorReplacement(ctx, input, cityID, decision, *replacement)
+		}
+	} else {
+		ownedFacts.Replacement = nil
+		command, err = PlanOwnedGovernorProduction(ctx, input, cityID, decision)
+	}
 	if err != nil {
 		return NormalGovernorBuildStep{}, err
 	}
@@ -342,7 +386,7 @@ func NextNormalGovernorBuild(ctx context.Context, input ControllerInput, ledger 
 		return result, nil
 	}
 	visit := GovernorCityVisit{CityID: cityID, Kind: "request", RequestIndex: len(copy.Requests)}
-	next, err := trackGovernorBuildRequest(ctx, input, copy, cityID, commandID, decision, &visit, ownedFacts, nil)
+	next, err := trackGovernorBuildRequest(ctx, input, copy, cityID, commandID, decision, &visit, ownedFacts, replacement)
 	if err != nil {
 		return NormalGovernorBuildStep{}, err
 	}
@@ -360,7 +404,7 @@ func replayGovernorCityStep(ctx context.Context, input ControllerInput, previous
 		}
 		commandID = next.Requests[visit.RequestIndex].CommandID
 	}
-	step, err := NextNormalGovernorBuild(ctx, input, previous, next.CityPass.LastFacts, commandID)
+	step, err := nextGovernorCityBuild(ctx, input, previous, next.CityPass.LastFacts, commandID)
 	if err != nil {
 		return GovernorBuildLedger{}, err
 	}
@@ -370,5 +414,5 @@ func replayGovernorCityStep(ctx context.Context, input ControllerInput, previous
 	return step.Ledger, nil
 }
 func sameGovernorCityPassHeader(a, b *GovernorCityPass) bool {
-	return a != nil && b != nil && a.Version == b.Version && reflect.DeepEqual(a.Policy, b.Policy) && reflect.DeepEqual(a.CityIDs, b.CityIDs)
+	return a != nil && b != nil && a.Version == b.Version && reflect.DeepEqual(a.WarBoundary, b.WarBoundary) && reflect.DeepEqual(a.Policy, b.Policy) && reflect.DeepEqual(a.CityIDs, b.CityIDs)
 }
