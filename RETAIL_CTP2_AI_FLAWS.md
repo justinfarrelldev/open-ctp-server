@@ -632,6 +632,14 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Status:** Source/control-flow/privacy audit and bounded observer policy approved. Full all-family producer, durable discovery ledger, hidden-birth noninterference/restart/target-loss regressions and locked source/controller integration are pending in scheduler/constructor lanes. No blanket exclusion of foreign goals or live activation.
 
+## AI-073 — Local-pollution selection count and protected-center ordinal diverge
+
+**Source:** `CityData.cpp:DoLocalPollution:1129–1168` counts every CityInfluenceIterator position, including the center, then draws an index in that full count. `CityRadiusFunc:RADIUS_OP_KILL_TILE:2886–2935` breaks on the center BEFORE incrementing m_tilecount. Thus later ordinals shift: in nine positions with center ordinal4, draw4 affects the next noncenter position while draw8 is unreachable. This is source control-flow evidence, not an original-binary trace.
+
+**Chosen correction:** Count every iterator position, including protected-center occurrences, consistently. The selected center has no effect; the final noncenter position is reachable. Preserve actual threshold/chance/target draw gates and normal terrain eligibility. Existing explicitly pinned server-rectangular geometry remains AI-016/021's adaptation: use its declared row/column projection, actual per-city influence membership and wrapped position multiplicity, not a fabricated source-skew ordinal claim. Foreign-city influence is not interchangeable with national ownership.
+
+**Status:** Independently reread source confirms the defect; correction and literal protected-center/final-position/competing-city/wrapped-multiplicity regressions are approved and pending in the economic pipeline lane. The earlier unfiltered circular footprint in an unmerged Go checkpoint was a SEPARATE Go-port/fixture error, not this source defect; its purported unfiltered-source comment has been withdrawn. No live activation or original-binary verification claimed.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
