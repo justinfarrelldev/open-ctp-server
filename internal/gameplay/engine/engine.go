@@ -359,6 +359,7 @@ type PeaceMovementState struct {
 }
 
 type Nation struct {
+	NativeIdentity       *NativePlayerIdentity     `json:"native_identity,omitempty"`
 	ResearchOffers       *NativeResearchOfferCache `json:"research_offers,omitempty"`
 	DifficultyStrengths  *DifficultyStrengths      `json:"difficulty_strengths,omitempty"`
 	GoldIncomeStrength   *int                      `json:"gold_income_strength,omitempty"`
@@ -1020,6 +1021,9 @@ func ValidateState(state State) error {
 	if err := validateAIControl(state); err != nil {
 		return err
 	}
+	if err := validateNativeIdentities(state); err != nil {
+		return err
+	}
 	if state.Revision < 0 || state.EventSequence < 0 || state.Phase.Turn < 0 {
 		return errors.New("revision, event sequence, and turn must be nonnegative")
 	}
@@ -1446,6 +1450,7 @@ func cloneStateForNormalization(state State) State {
 		state.Nations[index].Effects = append([]Effect(nil), state.Nations[index].Effects...)
 		state.Nations[index].Advances = append([]string(nil), state.Nations[index].Advances...)
 		state.Nations[index].ResearchOffers = cloneNativeResearchOffers(state.Nations[index].ResearchOffers)
+		state.Nations[index].NativeIdentity = cloneNativePlayerIdentity(state.Nations[index].NativeIdentity)
 		state.Nations[index].Embassies = append([]string(nil), state.Nations[index].Embassies...)
 		if state.Nations[index].PeaceMovement != nil {
 			peaceMovement := *state.Nations[index].PeaceMovement

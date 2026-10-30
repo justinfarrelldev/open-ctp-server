@@ -715,7 +715,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "b95165f637ea0270b05a183536c5c36c99f4315a2d66309c80452dc36444ef90"
+      "sha256": "9a615fc7ac8d06636391083e3629e07ca2862ad23c329b5322be0e94bf4cc78a"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -796,6 +796,10 @@
     {
       "path": "internal/gameplay/engine/native_economy_peace.go",
       "sha256": "19dcf8a2a23517a47675ac8d0fef1c071aa37e65f251478521b5766a6a6fc57f"
+    },
+    {
+      "path": "internal/gameplay/engine/native_identity.go",
+      "sha256": "77f64f26b6aa825d7a2e1fec478e3d6b334972d9c6ed648939d835f2ee6df236"
     },
     {
       "path": "internal/gameplay/engine/native_player_indices.go",
@@ -967,7 +971,7 @@
     },
     {
       "path": "internal/gameplay/rules/native_connectivity_json.go",
-      "sha256": "3e77e79bc14ffbcc63a0acce2ddd56b379dd4c982cbc67ccb5c33e7ee8ddc128"
+      "sha256": "b364a4acca8267886567cebab9eae564dd256da02dfc2aeb8aa768a9cff9be72"
     },
     {
       "path": "internal/gameplay/rules/native_economy.go",
@@ -976,6 +980,10 @@
     {
       "path": "internal/gameplay/rules/native_economy_import.go",
       "sha256": "141b99510ecd496eb25b30c00836bc59938911d20c4407a1502dad02d477437a"
+    },
+    {
+      "path": "internal/gameplay/rules/native_personalities.go",
+      "sha256": "e460f30e0359fc4f928ad75dd1c85aa9f620b5585f809accaaa571078df66997"
     },
     {
       "path": "internal/gameplay/rules/original_ai.go",
@@ -1016,6 +1024,10 @@
     {
       "path": "internal/gameplay/rules/player_indices.go",
       "sha256": "a29cf117b83b7e08d1f6bba808963ddf6e2ac53f39dce88737cd480fd75950b8"
+    },
+    {
+      "path": "internal/gameplay/rules/required_object.go",
+      "sha256": "c1d4fd088ee801aa9d66833b32c22144fb0751aef3d0ae887ed04983aa9ae58b"
     },
     {
       "path": "internal/gameplay/rules/research_goal_aliases.go",
@@ -1063,7 +1075,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "edb5157b44c0539036f0443caff34041c10d3f095ebd24fb82ebca887ea80a06"
+      "sha256": "343cacf51e49beafb81deba50f84b1898abc937d2eedb3f32926d483fe2513c1"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
