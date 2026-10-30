@@ -498,6 +498,10 @@
       "sha256": "049659a677b669742f7a380cf85cf01b8c6abeb25f091b455253fce87d74b167"
     },
     {
+      "path": "internal/gameplay/ai/retail/research_offers.go",
+      "sha256": "e2eb6d48cf5960188e9f2b53a80c96deeb76481b85ae7c2b9cdd7fd94de76c59"
+    },
+    {
       "path": "internal/gameplay/ai/retail/settlement.go",
       "sha256": "d4f905b42faf4f9f8a085a453953ed41b2088f1ad43f985e64dd5873685baa1b"
     },
