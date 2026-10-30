@@ -317,6 +317,10 @@ func Update(state engine.State) (engine.State, error) {
 				observation.CityPopulation = copyValue(&city.Population)
 				observation.CityArt = inspector.CityArt(city.ID)
 				observation.CityEffects = append([]engine.Effect(nil), city.Effects...)
+				// Canonical remaining source timers are not observation history.
+				for n := range observation.CityEffects {
+					observation.CityEffects[n].NativeTimer = nil
+				}
 			}
 			memory[playerID+"\x00"+tileID] = observation
 		}
@@ -663,7 +667,13 @@ func directionalRegardBonus(playerID, target string, relation engine.DiplomaticR
 }
 
 func projectCity(city engine.City, playerID string, observed int) CityProjection {
-	projection := CityProjection{ID: city.ID, Name: city.Name, TypeID: city.TypeID, Population: city.Population, OwnerID: city.OwnerID, TileID: city.TileID, Effects: append([]engine.Effect(nil), city.Effects...), Observed: observed}
+	effects := append([]engine.Effect(nil), city.Effects...)
+	for n := range effects {
+		// Canonical callback counters are not public observation history, even
+		// for a currently visible city. Preserve only the normal public effect.
+		effects[n].NativeTimer = nil
+	}
+	projection := CityProjection{ID: city.ID, Name: city.Name, TypeID: city.TypeID, Population: city.Population, OwnerID: city.OwnerID, TileID: city.TileID, Effects: effects, Observed: observed}
 	if city.OwnerID == playerID || city.ConvertedToPlayerID == playerID {
 		projection.ConvertedToPlayerID = city.ConvertedToPlayerID
 		projection.ConvertedBy = city.ConvertedBy

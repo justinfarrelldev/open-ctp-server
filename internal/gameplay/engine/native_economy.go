@@ -281,6 +281,9 @@ func newNativeEconomicInspectorContext(ctx context.Context, state State, runtime
 	if err := rules.ValidateNativeEconomy(*runtime); err != nil {
 		return nil, err
 	}
+	if err := validateNativeHappinessTimerScopesContext(ctx, state, runtime); err != nil {
+		return nil, err
+	}
 	if coordinates == nil {
 		coordinates = map[[2]int]Tile{}
 		for _, tile := range state.Tiles {

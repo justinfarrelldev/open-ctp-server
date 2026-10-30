@@ -34,6 +34,9 @@ func refreshNativePipelineHappiness(state *State, i *NativeEconomicInspector, ci
 	city.NativeEconomy = cloneNativeCityEconomy(&cache)
 	city.Happiness = int(happy)
 	city.CrimePercent = int(crime * 100)
+	if first {
+		consumeNativeHappinessTimers(city)
+	}
 	return nil
 }
 func (c *nativeAnnualContext) prepareProduction(ids []string) error {

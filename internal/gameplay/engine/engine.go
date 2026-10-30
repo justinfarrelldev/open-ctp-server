@@ -405,10 +405,11 @@ type CityReport struct {
 }
 
 type Effect struct {
-	ID    string `json:"id"`
-	Kind  string `json:"kind"`
-	Value int    `json:"value,omitempty"`
-	Turns int    `json:"turns,omitempty"`
+	NativeTimer *NativeHappinessTimer `json:"native_timer,omitempty"`
+	ID          string                `json:"id"`
+	Kind        string                `json:"kind"`
+	Value       int                   `json:"value,omitempty"`
+	Turns       int                   `json:"turns,omitempty"`
 }
 
 type DiplomaticRelation struct {
@@ -1185,6 +1186,9 @@ func ValidateState(state State) error {
 	if err := validateCityTerritory(state); err != nil {
 		return err
 	}
+	if err := validateNativeHappinessTimerScopes(state, nil); err != nil {
+		return err
+	}
 	if err := validateSpecialState(state); err != nil {
 		return err
 	}
@@ -1426,7 +1430,7 @@ func cloneStateForNormalization(state State) State {
 	for index := range state.Units {
 		state.Units[index].CargoDomains = append([]string(nil), state.Units[index].CargoDomains...)
 		state.Units[index].CargoClasses = append([]string(nil), state.Units[index].CargoClasses...)
-		state.Units[index].Effects = append([]Effect(nil), state.Units[index].Effects...)
+		state.Units[index].Effects = cloneEffects(state.Units[index].Effects)
 	}
 	state.Cities = append([]City(nil), state.Cities...)
 	for index := range state.Cities {
@@ -1442,12 +1446,12 @@ func cloneStateForNormalization(state State) State {
 		state.Cities[index].Queue = append([]ProductionItem(nil), state.Cities[index].Queue...)
 		state.Cities[index].Buildings = append([]Building(nil), state.Cities[index].Buildings...)
 		state.Cities[index].Obsolete = append([]string(nil), state.Cities[index].Obsolete...)
-		state.Cities[index].Effects = append([]Effect(nil), state.Cities[index].Effects...)
+		state.Cities[index].Effects = cloneEffects(state.Cities[index].Effects)
 		for item := range state.Cities[index].Queue {
-			state.Cities[index].Queue[item].Effects = append([]Effect(nil), state.Cities[index].Queue[item].Effects...)
+			state.Cities[index].Queue[item].Effects = cloneEffects(state.Cities[index].Queue[item].Effects)
 		}
 		for building := range state.Cities[index].Buildings {
-			state.Cities[index].Buildings[building].Effects = append([]Effect(nil), state.Cities[index].Buildings[building].Effects...)
+			state.Cities[index].Buildings[building].Effects = cloneEffects(state.Cities[index].Buildings[building].Effects)
 		}
 	}
 	state.MovementOrders = append([]MovementOrder(nil), state.MovementOrders...)
@@ -1461,7 +1465,7 @@ func cloneStateForNormalization(state State) State {
 	state.Nations = append([]Nation(nil), state.Nations...)
 	for index := range state.Nations {
 		state.Nations[index].NativeEconomy = cloneNativeNationEconomy(state.Nations[index].NativeEconomy)
-		state.Nations[index].Effects = append([]Effect(nil), state.Nations[index].Effects...)
+		state.Nations[index].Effects = cloneEffects(state.Nations[index].Effects)
 		state.Nations[index].Advances = append([]string(nil), state.Nations[index].Advances...)
 		state.Nations[index].ResearchOffers = cloneNativeResearchOffers(state.Nations[index].ResearchOffers)
 		state.Nations[index].NativeIdentity = cloneNativePlayerIdentity(state.Nations[index].NativeIdentity)
@@ -1473,12 +1477,12 @@ func cloneStateForNormalization(state State) State {
 		state.Nations[index].CityReports = append([]CityReport(nil), state.Nations[index].CityReports...)
 		for report := range state.Nations[index].CityReports {
 			state.Nations[index].CityReports[report].Buildings = append([]string(nil), state.Nations[index].CityReports[report].Buildings...)
-			state.Nations[index].CityReports[report].Effects = append([]Effect(nil), state.Nations[index].CityReports[report].Effects...)
+			state.Nations[index].CityReports[report].Effects = cloneEffects(state.Nations[index].CityReports[report].Effects)
 		}
 	}
 	state.Wonders = append([]Wonder(nil), state.Wonders...)
 	for index := range state.Wonders {
-		state.Wonders[index].Effects = append([]Effect(nil), state.Wonders[index].Effects...)
+		state.Wonders[index].Effects = cloneEffects(state.Wonders[index].Effects)
 	}
 	state.Diplomacy = append([]DiplomaticRelation(nil), state.Diplomacy...)
 	for i := range state.Diplomacy {
@@ -1511,7 +1515,7 @@ func cloneStateForNormalization(state State) State {
 	}
 	state.Fog = append([]FogObservation(nil), state.Fog...)
 	for index := range state.Fog {
-		state.Fog[index].CityEffects = append([]Effect(nil), state.Fog[index].CityEffects...)
+		state.Fog[index].CityEffects = cloneEffects(state.Fog[index].CityEffects)
 	}
 	state.Notifications = append([]Notification(nil), state.Notifications...)
 	state.RNG = append([]RNGDomainState(nil), state.RNG...)

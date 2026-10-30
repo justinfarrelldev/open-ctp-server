@@ -108,7 +108,8 @@ func advanceNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeRu
 		}
 	}
 	social := EconomicSocialSettings{Workday: *nation.Workday, Wages: *nation.Wages, Rations: *nation.Rations}
-	result.Happiness, result.NextCrime, result.cache, err = inspector.happiness(ctx, *city, *nation, social, gov, effects, result.cache, annual == nil || annual.production == nil)
+	firstPass := annual == nil || annual.production == nil
+	result.Happiness, result.NextCrime, result.cache, err = inspector.happiness(ctx, *city, *nation, social, gov, effects, result.cache, firstPass)
 	if err != nil {
 		return err
 	}
@@ -121,6 +122,9 @@ func advanceNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeRu
 	city.NativeEconomy.FoodDelta = math.Max(-maxFood, math.Min(result.FoodDelta, maxFood))
 	city.Happiness = int(result.Happiness)
 	city.CrimePercent = int(result.NextCrime * 100)
+	if firstPass {
+		consumeNativeHappinessTimers(city)
+	}
 	if result.FranchiseLoss > 0 && (annual == nil || annual.production == nil) {
 		addFranchiseProduction(state, result.FranchiseOwnerID, result.FranchiseLoss)
 	}

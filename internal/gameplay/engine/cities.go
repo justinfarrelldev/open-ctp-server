@@ -2471,6 +2471,10 @@ func advanceTemporaryCityEffects(city *City) {
 	}
 	effects := city.Effects[:0]
 	for _, effect := range city.Effects {
+		if effect.NativeTimer != nil {
+			effects = append(effects, effect)
+			continue
+		}
 		if effect.Turns > 0 {
 			effect.Turns--
 			if effect.Turns <= 0 {
@@ -3624,7 +3628,7 @@ func cityEffects(state State, city City) []Effect {
 }
 
 func cityLocalEffects(state State, city City) []Effect {
-	effects := append([]Effect(nil), city.Effects...)
+	effects := cloneEffects(city.Effects)
 	for _, building := range city.Buildings {
 		if !isObsoleteForPlayer(state, city.OwnerID, city.Obsolete, building.ObsoletedBy) {
 			effects = append(effects, building.Effects...)
@@ -3900,6 +3904,9 @@ func validateCityState(state State) error {
 
 func validateEffects(effects []Effect) error {
 	for _, effect := range effects {
+		if err := validateNativeTimerEffect(effect); err != nil {
+			return err
+		}
 		if effect.ID == "" {
 			return errors.New("effect id is required")
 		}

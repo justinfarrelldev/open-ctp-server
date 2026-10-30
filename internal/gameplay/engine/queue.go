@@ -60,7 +60,7 @@ func identifiedQueue(city City) (City, error) {
 		}
 	}
 	for index := range city.Queue {
-		city.Queue[index].Effects = append([]Effect(nil), city.Queue[index].Effects...)
+		city.Queue[index].Effects = cloneEffects(city.Queue[index].Effects)
 		if city.Queue[index].EntryID != "" {
 			continue
 		}

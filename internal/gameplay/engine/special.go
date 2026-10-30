@@ -1122,7 +1122,10 @@ func investigateCity(state *State, unit *Unit, city *City, actorNation *Nation, 
 			return EventCityInvestigationFailed, json.RawMessage(`{"disclosed":true}`), nil
 		}
 	}
-	report := CityReport{CityID: city.ID, OwnerID: city.OwnerID, TileID: city.TileID, Turn: turn, Population: city.Population, Effects: append([]Effect(nil), city.Effects...)}
+	report := CityReport{CityID: city.ID, OwnerID: city.OwnerID, TileID: city.TileID, Turn: turn, Population: city.Population, Effects: cloneEffects(city.Effects)}
+	for n := range report.Effects {
+		report.Effects[n].NativeTimer = nil
+	}
 	for _, building := range city.Buildings {
 		report.Buildings = append(report.Buildings, building.ID)
 	}

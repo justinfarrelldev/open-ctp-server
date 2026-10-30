@@ -188,7 +188,7 @@ func ensureBarbarianActor(state *State, runtime *rules.RuntimeRules) error {
 	if template := state.Barbarians.NationTemplate; template != nil {
 		nation = *template
 		nation.Advances = append([]string(nil), template.Advances...)
-		nation.Effects = append([]Effect(nil), template.Effects...)
+		nation.Effects = cloneEffects(template.Effects)
 	}
 	zero := 0
 	nation.SciencePercent, nation.PublicWorksPercent, nation.Readiness = &zero, &zero, "war"

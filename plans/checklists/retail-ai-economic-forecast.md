@@ -1,5 +1,7 @@
 # Economic forecast integration lane
 
+- [x] Parent native-timer e0d7dda integration: strict actual City-only signed timer, single first-pass sum/expiry/cached second pass, legacy omission unchanged; extra current-view metadata leak runtime RED/GREEN fixed. Full/selected/actual-PG/six-package race/vet/freeze411 pass. Actual special producers and complete source phase/controller/world acceptance remain open.
+
 Approved bounded intermediate: shared ordinary economy, **not** native numerical parity or complete governor. Parent approved cities.go specialist/yield seams and optional rules version; visibility/source transport wiring remains parent-owned. Evidence/API/native-next-group handoff: [economic forecast](../../docs/retail-ai-economic-forecast.md).
 
 - [x] Read plan/status/flaws, governor/CityData/PlayHap/Pop/CitySize source and existing shared mechanics.
@@ -60,3 +62,9 @@ Approved bounded intermediate: shared ordinary economy, **not** native numerical
 - [x] Executed capital nil-cache PANIC RED ->safe unknown; constructor cost0 retained, no query path recompute. Actual current production->industrial pollution12/14 and35/39 regression.
 - [x] Parent integrates a928752+76b21c3 preserving newer NativeIdentity/founding/diplomacy/evidence/PW roots, additional genuine runtime HTTP404/deferred-sale/missing-project-action RED/GREEN and source/authority review; full/selected/actual-PG/seven-package race/vet/freeze404 pass.
 - [ ] Global native player/world pollution history/disasters, source phased per-player driver/export coordination, complete capital/ownership/infection/readiness/funding lifecycle and command/SQL/CAS/cancellation/default-game/controller acceptance remain OPEN.
+
+### Urgent native source CITY timer seam
+- [x] Closed optional self-versioned signed32 NativeTimer, exact CITY/happiness/NEWpipeline scope and no conflicting legacy counter.
+- [x] Actual sum-before-expiry firstpass, <=0 once/MinInt32safe/MaxInt32safe, preserved secondpass subtotal, readonly/incoming-between-passes no reconstruction.
+- [x] All Effect-pointer clones owned, observer/report timer redaction, both-controller ordinary native0-once/legacy0-permanent, restart/cancel/reject/scope literals.
+- [ ] Scheduler producer integration and complete world/player-year/GW/disaster/default-game acceptance remain parent/worker OPEN.
