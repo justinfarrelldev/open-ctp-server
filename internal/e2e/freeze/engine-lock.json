@@ -278,6 +278,10 @@
       "sha256": "9ecc527d28fe07f0ab23d60d7b65e7fd4cce88dc03589e79d67e561b567a995e"
     },
     {
+      "path": "internal/gameplay/ai/owned_readiness_policy.go",
+      "sha256": "38e9e93d460596f809b5c897639e7969b4b216d082a105df6af6a6eda5454345"
+    },
+    {
       "path": "internal/gameplay/ai/owned_refuel.go",
       "sha256": "2e7cbaa46ab08b8a3705e2b9fe201e275f28d2fdb1a36aaf30910ee935b7a75c"
     },
