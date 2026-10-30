@@ -31,7 +31,7 @@ func actualNativeCityPage(input ControllerInput, from CityHistoryCursor, events 
 	}
 	return page
 }
-func nativeOrderedCitiesFixture(t *testing.T) (engine.State, SettlementEventMemory) {
+func nativeOrderedCitiesFixture(t *testing.T, options ...func(*rules.RuntimeRules)) (engine.State, SettlementEventMemory) {
 	t.Helper()
 	ctx := context.Background()
 	state, _ := ownedGovernorBuildFixture(t)
@@ -47,6 +47,9 @@ func nativeOrderedCitiesFixture(t *testing.T) (engine.State, SettlementEventMemo
 	runtime.Movement.Terrains[0].CityStartScore = 7
 	runtime.Movement.SettlementScoreVersion = rules.CellSettlementScoreVersion
 	runtime.CityTerritory = &rules.RuntimeCityTerritory{Version: rules.CityTerritoryVersion, BorderIntRadius: 1, BorderSquaredRadius: 1, Sizes: []rules.RuntimeCityInfluenceSize{{ID: "all", Population: 0, IntRadius: 0, SquaredRadius: 0}}}
+	for _, option := range options {
+		option(&runtime)
+	}
 	raw, hash, err := rules.CanonicalRuntimeDefinitions(runtime)
 	if err != nil {
 		t.Fatal(err)

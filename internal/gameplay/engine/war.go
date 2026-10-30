@@ -38,12 +38,16 @@ func setWarState(state *State, playerAID, playerBID string, atWar bool) {
 		left, right = right, left
 	}
 	filtered := make([]TurnPolicyWar, 0, len(state.Policy.Wars)+1)
+	wasAtWar := false
 	for _, edge := range state.Policy.Wars {
 		if edge.A != left || edge.B != right {
 			filtered = append(filtered, edge)
+		} else {
+			wasAtWar = true
 		}
 	}
 	relation := ensureRelation(state, playerAID, playerBID)
+	recordWarHistoryBoundary(state, relation, wasAtWar, atWar)
 	relation.Contact = true
 	if relation.EstablishedAt == 0 {
 		relation.EstablishedAt = state.Phase.Turn

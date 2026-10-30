@@ -29,7 +29,7 @@ func AssessFirstTurnOfWar(ctx context.Context, facts FirstWarFacts) (GoalDecisio
 		return GoalDecision{}, fmt.Errorf("invalid/unbounded own first-war frame")
 	}
 	unknown := !facts.Complete
-	fresh, older := false, false
+	durations := make([]*int64, 0, len(facts.Clocks))
 	seen := make(map[int]bool, len(facts.Clocks))
 	for _, clock := range facts.Clocks {
 		if err := ctx.Err(); err != nil {
@@ -52,16 +52,36 @@ func AssessFirstTurnOfWar(ctx context.Context, facts FirstWarFacts) (GoalDecisio
 		if !clock.Exists.Value {
 			continue
 		}
-		if clock.Duration == nil {
+		durations = append(durations, clock.Duration)
+	}
+	return AssessOwnFirstWarDurations(ctx, !unknown, durations)
+}
+
+// AssessOwnFirstWarDurations consumes an already identity-filtered COMPLETE own
+// edge roster. It requires no fabricated native player ordinals. Nil dates stay
+// unknown and a known older war still independently proves false.
+func AssessOwnFirstWarDurations(ctx context.Context, complete bool, durations []*int64) (GoalDecision, error) {
+	if err := scheduleContext(ctx); err != nil {
+		return GoalDecision{}, err
+	}
+	if len(durations) > MaxGoalStrengthRelations {
+		return GoalDecision{}, fmt.Errorf("unbounded own war clocks")
+	}
+	unknown := !complete
+	fresh, older := false, false
+	for _, duration := range durations {
+		if err := ctx.Err(); err != nil {
+			return GoalDecision{}, err
+		}
+		if duration == nil {
 			unknown = true
 			continue
 		}
-		duration := *clock.Duration
-		if duration < -1 {
+		if *duration < -1 {
 			return GoalDecision{}, fmt.Errorf("invalid own war-agreement duration")
 		}
-		older = older || duration > 1
-		fresh = fresh || duration == 1
+		older = older || *duration > 1
+		fresh = fresh || *duration == 1
 	}
 	if older {
 		return GoalDecision{Known: true}, nil

@@ -6,7 +6,7 @@
 
 `retail.AssessFirstTurnOfWar` preserves that predicate from explicitly authorized OWN treaty clocks. Nil duration is unavailable; explicit -1 is no agreement. Missing/incomplete roster or existence/clock knowledge cannot establish true or no-war. A known older war independently establishes false despite other unknowns. Counts/durations remain checked/wide; duplicate/malformed slots or clocks and cancellation fail. This does not obtain dates from an undisclosed global war census or guess them from current boolean regard.
 
-`ObserveGovernorFirstWar` binds an owned clock-frame copy and the derived result to actor/game/pins/revision/turn. A first-war city invocation requires known TRUE, and saved boundary identity/time/clock truth cannot rebind. Normal and legacy pass metadata omit the destructive-mode boundary. These explicit supplied clock facts are NOT a completed canonical own treaty-event timing producer; that remains open.
+`ObserveGovernorFirstWar` binds an owned clock-frame copy and the derived result to actor/game/pins/revision/turn. A first-war city invocation requires known TRUE, and saved boundary identity/time/clock truth cannot rebind. Normal and legacy pass metadata omit the destructive-mode boundary. This increment initially used explicit supplied source clocks. The subsequent [ordinary own-war timing producer](retail-ai-observed-war-history.md) now derives current own dates and the boundary from actual explicitly pinned ordinary war/pass state, without supplied clock fixtures. Complete intermediate treaty-event/attack/ended-war histories remain open.
 
 ## Versioned first-war phase
 
@@ -26,4 +26,4 @@ Review tests cover missing/stale replacement quote, safe full/no-choice and unad
 
 ## Remaining full-AI requirements
 
-The source predicate and explicit-frame first-war coordinator are implemented, not the complete governor/controller. Actual own treaty-declaration/termination history and native player-slot provenance producers, fresh clear-candidate economy/rank/full-cell/buildability observations, retained missing command outcomes/abort, cross-invocation cadence and new-game/live retail activation remain open. No source-backed body fixture substitutes for those missing producers. Independent original-binary verification remains deferred.
+The source predicate and explicit-frame first-war coordinator are implemented, not the complete governor/controller. Complete retained intermediate treaty-declaration/termination/attack histories, fresh clear-candidate economy/rank/full-cell/buildability observations, retained missing command outcomes/abort, cross-invocation cadence and new-game/live retail activation remain open. No source-backed body fixture substitutes for those missing producers. Independent original-binary verification remains deferred.

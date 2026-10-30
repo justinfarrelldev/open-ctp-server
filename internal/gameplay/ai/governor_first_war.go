@@ -6,6 +6,8 @@ import (
 	"fmt"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
 const GovernorFirstWarPassVersion = "ctp2-source-first-war-city-build-pass-v1"
@@ -13,11 +15,12 @@ const GovernorFirstWarPassVersion = "ctp2-source-first-war-city-build-pass-v1"
 // A first-war boundary retains this actor's explicitly authorized source clocks.
 // This type cannot reconstruct treaty dates from a current war boolean.
 type GovernorWarBoundary struct {
-	Identity  ControllerIdentity   `json:"identity"`
-	Revision  int64                `json:"revision"`
-	Turn      int                  `json:"turn"`
-	Facts     retail.FirstWarFacts `json:"facts"`
-	FirstTurn retail.GoalDecision  `json:"first_turn"`
+	Identity  ControllerIdentity           `json:"identity"`
+	Revision  int64                        `json:"revision"`
+	Turn      int                          `json:"turn"`
+	Facts     retail.FirstWarFacts         `json:"facts"`
+	FirstTurn retail.GoalDecision          `json:"first_turn"`
+	Projected *visibility.OwnWarProjection `json:"projected,omitempty"`
 }
 
 func ObserveGovernorFirstWar(ctx context.Context, input ControllerInput, facts retail.FirstWarFacts) (GovernorWarBoundary, error) {
@@ -42,7 +45,16 @@ func validateGovernorWarBoundary(ctx context.Context, input ControllerInput, led
 	if boundary == nil || boundary.Identity != input.Identity() || boundary.Revision != ledger.CreatedRevision || boundary.Turn != ledger.CreatedTurn {
 		return fmt.Errorf("first-war boundary lost source invocation identity/time")
 	}
-	decision, err := retail.AssessFirstTurnOfWar(ctx, boundary.Facts)
+	var decision retail.GoalDecision
+	var err error
+	if boundary.Projected != nil {
+		if input.Projection.Rules.WarHistoryVersion != rules.OriginalWarHistoryVersion || boundary.Facts.SelfOrdinal != 0 || boundary.Facts.Complete || len(boundary.Facts.Clocks) != 0 {
+			return fmt.Errorf("projected war boundary mixed/unpinned clock authorities")
+		}
+		decision, err = assessObservedFirstWar(ctx, boundary.Identity.PlayerID, boundary.Turn, *boundary.Projected)
+	} else {
+		decision, err = retail.AssessFirstTurnOfWar(ctx, boundary.Facts)
+	}
 	if err != nil {
 		return err
 	}

@@ -402,17 +402,18 @@ type Effect struct {
 }
 
 type DiplomaticRelation struct {
-	ID              string `json:"id"`
-	PlayerAID       string `json:"player_a_id"`
-	PlayerBID       string `json:"player_b_id"`
-	Contact         bool   `json:"contact"`
-	Treaty          string `json:"treaty,omitempty"`
-	Trade           bool   `json:"trade,omitempty"`
-	EstablishedAt   int    `json:"established_at,omitempty"`
-	RegardBonusAToB int    `json:"regard_bonus_a_to_b,omitempty"`
-	RegardTurnsAToB int    `json:"regard_turns_a_to_b,omitempty"`
-	RegardBonusBToA int    `json:"regard_bonus_b_to_a,omitempty"`
-	RegardTurnsBToA int    `json:"regard_turns_b_to_a,omitempty"`
+	WarHistory      *DiplomaticWarHistory `json:"war_history,omitempty"`
+	ID              string                `json:"id"`
+	PlayerAID       string                `json:"player_a_id"`
+	PlayerBID       string                `json:"player_b_id"`
+	Contact         bool                  `json:"contact"`
+	Treaty          string                `json:"treaty,omitempty"`
+	Trade           bool                  `json:"trade,omitempty"`
+	EstablishedAt   int                   `json:"established_at,omitempty"`
+	RegardBonusAToB int                   `json:"regard_bonus_a_to_b,omitempty"`
+	RegardTurnsAToB int                   `json:"regard_turns_a_to_b,omitempty"`
+	RegardBonusBToA int                   `json:"regard_bonus_b_to_a,omitempty"`
+	RegardTurnsBToA int                   `json:"regard_turns_b_to_a,omitempty"`
 }
 
 type DiplomaticProposal struct {
@@ -1424,6 +1425,9 @@ func cloneStateForNormalization(state State) State {
 		state.Wonders[index].Effects = append([]Effect(nil), state.Wonders[index].Effects...)
 	}
 	state.Diplomacy = append([]DiplomaticRelation(nil), state.Diplomacy...)
+	for i := range state.Diplomacy {
+		state.Diplomacy[i].WarHistory = cloneDiplomaticWarHistory(state.Diplomacy[i].WarHistory)
+	}
 	state.TradeRoutes = append([]TradeRoute(nil), state.TradeRoutes...)
 	state.Proposals = append([]DiplomaticProposal(nil), state.Proposals...)
 	state.Players = append([]Player(nil), state.Players...)

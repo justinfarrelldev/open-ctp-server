@@ -179,6 +179,7 @@ type DiplomacyProposalProjection struct {
 }
 
 type DiplomacyProjection struct {
+	OwnWars                  *OwnWarProjection             `json:"own_wars,omitempty"`
 	GovernmentID             string                        `json:"government_id,omitempty"`
 	PublicWorks              int                           `json:"public_works,omitempty"`
 	Gold                     int                           `json:"gold,omitempty"`
@@ -204,6 +205,7 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
+	WarHistoryVersion    string                                      `json:"war_history_version,omitempty"`
 	OrderBindingsVersion string                                      `json:"order_bindings_version,omitempty"`
 	OrderBindings        []rules.RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
 	UnitActions          *UnitActionPolicyProjection                 `json:"unit_actions,omitempty"`
@@ -526,10 +528,13 @@ func diplomacyProjection(state engine.State, playerID string, nation engine.Nati
 	})
 	sort.Slice(projection.Proposals, func(i, j int) bool { return projection.Proposals[i].ID < projection.Proposals[j].ID })
 	freightModelEnabled := false
-	if runtime, ok := runtimeRules(state); ok && runtime.Constants.CaravanCoefPercent > 0 {
-		freightModelEnabled = true
+	if runtime, ok := runtimeRules(state); ok {
+		freightModelEnabled = runtime.Constants.CaravanCoefPercent > 0
+		if runtime.WarHistoryVersion == rules.OriginalWarHistoryVersion {
+			projection.OwnWars = projectOwnWars(state, playerID)
+		}
 	}
-	if projection.GovernmentID == "" && projection.PublicWorks == 0 && projection.Gold == 0 && projection.TradeTransportPoints == 0 && projection.UsedTradeTransportPoints == 0 && !freightModelEnabled && projection.SciencePercent == nil && projection.PublicWorksPercent == nil && projection.Workday == nil && projection.Wages == nil && projection.Rations == nil && projection.Readiness == "" && len(projection.Relations) == 0 && len(projection.Proposals) == 0 {
+	if projection.GovernmentID == "" && projection.PublicWorks == 0 && projection.Gold == 0 && projection.TradeTransportPoints == 0 && projection.UsedTradeTransportPoints == 0 && !freightModelEnabled && projection.SciencePercent == nil && projection.PublicWorksPercent == nil && projection.Workday == nil && projection.Wages == nil && projection.Rations == nil && projection.Readiness == "" && len(projection.Relations) == 0 && len(projection.Proposals) == 0 && projection.OwnWars == nil {
 		return nil
 	}
 	return projection
@@ -635,6 +640,7 @@ func rulesProjection(state engine.State) *RulesProjection {
 		}
 	}
 	return &RulesProjection{
+		WarHistoryVersion:  runtime.WarHistoryVersion,
 		OrderSchemaVersion: runtime.OrderSchemaVersion, OrderSourceSHA256: runtime.OrderSourceSHA256, Orders: append([]rules.RuntimeOrderDefinition(nil), runtime.Orders...),
 		OrderBindingsVersion: runtime.OrderBindingsVersion, OrderBindings: append([]rules.RuntimeOrderBinding(nil), runtime.OrderBindings...),
 		UnitActions:        projectUnitActionPolicy(runtime),

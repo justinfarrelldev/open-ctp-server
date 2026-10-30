@@ -126,7 +126,30 @@ func applyAcceptedAgreement(state *State, relation *DiplomaticRelation, kind str
 
 func validateDiplomacyState(state State) error {
 	players := makeIDSet(playerIDs(state.Players))
+	warVersion := ""
 	for _, relation := range state.Diplomacy {
+		if relation.WarHistory != nil {
+			runtime, err := runtimeRulesForState(state)
+			if err != nil {
+				return err
+			}
+			if runtime != nil {
+				warVersion = runtime.WarHistoryVersion
+			}
+			break
+		}
+	}
+	var activeWars map[[2]string]bool
+	if warVersion != "" {
+		activeWars = make(map[[2]string]bool, len(state.Policy.Wars))
+		for _, war := range state.Policy.Wars {
+			activeWars[[2]string{war.A, war.B}] = true
+		}
+	}
+	for _, relation := range state.Diplomacy {
+		if err := validateDiplomaticWarHistory(state, relation, warVersion, activeWars[[2]string{relation.PlayerAID, relation.PlayerBID}]); err != nil {
+			return err
+		}
 		if relation.ID == "" || relation.PlayerAID == "" || relation.PlayerBID == "" || relation.PlayerAID >= relation.PlayerBID || !players[relation.PlayerAID] || !players[relation.PlayerBID] || !validTreaty(relation.Treaty) || relation.EstablishedAt < 0 || relation.RegardBonusAToB < 0 || relation.RegardTurnsAToB < 0 || relation.RegardBonusBToA < 0 || relation.RegardTurnsBToA < 0 {
 			return errors.New("diplomacy relation is invalid")
 		}
@@ -197,6 +220,7 @@ func removeWar(state *State, left, right string) {
 	for _, war := range state.Policy.Wars {
 		wa, wb := sortedPlayers(war.A, war.B)
 		if wa == a && wb == b {
+			recordWarHistoryBoundary(state, relationForPlayers(*state, left, right), true, false)
 			continue
 		}
 		filtered = append(filtered, TurnPolicyWar{A: wa, B: wb})
