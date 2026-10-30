@@ -648,6 +648,46 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Status:** Parent source/type-control-flow audited; ordinary typed nuclear selection, valid-unit/distinct-army/invalid-handle and wrong-target/final-iterator regressions are pending in the diplomacy/physical lanes. No live activation or original-binary certification.
 
+## AI-075 — Out-of-fuel death exempts authoritative robot-controlled units
+
+**Source:** `UnitData.cpp:DeductMoveCost:531–588` deducts actual NonSpaceFuelCost for NoFuelThenCrash units, attempts CheckForRefuel, and sets out_of_fuel/zero movement if fuel remains exhausted. However, AddDeath is conditional on NOT PLAYER_TYPE_ROBOT (or a local network client). Authoritative robot units therefore avoid the death applied to an equivalently exhausted human unit. This is source predicate evidence, not an original-binary comparison.
+
+**Chosen correction:** Use the same actual raw fuel units/debit, ordinary refuel legality, exhausted-order stopping and crash/death rules for BOTH controllers. Do not preserve robot survival, grant fuel/movement, bypass cargo/space rules or substitute guessed fuel-cost units. Apply normal accepted-body chronology and journal actual outcomes; rejected/stale trials commit no mechanics or RNG.
+
+**Status:** Parent source audit confirms the exemption. Source-unit fuel scaling/refuel/special/cargo/space/annual callback closure and both-controller accepted-failure/death/restart tests are approved and pending in the ordinary order lane. No live activation or source-binary certification.
+
+## AI-076 — Global warming borrows an uninitialized or previous tile's coastal probability
+
+**Source:** `gs/world/WrldPoll.cpp:World::GWPhase:409–443` declares baseProbability outside both tile loops and assigns it only for land adjacent to water and not mountain. Other land still passes that variable to GWDB.Change. The first inland tile can read an uninitialized value; inland/mountain tiles after a coastal tile inherit its bonus. Source control-flow evidence, not an original-binary trace.
+
+**Chosen correction:** Initialize the base probability to0 separately for EACH actual eligible land tile, then apply that tile's actual coastal bonus. Preserve ordered terrain transitions and shared draw/callback chronology; never borrow a previous tile's state.
+
+**Status:** Source independently reread; world-ecology pipeline correction and first-inland/coast-then-inland/mountain/row/RNG/restart regressions approved and pending. Separate legacy tile-sum disaster shortcuts are Go-port gaps, not this defect.
+
+## AI-077 — Conversion selects the best actor but rolls with a different candidate's chance
+
+**Source:** `ArmyData.cpp:ConvertCity:3110–3186` selects best_chance/best_uindex while scanning candidates, then derives its actual roll threshold from chance left by the last eligible loop candidate. It separately modifies best_chance after the derived chance is already computed, so that intended modifier does not affect the roll. Source evidence only.
+
+**Chosen correction:** Select the actual best eligible actor under source>0/strict-tie rules, then consistently apply theology/ordinary city modifiers to THAT actor's actual chance. Preserve selected actor/death coefficients, actual global RNG and ordinary attempt costs; no unrelated-last-candidate coefficient or hidden target selection oracle.
+
+**Status:** Source independently reread; literal distinct first/last actor/modifier, accepted-failure, both-controller/restart tests and shared body integration pending in the native order lane.
+
+## AI-078 — Specific technology theft succeeds at the nominal failure threshold
+
+**Source:** `UnitData.cpp:StealTechnology:3783–3947` rejects a random-theft roll with >= threshold but a specified-theft roll only with > threshold. Therefore roll0 can succeed at specificChance0, unlike the random branch. Source predicate evidence, not independent binary probability measurements.
+
+**Chosen correction:** Both modes succeed only for roll<threshold, retaining exact raw chance/modifier scaling and actual draw/selection/death chronology. Specific technology identity must be legitimately authorized; do not expose an opponent's hidden CanAskFor technology roster to the chooser.
+
+**Status:** Source independently reread; zero/boundary/accepted-failure/RNG/restart and ordinary shared native theft integration pending.
+
+## AI-079 — Direct robot technology theft omits the actor mark required for movement debit
+
+**Source:** `ArmyData.cpp:StealTechnology:1194–1250` directly returns the unit theft result for the authoritative robot path without AddSpecialActionUsed. `Unit.cpp:1763` simply forwards; `UnitData.cpp:3783–3947` does not add that actor mark, and ActionSuccessful5734 is presentation. `ArmyData.cpp:ExecuteSpecialOrder:7425–7448` debits movement only for USED_SPECIAL_ACTION_JUST_NOW. Thus the direct path can pay the order gold but omit the acting-unit special-use/movement debit. This is separate from party AI-043 and embassy AI-045.
+
+**Chosen correction:** Mark the actual selected actor and charge the single actual source movement/fuel cost for accepted theft attempts/outcomes, identically for humans and AI. Do not charge another member, duplicate fees or allow repeat/free robot specials. Rejected/stale trials commit no mechanics or RNG.
+
+**Status:** Source/wrapper/debit chain independently reread; native accepted success/failure/stopped-by-spies, controller equality, exact actor/fuel/cargo/restart/journal regressions and shared body integration pending. No live activation claimed.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
