@@ -584,6 +584,30 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Status:** Source audited; no static-personality fear flag is implemented. Observer-safe follow-through and actual launch history remain pending in the diplomacy lane. This does not certify complete native fear after a launch or any original-binary behavior.
 
+## AI-067 — Wage affordability accumulates previous candidates and skips legal minimum
+
+**Source:** `gs/gameobj/Player.cpp:2040–2060` initializes wagesNeeded once outside a candidate-level loop, adds every city's wage requirement again on each iteration, and stops when the lowered level reaches-1 even though-2 is legal. A lower level that is actually affordable can be rejected because earlier candidates remain in the accumulator; the real minimum may never be tested.
+
+**Chosen correction:** Under the explicit new full economic pipeline only, recompute actual own non-slave wage requirement from zero for each bounded legal candidate and lower through-2 until the actual post-city treasury covers it or the minimum is reached. Preserve source post-city timing and ordinary happiness refresh. Do not perform a second payment: the later `UnitData::SupportBuildings:4920` and `PayWages:697` wrappers are assert/return stubs, whereas the real city support already paid. No human/AI distinction, fake money or rollback/RNG change.
+
+**Status:** Source audited and correction approved; actual automatic funding/callback implementation, source numeric fixtures and full pipeline integration are pending in the economic lane. No original-binary crash/trace claim.
+
+## AI-068 — City funding re-debits a paid wage gap and mishandles sale overshoot
+
+**Source:** `CityData.cpp:DoSupport:5775` calls PayWages then SupportBuildings. `PayWages:1918–1932` pays a negative trade gap from treasury but leaves trade negative; `SupportBuildings:1859–1887` subtracts upkeep and pays that same wage gap again. Literal gross5/wages8/upkeep0/wallet100 becomes97 then94. Its comparison `Gold < m_trade` also uses the wrong sign after entering a deficit block: a sale that makes trade positive can wipe an unrelated wallet. `Gold.cpp:SubIncome:242+` clamps negative balances (and asserts); no binary crash is inferred.
+
+**Chosen correction:** Clear only an actually paid/saturated wage gap before building support so the same gap is paid once. Read-only projected deficits remain truthful unpaid requirements; probes do not sell/debit. Saturate only the actual remaining building deficit. Preserve the source's DB-first tied cheapest-positive-upkeep building selection and half production-cost proceeds into CITY trade. Preserve the source's automatic-sale surplus discard rather than inventing a treasury bonus; never zero an unrelated wallet or invoke a negative debit for positive trade. New full-pipeline pin only; old v1/v2 remain unchanged.
+
+**Status:** Source control flow/literal counterexamples audited and corrected semantics approved; implementation and ordinary both-controller/year/restart/cash/RNG fixtures are pending in the economic lane. Independent binary verification is deferred.
+
+## AI-069 — Threat response overwrites sender and leaves receiver unset
+
+**Source:** `ai/diplomacy/diplomat.cpp:ComputeThreatResponse:2279–2280` assigns `threat_response.senderId=m_playerId`, then immediately assigns `threat_response.senderId=foreignerId`; the intended receiver is never set in that initialization. This is direct source assignment evidence, not an independently observed binary failure.
+
+**Chosen correction:** Typed native protocol threat responses retain the actual original sender/receiver direction and immutable proposal birth/generation. Do not swap original proposal orientation when constructing counters/threats, route a message to an unset party, or infer target identity from a private state object. Preserve the separately audited first-term-only threat-acceptance semantics and actual shared effects.
+
+**Status:** Source audited and correction approved; actual protocol/ordinary message/queued physical follow-through implementation and wrong-party/generation fixtures remain pending in the diplomacy lane. No live activation or original-binary parity claim.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
