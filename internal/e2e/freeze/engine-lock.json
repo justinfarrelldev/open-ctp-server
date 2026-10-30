@@ -135,11 +135,15 @@
     },
     {
       "path": "internal/gameplay/ai/governor_build_ledger.go",
-      "sha256": "2c07327fa744ff67b252ab7ae7ebd78001c893e986690ed75edc0215dc86ff1f"
+      "sha256": "c1b8c5410c92607e1cd45863e3718c0f770939755d6e0abcf1391d6d1929df06"
     },
     {
       "path": "internal/gameplay/ai/governor_build_ledger_checkpoint.go",
-      "sha256": "6aa7561790cae45c1ba8173f6c44e26453b80179f4b9406274878068213c0dd1"
+      "sha256": "80adc12e7ba3ca70ae10590b6da9776d7971773dd006c71c584266757e99b878"
+    },
+    {
+      "path": "internal/gameplay/ai/governor_build_outcome.go",
+      "sha256": "8d962fbb887bb9212a31fe649fff4eefb51fe59078a1130cde6cbd578b424b8a"
     },
     {
       "path": "internal/gameplay/ai/original_goal_strength.go",

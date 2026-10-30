@@ -28,6 +28,7 @@ type GovernorBuildReceipt struct {
 }
 type GovernorBuildLedger struct {
 	Schema          string                  `json:"schema"`
+	OutcomeVersion  string                  `json:"outcome_version,omitempty"`
 	Identity        ControllerIdentity      `json:"identity"`
 	Generation      uint64                  `json:"generation"`
 	CreatedRevision int64                   `json:"created_revision"`
@@ -41,6 +42,7 @@ type GovernorBuildLedger struct {
 	LastTurn        int                     `json:"last_turn"`
 	Requests        []GovernorBuildRequest  `json:"requests,omitempty"`
 	Receipts        []GovernorBuildReceipt  `json:"receipts,omitempty"`
+	Failures        []GovernorBuildFailure  `json:"failures,omitempty"`
 	LastPage        *ProductionHistoryPage  `json:"last_page,omitempty"`
 }
 
@@ -58,15 +60,15 @@ func cloneGovernorBuildLedger(ledger GovernorBuildLedger) (GovernorBuildLedger, 
 // ONLY the accepted item's desired role count; current inventory/support and
 // garrison snapshots remain at their source assessment boundary.
 func (ledger GovernorBuildLedger) Demand() (retail.GovernorDemand, error) {
+	if _, err := resolvedGovernorBuildRequests(ledger); err != nil {
+		return retail.GovernorDemand{}, err
+	}
 	copy, err := cloneGovernorBuildLedger(GovernorBuildLedger{BaseDemand: ledger.BaseDemand})
 	if err != nil {
 		return retail.GovernorDemand{}, err
 	}
 	demand := copy.BaseDemand
-	for index, receipt := range ledger.Receipts {
-		if receipt.RequestIndex != index || receipt.RequestIndex >= len(ledger.Requests) {
-			return retail.GovernorDemand{}, fmt.Errorf("accepted build references no source request")
-		}
+	for _, receipt := range ledger.Receipts {
 		choice := ledger.Requests[receipt.RequestIndex].Decision.Choice
 		if choice.Kind != engine.ProductionUnit {
 			continue
@@ -94,7 +96,7 @@ func BeginGovernorBuildLedger(ctx context.Context, input ControllerInput, demand
 		return nil, fmt.Errorf("source build ledger already active/exhausted")
 	}
 	baseline := ProductionHistoryCursor{Sequence: input.EventSequence, ActorOrdinal: -1}
-	ledger, err := cloneGovernorBuildLedger(GovernorBuildLedger{Schema: GovernorBuildLedgerVersion, Identity: input.Identity(), Generation: work.Generation + 1, CreatedRevision: input.Projection.Revision, CreatedTurn: input.Projection.Turn, BaseDemand: demand, Baseline: baseline, Cursor: baseline, ThroughSequence: input.EventSequence, LastRevision: input.Projection.Revision, LastTurn: input.Projection.Turn})
+	ledger, err := cloneGovernorBuildLedger(GovernorBuildLedger{Schema: GovernorBuildLedgerVersion, OutcomeVersion: GovernorBuildOutcomeVersion, Identity: input.Identity(), Generation: work.Generation + 1, CreatedRevision: input.Projection.Revision, CreatedTurn: input.Projection.Turn, BaseDemand: demand, Baseline: baseline, Cursor: baseline, ThroughSequence: input.EventSequence, LastRevision: input.Projection.Revision, LastTurn: input.Projection.Turn})
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +109,11 @@ func TrackGovernorBuildRequest(ctx context.Context, input ControllerInput, ledge
 	if err := validateGovernorBuildLedger(ctx, input, ledger); err != nil {
 		return GovernorBuildLedger{}, err
 	}
-	if len(ledger.Requests) != len(ledger.Receipts) || ledger.Draining || ledger.Cursor != (ProductionHistoryCursor{Sequence: input.EventSequence, ActorOrdinal: -1}) || !ownObservationID(commandID) || len(ledger.Requests) >= MaxGovernorBuildRequests {
+	resolved, err := resolvedGovernorBuildRequests(ledger)
+	if err != nil {
+		return GovernorBuildLedger{}, err
+	}
+	if len(ledger.Requests) != resolved || ledger.Draining || ledger.Cursor != (ProductionHistoryCursor{Sequence: input.EventSequence, ActorOrdinal: -1}) || !ownObservationID(commandID) || len(ledger.Requests) >= MaxGovernorBuildRequests {
 		return GovernorBuildLedger{}, fmt.Errorf("source build needs accepted prior body/current drained history/command identity")
 	}
 	for _, request := range ledger.Requests {
@@ -261,7 +267,11 @@ func ReplayGovernorBuildHistory(ctx context.Context, input ControllerInput, ledg
 			return GovernorBuildLedger{}, fmt.Errorf("production parent did not start at own ordinal0")
 		}
 		if index, tracked := byCommand[fact.CommandID]; tracked {
-			if index != len(next.Receipts) || !matchesGovernorBuildRequest(next.Requests[index], entry) {
+			resolved, err := resolvedGovernorBuildRequests(next)
+			if err != nil {
+				return GovernorBuildLedger{}, err
+			}
+			if index != resolved || !matchesGovernorBuildRequest(next.Requests[index], entry) {
 				return GovernorBuildLedger{}, fmt.Errorf("duplicate/substituted accepted source build receipt")
 			}
 			next.Receipts = append(next.Receipts, GovernorBuildReceipt{RequestIndex: index, Entry: entry})

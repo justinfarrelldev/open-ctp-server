@@ -29,7 +29,11 @@ func validateGovernorBuildLedger(ctx context.Context, input ControllerInput, led
 	if err := validateOwnedTransportInput(ctx, input); err != nil {
 		return err
 	}
-	if ledger.Schema != GovernorBuildLedgerVersion || ledger.Identity != input.Identity() || ledger.Generation == 0 || ledger.CreatedRevision < 0 || ledger.CreatedRevision > input.Projection.Revision || ledger.CreatedTurn < 0 || ledger.CreatedTurn > input.Projection.Turn || ledger.Baseline.ActorOrdinal != -1 || !validProductionCursor(ledger.Baseline) || !validProductionCursor(ledger.Cursor) || compareProductionCursor(ledger.Cursor, ledger.Baseline) < 0 || ledger.ThroughSequence < ledger.Cursor.Sequence || ledger.ThroughSequence > input.EventSequence || ledger.LastRevision < ledger.CreatedRevision || ledger.LastRevision > input.Projection.Revision || ledger.LastTurn < ledger.CreatedTurn || ledger.LastTurn > input.Projection.Turn || ledger.Draining == (ledger.Cursor.Sequence == ledger.ThroughSequence && ledger.Cursor.ActorOrdinal == -1) || len(ledger.Requests) > MaxGovernorBuildRequests || len(ledger.Receipts) > len(ledger.Requests) || len(ledger.Requests)-len(ledger.Receipts) > 1 {
+	resolved, err := resolvedGovernorBuildRequests(ledger)
+	if err != nil {
+		return err
+	}
+	if ledger.Schema != GovernorBuildLedgerVersion || ledger.Identity != input.Identity() || ledger.Generation == 0 || ledger.CreatedRevision < 0 || ledger.CreatedRevision > input.Projection.Revision || ledger.CreatedTurn < 0 || ledger.CreatedTurn > input.Projection.Turn || ledger.Baseline.ActorOrdinal != -1 || !validProductionCursor(ledger.Baseline) || !validProductionCursor(ledger.Cursor) || compareProductionCursor(ledger.Cursor, ledger.Baseline) < 0 || ledger.ThroughSequence < ledger.Cursor.Sequence || ledger.ThroughSequence > input.EventSequence || ledger.LastRevision < ledger.CreatedRevision || ledger.LastRevision > input.Projection.Revision || ledger.LastTurn < ledger.CreatedTurn || ledger.LastTurn > input.Projection.Turn || ledger.Draining == (ledger.Cursor.Sequence == ledger.ThroughSequence && ledger.Cursor.ActorOrdinal == -1) || len(ledger.Requests) > MaxGovernorBuildRequests || len(ledger.Receipts) > len(ledger.Requests) || len(ledger.Requests)-resolved > 1 {
 		return fmt.Errorf("invalid/foreign source accepted-build ledger")
 	}
 	commands, cities := make(map[string]bool), make(map[string]bool)
@@ -69,19 +73,25 @@ func validateGovernorBuildLedger(ctx context.Context, input ControllerInput, led
 	previous := ledger.Baseline
 	revision := ledger.CreatedRevision
 	turn := ledger.CreatedTurn
-	for index, receipt := range ledger.Receipts {
+	for _, receipt := range ledger.Receipts {
 		if err := validateLedgerProductionFact(input, receipt.Entry); err != nil {
 			return err
 		}
 		entry := receipt.Entry
 		cursor := ProductionHistoryCursor{Sequence: entry.Sequence, ActorOrdinal: entry.Observation.Ordinal}
-		if receipt.RequestIndex != index || !matchesGovernorBuildRequest(ledger.Requests[index], entry) || compareProductionCursor(cursor, previous) <= 0 || compareProductionCursor(cursor, ledger.Cursor) > 0 || entry.Revision < revision || entry.Observation.Turn < turn || seenEntries[entry.Observation.EntryID] {
+		if !matchesGovernorBuildRequest(ledger.Requests[receipt.RequestIndex], entry) || compareProductionCursor(cursor, previous) <= 0 || compareProductionCursor(cursor, ledger.Cursor) > 0 || entry.Revision < revision || entry.Observation.Turn < turn || seenEntries[entry.Observation.EntryID] {
 			return fmt.Errorf("invalid/duplicate source accepted build receipt")
 		}
 		previous = cursor
 		revision = entry.Revision
 		turn = entry.Observation.Turn
 		seenEntries[entry.Observation.EntryID] = true
+		if receipt.RequestIndex+1 < len(ledger.Requests) && ledger.Requests[receipt.RequestIndex+1].Revision < entry.Revision {
+			return fmt.Errorf("next source request predates actual accepted body")
+		}
+	}
+	if err := validateGovernorBuildFailures(ctx, input, ledger); err != nil {
+		return err
 	}
 	if ledger.LastPage != nil {
 		page := ledger.LastPage
@@ -160,7 +170,11 @@ func PrepareGovernorBuildLedgerCheckpoint(ctx context.Context, input ControllerI
 		if previous == nil {
 			return nil, nil
 		}
-		if previous.Draining || len(previous.Requests) != len(previous.Receipts) {
+		resolved, err := resolvedGovernorBuildRequests(*previous)
+		if err != nil {
+			return nil, err
+		}
+		if previous.Draining || len(previous.Requests) != resolved {
 			return nil, fmt.Errorf("source build ledger cannot clear pending/unconsumed work")
 		}
 	} else {
@@ -173,7 +187,7 @@ func PrepareGovernorBuildLedgerCheckpoint(ctx context.Context, input ControllerI
 				return nil, err
 			}
 			if !sameGovernorLedger(born, next) {
-				if len(next.Requests) != 1 || len(next.Receipts) != 0 {
+				if len(next.Requests) != 1 || len(next.Receipts) != 0 || len(next.Failures) != 0 {
 					return nil, fmt.Errorf("source ledger birth borrowed past receipts")
 				}
 				request := next.Requests[0]
@@ -186,7 +200,7 @@ func PrepareGovernorBuildLedgerCheckpoint(ctx context.Context, input ControllerI
 				}
 			}
 		} else if !sameGovernorLedger(previous, next) {
-			if previous.Schema != next.Schema || previous.Identity != next.Identity || previous.Generation != next.Generation || previous.CreatedRevision != next.CreatedRevision || previous.CreatedTurn != next.CreatedTurn || previous.Baseline != next.Baseline || !reflect.DeepEqual(previous.BaseDemand, next.BaseDemand) {
+			if previous.Schema != next.Schema || previous.OutcomeVersion != next.OutcomeVersion || previous.Identity != next.Identity || previous.Generation != next.Generation || previous.CreatedRevision != next.CreatedRevision || previous.CreatedTurn != next.CreatedTurn || previous.Baseline != next.Baseline || !reflect.DeepEqual(previous.BaseDemand, next.BaseDemand) {
 				return nil, fmt.Errorf("source build demand/baseline/birth rebound")
 			}
 			var expected GovernorBuildLedger
@@ -195,6 +209,12 @@ func PrepareGovernorBuildLedgerCheckpoint(ctx context.Context, input ControllerI
 					return nil, fmt.Errorf("source accepted evidence disappeared")
 				}
 				expected, err = ReplayGovernorBuildHistory(ctx, input, *previous, *next.LastPage)
+			} else if len(next.Failures) == len(previous.Failures)+1 {
+				var known bool
+				expected, known, err = RejectGovernorBuildRequest(ctx, input, *previous)
+				if err == nil && !known {
+					return nil, fmt.Errorf("source failure lacks actual current owner notification")
+				}
 			} else if len(next.Requests) == len(previous.Requests)+1 {
 				request := next.Requests[len(next.Requests)-1]
 				expected, err = TrackGovernorBuildRequest(ctx, input, *previous, request.CityID, request.CommandID, request.Decision)
