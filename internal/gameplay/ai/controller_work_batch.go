@@ -117,6 +117,26 @@ func (b *ControllerWorkBatch) Append(ctx context.Context, transition *engine.AIW
 // opaque fresh work CAS is not evidence of task birth, immutable refs or safe
 // terminal clear. Only changed task components need this additional check.
 func validateControllerTaskDraft(ctx context.Context, previous ControllerInput, before map[string]json.RawMessage, next ControllerInput, after map[string]json.RawMessage) error {
+	if !bytes.Equal(before[governorBuildWorkKey], after[governorBuildWorkKey]) {
+		ledger, err := governorBuildLedgerFromRoot(ctx, next, after)
+		if err != nil {
+			return err
+		}
+		expected, err := PrepareGovernorBuildLedgerCheckpoint(ctx, previous, ledger)
+		if err != nil {
+			return err
+		}
+		if expected == nil {
+			return fmt.Errorf("accepted-build raw draft has no source transition")
+		}
+		var expectedRoot map[string]json.RawMessage
+		if err := json.Unmarshal(expected.Next.Data, &expectedRoot); err != nil {
+			return err
+		}
+		if !bytes.Equal(expectedRoot[governorBuildWorkKey], after[governorBuildWorkKey]) {
+			return fmt.Errorf("accepted-build raw draft forged component generation/header")
+		}
+	}
 	if !bytes.Equal(before[ownedRallyPassWorkKey], after[ownedRallyPassWorkKey]) {
 		pass, err := ownedRallyPassFromRoot(ctx, next, after)
 		if err != nil {
@@ -167,6 +187,9 @@ func validateControllerTaskDraft(ctx context.Context, previous ControllerInput, 
 	return ctx.Err()
 }
 func validateControllerTaskResources(ctx context.Context, input ControllerInput, root map[string]json.RawMessage) error {
+	if _, err := governorBuildLedgerFromRoot(ctx, input, root); err != nil {
+		return err
+	}
 	transport, err := ownedTransportFromRoot(ctx, input, root)
 	if err != nil {
 		return err

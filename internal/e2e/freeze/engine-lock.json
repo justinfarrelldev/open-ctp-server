@@ -107,7 +107,7 @@
     },
     {
       "path": "internal/gameplay/ai/controller_work_batch.go",
-      "sha256": "0da49a17a4f8b748b251d8ecb82e4e99d12048a4386882bc3fde1d97459ba073"
+      "sha256": "c80e2219abee15b59904e7d1bab3f2932d05ecc6d8d63b52fd5e9f154b604e3b"
     },
     {
       "path": "internal/gameplay/ai/defender_research.go",
@@ -132,6 +132,14 @@
     {
       "path": "internal/gameplay/ai/goal_roster.go",
       "sha256": "18c66aa063d7bbb663394f7bc6befa65d877c1d0223f8cb3408f3d001eba2c33"
+    },
+    {
+      "path": "internal/gameplay/ai/governor_build_ledger.go",
+      "sha256": "2c07327fa744ff67b252ab7ae7ebd78001c893e986690ed75edc0215dc86ff1f"
+    },
+    {
+      "path": "internal/gameplay/ai/governor_build_ledger_checkpoint.go",
+      "sha256": "6aa7561790cae45c1ba8173f6c44e26453b80179f4b9406274878068213c0dd1"
     },
     {
       "path": "internal/gameplay/ai/original_goal_strength.go",

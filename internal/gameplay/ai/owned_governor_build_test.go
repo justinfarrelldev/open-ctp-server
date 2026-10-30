@@ -12,7 +12,8 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-func TestOwnedGovernorBoundSourceChoiceQueuesExactActualEligibleItemWithoutResourceBypass(t *testing.T) {
+func ownedGovernorBuildFixture(t *testing.T) (engine.State, *OriginalGovernorBuildPolicy) {
+	t.Helper()
 	ctx := context.Background()
 	program := governorBuildProgram(t, false)
 	active, _ := program.Strategy("BASE", nil)
@@ -60,6 +61,11 @@ func TestOwnedGovernorBoundSourceChoiceQueuesExactActualEligibleItemWithoutResou
 	state.AIControl.RulesHash = hash
 	state.AIControl.CatalogHash = program.ContentHash()
 	state.Cities = []engine.City{{ID: "city", OwnerID: "own", TileID: "home", Population: 1, Happiness: 100}}
+	return state, policy
+}
+func TestOwnedGovernorBoundSourceChoiceQueuesExactActualEligibleItemWithoutResourceBypass(t *testing.T) {
+	ctx := context.Background()
+	state, policy := ownedGovernorBuildFixture(t)
 	in := ownedRallyPassInput(t, state)
 	city := in.Projection.Cities[0]
 	if city.ProductionOptions == nil || city.ProductionOptions.Status != "complete" {

@@ -23,10 +23,10 @@ A real compiled-rule fixture combines admitted source policy -> sequence -> type
 
 ## Original stale-role finding
 
-AI-047 records `FillEmptyBuildQueues` reusing list_num across cities while final defense fallback leaves it unchanged. Typed `ProductionChoice.Role`, including explicit Defense fallback, avoids carrying that stale role. Complete accepted-item demand/work chronology remains unfinished; this document does not label a bare queue command as that coordinator.
+AI-047 records `FillEmptyBuildQueues` reusing list_num across cities while final defense fallback leaves it unchanged. Typed `ProductionChoice.Role`, including explicit Defense fallback, avoids carrying that stale role. The subsequent [accepted build ledger](retail-ai-accepted-build-ledger.md) now consumes tracked normal insertion receipts into shared typed desired counts and ordinary work CAS. Full native city-loop/deferred failure/first-war chronology remains unfinished; this document does not label a bare queue command as that coordinator.
 
 ## Selected installation and scope
 
 The opt-in read-only original-schema cohort verifies default support.15/defense.4/garrison1, both production thresholds.25, the literal eight-entry defense list, default sequence ordinal8 and25 ordered elements. These are selected data identity/source-backed fixtures, not independently authenticated vendor assets or binary traces.
 
-Missing-API RED -> GREEN, scoped source review and immutable ownership/closure cases cover synthetic inheritance/overlay, all roles, record/element order, compound bits, bound presence, native choice roles and source malformed/missing/empty/cancellation cases. Full source economic forecasts, owned dynamic input producers, accepted build-pass demand/resume/first-war ordering, population/public works/trade/endgame and activated full governor/controller remain unchecked. Independent retail execution verification remains deferred.
+Missing-API RED -> GREEN, scoped source review and immutable ownership/closure cases cover synthetic inheritance/overlay, all roles, record/element order, compound bits, bound presence, native choice roles and source malformed/missing/empty/cancellation cases. Full source economic forecasts, owned dynamic input producers, complete native build city-loop/failed-command/first-war ordering, population/public works/trade/endgame and activated full governor/controller remain unchecked. Independent retail execution verification remains deferred.

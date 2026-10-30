@@ -16,6 +16,9 @@ func governorBuildProgram(t *testing.T, missing bool, omitSequenceRules ...bool)
 	files["BuildingBuildLists.txt"] = []byte(`BUILDINGS { Building B0 Building B1 }`)
 	files["WonderBuildLists.txt"] = []byte(`WONDERS { Wonder W0 }`)
 	files["BuildListSequences.txt"] = []byte(`S0 { BuildListElement { AllUnitBuildList GarrisonUnitBuildList BuildingBuildList BUILDINGS } BuildListElement { WonderBuildList WONDERS } BuildListElement { Freight } BuildListElement { Infrastructure Capitalization } } S1 { BuildListElement { BuildingBuildList BUILDINGS } }`)
+	if len(omitSequenceRules) > 1 && omitSequenceRules[1] {
+		files["BuildListSequences.txt"] = []byte(strings.ReplaceAll(string(files["BuildListSequences.txt"]), "S1 { BuildListElement { BuildingBuildList BUILDINGS } }", "S1 {}"))
+	}
 	strategy := `BASE { UnitSupportPercent 0.25 AirUnitsPercent 0.1 SeaUnitsPercent 0.2 RangedUnitsPercent 0.3 OffensiveUnitsPercent 0.15 DefensiveUnitsPercent 0.25 SettlerUnitsCount 2 SpecialUnitsCount 3 SeaTransportUnitsCount 4 AirTransportUnitsCount 5 OffensiveGarrisonCount 1 DefensiveGarrisonCount 2 RangedGarrisonCount 3 BuildTransportProductionLevel 0.4 BuildSettlerProductionLevel 0.6 AirUnitList L SeaUnitList L FreightUnitList EMPTY SpecialUnitList L SeaTransportUnitList L AirTransportUnitList L SettlerUnitList L RangedUnitList L OffensiveUnitList L DefensiveUnitList L BuildListSequenceElement { Priority 2 BuildListSequence S0 Default } BuildListSequenceElement { Priority 8 BuildListSequence S1 ProductionCities Top 0.25 } } OVERLAY { AirUnitsPercent 0.9 DefensiveGarrisonCount 7 } SIGNED { SpecialUnitsCount -2 } ABSENT {}`
 	if len(omitSequenceRules) > 0 && omitSequenceRules[0] {
 		strategy = strings.ReplaceAll(strategy, "BuildListSequenceElement { Priority 2 BuildListSequence S0 Default }", "")
