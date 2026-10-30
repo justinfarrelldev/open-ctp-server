@@ -643,7 +643,7 @@
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
-      "sha256": "bc82fa6cd2ade9534f6bb67d7596d80486ef357784e4796c1a7d3352eb3dcf1b"
+      "sha256": "524f19db07b749040e2f36ec441a766cc0fcca641295d62e24ea63c3f5b9517b"
     },
     {
       "path": "internal/gameplay/engine/movement_astar.go",
@@ -664,6 +664,10 @@
     {
       "path": "internal/gameplay/engine/movement_sight.go",
       "sha256": "a06459bb3655a9b08617c35c0199d19a8587eabf9c4ae57e928842dc1fa7fad3"
+    },
+    {
+      "path": "internal/gameplay/engine/native_research_goals.go",
+      "sha256": "24976ef725013ab090abc0f18d47366262d6935b437091f8f154399da7a004a4"
     },
     {
       "path": "internal/gameplay/engine/original_order_budget.go",
@@ -691,7 +695,7 @@
     },
     {
       "path": "internal/gameplay/engine/research_goals.go",
-      "sha256": "2e6d528b20397d9e7725a1105a2475d72ba1a00933d4deba4d00b75efc8f53fd"
+      "sha256": "f2bc04c2ffdfcb8f114072bd1dd2dee372678cd3e4ed1bb85288c956b70102cd"
     },
     {
       "path": "internal/gameplay/engine/research_offers.go",

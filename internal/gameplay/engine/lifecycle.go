@@ -1020,6 +1020,10 @@ func nextResearchAdvance(nation Nation, runtime rules.RuntimeRules) string {
 			if next, err := researchGoalNext(nation, runtime, nation.ResearchGoalID); err == nil && nativeResearchOffered(nation, runtime, next) {
 				return next
 			}
+			// AI-054: source leaves the completed/owned research index active
+			// when goal recursion finds no offered route. Keep the pending goal,
+			// but stop rather than re-research owned content or invent a fallback.
+			return ""
 		}
 		order, err := rules.OriginalResearchAdvanceOrder(runtime)
 		if err != nil {

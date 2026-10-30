@@ -8,10 +8,13 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-// researchGoalNext uses deterministic prerequisite-ID ordering and validates the
-// complete remaining graph. A recursion-stack guard fixes the original recursive
-// goal selector's potential nontermination on malformed/self-referential data.
+// researchGoalNext preserves the pre-existing ID-ordered full-graph selector
+// for legacy pins/cache-absent actors. Explicit native caches use the released
+// first-offered/last-unmet chain instead, with the AI-054 cycle safety exclusion.
 func researchGoalNext(nation Nation, runtime rules.RuntimeRules, goal string) (string, error) {
+	if nation.ResearchOffers != nil && runtime.ResearchOffers != nil {
+		return nativeResearchGoalNext(nation, runtime, goal)
+	}
 	visiting := map[string]bool{}
 	memo := map[string]string{}
 	var visit func(string) (string, error)
@@ -55,13 +58,17 @@ func researchGoalNext(nation Nation, runtime rules.RuntimeRules, goal string) (s
 	return visit(goal)
 }
 
-// CanSetResearchGoal advertises only owned, unreached goals with a legal path
-// under the pinned end-age/prerequisite rules; static rules reveal no foreign work.
+// CanSetResearchGoal reveals only own/pinned facts. Legacy goals require a
+// legal path. Native goals may remain pending with no currently OFFERED route;
+// that is not permission to reconstruct missing history or erase current work.
 func CanSetResearchGoal(nation Nation, runtime rules.RuntimeRules, goal string) bool {
 	if goal == "" || containsString(nation.Advances, goal) {
 		return false
 	}
 	next, err := researchGoalNext(nation, runtime, goal)
+	if nation.ResearchOffers != nil && runtime.ResearchOffers != nil {
+		return err == nil
+	}
 	return err == nil && next != ""
 }
 
@@ -81,7 +88,7 @@ func setResearchGoal(state *State, actor string, payload setResearchPayload, run
 		if err != nil {
 			return "", nil, err
 		}
-		if next != nation.ResearchTargetID {
+		if next != "" && next != nation.ResearchTargetID {
 			nation.ResearchTargetID = next
 			nation.ResearchProgress = 0
 		}
