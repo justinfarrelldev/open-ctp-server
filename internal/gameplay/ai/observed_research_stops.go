@@ -10,9 +10,9 @@ import (
 )
 
 // No lexical/snapshot ordering is substituted for native foreigner slots. When
-// all possible first matching promises produce the same stop predicate, that
-// choice is independently known. Conflicting predicates need actual native
-// partner order; do not invent a slot1 representative or assume no agreement.
+// actual pinned political slots are known, their ascending source order wins.
+// Otherwise all possible first matching predicates must agree; never invent a
+// slot1 representative, lexical order or empty agreement history.
 func observedResearchStopChoice(ctx context.Context, input ControllerInput, policy *OriginalResearchPolicy, facts []retail.ResearchAdvance) (choice string, known, needsOrder bool, err error) {
 	p := input.Projection
 	if p.Diplomacy == nil || p.Diplomacy.OwnResearchStops == nil {
@@ -29,7 +29,15 @@ func observedResearchStopChoice(ctx context.Context, input ControllerInput, poli
 		records[key] = true
 		available[key] = fact.Researchable
 	}
-	byAdvance := map[string][]bool{}
+	indices, err := observedNativePlayerIndices(input)
+	if err != nil {
+		return "", false, false, err
+	}
+	type outcome struct {
+		blocks  bool
+		partner string
+	}
+	byAdvance := map[string][]outcome{}
 	seen := map[[2]string]bool{}
 	for _, stop := range history.Agreements {
 		if err := ctx.Err(); err != nil {
@@ -44,7 +52,7 @@ func observedResearchStopChoice(ctx context.Context, input ControllerInput, poli
 			continue
 		}
 		key := strings.ToLower(stop.AdvanceID)
-		byAdvance[key] = append(byAdvance[key], retail.ResearchStopBlocks(policy.trust, p.Turn-stop.StartedTurn))
+		byAdvance[key] = append(byAdvance[key], outcome{blocks: retail.ResearchStopBlocks(policy.trust, p.Turn-stop.StartedTurn), partner: stop.PartnerID})
 	}
 	for _, id := range policy.order {
 		if err := ctx.Err(); err != nil {
@@ -58,10 +66,42 @@ func observedResearchStopChoice(ctx context.Context, input ControllerInput, poli
 		if len(outcomes) == 0 {
 			return id, true, false, nil
 		}
-		blocks := outcomes[0]
-		for _, other := range outcomes[1:] {
-			if other != blocks {
-				return "", false, true, nil
+		first := outcomes[0]
+		minimum := rules.OriginalMaxPlayers
+		unknown := []outcome{}
+		for _, candidate := range outcomes {
+			index, present := indices[candidate.partner]
+			if !present {
+				unknown = append(unknown, candidate)
+				continue
+			}
+			if index == 0 {
+				return "", false, false, fmt.Errorf("neutral actor cannot be research-stop partner")
+			}
+			if index < minimum {
+				minimum = index
+				first = candidate
+			}
+		}
+		occupied := [rules.OriginalMaxPlayers]bool{}
+		for _, index := range indices {
+			occupied[index] = true
+		}
+		firstFree := 1
+		for firstFree < rules.OriginalMaxPlayers && occupied[firstFree] {
+			firstFree++
+		}
+		blocks := first.blocks
+		if len(unknown) > 0 && firstFree < minimum {
+			// Every unknown matching partner could occupy the earliest unused
+			// positive slot; only those rows and the known minimum can be first.
+			if minimum == rules.OriginalMaxPlayers {
+				blocks = unknown[0].blocks
+			}
+			for _, candidate := range unknown {
+				if candidate.blocks != blocks {
+					return "", false, true, nil
+				}
 			}
 		}
 		if !blocks {

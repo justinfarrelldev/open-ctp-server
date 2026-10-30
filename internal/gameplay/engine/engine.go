@@ -440,6 +440,7 @@ type TradeRoute struct {
 }
 
 type Player struct {
+	NativeIndex     *int   `json:"native_index,omitempty"`
 	ColorIndex      *int   `json:"color_index,omitempty"`
 	ID              string `json:"id"`
 	NationID        string `json:"nation_id"`
@@ -1164,6 +1165,9 @@ func ValidateState(state State) error {
 	if err := validateRNG(state.RNG); err != nil {
 		return err
 	}
+	if err := validateNativePlayerIndices(state); err != nil {
+		return err
+	}
 	if err := validateResearchStops(state); err != nil {
 		return err
 	}
@@ -1448,6 +1452,12 @@ func cloneStateForNormalization(state State) State {
 	state.TradeRoutes = append([]TradeRoute(nil), state.TradeRoutes...)
 	state.Proposals = append([]DiplomaticProposal(nil), state.Proposals...)
 	state.Players = append([]Player(nil), state.Players...)
+	for i := range state.Players {
+		if state.Players[i].NativeIndex != nil {
+			index := *state.Players[i].NativeIndex
+			state.Players[i].NativeIndex = &index
+		}
+	}
 	state.Phase.ActivePlayerOrder = append([]string(nil), state.Phase.ActivePlayerOrder...)
 	state.Policy.Queue = append([]TurnPolicyCommand(nil), state.Policy.Queue...)
 	for index := range state.Policy.Queue {

@@ -207,6 +207,7 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
+	PlayerIndexVersion      string                                      `json:"player_index_version,omitempty"`
 	ResearchStopsVersion    string                                      `json:"research_stops_version,omitempty"`
 	ResearchCommandsVersion string                                      `json:"research_commands_version,omitempty"`
 	WarHistoryVersion       string                                      `json:"war_history_version,omitempty"`
@@ -653,6 +654,7 @@ func rulesProjection(state engine.State) *RulesProjection {
 		}
 	}
 	return &RulesProjection{
+		PlayerIndexVersion:      runtime.PlayerIndexVersion,
 		ResearchStopsVersion:    runtime.ResearchStopsVersion,
 		ResearchCommandsVersion: runtime.ResearchCommandsVersion,
 		WarHistoryVersion:       runtime.WarHistoryVersion,

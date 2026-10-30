@@ -13,7 +13,8 @@ import (
 // AI, and future engine work.
 func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 	runtime := RuntimeRules{
-		Orders: projectRetailOrders(db.Orders), OrderSourceSHA256: db.OrderSourceSHA256,
+		PlayerIndexVersion: OriginalPlayerIndexVersion,
+		Orders:             projectRetailOrders(db.Orders), OrderSourceSHA256: db.OrderSourceSHA256,
 		UnitBuildPolicyVersion: OriginalUnitBuildPolicyVersion,
 		Family:                 "retail",
 		CityNaming:             cloneCityNaming(db.CityNaming),

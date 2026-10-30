@@ -173,7 +173,12 @@ func ensureBarbarianActor(state *State, runtime *rules.RuntimeRules) {
 	if _, exists := playerByID(state, id); exists {
 		return
 	}
-	state.Players = append(state.Players, Player{ID: id, NationID: "nation-barbarian", Lifecycle: PlayerActive, Controller: ControllerAI})
+	player := Player{ID: id, NationID: "nation-barbarian", Lifecycle: PlayerActive, Controller: ControllerAI}
+	if runtime != nil && runtime.PlayerIndexVersion == rules.OriginalPlayerIndexVersion {
+		index := 0
+		player.NativeIndex = &index
+	}
+	state.Players = append(state.Players, player)
 	nation := Nation{ID: "nation-barbarian", CivilizationID: "BARBARIAN", LeaderName: "Barbarians"}
 	if template := state.Barbarians.NationTemplate; template != nil {
 		nation = *template

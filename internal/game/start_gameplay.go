@@ -201,6 +201,7 @@ func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine
 		}
 		state.Tiles = append(state.Tiles, engine.Tile{ID: tileID(tile.X, tile.Y), X: tile.X, Y: tile.Y, Terrain: terrain, River: tile.River, GoodID: tile.GoodID, Ruin: ruin, Open: true})
 	}
+	nativeCreationOrder := make([]string, 0, len(players))
 	for index, player := range players {
 		playerID := fmt.Sprintf("account-%d", player.AccountID)
 		if _, ok := spawnTileIDs[player.AccountID]; !ok {
@@ -211,6 +212,7 @@ func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine
 			return engine.State{}, err
 		}
 		state.Phase.ActivePlayerOrder = append(state.Phase.ActivePlayerOrder, playerID)
+		nativeCreationOrder = append(nativeCreationOrder, playerID)
 		state.Players = append(state.Players, engine.Player{ID: playerID, NationID: "nation-" + playerID, Lifecycle: engine.PlayerActive, Controller: controller, ColorIndex: &index})
 		nation := engine.Nation{ID: "nation-" + playerID, PublicWorks: snapshot.Config.StartingGold, Gold: snapshot.Config.StartingGold}
 		if difficulty := runtime.DifficultyEffects(); difficulty != nil {
@@ -276,6 +278,10 @@ func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine
 		if err != nil {
 			return engine.State{}, fmt.Errorf("initialize barbarian civilization: %w", err)
 		}
+	}
+	state, err = engine.InitializeNativePlayerIndices(state, nativeCreationOrder)
+	if err != nil {
+		return engine.State{}, err
 	}
 	state, err = engine.InitializeStartingAdvances(state, &runtime, startingAdvanceRolls(snapshot.Turn.RNGState))
 	if err != nil {
