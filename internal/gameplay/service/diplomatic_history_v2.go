@@ -1,0 +1,34 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
+)
+
+func admitActorDiplomaticFactV2(raw []byte, actor string, ordinal, turn int) (engine.AIDiplomaticObservation, error) {
+	return admitDiplomaticFact(raw, actor, ordinal, turn, engine.ValidateAIDiplomaticObservationV2)
+}
+func (g *AIGateway) DiplomaticObservationHistoryV2(ctx context.Context, gameID int64, actor string, through int64, after ai.DiplomaticHistoryCursor, limit int) (ai.DiplomaticHistoryPage, error) {
+	family := actorHistoryFamily[engine.AIDiplomaticObservation]{schema: engine.AIDiplomaticObservationVersion2, gap: ai.ErrDiplomaticHistoryGap, admit: admitActorDiplomaticFactV2,
+		authorize: func(s engine.State) error {
+			if s.AIControl == nil || s.AIControl.DiplomaticHistoryVersion != engine.AIDiplomaticObservationVersion2 {
+				return fmt.Errorf("V2 diplomacy baseline unavailable")
+			}
+			return nil
+		},
+		window: func(ctx context.Context, id int64, actor string, start, end, seq int64, ord, bound int) ([]store.AIObservationWindowRow, error) {
+			return g.service.store.AIDiplomaticWindow(ctx, id, actor, start, end, seq, ord, bound)
+		}}
+	result, err := readActorHistory(ctx, g, gameID, actor, through, actorHistoryCursor{Sequence: after.Sequence, ActorOrdinal: after.ActorOrdinal}, limit, family)
+	if err != nil {
+		return ai.DiplomaticHistoryPage{}, err
+	}
+	page := ai.DiplomaticHistoryPage{Schema: ai.DiplomaticHistoryPageVersion2, GameID: result.Scope.GameID, PlayerID: actor, RulesHash: result.Scope.RulesHash, CatalogHash: result.Scope.CatalogHash, ThroughSequence: through, From: after, Next: ai.DiplomaticHistoryCursor{Sequence: result.Next.Sequence, ActorOrdinal: result.Next.ActorOrdinal}, Complete: result.Complete, Diplomacy: []ai.DiplomaticHistoryEntry{}}
+	for _, e := range result.Entries {
+		page.Diplomacy = append(page.Diplomacy, ai.DiplomaticHistoryEntry{Sequence: e.Sequence, Revision: e.Revision, Observation: e.Observation})
+	}
+	return page, nil
+}

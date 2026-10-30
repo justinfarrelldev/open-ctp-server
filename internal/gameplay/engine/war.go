@@ -48,6 +48,7 @@ func setWarState(state *State, playerAID, playerBID string, atWar bool) {
 	}
 	relation := ensureRelation(state, playerAID, playerBID)
 	recordWarHistoryBoundary(state, relation, wasAtWar, atWar)
+	recordDiplomaticWarBoundaryV2(state, playerAID, playerBID, wasAtWar, atWar)
 	relation.Contact = true
 	if relation.EstablishedAt == 0 {
 		relation.EstablishedAt = state.Phase.Turn

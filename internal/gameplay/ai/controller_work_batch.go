@@ -117,6 +117,9 @@ func (b *ControllerWorkBatch) Append(ctx context.Context, transition *engine.AIW
 // opaque fresh work CAS is not evidence of task birth, immutable refs or safe
 // terminal clear. Only changed task components need this additional check.
 func validateControllerTaskDraft(ctx context.Context, previous ControllerInput, before map[string]json.RawMessage, next ControllerInput, after map[string]json.RawMessage) error {
+	if err := validateDiplomaticControllerDraft(ctx, previous, before, next, after); err != nil {
+		return err
+	}
 	if !bytes.Equal(before[schedulerRuntimeWorkKey], after[schedulerRuntimeWorkKey]) {
 		if err := ValidateSettlementSchedulerDraft(ctx, previous, next); err != nil {
 			return err
@@ -223,6 +226,9 @@ func validateControllerTaskDraft(ctx context.Context, previous ControllerInput, 
 	return ctx.Err()
 }
 func validateControllerTaskResources(ctx context.Context, input ControllerInput, root map[string]json.RawMessage) error {
+	if err := validateDiplomaticControllerRoot(ctx, input, root); err != nil {
+		return err
+	}
 	if _, err := strategicCheckpointFromRoot(ctx, input, root); err != nil {
 		return err
 	}

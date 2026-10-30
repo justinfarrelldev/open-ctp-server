@@ -243,6 +243,7 @@ func cancelResearchStops(state *State, actorID, targetID string) (string, json.R
 	// fake rows/end dates for absent entries or rebind an already observed end.
 	for i := range relation.ResearchStops {
 		if relation.ResearchStops[i].EndedTurn == nil {
+			recordDiplomaticStopEnd(state, relation.ResearchStops[i])
 			end := state.Phase.Turn
 			relation.ResearchStops[i].EndedTurn = &end
 		}

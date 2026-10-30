@@ -584,8 +584,8 @@ func diplomacyProjection(state engine.State, playerID string, nation engine.Nati
 		rations := *nation.Rations
 		projection.Rations = &rations
 	}
-	if state.AIControl != nil && state.AIControl.DiplomaticHistoryVersion == engine.AIDiplomaticObservationVersion {
-		projection.DiplomaticHistoryVersion = engine.AIDiplomaticObservationVersion
+	if state.AIControl != nil && (state.AIControl.DiplomaticHistoryVersion == engine.AIDiplomaticObservationVersion || state.AIControl.DiplomaticHistoryVersion == engine.AIDiplomaticObservationVersion2) {
+		projection.DiplomaticHistoryVersion = state.AIControl.DiplomaticHistoryVersion
 	}
 	for _, relation := range state.Diplomacy {
 		if relation.PlayerAID != playerID && relation.PlayerBID != playerID || !relation.Contact {

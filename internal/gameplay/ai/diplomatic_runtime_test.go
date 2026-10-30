@@ -28,7 +28,7 @@ func diplomaticRuntimeProgramWithReject(t *testing.T, reject string) *rules.Orig
 	return p
 }
 func diplomaticRuntimeInput(p *rules.OriginalAIProgram) ControllerInput {
-	return ControllerInput{GameID: 44, Version: engine.AIControllerVersion, RulesHash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", CatalogHash: p.ContentHash(), Projection: visibility.Projection{ViewerPlayerID: "own", Turn: 1, Diplomacy: &visibility.DiplomacyProjection{DiplomaticHistoryVersion: engine.AIDiplomaticObservationVersion}}}
+	return ControllerInput{GameID: 44, Version: engine.AIControllerVersion, RulesHash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", CatalogHash: p.ContentHash(), Projection: visibility.Projection{Players: []visibility.PlayerIdentity{{ID: "own"}, {ID: "enemy"}}, ViewerPlayerID: "own", Turn: 1, Diplomacy: &visibility.DiplomacyProjection{DiplomaticHistoryVersion: engine.AIDiplomaticObservationVersion}}}
 }
 func TestDiplomaticRuntimeExactReceiptAndSourceGenericTie(t *testing.T) {
 	// Foreigner::ConsiderResponse is STRICT >; reverse hook registration invokes

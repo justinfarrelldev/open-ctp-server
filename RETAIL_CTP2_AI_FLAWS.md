@@ -550,7 +550,7 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Chosen correction:** Explicit checked ASCENDING priority (source `<`, not an invented maximum/descending heuristic), preserving actual source callback insertion chronology for equal priorities and retaining typed arguments. No pointer/controller/lexical-ID tie break. This is a documented deterministic portability/correctness choice; original-binary tie equivalence is not claimed.
 
-**Status:** Source header/sort/front audited; corrected motivation implementation and Go counterexample/ascending/tie fixtures are **pending** in the multi-turn diplomacy lane. Do not reproduce the invalid comparator or signed16 priority wrap. Independent binary verification remains deferred.
+**Status:** Source header/sort/front audited; corrected ascending priority/stable callback chronology and Go counterexample/tie fixtures are implemented in the conservative multi-turn diplomacy core. Complete motive families/outgoing policy remain unfinished; supported subtotal/knowledge flags are not full native completeness. Do not reproduce the invalid comparator or signed16 priority wrap. Independent binary verification remains deferred.
 
 ## AI-063 — Newly active threats fail the threat-presence predicate
 
@@ -615,6 +615,14 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 **Chosen correction:** Initialize scan locals at each supported cell, bound/saturate distances, and preserve source WEST replacement, forward/reverse scan order, initial negative-mark/clear pass and ring transition/boolean union. Public off-map boundaries are not hidden geography; incomplete current observed geometry stays unknown rather than using a canonical map fallback.
 
 **Status:** Implemented in the bounded observer settlement/choke runtime with literal wrapped geometry, three-cell L-corner non-choke, mask/unknown admission and sparse allocation tests. An earlier Go port omission of the initial remove/clear pass was separately fixed by runtime RED; it is NOT blamed on original source. Full generic scheduler/controller and partial-map complete-policy acceptance remain unfinished. Independent binary verification stays deferred.
+
+## AI-071 — Threatened-city nuclear launch can select an unrelated final unit
+
+**Source:** `ai/diplomacy/diplomat.cpp:LaunchNuclearAttackOnCity:1953–1996` sets found_targeted_nuke from any nonzero target while scanning units, but breaks only on the exact requested city. If no exact match is found, the flag can remain true and tmp_unit can refer to a later wrong-target or nonnuclear unit when ExecuteMadLaunch is called. The flag therefore does not prove the selected weapon targets the threatened city. This is source control-flow evidence, not an original-binary trace.
+
+**Chosen correction:** Select an actual owned, ordinarily eligible nuclear unit bound to the exact actual permitted target; absence of an exact match is unavailable/no launch. Never retain an unrelated last iterator value, retarget another city, fabricate a weapon or grant unload/movement. Shared pending physical follow-through preserves actual target/unit/birth/pin identity and normal physical resolver legality.
+
+**Status:** Source audited; exact-target ordinary protocol/physical follow-through implementation and wrong-target/final-unit regressions are pending in the diplomacy lane. No original-binary effect/crash claim or live activation.
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 

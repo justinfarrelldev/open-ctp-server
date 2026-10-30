@@ -169,6 +169,7 @@ func applySpecialCommand(state *State, command Command, sources Sources, runtime
 			if relation.EstablishedAt == 0 {
 				relation.EstablishedAt = state.Phase.Turn
 			}
+			recordDiplomaticEmbassy(state, command.ActorPlayerID, city.OwnerID)
 			return EventEmbassyEstablished, json.RawMessage(`{"disclosed":true}`), nil
 		case CommandSoothsaying:
 			if !hasEffect(unit.Effects, EffectSpecialSoothsaying) {

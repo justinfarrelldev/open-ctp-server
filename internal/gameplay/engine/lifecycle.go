@@ -133,7 +133,12 @@ func advanceRound(state *State, runtime *rules.RuntimeRules) error {
 
 // Shared by explicit lifecycle commands and the production policy scheduler.
 // Neither path may omit setup-dependent economy, pollution, or barbarian risk.
-func advanceYearEffects(state *State, runtime *rules.RuntimeRules) error {
+func advanceYearEffects(state *State, runtime *rules.RuntimeRules) (err error) {
+	defer func() {
+		if err == nil {
+			recordDiplomaticTurnStart(state)
+		}
+	}()
 	if runtime != nil {
 		advancePollution(state, runtime)
 		advanceBarbarians(state, runtime)

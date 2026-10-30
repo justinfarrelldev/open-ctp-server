@@ -128,7 +128,7 @@ func respondAgreement(state *State, actorID string, payload respondAgreementPayl
 		Accept     bool   `json:"accept"`
 		Kind       string `json:"kind"`
 	}{ProposalID: payload.ProposalID, Accept: payload.Accept, Kind: proposal.Kind})
-	recordAIDiplomaticObservation(state, AIDiplomaticObservation{Kind: "responded", FromPlayerID: proposal.FromPlayerID, ToPlayerID: proposal.ToPlayerID, ProposalID: proposal.ID, Term: proposal.Kind, AdvanceID: proposal.AdvanceID, CreatedTurn: proposal.CreatedTurn, Accept: payload.Accept})
+	recordDiplomaticResponseObservation(state, AIDiplomaticObservation{Kind: "responded", FromPlayerID: proposal.FromPlayerID, ToPlayerID: proposal.ToPlayerID, ProposalID: proposal.ID, Term: proposal.Kind, AdvanceID: proposal.AdvanceID, CreatedTurn: proposal.CreatedTurn, Accept: payload.Accept})
 	return EventAgreementResponded, encoded, nil
 }
 

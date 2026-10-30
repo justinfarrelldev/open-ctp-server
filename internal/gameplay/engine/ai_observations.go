@@ -58,7 +58,7 @@ func copyAIObservationTrace(next *State, previous State) {
 		return
 	}
 	trace := *previous.AIObservationTrace
-	trace.diplomacy = append([]AIDiplomaticObservation(nil), trace.diplomacy...)
+	trace.diplomacy = cloneDiplomaticObservations(trace.diplomacy)
 	trace.cities = cloneAICityObservations(trace.cities)
 	trace.production = append([]AIProductionObservation(nil), trace.production...)
 	trace.rejections = cloneAIEvidenceRejections(trace.rejections)
@@ -95,6 +95,9 @@ func recordAICityObservation(state *State, kind string, city City, previousPopul
 	// references or invent known (0,0); consumers must retain missing geometry.
 	position, known := trace.coordinates[city.TileID]
 	trace.cities = append(trace.cities, AICityObservation{PositionKnown: known, Ordinal: len(trace.cities), Turn: state.Phase.Turn, Kind: kind, PlayerID: city.OwnerID, CityID: city.ID, TypeID: city.TypeID, TileID: city.TileID, X: position[0], Y: position[1], Population: city.Population, PreviousPopulation: previousPopulation})
+	if kind == AICityLost {
+		recordDiplomaticOwnCityLossUnsupported(state, city.OwnerID)
+	}
 }
 func recordAICityPopulation(state *State, city City, previousPopulation int) {
 	if city.Population != previousPopulation {
@@ -125,8 +128,8 @@ func takeAIObservationBatch(state *State) *AIObservationBatch {
 		batch.OrdinaryBodies = cloneAIOrdinaryBodies(trace.ordinaryBodies)
 	}
 	if len(trace.diplomacy) > 0 {
-		batch.DiplomacySchema = AIDiplomaticObservationVersion
-		batch.Diplomacy = append([]AIDiplomaticObservation(nil), trace.diplomacy...)
+		batch.DiplomacySchema = state.AIControl.DiplomaticHistoryVersion
+		batch.Diplomacy = cloneDiplomaticObservations(trace.diplomacy)
 	}
 	return batch
 }

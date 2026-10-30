@@ -12,6 +12,9 @@ import (
 )
 
 func admitActorDiplomaticFact(raw []byte, actor string, ordinal, turn int) (engine.AIDiplomaticObservation, error) {
+	return admitDiplomaticFact(raw, actor, ordinal, turn, engine.ValidateAIDiplomaticObservation)
+}
+func admitDiplomaticFact(raw []byte, actor string, ordinal, turn int, validate func(engine.AIDiplomaticObservation, string, int) error) (engine.AIDiplomaticObservation, error) {
 	var zero engine.AIDiplomaticObservation
 	d := json.NewDecoder(bytes.NewReader(raw))
 	t, err := d.Token()
@@ -48,11 +51,25 @@ func admitActorDiplomaticFact(raw []byte, actor string, ordinal, turn int) (engi
 	if fields["ordinal"] {
 		return zero, fmt.Errorf("global diplomatic ordinal crossed owner boundary")
 	}
+	if fields["evidence"] {
+		var object map[string]json.RawMessage
+		_ = json.Unmarshal(raw, &object)
+		var evidence map[string]json.RawMessage
+		if err := json.Unmarshal(object["evidence"], &evidence); err != nil || len(evidence) != 3 {
+			return zero, fmt.Errorf("invalid diplomatic pair evidence shape")
+		}
+		for _, key := range []string{"war", "peace", "trade"} {
+			value, present := evidence[key]
+			if !present || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+				return zero, fmt.Errorf("missing diplomatic pair evidence field")
+			}
+		}
+	}
 	var f engine.AIDiplomaticObservation
 	if err := decodeCityHistoryJSON(raw, &f); err != nil {
 		return zero, err
 	}
-	if err := engine.ValidateAIDiplomaticObservation(f, actor, turn); err != nil {
+	if err := validate(f, actor, turn); err != nil {
 		return zero, err
 	}
 	f.Ordinal = ordinal
