@@ -278,7 +278,14 @@ func applyCityCommand(state *State, command Command, runtime *rules.RuntimeRules
 		if err := decodePayload(command.Payload, &payload); err != nil {
 			return "", err
 		}
-		return "city.founded", foundCity(state, command.ActorPlayerID, payload, runtime)
+		first := 0
+		if state.AIObservationTrace != nil {
+			first = len(state.AIObservationTrace.cities)
+		}
+		if err := foundCity(state, command.ActorPlayerID, payload, runtime); err != nil {
+			return "", err
+		}
+		return "city.founded", annotateActualAIFounding(state, command, payload, runtime, first)
 	case CommandRenameCity:
 		var payload RenameCityPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {

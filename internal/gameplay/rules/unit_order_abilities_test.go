@@ -71,3 +71,24 @@ func TestOriginalUnitOrderAbilityProfileLegacyOmissionVersionFlagsAndOwnership(t
 		t.Fatal("native capability cache slice escaped ownership")
 	}
 }
+
+// UnitRecord Settle is a native bitset. ArmyData::UnitValidForOrder consumes
+// GetSettleLand OR GetSettleWater, NOT movement domains or Mountain-only settle.
+func TestOriginalSettleOrderAbilityReadsNativeRawSettleBits(t *testing.T) {
+	for _, tc := range []struct {
+		bits  []string
+		want  bool
+		known bool
+	}{
+		{[]string{"Land", "Mountain"}, true, true}, {[]string{"Water"}, true, true}, {[]string{"Mountain"}, false, true}, {[]string{"Space"}, false, true}, {[]string{"extension"}, false, false},
+	} {
+		unit := RetailUnit{RawFields: []RetailRawField{{Key: "Settle", Values: tc.bits}}}
+		profile := projectOriginalUnitOrderAbilities(unit)
+		if (profile != nil) != tc.known {
+			t.Fatalf("raw Settle%v profile=%+v", tc.bits, profile)
+		}
+		if profile != nil && retailContainsString(profile.Pretests, "CanSettle") != tc.want {
+			t.Fatalf("raw Settle%v ability=%+v", tc.bits, profile)
+		}
+	}
+}

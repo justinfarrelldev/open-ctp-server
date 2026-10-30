@@ -634,8 +634,12 @@
       "sha256": "7725bdb41688934858d2b336037864e264139b7d884e48866ccef6e0fb322281"
     },
     {
+      "path": "internal/gameplay/engine/ai_founding.go",
+      "sha256": "864ed518ca4f68fcd33327b759198219f4a16faa3fd9fd31f0335b43ed852b62"
+    },
+    {
       "path": "internal/gameplay/engine/ai_observations.go",
-      "sha256": "890d297735cbcf0cb11ced2125fedcd20a5321855f55cd3000170d13e5e481fd"
+      "sha256": "fa5fe035de3f79f22566c1ce4fed642d45c3b2516e68fb4a60ff8ccfd77dfd59"
     },
     {
       "path": "internal/gameplay/engine/ai_ordinary_bodies.go",
@@ -663,7 +667,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "6bf5bc7ae8978115f3f33df90b7b06592bc494f0348d24b05308ad6be17aaa75"
+      "sha256": "9ddf79923aed7fa8f00c6698cae77b5de7facfe7b3ab1352062e4e3b53793d56"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -966,6 +970,10 @@
       "sha256": "83f5b27e93aad4701cbda767cec86b1860d8df65c605f074231f4e02190dc532"
     },
     {
+      "path": "internal/gameplay/rules/founding_history.go",
+      "sha256": "9946378bf1e2e27cc7a43e0510fe185339b0ecc63181e882f817f069a1210e39"
+    },
+    {
       "path": "internal/gameplay/rules/government_eligibility.go",
       "sha256": "721241d4e3d255b8cea840f964f6e118ef36bcdc05ccf49f805541cb073ab112"
     },
@@ -1091,7 +1099,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "e1a097acb4c4332e070581d670837e0e33435694a8179a1aea256c139b5756d9"
+      "sha256": "1e568f301e141e13c1f37a24f326e265b4ea8b37709a3626bae7872456bb164a"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -1123,7 +1131,7 @@
     },
     {
       "path": "internal/gameplay/rules/unit_order_abilities.go",
-      "sha256": "463019712e1d83f2ef6a9c9d91288c98ae250c84daf45c0594bf4391e74e0233"
+      "sha256": "d25f0dabad8517c634d29910df38e1ccfe8845124fb02b660d2b96c1f895317b"
     },
     {
       "path": "internal/gameplay/rules/war_history.go",
@@ -1139,7 +1147,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_history.go",
-      "sha256": "951b72cb281bf129636b12ee6de37777fa1f85e03e9fe2381b0240f057ae285f"
+      "sha256": "13cfcbb5af88dc6a8db2948e5af8ac4fd166904864e8a800e0888af076cae1e9"
     },
     {
       "path": "internal/gameplay/service/ai_ordinary_body_history.go",
@@ -1287,7 +1295,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "ce396a0af892dc1f98819920c4ef809790646758be884d0b29422614a439c248"
+      "sha256": "01ae9daa4b2ba6fac7efd3bf9e299e77c7d26cd02bea4ec673af637f0ef3b52d"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

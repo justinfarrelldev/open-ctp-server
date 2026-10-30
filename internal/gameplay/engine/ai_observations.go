@@ -11,18 +11,19 @@ const (
 )
 
 type AICityObservation struct {
-	Ordinal            int    `json:"ordinal"`
-	Turn               int    `json:"turn"`
-	Kind               string `json:"kind"`
-	PlayerID           string `json:"player_id"`
-	CityID             string `json:"city_id"`
-	TypeID             string `json:"type_id,omitempty"`
-	TileID             string `json:"tile_id"`
-	PositionKnown      bool   `json:"position_known"`
-	X                  int    `json:"x"`
-	Y                  int    `json:"y"`
-	Population         int    `json:"population"`
-	PreviousPopulation int    `json:"previous_population,omitempty"`
+	Founding           *AIFoundingEvidence `json:"founding,omitempty"`
+	Ordinal            int                 `json:"ordinal"`
+	Turn               int                 `json:"turn"`
+	Kind               string              `json:"kind"`
+	PlayerID           string              `json:"player_id"`
+	CityID             string              `json:"city_id"`
+	TypeID             string              `json:"type_id,omitempty"`
+	TileID             string              `json:"tile_id"`
+	PositionKnown      bool                `json:"position_known"`
+	X                  int                 `json:"x"`
+	Y                  int                 `json:"y"`
+	Population         int                 `json:"population"`
+	PreviousPopulation int                 `json:"previous_population,omitempty"`
 }
 type AIObservationBatch struct {
 	OrdinaryBodySchema string                      `json:"ordinary_body_schema,omitempty"`
@@ -58,7 +59,7 @@ func copyAIObservationTrace(next *State, previous State) {
 	}
 	trace := *previous.AIObservationTrace
 	trace.diplomacy = append([]AIDiplomaticObservation(nil), trace.diplomacy...)
-	trace.cities = append([]AICityObservation(nil), trace.cities...)
+	trace.cities = cloneAICityObservations(trace.cities)
 	trace.production = append([]AIProductionObservation(nil), trace.production...)
 	trace.rejections = cloneAIEvidenceRejections(trace.rejections)
 	trace.ordinaryBodies = cloneAIOrdinaryBodies(trace.ordinaryBodies)
@@ -107,7 +108,10 @@ func takeAIObservationBatch(state *State) *AIObservationBatch {
 		return nil
 	}
 	control := state.AIControl
-	batch := &AIObservationBatch{Schema: AIObservationVersion, GameID: control.GameID, RulesHash: control.RulesHash, CatalogHash: control.CatalogHash, Cities: append([]AICityObservation{}, trace.cities...)}
+	batch := &AIObservationBatch{Schema: AIObservationVersion, GameID: control.GameID, RulesHash: control.RulesHash, CatalogHash: control.CatalogHash, Cities: cloneAICityObservations(trace.cities)}
+	if batch.Cities == nil {
+		batch.Cities = []AICityObservation{}
+	}
 	if len(trace.production) > 0 {
 		batch.ProductionSchema = AIProductionObservationVersion
 		batch.Production = append([]AIProductionObservation(nil), trace.production...)

@@ -214,6 +214,7 @@ type SetupSettingsProjection struct {
 
 type RulesProjection struct {
 	ManagementTimingVersion    string                                      `json:"management_timing_version,omitempty"`
+	FoundingHistoryVersion     string                                      `json:"founding_history_version,omitempty"`
 	NativeConnectivity         *rules.RuntimeNativeConnectivity            `json:"native_connectivity,omitempty"`
 	ResearchGoalAliasesVersion string                                      `json:"research_goal_aliases_version,omitempty"`
 	PlayerIndexVersion         string                                      `json:"player_index_version,omitempty"`
@@ -731,6 +732,7 @@ func rulesProjection(state engine.State) *RulesProjection {
 		ResearchCommandsVersion:    runtime.ResearchCommandsVersion,
 		ResearchGoalAliasesVersion: runtime.ResearchGoalAliasesVersion,
 		WarHistoryVersion:          runtime.WarHistoryVersion,
+		FoundingHistoryVersion:     string(runtime.FoundingHistoryVersion),
 		UnitBuildPolicyVersion:     runtime.UnitBuildPolicyVersion,
 		OrderSchemaVersion:         runtime.OrderSchemaVersion, OrderSourceSHA256: runtime.OrderSourceSHA256, Orders: append([]rules.RuntimeOrderDefinition(nil), runtime.Orders...),
 		OrderBindingsVersion: runtime.OrderBindingsVersion, OrderBindings: append([]rules.RuntimeOrderBinding(nil), runtime.OrderBindings...),

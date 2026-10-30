@@ -12,6 +12,7 @@ import (
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
 )
 
@@ -31,7 +32,7 @@ func decodeCityHistoryJSON(raw []byte, target any) error {
 	}
 	return nil
 }
-func admitActorCityFact(raw json.RawMessage, actor string, ordinal int, turn int) (engine.AICityObservation, error) {
+func admitActorCityFact(raw json.RawMessage, actor string, ordinal int, turn int, foundingVersion ...string) (engine.AICityObservation, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
 		return engine.AICityObservation{}, fmt.Errorf("invalid owned city history object")
@@ -75,6 +76,14 @@ func admitActorCityFact(raw json.RawMessage, actor string, ordinal int, turn int
 	if !fact.PositionKnown && (fact.X != 0 || fact.Y != 0) {
 		return engine.AICityObservation{}, fmt.Errorf("unknown history geometry supplied coordinates")
 	}
+	if fact.Founding != nil {
+		if len(foundingVersion) != 1 || foundingVersion[0] != rules.OriginalFoundingHistoryVersion || fact.Kind != engine.AICityCreated || fact.PreviousPopulation != 0 {
+			return engine.AICityObservation{}, fmt.Errorf("unbound/unrelated founding history evidence")
+		}
+		if err := fact.Founding.Validate(); err != nil {
+			return engine.AICityObservation{}, err
+		}
+	}
 	fact.Ordinal = ordinal
 	return fact, nil
 }
@@ -103,7 +112,7 @@ type admittedCityHistorySegment struct {
 	ParentExhausted bool
 }
 
-func admitCityHistoryRow(row store.AIObservationWindowRow, scope ai.CityHistoryPage, turn, limit int) (admittedCityHistorySegment, error) {
+func admitCityHistoryRow(row store.AIObservationWindowRow, scope ai.CityHistoryPage, turn, limit int, foundingVersion ...string) (admittedCityHistorySegment, error) {
 	if !row.RecipientsValid {
 		return admittedCityHistorySegment{}, fmt.Errorf("private city history recipient scope is malformed")
 	}
@@ -144,7 +153,7 @@ func admitCityHistoryRow(row store.AIObservationWindowRow, scope ai.CityHistoryP
 		if entry.ActorOrdinal == nil || *entry.ActorOrdinal != first+int64(index) {
 			return admittedCityHistorySegment{}, fmt.Errorf("invalid private actor-relative city ordinal")
 		}
-		fact, err := admitActorCityFact(entry.Observation, scope.PlayerID, int(*entry.ActorOrdinal), turn)
+		fact, err := admitActorCityFact(entry.Observation, scope.PlayerID, int(*entry.ActorOrdinal), turn, foundingVersion...)
 		if err != nil {
 			return admittedCityHistorySegment{}, err
 		}
@@ -200,11 +209,24 @@ func (g *AIGateway) CityObservationHistory(ctx context.Context, gameID int64, pl
 	if err := validateCityHistoryWindow(rows, start, through, state.Revision); err != nil {
 		return ai.CityHistoryPage{}, err
 	}
+	// Old history reads never required an executable runtime. Inspect ONLY the
+	// additive profile first; legacy/empty profiles keep that admission contract.
+	var profile struct {
+		FoundingHistoryVersion rules.FoundingHistoryProfile `json:"founding_history_version"`
+	}
+	if err := json.Unmarshal(state.Rules.Definitions, &profile); err != nil {
+		return ai.CityHistoryPage{}, err
+	}
+	if profile.FoundingHistoryVersion != "" {
+		if _, err := rules.CompileRuntime(state.Rules.Definitions, state.Rules.ContentHash); err != nil {
+			return ai.CityHistoryPage{}, err
+		}
+	}
 	for _, row := range rows {
 		if err := ctx.Err(); err != nil {
 			return ai.CityHistoryPage{}, err
 		}
-		segment, err := admitCityHistoryRow(row, result, state.Phase.Turn, limit)
+		segment, err := admitCityHistoryRow(row, result, state.Phase.Turn, limit, string(profile.FoundingHistoryVersion))
 		if err != nil {
 			return ai.CityHistoryPage{}, err
 		}

@@ -17,6 +17,7 @@ const calendarFinalTurn = 48
 type RuntimeRules struct {
 	NativePersonalities        *RuntimeNativePersonalities           `json:"native_personalities,omitempty"`
 	ManagementTimingVersion    string                                `json:"management_timing_version,omitempty"`
+	FoundingHistoryVersion     FoundingHistoryProfile                `json:"founding_history_version,omitempty"`
 	NativeConnectivity         *RuntimeNativeConnectivity            `json:"native_connectivity,omitempty"`
 	NativeEconomy              *RuntimeNativeEconomy                 `json:"native_economy,omitempty"`
 	PopulationVersion          string                                `json:"population_version,omitempty"`
@@ -812,6 +813,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 	}
 	if err := validateOriginalUnitBuildability(runtime); err != nil {
 		return err
+	}
+	if runtime.FoundingHistoryVersion != "" && runtime.FoundingHistoryVersion != OriginalFoundingHistoryVersion {
+		return fmt.Errorf("unsupported founding history profile")
 	}
 	if runtime.WarHistoryVersion != "" && runtime.WarHistoryVersion != OriginalWarHistoryVersion {
 		return errors.New("unsupported runtime war history version")

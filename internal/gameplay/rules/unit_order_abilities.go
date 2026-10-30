@@ -70,6 +70,17 @@ func projectOriginalUnitOrderAbilities(unit RetailUnit) *RuntimeUnitOrderAbiliti
 			capable = len(retailUnitCanBombardEffects(unit.RawFields)) > 0
 		case "@settle":
 			capable = originalUnitField(unit, "SettleLand") || originalUnitField(unit, "SettleWater")
+			for _, field := range unit.FieldsByKey("Settle") {
+				for _, bit := range field.Values {
+					switch strings.ToLower(bit) {
+					case "land", "water":
+						capable = true
+					case "mountain", "space":
+					default:
+						return nil
+					}
+				}
+			}
 		case "@size":
 			capable = originalTransportableSize(unit)
 		default:
