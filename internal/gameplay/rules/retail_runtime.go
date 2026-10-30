@@ -94,6 +94,7 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 		}
 		maxSciencePercent := percentPoints(government.MaxScienceRate)
 		runtime.Governments = append(runtime.Governments, RuntimeGovernmentDefinition{
+			Eligibility:               projectGovernmentEligibility(government),
 			OriginalDefense:           originalDefense,
 			ID:                        government.ID,
 			EnableAdvanceID:           government.EnableAdvance,

@@ -222,6 +222,10 @@
       "sha256": "d60300f0730313138a53230e20374f7a0bc80669be9716986df90437914c1b65"
     },
     {
+      "path": "internal/gameplay/ai/owned_government.go",
+      "sha256": "ab32eb64927f1901247c1f17f1ffb90aca28611788fab79dd92f7ae2cda2ba12"
+    },
+    {
       "path": "internal/gameplay/ai/owned_governor_build.go",
       "sha256": "14be0c8874df130b93d9ebaa9d8b84d44b0919d2810f735136d77732717bb6a5"
     },
@@ -782,6 +786,10 @@
       "sha256": "6484a1c9bc29a6738ac6b1a7b7dcb3504eafad967f010adcdff82a78576da6dc"
     },
     {
+      "path": "internal/gameplay/rules/government_eligibility.go",
+      "sha256": "721241d4e3d255b8cea840f964f6e118ef36bcdc05ccf49f805541cb073ab112"
+    },
+    {
       "path": "internal/gameplay/rules/leader_name.go",
       "sha256": "cb6ff0dd2a5f99e9b514792a9bd9db0bd68cd67f6f4eca0883e5033aca7846fd"
     },
@@ -843,7 +851,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "c3e99434a4894924ab3044b91c2933bddca70ef9a876ec394700bd156c26f6cb"
+      "sha256": "e998e3b99323752dfd7c32152e57eb3a54b284cd7c1dc710f005c8fdd1b77056"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -851,7 +859,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "6344c88bb97122b9611dab9e1594159689640371604cd3278a6848ede08e6235"
+      "sha256": "6c23d8a690d1c8ceecc28861cf0d1fea067c4f0afa023c4d85efd7ef9e0574f2"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
