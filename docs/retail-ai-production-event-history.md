@@ -6,7 +6,7 @@
 
 The ordinary explicit `queue-production` mechanics path now emits owner-only `AIProductionObservation` facts AFTER the actual validated append and canonical EntryID assignment. Facts carry original command ID, city, item/kind, actual ordinary cost, position, turn and private family ordinal. No AI resources, desired counts, cursor or extra IDs/RNG are changed. Failed commands produce no evidence. Simultaneous planning produces none until execution; successful replayed inner commands retain their OWN command IDs under the later parent round event, while a later capacity-rejected trial contributes nothing.
 
-This is the explicit append branch. Automatic existing server governor mutations and production edit/replace/clear histories are not silently claimed as covered. First-turn-of-war replacement and full production controller sequencing remain unfinished.
+This increment originally covered the explicit append branch. The subsequent [replacement/edit evidence increment](retail-ai-production-replacement.md) now adds exact actual NEW insertion rows from accepted ordinary edits, with explicit optional operation binding; retained/reordered/clear-only rows are not insertion debits. Automatic existing server governor mutations and complete edit/removal/clear-result histories are not silently claimed as covered. First-turn-of-war replacement and full production controller sequencing remain unfinished.
 
 ## Version and trace compatibility
 

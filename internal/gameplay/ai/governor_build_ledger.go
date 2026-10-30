@@ -15,12 +15,14 @@ const GovernorBuildLedgerVersion = "ctp2-source-accepted-build-ledger-v1"
 const MaxGovernorBuildRequests = 65536
 
 type GovernorBuildRequest struct {
-	CommandID string                        `json:"command_id"`
-	CityID    string                        `json:"city_id"`
-	Revision  int64                         `json:"revision"`
-	Turn      int                           `json:"turn"`
-	Decision  OriginalGovernorBuildDecision `json:"decision"`
-	Item      engine.ProductionItem         `json:"item"`
+	CommandID   string                        `json:"command_id"`
+	Operation   string                        `json:"operation,omitempty"`
+	Replacement *GovernorReplacementQuote     `json:"replacement,omitempty"`
+	CityID      string                        `json:"city_id"`
+	Revision    int64                         `json:"revision"`
+	Turn        int                           `json:"turn"`
+	Decision    OriginalGovernorBuildDecision `json:"decision"`
+	Item        engine.ProductionItem         `json:"item"`
 }
 type GovernorBuildReceipt struct {
 	RequestIndex int                    `json:"request_index"`
@@ -107,9 +109,12 @@ func BeginGovernorBuildLedger(ctx context.Context, input ControllerInput, demand
 	return &ledger, nil
 }
 func TrackGovernorBuildRequest(ctx context.Context, input ControllerInput, ledger GovernorBuildLedger, cityID, commandID string, decision OriginalGovernorBuildDecision) (GovernorBuildLedger, error) {
-	return trackGovernorBuildRequest(ctx, input, ledger, cityID, commandID, decision, nil, nil)
+	return trackGovernorBuildRequest(ctx, input, ledger, cityID, commandID, decision, nil, nil, nil)
 }
-func trackGovernorBuildRequest(ctx context.Context, input ControllerInput, ledger GovernorBuildLedger, cityID, commandID string, decision OriginalGovernorBuildDecision, visit *GovernorCityVisit, facts *GovernorBuildCityFacts) (GovernorBuildLedger, error) {
+func TrackGovernorReplacementRequest(ctx context.Context, input ControllerInput, ledger GovernorBuildLedger, cityID, commandID string, decision OriginalGovernorBuildDecision, quote GovernorReplacementQuote) (GovernorBuildLedger, error) {
+	return trackGovernorBuildRequest(ctx, input, ledger, cityID, commandID, decision, nil, nil, &quote)
+}
+func trackGovernorBuildRequest(ctx context.Context, input ControllerInput, ledger GovernorBuildLedger, cityID, commandID string, decision OriginalGovernorBuildDecision, visit *GovernorCityVisit, facts *GovernorBuildCityFacts, replacement *GovernorReplacementQuote) (GovernorBuildLedger, error) {
 	if err := validateGovernorBuildLedger(ctx, input, ledger); err != nil {
 		return GovernorBuildLedger{}, err
 	}
@@ -125,22 +130,40 @@ func trackGovernorBuildRequest(ctx context.Context, input ControllerInput, ledge
 			return GovernorBuildLedger{}, fmt.Errorf("source build repeats command/city within pass")
 		}
 	}
-	step, err := PlanOwnedGovernorProduction(ctx, input, cityID, decision)
+	var step OwnedGovernorProductionDecision
+	if replacement == nil {
+		step, err = PlanOwnedGovernorProduction(ctx, input, cityID, decision)
+	} else {
+		step, err = PlanOwnedGovernorReplacement(ctx, input, cityID, decision, *replacement)
+	}
 	if err != nil {
 		return GovernorBuildLedger{}, err
 	}
 	if !step.Known || step.Command == nil {
 		return GovernorBuildLedger{}, fmt.Errorf("source build request has no current ordinary insertion")
 	}
-	var payload engine.QueueProductionPayload
-	if err := json.Unmarshal(step.Command.Payload, &payload); err != nil {
-		return GovernorBuildLedger{}, err
-	}
 	next, err := cloneGovernorBuildLedger(ledger)
 	if err != nil {
 		return next, err
 	}
-	next.Requests = append(next.Requests, GovernorBuildRequest{CommandID: commandID, CityID: cityID, Revision: input.Projection.Revision, Turn: input.Projection.Turn, Decision: decision, Item: payload.Item})
+	request := GovernorBuildRequest{CommandID: commandID, CityID: cityID, Revision: input.Projection.Revision, Turn: input.Projection.Turn, Decision: decision, Item: step.item}
+	if replacement != nil {
+		request.Operation = "edit"
+		quote := *replacement
+		options := *replacement.Options
+		options.Items = []engine.ProductionItem{step.item}
+		quote.Options = &options
+		request.Replacement = &quote
+	}
+	raw, err := json.Marshal(request)
+	if err != nil {
+		return GovernorBuildLedger{}, err
+	}
+	var owned GovernorBuildRequest
+	if err := json.Unmarshal(raw, &owned); err != nil {
+		return GovernorBuildLedger{}, err
+	}
+	next.Requests = append(next.Requests, owned)
 	if next.CityPass != nil {
 		if visit == nil {
 			return GovernorBuildLedger{}, fmt.Errorf("ordered native pass request bypassed its city step")
@@ -196,6 +219,9 @@ func admitGovernorProductionPage(input ControllerInput, ledger GovernorBuildLedg
 }
 func validateLedgerProductionFact(input ControllerInput, entry ProductionHistoryEntry) error {
 	fact := entry.Observation
+	if fact.Operation != "" && fact.Operation != "edit" {
+		return fmt.Errorf("unsupported accepted production operation")
+	}
 	if fact.PlayerID != input.Projection.ViewerPlayerID || fact.Ordinal < 0 || !validProductionCursor(ProductionHistoryCursor{Sequence: entry.Sequence, ActorOrdinal: fact.Ordinal}) || entry.Sequence < 1 || entry.Sequence > input.EventSequence || entry.Revision < 1 || entry.Revision > input.Projection.Revision || fact.Turn < 0 || fact.Turn > input.Projection.Turn || fact.Cost < 0 || int64(fact.Cost) > math.MaxInt32 || fact.Position < 0 || fact.Position >= engine.MaxProductionQueueEntries {
 		return fmt.Errorf("invalid accepted production fact bounds/actor")
 	}
@@ -213,7 +239,7 @@ func validateLedgerProductionFact(input ControllerInput, entry ProductionHistory
 }
 func matchesGovernorBuildRequest(request GovernorBuildRequest, entry ProductionHistoryEntry) bool {
 	fact := entry.Observation
-	return fact.CommandID == request.CommandID && fact.CityID == request.CityID && strings.EqualFold(fact.ItemID, request.Item.ID) && fact.ItemKind == request.Item.Kind && fact.Cost == request.Item.Cost && fact.Position == 0 && entry.Revision > request.Revision && fact.Turn >= request.Turn
+	return fact.Operation == request.Operation && fact.CommandID == request.CommandID && fact.CityID == request.CityID && strings.EqualFold(fact.ItemID, request.Item.ID) && fact.ItemKind == request.Item.Kind && fact.Cost == request.Item.Cost && fact.Position == 0 && entry.Revision > request.Revision && fact.Turn >= request.Turn
 }
 
 // ReadGovernorBuildHistory fetches at most one bounded authorized page. New

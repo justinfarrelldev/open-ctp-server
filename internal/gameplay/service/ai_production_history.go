@@ -36,6 +36,9 @@ func admitActorProductionFact(raw json.RawMessage, actor string, ordinal, turn i
 	if err := decodeCityHistoryJSON(raw, &fact); err != nil {
 		return fact, err
 	}
+	if fact.Operation != "" && fact.Operation != "edit" {
+		return engine.AIProductionObservation{}, fmt.Errorf("unsupported accepted production operation")
+	}
 	if fact.PlayerID != actor || fact.Turn < 0 || fact.Turn > turn || fact.Cost < 0 || int64(fact.Cost) > math.MaxInt32 || fact.Position < 0 || fact.Position >= engine.MaxProductionQueueEntries {
 		return engine.AIProductionObservation{}, fmt.Errorf("foreign/invalid production history values")
 	}

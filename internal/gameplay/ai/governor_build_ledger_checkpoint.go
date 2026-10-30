@@ -46,7 +46,10 @@ func validateGovernorBuildLedger(ctx context.Context, input ControllerInput, led
 			return err
 		}
 		choice := request.Decision.Choice
-		if !ownObservationID(request.CommandID) || !ownObservationID(request.CityID) || commands[request.CommandID] || cities[request.CityID] || request.Revision < lastRevision || request.Revision > input.Projection.Revision || request.Turn < lastTurn || request.Turn > input.Projection.Turn || request.Decision.CatalogHash != input.CatalogHash || !ownObservationID(request.Decision.SequenceID) || request.Decision.SequenceOrdinal < 0 || request.Item.ID == "" || request.Item.EntryID != "" || request.Item.Cost < 0 || request.Item.Kind != choice.Kind {
+		if err := validateGovernorReplacementRequest(ledger, request); err != nil {
+			return err
+		}
+		if !ownObservationID(request.CommandID) || request.Operation != "" && request.Operation != "edit" || !ownObservationID(request.CityID) || commands[request.CommandID] || cities[request.CityID] || request.Revision < lastRevision || request.Revision > input.Projection.Revision || request.Turn < lastTurn || request.Turn > input.Projection.Turn || request.Decision.CatalogHash != input.CatalogHash || !ownObservationID(request.Decision.SequenceID) || request.Decision.SequenceOrdinal < 0 || request.Item.ID == "" || request.Item.EntryID != "" || request.Item.Cost < 0 || request.Item.Kind != choice.Kind {
 			return fmt.Errorf("invalid/rebound source build request")
 		}
 		if choice.Kind == engine.ProductionUnit {
@@ -206,7 +209,7 @@ func PrepareGovernorBuildLedgerCheckpoint(ctx context.Context, input ControllerI
 						return nil, fmt.Errorf("source ledger birth borrowed past receipts")
 					}
 					request := next.Requests[0]
-					tracked, err := TrackGovernorBuildRequest(ctx, input, *born, request.CityID, request.CommandID, request.Decision)
+					tracked, err := replayGovernorBuildRequest(ctx, input, *born, request)
 					if err != nil {
 						return nil, err
 					}
@@ -235,7 +238,7 @@ func PrepareGovernorBuildLedgerCheckpoint(ctx context.Context, input ControllerI
 				}
 			} else if len(next.Requests) == len(previous.Requests)+1 {
 				request := next.Requests[len(next.Requests)-1]
-				expected, err = TrackGovernorBuildRequest(ctx, input, *previous, request.CityID, request.CommandID, request.Decision)
+				expected, err = replayGovernorBuildRequest(ctx, input, *previous, request)
 			} else {
 				return nil, fmt.Errorf("source demand changed without request/accepted-page transition")
 			}

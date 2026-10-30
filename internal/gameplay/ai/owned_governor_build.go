@@ -14,13 +14,17 @@ import (
 type OwnedGovernorProductionDecision struct {
 	Command *Candidate
 	Known   bool
+	item    engine.ProductionItem
 }
 
 // PlanOwnedGovernorProduction admits a native typed choice through the ACTUAL
 // current owned city's ordinary eligible catalog. This is the normal empty-queue
 // branch only: first-turn-of-war clear/replacement requires explicit orchestration.
 // Preparing a command does not debit source demand, insert a queue or build units.
-func PlanOwnedGovernorProduction(ctx context.Context, input ControllerInput, cityID string, decision OriginalGovernorBuildDecision) (result OwnedGovernorProductionDecision, err error) {
+func PlanOwnedGovernorProduction(ctx context.Context, input ControllerInput, cityID string, decision OriginalGovernorBuildDecision) (OwnedGovernorProductionDecision, error) {
+	return planOwnedGovernorProduction(ctx, input, cityID, decision, nil)
+}
+func planOwnedGovernorProduction(ctx context.Context, input ControllerInput, cityID string, decision OriginalGovernorBuildDecision, replacement *engine.ProductionOptions) (result OwnedGovernorProductionDecision, err error) {
 	defer func() {
 		if err == nil && ctx != nil {
 			if canceled := ctx.Err(); canceled != nil {
@@ -51,7 +55,7 @@ func PlanOwnedGovernorProduction(ctx context.Context, input ControllerInput, cit
 	if city == nil || city.OwnerID != input.Projection.ViewerPlayerID || city.Stale {
 		return result, fmt.Errorf("governor command requires a current owned city")
 	}
-	if len(city.Queue) > 0 {
+	if len(city.Queue) > 0 && replacement == nil {
 		return OwnedGovernorProductionDecision{Known: true}, nil
 	}
 	choice := decision.Choice
@@ -74,10 +78,15 @@ func PlanOwnedGovernorProduction(ctx context.Context, input ControllerInput, cit
 		return result, fmt.Errorf("unsupported native governor production kind")
 	}
 	options := city.ProductionOptions
+	operation := "append"
+	if replacement != nil {
+		options = replacement
+		operation = "replace"
+	}
 	if options == nil || options.Status != "complete" {
 		return result, nil
 	}
-	if options.Revision != input.Projection.Revision || options.CityID != cityID || options.ContentHash != input.RulesHash || options.Operation != "append" {
+	if options.Revision != input.Projection.Revision || options.CityID != cityID || options.ContentHash != input.RulesHash || options.Operation != operation {
 		return result, fmt.Errorf("stale/foreign/incompatible governor eligibility")
 	}
 	var selected *engine.ProductionItem
@@ -97,9 +106,15 @@ func PlanOwnedGovernorProduction(ctx context.Context, input ControllerInput, cit
 	if selected == nil {
 		return OwnedGovernorProductionDecision{Known: true}, nil
 	}
-	payload, err := json.Marshal(engine.QueueProductionPayload{CityID: cityID, Item: *selected})
+	commandType := engine.CommandQueueProduction
+	var body any = engine.QueueProductionPayload{CityID: cityID, Item: *selected}
+	if replacement != nil {
+		commandType = engine.CommandEditProduction
+		body = engine.EditProductionPayload{CityID: cityID, Entries: []engine.QueueSelection{{ItemID: selected.ID}}}
+	}
+	payload, err := json.Marshal(body)
 	if err != nil {
 		return result, err
 	}
-	return OwnedGovernorProductionDecision{Known: true, Command: &Candidate{Type: engine.CommandQueueProduction, EntityID: cityID, TargetID: selected.ID, Payload: payload}}, nil
+	return OwnedGovernorProductionDecision{Known: true, item: *selected, Command: &Candidate{Type: commandType, EntityID: cityID, TargetID: selected.ID, Payload: payload}}, nil
 }

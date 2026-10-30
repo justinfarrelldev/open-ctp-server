@@ -314,7 +314,12 @@ func applyCityCommand(state *State, command Command, runtime *rules.RuntimeRules
 			// private diagnostic static rather than logging arbitrary input.
 			return "", productionFailure("queue_shape", "production edit payload has an invalid shape")
 		}
-		return "production.edited", editProduction(state, command.ActorPlayerID, payload, runtime)
+		before := aiProductionEditEntries(state, command.ActorPlayerID, payload.CityID)
+		if err := editProduction(state, command.ActorPlayerID, payload, runtime); err != nil {
+			return "", err
+		}
+		recordAIProductionEdit(state, command, payload.CityID, before)
+		return "production.edited", nil
 	case CommandRushBuy:
 		var payload RushBuyPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {

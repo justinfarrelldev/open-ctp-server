@@ -33,13 +33,47 @@ type ProductionOptions struct {
 // ProductionOptions requires an owned city. Callers must additionally enforce
 // phase/controller authorization before publishing a complete result.
 func (i *Inspector) ProductionOptions(cityID, actor string, authorized bool) *ProductionOptions {
-	city, ok := cityByID(i.state, cityID)
+	return i.productionOptions(cityID, actor, authorized, false)
+}
+
+// InspectProductionReplacement compiles the pinned rules without constructing
+// unrelated world-coordinate/city inspection indexes for one queue query.
+func InspectProductionReplacement(state State, cityID, actor string, authorized bool) (*ProductionOptions, error) {
+	runtime, err := runtimeRulesForState(state)
+	if err != nil {
+		return nil, err
+	}
+	inspector := &Inspector{state: state, runtime: runtime}
+	return inspector.ProductionReplacementOptions(cityID, actor, authorized), nil
+}
+
+// ProductionReplacementOptions queries ONE fresh entry after clearing this own
+// city's queue. It is not append permission or arbitrary whole-edit authority.
+// The ordinary edit command still revalidates every entry and head-change loss.
+func (i *Inspector) ProductionReplacementOptions(cityID, actor string, authorized bool) *ProductionOptions {
+	return i.productionOptions(cityID, actor, authorized, true)
+}
+
+func (i *Inspector) productionOptions(cityID, actor string, authorized bool, replacement bool) *ProductionOptions {
+	if i == nil {
+		return nil
+	}
+	state := i.state
+	city, ok := cityByID(state, cityID)
 	if !ok || city.OwnerID != actor {
 		return nil
 	}
 	result := &ProductionOptions{Revision: i.state.Revision, CityID: cityID, ContentHash: i.state.Rules.ContentHash, Operation: "append", Status: "unavailable", Items: []ProductionItem{}}
+	if replacement {
+		result.Operation = "replace"
+	}
 	if !authorized || i.runtime == nil {
 		return result
+	}
+	if replacement {
+		state.Cities = append([]City(nil), i.state.Cities...)
+		city, _ = cityByID(state, cityID)
+		city.Queue = nil
 	}
 	// Validate existing entries once, without allocating identities or cloning the
 	// world for each possible item. The prefix preserves ordered duplicate checks.
@@ -47,7 +81,7 @@ func (i *Inspector) ProductionOptions(cityID, actor string, authorized bool) *Pr
 	for index, retained := range city.Queue {
 		prefix.Queue = city.Queue[:index]
 		retained.EntryID = ""
-		if _, err := validateProductionAppend(i.state, actor, prefix, retained, i.runtime); err != nil {
+		if _, err := validateProductionAppend(state, actor, prefix, retained, i.runtime); err != nil {
 			return result
 		}
 	}
@@ -72,7 +106,7 @@ func (i *Inspector) ProductionOptions(cityID, actor string, authorized bool) *Pr
 		if err != nil {
 			continue
 		}
-		item, err = validateProductionAppend(i.state, actor, *city, item, i.runtime)
+		item, err = validateProductionAppend(state, actor, *city, item, i.runtime)
 		if err == nil {
 			result.Items = append(result.Items, item)
 		}

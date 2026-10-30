@@ -342,7 +342,7 @@ func NextNormalGovernorBuild(ctx context.Context, input ControllerInput, ledger 
 		return result, nil
 	}
 	visit := GovernorCityVisit{CityID: cityID, Kind: "request", RequestIndex: len(copy.Requests)}
-	next, err := trackGovernorBuildRequest(ctx, input, copy, cityID, commandID, decision, &visit, ownedFacts)
+	next, err := trackGovernorBuildRequest(ctx, input, copy, cityID, commandID, decision, &visit, ownedFacts, nil)
 	if err != nil {
 		return NormalGovernorBuildStep{}, err
 	}

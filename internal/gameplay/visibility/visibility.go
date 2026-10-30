@@ -451,7 +451,7 @@ func Project(state engine.State, playerID string) (Projection, error) {
 	sort.Slice(result.Cities, func(i, j int) bool { return result.Cities[i].ID < result.Cities[j].ID })
 	sort.Slice(result.TradeRoutes, func(i, j int) bool { return result.TradeRoutes[i].ID < result.TradeRoutes[j].ID })
 	sort.Strings(result.EmbassyPlayerIDs)
-	canEdit := viewerCanAct(state, result, playerID) && result.PlanningStatus != PlanningStatusQueued
+	canEdit := ProductionEditsAuthorized(state, playerID)
 	for index := range result.Cities {
 		city := &result.Cities[index]
 		if !city.Stale {
@@ -824,6 +824,14 @@ func researchGoalActions(state engine.State, playerID string) []ActionProjection
 		}
 	}
 	return actions
+}
+
+// ProductionEditsAuthorized is canonical-side phase authorization shared by
+// ordinary display options and explicit owner replacement queries. It neither
+// grants queue eligibility nor changes the legacy queued-view action policy.
+func ProductionEditsAuthorized(state engine.State, playerID string) bool {
+	status := planningStatus(state, playerID)
+	return status != PlanningStatusQueued && viewerCanAct(state, Projection{PlanningStatus: status}, playerID)
 }
 
 func viewerCanAct(state engine.State, projection Projection, playerID string) bool {
