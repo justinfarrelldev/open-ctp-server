@@ -96,7 +96,9 @@ func recordRejectedOrderNotification(state *State, command Command) error {
 	if err != nil {
 		return err
 	}
-	appendNotification(state, Notification{ID: "order-rejected:" + hashBytes(raw), PlayerID: command.ActorPlayerID, Kind: "order.rejected", Turn: state.Phase.Turn, CommandID: command.ID})
+	notice := Notification{ID: "order-rejected:" + hashBytes(raw), PlayerID: command.ActorPlayerID, Kind: "order.rejected", Turn: state.Phase.Turn, CommandID: command.ID}
+	appendNotification(state, notice)
+	recordAIRejection(state, command, notice)
 	return nil
 }
 

@@ -32,6 +32,8 @@ type AIObservationBatch struct {
 	Cities           []AICityObservation       `json:"cities"`
 	ProductionSchema string                    `json:"production_schema,omitempty"`
 	Production       []AIProductionObservation `json:"production,omitempty"`
+	RejectionSchema  string                    `json:"rejection_schema,omitempty"`
+	Rejections       []AIRejectionObservation  `json:"rejections,omitempty"`
 }
 
 // This transient, non-serialized trace is created only inside accepted-mechanics
@@ -41,6 +43,7 @@ type aiObservationTrace struct {
 	coordinates map[string][2]int
 	cities      []AICityObservation
 	production  []AIProductionObservation
+	rejections  []AIRejectionObservation
 }
 
 func copyAIObservationTrace(next *State, previous State) {
@@ -50,6 +53,7 @@ func copyAIObservationTrace(next *State, previous State) {
 	trace := *previous.AIObservationTrace
 	trace.cities = append([]AICityObservation(nil), trace.cities...)
 	trace.production = append([]AIProductionObservation(nil), trace.production...)
+	trace.rejections = append([]AIRejectionObservation(nil), trace.rejections...)
 	next.AIObservationTrace = &trace
 }
 func observesAIOwner(state *State, owner string) bool {
@@ -91,7 +95,7 @@ func recordAICityPopulation(state *State, city City, previousPopulation int) {
 func takeAIObservationBatch(state *State) *AIObservationBatch {
 	trace := state.AIObservationTrace
 	state.AIObservationTrace = nil
-	if trace == nil || len(trace.cities) == 0 && len(trace.production) == 0 || state.AIControl == nil {
+	if trace == nil || len(trace.cities) == 0 && len(trace.production) == 0 && len(trace.rejections) == 0 || state.AIControl == nil {
 		return nil
 	}
 	control := state.AIControl
@@ -99,6 +103,10 @@ func takeAIObservationBatch(state *State) *AIObservationBatch {
 	if len(trace.production) > 0 {
 		batch.ProductionSchema = AIProductionObservationVersion
 		batch.Production = append([]AIProductionObservation(nil), trace.production...)
+	}
+	if len(trace.rejections) > 0 {
+		batch.RejectionSchema = AIRejectionObservationVersion
+		batch.Rejections = append([]AIRejectionObservation(nil), trace.rejections...)
 	}
 	return batch
 }

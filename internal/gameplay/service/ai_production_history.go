@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"strconv"
 	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
@@ -55,122 +54,40 @@ func admitActorProductionFact(raw json.RawMessage, actor string, ordinal, turn i
 	fact.Ordinal = ordinal
 	return fact, nil
 }
+func (g *AIGateway) productionHistoryFamily() actorHistoryFamily[engine.AIProductionObservation] {
+	return actorHistoryFamily[engine.AIProductionObservation]{schema: engine.AIProductionObservationVersion, gap: ai.ErrProductionHistoryGap,
+		admit: func(raw []byte, actor string, ordinal, turn int) (engine.AIProductionObservation, error) {
+			return admitActorProductionFact(raw, actor, ordinal, turn)
+		},
+		window: func(ctx context.Context, id int64, actor string, start, end, seq int64, ord, bound int) ([]store.AIObservationWindowRow, error) {
+			return g.service.store.AIProductionWindow(ctx, id, actor, start, end, seq, ord, bound)
+		}}
+}
 func admitProductionHistoryRow(row store.AIObservationWindowRow, scope ai.ProductionHistoryPage, turn, limit int) ([]engine.AIProductionObservation, bool, error) {
-	if !row.RecipientsValid || row.ActorCount < 0 || row.ActorCount > math.MaxInt32 {
-		return nil, false, fmt.Errorf("invalid production recipient/count envelope")
-	}
-	switch row.BatchKind {
-	case "", "null":
-		if row.ActorCount != 0 || row.CitiesKind != "" {
-			return nil, false, fmt.Errorf("invalid absent production batch")
-		}
-	case "object": // An older city-only batch legitimately omits the production family.
-		if row.CitiesKind != "array" && !(row.CitiesKind == "" && row.ActorCount == 0) {
-			return nil, false, fmt.Errorf("invalid production family shape")
-		}
-	default:
-		return nil, false, fmt.Errorf("invalid production batch kind")
-	}
-	if row.ActorCount > 0 && (row.Schema != engine.AIProductionObservationVersion || row.GameID != strconv.FormatInt(scope.GameID, 10) || row.RulesHash != scope.RulesHash || row.CatalogHash != scope.CatalogHash) {
-		return nil, false, fmt.Errorf("production history identity/version mismatch")
-	}
-	first := int64(0)
-	if row.Sequence == scope.From.Sequence && scope.From.ActorOrdinal >= 0 {
-		if int64(scope.From.ActorOrdinal) >= row.ActorCount {
-			return nil, false, fmt.Errorf("production cursor exceeds actor entries")
-		}
-		first = int64(scope.From.ActorOrdinal) + 1
-	}
-	var entries []actorCityHistoryWire
-	if err := decodeCityHistoryJSON(row.EntriesJSON, &entries); err != nil || entries == nil {
-		return nil, false, fmt.Errorf("invalid production entries envelope")
-	}
-	if int64(len(entries)) != min(row.ActorCount-first, int64(limit+1)) {
-		return nil, false, fmt.Errorf("production entry prefix is incomplete")
+	family := actorHistoryFamily[engine.AIProductionObservation]{schema: engine.AIProductionObservationVersion, admit: func(raw []byte, actor string, ordinal, turn int) (engine.AIProductionObservation, error) {
+		return admitActorProductionFact(raw, actor, ordinal, turn)
+	}}
+	entries, exhausted, err := admitActorHistoryRow(row, actorHistoryScope{GameID: scope.GameID, PlayerID: scope.PlayerID, RulesHash: scope.RulesHash, CatalogHash: scope.CatalogHash, ThroughSequence: scope.ThroughSequence, From: actorHistoryCursor{Sequence: scope.From.Sequence, ActorOrdinal: scope.From.ActorOrdinal}}, turn, limit, family)
+	if err != nil {
+		return nil, false, err
 	}
 	facts := make([]engine.AIProductionObservation, len(entries))
-	for i, entry := range entries {
-		if entry.ActorOrdinal == nil || *entry.ActorOrdinal != first+int64(i) {
-			return nil, false, fmt.Errorf("invalid actor-relative production ordinal")
-		}
-		fact, err := admitActorProductionFact(entry.Observation, scope.PlayerID, int(*entry.ActorOrdinal), turn)
-		if err != nil {
-			return nil, false, err
-		}
-		facts[i] = fact
+	for n, entry := range entries {
+		facts[n] = entry.Observation
 	}
-	return facts, first+int64(len(entries)) == row.ActorCount, nil
+	return facts, exhausted, nil
 }
 
 // ProductionObservationHistory exposes only this authorized actor's accepted
-// queue insertions through a fixed frontier. Read/validation never advances work
-// or demand; consumers must couple cursor/debits to a later ordinary command.
+// queue insertions through a fixed frontier. Reads never advance work or demand.
 func (g *AIGateway) ProductionObservationHistory(ctx context.Context, gameID int64, playerID string, through int64, after ai.ProductionHistoryCursor, limit int) (ai.ProductionHistoryPage, error) {
-	if ctx == nil {
-		return ai.ProductionHistoryPage{}, fmt.Errorf("production history requires context")
-	}
-	if err := ctx.Err(); err != nil {
-		return ai.ProductionHistoryPage{}, err
-	}
-	if through < 0 || after.Sequence < 0 || after.Sequence > through || after.ActorOrdinal < -1 || int64(after.ActorOrdinal) > math.MaxInt32 || after.Sequence == 0 && after.ActorOrdinal != -1 || limit < 1 || limit > store.MaxAIObservationPageEntries {
-		return ai.ProductionHistoryPage{}, commandError(400, "invalid private production cursor/window")
-	}
-	state, err := g.readAIState(ctx, gameID, playerID)
+	result, err := readActorHistory(ctx, g, gameID, playerID, through, actorHistoryCursor{Sequence: after.Sequence, ActorOrdinal: after.ActorOrdinal}, limit, g.productionHistoryFamily())
 	if err != nil {
 		return ai.ProductionHistoryPage{}, err
 	}
-	player, known := statePlayer(state, playerID)
-	if !known || player.Controller != engine.ControllerAI || player.Lifecycle != engine.PlayerActive {
-		return ai.ProductionHistoryPage{}, commandError(403, "production history requires its active server actor")
+	page := ai.ProductionHistoryPage{Schema: ai.ProductionHistoryPageVersion, GameID: result.Scope.GameID, PlayerID: result.Scope.PlayerID, RulesHash: result.Scope.RulesHash, CatalogHash: result.Scope.CatalogHash, ThroughSequence: through, From: after, Next: ai.ProductionHistoryCursor{Sequence: result.Next.Sequence, ActorOrdinal: result.Next.ActorOrdinal}, Complete: result.Complete, Production: []ai.ProductionHistoryEntry{}}
+	for _, entry := range result.Entries {
+		page.Production = append(page.Production, ai.ProductionHistoryEntry{Sequence: entry.Sequence, Revision: entry.Revision, Observation: entry.Observation})
 	}
-	if state.Terminal.Ended {
-		return ai.ProductionHistoryPage{}, ai.ErrTerminal
-	}
-	if state.AIControl == nil || state.AIControl.Version != engine.AIControllerVersion {
-		return ai.ProductionHistoryPage{}, commandError(422, "production history policy unsupported")
-	}
-	if through > state.EventSequence {
-		return ai.ProductionHistoryPage{}, commandError(409, "production frontier is in the future")
-	}
-	page := ai.ProductionHistoryPage{Schema: ai.ProductionHistoryPageVersion, GameID: gameID, PlayerID: playerID, RulesHash: state.Rules.ContentHash, CatalogHash: state.AIControl.CatalogHash, ThroughSequence: through, From: after, Next: after, Production: []ai.ProductionHistoryEntry{}}
-	if after.Sequence == through && after.ActorOrdinal == -1 {
-		page.Complete = true
-		return page, nil
-	}
-	start := after.Sequence
-	if after.ActorOrdinal == -1 {
-		start++
-	}
-	rows, err := g.service.store.AIProductionWindow(ctx, gameID, playerID, start, through, after.Sequence, after.ActorOrdinal, limit)
-	if err != nil {
-		return ai.ProductionHistoryPage{}, err
-	}
-	if err := validateCityHistoryWindow(rows, start, through, state.Revision); err != nil {
-		if err == ai.ErrCityHistoryGap {
-			err = ai.ErrProductionHistoryGap
-		}
-		return ai.ProductionHistoryPage{}, err
-	}
-	for _, row := range rows {
-		if err := ctx.Err(); err != nil {
-			return ai.ProductionHistoryPage{}, err
-		}
-		facts, exhausted, err := admitProductionHistoryRow(row, page, state.Phase.Turn, limit)
-		if err != nil {
-			return ai.ProductionHistoryPage{}, err
-		}
-		for _, fact := range facts {
-			if len(page.Production) == limit {
-				return page, nil
-			}
-			page.Production = append(page.Production, ai.ProductionHistoryEntry{Sequence: row.Sequence, Revision: row.Revision, Observation: fact})
-			page.Next = ai.ProductionHistoryCursor{Sequence: row.Sequence, ActorOrdinal: fact.Ordinal}
-		}
-		if !exhausted {
-			return page, nil
-		}
-		page.Next = ai.ProductionHistoryCursor{Sequence: row.Sequence, ActorOrdinal: -1}
-	}
-	page.Complete = page.Next.Sequence == through && page.Next.ActorOrdinal == -1
 	return page, nil
 }

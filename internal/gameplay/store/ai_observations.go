@@ -89,6 +89,13 @@ var selectAIProductionWindowQuery = strings.NewReplacer("->'cities'", "->'produc
 func (s *Store) AIProductionWindow(ctx context.Context, gameID int64, playerID string, start, through, afterSequence int64, afterOrdinal, entryLimit int) ([]AIObservationWindowRow, error) {
 	return s.aiObservationWindow(ctx, selectAIProductionWindowQuery, gameID, playerID, start, through, afterSequence, afterOrdinal, entryLimit)
 }
+
+var selectAIRejectionWindowQuery = strings.NewReplacer("->'cities'", "->'rejections'", "->>'schema'", "->>'rejection_schema'").Replace(selectAIObservationWindowQuery)
+
+func (s *Store) AIRejectionWindow(ctx context.Context, gameID int64, playerID string, start, through, afterSequence int64, afterOrdinal, entryLimit int) ([]AIObservationWindowRow, error) {
+	return s.aiObservationWindow(ctx, selectAIRejectionWindowQuery, gameID, playerID, start, through, afterSequence, afterOrdinal, entryLimit)
+}
+
 func (s *Store) aiObservationWindow(ctx context.Context, query string, gameID int64, playerID string, start, through, afterSequence int64, afterOrdinal, entryLimit int) ([]AIObservationWindowRow, error) {
 	if ctx == nil {
 		return nil, errors.New("AI observation history requires context")

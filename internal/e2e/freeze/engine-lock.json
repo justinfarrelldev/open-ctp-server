@@ -290,6 +290,10 @@
       "sha256": "a2d41e3b6fb7fd7bc8bebd7d769e934545dc72882346ce36f3c2fde17d7d8181"
     },
     {
+      "path": "internal/gameplay/ai/rejection_history.go",
+      "sha256": "53d7bbfa0e99680fa9803f126ff181fd189cef41d1eac92a129a9b7d552d6c71"
+    },
+    {
       "path": "internal/gameplay/ai/retail/allocation.go",
       "sha256": "3692ca9e76b8e24054936a52e3ab76c282e8deadfd649274a93494e77a9874dd"
     },
@@ -519,11 +523,15 @@
     },
     {
       "path": "internal/gameplay/engine/ai_observations.go",
-      "sha256": "950557a9be042109269123042656de84b19ac6a19662a805751a3d65ab170d0b"
+      "sha256": "17da54b293f57a57c7be2e8827d565cd0e081671271f0a3ecedaf50017e5d453"
     },
     {
       "path": "internal/gameplay/engine/ai_production_observations.go",
       "sha256": "a9b2835686ff0dcac139ecd32e2d36ff6048dc3da48fdb5feefd747201e47cbc"
+    },
+    {
+      "path": "internal/gameplay/engine/ai_rejections.go",
+      "sha256": "4c740f71fba9af0cdcfa905c43edd2fcc8727d89e3088f83482ebeaad3582f02"
     },
     {
       "path": "internal/gameplay/engine/ai_work.go",
@@ -639,7 +647,7 @@
     },
     {
       "path": "internal/gameplay/engine/presentation.go",
-      "sha256": "a4207f97ac0ecd70362dc75a9756bbbf7c1924bb637d34e46dd42c82c4d6c3c5"
+      "sha256": "119594b009e9029c3c99f137e9ffdc844373f3835aa68adbe4bb960f7acef053"
     },
     {
       "path": "internal/gameplay/engine/production_options.go",
@@ -850,16 +858,24 @@
       "sha256": "81dfaa31f433d36d049a2716311f85b4cce59f440c618d93e8ef9ed2ca035940"
     },
     {
+      "path": "internal/gameplay/service/ai_actor_history.go",
+      "sha256": "d3116da892a256754d7551463c7abd9143bbc2e953f3beb0e8fa35c32e26148d"
+    },
+    {
       "path": "internal/gameplay/service/ai_history.go",
       "sha256": "951b72cb281bf129636b12ee6de37777fa1f85e03e9fe2381b0240f057ae285f"
     },
     {
       "path": "internal/gameplay/service/ai_production_history.go",
-      "sha256": "dc4e198ffaebf6dcb4d4448e7eeef6817ab8ccef3289ebbaebde71b9e1a04282"
+      "sha256": "b86062075f7182001b0c5b71e13b871040d988a7e2f1d9d7d27fb88d61654d8c"
     },
     {
       "path": "internal/gameplay/service/ai_production_replacement.go",
       "sha256": "e9c6dede580d06fc1a0c4e7d65ae301887df59d92eb5840ebeed76917f5dd44b"
+    },
+    {
+      "path": "internal/gameplay/service/ai_rejection_history.go",
+      "sha256": "ae0c3be78936b71dacd0f0d0d2b15f6f4aac507b4149b953e7a002e995d76520"
     },
     {
       "path": "internal/gameplay/service/ai_wakeup.go",
@@ -891,7 +907,7 @@
     },
     {
       "path": "internal/gameplay/store/ai_observations.go",
-      "sha256": "055fe22775fe2f963a43c77649462e3c79aa57ef217ad2f04438b184827ce2a8"
+      "sha256": "827422e93a1cb5263ad903816329b375796aeccad63f68141d3bd447d77859f5"
     },
     {
       "path": "internal/gameplay/store/ai_scheduling.go",
