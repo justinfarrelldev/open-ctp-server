@@ -217,7 +217,7 @@ func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine
 		nation := engine.Nation{ID: "nation-" + playerID, PublicWorks: snapshot.Config.StartingGold, Gold: snapshot.Config.StartingGold}
 		if difficulty := runtime.DifficultyEffects(); difficulty != nil {
 			nation.PublicWorks = 0
-			if controller == engine.ControllerAI {
+			if controller == engine.ControllerAI && difficulty.ControllerPolicy != rules.ControllerNeutralDifficultyV1 {
 				nation.Gold = difficulty.AIStartingGold
 				nation.PublicWorks = difficulty.AIStartingPublicWorks
 			}

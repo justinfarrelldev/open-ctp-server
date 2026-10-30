@@ -29,6 +29,9 @@ func retailCityGoldFlow(state *State, city City, runtime *rules.RuntimeRules, sc
 }
 
 func adjustedDifficultyIncome(state State, nation Nation, runtime *rules.RuntimeRules, gross, net int) int {
+	if runtime != nil && runtime.DifficultyEffects() != nil && runtime.DifficultyEffects().ControllerPolicy == rules.ControllerNeutralDifficultyV1 {
+		return net
+	}
 	desired := int(float64(gross) * difficultyAIMultiplier(state, nation, runtime, "gold"))
 	// The original skips the adjustment if truncation produced zero, and
 	// Gold::SubIncome clamps income rather than producing a negative balance.

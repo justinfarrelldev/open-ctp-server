@@ -51,11 +51,11 @@
     },
     {
       "path": "internal/game/retail_starting_conditions.go",
-      "sha256": "35defba47a489003017fdb1cb2a3a784d88d1172df296eecf121a896c85ab7c0"
+      "sha256": "58a04cd4ba8c2f63cbe273c9053a545126f9ae9d6ffa8b734ac4cfaba081fdbb"
     },
     {
       "path": "internal/game/start_gameplay.go",
-      "sha256": "3014691b557d2deaf98f6f1ce867176597c12095c988e473228ee23b77d3475b"
+      "sha256": "6bd694015cd2ac8c0a93fa07149a506f08335feb89eef0b381f166fb7af6c0dd"
     },
     {
       "path": "internal/game/starting_advances.go",
@@ -591,7 +591,7 @@
     },
     {
       "path": "internal/gameplay/engine/barbarian_bootstrap.go",
-      "sha256": "b6f23d5737fe5bf422a5d25cadc654198670e15fbe2b830a3b8b2e6282cb7361"
+      "sha256": "4c4002fb7e9ed3b993ceb1c2fa2e286924a2cfaac852d756f7b348fb44c9b4ff"
     },
     {
       "path": "internal/gameplay/engine/barbarians.go",
@@ -627,11 +627,11 @@
     },
     {
       "path": "internal/gameplay/engine/difficulty.go",
-      "sha256": "8354adb9d6efc6e009c9feea2265e4b2fb64d4cb7318e0b60fea18ba8c3b91c7"
+      "sha256": "9b786b757611ceecb668fd56dca0e5ed45fce4263cae12688e9540245f80d6ac"
     },
     {
       "path": "internal/gameplay/engine/difficulty_gold_flow.go",
-      "sha256": "848efffe43ac6774b13bb2546168cdc6da24a8f88ab52fa8436eee3f8a206428"
+      "sha256": "38c8ed37c3a04878c044b48a5d9befbed37050cc243dbc03376f2cb52764c092"
     },
     {
       "path": "internal/gameplay/engine/difficulty_strength.go",
@@ -767,7 +767,7 @@
     },
     {
       "path": "internal/gameplay/engine/starting_advances.go",
-      "sha256": "8e26381d34fa48bf83c0fc241eb1530e1ba2aa940d9678f56f1bf14f5bb10161"
+      "sha256": "658f1bd848f0e26fdf504cfb56d98ea324c910daeab026923ca2fbf306160efa"
     },
     {
       "path": "internal/gameplay/engine/topology.go",
@@ -835,7 +835,7 @@
     },
     {
       "path": "internal/gameplay/rules/difficulty_effects.go",
-      "sha256": "6484a1c9bc29a6738ac6b1a7b7dcb3504eafad967f010adcdff82a78576da6dc"
+      "sha256": "be535793e9067b8a3bba56203629def30d7f147d3af2f61999a71da15cdfbda7"
     },
     {
       "path": "internal/gameplay/rules/government_eligibility.go",
@@ -943,7 +943,7 @@
     },
     {
       "path": "internal/gameplay/rules/starting_advances.go",
-      "sha256": "797a3d35c313bb4012f9af46eb103fe84d804a4a36a7e325777d09f7de89dd46"
+      "sha256": "3abc5f55b7531c1dface618aee998a7086544ba25b26838a5ef9b17b185c5e33"
     },
     {
       "path": "internal/gameplay/rules/terrain_improvement_price.go",

@@ -59,14 +59,15 @@ func InitializeStartingAdvances(state State, runtime *rules.RuntimeRules, roll S
 		if start.Index != first.Index {
 			continue
 		}
+		controllerNeutral := profile.Effects != nil && profile.Effects.ControllerPolicy == rules.ControllerNeutralDifficultyV1
 		cap := profile.MaxHumanAdvances
-		if player.Controller == ControllerAI {
+		if player.Controller == ControllerAI && !controllerNeutral {
 			cap = profile.MaxAIAdvances
 		}
 		granted := 0
 		for _, choice := range profile.Chances {
 			chance := choice.HumanChance
-			if player.Controller == ControllerAI {
+			if player.Controller == ControllerAI && !controllerNeutral {
 				chance = choice.AIChance
 			}
 			give := chance >= 100

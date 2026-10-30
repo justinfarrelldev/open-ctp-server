@@ -10,7 +10,13 @@ import (
 // advance rolls. Nil preserves old pins without retroactively changing saves.
 const sourceAIAdjustmentPolicy = "ctp2-diffdb-v1"
 
+// ControllerNeutralDifficultyV1 is opt-in: old saves retain their captured
+// controller-specific costs and grants. It excludes privilege, not difficulty
+// effects which apply equally to every controller.
+const ControllerNeutralDifficultyV1 = "ctp2-controller-neutral-v1"
+
 type DifficultyEffects struct {
+	ControllerPolicy      string                `json:"controller_policy,omitempty"`
 	AIAdjustmentPolicy    string                `json:"ai_adjustment_policy,omitempty"`
 	BaseScore             int                   `json:"base_score"`
 	BigCityScale          float64               `json:"big_city_scale"`
@@ -103,6 +109,9 @@ func (d DifficultyEffects) sourceAIMultiplier(ratio float64, b DifficultyAIBand)
 func validateDifficultyEffects(d *DifficultyEffects) error {
 	if d == nil {
 		return nil
+	}
+	if d.ControllerPolicy != "" && d.ControllerPolicy != ControllerNeutralDifficultyV1 {
+		return fmt.Errorf("unsupported difficulty controller policy")
 	}
 	if d.AIAdjustmentPolicy != "" && d.AIAdjustmentPolicy != sourceAIAdjustmentPolicy {
 		return fmt.Errorf("unsupported difficulty AI adjustment policy")

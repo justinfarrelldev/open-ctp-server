@@ -32,14 +32,24 @@ func InitializeBarbarianPolicy(state State, runtime *rules.RuntimeRules, playerI
 	nation := initialized.Nations[0]
 	if runtime != nil {
 		if difficulty := runtime.DifficultyEffects(); difficulty != nil {
-			nation.Gold = difficulty.AIStartingGold
-			nation.PublicWorks = difficulty.AIStartingPublicWorks
+			if difficulty.ControllerPolicy == rules.ControllerNeutralDifficultyV1 {
+				nation.Gold = difficulty.StartingGold
+				nation.PublicWorks = 0
+			} else {
+				nation.Gold = difficulty.AIStartingGold
+				nation.PublicWorks = difficulty.AIStartingPublicWorks
+			}
 		}
 	}
 	candidate := state
 	candidate.RetailRNG = initialized.RetailRNG
 	candidate.Barbarians = &BarbarianState{PlayerID: playerID, NationTemplate: &nation}
 	candidate.Fog = append([]FogObservation(nil), state.Fog...)
+	// Native neutral setup explores the entire world. Under the explicit
+	// anti-privilege policy it learns geography only through ordinary sight.
+	if runtime != nil && runtime.DifficultyEffects() != nil && runtime.DifficultyEffects().ControllerPolicy == rules.ControllerNeutralDifficultyV1 {
+		return candidate, nil
+	}
 	for _, tile := range state.Tiles {
 		river, good := tile.River, tile.GoodID
 		candidate.Fog = append(candidate.Fog, FogObservation{PlayerID: playerID, TileID: tile.ID, Turn: 1, Terrain: tile.Terrain, River: &river, GoodID: &good})

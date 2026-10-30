@@ -18,17 +18,20 @@ func retailStartingUnitCounts(snapshot world.WorldSnapshot, runtime rules.Runtim
 			humans++
 		}
 	}
+	difficulty := runtime.DifficultyEffects()
+	neutralControllers := difficulty != nil && difficulty.ControllerPolicy == rules.ControllerNeutralDifficultyV1
 	for _, player := range players {
 		count := snapshot.Config.StartingSettlers
 		if retail {
 			count = max(1, count)
 		}
 		// The local-one-human setup uses gameinit.cpp's singleplayer conditions.
-		// Multiplayer and explicit non-default counts retain the network override.
-		if retail && humans == 1 && snapshot.Config.StartingSettlers == 1 {
-			if d := runtime.DifficultyEffects(); d != nil {
+		// The new neutral policy applies the SAME location compensation to all
+		// controllers, regardless of human count. Explicit counts still win.
+		if retail && (humans == 1 || neutralControllers) && snapshot.Config.StartingSettlers == 1 {
+			if d := difficulty; d != nil {
 				count = 1
-				if player.Controller == engine.ControllerAI {
+				if player.Controller == engine.ControllerAI && !neutralControllers {
 					count = d.AIStartingUnits
 				}
 				for _, spawn := range snapshot.Spawns {

@@ -2,6 +2,7 @@ package rules
 
 import (
 	"fmt"
+	"math"
 	"slices"
 )
 
@@ -71,6 +72,16 @@ func ValidateStartingAdvances(runtime RuntimeRules) error {
 		}
 		if err := validateDifficultyEffects(profile.Effects); err != nil {
 			return err
+		}
+		if profile.Effects != nil && profile.Effects.ControllerPolicy == ControllerNeutralDifficultyV1 {
+			// All legal ownership sets fit this bound. Reject at immutable pin
+			// admission instead of letting base+handicap*discoveries wrap into
+			// a near-free price during an accepted ordinary research action.
+			for _, advance := range runtime.Advances {
+				if advance.Cost < 0 || len(runtime.Advances) > 0 && profile.Effects.ScienceHandicap > (math.MaxInt-advance.Cost)/len(runtime.Advances) {
+					return fmt.Errorf("controller-neutral research price exceeds integer range")
+				}
+			}
 		}
 		seen[profile.ID] = true
 		choices := map[string]bool{}

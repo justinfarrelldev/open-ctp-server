@@ -24,6 +24,9 @@ func researchCost(state State, nation Nation, advance rules.RuntimeAdvanceDefini
 	}
 	d := runtime.DifficultyEffects()
 	cost := advance.Cost + d.ScienceHandicap*len(nation.Advances)
+	if d.ControllerPolicy == rules.ControllerNeutralDifficultyV1 {
+		return max(1, cost)
+	}
 	if nationIsAI(state, nation.ID) {
 		cost = int(math.Ceil(float64(cost) * difficultyAIMultiplier(state, nation, runtime, "technology")))
 	} else {
@@ -39,6 +42,11 @@ func difficultyAIMultiplier(state State, nation Nation, runtime *rules.RuntimeRu
 		return 1
 	}
 	d := runtime.DifficultyEffects()
+	// Return BEFORE any foreign-strength read: neutral costs must not depend
+	// on hidden opponents, even when the actor happens to be an AI.
+	if d.ControllerPolicy == rules.ControllerNeutralDifficultyV1 {
+		return 1
+	}
 	bands := d.Technology
 	if kind == "production" {
 		bands = d.Production
@@ -112,6 +120,9 @@ func difficultyStrength(state State, nation Nation, kind string) float64 {
 }
 
 func difficultyProductionCost(state State, ownerID string, item ProductionItem, runtime *rules.RuntimeRules) int {
+	if runtime != nil && runtime.DifficultyEffects() != nil && runtime.DifficultyEffects().ControllerPolicy == rules.ControllerNeutralDifficultyV1 {
+		return item.Cost
+	}
 	if item.Kind != ProductionUnit && item.Kind != ProductionBuilding {
 		return item.Cost
 	}
