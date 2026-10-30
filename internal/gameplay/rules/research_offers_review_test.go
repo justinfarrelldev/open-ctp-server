@@ -1,4 +1,4 @@
-package retail
+package rules
 
 import (
 	"context"

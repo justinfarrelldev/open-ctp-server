@@ -15,6 +15,7 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	ResearchOffers         *RuntimeResearchOfferPolicy           `json:"research_offers,omitempty"`
 	WarHistoryVersion      string                                `json:"war_history_version,omitempty"`
 	UnitBuildPolicyVersion string                                `json:"unit_build_policy_version,omitempty"`
 	OrderBindingsVersion   string                                `json:"order_bindings_version,omitempty"`
@@ -444,6 +445,7 @@ type RuntimeCalendarPeriod struct {
 }
 
 type RuntimeConstants struct {
+	AdvanceChoicesMin              *int `json:"advance_choices_min,omitempty"`
 	MaxDisbandSize                 *int `json:"max_disband_size,omitempty"`
 	CityGrowthCoefficient          int  `json:"city_growth_coefficient,omitempty"`
 	UnconvertedIndulgenceGold      int  `json:"unconverted_indulgence_gold,omitempty"`
@@ -777,6 +779,9 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if err := ValidateRuntimeResearchOfferPolicy(runtime); err != nil {
+		return err
+	}
 	if err := validateOriginalUnitBuildability(runtime); err != nil {
 		return err
 	}
