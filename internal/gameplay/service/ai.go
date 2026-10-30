@@ -94,6 +94,9 @@ func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID 
 }
 
 func (g *AIGateway) readAIState(ctx context.Context, gameID int64, playerID string) (engine.State, error) {
+	if ctx == nil {
+		return engine.State{}, commandError(400, "private AI read requires context")
+	}
 	if err := ctx.Err(); err != nil {
 		return engine.State{}, err
 	}
@@ -107,11 +110,14 @@ func (g *AIGateway) readAIState(ctx context.Context, gameID int64, playerID stri
 	if parsed, err := strconv.ParseInt(accountID, 10, 64); err != nil || parsed < 1 {
 		return engine.State{}, commandError(400, "AI actor player is invalid")
 	}
-	aggregate, err := g.service.store.ReadAggregate(gameID)
+	aggregate, err := g.service.store.ReadAggregateContext(ctx, gameID)
 	if err != nil {
 		return engine.State{}, err
 	}
 	state, err := engine.DecodeCanonicalStateJSON(aggregate.CanonicalStateJSON)
+	if canceled := ctx.Err(); canceled != nil {
+		return engine.State{}, canceled
+	}
 	if err != nil {
 		return engine.State{}, commandError(422, "gameplay state is invalid: "+err.Error())
 	}

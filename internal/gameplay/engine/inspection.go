@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"context"
+	"fmt"
 	"sort"
 	"sync"
 
@@ -21,19 +23,47 @@ type Inspector struct {
 
 // NewInspector compiles the same pinned runtime used by command execution once.
 func NewInspector(state State) (*Inspector, error) {
+	return NewInspectorContext(context.Background(), state)
+}
+
+// NewInspectorContext prepares one immutable canonical-side inspection index.
+// Reuse it for a whole bounded search; never rebuild it for each candidate.
+func NewInspectorContext(ctx context.Context, state State) (*Inspector, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("inspection preparation requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	runtime, err := runtimeRulesForState(state)
 	if err != nil {
 		return nil, err
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	coordinates := make(map[[2]int]Tile, len(state.Tiles))
-	for _, tile := range state.Tiles {
+	for index, tile := range state.Tiles {
+		if index%256 == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
 		coordinates[[2]int{tile.X, tile.Y}] = tile
 	}
 	cities := make(map[string]int, len(state.Cities))
 	for index, city := range state.Cities {
+		if index%256 == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
 		if _, exists := cities[city.ID]; !exists {
 			cities[city.ID] = index
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return &Inspector{state: state, runtime: runtime, coordinates: coordinates, cities: cities}, nil
 }

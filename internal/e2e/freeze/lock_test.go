@@ -18,7 +18,7 @@ func TestEngineLock(t *testing.T) {
 	if err := Validate(root, lock); err != nil {
 		t.Fatal(err)
 	}
-	if len(lock.Entries) != 324 {
+	if len(lock.Entries) != 330 {
 		t.Fatalf("manifest entry count = %d, want 324", len(lock.Entries))
 	}
 	if len(lock.CampaignWriteAllowlist) == 0 {

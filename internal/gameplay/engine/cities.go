@@ -331,7 +331,7 @@ func applyCityCommand(state *State, command Command, runtime *rules.RuntimeRules
 		if err := decodePayload(command.Payload, &payload); err != nil {
 			return "", err
 		}
-		return EventSpecialistsChanged, setSpecialists(state, command.ActorPlayerID, payload)
+		return EventSpecialistsChanged, setSpecialists(state, command.ActorPlayerID, payload, runtime)
 	case CommandCreateTradeRoute:
 		var payload CreateTradeRoutePayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
@@ -563,13 +563,18 @@ func isWaterTerrain(terrain string) bool {
 	}
 }
 
-func setSpecialists(state *State, actor string, payload SetSpecialistsPayload) error {
+func setSpecialists(state *State, actor string, payload SetSpecialistsPayload, runtime *rules.RuntimeRules) error {
 	if payload.CityID == "" {
 		return errors.New("specialist payload is invalid")
 	}
 	city, ok := cityByID(*state, payload.CityID)
 	if !ok || city.OwnerID != actor {
 		return errors.New("city is unavailable")
+	}
+	if runtime != nil && runtime.PopulationVersion == rules.SharedPopulationVersion {
+		if _, err := conservedPopulation(*city, payload.Specialists); err != nil {
+			return err
+		}
 	}
 	total := 0
 	next := make(map[string]int, len(payload.Specialists))
@@ -3312,18 +3317,30 @@ func cityYieldWithRuntime(state State, city City, runtime *rules.RuntimeRules) (
 }
 
 func cityYieldAndFranchiseLossWithRuntime(state State, city City, runtime *rules.RuntimeRules) (Yield, string, int, error) {
+	result, err := cityEconomicYieldWithRuntime(state, city, runtime)
+	return result.yield, result.franchiseOwnerID, result.franchiseLoss, err
+}
+
+func cityEconomicYieldWithRuntime(state State, city City, runtime *rules.RuntimeRules) (economicYield, error) {
 	yield, err := cityTileYieldWithRuntime(state, city.TileID, runtime)
 	if err != nil {
-		return Yield{}, "", 0, err
+		return economicYield{}, err
 	}
 	seen := map[string]bool{city.TileID: true}
 	workedLimit := len(city.WorkedTileIDs)
 	if city.Population > 0 && city.Population < workedLimit {
 		workedLimit = city.Population
 	}
+	if runtime != nil && runtime.PopulationVersion == rules.SharedPopulationVersion {
+		workers, err := conservedPopulation(city, city.Specialists)
+		if err != nil {
+			return economicYield{}, err
+		}
+		workedLimit = min(workedLimit, workers)
+	}
 	for index, tileID := range city.WorkedTileIDs {
 		if seen[tileID] {
-			return Yield{}, "", 0, errors.New("worked tile is duplicated")
+			return economicYield{}, errors.New("worked tile is duplicated")
 		}
 		seen[tileID] = true
 		if index >= workedLimit {
@@ -3331,7 +3348,7 @@ func cityYieldAndFranchiseLossWithRuntime(state State, city City, runtime *rules
 		}
 		worked, err := terrainYieldWithRuntime(state, tileID, runtime)
 		if err != nil {
-			return Yield{}, "", 0, err
+			return economicYield{}, err
 		}
 		yield = addYield(yield, worked)
 	}
@@ -3374,10 +3391,14 @@ func cityYieldAndFranchiseLossWithRuntime(state State, city City, runtime *rules
 		yield.GrossGoldBeforeCosts = max(0, yield.Gold)
 		yield.GoldCrimePercent = cityCrimeLossPercent(city)
 	}
+	metrics := economicYield{grossGold: yield.Gold}
 	applySocialPolicyEconomy(state, city, &yield)
+	metrics.wages = metrics.grossGold - yield.Gold
+	metrics.grossProduction = yield.Production
 	for _, building := range city.Buildings {
 		if !isObsolete(city.Obsolete, building.ObsoletedBy) {
 			yield.Gold -= building.Upkeep
+			metrics.upkeep += building.Upkeep
 		}
 	}
 	crimePercent := cityCrimeLossPercent(city)
@@ -3394,10 +3415,14 @@ func cityYieldAndFranchiseLossWithRuntime(state State, city City, runtime *rules
 	if yield.Production < 0 {
 		yield.Production = 0
 	}
+	// Undo only the actual wage/upkeep debits for the assessment boundary.
+	// Preserve signed post-crime income before the legacy live-gold clamp.
+	metrics.netGold = yield.Gold + metrics.wages + metrics.upkeep
 	if yield.Gold < 0 {
 		yield.Gold = 0
 	}
-	return yield, franchiseOwnerID, franchiseLoss, nil
+	metrics.yield, metrics.franchiseOwnerID, metrics.franchiseLoss = yield, franchiseOwnerID, franchiseLoss
+	return metrics, nil
 }
 
 func cityFranchiseOwnerID(city City) string {

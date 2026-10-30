@@ -154,6 +154,10 @@
       "sha256": "7a9d691c20f6a31b62df7cb88886bf169c863cee26abc022eb027335ef5e52c8"
     },
     {
+      "path": "internal/gameplay/ai/economic_forecast.go",
+      "sha256": "e63a016c724c459917c0a76830e113eacc039c2dbd3dadfd7d159321cd79c93c"
+    },
+    {
       "path": "internal/gameplay/ai/goal_checkpoint.go",
       "sha256": "883c0642f5313e7771e3fb99dda888f467e36ee15db1fd340522b5b7a3dfaeb6"
     },
@@ -296,6 +300,10 @@
     {
       "path": "internal/gameplay/ai/owned_player_buildability.go",
       "sha256": "6c8e84807d5f642779bf235d106afa0131d742d1e5c9ab3e271b7435626936ca"
+    },
+    {
+      "path": "internal/gameplay/ai/owned_population.go",
+      "sha256": "451891f351fec7d8bf246187f2f7e55fb86dc49d6f3186a5bdee3442242bbb07"
     },
     {
       "path": "internal/gameplay/ai/owned_public_works.go",
@@ -655,7 +663,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "bd470cf15fd0d6c2dacaa390463c16fe9da2c4bf44aa174a8ec783ae79f2a442"
+      "sha256": "dadd11f473d9d3427cf19eb88550d9218841883180a1229dd6ea01ab051ad2df"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -702,6 +710,10 @@
       "sha256": "11d55cb97abb92e36552ec450cbb8e898a856f20bbb8076ea8688c44b7177024"
     },
     {
+      "path": "internal/gameplay/engine/economic_forecast.go",
+      "sha256": "b8ba232505c17622afaa079595ba037206ed6917aecc349ef3ce35b2458717f8"
+    },
+    {
       "path": "internal/gameplay/engine/engine.go",
       "sha256": "dc9c1acb79269332385950bbd81d28b1f6231d272654df1db4c69037cb77fa43"
     },
@@ -723,7 +735,7 @@
     },
     {
       "path": "internal/gameplay/engine/inspection.go",
-      "sha256": "8d1e9d2806b070e4176e605f245286cbd75695ae644416a579994e8ce32a0b2f"
+      "sha256": "c9a05a530461368337c1ae732e4c1f23842e4762de28cbe4526d1cd29d005972"
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
@@ -902,6 +914,10 @@
       "sha256": "be535793e9067b8a3bba56203629def30d7f147d3af2f61999a71da15cdfbda7"
     },
     {
+      "path": "internal/gameplay/rules/economic_forecast.go",
+      "sha256": "83f5b27e93aad4701cbda767cec86b1860d8df65c605f074231f4e02190dc532"
+    },
+    {
       "path": "internal/gameplay/rules/government_eligibility.go",
       "sha256": "721241d4e3d255b8cea840f964f6e118ef36bcdc05ccf49f805541cb073ab112"
     },
@@ -1007,7 +1023,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "94f42141ede40bfd011e675657365212fe6cf007f2dae146331bf705d25229a0"
+      "sha256": "f447d308ab2ad321bfb383ed080929e0d05f73d0c923b7b3edb009b28f8a4d65"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -1047,7 +1063,7 @@
     },
     {
       "path": "internal/gameplay/service/ai.go",
-      "sha256": "81dfaa31f433d36d049a2716311f85b4cce59f440c618d93e8ef9ed2ca035940"
+      "sha256": "b5b4fc50c614653666bd6c58912561efc2d73dfa4bc33f00c091e2e0c21808a7"
     },
     {
       "path": "internal/gameplay/service/ai_actor_history.go",
@@ -1090,6 +1106,10 @@
       "sha256": "ce9887a9533279bad595a3ac712d8b793c0e7b903ed330cbe74a638518c00df1"
     },
     {
+      "path": "internal/gameplay/service/economic_forecast_source.go",
+      "sha256": "b18188aeacbaf62a7a1b2329f7a939b3c0d2022e53b9cd3b8df50ab03563dc0c"
+    },
+    {
       "path": "internal/gameplay/service/rejections.go",
       "sha256": "7118c7857382de672f263a907cb4c439ca27d09a88ddd62f4a99b4a4d6e275a5"
     },
@@ -1104,6 +1124,10 @@
     {
       "path": "internal/gameplay/service/timing.go",
       "sha256": "74ab4de0860ae3e2e74611e1810882c49b2a57905af681673e60db638ef9a3cf"
+    },
+    {
+      "path": "internal/gameplay/store/aggregate_context.go",
+      "sha256": "59cb17749c417cfa8bd07013d0dadca51151121fd549e2dfa6d9ebc813a5d311"
     },
     {
       "path": "internal/gameplay/store/ai_observations.go",
