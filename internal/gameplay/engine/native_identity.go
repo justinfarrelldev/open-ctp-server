@@ -125,11 +125,14 @@ func cloneNativePlayerIdentity(p *NativePlayerIdentity) *NativePlayerIdentity {
 func nativeIdentityFor(state State, actor string, runtime *rules.RuntimeRules) (*NativePlayerIdentity, error) {
 	player, ok := playerByIDValue(state, actor)
 	if !ok {
-		return nil, fmt.Errorf("native identity actor missing")
+		// Public projections support unlisted viewers with no private facts.
+		return nil, nil
 	}
 	nation := nationForID(&state, player.NationID)
 	if nation == nil {
-		return nil, fmt.Errorf("native identity nation missing")
+		// Valid legacy projections may have no nation records at all.
+		// No record means unavailable, not an invented source identity.
+		return nil, nil
 	}
 	p := nation.NativeIdentity
 	if p == nil {
@@ -154,6 +157,16 @@ func OwnNativePlayerIdentity(state State, actor string) (*NativePlayerIdentity, 
 	}
 	return nativeIdentityFor(state, actor, runtime)
 }
+
+// OwnNativePlayerIdentity reuses the canonical-side immutable runtime index.
+// Transport callers authenticate actor before returning only this owned DTO.
+func (i *Inspector) OwnNativePlayerIdentity(actor string) (*NativePlayerIdentity, error) {
+	if i == nil {
+		return nil, nil
+	}
+	return nativeIdentityFor(i.state, actor, i.runtime)
+}
+
 func validateNativeIdentities(state State) error {
 	var runtime *rules.RuntimeRules
 	for _, nation := range state.Nations {
@@ -170,8 +183,12 @@ func validateNativeIdentities(state State) error {
 				return err
 			}
 		}
-		if _, err := nativeIdentityFor(state, nation.NativeIdentity.PlayerID, runtime); err != nil {
+		actual, err := nativeIdentityFor(state, nation.NativeIdentity.PlayerID, runtime)
+		if err != nil {
 			return err
+		}
+		if actual == nil || actual.NationID != nation.ID {
+			return fmt.Errorf("persisted native identity lacks its actual participant")
 		}
 	}
 	return nil

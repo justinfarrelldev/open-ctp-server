@@ -807,7 +807,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_identity.go",
-      "sha256": "77f64f26b6aa825d7a2e1fec478e3d6b334972d9c6ed648939d835f2ee6df236"
+      "sha256": "1d26baec254a0b7b8f20a02921319e7136e787e1e0736d6d882783e5f1504dfd"
     },
     {
       "path": "internal/gameplay/engine/native_player_indices.go",
@@ -1131,7 +1131,7 @@
     },
     {
       "path": "internal/gameplay/service/ai.go",
-      "sha256": "b5b4fc50c614653666bd6c58912561efc2d73dfa4bc33f00c091e2e0c21808a7"
+      "sha256": "05bc60a88b200986ec0cd94f1e47b4698ec92d1385a1dde93aba1a27e36d657f"
     },
     {
       "path": "internal/gameplay/service/ai_actor_history.go",
@@ -1287,7 +1287,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "20556eab5d3354d98acd6e2649d50bfad2d473520cd80e7dd923d155b048fce5"
+      "sha256": "ce396a0af892dc1f98819920c4ef809790646758be884d0b29422614a439c248"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

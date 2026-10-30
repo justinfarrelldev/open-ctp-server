@@ -56,7 +56,7 @@ func (g *AIGateway) ProjectionModel(ctx context.Context, gameID int64, playerID 
 	if err != nil {
 		return visibility.Projection{}, err
 	}
-	return visibility.Project(state, playerID)
+	return visibility.ProjectContext(ctx, state, playerID)
 }
 
 // ControllerInput reads projection and actor-scoped work from one revision.
@@ -73,7 +73,7 @@ func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID 
 	if state.Terminal.Ended {
 		return ai.ControllerInput{}, ai.ErrTerminal
 	}
-	projection, err := visibility.Project(state, playerID)
+	projection, err := visibility.ProjectContext(ctx, state, playerID)
 	if err != nil {
 		return ai.ControllerInput{}, err
 	}
