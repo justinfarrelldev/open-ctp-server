@@ -618,7 +618,7 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 ## AI-071 — Threatened-city nuclear launch can select an unrelated final unit
 
-**Source:** `ai/diplomacy/diplomat.cpp:LaunchNuclearAttackOnCity:1953–1996` sets found_targeted_nuke from any nonzero target while scanning units, but breaks only on the exact requested city. If no exact match is found, the flag can remain true and tmp_unit can refer to a later wrong-target or nonnuclear unit when ExecuteMadLaunch is called. The flag therefore does not prove the selected weapon targets the threatened city. This is source control-flow evidence, not an original-binary trace.
+**Source:** `ai/diplomacy/diplomat.cpp:LaunchNuclearAttackOnCity:1953–1996` sets found_targeted_nuke from any nonzero target while scanning units, but breaks only on the exact requested city. If no exact match is found, the flag can remain true and tmp_unit can refer to a later wrong-target or nonnuclear unit when ExecuteMadLaunch is called. The flag therefore does not prove the selected weapon targets the threatened city. IMPORTANT: the separate wrong-pool check AI-074 currently rejects valid typed Unit handles before this selection branch; AI-071 is a latent downstream defect exposed when that check is corrected, NOT a claim the uncorrected valid-unit path currently launches at an unrelated target. This is source control-flow evidence, not an original-binary trace.
 
 **Chosen correction:** Select an actual owned, ordinarily eligible nuclear unit bound to the exact actual permitted target; absence of an exact match is unavailable/no launch. Never retain an unrelated last iterator value, retarget another city, fabricate a weapon or grant unload/movement. Shared pending physical follow-through preserves actual target/unit/birth/pin identity and normal physical resolver legality.
 
@@ -639,6 +639,14 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 **Chosen correction:** Count every iterator position, including protected-center occurrences, consistently. The selected center has no effect; the final noncenter position is reachable. Preserve actual threshold/chance/target draw gates and normal terrain eligibility. Existing explicitly pinned server-rectangular geometry remains AI-016/021's adaptation: use its declared row/column projection, actual per-city influence membership and wrapped position multiplicity, not a fabricated source-skew ordinal claim. Foreign-city influence is not interchangeable with national ownership.
 
 **Status:** Independently reread source confirms the defect; correction and literal protected-center/final-position/competing-city/wrapped-multiplicity regressions are approved and pending in the economic pipeline lane. The earlier unfiltered circular footprint in an unmerged Go checkpoint was a SEPARATE Go-port/fixture error, not this source defect; its purported unfiltered-source comment has been withdrawn. No live activation or original-binary verification claimed.
+
+## AI-074 — Threatened nuclear launch validates a Unit against the Army pool
+
+**Source:** `Diplomat::LaunchNuclearAttackOnCity:1953–1996` obtains tmp_unit from the player's actual m_all_units but asserts/checks `g_theArmyPool->IsValid(tmp_unit)` before testing nuclear ability or target. `ArmyPool.cpp:11` constructs its pool with the Army type tag; `ObjPool.cpp:IsValidKey:91–118` explicitly rejects a nonmatching ID type. Consequently valid typed Unit handles are skipped (and hit the debug assertion), rather than admitted as owned nuclear candidates. This source/type-check finding does not require or claim an original-binary trace. AI-071 describes the separate latent target-selection defect behind this check.
+
+**Chosen correction:** Validate the actual owned Unit in its correct domain, independently confirm its actual nuclear ability and exact authorized target, then require normal physical resolver eligibility/resources/chronology. Do not validate a Unit through an unrelated Army identity, fabricate a weapon, bypass physical policy or preserve the broken silent no-launch behavior.
+
+**Status:** Parent source/type-control-flow audited; ordinary typed nuclear selection, valid-unit/distinct-army/invalid-handle and wrong-target/final-iterator regressions are pending in the diplomacy/physical lanes. No live activation or original-binary certification.
 
 ## DATA-001 — Local installation AI data is not unmodified retail
 
