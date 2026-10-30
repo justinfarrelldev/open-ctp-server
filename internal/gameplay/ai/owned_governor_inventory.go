@@ -9,6 +9,7 @@ import (
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
@@ -157,9 +158,10 @@ func ObserveOwnedGovernorInventory(ctx context.Context, input ControllerInput) (
 }
 
 // AssessObservedGovernorDemand replaces ad-hoc caller rosters and static policy
-// with the fresh current own inventory and compiled active closure. Economic,
-// player-buildability, city-limit and native freight/transport resource inputs
-// remain explicit; this bridge does NOT certify a caller's dynamic forecasts.
+// with the fresh current own inventory and compiled active closure. An enabled
+// native player-build profile additionally requires its actual owner quote;
+// legacy explicit availability remains unchanged. Economy, city-limit and native
+// freight/transport inputs remain explicit, not certified dynamic forecasts.
 func AssessObservedGovernorDemand(ctx context.Context, input ControllerInput, policy *OriginalGovernorBuildPolicy, frame OwnedGovernorInventory, resources retail.GovernorDemandInput) (retail.GovernorDemand, bool, error) {
 	fresh, err := ObserveOwnedGovernorInventory(ctx, input)
 	if err != nil {
@@ -182,6 +184,24 @@ func AssessObservedGovernorDemand(ctx context.Context, input ControllerInput, po
 		}
 		provided[key] = unit
 	}
+	sourcePolicy := policy.DemandPolicy()
+	var actualBuild map[string]bool
+	if input.Projection.Rules.UnitBuildPolicyVersion != "" {
+		if input.Projection.Rules.UnitBuildPolicyVersion != rules.OriginalUnitBuildPolicyVersion {
+			return retail.GovernorDemand{}, false, fmt.Errorf("unsupported source player build policy")
+		}
+		required := make(map[string]bool)
+		for _, role := range sourcePolicy.Roles {
+			for _, id := range role.Units {
+				required[strings.ToLower(id)] = true
+			}
+		}
+		var known bool
+		actualBuild, known, err = observedPlayerUnitBuildability(ctx, input, required)
+		if err != nil || !known {
+			return retail.GovernorDemand{}, false, err
+		}
+	}
 	units := make([]retail.GovernorUnit, 0, len(resources.Units))
 	for _, definition := range input.Projection.Rules.Units {
 		unit, known := provided[strings.ToLower(definition.ID)]
@@ -191,12 +211,15 @@ func AssessObservedGovernorDemand(ctx context.Context, input ControllerInput, po
 		unit.ID = definition.ID
 		unit.ShieldCost = int64(definition.ProductionCost)
 		unit.ShieldHunger = int64(definition.ShieldHunger)
+		if actualBuild != nil {
+			unit.PlayerCanBuild = actualBuild[definition.ID]
+		}
 		units = append(units, unit)
 	}
 	resources.Units = units
 	resources.Owned = fresh.Owned
 	resources.Cities = fresh.Cities
-	resources.Policy = policy.DemandPolicy()
+	resources.Policy = sourcePolicy
 	result, err := retail.ComputeUnitDemand(resources)
 	return result, err == nil, err
 }

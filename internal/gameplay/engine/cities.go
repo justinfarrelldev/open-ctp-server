@@ -750,11 +750,14 @@ func productionEnabledBeforeAge(production rules.RuntimeProduction, runtime rule
 }
 
 func queueProduction(state *State, actor string, payload QueueProductionPayload, runtime *rules.RuntimeRules) error {
+	return queueProductionPrepared(state, actor, payload, runtime, nil)
+}
+func queueProductionPrepared(state *State, actor string, payload QueueProductionPayload, runtime *rules.RuntimeRules, build *playerUnitBuildFacts) error {
 	city, ok := cityByID(*state, payload.CityID)
 	if !ok || city.OwnerID != actor {
 		return errors.New("city is not owned by actor")
 	}
-	item, err := validateProductionAppend(*state, actor, *city, payload.Item, runtime)
+	item, err := validateProductionAppendPrepared(*state, actor, *city, payload.Item, runtime, build)
 	if err != nil {
 		return err
 	}
@@ -774,13 +777,16 @@ func queueProduction(state *State, actor string, payload QueueProductionPayload,
 // validateProductionAppend is shared by execution and read-only inspection. It
 // allocates no queue identities, consumes no sources and never mutates state.
 func validateProductionAppend(state State, actor string, city City, item ProductionItem, runtime *rules.RuntimeRules) (ProductionItem, error) {
+	return validateProductionAppendPrepared(state, actor, city, item, runtime, nil)
+}
+func validateProductionAppendPrepared(state State, actor string, city City, item ProductionItem, runtime *rules.RuntimeRules, build *playerUnitBuildFacts) (ProductionItem, error) {
 	if item.EntryID != "" {
 		return ProductionItem{}, productionFailure("queue_identity", "production append identity is invalid")
 	}
 	if len(city.Queue) >= MaxProductionQueueEntries {
 		return ProductionItem{}, productionFailure("queue_capacity", "production queue is full")
 	}
-	if err := productionEligibility(state, actor, city, &item, runtime); err != nil {
+	if err := productionEligibilityPrepared(state, actor, city, &item, runtime, build); err != nil {
 		var failure *ProductionError
 		if errors.As(err, &failure) {
 			return ProductionItem{}, err
@@ -791,6 +797,9 @@ func validateProductionAppend(state State, actor string, city City, item Product
 }
 
 func productionEligibility(state State, actor string, city City, input *ProductionItem, runtime *rules.RuntimeRules) error {
+	return productionEligibilityPrepared(state, actor, city, input, runtime, nil)
+}
+func productionEligibilityPrepared(state State, actor string, city City, input *ProductionItem, runtime *rules.RuntimeRules, build *playerUnitBuildFacts) error {
 	payload := QueueProductionPayload{Item: *input}
 	if runtime != nil {
 		canonical, err := canonicalProductionItem(runtime, payload.Item.ID)
@@ -808,6 +817,25 @@ func productionEligibility(state State, actor string, city City, input *Producti
 	payload.Item = applyRuntimeProductionDefaults(payload.Item, runtime)
 	if err := validateProductionItem(payload.Item); err != nil {
 		return err
+	}
+	if runtime != nil && runtime.UnitBuildPolicyVersion == rules.OriginalUnitBuildPolicyVersion && payload.Item.Kind == ProductionUnit {
+		if build == nil {
+			build = preparePlayerUnitBuildFacts(state, runtime, actor)
+		}
+		if build == nil || !build.known {
+			return productionFailure("player_unit_build_unknown", "native player build facts unavailable")
+		}
+		definition, known := runtime.Unit(payload.Item.ID)
+		if !known {
+			return productionFailure("player_unit_build", "native unit record unavailable")
+		}
+		decision := build.decide(definition)
+		if !decision.Known {
+			return productionFailure("player_unit_build_unknown", "native player unit build facts unavailable")
+		}
+		if !decision.CanBuild {
+			return productionFailure("player_unit_build", "native player unit build prerequisites not met")
+		}
 	}
 	if err := requireProductionUnlock(state, city, payload.Item, runtime); err != nil {
 		return err

@@ -16,7 +16,7 @@ This is an OWN inventory, not a claim of complete foreign army absence at a city
 
 ## Source policy assessment bridge
 
-`AssessObservedGovernorDemand` reobserves and binds exact actor/pins/revision/turn/roster, rejecting stale/mutated/foreign frames. It overwrites caller roster, cities and static demand policy with this current inventory and the active compiled original closure. Static unit ShieldCost/ShieldHunger come from the pinned runtime DB getters, not caller substitutes; the full unit-reference frame must match the pinned catalog. PlayerCanBuild, native freight capacity, empire production/city limit/needed transport/freight remain EXPLICIT supplied facts. This bridge does not claim those remaining live producers are implemented.
+`AssessObservedGovernorDemand` reobserves and binds exact actor/pins/revision/turn/roster, rejecting stale/mutated/foreign frames. It overwrites caller roster, cities and static demand policy with this current inventory and the active compiled original closure. Static unit ShieldCost/ShieldHunger come from the pinned runtime DB getters, not caller substitutes; the full unit-reference frame must match the pinned catalog. This increment initially kept PlayerCanBuild and native freight/empire production/city limit/transport facts explicit. The subsequent [native player-buildability producer](retail-ai-player-buildability.md) now supplies actual bound owner availability for its explicitly enabled profile, without inferring it from city catalogs; legacy explicit availability remains unchanged. The other dynamic facts remain explicit, not certified produced.
 
 A literal source zero-hunger fixture carries role support2,7,14,17,23 with best U1/base ShieldCost10, yielding maximum shield cost630 despite a caller substituting900000 for cost/hunger. A unit U0 queue head increments U0 once, U1 tail zero times; empty garrisons remain incomplete according to compiled source policy. The bridge never mutates caller data.
 
@@ -30,4 +30,4 @@ RED evidence: `/tmp/ctp-retail-ai-governor-inventory-red.log` contains missing A
 
 ## Remaining scope
 
-Fresh native economic/rank/full-cell/player-buildability/freight/transport producers, global phase reconciliation and complete governor/controller activation remain unfinished. No broad governor, map-analysis or complete-game parity requirement is checked from this inventory producer. Independent original-binary verification remains deferred.
+Fresh native economic/rank/full-cell/city-buildability/freight/transport producers, global phase reconciliation and complete governor/controller activation remain unfinished. The subsequently enabled actual player-buildability producer is described above. No broad governor, map-analysis or complete-game parity requirement is checked from this inventory producer. Independent original-binary verification remains deferred.

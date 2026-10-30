@@ -223,7 +223,7 @@
     },
     {
       "path": "internal/gameplay/ai/owned_governor_inventory.go",
-      "sha256": "9aa98765f1f253a98a63b100f157e72607c23857a5352f6751a11119ac82efa0"
+      "sha256": "ba5d85e1112fc28323361d00af3b4c7d64c36ac4b1307774cd1256a2f5c9e31d"
     },
     {
       "path": "internal/gameplay/ai/owned_governor_replacement.go",
@@ -236,6 +236,10 @@
     {
       "path": "internal/gameplay/ai/owned_order_targets.go",
       "sha256": "dda8ab2fa8f999d0b553a0ded3722b411324e8fb1815d827f493fd1f8fac6838"
+    },
+    {
+      "path": "internal/gameplay/ai/owned_player_buildability.go",
+      "sha256": "6c8e84807d5f642779bf235d106afa0131d742d1e5c9ab3e271b7435626936ca"
     },
     {
       "path": "internal/gameplay/ai/owned_rally_group.go",
@@ -555,7 +559,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "718098a82b0432d98b2fa0571ecf745726082c95184d334231af5531452e822f"
+      "sha256": "bd470cf15fd0d6c2dacaa390463c16fe9da2c4bf44aa174a8ec783ae79f2a442"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -615,7 +619,7 @@
     },
     {
       "path": "internal/gameplay/engine/inspection.go",
-      "sha256": "4d6fd8256512685419b4ded9664c7a9c59cfff5d95214c72d94cf661b9abb938"
+      "sha256": "8d1e9d2806b070e4176e605f245286cbd75695ae644416a579994e8ce32a0b2f"
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
@@ -659,11 +663,11 @@
     },
     {
       "path": "internal/gameplay/engine/production_options.go",
-      "sha256": "dca05a9773bcc29bd7c10069bdaba3c1c1354c480eab8850d614141faccaaa51"
+      "sha256": "c9dc4916d8686d15b34efbf62e45baf0eb4cfb2b7291d4735fbc5d017deab980"
     },
     {
       "path": "internal/gameplay/engine/queue.go",
-      "sha256": "22a1c9a79b5e3d7213aabb771bd192d3533005d2f668ab0ef6b25cbcf87a5749"
+      "sha256": "672bd16f69e3bbdf2d727609b4df9676d5acb9624325aac2cdcb844407d1cb67"
     },
     {
       "path": "internal/gameplay/engine/research_goals.go",
@@ -708,6 +712,10 @@
     {
       "path": "internal/gameplay/engine/unit_action_state.go",
       "sha256": "c132b182d25c57d77b2f7007f2dcefd0eb7804bb663a94fe3674ee2ec7ae3469"
+    },
+    {
+      "path": "internal/gameplay/engine/unit_buildability.go",
+      "sha256": "c4d640e89805f26c3cf4e7daf959af1376163b28940f1b85db9df9454a3d3a96"
     },
     {
       "path": "internal/gameplay/engine/units.go",
@@ -823,7 +831,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "c1c87d4c624086639ad6365575f9d32783761909f82766894f056f9fe5ebc247"
+      "sha256": "c3e99434a4894924ab3044b91c2933bddca70ef9a876ec394700bd156c26f6cb"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -831,7 +839,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "1a881247ef5b618ace4010847877516f97554f81939b73b7bf8ebb118925529f"
+      "sha256": "6344c88bb97122b9611dab9e1594159689640371604cd3278a6848ede08e6235"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -844,6 +852,10 @@
     {
       "path": "internal/gameplay/rules/unit_actions.go",
       "sha256": "6bd4597deb86c4abc236ae975600bb1c1e3da8790c08f7e95cb19a35f903ca77"
+    },
+    {
+      "path": "internal/gameplay/rules/unit_buildability.go",
+      "sha256": "d9273962ab036b4be018914fc6ff463fc929438046184aa39f5e5c07125ddbc0"
     },
     {
       "path": "internal/gameplay/rules/unit_classification.go",
@@ -979,7 +991,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "27e2ee46577048a987b298419cbe0c84683359e8914144ce77c0edfd42b65f82"
+      "sha256": "9e4212ca867c12d145645be38b2dfca657bb6dc22f8eb8a6e716f3cb5b6a612a"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

@@ -77,11 +77,12 @@ func (i *Inspector) productionOptions(cityID, actor string, authorized bool, rep
 	}
 	// Validate existing entries once, without allocating identities or cloning the
 	// world for each possible item. The prefix preserves ordered duplicate checks.
+	build := i.playerBuildFactsFor(actor)
 	prefix := *city
 	for index, retained := range city.Queue {
 		prefix.Queue = city.Queue[:index]
 		retained.EntryID = ""
-		if _, err := validateProductionAppend(state, actor, prefix, retained, i.runtime); err != nil {
+		if _, err := validateProductionAppendPrepared(state, actor, prefix, retained, i.runtime, build); err != nil {
 			return result
 		}
 	}
@@ -106,7 +107,7 @@ func (i *Inspector) productionOptions(cityID, actor string, authorized bool, rep
 		if err != nil {
 			continue
 		}
-		item, err = validateProductionAppend(state, actor, *city, item, i.runtime)
+		item, err = validateProductionAppendPrepared(state, actor, *city, item, i.runtime, build)
 		if err == nil {
 			result.Items = append(result.Items, item)
 		}

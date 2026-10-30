@@ -153,6 +153,7 @@ func editProduction(state *State, actor string, payload EditProductionPayload, r
 	target, _ := cityByID(candidate, city.ID)
 	*target = identified
 	target.Queue = nil
+	build := preparePlayerUnitBuildFacts(candidate, runtime, actor)
 	used := make(map[string]bool, len(payload.Entries))
 	for _, selection := range payload.Entries {
 		if (selection.EntryID == "") == (selection.ItemID == "") {
@@ -175,7 +176,7 @@ func editProduction(state *State, actor string, payload EditProductionPayload, r
 		retainedID := item.EntryID
 		item.EntryID = ""
 		sequence := target.QueueSequence
-		if err := queueProduction(&candidate, actor, QueueProductionPayload{CityID: city.ID, Item: item}, runtime); err != nil {
+		if err := queueProductionPrepared(&candidate, actor, QueueProductionPayload{CityID: city.ID, Item: item}, runtime, build); err != nil {
 			return err
 		}
 		// Validation and rule resolution are shared with ordinary append. Retained

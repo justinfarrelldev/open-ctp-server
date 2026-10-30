@@ -16,6 +16,7 @@ const calendarFinalTurn = 48
 
 type RuntimeRules struct {
 	WarHistoryVersion      string                                `json:"war_history_version,omitempty"`
+	UnitBuildPolicyVersion string                                `json:"unit_build_policy_version,omitempty"`
 	OrderBindingsVersion   string                                `json:"order_bindings_version,omitempty"`
 	OrderBindings          []RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
 	UnitActionStateVersion string                                `json:"unit_action_state_version,omitempty"`
@@ -102,6 +103,7 @@ type RuntimeUnitDefinition struct {
 	OrderAbilities               *RuntimeUnitOrderAbilities `json:"order_abilities,omitempty"`
 	Mobility                     *RuntimeUnitMobility       `json:"mobility,omitempty"`
 	OriginalClass                *RuntimeUnitClass          `json:"original_class,omitempty"`
+	Buildability                 *RuntimeUnitBuildability   `json:"buildability,omitempty"`
 	SourceIndex                  int                        `json:"source_index,omitempty"`
 	ID                           string                     `json:"id"`
 	Role                         string                     `json:"role,omitempty"`
@@ -774,6 +776,9 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if err := validateOriginalUnitBuildability(runtime); err != nil {
+		return err
+	}
 	if runtime.WarHistoryVersion != "" && runtime.WarHistoryVersion != OriginalWarHistoryVersion {
 		return errors.New("unsupported runtime war history version")
 	}

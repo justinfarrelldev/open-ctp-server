@@ -2,6 +2,7 @@ package engine
 
 import (
 	"sort"
+	"sync"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
@@ -10,10 +11,12 @@ import (
 // It is canonical-side only: callers MUST gate Tile reads by current visibility.
 // Remembered display facts belong in FogObservation, never in a new hidden read.
 type Inspector struct {
-	state       State
-	runtime     *rules.RuntimeRules
-	coordinates map[[2]int]Tile
-	cities      map[string]int
+	state         State
+	runtime       *rules.RuntimeRules
+	coordinates   map[[2]int]Tile
+	cities        map[string]int
+	playerBuildMu sync.Mutex
+	playerBuild   map[string]*playerUnitBuildFacts
 }
 
 // NewInspector compiles the same pinned runtime used by command execution once.

@@ -205,28 +205,29 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
-	WarHistoryVersion    string                                      `json:"war_history_version,omitempty"`
-	OrderBindingsVersion string                                      `json:"order_bindings_version,omitempty"`
-	OrderBindings        []rules.RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
-	UnitActions          *UnitActionPolicyProjection                 `json:"unit_actions,omitempty"`
-	OrderSchemaVersion   string                                      `json:"order_schema_version,omitempty"`
-	OrderSourceSHA256    string                                      `json:"order_source_sha256,omitempty"`
-	Orders               []rules.RuntimeOrderDefinition              `json:"orders,omitempty"`
-	CityTerritory        *rules.RuntimeCityTerritory                 `json:"city_territory,omitempty"`
-	Setup                *SetupSettingsProjection                    `json:"setup,omitempty"`
-	StartingDifficulty   string                                      `json:"starting_difficulty,omitempty"`
-	StartAgeID           string                                      `json:"start_age_id,omitempty"`
-	Family               string                                      `json:"family"`
-	ContentHash          string                                      `json:"content_hash"`
-	GovernorPriorities   []string                                    `json:"governor_priorities,omitempty"`
-	Units                []rules.RuntimeUnitDefinition               `json:"units,omitempty"`
-	Production           []rules.RuntimeProduction                   `json:"production,omitempty"`
-	Advances             []rules.RuntimeAdvanceDefinition            `json:"advances,omitempty"`
-	Governments          []rules.RuntimeGovernmentDefinition         `json:"governments,omitempty"`
-	TerrainImprovements  []rules.RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
-	PollutionModel       *rules.RuntimePollutionModel                `json:"pollution_model,omitempty"`
-	Movement             *rules.RuntimeMovement                      `json:"movement,omitempty"`
-	AI                   *rules.RuntimeAI                            `json:"ai,omitempty"`
+	WarHistoryVersion      string                                      `json:"war_history_version,omitempty"`
+	UnitBuildPolicyVersion string                                      `json:"unit_build_policy_version,omitempty"`
+	OrderBindingsVersion   string                                      `json:"order_bindings_version,omitempty"`
+	OrderBindings          []rules.RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
+	UnitActions            *UnitActionPolicyProjection                 `json:"unit_actions,omitempty"`
+	OrderSchemaVersion     string                                      `json:"order_schema_version,omitempty"`
+	OrderSourceSHA256      string                                      `json:"order_source_sha256,omitempty"`
+	Orders                 []rules.RuntimeOrderDefinition              `json:"orders,omitempty"`
+	CityTerritory          *rules.RuntimeCityTerritory                 `json:"city_territory,omitempty"`
+	Setup                  *SetupSettingsProjection                    `json:"setup,omitempty"`
+	StartingDifficulty     string                                      `json:"starting_difficulty,omitempty"`
+	StartAgeID             string                                      `json:"start_age_id,omitempty"`
+	Family                 string                                      `json:"family"`
+	ContentHash            string                                      `json:"content_hash"`
+	GovernorPriorities     []string                                    `json:"governor_priorities,omitempty"`
+	Units                  []rules.RuntimeUnitDefinition               `json:"units,omitempty"`
+	Production             []rules.RuntimeProduction                   `json:"production,omitempty"`
+	Advances               []rules.RuntimeAdvanceDefinition            `json:"advances,omitempty"`
+	Governments            []rules.RuntimeGovernmentDefinition         `json:"governments,omitempty"`
+	TerrainImprovements    []rules.RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
+	PollutionModel         *rules.RuntimePollutionModel                `json:"pollution_model,omitempty"`
+	Movement               *rules.RuntimeMovement                      `json:"movement,omitempty"`
+	AI                     *rules.RuntimeAI                            `json:"ai,omitempty"`
 }
 
 type ActionProjection struct {
@@ -239,31 +240,32 @@ type ActionProjection struct {
 }
 
 type Projection struct {
-	Installations    []InstallationProjection     `json:"installations,omitempty"`
-	ViewerPlayerID   string                       `json:"viewer_player_id"`
-	Players          []PlayerIdentity             `json:"players"`
-	CityNaming       *engine.CityNamingSuggestion `json:"city_naming,omitempty"`
-	Revision         int64                        `json:"revision"`
-	Turn             int                          `json:"turn"`
-	Tiles            []TileProjection             `json:"tiles"`
-	Units            []UnitProjection             `json:"units"`
-	Cities           []CityProjection             `json:"cities"`
-	TradeRoutes      []TradeRouteProjection       `json:"trade_routes,omitempty"`
-	Research         *ResearchProjection          `json:"research,omitempty"`
-	Diplomacy        *DiplomacyProjection         `json:"diplomacy,omitempty"`
-	Rules            *RulesProjection             `json:"rules,omitempty"`
-	CityReports      []engine.CityReport          `json:"city_reports,omitempty"`
-	Notifications    []engine.Notification        `json:"notifications,omitempty"`
-	MovementOrders   []engine.MovementOrder       `json:"movement_orders,omitempty"`
-	Statistics       []engine.StatisticsSample    `json:"statistics,omitempty"`
-	LegalActions     []ActionProjection           `json:"legal_actions,omitempty"`
-	ActionIntents    []ActionProjection           `json:"action_intents,omitempty"`
-	Contract         *ContractProjection          `json:"contract"`
-	EmbassyPlayerIDs []string                     `json:"embassy_player_ids,omitempty"`
-	PlanningStatus   string                       `json:"planning_status,omitempty"`
-	World            *WorldProjection             `json:"world,omitempty"`
-	Calendar         *engine.CalendarDisplay      `json:"calendar,omitempty"`
-	TurnContext      *TurnContext                 `json:"turn_context"`
+	UnitBuildability *engine.PlayerUnitBuildability `json:"unit_buildability,omitempty"`
+	Installations    []InstallationProjection       `json:"installations,omitempty"`
+	ViewerPlayerID   string                         `json:"viewer_player_id"`
+	Players          []PlayerIdentity               `json:"players"`
+	CityNaming       *engine.CityNamingSuggestion   `json:"city_naming,omitempty"`
+	Revision         int64                          `json:"revision"`
+	Turn             int                            `json:"turn"`
+	Tiles            []TileProjection               `json:"tiles"`
+	Units            []UnitProjection               `json:"units"`
+	Cities           []CityProjection               `json:"cities"`
+	TradeRoutes      []TradeRouteProjection         `json:"trade_routes,omitempty"`
+	Research         *ResearchProjection            `json:"research,omitempty"`
+	Diplomacy        *DiplomacyProjection           `json:"diplomacy,omitempty"`
+	Rules            *RulesProjection               `json:"rules,omitempty"`
+	CityReports      []engine.CityReport            `json:"city_reports,omitempty"`
+	Notifications    []engine.Notification          `json:"notifications,omitempty"`
+	MovementOrders   []engine.MovementOrder         `json:"movement_orders,omitempty"`
+	Statistics       []engine.StatisticsSample      `json:"statistics,omitempty"`
+	LegalActions     []ActionProjection             `json:"legal_actions,omitempty"`
+	ActionIntents    []ActionProjection             `json:"action_intents,omitempty"`
+	Contract         *ContractProjection            `json:"contract"`
+	EmbassyPlayerIDs []string                       `json:"embassy_player_ids,omitempty"`
+	PlanningStatus   string                         `json:"planning_status,omitempty"`
+	World            *WorldProjection               `json:"world,omitempty"`
+	Calendar         *engine.CalendarDisplay        `json:"calendar,omitempty"`
+	TurnContext      *TurnContext                   `json:"turn_context"`
 }
 
 // Update records only what each player can currently observe. The returned state
@@ -346,6 +348,7 @@ func Project(state engine.State, playerID string) (Projection, error) {
 	}
 	result := Projection{Revision: state.Revision, Turn: state.Phase.Turn, PlanningStatus: planningStatus(state, playerID), Rules: rulesProjection(state), World: worldProjection(state), Calendar: inspector.Calendar()}
 	result.ViewerPlayerID = playerID
+	result.UnitBuildability = inspector.PlayerUnitBuildability(playerID)
 	result.Players = playerIdentities(state)
 	result.CityNaming = inspector.CityNaming(playerID)
 	result.Installations = projectInstallations(state, playerID)
@@ -640,8 +643,9 @@ func rulesProjection(state engine.State) *RulesProjection {
 		}
 	}
 	return &RulesProjection{
-		WarHistoryVersion:  runtime.WarHistoryVersion,
-		OrderSchemaVersion: runtime.OrderSchemaVersion, OrderSourceSHA256: runtime.OrderSourceSHA256, Orders: append([]rules.RuntimeOrderDefinition(nil), runtime.Orders...),
+		WarHistoryVersion:      runtime.WarHistoryVersion,
+		UnitBuildPolicyVersion: runtime.UnitBuildPolicyVersion,
+		OrderSchemaVersion:     runtime.OrderSchemaVersion, OrderSourceSHA256: runtime.OrderSourceSHA256, Orders: append([]rules.RuntimeOrderDefinition(nil), runtime.Orders...),
 		OrderBindingsVersion: runtime.OrderBindingsVersion, OrderBindings: append([]rules.RuntimeOrderBinding(nil), runtime.OrderBindings...),
 		UnitActions:        projectUnitActionPolicy(runtime),
 		Setup:              setup,
