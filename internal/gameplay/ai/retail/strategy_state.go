@@ -70,6 +70,11 @@ func PrioritizeStrategicStates(states []StrategicState) ([]StrategicState, error
 	}
 	return result, nil
 }
+
+// InitialStrategicBase is InitStrategicState/InitSStateEvent only: no dynamic
+// NextStrategicState callbacks run at this constructor boundary. Later Next
+// merges selected overlays into CURRENT strategy; it does not reload this base.
+func InitialStrategicBase(p StrategicPersonality) string { return strategicBase(p) }
 func strategicBase(p StrategicPersonality) string {
 	switch {
 	case p.Barbarian:

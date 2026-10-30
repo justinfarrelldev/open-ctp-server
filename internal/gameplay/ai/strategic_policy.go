@@ -31,23 +31,7 @@ func ComposeOriginalStrategicPolicy(ctx context.Context, program *rules.Original
 	if !known {
 		return OriginalStrategicPolicy{}, fmt.Errorf("strategic personality is unavailable")
 	}
-	has := originalPersonalityPredicate(indexed.Record)
-	facts.Personality = retail.StrategicPersonality{
-		Barbarian:          indexed.Ordinal == 0,
-		Scientist:          has("Discovery", "Scientist"),
-		Military:           has("Discovery", "Military"),
-		Economic:           has("Discovery", "Economic"),
-		Ecotopian:          has("Discovery", "Ecotopian"),
-		Diplomatic:         has("Discovery", "Diplomatic"),
-		ExpansionMinimum:   has("Expansion", "Minimum"),
-		ExpansionMaximum:   has("Expansion", "Maximum"),
-		ExplorationMinimal: has("Exploration", "Minimal"),
-		ExplorationMedium:  has("Exploration", "Medium"),
-		ExplorationWide:    has("Exploration", "Wide"),
-		Aggressive:         has("Conquest", "Agressive"),
-		Chaotic:            has("Trustworthiness", "Chaotic"),
-		Evil:               has("Alignment", "Evil"),
-	}
+	facts.Personality = originalStrategicPersonality(indexed)
 	selection, err := retail.SelectStrategicStates(ctx, facts)
 	if err != nil {
 		return OriginalStrategicPolicy{}, err
@@ -64,4 +48,24 @@ func ComposeOriginalStrategicPolicy(ctx context.Context, program *rules.Original
 		return OriginalStrategicPolicy{}, err
 	}
 	return OriginalStrategicPolicy{CatalogHash: program.ContentHash(), PersonalityID: indexed.Record.ID, PersonalityOrdinal: indexed.Ordinal, Selection: selection, Strategy: strategy}, nil
+}
+
+func originalStrategicPersonality(indexed rules.OriginalAIIndexedRecord) retail.StrategicPersonality {
+	has := originalPersonalityPredicate(indexed.Record)
+	return retail.StrategicPersonality{
+		Barbarian:          indexed.Ordinal == 0,
+		Scientist:          has("Discovery", "Scientist"),
+		Military:           has("Discovery", "Military"),
+		Economic:           has("Discovery", "Economic"),
+		Ecotopian:          has("Discovery", "Ecotopian"),
+		Diplomatic:         has("Discovery", "Diplomatic"),
+		ExpansionMinimum:   has("Expansion", "Minimum"),
+		ExpansionMaximum:   has("Expansion", "Maximum"),
+		ExplorationMinimal: has("Exploration", "Minimal"),
+		ExplorationMedium:  has("Exploration", "Medium"),
+		ExplorationWide:    has("Exploration", "Wide"),
+		Aggressive:         has("Conquest", "Agressive"),
+		Chaotic:            has("Trustworthiness", "Chaotic"),
+		Evil:               has("Alignment", "Evil"),
+	}
 }

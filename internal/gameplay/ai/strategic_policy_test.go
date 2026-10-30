@@ -22,7 +22,7 @@ func strategicPolicyProgram(t *testing.T, missing bool) *rules.OriginalAIProgram
 	t.Helper()
 	files := originalPolicyTestFiles()
 	files["personalities.txt"] = []byte("PERSONALITY_ZERO {} PERSONALITY_LEADER { Exploration:Minimal Expansion:Average Discovery:Military Conquest:Neutral Trustworthiness:Lawful Alignment:Good }")
-	files["strategies.txt"] = []byte("STRATEGY_BARBARIAN {} STRATEGY_MILITARIST_DEFAULT { SciencePercent 60 MinSettleDistance 4 DefensiveGarrisonCount 1 } STRATEGY_DEFENSE_VERY_HIGH { DefensiveGarrisonCount 4 } STRATEGY_EXPLORE_NEAR {} STRATEGY_SETTLE_COMPACT { MinSettleDistance 5 }")
+	files["strategies.txt"] = []byte("STRATEGY_BARBARIAN {} STRATEGY_MILITARIST_DEFAULT { SciencePercent 60 MinSettleDistance 4 DefensiveGarrisonCount 1 } STRATEGY_DEFENSE_VERY_HIGH { DefensiveGarrisonCount 4 } STRATEGY_DEFENSE_NONE {} STRATEGY_EXPLORE_NEAR {} STRATEGY_SETTLE_COMPACT { MinSettleDistance 5 }")
 	if missing {
 		files["strategies.txt"] = []byte(strings.ReplaceAll(string(files["strategies.txt"]), "STRATEGY_SETTLE_COMPACT { MinSettleDistance 5 }", ""))
 	}
@@ -138,6 +138,6 @@ func TestSelectedInstallationStrategicPolicyLiteralValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	if value, known := again.Strategy.Scalar("DistanceModifierFactor"); !known || value != "-50" {
-		t.Fatal("obsolete prior-turn ATTACK overlay leaked into fresh base")
+		t.Fatal("independent one-shot composition failed to start its explicitly fresh base (this is not NextStrategicState)")
 	}
 }

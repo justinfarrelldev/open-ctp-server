@@ -527,7 +527,11 @@
     },
     {
       "path": "internal/gameplay/ai/retail/strategy_state.go",
-      "sha256": "cc26024b7559297ae2812155cf9ebcc704eb5d8034f784852695f946ac790eb3"
+      "sha256": "187b51dc3a2d4ee4781f65fd39f8e3dc268eb655823d76878d8bbf2504ffce32"
+    },
+    {
+      "path": "internal/gameplay/ai/retained_strategic_policy.go",
+      "sha256": "d08baa38aca867b0023d83b3c324912b2b941732d1ebccfc8ee3f3fb5ab49f2c"
     },
     {
       "path": "internal/gameplay/ai/settlement_checkpoint.go",
@@ -559,7 +563,7 @@
     },
     {
       "path": "internal/gameplay/ai/strategic_policy.go",
-      "sha256": "eaa897664cba10d43fe0145e7e7dd5f1d722b9dd91ef3b071470602af720f2ea"
+      "sha256": "36ddbf2dcae02fbe30ac7084d84bcbd82ed24888ddb3dcf986ab253e01de72fd"
     },
     {
       "path": "internal/gameplay/ai/transport_fitting.go",
@@ -860,6 +864,10 @@
     {
       "path": "internal/gameplay/rules/original_ai_references.go",
       "sha256": "524e3835869115f5d00330552fe777e22a4a1e4cc08f26b8a3cd026f16a4f62a"
+    },
+    {
+      "path": "internal/gameplay/rules/original_ai_retained_strategy.go",
+      "sha256": "efd13fcad727c424f305382bfb8f147f8ae8962a9cb954a75f7c4c353fba8581"
     },
     {
       "path": "internal/gameplay/rules/original_ai_schema.go",

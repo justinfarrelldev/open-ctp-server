@@ -228,6 +228,8 @@ Reference prefix: `ctp2/ctp2_source_code/ctp2_code/`. This is an audit log, **no
 
 **Status:** Corrected bounded strategic selection and pinned personality/ordinal -> generated strategy composition are implemented/tested. Literal callback tie order, wide threat, fractional demand, strongest10, unknown intelligence and selected-cohort multi-state/reset outcomes are covered. Authorized complete dynamic facts/previous-demand/incursion memory and source-cadenced durable controller integration remain unfinished. No live behavior replacement is claimed.
 
+Integration review note: earlier one-shot strategy documentation incorrectly described reloading the discovery default before EVERY NextStrategicState. The source only calls SetStrategy at Init; Next clears candidates and MERGES into current strategy. This is a GO integration/documentation mistake, not a source bug/exclusion. Versioned retained static composition now preserves unmentioned prior fields with canonical bounded last-occurrence overlay history; selected Stalin ATTACK distance-150 persists into peace/NONE while NONE correctly overwrites garrison0. [Retained strategy evidence](docs/retail-ai-retained-strategy.md). Full actor-bound memory/phase/controller remain unfinished.
+
 ## AI-024 — War-enemy selection bypasses strongest enemies and reads controller/global strength
 
 **Source:** `ai/diplomacy/diplomat.cpp:IsBestHotwarEnemy`; `gs/gameobj/Player.cpp:GetRelativeStrength`.

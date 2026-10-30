@@ -1,0 +1,143 @@
+package rules
+
+import (
+	"bytes"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+const OriginalAIRetainedStrategyVersion = "ctp2-source-retained-strategy-v1"
+const MaxRetainedStrategyBytes = 1 << 20
+const MaxRetainedStrategyRecords = 65536
+
+// This is static strategy composition, NOT a game/actor-bound controller work
+// checkpoint or authority to select active strategy/advance turn phases.
+type OriginalAIRetainedStrategy struct {
+	Version     string   `json:"version"`
+	CatalogHash string   `json:"catalog_hash"`
+	Base        string   `json:"base"`
+	Overlays    []string `json:"overlays"`
+}
+
+func validateRetainedStrategy(state OriginalAIRetainedStrategy) error {
+	hash, err := hex.DecodeString(state.CatalogHash)
+	if state.Version != OriginalAIRetainedStrategyVersion || err != nil || len(hash) != 32 || state.CatalogHash != strings.ToLower(state.CatalogHash) || strings.TrimSpace(state.Base) == "" || len(state.Base) > 512 || state.Overlays == nil || len(state.Overlays) > MaxRetainedStrategyRecords {
+		return fmt.Errorf("invalid retained source strategy checkpoint")
+	}
+	seen := make(map[string]bool, len(state.Overlays))
+	for _, id := range state.Overlays {
+		key := strings.ToLower(id)
+		if strings.TrimSpace(id) == "" || len(id) > 512 || seen[key] {
+			return fmt.Errorf("invalid/duplicate retained source overlay")
+		}
+		seen[key] = true
+	}
+	return nil
+}
+func EncodeRetainedStrategy(state OriginalAIRetainedStrategy) ([]byte, error) {
+	if err := validateRetainedStrategy(state); err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(state)
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > MaxRetainedStrategyBytes {
+		return nil, fmt.Errorf("retained source strategy exceeds byte bound")
+	}
+	return raw, nil
+}
+func DecodeRetainedStrategy(raw []byte) (OriginalAIRetainedStrategy, error) {
+	var state OriginalAIRetainedStrategy
+	if len(raw) == 0 || len(raw) > MaxRetainedStrategyBytes {
+		return state, fmt.Errorf("invalid retained source strategy bytes")
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&state); err != nil {
+		return OriginalAIRetainedStrategy{}, err
+	}
+	canonical, err := EncodeRetainedStrategy(state)
+	if err != nil {
+		return OriginalAIRetainedStrategy{}, err
+	}
+	if !bytes.Equal(raw, canonical) {
+		return OriginalAIRetainedStrategy{}, fmt.Errorf("noncanonical/duplicate/unknown retained source strategy bytes")
+	}
+	return state, nil
+}
+func (p *OriginalAIProgram) NewRetainedStrategy(base string) (OriginalAIRetainedStrategy, error) {
+	record, known := p.Record("Strategy", base)
+	if !known {
+		return OriginalAIRetainedStrategy{}, fmt.Errorf("retained source base unavailable")
+	}
+	state := OriginalAIRetainedStrategy{Version: OriginalAIRetainedStrategyVersion, CatalogHash: p.ContentHash(), Base: record.Record.ID, Overlays: []string{}}
+	if _, err := p.Strategy(state.Base, nil); err != nil {
+		return OriginalAIRetainedStrategy{}, err
+	}
+	return state, nil
+}
+
+// AdvanceRetainedStrategy implements NextStrategicState/ComputeCurrentStrategy:
+// MERGE into previous strategy, never SetStrategy(default) each turn. The base's
+// optional masks remain fixed. An empty candidate list retains every value.
+//
+// Generated merges overwrite independent scalar/block/keyed/prefix slots, never
+// append keyed or optional arrays; Government capacity only grows to max source
+// length. Thus repeating one complete inherited overlay transform erases its
+// previous writes: retaining ONLY LAST occurrence preserves exact final values,
+// array shapes and masks. This bounds history by distinct pinned strategy IDs,
+// not game length. It is not a policy-priority sort or removal of stale effects.
+func (p *OriginalAIProgram) AdvanceRetainedStrategy(previous OriginalAIRetainedStrategy, overlays []string) (OriginalAIRetainedStrategy, *OriginalAIEffectiveRecord, error) {
+	var zero OriginalAIRetainedStrategy
+	if p == nil || previous.CatalogHash != p.ContentHash() {
+		return zero, nil, fmt.Errorf("foreign retained source strategy catalog")
+	}
+	if err := validateRetainedStrategy(previous); err != nil {
+		return zero, nil, err
+	}
+	if len(overlays) > MaxRetainedStrategyRecords {
+		return zero, nil, fmt.Errorf("retained source overlay batch exceeds bound")
+	}
+	base, known := p.Record("Strategy", previous.Base)
+	if !known || base.Record.ID != previous.Base {
+		return zero, nil, fmt.Errorf("noncanonical/unavailable retained source base")
+	}
+	combined := make([]string, 0, len(previous.Overlays)+len(overlays))
+	for _, id := range previous.Overlays {
+		record, known := p.Record("Strategy", id)
+		if !known || record.Record.ID != id {
+			return zero, nil, fmt.Errorf("noncanonical/unavailable retained source overlay")
+		}
+		combined = append(combined, id)
+	}
+	for _, id := range overlays {
+		record, known := p.Record("Strategy", id)
+		if !known {
+			return zero, nil, fmt.Errorf("unavailable next source overlay")
+		}
+		combined = append(combined, record.Record.ID)
+	}
+	seen := make(map[string]bool, len(combined))
+	retained := make([]string, 0, len(combined))
+	for i := len(combined) - 1; i >= 0; i-- {
+		if !seen[combined[i]] {
+			seen[combined[i]] = true
+			retained = append(retained, combined[i])
+		}
+	}
+	for i, j := 0, len(retained)-1; i < j; i, j = i+1, j-1 {
+		retained[i], retained[j] = retained[j], retained[i]
+	}
+	next := OriginalAIRetainedStrategy{Version: previous.Version, CatalogHash: previous.CatalogHash, Base: previous.Base, Overlays: retained}
+	if _, err := EncodeRetainedStrategy(next); err != nil {
+		return zero, nil, err
+	}
+	result, err := p.Strategy(next.Base, next.Overlays)
+	if err != nil {
+		return zero, nil, err
+	}
+	return next, result, nil
+}
