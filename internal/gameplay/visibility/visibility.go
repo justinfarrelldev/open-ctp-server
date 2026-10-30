@@ -2080,14 +2080,13 @@ func projectedEffectiveTerrainImprovement(projection RulesProjection, improvemen
 	if improvement.TargetTerrain == "" || projection.Movement == nil {
 		return improvement
 	}
-	from, fromOK := projectedRuntimeTerrain(projection.Movement.Terrains, sourceTerrain)
-	to, toOK := projectedRuntimeTerrain(projection.Movement.Terrains, improvement.TargetTerrain)
-	if !fromOK || !toOK || from.TransformRemoveTime < 1 || from.TransformRemoveMaterials < 1 || to.TransformAddTime < 1 || to.TransformAddMaterials < 1 {
-		return improvement
+	effective, err := rules.ResolveTerrainImprovement(improvement, *projection.Movement, sourceTerrain)
+	if err != nil {
+		invalid := improvement
+		invalid.PublicWorksCost = 0
+		invalid.BuildTurns = 0
+		return invalid
 	}
-	effective := improvement
-	effective.BuildTurns = from.TransformRemoveTime + to.TransformAddTime
-	effective.PublicWorksCost = from.TransformRemoveMaterials + to.TransformAddMaterials
 	return effective
 }
 

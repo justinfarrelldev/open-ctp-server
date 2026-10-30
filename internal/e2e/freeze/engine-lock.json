@@ -247,7 +247,7 @@
     },
     {
       "path": "internal/gameplay/ai/owned_public_works.go",
-      "sha256": "5575b09317a917da89da22897d4019477ffb67fc8200c57b3c96e46b89bcc162"
+      "sha256": "9ba8d652b1bf6affe223c3068273dbedbf6cadb54b507817438201cf7fc88b8a"
     },
     {
       "path": "internal/gameplay/ai/owned_rally_group.go",
@@ -707,7 +707,7 @@
     },
     {
       "path": "internal/gameplay/engine/special.go",
-      "sha256": "05ee75c4826e0b4020607deb6a41e6ca857c976b80bf4c546848e42a35b40c8b"
+      "sha256": "477783a52d16a1a82f3e45a5bea6cace3ca312ddaef707a94fec5c4c72307ecf"
     },
     {
       "path": "internal/gameplay/engine/starting_advances.go",
@@ -862,6 +862,10 @@
       "sha256": "797a3d35c313bb4012f9af46eb103fe84d804a4a36a7e325777d09f7de89dd46"
     },
     {
+      "path": "internal/gameplay/rules/terrain_improvement_price.go",
+      "sha256": "86209515dd83a9f66a015be624de9d3b847bba6d28cbbd755f494aa862b0b8e5"
+    },
+    {
       "path": "internal/gameplay/rules/unit_actions.go",
       "sha256": "6bd4597deb86c4abc236ae975600bb1c1e3da8790c08f7e95cb19a35f903ca77"
     },
@@ -1003,7 +1007,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "9e4212ca867c12d145645be38b2dfca657bb6dc22f8eb8a6e716f3cb5b6a612a"
+      "sha256": "75f094b36814914a505dcac582835f9bda218aebc0ff9a7ca3ef9cd888752917"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

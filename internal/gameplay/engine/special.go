@@ -437,14 +437,13 @@ func effectiveTerrainImprovement(state State, runtime *rules.RuntimeRules, defin
 	if runtime == nil || definition.TargetTerrain == "" {
 		return definition
 	}
-	from, fromOK := runtime.Movement.Terrain(EffectiveTerrain(state, tileID))
-	to, toOK := runtime.Movement.Terrain(definition.TargetTerrain)
-	if !fromOK || !toOK || from.TransformRemoveTime < 1 || from.TransformRemoveMaterials < 1 || to.TransformAddTime < 1 || to.TransformAddMaterials < 1 {
-		return definition
+	effective, err := rules.ResolveTerrainImprovement(definition, runtime.Movement, EffectiveTerrain(state, tileID))
+	if err != nil {
+		invalid := definition
+		invalid.PublicWorksCost = 0
+		invalid.BuildTurns = 0
+		return invalid
 	}
-	effective := definition
-	effective.BuildTurns = from.TransformRemoveTime + to.TransformAddTime
-	effective.PublicWorksCost = from.TransformRemoveMaterials + to.TransformAddMaterials
 	return effective
 }
 

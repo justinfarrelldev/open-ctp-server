@@ -84,6 +84,57 @@ func TestOwnedPublicWorksActualOrdinaryCostsStrictReserveAndCommand(t *testing.T
 		t.Fatal("ordinary PW cost/ownership/restart differs from native plan")
 	}
 }
+func TestOwnedPublicWorksActualTerraformUsesTerrainPairPriceNotBase(t *testing.T) {
+	state, policy := ownedPublicWorksFixture(t)
+	var runtime rules.RuntimeRules
+	if err := json.Unmarshal(state.Rules.Definitions, &runtime); err != nil {
+		t.Fatal(err)
+	}
+	runtime.TerrainImprovements = []rules.RuntimeTerrainImprovementDefinition{{ID: "RESTORE", Class: "Terraform", PublicWorksCost: 1, BuildTurns: 1, TargetTerrain: "TERRAIN_GRASS", AllowedTerrains: []string{"TERRAIN_DEAD"}}}
+	runtime.Movement.Terrains = append(runtime.Movement.Terrains, rules.RuntimeTerrain{ID: "TERRAIN_DEAD", Cost: 100, Domains: []string{engine.DomainAir, engine.DomainSea}, TransformRemoveMaterials: 8, TransformRemoveTime: 2}, rules.RuntimeTerrain{ID: "TERRAIN_GRASS", Cost: 100, Domains: []string{engine.DomainAir, engine.DomainSea}, TransformAddMaterials: 7, TransformAddTime: 3})
+	raw, hash, err := rules.CanonicalRuntimeDefinitions(runtime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.Rules.Definitions = raw
+	state.Rules.ContentHash = hash
+	state.AIControl.RulesHash = hash
+	for n := range state.Tiles {
+		if state.Tiles[n].ID == "road-cell" {
+			state.Tiles[n].Terrain = "TERRAIN_DEAD"
+		}
+	}
+	for n := range state.Nations {
+		if state.Nations[n].ID == "own" {
+			state.Nations[n].PublicWorks = 17
+		}
+	}
+	in := ownedRallyPassInput(t, state)
+	step, err := PlanOwnedPublicWorks(context.Background(), in, policy, []retail.UncostedPublicWorksGoal{{TileID: "road-cell", ImprovementID: "RESTORE", Utility: 9999}})
+	if err != nil || !step.Known || step.Plan.Spent != 15 || len(step.Commands) != 1 {
+		t.Fatalf("terraform base1 certified instead of terrain8+7: %+v/%v", step, err)
+	}
+	sources := engine.Sources{Clock: testkit.NewFakeClock(time.Unix(100, 0)), IDs: testkit.NewIDSource("native-terraform"), RNG: noSettlementCheckpointRNG{}}
+	next, _, _, err := engine.Apply(state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: "terraform-price", ActorPlayerID: "own", Type: step.Commands[0].Type, Payload: step.Commands[0].Payload}, state.Rules, sources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, _ := engine.CanonicalStateJSON(next)
+	next, err = engine.DecodeCanonicalStateJSON(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	materials := 0
+	for _, nation := range next.Nations {
+		if nation.ID == "own" {
+			materials = nation.PublicWorks
+		}
+	}
+	if materials != 2 || len(next.Overlays) != 1 || next.Overlays[0].Remaining != 5 || next.Overlays[0].TargetTerrain != "TERRAIN_GRASS" {
+		t.Fatal("shared terraform body price/time/restart differs from observed plan")
+	}
+}
+
 func TestOwnedPublicWorksBudgetStopIsKnownWithoutActionAndPayloadIsOwned(t *testing.T) {
 	state, policy := ownedPublicWorksFixture(t)
 	in := ownedRallyPassInput(t, state)
@@ -107,7 +158,7 @@ func TestOwnedPublicWorksBudgetStopIsKnownWithoutActionAndPayloadIsOwned(t *test
 }
 
 func TestOwnedPublicWorksDoesNotGuessMissingEligibilityOrTerraformPrice(t *testing.T) {
-	for _, kind := range []string{"no-budget-frame", "no-contract", "unadvertised", "stale", "foreign-policy", "terraform"} {
+	for _, kind := range []string{"no-budget-frame", "no-contract", "unadvertised", "stale", "foreign-policy", "terraform", "missing-terrain-cell"} {
 		t.Run(kind, func(t *testing.T) {
 			state, policy := ownedPublicWorksFixture(t)
 			in := ownedRallyPassInput(t, state)
@@ -129,7 +180,19 @@ func TestOwnedPublicWorksDoesNotGuessMissingEligibilityOrTerraformPrice(t *testi
 				copy := *policy
 				copy.hash = "other"
 				policy = &copy
+			case "missing-terrain-cell":
+				for n := range in.Projection.Tiles {
+					if in.Projection.Tiles[n].ID == "road-cell" {
+						in.Projection.Tiles[n].Terrain = ""
+					}
+				}
+				for n := range in.Projection.Rules.TerrainImprovements {
+					if in.Projection.Rules.TerrainImprovements[n].ID == "ROAD" {
+						in.Projection.Rules.TerrainImprovements[n].TargetTerrain = "other"
+					}
+				}
 			case "terraform":
+				in.Projection.Rules.Movement = nil
 				for n := range in.Projection.Rules.TerrainImprovements {
 					if in.Projection.Rules.TerrainImprovements[n].ID == "ROAD" {
 						in.Projection.Rules.TerrainImprovements[n].TargetTerrain = "other"

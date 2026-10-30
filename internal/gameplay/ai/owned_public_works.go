@@ -51,15 +51,56 @@ func PlanOwnedPublicWorks(ctx context.Context, input ControllerInput, policy *Or
 		}
 		definitions[definition.ID] = definition
 	}
+	// Resolve terrain-dependent prices only from current observed cells and the
+	// same pinned public terrain records used by the ordinary engine/UI.
+	terraformTiles := make(map[string]bool)
+	for _, goal := range goals {
+		if definition, known := definitions[goal.ImprovementID]; known && definition.TargetTerrain != "" {
+			terraformTiles[goal.TileID] = true
+		}
+	}
+	terrains := make(map[string]string, len(terraformTiles))
+	if len(terraformTiles) > 0 {
+		if p.Rules.Movement == nil {
+			return zero, nil
+		}
+		for _, tile := range p.Tiles {
+			if err := ctx.Err(); err != nil {
+				return zero, err
+			}
+			if !terraformTiles[tile.ID] {
+				continue
+			}
+			if _, duplicate := terrains[tile.ID]; duplicate {
+				return zero, fmt.Errorf("duplicate observed terraform cell")
+			}
+			if tile.Stale || tile.Observed != p.Turn || !ownObservationID(tile.Terrain) {
+				return zero, nil
+			}
+			terrains[tile.ID] = tile.Terrain
+		}
+	}
 	costed := make([]retail.PublicWorksGoal, 0, len(goals))
 	for _, goal := range goals {
 		if err := ctx.Err(); err != nil {
 			return zero, err
 		}
 		definition, known := definitions[goal.ImprovementID]
-		// Terraform's actual ordinary price derives from both terrain records. Do
-		// not certify its base record cost, guess absent data or issue a free body.
-		if !known || definition.TargetTerrain != "" || definition.PublicWorksCost < 1 {
+		if !known {
+			return zero, nil
+		}
+		if definition.TargetTerrain != "" {
+			terrain, known := terrains[goal.TileID]
+			if !known {
+				return zero, nil
+			}
+			var err error
+			definition, err = rules.ResolveTerrainImprovement(definition, *p.Rules.Movement, terrain)
+			if err != nil {
+				return zero, err
+			}
+		}
+		if definition.PublicWorksCost < 1 || definition.BuildTurns < 1 {
 			return zero, nil
 		}
 		costed = append(costed, retail.PublicWorksGoal{TileID: goal.TileID, ImprovementID: definition.ID, Utility: goal.Utility, Cost: int64(definition.PublicWorksCost)})
