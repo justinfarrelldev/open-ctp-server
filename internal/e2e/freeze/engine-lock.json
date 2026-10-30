@@ -222,6 +222,10 @@
       "sha256": "14be0c8874df130b93d9ebaa9d8b84d44b0919d2810f735136d77732717bb6a5"
     },
     {
+      "path": "internal/gameplay/ai/owned_governor_inventory.go",
+      "sha256": "9aa98765f1f253a98a63b100f157e72607c23857a5352f6751a11119ac82efa0"
+    },
+    {
       "path": "internal/gameplay/ai/owned_governor_replacement.go",
       "sha256": "2f7292bee1be97ab703075ca96f58eff1a7ab88ac42ce6e304fae4779c84f207"
     },
