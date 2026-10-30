@@ -161,7 +161,7 @@ func IsBarbarianPlayer(state State, playerID string) bool { return isBarbarianPl
 
 func BarbarianCommandAllowed(command string) bool {
 	switch command {
-	case CommandSetResearch, CommandSetResearchGoal, CommandSetGovernment, CommandSetScienceRate, CommandSetPublicWorksRate, CommandSetSocialPolicy, CommandSetReadiness, CommandProposeAgreement, CommandRespondAgreement, CommandEstablishContact, CommandCancelResearchStop:
+	case CommandSetResearch, CommandSetResearchGoal, CommandSetResearchObjectGoal, CommandSetGovernment, CommandSetScienceRate, CommandSetPublicWorksRate, CommandSetSocialPolicy, CommandSetReadiness, CommandProposeAgreement, CommandRespondAgreement, CommandEstablishContact, CommandCancelResearchStop:
 		return false
 	default:
 		return true

@@ -208,32 +208,33 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
-	PlayerIndexVersion      string                                      `json:"player_index_version,omitempty"`
-	ResearchStopsVersion    string                                      `json:"research_stops_version,omitempty"`
-	ResearchCommandsVersion string                                      `json:"research_commands_version,omitempty"`
-	WarHistoryVersion       string                                      `json:"war_history_version,omitempty"`
-	UnitBuildPolicyVersion  string                                      `json:"unit_build_policy_version,omitempty"`
-	OrderBindingsVersion    string                                      `json:"order_bindings_version,omitempty"`
-	OrderBindings           []rules.RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
-	UnitActions             *UnitActionPolicyProjection                 `json:"unit_actions,omitempty"`
-	OrderSchemaVersion      string                                      `json:"order_schema_version,omitempty"`
-	OrderSourceSHA256       string                                      `json:"order_source_sha256,omitempty"`
-	Orders                  []rules.RuntimeOrderDefinition              `json:"orders,omitempty"`
-	CityTerritory           *rules.RuntimeCityTerritory                 `json:"city_territory,omitempty"`
-	Setup                   *SetupSettingsProjection                    `json:"setup,omitempty"`
-	StartingDifficulty      string                                      `json:"starting_difficulty,omitempty"`
-	StartAgeID              string                                      `json:"start_age_id,omitempty"`
-	Family                  string                                      `json:"family"`
-	ContentHash             string                                      `json:"content_hash"`
-	GovernorPriorities      []string                                    `json:"governor_priorities,omitempty"`
-	Units                   []rules.RuntimeUnitDefinition               `json:"units,omitempty"`
-	Production              []rules.RuntimeProduction                   `json:"production,omitempty"`
-	Advances                []rules.RuntimeAdvanceDefinition            `json:"advances,omitempty"`
-	Governments             []rules.RuntimeGovernmentDefinition         `json:"governments,omitempty"`
-	TerrainImprovements     []rules.RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
-	PollutionModel          *rules.RuntimePollutionModel                `json:"pollution_model,omitempty"`
-	Movement                *rules.RuntimeMovement                      `json:"movement,omitempty"`
-	AI                      *rules.RuntimeAI                            `json:"ai,omitempty"`
+	ResearchGoalAliasesVersion string                                      `json:"research_goal_aliases_version,omitempty"`
+	PlayerIndexVersion         string                                      `json:"player_index_version,omitempty"`
+	ResearchStopsVersion       string                                      `json:"research_stops_version,omitempty"`
+	ResearchCommandsVersion    string                                      `json:"research_commands_version,omitempty"`
+	WarHistoryVersion          string                                      `json:"war_history_version,omitempty"`
+	UnitBuildPolicyVersion     string                                      `json:"unit_build_policy_version,omitempty"`
+	OrderBindingsVersion       string                                      `json:"order_bindings_version,omitempty"`
+	OrderBindings              []rules.RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
+	UnitActions                *UnitActionPolicyProjection                 `json:"unit_actions,omitempty"`
+	OrderSchemaVersion         string                                      `json:"order_schema_version,omitempty"`
+	OrderSourceSHA256          string                                      `json:"order_source_sha256,omitempty"`
+	Orders                     []rules.RuntimeOrderDefinition              `json:"orders,omitempty"`
+	CityTerritory              *rules.RuntimeCityTerritory                 `json:"city_territory,omitempty"`
+	Setup                      *SetupSettingsProjection                    `json:"setup,omitempty"`
+	StartingDifficulty         string                                      `json:"starting_difficulty,omitempty"`
+	StartAgeID                 string                                      `json:"start_age_id,omitempty"`
+	Family                     string                                      `json:"family"`
+	ContentHash                string                                      `json:"content_hash"`
+	GovernorPriorities         []string                                    `json:"governor_priorities,omitempty"`
+	Units                      []rules.RuntimeUnitDefinition               `json:"units,omitempty"`
+	Production                 []rules.RuntimeProduction                   `json:"production,omitempty"`
+	Advances                   []rules.RuntimeAdvanceDefinition            `json:"advances,omitempty"`
+	Governments                []rules.RuntimeGovernmentDefinition         `json:"governments,omitempty"`
+	TerrainImprovements        []rules.RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
+	PollutionModel             *rules.RuntimePollutionModel                `json:"pollution_model,omitempty"`
+	Movement                   *rules.RuntimeMovement                      `json:"movement,omitempty"`
+	AI                         *rules.RuntimeAI                            `json:"ai,omitempty"`
 }
 
 type ActionProjection struct {
@@ -481,7 +482,7 @@ func Project(state engine.State, playerID string) (Projection, error) {
 			city.ProductionOptions = inspector.ProductionOptions(city.ID, playerID, canEdit)
 		}
 	}
-	result.LegalActions = legalActions(state, result, playerID)
+	result.LegalActions = legalActions(state, result, playerID, inspector)
 	result.ActionIntents = movementIntents(state, result, playerID)
 	result.TurnContext = turnContext(state)
 	result.Contract = contractProjection(result)
@@ -661,12 +662,13 @@ func rulesProjection(state engine.State) *RulesProjection {
 		}
 	}
 	return &RulesProjection{
-		PlayerIndexVersion:      runtime.PlayerIndexVersion,
-		ResearchStopsVersion:    runtime.ResearchStopsVersion,
-		ResearchCommandsVersion: runtime.ResearchCommandsVersion,
-		WarHistoryVersion:       runtime.WarHistoryVersion,
-		UnitBuildPolicyVersion:  runtime.UnitBuildPolicyVersion,
-		OrderSchemaVersion:      runtime.OrderSchemaVersion, OrderSourceSHA256: runtime.OrderSourceSHA256, Orders: append([]rules.RuntimeOrderDefinition(nil), runtime.Orders...),
+		PlayerIndexVersion:         runtime.PlayerIndexVersion,
+		ResearchStopsVersion:       runtime.ResearchStopsVersion,
+		ResearchCommandsVersion:    runtime.ResearchCommandsVersion,
+		ResearchGoalAliasesVersion: runtime.ResearchGoalAliasesVersion,
+		WarHistoryVersion:          runtime.WarHistoryVersion,
+		UnitBuildPolicyVersion:     runtime.UnitBuildPolicyVersion,
+		OrderSchemaVersion:         runtime.OrderSchemaVersion, OrderSourceSHA256: runtime.OrderSourceSHA256, Orders: append([]rules.RuntimeOrderDefinition(nil), runtime.Orders...),
 		OrderBindingsVersion: runtime.OrderBindingsVersion, OrderBindings: append([]rules.RuntimeOrderBinding(nil), runtime.OrderBindings...),
 		UnitActions:        projectUnitActionPolicy(runtime),
 		Setup:              setup,
@@ -756,7 +758,7 @@ func projectionAdvanceAvailable(nation engine.Nation, runtime rules.RuntimeRules
 	return engine.CanResearchAdvance(nation, runtime, advanceID)
 }
 
-func legalActions(state engine.State, projection Projection, playerID string) []ActionProjection {
+func legalActions(state engine.State, projection Projection, playerID string, inspector *engine.Inspector) []ActionProjection {
 	if !viewerCanAct(state, projection, playerID) {
 		return nil
 	}
@@ -773,7 +775,7 @@ func legalActions(state engine.State, projection Projection, playerID string) []
 		actions = append(actions, action(engine.CommandCancelMovementOrder, "cancel-movement-order", order.UnitID, "", map[string]string{"unit_id": order.UnitID}, []string{"unit_id"}))
 	}
 	actions = append(actions, researchActions(projection, playerID)...)
-	actions = append(actions, researchGoalActions(state, playerID)...)
+	actions = append(actions, researchGoalActions(state, playerID, inspector)...)
 	actions = append(actions, governmentActions(projection, playerID)...)
 	actions = append(actions, diplomacyActions(projection, playerID)...)
 	actions = append(actions, tradeRouteActions(state, projection, playerID)...)
@@ -828,9 +830,8 @@ func movementIntents(state engine.State, projection Projection, playerID string)
 	return intents
 }
 
-func researchGoalActions(state engine.State, playerID string) []ActionProjection {
-	runtime, ok := runtimeRules(state)
-	if !ok {
+func researchGoalActions(state engine.State, playerID string, inspector *engine.Inspector) []ActionProjection {
+	if inspector == nil {
 		return nil
 	}
 	var nation engine.Nation
@@ -849,10 +850,12 @@ func researchGoalActions(state engine.State, playerID string) []ActionProjection
 	if nation.ResearchGoalID != "" {
 		actions = append(actions, action(engine.CommandSetResearchGoal, "set-research-goal", playerID, "", map[string]string{"advance_id": ""}, []string{"advance_id"}))
 	}
-	for _, advance := range runtime.Advances {
-		if advance.ID != nation.ResearchGoalID && engine.CanSetResearchGoal(nation, runtime, advance.ID) {
-			actions = append(actions, action(engine.CommandSetResearchGoal, "set-research-goal", playerID, advance.ID, map[string]string{"advance_id": advance.ID}, []string{"advance_id"}))
-		}
+	options := inspector.ResearchGoalOptions(playerID)
+	for _, advance := range options.Advances {
+		actions = append(actions, action(engine.CommandSetResearchGoal, "set-research-goal", playerID, advance, map[string]string{"advance_id": advance}, []string{"advance_id"}))
+	}
+	for _, choice := range options.Objects {
+		actions = append(actions, action(engine.CommandSetResearchObjectGoal, "set-research-object-goal", playerID, choice.Database+":"+choice.RecordID, map[string]string{"database": choice.Database, "record_id": choice.RecordID}, []string{"database", "record_id"}))
 	}
 	return actions
 }

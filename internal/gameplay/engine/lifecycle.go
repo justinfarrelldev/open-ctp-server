@@ -22,6 +22,8 @@ type setResearchPayload struct {
 
 func applyLifecycleCommand(state *State, command Command, runtime *rules.RuntimeRules) (string, json.RawMessage, error) {
 	switch command.Type {
+	case CommandSetResearchObjectGoal:
+		return setResearchObjectGoal(state, command.ActorPlayerID, command.Payload, runtime)
 	case CommandSetResearchGoal:
 		var payload struct {
 			AdvanceID *string `json:"advance_id"`

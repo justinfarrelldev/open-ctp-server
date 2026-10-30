@@ -71,6 +71,9 @@ func (p *RuntimeResearchOfferPolicy) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func ValidateRuntimeResearchOfferPolicy(runtime RuntimeRules) error {
+	if err := validateResearchGoalAliases(runtime); err != nil {
+		return err
+	}
 	if runtime.ResearchStopsVersion != "" && runtime.ResearchStopsVersion != OriginalResearchStopsVersion {
 		return fmt.Errorf("unsupported research-stop agreement version")
 	}
