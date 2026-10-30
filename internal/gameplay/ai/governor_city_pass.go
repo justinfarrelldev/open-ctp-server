@@ -277,7 +277,7 @@ func nextGovernorCityBuild(ctx context.Context, input ControllerInput, ledger Go
 	if err != nil {
 		return NormalGovernorBuildStep{}, err
 	}
-	if resolved != len(ledger.Requests) || ledger.Draining || ledger.Cursor != (ProductionHistoryCursor{Sequence: input.EventSequence, ActorOrdinal: -1}) {
+	if resolved != len(ledger.Requests) || ledger.Draining || !governorRejectionsCurrent(input, ledger) || ledger.Cursor != (ProductionHistoryCursor{Sequence: input.EventSequence, ActorOrdinal: -1}) {
 		result.Known = true
 		result.Waiting = true
 		return result, nil

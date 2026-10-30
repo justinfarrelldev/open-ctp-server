@@ -14,6 +14,9 @@ func normalCityPassFacts(in ControllerInput, city string) *GovernorBuildCityFact
 	return &GovernorBuildCityFacts{Identity: in.Identity(), Revision: in.Projection.Revision, Turn: in.Projection.Turn, CityID: city, Known: true, Build: governorLedgerFacts(), Ranks: retail.CityRanks{Production: .5}}
 }
 func normalCityPassBirth(t *testing.T) (engine.State, *ControllerWorkBatch, *GovernorBuildLedger) {
+	return normalCityPassBirthPolicy(t, false)
+}
+func normalCityPassBirthPolicy(t *testing.T, durableRejections bool) (engine.State, *ControllerWorkBatch, *GovernorBuildLedger) {
 	t.Helper()
 	ctx := context.Background()
 	state, history := nativeOrderedCitiesFixture(t)
@@ -38,6 +41,13 @@ func normalCityPassBirth(t *testing.T) (engine.State, *ControllerWorkBatch, *Gov
 	ledger, err := BeginNormalGovernorBuildPass(ctx, batch.Input(), policy, governorLedgerDemand())
 	if err != nil {
 		t.Fatal(err)
+	}
+	if durableRejections {
+		enabled, enableErr := EnableGovernorBuildRejectionHistory(ctx, batch.Input(), *ledger)
+		if enableErr != nil {
+			t.Fatal(enableErr)
+		}
+		ledger = &enabled
 	}
 	work, err = PrepareGovernorBuildLedgerCheckpoint(ctx, batch.Input(), ledger)
 	if err != nil {

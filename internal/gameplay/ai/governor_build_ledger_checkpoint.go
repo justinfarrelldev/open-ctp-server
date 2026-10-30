@@ -96,6 +96,9 @@ func validateGovernorBuildLedger(ctx context.Context, input ControllerInput, led
 			return fmt.Errorf("next source request predates actual accepted body")
 		}
 	}
+	if err := validateGovernorRejectionHistory(input, ledger); err != nil {
+		return err
+	}
 	if err := validateGovernorBuildFailures(ctx, input, ledger); err != nil {
 		return err
 	}
@@ -180,7 +183,7 @@ func PrepareGovernorBuildLedgerCheckpoint(ctx context.Context, input ControllerI
 		if err != nil {
 			return nil, err
 		}
-		if previous.Draining || len(previous.Requests) != resolved || previous.CityPass != nil && len(previous.CityPass.Visits) != len(previous.CityPass.CityIDs) {
+		if previous.Draining || !governorRejectionsCurrent(input, *previous) || len(previous.Requests) != resolved || previous.CityPass != nil && len(previous.CityPass.Visits) != len(previous.CityPass.CityIDs) {
 			return nil, fmt.Errorf("source build ledger cannot clear pending/unconsumed work")
 		}
 	} else {
@@ -194,6 +197,13 @@ func PrepareGovernorBuildLedgerCheckpoint(ctx context.Context, input ControllerI
 			}
 			if err != nil {
 				return nil, err
+			}
+			if next.RejectionHistory != nil {
+				enabled, enableErr := EnableGovernorBuildRejectionHistory(ctx, input, *born)
+				if enableErr != nil {
+					return nil, enableErr
+				}
+				born = &enabled
 			}
 			if !sameGovernorLedger(born, next) {
 				if next.CityPass != nil {
@@ -222,8 +232,16 @@ func PrepareGovernorBuildLedgerCheckpoint(ctx context.Context, input ControllerI
 			if previous.Schema != next.Schema || previous.OutcomeVersion != next.OutcomeVersion || previous.Identity != next.Identity || previous.Generation != next.Generation || previous.CreatedRevision != next.CreatedRevision || previous.CreatedTurn != next.CreatedTurn || previous.Baseline != next.Baseline || !reflect.DeepEqual(previous.BaseDemand, next.BaseDemand) {
 				return nil, fmt.Errorf("source build demand/baseline/birth rebound")
 			}
+			if (previous.RejectionHistory == nil) != (next.RejectionHistory == nil) || previous.RejectionHistory != nil && (previous.RejectionHistory.Schema != next.RejectionHistory.Schema || previous.RejectionHistory.Baseline != next.RejectionHistory.Baseline) {
+				return nil, fmt.Errorf("source rejection outcome policy/baseline rebound")
+			}
 			var expected GovernorBuildLedger
-			if !reflect.DeepEqual(previous.CityPass, next.CityPass) {
+			if !reflect.DeepEqual(previous.RejectionHistory, next.RejectionHistory) {
+				if next.RejectionHistory == nil || next.RejectionHistory.LastPage == nil {
+					return nil, fmt.Errorf("source rejection progress lacks bounded evidence")
+				}
+				expected, err = ReplayGovernorBuildRejections(ctx, input, *previous, *next.RejectionHistory.LastPage)
+			} else if !reflect.DeepEqual(previous.CityPass, next.CityPass) {
 				expected, err = replayGovernorCityStep(ctx, input, *previous, *next)
 			} else if !reflect.DeepEqual(previous.LastPage, next.LastPage) {
 				if next.LastPage == nil {

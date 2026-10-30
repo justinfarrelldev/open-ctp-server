@@ -14,10 +14,11 @@ const GovernorBuildOutcomeVersion = "ctp2-observed-build-rejection-v1"
 // A rejection is positive ordinary authority, not inferred absence of an
 // insertion. The observation frame is retained after notification eviction.
 type GovernorBuildFailure struct {
-	RequestIndex    int                 `json:"request_index"`
-	Notification    engine.Notification `json:"notification"`
-	Revision        int64               `json:"revision"`
-	ThroughSequence int64               `json:"through_sequence"`
+	RequestIndex    int                    `json:"request_index"`
+	HistoryEntry    *RejectionHistoryEntry `json:"history_entry,omitempty"`
+	Notification    engine.Notification    `json:"notification"`
+	Revision        int64                  `json:"revision"`
+	ThroughSequence int64                  `json:"through_sequence"`
 }
 
 // Resolutions cover an exact source prefix, with one pending body at most.
@@ -79,6 +80,14 @@ func validateGovernorBuildFailures(ctx context.Context, input ControllerInput, l
 		request := ledger.Requests[failure.RequestIndex]
 		if !validGovernorRejectionNotification(request, ledger.Identity.PlayerID, failure.Notification) || failure.Notification.Turn > input.Projection.Turn || failure.Revision <= request.Revision || failure.Revision > input.Projection.Revision || failure.ThroughSequence <= ledger.Baseline.Sequence || failure.ThroughSequence > ledger.Cursor.Sequence {
 			return fmt.Errorf("foreign/rewound/unconsumed source build failure")
+		}
+		if failure.HistoryEntry != nil {
+			if ledger.RejectionHistory == nil || !matchesGovernorRejection(request, *failure.HistoryEntry) || failure.HistoryEntry.Observation.Notification != failure.Notification || failure.HistoryEntry.Sequence <= ledger.Baseline.Sequence || failure.HistoryEntry.Sequence > failure.ThroughSequence || failure.HistoryEntry.Revision > failure.Revision || compareRejectionCursor(RejectionHistoryCursor{Sequence: failure.HistoryEntry.Sequence, ActorOrdinal: failure.HistoryEntry.Observation.Ordinal}, ledger.RejectionHistory.Cursor) > 0 {
+				return fmt.Errorf("unbound/rebound durable source rejection proof")
+			}
+			if err := validateGovernorRejectionFact(input, *failure.HistoryEntry); err != nil {
+				return err
+			}
 		}
 		if failure.RequestIndex+1 < len(ledger.Requests) && ledger.Requests[failure.RequestIndex+1].Revision < failure.Revision {
 			return fmt.Errorf("next source request predates actual rejected body")

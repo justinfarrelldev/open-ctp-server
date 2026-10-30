@@ -3,10 +3,8 @@ package service
 import (
 	"bytes"
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
@@ -47,28 +45,10 @@ func admitActorRejectionFact(raw []byte, actor string, ordinal, turn int) (engin
 	if err := decodeCityHistoryJSON(raw, &fact); err != nil {
 		return zero, err
 	}
-	n := fact.Notification
-	const prefix = "order-rejected:"
-	if fact.PlayerID != actor || n.PlayerID != actor || n.Kind != "order.rejected" || n.Turn < 0 || n.Turn > turn || strings.TrimSpace(n.CommandID) == "" || !strings.HasPrefix(n.ID, prefix) || len(n.ID) != len(prefix)+64 || strings.ToLower(n.ID) != n.ID {
-		return zero, fmt.Errorf("foreign/invalid owned rejection authority")
-	}
-	if _, err := hex.DecodeString(n.ID[len(prefix):]); err != nil {
-		return zero, fmt.Errorf("invalid owned rejection identity")
-	}
-	if n.CityID != "" || n.TileID != "" || n.ContentID != "" || n.UnitID != "" || n.RewardKind != "" || n.Amount != 0 {
-		return zero, fmt.Errorf("unrelated payload in owned rejection")
-	}
-	// This token is descriptive, never a command registry or execution grant.
-	// Consumers must additionally match the exact typed request they submitted.
-	if len(fact.CommandType) == 0 || len(fact.CommandType) > 128 || fact.CommandType[0] == '-' || fact.CommandType[len(fact.CommandType)-1] == '-' || strings.Contains(fact.CommandType, "--") {
-		return zero, fmt.Errorf("invalid rejection command token")
-	}
-	for _, r := range fact.CommandType {
-		if r != '-' && (r < 'a' || r > 'z') {
-			return zero, fmt.Errorf("invalid rejection command token")
-		}
-	}
 	fact.Ordinal = ordinal
+	if err := engine.ValidateAIRejectionObservation(fact, actor, turn); err != nil {
+		return zero, err
+	}
 	return fact, nil
 }
 

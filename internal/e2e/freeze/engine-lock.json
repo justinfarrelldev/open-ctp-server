@@ -135,23 +135,27 @@
     },
     {
       "path": "internal/gameplay/ai/governor_build_ledger.go",
-      "sha256": "5f818a387f6dd4c5393cbeb8ba2e6312a46787b6060e56e2f2a93be87cf9686e"
+      "sha256": "df58bbc1baddd64ef8f5007b991970949bf598d45e0f541e09a5b12cc2e76ea1"
     },
     {
       "path": "internal/gameplay/ai/governor_build_ledger_checkpoint.go",
-      "sha256": "e91a3e795df384dcac07fba705d1120508ebc3019564ba9fce4d092d833ab8e0"
+      "sha256": "522e0edacbcc148df22dfeb80111f74eb54cb702f268f0d9bf6bc485da49c333"
     },
     {
       "path": "internal/gameplay/ai/governor_build_outcome.go",
-      "sha256": "8d962fbb887bb9212a31fe649fff4eefb51fe59078a1130cde6cbd578b424b8a"
+      "sha256": "2f9838d6e3e08951fa1a43e673e2a0c344e1fb179e4c1705f6a39ebaffdacc07"
     },
     {
       "path": "internal/gameplay/ai/governor_city_pass.go",
-      "sha256": "501a3cdaf8089d22c0eeba96a5a0e6c6f5645c5ea3545f6831fce267876d5c68"
+      "sha256": "d341fe4850b02c7b13001d3c03e1b51141864b0e3cde3bdaed0d027930e1bedd"
     },
     {
       "path": "internal/gameplay/ai/governor_first_war.go",
       "sha256": "40820836bff49a1e797172223b8dbd4cbc2717ad4c12b95ecc92fc5b4ada319b"
+    },
+    {
+      "path": "internal/gameplay/ai/governor_rejection_history.go",
+      "sha256": "ae1f48259b5214ade3ae1b6e34cd4f184826ddd98f9e055d24393a09f92155a0"
     },
     {
       "path": "internal/gameplay/ai/native_city_order.go",
@@ -531,7 +535,7 @@
     },
     {
       "path": "internal/gameplay/engine/ai_rejections.go",
-      "sha256": "4c740f71fba9af0cdcfa905c43edd2fcc8727d89e3088f83482ebeaad3582f02"
+      "sha256": "a9f020abcd5f604f9df9ea717a1fc32c512017a161e8ea8a79e8fd73fccb9b6f"
     },
     {
       "path": "internal/gameplay/engine/ai_work.go",
@@ -875,7 +879,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_rejection_history.go",
-      "sha256": "ae0c3be78936b71dacd0f0d0d2b15f6f4aac507b4149b953e7a002e995d76520"
+      "sha256": "a2014692ec0f84f4023fcfefcb83bc7db8dc4b5e93853d8a9b8d56b1a4acec5e"
     },
     {
       "path": "internal/gameplay/service/ai_wakeup.go",

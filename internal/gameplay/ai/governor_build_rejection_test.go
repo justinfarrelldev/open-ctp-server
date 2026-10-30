@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -77,6 +78,12 @@ func TestGovernorRejectedBuildNeedsCurrentDrainedPositiveOwnCommandResult(t *tes
 // authority accepts257 plans into an empty queue but actually inserts256; the
 // failed last command gets an immutable own order.rejected result, not credit.
 func TestGovernorActualQueuedRejectionRestartNextCityAndAcceptedRoleDemand(t *testing.T) {
+	testGovernorQueuedRejection(t, false)
+}
+func TestGovernorActualEvictedRejectionHistoryRestartNextCityAndAcceptedRoleDemand(t *testing.T) {
+	testGovernorQueuedRejection(t, true)
+}
+func testGovernorQueuedRejection(t *testing.T, durable bool) {
 	ctx := context.Background()
 	state, policy := ownedGovernorBuildFixture(t)
 	state.Phase.Mode = "simultaneous"
@@ -103,6 +110,13 @@ func TestGovernorActualQueuedRejectionRestartNextCityAndAcceptedRoleDemand(t *te
 	ledger, err := BeginGovernorBuildLedger(ctx, in, governorLedgerDemand())
 	if err != nil {
 		t.Fatal(err)
+	}
+	if durable {
+		enabled, err := EnableGovernorBuildRejectionHistory(ctx, in, *ledger)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ledger = &enabled
 	}
 	facts := governorLedgerFacts()
 	facts.Demand, _ = ledger.Demand()
@@ -133,6 +147,11 @@ func TestGovernorActualQueuedRejectionRestartNextCityAndAcceptedRoleDemand(t *te
 	if events[0].AIObservations != nil {
 		t.Fatal("planned source request got fake accepted insertion")
 	}
+	if durable {
+		for n := 0; n < engine.NotificationWindow+1; n++ {
+			apply(engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: fmt.Sprintf("evict-after-tracked-%d", n), ActorPlayerID: "own", Type: engine.CommandQueueProduction, Payload: json.RawMessage(`{"city_id":"city","item":{"id":"U0","kind":"unit","cost":5}}`)})
+		}
+	}
 	apply(engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: "close-own", ActorPlayerID: "own", Type: engine.CommandRoundComplete})
 	events = apply(engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: "close-enemy", ActorPlayerID: "enemy", Type: engine.CommandRoundComplete})
 	in = ownedRallyPassInput(t, state)
@@ -140,8 +159,19 @@ func TestGovernorActualQueuedRejectionRestartNextCityAndAcceptedRoleDemand(t *te
 	if err != nil || ledger == nil {
 		t.Fatal("queued restart lost pending native request", err)
 	}
-	if len(in.Projection.Notifications) != 1 || in.Projection.Notifications[0].Kind != "order.rejected" || in.Projection.Notifications[0].CommandID != "tracked-rejected-build" {
-		t.Fatal("fixture did not produce actual ordinary failed-body authority")
+	if !durable {
+		if len(in.Projection.Notifications) != 1 || in.Projection.Notifications[0].Kind != "order.rejected" || in.Projection.Notifications[0].CommandID != "tracked-rejected-build" {
+			t.Fatal("fixture did not produce actual ordinary failed-body authority")
+		}
+	} else {
+		if len(in.Projection.Notifications) != engine.NotificationWindow {
+			t.Fatal("fixture did not fill notification window")
+		}
+		for _, notice := range in.Projection.Notifications {
+			if notice.CommandID == "tracked-rejected-build" {
+				t.Fatal("fixture retained supposedly evicted failed-body result")
+			}
+		}
 	}
 	batch, err := NewControllerWorkBatch(ctx, in)
 	if err != nil {
@@ -171,16 +201,47 @@ func TestGovernorActualQueuedRejectionRestartNextCityAndAcceptedRoleDemand(t *te
 			t.Fatal(err)
 		}
 	}
-	failed, known, err := RejectGovernorBuildRequest(ctx, batch.Input(), consumed)
-	if err != nil || !known || len(failed.Failures) != 1 || len(failed.Receipts) != 0 {
-		t.Fatal("accepted planning falsely treated as successful BuildUnit", err)
-	}
-	work, err = PrepareGovernorBuildLedgerCheckpoint(ctx, batch.Input(), &failed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := batch.Append(ctx, work); err != nil {
-		t.Fatal(err)
+	failed := consumed
+	if durable {
+		page := actualRejectionPage(batch.Input(), consumed.RejectionHistory.Cursor, events)
+		for offset := 0; offset < len(page.Rejections); offset += MaxCityHistoryPageEntries {
+			end := min(offset+MaxCityHistoryPageEntries, len(page.Rejections))
+			part := page
+			part.From = failed.RejectionHistory.Cursor
+			part.Rejections = page.Rejections[offset:end]
+			if end < len(page.Rejections) {
+				last := part.Rejections[len(part.Rejections)-1]
+				part.Next = RejectionHistoryCursor{Sequence: last.Sequence, ActorOrdinal: last.Observation.Ordinal}
+				part.Complete = false
+			}
+			failed, err = ReplayGovernorBuildRejections(ctx, batch.Input(), failed, part)
+			if err != nil {
+				t.Fatal(err)
+			}
+			work, err = PrepareGovernorBuildLedgerCheckpoint(ctx, batch.Input(), &failed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = batch.Append(ctx, work); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(failed.Failures) != 1 || failed.Failures[0].HistoryEntry == nil {
+			t.Fatal("evicted actual journal proof did not finish failed request")
+		}
+	} else {
+		var known bool
+		failed, known, err = RejectGovernorBuildRequest(ctx, batch.Input(), consumed)
+		if err != nil || !known || len(failed.Failures) != 1 || len(failed.Receipts) != 0 {
+			t.Fatal("accepted planning falsely treated as successful BuildUnit", err)
+		}
+		work, err = PrepareGovernorBuildLedgerCheckpoint(ctx, batch.Input(), &failed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = batch.Append(ctx, work); err != nil {
+			t.Fatal(err)
+		}
 	}
 	facts.Demand, err = failed.Demand()
 	if err != nil {
@@ -245,7 +306,7 @@ func TestGovernorActualQueuedRejectionRestartNextCityAndAcceptedRoleDemand(t *te
 	evicted := ownedRallyPassInput(t, state)
 	evicted.Projection.Notifications = nil
 	retained, err := GovernorBuildLedgerFromWork(ctx, evicted)
-	if err != nil || retained.Failures[0] != restored.Failures[0] {
+	if err != nil || !reflect.DeepEqual(retained.Failures[0], restored.Failures[0]) {
 		t.Fatal("later owner notification eviction erased already observed immutable failure", err)
 	}
 }

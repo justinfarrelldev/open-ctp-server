@@ -29,24 +29,25 @@ type GovernorBuildReceipt struct {
 	Entry        ProductionHistoryEntry `json:"entry"`
 }
 type GovernorBuildLedger struct {
-	Schema          string                  `json:"schema"`
-	OutcomeVersion  string                  `json:"outcome_version,omitempty"`
-	Identity        ControllerIdentity      `json:"identity"`
-	Generation      uint64                  `json:"generation"`
-	CreatedRevision int64                   `json:"created_revision"`
-	CreatedTurn     int                     `json:"created_turn"`
-	BaseDemand      retail.GovernorDemand   `json:"base_demand"`
-	Baseline        ProductionHistoryCursor `json:"baseline"`
-	Cursor          ProductionHistoryCursor `json:"cursor"`
-	ThroughSequence int64                   `json:"through_sequence"`
-	Draining        bool                    `json:"draining"`
-	LastRevision    int64                   `json:"last_revision"`
-	LastTurn        int                     `json:"last_turn"`
-	Requests        []GovernorBuildRequest  `json:"requests,omitempty"`
-	Receipts        []GovernorBuildReceipt  `json:"receipts,omitempty"`
-	Failures        []GovernorBuildFailure  `json:"failures,omitempty"`
-	LastPage        *ProductionHistoryPage  `json:"last_page,omitempty"`
-	CityPass        *GovernorCityPass       `json:"city_pass,omitempty"`
+	Schema           string                    `json:"schema"`
+	OutcomeVersion   string                    `json:"outcome_version,omitempty"`
+	RejectionHistory *GovernorRejectionHistory `json:"rejection_history,omitempty"`
+	Identity         ControllerIdentity        `json:"identity"`
+	Generation       uint64                    `json:"generation"`
+	CreatedRevision  int64                     `json:"created_revision"`
+	CreatedTurn      int                       `json:"created_turn"`
+	BaseDemand       retail.GovernorDemand     `json:"base_demand"`
+	Baseline         ProductionHistoryCursor   `json:"baseline"`
+	Cursor           ProductionHistoryCursor   `json:"cursor"`
+	ThroughSequence  int64                     `json:"through_sequence"`
+	Draining         bool                      `json:"draining"`
+	LastRevision     int64                     `json:"last_revision"`
+	LastTurn         int                       `json:"last_turn"`
+	Requests         []GovernorBuildRequest    `json:"requests,omitempty"`
+	Receipts         []GovernorBuildReceipt    `json:"receipts,omitempty"`
+	Failures         []GovernorBuildFailure    `json:"failures,omitempty"`
+	LastPage         *ProductionHistoryPage    `json:"last_page,omitempty"`
+	CityPass         *GovernorCityPass         `json:"city_pass,omitempty"`
 }
 
 func cloneGovernorBuildLedger(ledger GovernorBuildLedger) (GovernorBuildLedger, error) {
@@ -122,8 +123,8 @@ func trackGovernorBuildRequest(ctx context.Context, input ControllerInput, ledge
 	if err != nil {
 		return GovernorBuildLedger{}, err
 	}
-	if len(ledger.Requests) != resolved || ledger.Draining || ledger.Cursor != (ProductionHistoryCursor{Sequence: input.EventSequence, ActorOrdinal: -1}) || !ownObservationID(commandID) || len(ledger.Requests) >= MaxGovernorBuildRequests {
-		return GovernorBuildLedger{}, fmt.Errorf("source build needs accepted prior body/current drained history/command identity")
+	if len(ledger.Requests) != resolved || ledger.Draining || !governorRejectionsCurrent(input, ledger) || ledger.Cursor != (ProductionHistoryCursor{Sequence: input.EventSequence, ActorOrdinal: -1}) || !ownObservationID(commandID) || len(ledger.Requests) >= MaxGovernorBuildRequests {
+		return GovernorBuildLedger{}, fmt.Errorf("source build needs resolved prior body/current drained histories/command identity")
 	}
 	for _, request := range ledger.Requests {
 		if request.CommandID == commandID || request.CityID == cityID {
