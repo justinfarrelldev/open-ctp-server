@@ -624,6 +624,14 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Status:** Source audited; exact-target ordinary protocol/physical follow-through implementation and wrong-target/final-unit regressions are pending in the diplomacy lane. No original-binary effect/crash claim or live activation.
 
+## AI-072 — Foreign target-goal births assume a global canonical object census
+
+**Source:** `ai/ctpai.cpp:CtpAi_CreateCityEvent:165–196` invokes AddForeignerGoalsForCity for every nonowner. `AddForeignerGoalsForCity:237–275` creates target City/TradeRoute/Improvement goals without an observation predicate; `AddGoalsForArmy:553–610` creates AttackUnit/SpecialUnit goals across all player schedulers using the actual army object. Later visibility/eligibility filters may restrict execution; this is source evidence of global goal-birth data, NOT an original-binary trace or a claim that every unseen goal executes.
+
+**Chosen correction:** Explicit versioned observer-derived goal birth. Own callbacks use actual owner-authorized history; foreign target goals enter only when an authorized current/remembered observation first supplies that specific target. Record current observed-birth frontier separately from UNKNOWN actual creation history; never import foreign canonical creation IDs/sequences, fabricate an earlier birth or intermediate movement. Remembered target goals remain labelled estimates, not current existence/visibility/effect certificates. Exact immutable pending cohorts, observed loss/ownership changes and tombstones survive restart; hidden-only births cannot change goals, bids, work or RNG.
+
+**Status:** Source/control-flow/privacy audit and bounded observer policy approved. Full all-family producer, durable discovery ledger, hidden-birth noninterference/restart/target-loss regressions and locked source/controller integration are pending in scheduler/constructor lanes. No blanket exclusion of foreign goals or live activation.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.

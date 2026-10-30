@@ -4,6 +4,8 @@
 
 `ai/diplomacy/diplomat.cpp:467–486` (`Diplomat::Initialize`) selects the actual civilization's MalePersonality when actual gender is GENDER_MALE, otherwise FemalePersonality. It does not choose from leader-name spelling, palette, alphabetical player order or a generic fallback. Released `civilisation.txt` keys are `CIV_PERSONALITY_MALE` / `CIV_PERSONALITY_FEMALE`. Actual Vandals construction explicitly passes GENDER_MALE (`gs/utility/gameinit.cpp:1262,1966,2125`). Ordinary source pointer/index safety and missing-data checks are retained without an invalid-record0 fallback.
 
+Verified full-constructor chronology is important: `Player.cpp:324–330` invokes `InitPlayer` (including its initial advances/research) BEFORE `CivilisationPool::Create`; `CivilisationPool.cpp:133–185` draws the actual shared `Next()%2` only for GENDER_RANDOM. Those operations interleave for EACH actual player; do not collect all genders first or rewind initialization RNG. Earlier supervisor follow-up claiming gender preceded InitPlayer was a source-reading error, not an original defect. The immutable explicit-gender initializer below does not itself draw or implement full construction.
+
 This is a real immutable data/first-participant constructor dependency, NOT complete native constructor chronology, neutral-late-birth wiring, full read/locked gateway source admission, or activated controller. Missing old identities remain unknown. The actual new-game profile will be selected only after whole-controller acceptance.
 
 ## APIs
