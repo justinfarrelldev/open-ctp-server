@@ -528,6 +528,30 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Status:** Opt-in immutable shared mechanics/startup dependency implemented and tested, including literal science161 instead of human97, production101 instead of AI51, exact integers above2^53, neutral8000/500 grant exclusion, identical actual startup unit rosters and actual chance/cap/restart draw chronology. Unsupported versions and overflowing new-profile research-price ranges reject (the latter is Go-port hardening, not blamed on original source). Full versioned controller/profile activation is still pending and the live heuristic is unchanged. [Evidence](docs/retail-ai-controller-privileges.md). Independent binary/vendor verification remains deferred/unverified.
 
+## AI-060 — Trade-pact motivation guard is impossible
+
+**Source:** `ai/diplomacy/nproposalevent.cpp:TradePact_NewProposalEvent` (approximately782–860). It returns if motivation is not MAKE_FRIEND **OR** not GOLD. The distinct enum values cannot both equal one motivation, so every call returns before the trade-pact proposal body. The later trade-share division also lacks a positive-total guard.
+
+**Chosen exclusion:** Do not copy this unreachable membership condition. The supported typed policy must admit MAKE_FRIEND **or** GOLD with the equivalent rejecting AND, then retain all remaining source gates/chronology. Require known positive total trade before forming the source share ratio, rather than allowing zero/NaN-dependent admission. Do not invent a trade proposal from incomplete piracy/regard/trust/history facts.
+
+**Status:** Source audited by parent and worker; the first constructor-turn diplomatic runtime does not port or execute this branch. Corrected multi-turn proposal policy and literal source fixtures are **pending implementation/review** in the diplomacy lane. Independent binary reproduction is deferred; no observed original crash is claimed. See [diplomacy evidence](docs/retail-ai-diplomacy-runtime.md).
+
+## AI-061 — Diplomatic evaluation reads private counterpart policy and ungated attribution
+
+**Source:** `ai/diplomacy/proposalanalysis.cpp:ComputeResult` (approximately570–577) computes OUR regard result using the OTHER diplomat's `GetReceiverRegardResult`/`GetSenderRegardResult`. `regardevent.cpp:InciteRevolution_RegardEvent` (502+), assassination/franchise/plant-nuke/underground-railway/uprising/infection callbacks similarly obtain actor ownership directly from canonical units; `Diplomat::ApplyGlobalTrustChange` (diplomat.cpp1110+) broadcasts to diplomat state without an observer disclosure gate.
+
+**Chosen privacy exclusion:** A command's actual accepted terms/result is not permission to read another controller's current private coefficients. Keep that regard contribution unavailable unless ordinary mechanics explicitly authorize its disclosure; never substitute our own coefficient and call it source parity. Do not infer or broadcast covert actor identity from hidden canonical ownership. Record only actually owner-authorized/disclosed events. A versioned observer-policy ledger may exclude these inaccessible families explicitly, but must not certify its total as the unmodified native total or turn unknown attribution into a known zero event. Observable special-action families still require their ordinary shared disclosure/notification policy; they are not blanket-excluded.
+
+**Status:** First actual proposal/response history retains real accepted terms while regard/trust remains explicitly unknown; no private counterpart value is read. Complete observer-policy evolution/disclosed attribution and hidden-state action/RNG noninterference tests are **pending** in the multi-turn diplomacy lane. This is an anti-privilege/privacy compatibility boundary under current shared authority, not proof that every original special action was intended to be covert or an independently observed exploit.
+
+## AI-062 — Motivation comparator is not a strict weak ordering
+
+**Source:** `ai/diplomacy/diplomattypes.h:Motivation::operator<` (474+) ANDs `priority<other.priority`, `type<other.type`, and `arg<other.arg`. Incomparability is not transitive. `Diplomat::SortMotivations` (diplomat.cpp2824+) passes that comparator to default `list.sort`; `GetCurrentMotivation` takes the front. No valid total/stable ordering can be certified from that invalid comparator.
+
+**Chosen correction:** Explicit checked ASCENDING priority (source `<`, not an invented maximum/descending heuristic), preserving actual source callback insertion chronology for equal priorities and retaining typed arguments. No pointer/controller/lexical-ID tie break. This is a documented deterministic portability/correctness choice; original-binary tie equivalence is not claimed.
+
+**Status:** Source header/sort/front audited; corrected motivation implementation and Go counterexample/ascending/tie fixtures are **pending** in the multi-turn diplomacy lane. Do not reproduce the invalid comparator or signed16 priority wrap. Independent binary verification remains deferred.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.

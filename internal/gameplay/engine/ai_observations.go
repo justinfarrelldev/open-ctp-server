@@ -27,6 +27,8 @@ type AICityObservation struct {
 type AIObservationBatch struct {
 	OrdinaryBodySchema string                      `json:"ordinary_body_schema,omitempty"`
 	OrdinaryBodies     []AIOrdinaryBodyObservation `json:"ordinary_bodies,omitempty"`
+	DiplomacySchema    string                      `json:"diplomacy_schema,omitempty"`
+	Diplomacy          []AIDiplomaticObservation   `json:"diplomacy,omitempty"`
 	Schema             string                      `json:"schema"`
 	GameID             int64                       `json:"game_id"`
 	RulesHash          string                      `json:"rules_hash"`
@@ -43,6 +45,7 @@ type AIObservationBatch struct {
 // trial/round clones explicitly copy entries, sharing only immutable geometry.
 type aiObservationTrace struct {
 	ordinaryBodies []AIOrdinaryBodyObservation
+	diplomacy      []AIDiplomaticObservation
 	coordinates    map[string][2]int
 	cities         []AICityObservation
 	production     []AIProductionObservation
@@ -54,6 +57,7 @@ func copyAIObservationTrace(next *State, previous State) {
 		return
 	}
 	trace := *previous.AIObservationTrace
+	trace.diplomacy = append([]AIDiplomaticObservation(nil), trace.diplomacy...)
 	trace.cities = append([]AICityObservation(nil), trace.cities...)
 	trace.production = append([]AIProductionObservation(nil), trace.production...)
 	trace.rejections = append([]AIRejectionObservation(nil), trace.rejections...)
@@ -99,7 +103,7 @@ func recordAICityPopulation(state *State, city City, previousPopulation int) {
 func takeAIObservationBatch(state *State) *AIObservationBatch {
 	trace := state.AIObservationTrace
 	state.AIObservationTrace = nil
-	if trace == nil || len(trace.cities) == 0 && len(trace.production) == 0 && len(trace.rejections) == 0 && len(trace.ordinaryBodies) == 0 || state.AIControl == nil {
+	if trace == nil || len(trace.cities) == 0 && len(trace.production) == 0 && len(trace.rejections) == 0 && len(trace.ordinaryBodies) == 0 && len(trace.diplomacy) == 0 || state.AIControl == nil {
 		return nil
 	}
 	control := state.AIControl
@@ -115,6 +119,10 @@ func takeAIObservationBatch(state *State) *AIObservationBatch {
 	if len(trace.ordinaryBodies) > 0 {
 		batch.OrdinaryBodySchema = AIOrdinaryBodyObservationVersion
 		batch.OrdinaryBodies = cloneAIOrdinaryBodies(trace.ordinaryBodies)
+	}
+	if len(trace.diplomacy) > 0 {
+		batch.DiplomacySchema = AIDiplomaticObservationVersion
+		batch.Diplomacy = append([]AIDiplomaticObservation(nil), trace.diplomacy...)
 	}
 	return batch
 }

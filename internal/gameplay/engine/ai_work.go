@@ -19,6 +19,7 @@ const MaxAIWorkBytes = 8 << 20
 
 type AIControlState struct {
 	OrdinaryBodyHistoryVersion string         `json:"ordinary_body_history_version,omitempty"`
+	DiplomaticHistoryVersion   string         `json:"diplomatic_history_version,omitempty"`
 	Version                    string         `json:"version"`
 	GameID                     int64          `json:"game_id"`
 	RulesHash                  string         `json:"rules_hash"`
@@ -110,6 +111,9 @@ func validateAIControl(state State) error {
 	}
 	if control.OrdinaryBodyHistoryVersion != "" && control.OrdinaryBodyHistoryVersion != AIOrdinaryBodyObservationVersion {
 		return fmt.Errorf("unsupported ordinary body history version")
+	}
+	if err := validateDiplomaticHistoryControl(control); err != nil {
+		return err
 	}
 	seen := make(map[string]bool, len(control.Players))
 	for _, work := range control.Players {
@@ -205,4 +209,45 @@ func attachAIWork(next *State, command Command) {
 		}
 	}
 	next.AIControl.Players = retained
+}
+
+// Only new optional history fields gain strict admission. Existing controller
+// fields retain prior decoding semantics; absent legacy bytes remain omitted.
+func (c *AIControlState) UnmarshalJSON(raw []byte) error {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	token, err := d.Token()
+	if err != nil || token != json.Delim('{') {
+		return fmt.Errorf("controller pin must be object")
+	}
+	seen := make(map[string]bool, 2)
+	for d.More() {
+		key, err := d.Token()
+		if err != nil {
+			return err
+		}
+		var value json.RawMessage
+		if err := d.Decode(&value); err != nil {
+			return err
+		}
+		if key == "diplomatic_history_version" || key == "ordinary_body_history_version" {
+			name := key.(string)
+			if seen[name] || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+				return fmt.Errorf("duplicate/null AI history version %s", name)
+			}
+			seen[name] = true
+		}
+	}
+	if _, err := d.Token(); err != nil {
+		return err
+	}
+	if err := d.Decode(new(any)); err != io.EOF {
+		return fmt.Errorf("trailing controller pin")
+	}
+	type plain AIControlState
+	var out plain
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return err
+	}
+	*c = AIControlState(out)
+	return nil
 }

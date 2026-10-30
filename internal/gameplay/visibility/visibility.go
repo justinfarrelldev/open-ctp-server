@@ -175,6 +175,8 @@ type DiplomacyRelationProjection struct {
 }
 
 type DiplomacyProposalProjection struct {
+	AdvanceID    string `json:"advance_id,omitempty"`
+	CreatedTurn  *int   `json:"created_turn,omitempty"`
 	ID           string `json:"id"`
 	FromPlayerID string `json:"from_player_id"`
 	ToPlayerID   string `json:"to_player_id"`
@@ -182,6 +184,7 @@ type DiplomacyProposalProjection struct {
 }
 
 type DiplomacyProjection struct {
+	DiplomaticHistoryVersion string                             `json:"diplomatic_history_version,omitempty"`
 	FiscalRates              *engine.OwnFiscalRatesProjection   `json:"fiscal_rates,omitempty"`
 	OwnResearchStops         *engine.OwnResearchStopsProjection `json:"own_research_stops,omitempty"`
 	OwnWars                  *OwnWarProjection                  `json:"own_wars,omitempty"`
@@ -538,6 +541,9 @@ func diplomacyProjection(state engine.State, playerID string, nation engine.Nati
 		rations := *nation.Rations
 		projection.Rations = &rations
 	}
+	if state.AIControl != nil && state.AIControl.DiplomaticHistoryVersion == engine.AIDiplomaticObservationVersion {
+		projection.DiplomaticHistoryVersion = engine.AIDiplomaticObservationVersion
+	}
 	for _, relation := range state.Diplomacy {
 		if relation.PlayerAID != playerID && relation.PlayerBID != playerID || !relation.Contact {
 			continue
@@ -550,7 +556,13 @@ func diplomacyProjection(state engine.State, playerID string, nation engine.Nati
 	}
 	for _, proposal := range state.Proposals {
 		if proposal.FromPlayerID == playerID || proposal.ToPlayerID == playerID {
-			projection.Proposals = append(projection.Proposals, DiplomacyProposalProjection{ID: proposal.ID, FromPlayerID: proposal.FromPlayerID, ToPlayerID: proposal.ToPlayerID, Kind: proposal.Kind})
+			entry := DiplomacyProposalProjection{ID: proposal.ID, FromPlayerID: proposal.FromPlayerID, ToPlayerID: proposal.ToPlayerID, Kind: proposal.Kind}
+			if projection.DiplomaticHistoryVersion != "" {
+				turn := proposal.CreatedTurn
+				entry.CreatedTurn = &turn
+				entry.AdvanceID = proposal.AdvanceID
+			}
+			projection.Proposals = append(projection.Proposals, entry)
 		}
 	}
 	sort.Slice(projection.Relations, func(i, j int) bool {
@@ -564,7 +576,7 @@ func diplomacyProjection(state engine.State, playerID string, nation engine.Nati
 			projection.OwnWars = projectOwnWars(state, playerID)
 		}
 	}
-	if projection.GovernmentID == "" && projection.PublicWorks == 0 && projection.Gold == 0 && projection.TradeTransportPoints == 0 && projection.UsedTradeTransportPoints == 0 && !freightModelEnabled && projection.SciencePercent == nil && projection.PublicWorksPercent == nil && projection.Workday == nil && projection.Wages == nil && projection.Rations == nil && projection.Readiness == "" && len(projection.Relations) == 0 && len(projection.Proposals) == 0 && projection.OwnWars == nil {
+	if projection.GovernmentID == "" && projection.PublicWorks == 0 && projection.Gold == 0 && projection.TradeTransportPoints == 0 && projection.UsedTradeTransportPoints == 0 && !freightModelEnabled && projection.SciencePercent == nil && projection.PublicWorksPercent == nil && projection.Workday == nil && projection.Wages == nil && projection.Rations == nil && projection.Readiness == "" && len(projection.Relations) == 0 && len(projection.Proposals) == 0 && projection.OwnWars == nil && projection.DiplomaticHistoryVersion == "" {
 		return nil
 	}
 	return projection

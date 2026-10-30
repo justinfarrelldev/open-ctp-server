@@ -66,6 +66,7 @@ func establishContact(state *State, actorID string, payload contactPayload) (str
 		relation.EstablishedAt = state.Phase.Turn
 	}
 	encoded, _ := json.Marshal(contactPayload{TargetPlayerID: payload.TargetPlayerID})
+	recordAIDiplomaticObservation(state, AIDiplomaticObservation{Kind: "contact", FromPlayerID: actorID, ToPlayerID: payload.TargetPlayerID})
 	return EventContactEstablished, encoded, nil
 }
 
@@ -93,6 +94,7 @@ func proposeAgreement(state *State, actorID string, payload proposeAgreementPayl
 	}
 	state.Proposals = append(state.Proposals, DiplomaticProposal{AdvanceID: payload.AdvanceID, ID: payload.ProposalID, FromPlayerID: actorID, ToPlayerID: payload.TargetPlayerID, Kind: payload.Kind, CreatedTurn: state.Phase.Turn})
 	encoded, _ := json.Marshal(payload)
+	recordAIDiplomaticObservation(state, AIDiplomaticObservation{Kind: "proposed", FromPlayerID: actorID, ToPlayerID: payload.TargetPlayerID, ProposalID: payload.ProposalID, Term: payload.Kind, AdvanceID: payload.AdvanceID, CreatedTurn: state.Phase.Turn})
 	return EventAgreementProposed, encoded, nil
 }
 
@@ -126,6 +128,7 @@ func respondAgreement(state *State, actorID string, payload respondAgreementPayl
 		Accept     bool   `json:"accept"`
 		Kind       string `json:"kind"`
 	}{ProposalID: payload.ProposalID, Accept: payload.Accept, Kind: proposal.Kind})
+	recordAIDiplomaticObservation(state, AIDiplomaticObservation{Kind: "responded", FromPlayerID: proposal.FromPlayerID, ToPlayerID: proposal.ToPlayerID, ProposalID: proposal.ID, Term: proposal.Kind, AdvanceID: proposal.AdvanceID, CreatedTurn: proposal.CreatedTurn, Accept: payload.Accept})
 	return EventAgreementResponded, encoded, nil
 }
 
