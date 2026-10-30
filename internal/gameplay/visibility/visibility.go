@@ -180,6 +180,7 @@ type DiplomacyProposalProjection struct {
 }
 
 type DiplomacyProjection struct {
+	FiscalRates              *engine.OwnFiscalRatesProjection   `json:"fiscal_rates,omitempty"`
 	OwnResearchStops         *engine.OwnResearchStopsProjection `json:"own_research_stops,omitempty"`
 	OwnWars                  *OwnWarProjection                  `json:"own_wars,omitempty"`
 	GovernmentID             string                             `json:"government_id,omitempty"`
@@ -368,6 +369,12 @@ func Project(state engine.State, playerID string) (Projection, error) {
 		}
 		result.Research.Forecast = inspector.Research(playerID)
 		result.Diplomacy = diplomacyProjection(state, playerID, nation)
+		if rates := inspector.OwnFiscalRates(playerID); rates != nil {
+			if result.Diplomacy == nil {
+				result.Diplomacy = &DiplomacyProjection{}
+			}
+			result.Diplomacy.FiscalRates = rates
+		}
 		if stops := inspector.OwnResearchStops(playerID); stops != nil {
 			if result.Diplomacy == nil {
 				result.Diplomacy = &DiplomacyProjection{}
@@ -1066,8 +1073,15 @@ func governmentActions(projection Projection, playerID string) []ActionProjectio
 		sciencePercents = appendUniqueInt(sciencePercents, strategyScience)
 		sort.Ints(sciencePercents)
 	}
+	nativeFiscal := projection.Diplomacy.FiscalRates != nil
+	if nativeFiscal {
+		sciencePercents = make([]int, 101)
+		for i := range sciencePercents {
+			sciencePercents[i] = i
+		}
+	}
 	for _, percent := range sciencePercents {
-		if currentSciencePercent == percent {
+		if (!nativeFiscal && currentSciencePercent == percent) || (nativeFiscal && projection.Diplomacy.FiscalRates.SciencePercent != nil && *projection.Diplomacy.FiscalRates.SciencePercent == percent) {
 			continue
 		}
 		actions = append(actions, action(engine.CommandSetScienceRate, "set-science-rate", playerID, strconv.Itoa(percent), map[string]int{"science_percent": percent}, []string{"science_percent"}))
@@ -1076,7 +1090,14 @@ func governmentActions(projection Projection, playerID string) []ActionProjectio
 	if projection.Diplomacy.PublicWorksPercent != nil {
 		currentPublicWorksPercent = *projection.Diplomacy.PublicWorksPercent
 	}
-	if strategyPublicWorks, ok := projectedAIStrategyPublicWorksPercent(projection); ok && currentPublicWorksPercent != strategyPublicWorks {
+	if nativeFiscal {
+		for percent := 0; percent <= 100; percent++ {
+			if projection.Diplomacy.FiscalRates.PublicWorksPercent != nil && *projection.Diplomacy.FiscalRates.PublicWorksPercent == percent {
+				continue
+			}
+			actions = append(actions, action(engine.CommandSetPublicWorksRate, "set-public-works-rate", playerID, strconv.Itoa(percent), map[string]int{"public_works_percent": percent}, []string{"public_works_percent"}))
+		}
+	} else if strategyPublicWorks, ok := projectedAIStrategyPublicWorksPercent(projection); ok && currentPublicWorksPercent != strategyPublicWorks {
 		actions = append(actions, action(engine.CommandSetPublicWorksRate, "set-public-works-rate", playerID, strconv.Itoa(strategyPublicWorks), map[string]int{"public_works_percent": strategyPublicWorks}, []string{"public_works_percent"}))
 	}
 	workday, wages, rations := 0, 0, 0

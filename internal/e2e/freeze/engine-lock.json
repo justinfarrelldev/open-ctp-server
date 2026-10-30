@@ -222,6 +222,10 @@
       "sha256": "ffeba988e532d33ffa4ccca2a43821342df74f0a70c7b2d477981846d75759ab"
     },
     {
+      "path": "internal/gameplay/ai/owned_fiscal_rates.go",
+      "sha256": "ee5d9175da50b911911ecddca8dc47ffe913a0d1d1152b7a74350ad7ebc341d4"
+    },
+    {
       "path": "internal/gameplay/ai/owned_garrisons.go",
       "sha256": "eb018a98dc901b459b49988858c3f689047b71c36515593c7b2503481e61ed0c"
     },
@@ -638,6 +642,10 @@
       "sha256": "a988a935eee5c93a5a9e8817eb6fc720a12dd6263b83569a2a65d2d27ed68b3a"
     },
     {
+      "path": "internal/gameplay/engine/fiscal_rates.go",
+      "sha256": "bf5fc86be4ea144d6a9b14cd7b361bf4d260e757614cb16d4b5d58fa22f32dfc"
+    },
+    {
       "path": "internal/gameplay/engine/forecasts.go",
       "sha256": "d6afcd98f2edd5ca0a81883fdc4c98fcad2d61a16039729fca0b8e0d4508109f"
     },
@@ -822,6 +830,10 @@
       "sha256": "721241d4e3d255b8cea840f964f6e118ef36bcdc05ccf49f805541cb073ab112"
     },
     {
+      "path": "internal/gameplay/rules/government_fiscal.go",
+      "sha256": "31b467cfe26e67a9bc199846628d0f4b39c6d9b45cdf3054e68c2fe7e46f4b21"
+    },
+    {
       "path": "internal/gameplay/rules/leader_name.go",
       "sha256": "cb6ff0dd2a5f99e9b514792a9bd9db0bd68cd67f6f4eca0883e5033aca7846fd"
     },
@@ -895,7 +907,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "acc1e6f1369d4c90e5c95b735a082291747a1a4152d503e4689db1a823684dff"
+      "sha256": "126fbec5d549e2ab307a8d96bb1902c070717c92c16b20d9b473efcdd14a13ab"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -903,7 +915,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "841c445354b141e55b6c4ffee70abd59cfdd532042b0ef19736681aee56e2357"
+      "sha256": "2efafeb3d841004cfb7d17a9a8474b8da924fac992500e48b47f7d645bff926a"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -1059,7 +1071,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "68d7f08fe5d11e95cf8d7a63f6669dbe42c0acbbf6414c94e91a6245f095065a"
+      "sha256": "f5885d61432d6b945ea3b9896326a6ab312924030333eb78edd1b7b3c5f55b0e"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

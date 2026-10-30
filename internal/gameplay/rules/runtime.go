@@ -200,6 +200,7 @@ type RuntimePollutionModel struct {
 }
 
 type RuntimeGovernmentDefinition struct {
+	Fiscal                    *RuntimeGovernmentFiscal      `json:"fiscal,omitempty"`
 	Eligibility               *RuntimeGovernmentEligibility `json:"eligibility,omitempty"`
 	OriginalDefense           *RuntimeGovernmentDefense     `json:"original_defense,omitempty"`
 	ID                        string                        `json:"id"`
@@ -866,6 +867,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 		return err
 	}
 	for _, government := range runtime.Governments {
+		if err := validateGovernmentFiscal(government.Fiscal); err != nil {
+			return err
+		}
 		if err := validateGovernmentEligibility(government.Eligibility); err != nil {
 			return err
 		}
