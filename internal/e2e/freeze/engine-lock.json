@@ -1122,6 +1122,22 @@
       "sha256": "e460f30e0359fc4f928ad75dd1c85aa9f620b5585f809accaaa571078df66997"
     },
     {
+      "path": "internal/gameplay/rules/native_public_works.go",
+      "sha256": "c00b0c699e452c7dd2887ffeedb0c7f19b8850bd23625ea10990a266d4e25fe5"
+    },
+    {
+      "path": "internal/gameplay/rules/native_public_works_import.go",
+      "sha256": "c68f4be28b0eb2b7c7609c9f0f8428a381c5f93d9752f618d4bc254852bd635e"
+    },
+    {
+      "path": "internal/gameplay/rules/native_public_works_json.go",
+      "sha256": "e1f142f1c91ad8399dafbc0429e8c117041988f5945e7fd45b8bad76c4ac28fa"
+    },
+    {
+      "path": "internal/gameplay/rules/native_public_works_runtime.go",
+      "sha256": "1f3fccc5b7832a43143bd8313d82ed95426155ef3469d6236b914686aee985df"
+    },
+    {
       "path": "internal/gameplay/rules/original_ai.go",
       "sha256": "c9645cc345af2d12511bb9c301b74c8d0cff53bf9d7f9c30acfae7b67aacc820"
     },
@@ -1211,7 +1227,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "1e568f301e141e13c1f37a24f326e265b4ea8b37709a3626bae7872456bb164a"
+      "sha256": "ba4094b560e7c419159583659a3d49878b760d85ae490b488cbd609a835d9231"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",

@@ -15,6 +15,7 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	NativePublicWorks          *RuntimeNativePublicWorks             `json:"native_public_works,omitempty"`
 	NativePersonalities        *RuntimeNativePersonalities           `json:"native_personalities,omitempty"`
 	ManagementTimingVersion    string                                `json:"management_timing_version,omitempty"`
 	FoundingHistoryVersion     FoundingHistoryProfile                `json:"founding_history_version,omitempty"`
@@ -793,6 +794,9 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if err := ValidateNativePublicWorksRuntime(runtime); err != nil {
+		return err
+	}
 	if err := ValidateNativePersonalities(runtime.NativePersonalities); err != nil {
 		return err
 	}
