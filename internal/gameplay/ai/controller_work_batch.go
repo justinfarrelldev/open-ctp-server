@@ -117,6 +117,11 @@ func (b *ControllerWorkBatch) Append(ctx context.Context, transition *engine.AIW
 // opaque fresh work CAS is not evidence of task birth, immutable refs or safe
 // terminal clear. Only changed task components need this additional check.
 func validateControllerTaskDraft(ctx context.Context, previous ControllerInput, before map[string]json.RawMessage, next ControllerInput, after map[string]json.RawMessage) error {
+	if !bytes.Equal(before[strategicCheckpointWorkKey], after[strategicCheckpointWorkKey]) {
+		if err := ValidateEarlyCadenceDraft(ctx, previous, next); err != nil {
+			return err
+		}
+	}
 	if !bytes.Equal(before[settlementHistoryWorkKey], after[settlementHistoryWorkKey]) {
 		oldMemory, err := settlementHistoryFromRoot(ctx, previous, before)
 		if err != nil {
@@ -213,6 +218,9 @@ func validateControllerTaskDraft(ctx context.Context, previous ControllerInput, 
 	return ctx.Err()
 }
 func validateControllerTaskResources(ctx context.Context, input ControllerInput, root map[string]json.RawMessage) error {
+	if _, err := strategicCheckpointFromRoot(ctx, input, root); err != nil {
+		return err
+	}
 	if _, err := governorBuildLedgerFromRoot(ctx, input, root); err != nil {
 		return err
 	}

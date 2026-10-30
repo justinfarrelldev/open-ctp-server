@@ -2,11 +2,17 @@ package ai
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
+
+// ErrOriginalStrategicObservationIncomplete denotes normal missing observer
+// knowledge, not malformed data. Pure retained advancement still refuses it;
+// a running planner can yield without discarding already justified body progress.
+var ErrOriginalStrategicObservationIncomplete = errors.New("retained next strategy needs complete observer predicates")
 
 // Static retained composition, NOT actor/turn-bound durable AI work or permission
 // to select a phase. Controller admission/CAS must bind that separate boundary.
@@ -76,7 +82,7 @@ func AdvanceOriginalStrategicPolicy(ctx context.Context, program *rules.Original
 		return zero, empty, err
 	}
 	if policy.Selection.Incomplete {
-		return zero, empty, fmt.Errorf("retained next strategy needs complete observer predicates")
+		return zero, empty, ErrOriginalStrategicObservationIncomplete
 	}
 	overlays := make([]string, len(policy.Selection.States))
 	for i, state := range policy.Selection.States {

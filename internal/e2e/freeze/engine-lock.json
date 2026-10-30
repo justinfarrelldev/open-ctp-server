@@ -107,7 +107,7 @@
     },
     {
       "path": "internal/gameplay/ai/controller_work_batch.go",
-      "sha256": "491563dba69292c4242fca9fa41d98fb2a7fc5c5a7a5ab9aef27afd2adc64da8"
+      "sha256": "cd20be7e7e9b49d114330ed35348db463a5171d78fe3b87c25a9c2541997e1f0"
     },
     {
       "path": "internal/gameplay/ai/defender_research.go",
@@ -136,6 +136,22 @@
     {
       "path": "internal/gameplay/ai/diplomatic_runtime_plan.go",
       "sha256": "ea116240768321997c95108e76a0aa77d566d4ed235610495797b24dda62d034"
+    },
+    {
+      "path": "internal/gameplay/ai/early_cadence.go",
+      "sha256": "9d9788c051d394755c7aff5ebe998f305501888041c4cb0c6bafeffaf6bb7ab5"
+    },
+    {
+      "path": "internal/gameplay/ai/early_cadence_fiscal.go",
+      "sha256": "2db48fea9252ab902ca04dc6771853a9e1ccce02cf598a94ff3cf929209c0403"
+    },
+    {
+      "path": "internal/gameplay/ai/early_cadence_history.go",
+      "sha256": "1585d3b208a63a8ecedd5e0a533a65421dc041ebe5137d2b608e8cba37f6e8b6"
+    },
+    {
+      "path": "internal/gameplay/ai/early_cadence_outcome.go",
+      "sha256": "7a9d691c20f6a31b62df7cb88886bf169c863cee26abc022eb027335ef5e52c8"
     },
     {
       "path": "internal/gameplay/ai/goal_checkpoint.go",
@@ -551,7 +567,7 @@
     },
     {
       "path": "internal/gameplay/ai/retained_strategic_policy.go",
-      "sha256": "d08baa38aca867b0023d83b3c324912b2b941732d1ebccfc8ee3f3fb5ab49f2c"
+      "sha256": "c53f6c1be756296ab954c33fd2398bed7b82970779afedcf64ce088e3dd0c1e2"
     },
     {
       "path": "internal/gameplay/ai/settlement_checkpoint.go",
@@ -580,6 +596,10 @@
     {
       "path": "internal/gameplay/ai/settlement_replay.go",
       "sha256": "4ffd382b20926251c5635c271f31b3d1e096a9644a7d3cf070ff7538ce9a1f94"
+    },
+    {
+      "path": "internal/gameplay/ai/strategic_checkpoint.go",
+      "sha256": "f0713c657a0820cf94bcf45e047ee0b772c4c7c49a54ac30af926c9f482efb1c"
     },
     {
       "path": "internal/gameplay/ai/strategic_demand.go",
