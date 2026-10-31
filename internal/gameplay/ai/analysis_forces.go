@@ -133,7 +133,14 @@ func ObserveAnalysisForces(ctx context.Context, projection visibility.Projection
 			if unit.Attack < 0 || int64(unit.Attack) > math.MaxInt32 || unit.Ranged < 0 || int64(unit.Ranged) > math.MaxInt32 || unit.Firepower < 0 || int64(unit.Firepower) > math.MaxInt32 {
 				return ObservedForceSnapshot{}, fmt.Errorf("invalid own force snapshot counters")
 			}
-			health = unit.Health
+			if err := validateOwnedObservedHealthProfile(projection.Rules.NativeUnitHealthVersion, unit); err != nil {
+				return ObservedForceSnapshot{}, err
+			}
+			current, err := ownedObservedUnitHealth(unit)
+			if err != nil {
+				return ObservedForceSnapshot{}, err
+			}
+			health = int(current)
 		}
 		if attack < 0 || attack > math.MaxInt32 || ranged < 0 || ranged > math.MaxInt32 || health < 0 || health > math.MaxInt32 || (!own && health == 0) || firepower < 0 || firepower > math.MaxInt32 || definition.ProductionCost < 0 || definition.ProductionCost > math.MaxInt32 {
 			return ObservedForceSnapshot{}, fmt.Errorf("invalid observed force statistics")

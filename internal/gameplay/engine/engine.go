@@ -274,6 +274,7 @@ type Tile struct {
 }
 
 type Unit struct {
+	NativeHealth           *NativeUnitHealth  `json:"native_health,omitempty"`
 	NativeTransit          *NativeUnitTransit `json:"native_transit,omitempty"`
 	ActionState            *UnitActionState   `json:"action_state,omitempty"`
 	ID                     string             `json:"id"`
@@ -942,6 +943,9 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 			resolvedPolicy.Queue[len(resolvedPolicy.Queue)-1].NativePhysicalBinding = marshalNativePhysicalBinding(binding)
 		}
 	}
+	if runtime != nil && runtime.NativeUnitHealthVersion == NativeUnitHealthVersion && !nativeSourceTurnSelected(runtime) && (resolved.Resolved || resolvedPolicy.ActiveIndex != resolverState.ActiveIndex) {
+		return State{}, nil, Result{}, ErrNativeSourceTurnCallbacksUnavailable
+	}
 	if nativeSourceTurnSelected(runtime) {
 		next, err = withNativeSourceResolvedPolicy(next, resolvedPolicy, resolved.Resolved, runtime)
 		if err != nil {
@@ -1174,6 +1178,9 @@ func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) {
 }
 
 func ValidateState(state State) error {
+	if err := validateNativeUnitHealthState(state); err != nil {
+		return err
+	}
 	if err := validateNativeSourceTurn(state, nil); err != nil {
 		return err
 	}
@@ -1574,6 +1581,9 @@ func DecodeCanonicalStateJSON(data []byte) (State, error) {
 }
 
 func decodeCanonicalStateJSON(data []byte) (State, error) {
+	if err := validateNativeUnitHealthStateJSON(data); err != nil {
+		return State{}, err
+	}
 	if err := validateSourceCellEnvironmentJSON(data); err != nil {
 		return State{}, err
 	}
@@ -1654,6 +1664,7 @@ func cloneStateForNormalization(state State) State {
 	}
 	state.Units = append([]Unit(nil), state.Units...)
 	for index := range state.Units {
+		state.Units[index].NativeHealth = cloneNativeUnitHealth(state.Units[index].NativeHealth)
 		state.Units[index].NativeTransit = CloneNativeUnitTransit(state.Units[index].NativeTransit)
 		state.Units[index].ActionState = cloneUnitActionState(state.Units[index].ActionState)
 		if state.Units[index].FirstMove != nil {

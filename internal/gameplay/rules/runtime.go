@@ -15,6 +15,8 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	NativeUnitHealthVersion           string                                `json:"native_unit_health_version,omitempty"`
+	NativeTurnConstants               *RuntimeNativeTurnConstants           `json:"native_turn_constants,omitempty"`
 	NativeUnitLifecyclePollution      *RuntimeNativeUnitLifecyclePollution  `json:"native_unit_lifecycle_pollution,omitempty"`
 	NativeReadiness                   *RuntimeNativeReadiness               `json:"native_readiness,omitempty"`
 	NativeTurnLifecycleVersion        string                                `json:"native_turn_lifecycle_version,omitempty"`
@@ -123,6 +125,7 @@ type RuntimeFeatDefinition struct {
 }
 
 type RuntimeUnitDefinition struct {
+	NativeHealth                 *RuntimeNativeUnitHealth   `json:"native_health,omitempty"`
 	NativeActions                *RuntimeNativeUnitActions  `json:"native_actions,omitempty"`
 	OrderAbilities               *RuntimeUnitOrderAbilities `json:"order_abilities,omitempty"`
 	Mobility                     *RuntimeUnitMobility       `json:"mobility,omitempty"`
@@ -637,6 +640,12 @@ func CompileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 }
 
 func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error) {
+	if err := validateNativeUnitHealthJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativeTurnConstantsJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validateNativeTurnLifecycleJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -842,6 +851,12 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if err := validateNativeUnitHealthRuntime(runtime); err != nil {
+		return err
+	}
+	if err := ValidateNativeTurnConstants(runtime.NativeTurnConstants); err != nil {
+		return err
+	}
 	if err := ValidateNativeUnitLifecyclePollution(runtime); err != nil {
 		return err
 	}

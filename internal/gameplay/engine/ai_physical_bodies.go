@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+	"math"
 	"sort"
 	"unicode/utf8"
 )
@@ -19,18 +20,19 @@ const MaxAIPhysicalReferenceBytes = 4096
 // Absence from OwnAfter NEVER proves consumption: only the removal mutation
 // records RemovedOwnUnitIDs. No foreign roster/raw combat result is copied.
 type AIPhysicalUnitFact struct {
-	UnitID      string           `json:"unit_id"`
-	TypeID      string           `json:"type_id,omitempty"`
-	TileID      string           `json:"tile_id"`
-	ArmyID      string           `json:"army_id,omitempty"`
-	TransportID string           `json:"transport_id,omitempty"`
-	Movement    int              `json:"movement"`
-	Health      int              `json:"health"`
-	InSpace     bool             `json:"in_space,omitempty"`
-	FirstMove   *bool            `json:"first_move,omitempty"`
-	ActionState *UnitActionState `json:"action_state,omitempty"`
-	Fortified   bool             `json:"fortified,omitempty"`
-	Asleep      bool             `json:"asleep,omitempty"`
+	NativeHealth *NativeUnitHealth `json:"native_health,omitempty"`
+	UnitID       string            `json:"unit_id"`
+	TypeID       string            `json:"type_id,omitempty"`
+	TileID       string            `json:"tile_id"`
+	ArmyID       string            `json:"army_id,omitempty"`
+	TransportID  string            `json:"transport_id,omitempty"`
+	Movement     int               `json:"movement"`
+	Health       int               `json:"health"`
+	InSpace      bool              `json:"in_space,omitempty"`
+	FirstMove    *bool             `json:"first_move,omitempty"`
+	ActionState  *UnitActionState  `json:"action_state,omitempty"`
+	Fortified    bool              `json:"fortified,omitempty"`
+	Asleep       bool              `json:"asleep,omitempty"`
 }
 type AIPhysicalBodyObservation struct {
 	Lifecycle            *AIPhysicalBodyLifecycleSpan `json:"lifecycle,omitempty"`
@@ -202,6 +204,9 @@ func ValidateAIPhysicalBodyObservation(fact AIPhysicalBodyObservation, actor str
 		seen := map[string]bool{}
 		previous := ""
 		for _, unit := range list {
+			if unit.NativeHealth != nil && (!validNativeUnitHealth(unit.NativeHealth) || unit.Health != int(math.Ceil(unit.NativeHealth.Current))) {
+				return fmt.Errorf("physical fact exact HP diverged")
+			}
 			if !physicalBodyToken(unit.UnitID) || unit.Movement < 0 || unit.Health < 0 || previous != "" && unit.UnitID <= previous || seen[unit.UnitID] {
 				return fmt.Errorf("invalid/ambiguous physical own reference frame")
 			}
@@ -249,7 +254,7 @@ func ValidateAIPhysicalBodyObservation(fact AIPhysicalBodyObservation, actor str
 	return nil
 }
 func physicalUnitFact(unit Unit) AIPhysicalUnitFact {
-	fact := AIPhysicalUnitFact{UnitID: unit.ID, TypeID: unit.TypeID, TileID: unit.TileID, ArmyID: unit.ArmyID, TransportID: unit.TransportID, Movement: unit.Movement, Health: unit.Health, InSpace: unit.InSpace, ActionState: cloneUnitActionState(unit.ActionState), Fortified: unit.Fortified, Asleep: unit.Asleep}
+	fact := AIPhysicalUnitFact{NativeHealth: cloneNativeUnitHealth(unit.NativeHealth), UnitID: unit.ID, TypeID: unit.TypeID, TileID: unit.TileID, ArmyID: unit.ArmyID, TransportID: unit.TransportID, Movement: unit.Movement, Health: unit.Health, InSpace: unit.InSpace, ActionState: cloneUnitActionState(unit.ActionState), Fortified: unit.Fortified, Asleep: unit.Asleep}
 	if unit.FirstMove != nil {
 		value := *unit.FirstMove
 		fact.FirstMove = &value
@@ -366,6 +371,7 @@ func cloneAIPhysicalUnits(input []AIPhysicalUnitFact) []AIPhysicalUnitFact {
 	}
 	out := append([]AIPhysicalUnitFact{}, input...)
 	for i := range out {
+		out[i].NativeHealth = cloneNativeUnitHealth(input[i].NativeHealth)
 		if input[i].FirstMove != nil {
 			value := *input[i].FirstMove
 			out[i].FirstMove = &value

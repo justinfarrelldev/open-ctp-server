@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 
@@ -246,7 +247,19 @@ func upgradeUnit(state *State, actorID string, payload upgradeUnitPayload, runti
 		return errors.New("unit upgrade is invalid")
 	}
 	before := *unit
-	applyUnitDefinition(unit, target)
+	var nativeMaximum []float64
+	if unit.NativeHealth != nil {
+		targetUnit := *unit
+		targetUnit.TypeID = target.ID
+		maximum, err := nativeUnitMaximumHealth(*state, targetUnit, runtime)
+		if err != nil {
+			return err
+		}
+		nativeMaximum = []float64{maximum}
+	}
+	if err := applyUnitDefinition(unit, target, nativeMaximum...); err != nil {
+		return err
+	}
 	return NativePhysicalUnitMutated(state, before)
 }
 
@@ -300,7 +313,21 @@ func playerHasAllPrerequisites(state State, playerID string, prerequisites []str
 	return false
 }
 
-func applyUnitDefinition(unit *Unit, definition rules.RuntimeUnitDefinition) {
+func applyUnitDefinition(unit *Unit, definition rules.RuntimeUnitDefinition, nativeMaximum ...float64) error {
+	var exact float64
+	if unit.NativeHealth != nil {
+		current, err := CurrentUnitHealth(*unit)
+		if err != nil {
+			return err
+		}
+		if len(nativeMaximum) != 1 || nativeMaximum[0] <= 0 || nativeMaximum[0] > math.MaxInt32 || math.IsNaN(nativeMaximum[0]) || unit.MaxHealth <= 0 {
+			return ErrNativeUnitHealthUnavailable
+		}
+		exact = current * nativeMaximum[0] / float64(unit.MaxHealth)
+		if math.IsNaN(exact) || math.IsInf(exact, 0) || exact < 0 || exact > math.MaxInt32 {
+			return ErrNativeUnitHealthUnavailable
+		}
+	}
 	oldHealth, oldMaxHealth := unit.Health, unit.MaxHealth
 	unit.TypeID = definition.ID
 	unit.Domain = definition.Domain
@@ -344,6 +371,13 @@ func applyUnitDefinition(unit *Unit, definition rules.RuntimeUnitDefinition) {
 	unit.VisibilityRange = definition.VisibilityRange
 	unit.SettleCityTypeID = definition.SettleCityTypeID
 	unit.Fortified = false
+	if unit.NativeHealth != nil {
+		unit.MaxHealth = int(math.Ceil(nativeMaximum[0]))
+		if err := SetNativeUnitHealth(unit, exact); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func invalidUnitAction(err error) error {

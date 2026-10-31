@@ -69,6 +69,7 @@ type UnitFuelProjection struct {
 }
 
 type UnitProjection struct {
+	NativeHealth       *engine.NativeUnitHealth  `json:"native_health,omitempty"`
 	NativeTransit      *engine.NativeUnitTransit `json:"native_transit,omitempty"`
 	ActionState        *engine.UnitActionState   `json:"action_state,omitempty"`
 	Fuel               *UnitFuelProjection       `json:"fuel,omitempty"`
@@ -214,6 +215,7 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
+	NativeUnitHealthVersion           string                                      `json:"native_unit_health_version,omitempty"`
 	NativeTransitVersion              string                                      `json:"native_transit_version,omitempty"`
 	NativeArmyRosterVersion           string                                      `json:"native_army_roster_version,omitempty"`
 	NativePhysicalQueueVersion        string                                      `json:"native_physical_queue_version,omitempty"`
@@ -527,6 +529,14 @@ func ProjectContext(ctx context.Context, state engine.State, playerID string) (P
 				projected.ZOC = unit.ZOC
 				projected.Attack, projected.Defense, projected.Ranged, projected.BombardRange, projected.BombRounds, projected.ActiveDefenseRange, projected.Strength, projected.Armor, projected.Firepower = unit.Attack, unit.Defense, unit.Ranged, unit.BombardRange, unit.BombRounds, unit.ActiveDefenseRange, unit.Strength, unit.Armor, unit.Firepower
 				projected.Health, projected.MaxHealth = unit.Health, unit.MaxHealth
+				if unit.NativeHealth != nil {
+					hp := *unit.NativeHealth
+					if hp.Professional != nil {
+						professional := *hp.Professional
+						hp.Professional = &professional
+					}
+					projected.NativeHealth = &hp
+				}
 				projected.VisibilityRange = unit.VisibilityRange
 				projected.InSpace = unit.InSpace
 				projected.ReentryTileID = unit.ReentryTileID
@@ -767,6 +777,7 @@ func rulesProjection(state engine.State) *RulesProjection {
 		}
 	}
 	return &RulesProjection{
+		NativeUnitHealthVersion:           runtime.NativeUnitHealthVersion,
 		NativeNuclearAttack:               rules.CloneNativeNuclearAttack(runtime.NativeNuclearAttack),
 		NativeTransitVersion:              runtime.NativeTransitVersion,
 		NativeArmyRosterVersion:           runtime.NativeArmyRosterVersion,

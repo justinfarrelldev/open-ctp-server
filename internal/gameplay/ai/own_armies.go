@@ -45,7 +45,11 @@ func validateOwnedArmyUnit(unit visibility.UnitProjection, definition rules.Runt
 	if !ownObservationID(unit.ID) || !ownObservationID(unit.TypeID) || unit.ArmyID != "" && !ownObservationID(unit.ArmyID) || unit.TransportID != "" && !ownObservationID(unit.TransportID) || definition.OriginalClass == nil || definition.OriginalClass.Version != rules.OriginalUnitClassVersion {
 		return fmt.Errorf("owned army identity/original public classification unavailable")
 	}
-	if unit.Health <= 0 || int64(unit.Health) > math.MaxInt32 {
+	health, err := ownedObservedUnitHealth(unit)
+	if err != nil {
+		return err
+	}
+	if health <= 0 || health > math.MaxInt32 {
 		return fmt.Errorf("invalid owned army hitpoints")
 	}
 	for _, value := range []int{unit.CargoCapacity, definition.ProductionCost, definition.Attack, definition.Defense, definition.Ranged, definition.Firepower, definition.TransportCapacity} {
@@ -66,15 +70,20 @@ func ownedArmyProduct(attack, health, firepower int) (int64, error) {
 	return result, nil
 }
 func addOwnedContributor(total retail.Strength, unit visibility.UnitProjection, definition rules.RuntimeUnitDefinition) (retail.Strength, error) {
-	attack, err := ownedArmyProduct(definition.Attack, unit.Health, definition.Firepower)
+	current, err := ownedObservedUnitHealth(unit)
 	if err != nil {
 		return retail.Strength{}, err
 	}
-	defense, err := ownedArmyProduct(definition.Defense, unit.Health, definition.Firepower)
+	health := int(current) // source explicit sint32 HP cast, not display ceiling
+	attack, err := ownedArmyProduct(definition.Attack, health, definition.Firepower)
 	if err != nil {
 		return retail.Strength{}, err
 	}
-	ranged, err := ownedArmyProduct(definition.Ranged, unit.Health, definition.Firepower)
+	defense, err := ownedArmyProduct(definition.Defense, health, definition.Firepower)
+	if err != nil {
+		return retail.Strength{}, err
+	}
+	ranged, err := ownedArmyProduct(definition.Ranged, health, definition.Firepower)
 	if err != nil {
 		return retail.Strength{}, err
 	}
@@ -225,6 +234,9 @@ func ObserveOwnedArmies(ctx context.Context, projection visibility.Projection) (
 		definition, exists := definitions[unit.TypeID]
 		if !exists {
 			return OwnedArmyObservation{}, fmt.Errorf("owned army public type missing")
+		}
+		if err := validateOwnedObservedHealthProfile(projection.Rules.NativeUnitHealthVersion, unit); err != nil {
+			return OwnedArmyObservation{}, err
 		}
 		if err := validateOwnedArmyUnit(unit, definition); err != nil {
 			return OwnedArmyObservation{}, err

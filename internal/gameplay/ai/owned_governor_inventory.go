@@ -81,7 +81,14 @@ func ObserveOwnedGovernorInventory(ctx context.Context, input ControllerInput) (
 		if unit.OwnerID != p.ViewerPlayerID {
 			continue
 		}
-		if !ownObservationID(unit.ID) || own[unit.ID].ID != "" || types[strings.ToLower(unit.TypeID)] == "" || unit.Health <= 0 {
+		if err := validateOwnedObservedHealthProfile(input.Projection.Rules.NativeUnitHealthVersion, unit); err != nil {
+			return OwnedGovernorInventory{}, err
+		}
+		current, err := ownedObservedUnitHealth(unit)
+		if err != nil {
+			return OwnedGovernorInventory{}, err
+		}
+		if !ownObservationID(unit.ID) || own[unit.ID].ID != "" || types[strings.ToLower(unit.TypeID)] == "" || current <= 0 {
 			return zero, fmt.Errorf("invalid/duplicate/untyped live owner governor unit")
 		}
 		// Off-map reentry is not silently treated as an ordinary live native army.

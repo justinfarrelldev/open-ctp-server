@@ -61,7 +61,7 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 	}
 	targetTileID := defenderUnits[0].TileID
 	for _, unit := range append(append([]*Unit(nil), attackerUnits...), defenderUnits...) {
-		if unit.Attack < 0 || unit.Defense < 0 || unit.Ranged < 0 || unit.Strength <= 0 || unit.Armor <= 0 || unit.Firepower < 0 || unit.Health <= 0 || unit.MaxHealth < unit.Health {
+		if unit.Attack < 0 || unit.Defense < 0 || unit.Ranged < 0 || unit.Strength <= 0 || unit.Armor <= 0 || unit.Firepower < 0 || unitCurrentHealth(*unit) <= 0 || unit.NativeHealth == nil && unit.MaxHealth < unit.Health {
 			return nil, nil, errors.New("combat unit is invalid")
 		}
 	}
@@ -82,26 +82,34 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 	// attacker melee, defender melee, with IDs ordering each line. No rejected
 	// command reaches this point, so it cannot advance combat RNG.
 	for rounds := 0; rounds < 64 && len(attackerUnits) > 0 && len(defenderUnits) > 0; rounds++ {
-		combatStrikeWithRuntime(state, sources, attackerUnits, defenderUnits, true, result, runtime)
+		if err := combatStrikeWithRuntime(state, sources, attackerUnits, defenderUnits, true, result, runtime); err != nil {
+			return nil, nil, err
+		}
 		defenderUnits = livingCombatUnits(defenderUnits)
 		if len(defenderUnits) == 0 {
 			break
 		}
-		combatStrikeWithRuntime(state, sources, defenderUnits, attackerUnits, true, result, runtime)
+		if err := combatStrikeWithRuntime(state, sources, defenderUnits, attackerUnits, true, result, runtime); err != nil {
+			return nil, nil, err
+		}
 		attackerUnits = livingCombatUnits(attackerUnits)
 		if len(attackerUnits) == 0 {
 			break
 		}
-		combatStrikeWithRuntime(state, sources, attackerUnits, defenderUnits, false, result, runtime)
+		if err := combatStrikeWithRuntime(state, sources, attackerUnits, defenderUnits, false, result, runtime); err != nil {
+			return nil, nil, err
+		}
 		defenderUnits = livingCombatUnits(defenderUnits)
 		if len(defenderUnits) == 0 {
 			break
 		}
-		combatStrikeWithRuntime(state, sources, defenderUnits, attackerUnits, false, result, runtime)
+		if err := combatStrikeWithRuntime(state, sources, defenderUnits, attackerUnits, false, result, runtime); err != nil {
+			return nil, nil, err
+		}
 		attackerUnits = livingCombatUnits(attackerUnits)
 	}
 	for _, unit := range combatArmyUnits(*state, *attackers) {
-		if unit.Health <= 0 {
+		if unitCurrentHealth(*unit) <= 0 {
 			if hasEffect(unit.Effects, EffectDeathEffectsHappy) {
 				recordUnitLossForPeaceMovement(state, *unit)
 			}
@@ -110,7 +118,7 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 		}
 	}
 	for _, unit := range combatArmyUnits(*state, *defenders) {
-		if unit.Health <= 0 {
+		if unitCurrentHealth(*unit) <= 0 {
 			if hasEffect(unit.Effects, EffectDeathEffectsHappy) {
 				recordUnitLossForPeaceMovement(state, *unit)
 			}
@@ -119,7 +127,7 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 		}
 	}
 	for _, unit := range combatArmyUnits(*state, *attackers) {
-		if unit.Health > 0 && hasEffect(unit.Effects, EffectSingleUse) {
+		if unitCurrentHealth(*unit) > 0 && hasEffect(unit.Effects, EffectSingleUse) {
 			removeUnitAndCargo(state, unit.ID)
 			result.AttackerCasualties++
 		}
@@ -152,7 +160,7 @@ func applyVictoryEnslavement(state *State, armyID string) int {
 		return 0
 	}
 	for _, unit := range combatArmyUnits(*state, *army) {
-		if unit.Health <= 0 || !hasEffect(unit.Effects, EffectVictoryEnslavement) {
+		if unitCurrentHealth(*unit) <= 0 || !hasEffect(unit.Effects, EffectVictoryEnslavement) {
 			continue
 		}
 		if city := nearestOwnedCity(state, unit.OwnerID, unit.TileID); city != nil {
@@ -257,7 +265,7 @@ func promoteArmyVeterans(state *State, armyID string) {
 		unitIDs[unitID] = true
 	}
 	for index := range state.Units {
-		if unitIDs[state.Units[index].ID] && state.Units[index].Health > 0 {
+		if unitIDs[state.Units[index].ID] && unitCurrentHealth(state.Units[index]) > 0 {
 			state.Units[index].Veteran = true
 		}
 	}
@@ -330,14 +338,20 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 		roll := combatRoll(state, sources)
 		attack := combatAttackValueWithRuntime(runtime, *interceptor, true)
 		if int(roll%1000) < attack*1000/(attack+defense) {
-			unit.Health -= combatDamage(*interceptor, *unit)
+			if unit.NativeHealth != nil {
+				if err := applyNativeUnitDamage(*state, unit, float64(combatDamage(*interceptor, *unit)), runtime); err != nil {
+					return "", nil, err
+				}
+			} else {
+				unit.Health -= combatDamage(*interceptor, *unit)
+			}
 			activeDefenseHits++
 		}
-		if unit.Health <= 0 {
+		if unitCurrentHealth(*unit) <= 0 {
 			break
 		}
 	}
-	if unit.Health <= 0 {
+	if unitCurrentHealth(*unit) <= 0 {
 		unit.Movement--
 		consumeFirstMove(unit)
 		markUnitSpecialAction(unit, runtime)
@@ -361,23 +375,32 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 		roll := combatRoll(state, sources)
 		attack := combatAttackValueWithRuntime(runtime, *unit, true)
 		if int(roll%1000) < attack*1000/(attack+defense) {
-			target.Health -= combatDamage(*unit, *target)
+			if target.NativeHealth != nil {
+				if err := applyNativeUnitDamage(*state, target, float64(combatDamage(*unit, *target)), runtime); err != nil {
+					return "", nil, err
+				}
+			} else {
+				target.Health -= combatDamage(*unit, *target)
+			}
 			hits++
 		}
 		targets = livingCombatUnits(targets)
 	}
-	counterBombardHits := counterBombard(state, sources, unit, livingCombatUnits(bombardTargets(*state, command.ActorPlayerID, payload.TargetTileID)), runtime)
+	counterBombardHits, err := counterBombard(state, sources, unit, livingCombatUnits(bombardTargets(*state, command.ActorPlayerID, payload.TargetTileID)), runtime)
+	if err != nil {
+		return "", nil, err
+	}
 	unit.Movement--
 	consumeFirstMove(unit)
 	markUnitSpecialAction(unit, runtime)
 	destroyed := 0
 	for _, target := range bombardTargets(*state, command.ActorPlayerID, payload.TargetTileID) {
-		if target.Health <= 0 {
+		if unitCurrentHealth(*target) <= 0 {
 			removeUnitAndCargo(state, target.ID)
 			destroyed++
 		}
 	}
-	if unit.Health <= 0 || hasEffect(unit.Effects, EffectSingleUse) {
+	if unitCurrentHealth(*unit) <= 0 || hasEffect(unit.Effects, EffectSingleUse) {
 		removeUnitAndCargo(state, unit.ID)
 	}
 	payloadJSON, _ := json.Marshal(struct {
@@ -418,7 +441,7 @@ func bombardUndefendedCity(state *State, actorID string, unit *Unit, targetTile 
 	unit.Movement--
 	consumeFirstMove(unit)
 	markUnitSpecialAction(unit, runtime)
-	if unit.Health <= 0 || hasEffect(unit.Effects, EffectSingleUse) {
+	if unitCurrentHealth(*unit) <= 0 || hasEffect(unit.Effects, EffectSingleUse) {
 		removeUnitAndCargo(state, unit.ID)
 	}
 	payloadJSON, _ := json.Marshal(struct {
@@ -519,16 +542,16 @@ func destroyRandomBombardableBuilding(state *State, city *City, sources Sources)
 	return removedID
 }
 
-func counterBombard(state *State, sources Sources, attacker *Unit, defenders []*Unit, runtime *rules.RuntimeRules) int {
+func counterBombard(state *State, sources Sources, attacker *Unit, defenders []*Unit, runtime *rules.RuntimeRules) (int, error) {
 	hits := 0
 	for _, defender := range defenders {
-		if attacker.Health <= 0 {
+		if unitCurrentHealth(*attacker) <= 0 {
 			break
 		}
 		if !hasEffect(defender.Effects, EffectCanCounterBombard) || defender.Ranged <= 0 || defender.BombRounds < 1 || defender.BombardRange < 1 || !unitWithinBombardRange(*defender, *attacker, *state) || len(bombardEligibleTargets(*defender, []*Unit{attacker})) == 0 {
 			continue
 		}
-		for round := 0; round < defender.BombRounds && attacker.Health > 0; round++ {
+		for round := 0; round < defender.BombRounds && unitCurrentHealth(*attacker) > 0; round++ {
 			defense := attacker.Defense + combatDefenseModifierWithRuntime(*state, runtime, *attacker, *defender)
 			if defense < 0 {
 				defense = 0
@@ -536,12 +559,18 @@ func counterBombard(state *State, sources Sources, attacker *Unit, defenders []*
 			roll := combatRoll(state, sources)
 			attack := combatAttackValueWithRuntime(runtime, *defender, true)
 			if int(roll%1000) < attack*1000/(attack+defense) {
-				attacker.Health -= combatDamage(*defender, *attacker)
+				if attacker.NativeHealth != nil {
+					if err := applyNativeUnitDamage(*state, attacker, float64(combatDamage(*defender, *attacker)), runtime); err != nil {
+						return hits, err
+					}
+				} else {
+					attacker.Health -= combatDamage(*defender, *attacker)
+				}
 				hits++
 			}
 		}
 	}
-	return hits
+	return hits, nil
 }
 
 func unitWithinBombardRange(attacker Unit, target Unit, state State) bool {
@@ -554,7 +583,7 @@ func activeDefenseInterceptors(state State, actorID, protectedOwnerID string, at
 	interceptors := make([]*Unit, 0)
 	for i := range state.Units {
 		unit := &state.Units[i]
-		if unit.OwnerID == actorID || unit.OwnerID != protectedOwnerID || unit.TransportID != "" || unit.ActiveDefenseRange < 1 || unit.Ranged < 1 || unit.Health <= 0 || unit.UsedActiveDefense {
+		if unit.OwnerID == actorID || unit.OwnerID != protectedOwnerID || unit.TransportID != "" || unit.ActiveDefenseRange < 1 || unit.Ranged < 1 || unitCurrentHealth(*unit) <= 0 || unit.UsedActiveDefense {
 			continue
 		}
 		tile, ok := tileByID(state, unit.TileID)
@@ -734,9 +763,9 @@ func combatStrike(state *State, sources Sources, attackers, defenders []*Unit, r
 	combatStrikeWithRuntime(state, sources, attackers, defenders, ranged, result, nil)
 }
 
-func combatStrikeWithRuntime(state *State, sources Sources, attackers, defenders []*Unit, ranged bool, result *CombatResult, runtime *rules.RuntimeRules) {
+func combatStrikeWithRuntime(state *State, sources Sources, attackers, defenders []*Unit, ranged bool, result *CombatResult, runtime *rules.RuntimeRules) error {
 	for attackerIndex, attacker := range attackers {
-		if attacker.Health <= 0 || (ranged && attacker.Ranged <= 0) || (!ranged && attacker.Attack <= 0) {
+		if unitCurrentHealth(*attacker) <= 0 || (ranged && attacker.Ranged <= 0) || (!ranged && attacker.Attack <= 0) {
 			continue
 		}
 		target := combatStrikeTarget(*attacker, attackerIndex, defenders, ranged)
@@ -753,9 +782,16 @@ func combatStrikeWithRuntime(state *State, sources Sources, attackers, defenders
 		roll := combatRoll(state, sources)
 		if int(roll%1000) < attack*1000/(attack+defense) {
 			damage := combatDamage(*attacker, *target)
-			target.Health -= readinessAdjustedCombatDamage(*state, *target, damage)
+			if target.NativeHealth != nil {
+				if err := applyNativeUnitDamage(*state, target, float64(damage), runtime); err != nil {
+					return err
+				}
+			} else {
+				target.Health -= readinessAdjustedCombatDamage(*state, *target, damage)
+			}
 		}
 	}
+	return nil
 }
 
 func combatStrikeTarget(attacker Unit, attackerIndex int, defenders []*Unit, ranged bool) *Unit {
@@ -805,12 +841,12 @@ func combatMeleeTarget(attacker Unit, attackerIndex int, defenders []*Unit) *Uni
 }
 
 func defenderRowOccupied(defenders []*Unit, row int) bool {
-	return row >= 0 && row < len(defenders) && defenders[row] != nil && defenders[row].Health > 0
+	return row >= 0 && row < len(defenders) && defenders[row] != nil && unitCurrentHealth(*defenders[row]) > 0
 }
 
 func firstEligibleLivingTarget(attacker Unit, defenders []*Unit) *Unit {
 	for _, defender := range defenders {
-		if defender != nil && defender.Health > 0 && unitCanTarget(attacker, *defender) {
+		if defender != nil && unitCurrentHealth(*defender) > 0 && unitCanTarget(attacker, *defender) {
 			return defender
 		}
 	}
@@ -818,7 +854,7 @@ func firstEligibleLivingTarget(attacker Unit, defenders []*Unit) *Unit {
 }
 
 func defenderAtRowCanBeTargeted(attacker Unit, defenders []*Unit, row int) bool {
-	if row < 0 || row >= len(defenders) || defenders[row] == nil || defenders[row].Health <= 0 {
+	if row < 0 || row >= len(defenders) || defenders[row] == nil || unitCurrentHealth(*defenders[row]) <= 0 {
 		return false
 	}
 	return unitCanTarget(attacker, *defenders[row])
@@ -935,7 +971,7 @@ func combatArmyUnits(state State, army Army) []*Unit {
 func livingCombatUnits(units []*Unit) []*Unit {
 	living := units[:0]
 	for _, unit := range units {
-		if unit.Health > 0 {
+		if unitCurrentHealth(*unit) > 0 {
 			living = append(living, unit)
 		}
 	}

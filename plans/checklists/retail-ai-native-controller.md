@@ -25,7 +25,12 @@
 - [x] Fix/test native-only embedded-rule JSONB hash stability and versioned opaque native receipt first/replay bytes, exact >2^53 frontiers/raw numeric payloads, strict envelope/base64 and unchanged legacy bytes.
 - [x] Import approved physical journal/roster dependencies separately as7c05bba; actual4-mode startup now compiles/passes real APIs, fixing actual starter army source-order marker (not stubs).
 - [ ] Implement remaining canonical source lifecycle progression, authenticated queued outcomes and complete real event ordering, not merely country callbacks.
-- [ ] Admit actual constructor/source at read and original locked ordinary command submission after work CAS.
+- [ ] Admit complete source policy at read and original locked ordinary command submission after work CAS; early four country bodies alone do not close the actual callback-family factory.
+- [x] Raw heal constants/exact current-HP API RED and runtime strike/mirror/upgrade/owner/force/legacy-handoff/readiness/death-unknown REDs; one canonical Current, source-born initialization, typed codecs, owned journals/DTOs and foreign noninterference.
+- [x] Consume supplier raw retained readiness for exact damage and initialize actual fresh/late participant readiness; no competing cache/centis/default1. Full material-support/readiness order remains open.
+- [x] Source EndUnit leaf exact unmoved fractional healing/remaining-MP fuel/refill, with missing/probe/context rollback and explicit unavailable source death; NOT EndPlayer/year completion or actual event scheduling.
+- [x] Audit/capture the live professional flag in the single native HP/status namespace: genuine m_flags=0 constructor, actual TRUE setter, strict unknown old history, shared damage/support getter, owned DTO/clone and foreign privacy RED/GREEN. No static-professional/legacy-bool default.
+- [ ] Finish ALL shared exact-HP mutations/readiness reset and shared source Kill/death/launch pollution/owner/EOP integration; current optional profile does not activate a completed native lifecycle.
 - [ ] Integrate complete economy, diplomacy and generic scheduler exports without adapter fallback.
 - [ ] Execute full ordered native phase-driver RED/GREEN, including physical pending outcomes and explicit uncertainty.
 - [ ] Execute PostgreSQL authority/restart/replay/privacy/RNG gates.

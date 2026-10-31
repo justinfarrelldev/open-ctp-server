@@ -128,7 +128,7 @@ func (f *NativeNuclearAttackPreflight) plan(ctx context.Context, request NativeN
 	}
 	unit, owned := f.own[request.UnitID]
 	city, observed := f.cities[request.TargetCityID]
-	if !owned || !observed || city.TileID != request.TargetTileID || city.OwnerID == f.actor || unit.TransportID != "" || unit.InSpace || unit.Health <= 0 || unit.TileID == "" || !hasEffect(unit.Effects, EffectNuclearAttack) {
+	if !owned || !observed || city.TileID != request.TargetTileID || city.OwnerID == f.actor || unit.TransportID != "" || unit.InSpace || unitCurrentHealth(unit) <= 0 || unit.TileID == "" || !hasEffect(unit.Effects, EffectNuclearAttack) {
 		return fail, ErrNativeNuclearAttackUnavailable
 	}
 	definition, known := f.runtime.Unit(unit.TypeID)

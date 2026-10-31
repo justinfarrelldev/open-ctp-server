@@ -112,6 +112,9 @@ func NativePhysicalUnitAppended(state *State, id string, sourceSeed ...string) e
 	if err := physicalCheckDestination(*state, *u, physicalOnMap(*u), u.TransportID != ""); err != nil {
 		return err
 	}
+	if err := initializeNativeUnitHealthAtBirth(state, u); err != nil {
+		return err
+	}
 	p.Actors[n].UnitIDs = append(p.Actors[n].UnitIDs, id)
 	if physicalOnMap(*u) {
 		physicalAppendCell(p, u.TileID, id)
@@ -177,6 +180,17 @@ func NativePhysicalUnitMutated(state *State, before Unit) error {
 		if !known || len(p.Cargo[n].UnitIDs) > 0 {
 			return fmt.Errorf("cannot discard physical cargo authority")
 		}
+	}
+	if after.NativeHealth != nil && (before.OwnerID != after.OwnerID || before.TypeID != after.TypeID) {
+		runtime, err := runtimeRulesForState(*state)
+		if err != nil {
+			return err
+		}
+		maximum, err := nativeUnitMaximumHealth(*state, *after, runtime)
+		if err != nil {
+			return err
+		}
+		after.MaxHealth = int(maximum)
 	}
 	if before.OwnerID != after.OwnerID {
 		old, _ := physicalActorRow(p, before.OwnerID)
