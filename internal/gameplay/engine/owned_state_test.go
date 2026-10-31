@@ -21,7 +21,10 @@ func legacyStateClone(state State) (State, error) {
 // introduces embedding/private fields, audit codec promotion/omission before the
 // execution copy is allowed to silently diverge from encoding/json. The
 // audited transient trace is omitted and covered by the nonnil round-trip
-// oracle; the physical callback failure is rejected before cloning/persisting.
+// oracle; physical callback failure is rejected before cloning/persisting.
+// Preflight denial is NEVER JSON but survives execution cloning as an explicit
+// deny-only exception; every isolated entry also propagates it before callbacks.
+// Nested-clone/normal-entry laundering tests guard that lifetime constraint.
 // New omissions still require an audit.
 func TestExecutionCopyCoversTheCompleteStateSchema(t *testing.T) {
 	seen := make(map[reflect.Type]bool)
@@ -42,7 +45,10 @@ func TestExecutionCopyCoversTheCompleteStateSchema(t *testing.T) {
 					t.Fatalf("audit execution JSON-copy semantics for %s.%s", typ, field.Name)
 				}
 				if field.Tag.Get("json") == "-" {
-					if typ != reflect.TypeOf(State{}) || !(field.Name == "AIObservationTrace" && field.Type == reflect.TypeOf((*aiObservationTrace)(nil)) || field.Name == "NativePhysicalOrderError" && field.Type == reflect.TypeOf((*error)(nil)).Elem()) {
+					auditedTrace := field.Name == "AIObservationTrace" && field.Type == reflect.TypeOf((*aiObservationTrace)(nil))
+					auditedFailure := field.Name == "NativePhysicalOrderError" && field.Type == reflect.TypeOf((*error)(nil)).Elem()
+					auditedPreflight := field.Name == "NativeSourcePreflight" && field.Type == reflect.TypeOf(false)
+					if typ != reflect.TypeOf(State{}) || !(auditedTrace || auditedFailure || auditedPreflight) {
 						t.Fatalf("audit new execution JSON omission for %s.%s", typ, field.Name)
 					}
 					continue

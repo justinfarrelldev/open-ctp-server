@@ -18,7 +18,7 @@ func TestEngineLock(t *testing.T) {
 	if err := Validate(root, lock); err != nil {
 		t.Fatal(err)
 	}
-	const expectedProductionFiles = 448
+	const expectedProductionFiles = 453
 	if len(lock.Entries) != expectedProductionFiles {
 		t.Fatalf("manifest entry count = %d, want %d", len(lock.Entries), expectedProductionFiles)
 	}
@@ -108,6 +108,22 @@ func tempTree(t *testing.T) (string, Lock) {
 	}
 	return root, lock
 }
+func TestNativeSourceStartupAndContextHelpersAreFrozen(t *testing.T) {
+	paths, err := Enumerate(repoRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]bool{}
+	for _, path := range paths {
+		found[path] = true
+	}
+	for _, path := range []string{"internal/game/native_startup.go", "internal/game/native_startup_transaction.go", "internal/world/store_context.go"} {
+		if !found[path] {
+			t.Errorf("native source production helper not declared frozen: %s", path)
+		}
+	}
+}
+
 func TestRequiredPathsCannotBeOmitted(t *testing.T) {
 	t.Run("deleted and manifest entry removed", func(t *testing.T) {
 		root, lock := tempTree(t)

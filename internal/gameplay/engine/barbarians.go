@@ -116,6 +116,7 @@ func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.R
 	wanted := nextBarbarianRoll(state, maximum-1) + 1
 	neighbors := barbarianNeighbors(*state, center, barbarianTileIndex(*state))
 	count := 0
+	_, actorExisted := playerByIDValue(*state, state.Barbarians.PlayerID)
 	var tried [8]bool
 	for attempts := 0; attempts < 8 && count < wanted; attempts++ {
 		which := nextBarbarianRoll(state, 8)
@@ -160,6 +161,11 @@ func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.R
 		}
 		state.Armies = append(state.Armies, army)
 		count++
+	}
+	if count > 0 && !actorExisted && runtime.NativePhysicalOrderVersion != "" {
+		if err := InitializeNativeObserverLifecycle(state, state.Barbarians.PlayerID); err != nil {
+			return false, err
+		}
 	}
 	return count > 0, nil
 }
@@ -215,6 +221,11 @@ func ensureBarbarianActor(state *State, runtime *rules.RuntimeRules) error {
 	candidate.Nations = append(candidate.Nations, nation)
 	if err := initializeNativeBarbarianBirth(&candidate, runtime); err != nil {
 		return err
+	}
+	if runtime != nil && runtime.NativePhysicalOrderVersion != "" {
+		if err := RegisterNativePhysicalActorBirth(&candidate, id); err != nil {
+			return err
+		}
 	}
 	*state = candidate
 	state.Phase.ActivePlayerOrder = append([]string{id}, state.Phase.ActivePlayerOrder...)

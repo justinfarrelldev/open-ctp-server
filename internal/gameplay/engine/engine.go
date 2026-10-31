@@ -210,6 +210,8 @@ type Sources struct {
 	// Installed/overridden by the same locked command gateway, after old-work CAS.
 	PrepareNativeParticipantProgress func(NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error)
 	nativeParticipantProgress        *NativeParticipantProgressAdmission
+	context                          context.Context
+	nativePreflight                  bool
 }
 
 // GenerationMetadata pins public map/catalog lineage without seeds or geography.
@@ -571,6 +573,9 @@ type Audit struct {
 
 // State is the complete versioned dynamic authority. Storage bytes retain audit timestamps; gameplay hashes exclude them.
 type State struct {
+	// Execution-only DENY guard: isolated mechanical probes are not source events.
+	NativeSourcePreflight    bool                          `json:"-"`
+	NativeSourceTurn         *NativeSourceTurnState        `json:"native_source_turn,omitempty"`
 	NativeObserverLifecycle  *NativeObserverLifecycleState `json:"native_observer_lifecycle,omitempty"`
 	NativePhysicalOrder      *NativePhysicalOrderState     `json:"native_physical_order,omitempty"`
 	NativePhysicalOrderError error                         `json:"-"`
@@ -657,8 +662,29 @@ func (s State) RNGState(domain string) (RNGDomainState, bool) {
 // Apply has no ambient authority. Strict AI work authenticates history through
 // its explicit read-only verifier before any mechanics/ID/RNG source use.
 func Apply(state State, command Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
+	return ApplyContext(context.Background(), state, command, pin, sources)
+}
+
+func ApplyContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
+	if ctx == nil {
+		return State{}, nil, Result{}, errors.New("engine apply requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return State{}, nil, Result{}, err
+	}
+	if state.NativeSourcePreflight {
+		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
+	}
+	sources.context = ctx
+	sources.nativePreflight = false
 	runtime, err := prepareApply(state, command, pin, sources)
 	if err != nil {
+		return State{}, nil, Result{}, err
+	}
+	if nativeSourceTurnSelected(runtime) && state.NativeSourceTurn == nil {
+		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
+	}
+	if err := ctx.Err(); err != nil {
 		return State{}, nil, Result{}, err
 	}
 	admitted, err := prepareNativeParticipantProgress(state, command, runtime, sources)
@@ -735,9 +761,26 @@ func prepareApply(state State, command Command, pin RulesPin, sources Sources) (
 // applyValidatedMutation is the sole mechanics dispatch phase. Callers must use
 // prepareApply first; policy replay uses this phase rather than mutating state directly.
 func applyValidatedMutation(state *State, command Command, runtime *rules.RuntimeRules, sources Sources) (string, json.RawMessage, *CombatResult, error) {
+	// Every entry reinstalls denial AFTER a trial clone may have omitted the
+	// transient field, before any source frame/history/outcome callback runs.
+	state.NativeSourcePreflight = state.NativeSourcePreflight || nativeSourceTurnSelected(runtime) && sources.nativePreflight
 	sources = sourcesForState(state, sources)
 	if isBarbarianPlayer(*state, command.ActorPlayerID) && !BarbarianCommandAllowed(command.Type) {
 		return "", nil, nil, errors.New("command is unavailable to neutral barbarians")
+	}
+	if sources.context != nil {
+		if err := sources.context.Err(); err != nil {
+			return "", nil, nil, err
+		}
+	}
+	if nativeSourceTurnSelected(runtime) && command.Type != CommandNoop && !sources.nativePreflight {
+		stage := NativeSourceStagePhysicalResolution
+		if sources.nativeParticipantProgress != nil {
+			stage = NativeSourceStagePlayerBegin
+		}
+		if err := enterNativeSourceFrame(state, stage, command.ActorPlayerID, runtime); err != nil {
+			return "", nil, nil, err
+		}
 	}
 	physicalRecorder := beginAIPhysicalBody(state, command, runtime)
 	eventType := "command.accepted"
@@ -776,7 +819,11 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 		if isSpecialCommand(command.Type) {
 			eventType, eventPayload, err = applySpecialCommand(state, command, sources, runtime)
 		} else {
-			eventType, err = applyUnitCommand(state, command, runtime)
+			if sources.context != nil {
+				eventType, err = applyUnitCommandContext(sources.context, state, command, runtime)
+			} else {
+				eventType, err = applyUnitCommand(state, command, runtime)
+			}
 		}
 	}
 	if err == nil {
@@ -795,10 +842,18 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 	if captureErr := finishAIPhysicalBody(state, physicalRecorder, eventType, err); captureErr != nil && err == nil {
 		return "", nil, nil, captureErr
 	}
+	if err == nil && sources.context != nil {
+		err = sources.context.Err()
+	}
 	return eventType, eventPayload, combatResult, err
 }
 
 func finalizeApply(next State, command Command, eventType string, eventPayload json.RawMessage, combatResult *CombatResult, sources Sources) (State, []Event, Result, error) {
+	if sources.context != nil {
+		if err := sources.context.Err(); err != nil {
+			return State{}, nil, Result{}, err
+		}
+	}
 	if err := finishNativeParticipantBody(&next, sources.nativeParticipantProgress, eventType); err != nil {
 		return State{}, nil, Result{}, err
 	}
@@ -806,6 +861,11 @@ func finalizeApply(next State, command Command, eventType string, eventPayload j
 	next.Revision++
 	next.EventSequence++
 	next.Audit.UpdatedAt = sources.Clock.Now().UTC()
+	if sources.context != nil {
+		if err := sources.context.Err(); err != nil {
+			return State{}, nil, Result{}, err
+		}
+	}
 	event := Event{AIObservations: takeAIObservationBatch(&next), SchemaVersion: EventSchemaV1, ID: sources.IDs.Next(), Sequence: next.EventSequence, Ordinal: 0, Type: eventType, ActorPlayerID: command.ActorPlayerID, CommandID: command.ID, Payload: eventPayload, AuditAt: next.Audit.UpdatedAt}
 	if err := CheckInvariants(next); err != nil {
 		return State{}, nil, Result{}, err
@@ -861,7 +921,17 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 			return State{}, nil, Result{}, err
 		}
 	}
-	next = next.WithTurnPolicyState(resolvedPolicy)
+	if nativeSourceTurnSelected(runtime) {
+		next, err = withNativeSourceResolvedPolicy(next, resolvedPolicy, resolved.Resolved, runtime)
+		if err != nil {
+			return State{}, nil, Result{}, err
+		}
+	} else {
+		next = next.WithTurnPolicyState(resolvedPolicy)
+	}
+	if nativeSourceTurnSelected(runtime) && !resolved.Immediate && !resolved.Resolved && resolvedPolicy.ActiveIndex != resolverState.ActiveIndex {
+		return State{}, nil, Result{}, ErrNativeSourceTurnCallbacksUnavailable
+	}
 	if resolved.Resolved {
 		next.Phase.ResolutionLocked = true
 	}
@@ -903,6 +973,12 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 		if replayedEventType == EventPlayerDisconnected {
 			resolvedDisconnectPayload = append(json.RawMessage(nil), replayedEventPayload...)
 		}
+	}
+	if resolved.Resolved && nativeSourceTurnSelected(runtime) {
+		// Actual physical replay used the old source year. Until the ordinary
+		// outcome/end/begin consumers are available, reject this entire trial;
+		// never certify the next year via the legacy all-player pipeline.
+		return State{}, nil, Result{}, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	if resolved.Resolved && !next.Terminal.Ended {
 		next.Phase.ResolutionLocked = false
@@ -985,6 +1061,9 @@ func preflightPlanningCommand(state State, command Command, runtime *rules.Runti
 		return PreflightNativeNuclearAttack(context.Background(), state, command.ActorPlayerID, request)
 	}
 	state.Phase.ResolutionLocked = true
+	// Ordinary mechanical preflight is not an actual physical execution frame
+	// and cannot authorize a cached diplomatic intent's launch/consumption.
+	sources.nativePreflight = true
 	_, _, _, err := planningCommandTrial(state, command, runtime, sources)
 	return err
 }
@@ -1016,11 +1095,15 @@ func planningOrderValidAtBaseline(replayBaseline State, command Command, runtime
 	if err != nil {
 		return false, err
 	}
+	sources.nativePreflight = true
 	_, _, _, err = applyValidatedMutation(&baseline, command, runtime, sources)
 	return err == nil, nil
 }
 
 func completePolicyRound(state *State, runtime *rules.RuntimeRules) error {
+	if nativeSourceTurnSelected(runtime) {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
 	// The policy scheduler has already advanced its clock before execution.
 	next, err := recalculateRoundForCompletedTurn(*state, state.Phase.Turn-1)
 	if err != nil {
@@ -1055,6 +1138,9 @@ func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) {
 }
 
 func ValidateState(state State) error {
+	if err := validateNativeSourceTurn(state, nil); err != nil {
+		return err
+	}
 	if err := validateNativeObserverLifecycle(state); err != nil {
 		return err
 	}
@@ -1349,6 +1435,9 @@ func validateTurnPolicyState(policy TurnPolicyState, players map[string]bool) er
 func CheckInvariants(state State) error { return ValidateState(state) }
 
 func CanonicalStateJSON(state State) ([]byte, error) {
+	if state.NativeSourcePreflight {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
 	if err := ValidateState(state); err != nil {
 		return nil, err
 	}
@@ -1371,6 +1460,9 @@ func CanonicalStateHash(state State) (string, error) {
 // GameplayStateJSON is the stable hash projection of State. It retains every
 // authoritative field while explicitly excluding audit-only timestamps.
 func GameplayStateJSON(state State) ([]byte, error) {
+	if state.NativeSourcePreflight {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
 	if err := ValidateState(state); err != nil {
 		return nil, err
 	}
@@ -1434,6 +1526,9 @@ func decodeCanonicalStateJSON(data []byte) (State, error) {
 	if err := validateNativeWorldStateJSON(data); err != nil {
 		return State{}, err
 	}
+	if err := validateNativeSourceTurnJSON(data); err != nil {
+		return State{}, err
+	}
 	if err := validateNativePhysicalOrderStateJSON(data); err != nil {
 		return State{}, err
 	}
@@ -1477,6 +1572,7 @@ func cloneIntMap(input map[string]int) map[string]int {
 }
 
 func cloneStateForNormalization(state State) State {
+	state.NativeSourceTurn = cloneNativeSourceTurn(state.NativeSourceTurn)
 	state.NativeObserverLifecycle = cloneNativeObserverLifecycle(state.NativeObserverLifecycle)
 	state.NativePhysicalOrder = cloneNativePhysicalOrder(state.NativePhysicalOrder)
 	state.NativeDiplomaticGenesis = cloneNativeDiplomaticGenesis(state.NativeDiplomaticGenesis)

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -105,6 +106,16 @@ func retailRuntimePin(dataDir string, options ...string) (engine.RulesPin, error
 }
 
 func loadStartControllers(tx *sqlx.Tx, players []GamePlayer) error {
+	return loadStartControllersContext(context.Background(), tx, players)
+}
+
+func loadStartControllersContext(ctx context.Context, tx *sqlx.Tx, players []GamePlayer) error {
+	if ctx == nil {
+		return fmt.Errorf("start controller load requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if tx == nil {
 		return fmt.Errorf("start controller load requires a transaction")
 	}
@@ -115,7 +126,7 @@ func loadStartControllers(tx *sqlx.Tx, players []GamePlayer) error {
 		AccountID  int64  `db:"account_id"`
 		Controller string `db:"controller_kind"`
 	}
-	if err := tx.Select(&rows, `SELECT account_id, controller_kind FROM game_players WHERE game_id = $1`, players[0].GameID); err != nil {
+	if err := tx.SelectContext(ctx, &rows, `SELECT account_id, controller_kind FROM game_players WHERE game_id = $1`, players[0].GameID); err != nil {
 		return fmt.Errorf("load start controllers: %w", err)
 	}
 	controllers := make(map[int64]string, len(rows))
@@ -133,6 +144,16 @@ func loadStartControllers(tx *sqlx.Tx, players []GamePlayer) error {
 }
 
 func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine.RulesPin, players []GamePlayer) (engine.State, error) {
+	return initialGameplayStateWithNativeSetup(context.Background(), snapshot, style, pin, players, NativeConstructionOptions{})
+}
+
+func initialGameplayStateWithNativeSetup(ctx context.Context, snapshot world.WorldSnapshot, style string, pin engine.RulesPin, players []GamePlayer, native NativeConstructionOptions) (engine.State, error) {
+	if ctx == nil {
+		return engine.State{}, fmt.Errorf("game construction requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return engine.State{}, err
+	}
 	if snapshot.Config.StartingSettlers > MaxStartingSettlers {
 		return engine.State{}, fmt.Errorf("%w: starting_settlers must not exceed 12", errStartingAdvanceSetup)
 	}
@@ -178,6 +199,9 @@ func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine
 		state.Topology = &geometry
 	}
 	for _, tile := range snapshot.Tiles {
+		if err := ctx.Err(); err != nil {
+			return engine.State{}, err
+		}
 		var ruin *engine.Ruin
 		if tile.Ruin {
 			rng := world.NewDeterministicRNG(int64(snapshot.Turn.RNGState)).Split("ruin-roll:" + tileID(tile.X, tile.Y))
@@ -200,6 +224,9 @@ func initialGameplayState(snapshot world.WorldSnapshot, style string, pin engine
 			return engine.State{}, fmt.Errorf("generated resource is outside pinned original catalog")
 		}
 		state.Tiles = append(state.Tiles, engine.Tile{ID: tileID(tile.X, tile.Y), X: tile.X, Y: tile.Y, Terrain: terrain, River: tile.River, GoodID: tile.GoodID, Ruin: ruin, Open: true})
+	}
+	if runtime.NativeController != nil {
+		return initialNativeGameplayState(ctx, state, snapshot, players, spawnTileIDs, runtime, native)
 	}
 	nativeCreationOrder := make([]string, 0, len(players))
 	for index, player := range players {
@@ -372,7 +399,17 @@ func startController(value string) (string, error) {
 }
 
 func createStartedGameplay(tx *sqlx.Tx, snapshot world.WorldSnapshot, game *Game, players []GamePlayer, sources engine.Sources) error {
-	if err := loadStartControllers(tx, players); err != nil {
+	return createStartedGameplayContext(context.Background(), tx, snapshot, game, players, sources)
+}
+
+func createStartedGameplayContext(ctx context.Context, tx *sqlx.Tx, snapshot world.WorldSnapshot, game *Game, players []GamePlayer, sources engine.Sources) error {
+	if ctx == nil {
+		return fmt.Errorf("gameplay startup requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := loadStartControllersContext(ctx, tx, players); err != nil {
 		return err
 	}
 	pin, err := serverRuntimePinForSetupRules(game.RulesJSON)
@@ -383,17 +420,40 @@ func createStartedGameplay(tx *sqlx.Tx, snapshot world.WorldSnapshot, game *Game
 	if err != nil {
 		return err
 	}
-	rulesJSON := []byte(pin.Definitions)
-	state, err := initialGameplayState(snapshot, game.Style, pin, players)
-	if err != nil {
-		return fmt.Errorf("derive initial gameplay state: %w", err)
+	return persistStartedGameplayContext(ctx, tx, snapshot, game, players, pin, sources)
+}
+
+// The caller selected/roster-bound this immutable server pin and loaded actual
+// persisted controllers. This is the SAME startup transaction/body for every
+// profile; the private seam does not expose a request-selected native profile.
+func persistStartedGameplayContext(ctx context.Context, tx *sqlx.Tx, snapshot world.WorldSnapshot, game *Game, players []GamePlayer, pin engine.RulesPin, sources engine.Sources) error {
+	if ctx == nil || tx == nil || game == nil || len(players) == 0 {
+		return fmt.Errorf("gameplay startup persistence requires original context/transaction/game/roster")
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	rulesJSON := []byte(pin.Definitions)
 	runtime, err := rules.CompileRuntime(pin.Definitions, pin.ContentHash)
 	if err != nil {
 		return err
 	}
-	if err := provisionBarbarians(tx, game.ID, &state, &runtime); err != nil {
-		return err
+	var state engine.State
+	if runtime.NativeController != nil {
+		if snapshot.GameID != game.ID {
+			return fmt.Errorf("native startup world/game identity mismatch")
+		}
+		state, err = initialNativeGameplayStateInTx(ctx, tx, snapshot, game.Style, pin, players)
+	} else {
+		state, err = initialGameplayStateWithNativeSetup(ctx, snapshot, game.Style, pin, players, NativeConstructionOptions{})
+	}
+	if err != nil {
+		return fmt.Errorf("derive initial gameplay state: %w", err)
+	}
+	if runtime.NativeController == nil {
+		if err := provisionBarbarians(tx, game.ID, &state, &runtime); err != nil {
+			return err
+		}
 	}
 	initialJSON, err := engine.CanonicalStateJSON(state)
 	if err != nil {
@@ -403,10 +463,10 @@ func createStartedGameplay(tx *sqlx.Tx, snapshot world.WorldSnapshot, game *Game
 	if err != nil || len(initialRoundTrip.Units) != len(state.Units) {
 		return fmt.Errorf("initial gameplay canonical round trip lost starter units")
 	}
-	if err := world.CreateV1InTx(tx, snapshot, world.RulesetPin{CanonicalJSON: rulesJSON, ContentHash: pin.ContentHash, Version: pin.Version}, initialJSON); err != nil {
+	if err := world.CreateV1InTxContext(ctx, tx, snapshot, world.RulesetPin{CanonicalJSON: rulesJSON, ContentHash: pin.ContentHash, Version: pin.Version}, initialJSON); err != nil {
 		return err
 	}
-	next, events, result, err := engine.Apply(state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: "game-start", ActorPlayerID: state.Phase.ActivePlayerOrder[0], Type: engine.CommandNoop}, pin, sources)
+	next, events, result, err := engine.ApplyContext(ctx, state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: "game-start", ActorPlayerID: state.Phase.ActivePlayerOrder[0], Type: engine.CommandNoop}, pin, sources)
 	if err != nil {
 		return fmt.Errorf("initialize gameplay event: %w", err)
 	}
@@ -427,5 +487,5 @@ func createStartedGameplay(tx *sqlx.Tx, snapshot world.WorldSnapshot, game *Game
 		return err
 	}
 	commandHash := sha256.Sum256([]byte("game-start"))
-	return gameplaystore.PersistCommandInTx(tx, 0, gameplaystore.Aggregate{GameID: snapshot.GameID, StateSchemaVersion: gameplaystore.StateSchemaV1, Revision: next.Revision, LastEventSequence: next.EventSequence, CanonicalStateJSON: nextJSON, Ruleset: gameplaystore.RulesetPin{CanonicalJSON: rulesJSON, ContentHash: pin.ContentHash, Version: pin.Version}}, gameplaystore.CommandReceipt{GameID: snapshot.GameID, ActorPlayerID: players[0].ID, IdempotencyKey: "game-start", PayloadSHA256: hex.EncodeToString(commandHash[:]), ResultJSON: resultJSON, ResultingRevision: next.Revision, ResultingEventSequence: next.EventSequence}, []gameplaystore.Event{{GameID: snapshot.GameID, Sequence: events[0].Sequence, Revision: next.Revision, Ordinal: events[0].Ordinal, ID: events[0].ID, Type: events[0].Type, PayloadJSON: payload}})
+	return gameplaystore.PersistCommandInTxContext(ctx, tx, 0, gameplaystore.Aggregate{GameID: snapshot.GameID, StateSchemaVersion: gameplaystore.StateSchemaV1, Revision: next.Revision, LastEventSequence: next.EventSequence, CanonicalStateJSON: nextJSON, Ruleset: gameplaystore.RulesetPin{CanonicalJSON: rulesJSON, ContentHash: pin.ContentHash, Version: pin.Version}}, gameplaystore.CommandReceipt{GameID: snapshot.GameID, ActorPlayerID: players[0].ID, IdempotencyKey: "game-start", PayloadSHA256: hex.EncodeToString(commandHash[:]), ResultJSON: resultJSON, ResultingRevision: next.Revision, ResultingEventSequence: next.EventSequence}, []gameplaystore.Event{{GameID: snapshot.GameID, Sequence: events[0].Sequence, Revision: next.Revision, Ordinal: events[0].Ordinal, ID: events[0].ID, Type: events[0].Type, PayloadJSON: payload}})
 }

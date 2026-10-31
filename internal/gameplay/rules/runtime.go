@@ -15,6 +15,7 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	NativeTurnLifecycleVersion        string                                `json:"native_turn_lifecycle_version,omitempty"`
 	NativePhysicalOrderVersion        string                                `json:"native_physical_order_version,omitempty"`
 	NativeNuclearAttack               *RuntimeNativeNuclearAttack           `json:"native_nuclear_attack,omitempty"`
 	NativeActionContext               *RuntimeNativeActionContext           `json:"native_action_context,omitempty"`
@@ -631,6 +632,9 @@ func CompileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 }
 
 func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error) {
+	if err := validateNativeTurnLifecycleJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	canonical, err := CanonicalDefinitions(definitions)
 	if err != nil {
 		return RuntimeRules{}, err
@@ -818,6 +822,9 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if err := validateNativeTurnLifecycle(runtime); err != nil {
+		return err
+	}
 	if err := ValidateNativePublicWorksRuntime(runtime); err != nil {
 		return err
 	}

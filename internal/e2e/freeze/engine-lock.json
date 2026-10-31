@@ -38,8 +38,16 @@
       "sha256": "6c4e569ee8efd418b07c66026a96689ba914338e4bb3c7ebf61990222c34d945"
     },
     {
+      "path": "internal/game/native_startup.go",
+      "sha256": "8c6ecd731bef1249f5994979b07cfc7b6b95bc7b7bfc4860f8bc561b01f4895d"
+    },
+    {
+      "path": "internal/game/native_startup_transaction.go",
+      "sha256": "90efc3354684c3846cf3ae8fb5cad050589786e3a2a0bd2056e61cab30ca4720"
+    },
+    {
       "path": "internal/game/player_endpoints.go",
-      "sha256": "526db5bc4ecf8d6c4162d8465a3cbc164927fddf9f244b99151bda83e8129e8a"
+      "sha256": "396aea7fc35fc2ca2fd2b36707f6cabe19f42f08ce1062b63aeec2d187c1984a"
     },
     {
       "path": "internal/game/retail_network_rules.go",
@@ -55,7 +63,7 @@
     },
     {
       "path": "internal/game/start_gameplay.go",
-      "sha256": "6bd694015cd2ac8c0a93fa07149a506f08335feb89eef0b381f166fb7af6c0dd"
+      "sha256": "49205633a3b9bf2ac537ee91703b11beff9504e6665c2f2e2083e07d23d6cd93"
     },
     {
       "path": "internal/game/starting_advances.go",
@@ -795,7 +803,7 @@
     },
     {
       "path": "internal/gameplay/engine/barbarians.go",
-      "sha256": "96383017351fb5f006df54fd0d35b206168422a04e077e9dd71a0e746aac96cf"
+      "sha256": "1e55492aa2523572838331697a8e0c82ce49f001d2a0d92e8e87fb447d9ffa97"
     },
     {
       "path": "internal/gameplay/engine/cities.go",
@@ -855,7 +863,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "8afbdc3a466483edecfed9874fa74594b8500ad0d216efe96b5269434a2eeaf0"
+      "sha256": "7c7d7fcc2a979168cc0b92858e65f53fa9851ba5ae3880d4648c59adcee8c6f2"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -1039,7 +1047,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_nuclear_attack.go",
-      "sha256": "42fcd3c3a155c6228c4eb407c68d8b9a6567ad2e88cdf740651dee5875bc2565"
+      "sha256": "d9fd74f7186d21431b33b08f35fa011b8e98e04b01883067c70000b091efe2c7"
     },
     {
       "path": "internal/gameplay/engine/native_observer_lifecycle.go",
@@ -1082,6 +1090,10 @@
       "sha256": "25c6b218a5ba566a572d77a1462774cfd673e32d7113acb1ff910750e05ee604"
     },
     {
+      "path": "internal/gameplay/engine/native_source_turn.go",
+      "sha256": "58e55276fb48f4343f670b140397c84f8427fdcca54eeab2ffec9c89dd32708c"
+    },
+    {
       "path": "internal/gameplay/engine/native_unit_fuel.go",
       "sha256": "2c9ff8bb9acb2e7a51df21a1338c64ad29a83e3f9300f393d441d19097235363"
     },
@@ -1095,7 +1107,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "a941ec1233a8164f968b10ed522da2236f0401c9b3f39eab2e8df1a61ce7f5c4"
+      "sha256": "4c82f20d5f5882285e5f484e72483845e0932077376e9e976c71e16cfd38eac4"
     },
     {
       "path": "internal/gameplay/engine/policy_state.go",
@@ -1183,7 +1195,7 @@
     },
     {
       "path": "internal/gameplay/engine/units.go",
-      "sha256": "b156110046d9bdaf59fb5d08743b6965576182c75a0a44750cda18959de73f65"
+      "sha256": "c225384befb5590e7ed59a88f4dfbd04bbe1f2942a7fb15929e1b5712eee030f"
     },
     {
       "path": "internal/gameplay/engine/war.go",
@@ -1330,6 +1342,10 @@
       "sha256": "1f3fccc5b7832a43143bd8313d82ed95426155ef3469d6236b914686aee985df"
     },
     {
+      "path": "internal/gameplay/rules/native_source_turn.go",
+      "sha256": "0ae3cf1447a651c83c93f044bc1d2464d9a268dd849d65bf44386355f438880e"
+    },
+    {
       "path": "internal/gameplay/rules/native_strategic_constructor.go",
       "sha256": "e63ccca4a97b7bcf5f86ef5cba314d1f9325ec898ee5bc78bfb83acc98830041"
     },
@@ -1439,7 +1455,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "636db88ec890ed9603e5893e778d12b99e7b3c937dbb513046c3327ce1b69100"
+      "sha256": "8d050c9b949e2cc55786f2f36f88bd59b909f629dc3eea5d403ce89f1a12c6a5"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -1559,7 +1575,7 @@
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "6ad9d99ba8e88178457b486fadc806ba39e0b7fd9fe7f69275780a3c3a68ede3"
+      "sha256": "7f16c3956137086f0f2825eb36594841f0bf8a689964d91cea5e35aa50f3481d"
     },
     {
       "path": "internal/gameplay/service/takeover.go",
@@ -1760,6 +1776,10 @@
     {
       "path": "internal/world/store.go",
       "sha256": "d92b4f247e3f0c3c61a8ae5cc9264465a33388dad03499c7bfc316a45376b656"
+    },
+    {
+      "path": "internal/world/store_context.go",
+      "sha256": "6a1bab47947433aceaeec7e4f11c770d9f13e0144f1cadeeb686a56064b85d95"
     },
     {
       "path": "main.go",

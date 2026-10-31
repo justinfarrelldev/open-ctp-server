@@ -392,15 +392,25 @@ func (f *NativeNuclearAttackPreflight) flightBudgets(movers []Unit, weapon strin
 }
 
 func executeNativeNuclearAttack(state *State, actor string, request NativeNuclearAttackRequest, runtime *rules.RuntimeRules) (string, error) {
-	frame, err := PrepareNativeNuclearAttack(context.Background(), *state, actor)
+	return executeNativeNuclearAttackContext(context.Background(), state, actor, request, runtime)
+}
+
+func executeNativeNuclearAttackContext(ctx context.Context, state *State, actor string, request NativeNuclearAttackRequest, runtime *rules.RuntimeRules) (string, error) {
+	if ctx == nil || state == nil {
+		return "", ErrNativeNuclearAttackUnavailable
+	}
+	frame, err := PrepareNativeNuclearAttack(ctx, *state, actor)
 	if err != nil {
 		return "", err
 	}
-	flight, err := frame.plan(context.Background(), request)
+	flight, err := frame.plan(ctx, request)
 	if err != nil {
 		return "", err
 	}
 	for _, id := range flight.path[:len(flight.path)-1] {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
 		if err := moveUnitWithNativeFuel(state, actor, moveUnitPayload{UnitID: request.UnitID, Path: []string{id}}, runtime, runtime.NativeNuclearAttack); err != nil {
 			return "", err
 		}

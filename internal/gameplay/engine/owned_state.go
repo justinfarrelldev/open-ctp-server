@@ -12,11 +12,12 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-// cloneOwnedState is the execution clone, equivalent to the former canonical
-// JSON encode/decode round trip without serializing and reparsing the entire
-// world. JSON omission, raw-message escaping, timestamps and custom codecs must
-// remain identical; a plain shallow copy or JSON-agnostic deep clone is unsafe.
-// Durable serialization still uses CanonicalStateJSON unchanged.
+// cloneOwnedState is the execution clone, equivalent for canonical inputs to
+// the former JSON round trip without serializing/reparsing the entire world.
+// JSON omission, raw-message escaping, timestamps and custom codecs must remain
+// identical. The explicit deny-only preflight flag survives execution clones;
+// such counterfactual inputs cannot use durable serialization or artifact hashes.
+// A plain shallow copy or JSON-agnostic deep clone is unsafe.
 func cloneOwnedState(state State) (State, error) {
 	if err := ValidateState(state); err != nil {
 		return State{}, err
@@ -26,6 +27,10 @@ func cloneOwnedState(state State) (State, error) {
 		return State{}, err
 	}
 	next := value.Interface().(State)
+	// Denial is monotonic through counterfactual execution branches. Unlike
+	// canonical metadata it is never JSON, but dropping it here would launder
+	// a nested probe into a current physical source frame.
+	next.NativeSourcePreflight = state.NativeSourcePreflight
 	if err := normalizeState(&next); err != nil {
 		return State{}, err
 	}

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,6 +72,16 @@ type armyUnitPayload struct {
 }
 
 func applyUnitCommand(state *State, command Command, runtime *rules.RuntimeRules) (string, error) {
+	return applyUnitCommandContext(context.Background(), state, command, runtime)
+}
+
+func applyUnitCommandContext(ctx context.Context, state *State, command Command, runtime *rules.RuntimeRules) (string, error) {
+	if ctx == nil {
+		return "", errors.New("unit command requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if err := activeActor(*state, command.ActorPlayerID); err != nil {
 		return "", err
 	}
@@ -158,7 +169,7 @@ func applyUnitCommand(state *State, command Command, runtime *rules.RuntimeRules
 			if err := decodePayload(command.Payload, &request); err != nil {
 				return "", err
 			}
-			return executeNativeNuclearAttack(state, command.ActorPlayerID, request, runtime)
+			return executeNativeNuclearAttackContext(ctx, state, command.ActorPlayerID, request, runtime)
 		}
 		var payload nuclearAttackPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
