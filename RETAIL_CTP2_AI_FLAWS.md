@@ -704,6 +704,14 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Status:** Parent independently reread source; corrected ordinary world aftermath and shallow-only/sea/land/air/mixed-cargo/missing-data/restart/RNG regressions approved and pending in ecology/physical lifecycle lanes. Source phase0 versus later-phase improvement deletion is kept separate; no blanket overlay deletion or old-terrain bonus. No default activation.
 
+## AI-082 — Flooded terrain retains stale road permission for otherwise incompatible units
+
+**Source:** `gs/world/WrldPoll.cpp:ConvertToShallowWater:266–279` changes the terrain/movement and clears river/canal bits, but leaves road bits. `gs/world/WrlEnv.cpp:World::SetMovementType:421–429` clears ONLY the movement mask. `gs/world/cellunitlist.cpp:CellUnitList::CanEnter:37–96` accepts land-capable units from `k_MASK_ENV_ROAD` in both movement-intersection and per-member branches, without checking whether that improvement has a current-terrain effect. Thus a retained land-only road identity can confer land survival/entry after conversion to shallow water even when its actual source effect no longer applies. This is source control/data-flow evidence, not an original-binary trace. AI-081's earlier direct FloodArmies predicate is a separate branch.
+
+**Chosen correction:** Keep source-appropriate retained improvement identities, but derive road movement/entry/yield permission from a COMPLETED actual CURRENT-terrain applicable effect. Known no effect grants none; missing required source profile remains unknown. Do not copy stale flat effects/raw road permission, blanket-delete legitimate current ocean infrastructure or convert missing data into land capability. The shared canonical source stack predicate and ordinary PW/movement/economy must use this same current-effect rule for humans and AI; actual canal-clear and city-exemption chronology remains separately audited.
+
+**Status:** Parent independently checked the three source links; source-first shared stack/occupied-world/PW integration and stale-road/current-ocean-road/zero-intersection/cargo/source-order/restart/RNG regressions are approved and in progress. No full native world/controller activation claimed.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
