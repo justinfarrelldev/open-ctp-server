@@ -886,7 +886,7 @@ func legalActions(ctx context.Context, state engine.State, projection Projection
 	}
 	if projection.PlanningStatus == PlanningStatusQueued {
 		actions = append(actions, managementActions(state, projection, playerID, inspector)...)
-		actions = append(actions, independentQueuedUnitActions(ctx, state, projection, playerID)...)
+		actions = append(actions, independentQueuedUnitActions(ctx, state, projection, playerID, inspector)...)
 	} else {
 		for _, order := range projection.MovementOrders {
 			actions = append(actions, action(engine.CommandCancelMovementOrder, "cancel-movement-order", order.UnitID, "", map[string]string{"unit_id": order.UnitID}, []string{"unit_id"}))
@@ -900,7 +900,7 @@ func legalActions(ctx context.Context, state engine.State, projection Projection
 		actions = append(actions, productionActions(state, projection, playerID)...)
 		actions = append(actions, governorActions(projection, playerID)...)
 		actions = append(actions, publicWorksTerrainActions(projection, playerID)...)
-		actions = append(actions, unitActions(projection, playerID)...)
+		actions = append(actions, unitActions(projection, playerID, inspector)...)
 	}
 	if projection.PlanningStatus != PlanningStatusQueued || managementTimingEnabled(projection) {
 		sales, err := nativeBuildingSaleActions(ctx, projection, playerID, inspector)
@@ -1633,7 +1633,7 @@ func projectedCitySuggestion(projection Projection, playerID string) string {
 	return engine.SuggestedCityName(names)
 }
 
-func unitActions(projection Projection, playerID string) []ActionProjection {
+func unitActions(projection Projection, playerID string, prepared ...*engine.Inspector) []ActionProjection {
 	tiles := projectedTiles(projection)
 	units := projectedUnits(projection)
 	cities := projectedCities(projection)
@@ -1653,18 +1653,25 @@ func unitActions(projection Projection, playerID string) []ActionProjection {
 			actions = append(actions, disembarkActions(projection, tiles, units, unit)...)
 			continue
 		}
-		if unit.ArmyID == "" && unit.TileID != "" {
+		if projectedIndependentUnit(projection, unit, prepared...) && unit.TileID != "" {
 			actions = append(actions, action(engine.CommandArmyCreate, "army-create", unit.ID, "", map[string]any{"army_id": "client-army-" + unit.ID, "unit_ids": []string{unit.ID}}, []string{"army_id", "unit_ids"}))
 		}
 		if unit.TileID != "" && !unit.Fortified && projectedUnitCanFortify(unit.Effects) {
 			actions = append(actions, action(engine.CommandFortify, "fortify", unit.ID, unit.TileID, map[string]string{"unit_id": unit.ID}, []string{"unit_id"}))
 		}
-		if unit.ArmyID == "" && unit.TileID != "" && hasEffect(unit.Effects, engine.EffectSettler) && foundingSiteAvailable(projection, tiles, unit.TileID) {
+		foundingSubject := unit.ArmyID == ""
+		if projection.Rules != nil && projection.Rules.NativeArmyRosterVersion != "" {
+			foundingSubject = false
+			if len(prepared) == 1 && prepared[0] != nil {
+				foundingSubject = prepared[0].FoundingUnitEligible(unit.ID, playerID)
+			}
+		}
+		if foundingSubject && unit.TileID != "" && hasEffect(unit.Effects, engine.EffectSettler) && foundingSiteAvailable(projection, tiles, unit.TileID) {
 			actions = append(actions, action(engine.CommandFoundCity, "found-city", unit.ID, unit.TileID, map[string]string{"unit_id": unit.ID, "city_id": "client-city-" + unit.ID, "name": projectedCitySuggestion(projection, playerID)}, []string{"unit_id", "city_id", "name"}))
 		}
 		actions = append(actions, upgradeActions(projection, unit)...)
 		actions = append(actions, moveActions(projection, tiles, unit)...)
-		actions = append(actions, embarkActions(projection, unit)...)
+		actions = append(actions, embarkActions(projection, unit, prepared...)...)
 		actions = append(actions, combatActions(projection, tiles, unit)...)
 		actions = append(actions, bombardActions(projection, tiles, unit)...)
 		actions = append(actions, nuclearAttackActions(cities, unit)...)
@@ -1910,8 +1917,17 @@ func moveActions(projection Projection, tiles map[string]TileProjection, unit Un
 	return actions
 }
 
-func embarkActions(projection Projection, unit UnitProjection) []ActionProjection {
-	if unit.TileID == "" || unit.ArmyID != "" {
+func projectedIndependentUnit(projection Projection, unit UnitProjection, prepared ...*engine.Inspector) bool {
+	if projection.Rules == nil || projection.Rules.NativeArmyRosterVersion == "" {
+		return unit.ArmyID == ""
+	}
+	return projectedNativeSingleton(projection, unit, prepared...)
+}
+func projectedNativeSingleton(projection Projection, unit UnitProjection, prepared ...*engine.Inspector) bool {
+	return projection.Rules != nil && projection.Rules.NativeArmyRosterVersion == rules.NativeArmyRosterVersion && len(prepared) == 1 && prepared[0] != nil && prepared[0].NativeSingletonUnit(unit.ID, unit.OwnerID)
+}
+func embarkActions(projection Projection, unit UnitProjection, prepared ...*engine.Inspector) []ActionProjection {
+	if unit.TileID == "" || !projectedIndependentUnit(projection, unit, prepared...) {
 		return nil
 	}
 	actions := make([]ActionProjection, 0)

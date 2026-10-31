@@ -18,7 +18,7 @@ func TestEngineLock(t *testing.T) {
 	if err := Validate(root, lock); err != nil {
 		t.Fatal(err)
 	}
-	const expectedProductionFiles = 471
+	const expectedProductionFiles = 472
 	if len(lock.Entries) != expectedProductionFiles {
 		t.Fatalf("manifest entry count = %d, want %d", len(lock.Entries), expectedProductionFiles)
 	}

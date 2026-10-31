@@ -98,7 +98,7 @@ func queueObject(raw json.RawMessage) (map[string]json.RawMessage, bool) {
 	}
 	return out, true
 }
-func independentQueuedUnitActions(ctx context.Context, state engine.State, p Projection, actor string) []ActionProjection {
+func independentQueuedUnitActions(ctx context.Context, state engine.State, p Projection, actor string, prepared ...*engine.Inspector) []ActionProjection {
 	if ctx == nil || ctx.Err() != nil || !physicalQueueAdvertisementEnabled(p) {
 		return nil
 	}
@@ -204,7 +204,7 @@ func independentQueuedUnitActions(ctx context.Context, state engine.State, p Pro
 	}
 	// Retain ordinary target visibility/readiness/fuel/ability producers intact.
 	// Filter every acting reference, including the destination transport/group.
-	actions := unitActions(p, actor)
+	actions := unitActions(p, actor, prepared...)
 	out := actions[:0]
 	for _, a := range actions {
 		if ctx.Err() != nil {

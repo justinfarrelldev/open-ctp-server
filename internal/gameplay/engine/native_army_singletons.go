@@ -147,7 +147,10 @@ func createNativeSingletonArmy(state *State, unitID, role string) error {
 }
 func nativeSingletonSource(state *State, u Unit) bool {
 	a, ok := armyByID(state, u.ArmyID)
-	return ok && a.OwnerID == u.OwnerID && len(a.UnitIDs) == 1 && a.UnitIDs[0] == u.ID
+	return ok && nativeSingletonMember(u, a)
+}
+func nativeSingletonMember(u Unit, a *Army) bool {
+	return a != nil && a.ID == u.ArmyID && a.OwnerID == u.OwnerID && len(a.UnitIDs) == 1 && a.UnitIDs[0] == u.ID
 }
 func nativeArmyRequestAllowed(state *State, id string) error {
 	enabled, err := nativeArmyRosterEnabled(state)

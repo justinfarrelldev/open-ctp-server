@@ -823,7 +823,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "7bcdaa0004da0a05a99bce78e3c3da64fdeefda8a57534b3ce484e756655cf69"
+      "sha256": "5fc9d908a85429c4784461c44b7e64febc19d5e63d02c97f16efd4d2a152e64e"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -907,7 +907,7 @@
     },
     {
       "path": "internal/gameplay/engine/inspection.go",
-      "sha256": "63088805b662563b2f3105fee46069884efaa2a92a0ca3748b7d6d9092410087"
+      "sha256": "70b18164651476d6b7d7f7b5c4100a8ad50a70ea36160a2b362c7f830b1eebf8"
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
@@ -943,11 +943,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_army_roster.go",
-      "sha256": "06351d093c910af5e8c273cec739b514b20a0f454fc674834d971d26e7564e8e"
+      "sha256": "a3239d98c1fda99846c53b66fa26a57b524ac221ae8140f481364d4dcc35a8ac"
     },
     {
       "path": "internal/gameplay/engine/native_army_singletons.go",
-      "sha256": "6e712aeb00029a59898df262fe4c90d16b6b0065ba40eb11a3e1ad6b87b30d1b"
+      "sha256": "58d63f90783cfc7e58d395997d2b5110fc2459bcdefc265d8719ec9cc979226c"
     },
     {
       "path": "internal/gameplay/engine/native_barbarian_birth.go",
@@ -1128,6 +1128,10 @@
     {
       "path": "internal/gameplay/engine/native_rules_canonical.go",
       "sha256": "25c6b218a5ba566a572d77a1462774cfd673e32d7113acb1ff910750e05ee604"
+    },
+    {
+      "path": "internal/gameplay/engine/native_singleton_founding.go",
+      "sha256": "0742a1c79243b9ff1698b74ac1e391de7f6c3abb2bbf809b3cac53c64c11b51a"
     },
     {
       "path": "internal/gameplay/engine/native_source_turn.go",
@@ -1739,7 +1743,7 @@
     },
     {
       "path": "internal/gameplay/visibility/physical_queue_advertisement.go",
-      "sha256": "4229779ad800d0e4b1881702d6ed1d3a0fb489d133330f436f6ea3c4a1af7e34"
+      "sha256": "feaa6485fa56217005ee17b70fe8d9dbbc9e516d60b2e7a610ec7e6c0efa123f"
     },
     {
       "path": "internal/gameplay/visibility/player_identity.go",
@@ -1767,7 +1771,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "b1a2a2eceffa0f964708e8635a9d839f8bd0143631288a509330241ee74793fd"
+      "sha256": "1a3701ab198af0b6ea83f549b044d4804cf02aa0416fe3a7e141c54dfaa0619f"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

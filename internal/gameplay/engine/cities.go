@@ -633,7 +633,14 @@ func foundCity(state *State, actor string, payload FoundCityPayload, runtimeOpti
 		return errors.New("city id already exists")
 	}
 	unit, err := ownedUnit(state, actor, payload.UnitID)
-	if err != nil || unit.TransportID != "" || unit.ArmyID != "" || !hasEffect(unit.Effects, EffectSettler) {
+	if err != nil {
+		return errors.New("unit cannot found a city")
+	}
+	var sourceArmy *Army
+	if army, known := armyByID(state, unit.ArmyID); known {
+		sourceArmy = army
+	}
+	if !foundingUnitEligiblePrepared(state, *unit, runtime, sourceArmy) {
 		return errors.New("unit cannot found a city")
 	}
 	tile, ok := tileByID(*state, unit.TileID)

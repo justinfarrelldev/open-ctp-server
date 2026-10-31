@@ -65,13 +65,19 @@ func nativeArmyRosterEnabled(state *State) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	return nativeArmyRosterEnabledWithRuntime(state, rt)
+}
+func nativeArmyRosterEnabledWithRuntime(state *State, rt *rules.RuntimeRules) (bool, error) {
+	if state == nil {
+		return false, ErrNativeArmyRosterUnknown
+	}
 	if rt == nil || rt.NativeArmyRosterVersion == "" {
 		if state.NativeArmyRoster != nil {
 			return false, ErrNativeArmyRosterUnknown
 		}
 		return false, nil
 	}
-	if state.NativeArmyRoster == nil || state.NativeArmyRoster.Version != rules.NativeArmyRosterVersion || state.NativePhysicalOrder == nil || state.NativeArmyRoster.RulesHash != state.Rules.ContentHash || state.AIControl == nil || state.NativeArmyRoster.CatalogHash != state.AIControl.CatalogHash {
+	if rt.NativeArmyRosterVersion != rules.NativeArmyRosterVersion || state.NativeArmyRoster == nil || state.NativeArmyRoster.Version != rules.NativeArmyRosterVersion || state.NativePhysicalOrder == nil || state.NativeArmyRoster.RulesHash != state.Rules.ContentHash || state.AIControl == nil || state.NativeArmyRoster.CatalogHash != state.AIControl.CatalogHash {
 		return false, ErrNativeArmyRosterUnknown
 	}
 	return true, nil
