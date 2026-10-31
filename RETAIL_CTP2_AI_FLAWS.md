@@ -712,6 +712,14 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Status:** Parent independently checked the three source links; source-first shared stack/occupied-world/PW integration and stale-road/current-ocean-road/zero-intersection/cargo/source-order/restart/RNG regressions are approved and in progress. No full native world/controller activation claimed.
 
+## AI-083 — Temporary unit visibility reads the wrong slot and leaks other viewers' bits
+
+**Source:** `gs/gameobj/UnitData.h:VisibilityDurationArray:56–106` implements GetCurrentVisibility(player) as m_array[GetArrayIndex(player) & (1 << player)], rather than masking the selected slot's CONTENT. GetArrayIndex returns only0/1, so player>=1 always reads slot0 irrespective of its current phase; the returned full word also includes OTHER viewers' bits. `UnitData.cpp:BeginTurnVision:1869–1893` ORs that word into m_temp_visibility after advancing the viewer phase; `ForceVisibleDuration:4671–4677` supplies the per-viewer duration. This can preserve/widen unintended temporary visibility. These are source/type/data-flow findings, not an original-binary trace. The0/1 array index does NOT establish an out-of-bounds read from this expression.
+
+**Chosen correction:** Read the actual viewer's slot, then mask ONLY that viewer's bounded unsigned bit. Implement legitimate Standard-detection map disclosure per unit/per actual viewer with expiration at the next genuine viewer BeginTurnVision callback, never a guessed global Turn+1. Keep ordinary LOS independent; removing a temporary grant must not hide an ordinarily visible unit or extend stale disclosure. No cross-viewer visibility, hidden canonical refresh, private city effects, replay resurrected unit identity or load/query-minted intelligence.
+
+**Status:** Parent independently verified source array/caller chain; source-first normal map-disclosure producer, per-viewer actual expiry/projection/gateway, lifetime/restart/partial-callback/RNG/privacy regressions and native phase integration are in progress. Complete map/native-controller acceptance remains open; no new default activation or independent-binary claim.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
