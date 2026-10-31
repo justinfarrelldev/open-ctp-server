@@ -720,6 +720,14 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Status:** Parent independently verified source array/caller chain; source-first normal map-disclosure producer, per-viewer actual expiry/projection/gateway, lifetime/restart/partial-callback/RNG/privacy regressions and native phase integration are in progress. Complete map/native-controller acceptance remains open; no new default activation or independent-binary claim.
 
+## AI-084 — Fresh readiness reads an uninitialized transition delta
+
+**Source:** `gs/gameobj/Readiness.h:30` declares double m_delta; `Readiness.cpp:MilitaryReadiness:30–42` initializes WAR/HP1.0/cost0/turnStarted-1 but not m_delta. `Player.cpp:428` constructs it and `Player.cpp:620` calls SetLevel(WAR); SetLevel's same-level early return prevents delta initialization. The first actual `Player::BeginTurnAllCities` readiness BeginTurn reads m_delta in `Readiness.cpp:72–87`, so fresh behavior depends on uninitialized memory. This is a source constructor/control-flow finding, not an original-binary run or deterministic symptom claim.
+
+**Chosen correction:** Initialize delta to0 at the GENUINE readiness constructor, preserving exact HP1.0/WAR and source later SetLevel/BeginTurn arithmetic, thresholds and callback order. Never invent zero delta for an old snapshot with missing retained readiness history; that remains unknown. Current exact raw HP modifier is separate from rounded legacy displays, with finite/positive division guards and no guessed fallback1.
+
+**Status:** Parent independently verified constructor, player initialization and first-read chain; source-first shared raw readiness profile/cache/getter, actual player-begin/set-level, exact-HP consumer/restart/privacy/cancellation regressions and complete native integration are in progress. No full readiness/controller/default activation claim. Professional material-support cost0 is an explicit DIFFERENT source rule, not this uninitialized delta defect.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
