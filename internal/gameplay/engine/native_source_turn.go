@@ -65,6 +65,7 @@ type NativeSourceExecutionFrame struct {
 func (f NativeSourceExecutionFrame) Turn() int                { return f.header.Turn }
 func (f NativeSourceExecutionFrame) Stage() NativeSourceStage { return f.header.Stage }
 func (f NativeSourceExecutionFrame) Actor() string            { return f.header.Actor }
+func (f NativeSourceExecutionFrame) Generation() uint64       { return f.header.Generation }
 
 func nativeSourceTurnSelected(runtime *rules.RuntimeRules) bool {
 	return runtime != nil && runtime.NativeTurnLifecycleVersion == rules.NativeTurnLifecycleVersion
