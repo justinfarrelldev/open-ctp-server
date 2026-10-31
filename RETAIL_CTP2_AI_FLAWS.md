@@ -782,6 +782,14 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 **Status:** Parent independently verified constructor, removal and generation call sites. The fresh shared cell/route kernel must exclude this crash path; implementation and ordinary lifecycle regression acceptance remain in progress.
 
+## AI-091 — City-name usage wraps after 255 uses
+
+**Source:** `gs/gameobj/CivilisationData.h:32` stores each name's use count as `uint8`. `CivilisationData.cpp:GetAnyCityName:168–190` chooses a strict least-used source-order entry; `GetCityName:205–217` derives its suffix from that count; `UseCityName:231–235` increments without checking overflow. At256 uses the count wraps to0, losing naming history and potentially repeatedly favoring that entry over other names with high counts. The separate ReleaseCityName method has no active external caller in the supplied source search. This is source arithmetic/control-flow evidence, not a retail-binary or default-game trigger trace.
+
+**Chosen correction:** A fresh explicitly selected shared founding/name-history profile retains wider checked usage counters and rejects overflow before publication instead of wrapping. Genuine constructor initializes the actual source-name array once; loss/rename do not manufacture a reset or reconstruct prior usage from current names. Preserve source order, actual capital-name rules, legitimate current-name checks and suffix semantics below overflow. Old pins/history remain unchanged; missing old counts stay unknown.
+
+**Status:** Parent independently verified storage, selection, suffix, increment and call sites. The strategic lane has unactivated source-name constructor/kernel WIP with wider counters; full ordinary CreateCity/founding, overflow atomicity and history/restart acceptance remain required. No complete naming/body or native-game certification is claimed.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
