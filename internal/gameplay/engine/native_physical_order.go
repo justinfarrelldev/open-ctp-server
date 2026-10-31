@@ -48,6 +48,8 @@ type OwnNativePhysicalOrderObservation struct {
 	RulesHash   string   `json:"rules_hash"`
 	CatalogHash string   `json:"catalog_hash"`
 	UnitIDs     []string `json:"unit_ids"`
+	// Sorted record keys are transport only, not Player.m_all_armies chronology.
+	Armies []AIPhysicalArmyFact `json:"armies"`
 	// Only owned members, NEVER a completeness/foreign-absence claim for a cell.
 	Cells []NativeCellUnitRoster  `json:"cells"`
 	Cargo []NativeCargoUnitRoster `json:"cargo"`
@@ -438,6 +440,10 @@ func OwnNativePhysicalOrder(state State, actor string) (*OwnNativePhysicalOrderO
 	}
 	p := state.NativePhysicalOrder
 	out := &OwnNativePhysicalOrderObservation{GameID: state.AIControl.GameID, Revision: state.Revision, Sequence: state.EventSequence, Turn: state.Phase.Turn, Version: p.Version, PlayerID: actor, RulesHash: p.RulesHash, CatalogHash: p.CatalogHash, UnitIDs: ids, Cells: []NativeCellUnitRoster{}, Cargo: []NativeCargoUnitRoster{}}
+	out.Armies = physicalArmyFacts(&state, actor, owned)
+	if out.Armies == nil {
+		out.Armies = []AIPhysicalArmyFact{}
+	}
 	for _, row := range p.Cells {
 		members := []string{}
 		for _, id := range row.UnitIDs {
@@ -473,7 +479,7 @@ func validateNativePhysicalOrderStateJSON(raw []byte) error {
 			return err
 		}
 		name := strings.ToLower(key.(string))
-		if name != "native_physical_order" && name != "native_observer_lifecycle" {
+		if name != "native_physical_order" && name != "native_observer_lifecycle" && name != "native_lifecycle_journal" {
 			continue
 		}
 		if seen[name] || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {

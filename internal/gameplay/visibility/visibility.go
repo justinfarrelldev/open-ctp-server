@@ -257,6 +257,8 @@ type ActionProjection struct {
 }
 
 type Projection struct {
+	NativePhysicalOrder  *engine.OwnNativePhysicalOrderObservation     `json:"native_physical_order,omitempty"`
+	NativeLifecycle      *engine.NativeLifecycleCursor                 `json:"native_lifecycle,omitempty"`
 	OwnNativeParticipant *engine.NativeParticipantCursor               `json:"own_native_participant,omitempty"`
 	OwnDiplomaticGenesis *engine.OwnNativeDiplomaticGenesisObservation `json:"own_diplomatic_genesis,omitempty"`
 	OwnNativeIdentity    *engine.NativePlayerIdentity                  `json:"own_native_identity,omitempty"`
@@ -386,6 +388,16 @@ func ProjectContext(ctx context.Context, state engine.State, playerID string) (P
 	}
 	result := Projection{Revision: state.Revision, Turn: state.Phase.Turn, PlanningStatus: planningStatus(state, playerID), Rules: rulesProjection(state), World: worldProjection(state), Calendar: inspector.Calendar()}
 	result.ViewerPlayerID = playerID
+	if state.NativePhysicalOrder != nil {
+		result.NativePhysicalOrder, err = inspector.OwnNativePhysicalOrder(playerID)
+		if err != nil {
+			return Projection{}, err
+		}
+	}
+	result.NativeLifecycle, err = inspector.OwnNativeLifecycleCursor(playerID)
+	if err != nil {
+		return Projection{}, err
+	}
 	result.OwnCommandQueue, err = inspector.OwnCommandQueue(ctx, playerID)
 	if err != nil {
 		return Projection{}, err

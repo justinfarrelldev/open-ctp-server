@@ -10,7 +10,7 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-func nativePhysicalOrderFixture(t *testing.T) State {
+func nativePhysicalOrderFixture(t *testing.T, configure ...func(*rules.RuntimeRules)) State {
 	t.Helper()
 	s, p := nativeIdentityFixture(t)
 	s.Tiles = []Tile{{ID: "t0", X: 0, Y: 0, Terrain: TerrainPlains}, {ID: "t1", X: 1, Y: 0, Terrain: TerrainPlains}}
@@ -19,6 +19,9 @@ func nativePhysicalOrderFixture(t *testing.T) State {
 		t.Fatal(err)
 	}
 	runtime.NativePhysicalOrderVersion = rules.NativePhysicalOrderVersion
+	for _, apply := range configure {
+		apply(runtime)
+	}
 	raw, hash, err := rules.CanonicalRuntimeDefinitions(*runtime)
 	if err != nil {
 		t.Fatal(err)

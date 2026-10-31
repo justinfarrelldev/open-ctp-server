@@ -108,7 +108,7 @@ func NativePhysicalUnitAppended(state *State, id string) error {
 	if u.CargoCapacity > 0 {
 		physicalAppendCarrier(p, id)
 	}
-	return nil
+	return recordNativeLifecycle(state, u.OwnerID, "unit-created", nil, u, nil, nil)
 }
 func physicalCheckBefore(p *NativePhysicalOrderState, u Unit) error {
 	n, known := physicalActorRow(p, u.OwnerID)
@@ -192,7 +192,7 @@ func NativePhysicalUnitMutated(state *State, before Unit) error {
 		n, _ := physicalCargoRow(p, before.ID)
 		p.Cargo = append(p.Cargo[:n], p.Cargo[n+1:]...)
 	}
-	return nil
+	return recordNativeLifecycleChange(state, before, *after)
 }
 
 // Immediately BEFORE actual removal; shared recursive death must remove cargo
@@ -227,7 +227,7 @@ func NativePhysicalUnitRemoving(state *State, id string) error {
 		n, _ := physicalCargoRow(p, u.TransportID)
 		p.Cargo[n].UnitIDs = physicalStableDelete(p.Cargo[n].UnitIDs, id)
 	}
-	return nil
+	return recordNativeLifecycle(state, u.OwnerID, "unit-removed", u, nil, nil, nil)
 }
 
 // Existing ordinary lifecycle callbacks include void helpers. Never silently

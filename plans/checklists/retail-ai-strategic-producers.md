@@ -89,3 +89,31 @@ The prior three GREEN commits are checkpoints only. Full assignment/all ten nati
   crash/fizzle, final source CheckSpecial-before-Deduct resource adaptation.
   Actual cargo/city/owned-airfield eligibility and new-turn reset distinguished;
   full source lifecycle/space/whole-turn acceptance remains OPEN.
+
+## Actual continuing physical lifecycle journal (fresh explicit component)
+
+- [x] Source-first missing-API + runtime RED/GREEN/refactor: NEW optional journal,
+  actual initial cohort once, actual append/type/group/transfer/cargo/space/removal
+  callbacks and per-owner mutation frontier, no baseline-v1 migration/tokens.
+- [x] Owner-only current physical actor/cell/cargo/semantic-army DTO; source-array
+  member order, explicit optional body source-reference version, old wire unchanged.
+- [x] Closed bounded actor-before-number lifecycle history source; actual TEMP-PG
+  ordinary group/leave/move/remove with every-command canonical restart, partial
+  parent/foreign canary/source-birth substitution, queued/stale/rejected guards.
+- [x] Full selected repository (temporary exact393 freeze restored BOTH), six
+  affected selected/actual-DB packages + race, vet, scoped source/privacy review.
+- [ ] Parent authenticated NEW-family claims/root reservations/actual source-frame
+  integration; genericV2 durable replay/retirement and all45 body/controller/native
+  full-game/huge-turn scope remain OPEN. The journal is not that completion.
+
+Evidence/API contract: docs/retail-ai-native-lifecycle-journal.md. Existing
+preserved genericV2 and native-body registry WIP remain active, not discarded.
+
+- [x] Continuing observation replay value: positive source callback counters,
+  immutable partial-parent revision/ordinal/frontier, same-ID new arrival refs,
+  source stable deletion/group prefixes, raw codec restart and bounded32-page
+  source drain/current physical reconciliation; actual TEMP-PG gateway acceptance.
+  This value is embedded input to upcoming genericV2, NOT a separate brain/root.
+- [ ] GenericV2 exact per-task body/claim replay/retirement and same-original-CAS
+  trusted-policy factory/root integration still required; source lifecycle replay
+  alone does not supply command, goal completion, phase or lifetime permission.

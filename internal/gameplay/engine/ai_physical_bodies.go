@@ -12,6 +12,7 @@ import (
 const AIPhysicalBodyObservationVersion = "ctp2-ai-own-physical-bodies-v1"
 const MaxAIPhysicalBodyBytes = 8 << 20
 const MaxAIPhysicalBodyUnits = 65536
+const MaxAIPhysicalReferenceBytes = 4096
 
 // These are call-bound OWN reference frames from the actual ordinary body,
 // not reconstructed historical stages or a list of inferred affected objects.
@@ -32,17 +33,20 @@ type AIPhysicalUnitFact struct {
 	Asleep      bool             `json:"asleep,omitempty"`
 }
 type AIPhysicalBodyObservation struct {
-	ExecutionVersion  string               `json:"execution_version,omitempty"`
-	Ordinal           int                  `json:"ordinal"`
-	Turn              int                  `json:"turn"`
-	PlayerID          string               `json:"player_id"`
-	CommandID         string               `json:"command_id"`
-	CommandType       string               `json:"command_type"`
-	EventType         string               `json:"event_type"`
-	CommandPayload    json.RawMessage      `json:"command_payload"`
-	OwnBefore         []AIPhysicalUnitFact `json:"own_before"`
-	OwnAfter          []AIPhysicalUnitFact `json:"own_after"`
-	RemovedOwnUnitIDs []string             `json:"removed_own_unit_ids,omitempty"`
+	PhysicalOrderVersion string               `json:"physical_order_version,omitempty"`
+	ExecutionVersion     string               `json:"execution_version,omitempty"`
+	OwnArmiesBefore      []AIPhysicalArmyFact `json:"own_armies_before,omitempty"`
+	OwnArmiesAfter       []AIPhysicalArmyFact `json:"own_armies_after,omitempty"`
+	Ordinal              int                  `json:"ordinal"`
+	Turn                 int                  `json:"turn"`
+	PlayerID             string               `json:"player_id"`
+	CommandID            string               `json:"command_id"`
+	CommandType          string               `json:"command_type"`
+	EventType            string               `json:"event_type"`
+	CommandPayload       json.RawMessage      `json:"command_payload"`
+	OwnBefore            []AIPhysicalUnitFact `json:"own_before"`
+	OwnAfter             []AIPhysicalUnitFact `json:"own_after"`
+	RemovedOwnUnitIDs    []string             `json:"removed_own_unit_ids,omitempty"`
 }
 type aiPhysicalBodyRecorder struct {
 	fact       AIPhysicalBodyObservation
@@ -168,7 +172,7 @@ func physicalBodyEventAllowed(kind, event string) bool {
 	return false
 }
 func physicalBodyToken(value string) bool {
-	return value != "" && len(value) <= 4096 && utf8.ValidString(value) && !bytes.ContainsRune([]byte(value), 0)
+	return value != "" && len(value) <= MaxAIPhysicalReferenceBytes && utf8.ValidString(value) && !bytes.ContainsRune([]byte(value), 0)
 }
 func ValidateAIPhysicalBodyObservation(fact AIPhysicalBodyObservation, actor string, turn int) error {
 	if fact.Ordinal < 0 || fact.Turn < 1 || fact.Turn > turn || fact.PlayerID != actor || !physicalBodyToken(fact.PlayerID) || !physicalBodyToken(fact.CommandID) || !physicalBodyEventAllowed(fact.CommandType, fact.EventType) || len(fact.OwnBefore) > MaxAIPhysicalBodyUnits || len(fact.OwnAfter) > MaxAIPhysicalBodyUnits || len(fact.RemovedOwnUnitIDs) > MaxAIPhysicalBodyUnits {
@@ -177,6 +181,15 @@ func ValidateAIPhysicalBodyObservation(fact AIPhysicalBodyObservation, actor str
 	normalized, subjects, err := NormalizePhysicalCommandExecution(fact.CommandType, fact.CommandPayload, fact.ExecutionVersion)
 	if err != nil || !physicalJSONEqual(normalized, fact.CommandPayload) {
 		return fmt.Errorf("noncanonical physical body semantic request")
+	}
+	if fact.PhysicalOrderVersion != "" && fact.PhysicalOrderVersion != rules.NativePhysicalOrderVersion || fact.PhysicalOrderVersion == "" && (len(fact.OwnArmiesBefore) != 0 || len(fact.OwnArmiesAfter) != 0) {
+		return fmt.Errorf("unbound physical source army reference profile")
+	}
+	if err := validatePhysicalArmyFacts(fact.OwnArmiesBefore, fact.OwnBefore); err != nil {
+		return err
+	}
+	if err := validatePhysicalArmyFacts(fact.OwnArmiesAfter, fact.OwnAfter); err != nil {
+		return err
 	}
 	before := map[string]bool{}
 	beforeArmies := map[string]bool{}
@@ -304,6 +317,10 @@ func beginAIPhysicalBody(state *State, command Command, runtime ...*rules.Runtim
 			recorder.fact.OwnBefore = append(recorder.fact.OwnBefore, physicalUnitFact(unit))
 		}
 	}
+	if state.NativePhysicalOrder != nil {
+		recorder.fact.PhysicalOrderVersion = rules.NativePhysicalOrderVersion
+		recorder.fact.OwnArmiesBefore = physicalArmyFacts(state, command.ActorPlayerID, referenced)
+	}
 	sort.Slice(recorder.fact.OwnBefore, func(i, j int) bool { return recorder.fact.OwnBefore[i].UnitID < recorder.fact.OwnBefore[j].UnitID })
 	if len(recorder.fact.OwnBefore) > MaxAIPhysicalBodyUnits {
 		return nil
@@ -333,6 +350,9 @@ func finishAIPhysicalBody(state *State, recorder *aiPhysicalBodyRecorder, eventT
 	}
 	fact := recorder.fact
 	fact.EventType = eventType
+	if fact.PhysicalOrderVersion == rules.NativePhysicalOrderVersion {
+		fact.OwnArmiesAfter = physicalArmyFacts(state, fact.PlayerID, recorder.referenced)
+	}
 	for _, unit := range state.Units {
 		if unit.OwnerID == fact.PlayerID && recorder.referenced[unit.ID] {
 			fact.OwnAfter = append(fact.OwnAfter, physicalUnitFact(unit))
@@ -360,6 +380,8 @@ func cloneAIPhysicalBodies(input []AIPhysicalBodyObservation) []AIPhysicalBodyOb
 		out[i].RemovedOwnUnitIDs = append([]string(nil), input[i].RemovedOwnUnitIDs...)
 		out[i].OwnBefore = cloneAIPhysicalUnits(input[i].OwnBefore)
 		out[i].OwnAfter = cloneAIPhysicalUnits(input[i].OwnAfter)
+		out[i].OwnArmiesBefore = cloneAIPhysicalArmies(input[i].OwnArmiesBefore)
+		out[i].OwnArmiesAfter = cloneAIPhysicalArmies(input[i].OwnArmiesAfter)
 	}
 	return out
 }

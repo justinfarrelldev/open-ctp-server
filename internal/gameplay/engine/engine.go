@@ -577,6 +577,7 @@ type State struct {
 	// Execution-only DENY guard: isolated mechanical probes are not source events.
 	NativeSourcePreflight    bool                          `json:"-"`
 	NativeSourceTurn         *NativeSourceTurnState        `json:"native_source_turn,omitempty"`
+	NativeLifecycleJournal   *NativeLifecycleJournalState  `json:"native_lifecycle_journal,omitempty"`
 	NativeObserverLifecycle  *NativeObserverLifecycleState `json:"native_observer_lifecycle,omitempty"`
 	NativePhysicalOrder      *NativePhysicalOrderState     `json:"native_physical_order,omitempty"`
 	NativePhysicalOrderError error                         `json:"-"`
@@ -1145,6 +1146,9 @@ func ValidateState(state State) error {
 	if err := validateSourceCellEnvironments(state); err != nil {
 		return err
 	}
+	if err := validateNativeLifecycleJournal(state); err != nil {
+		return err
+	}
 	if err := validateNativeObserverLifecycle(state); err != nil {
 		return err
 	}
@@ -1580,6 +1584,7 @@ func cloneIntMap(input map[string]int) map[string]int {
 
 func cloneStateForNormalization(state State) State {
 	state.NativeSourceTurn = cloneNativeSourceTurn(state.NativeSourceTurn)
+	state.NativeLifecycleJournal = cloneNativeLifecycleJournal(state.NativeLifecycleJournal)
 	state.NativeObserverLifecycle = cloneNativeObserverLifecycle(state.NativeObserverLifecycle)
 	state.NativePhysicalOrder = cloneNativePhysicalOrder(state.NativePhysicalOrder)
 	state.NativeDiplomaticGenesis = cloneNativeDiplomaticGenesis(state.NativeDiplomaticGenesis)

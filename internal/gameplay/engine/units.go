@@ -245,8 +245,9 @@ func upgradeUnit(state *State, actorID string, payload upgradeUnitPayload, runti
 	if !ok || !playerHasAllPrerequisites(*state, actorID, target.Prerequisites) || !playerMatchesUnitGovernment(*state, actorID, target) {
 		return errors.New("unit upgrade is invalid")
 	}
+	before := *unit
 	applyUnitDefinition(unit, target)
-	return nil
+	return NativePhysicalUnitMutated(state, before)
 }
 
 func producedUnitTypeID(unitID string) string {
@@ -1011,10 +1012,19 @@ func createArmy(state *State, actorID string, payload armyCreatePayload, runtime
 	if len(runtime) == 1 && runtime[0] != nil && runtime[0].NativePhysicalOrderVersion == rules.NativePhysicalOrderVersion {
 		army.MemberOrderVersion = rules.OriginalArmyMemberOrderVersion
 	}
-	for _, member := range members {
-		member.ArmyID = army.ID
-	}
+	// ArmyData::Insert appends each actual member before its next callback.
+	// Preserve those intermediate prefixes, not a repeated final cohort frame.
+	army.UnitIDs = []string{}
 	state.Armies = append(state.Armies, army)
+	armyIndex := len(state.Armies) - 1
+	for _, member := range members {
+		before := *member
+		state.Armies[armyIndex].UnitIDs = append(state.Armies[armyIndex].UnitIDs, member.ID)
+		member.ArmyID = army.ID
+		if err := recordNativeLifecycleGroup(state, before, nil); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -1028,9 +1038,11 @@ func joinArmy(state *State, actorID string, payload armyUnitPayload) error {
 	if !ok || first.TileID != unit.TileID {
 		return ErrObstructed
 	}
+	before := *unit
+	beforeArmies := nativeLifecycleGroupBefore(state, before)
 	army.UnitIDs = append(army.UnitIDs, unit.ID)
 	unit.ArmyID = army.ID
-	return nil
+	return recordNativeLifecycleGroup(state, before, beforeArmies)
 }
 
 func leaveUnitArmy(state *State, unitID string) {
@@ -1038,9 +1050,12 @@ func leaveUnitArmy(state *State, unitID string) {
 	if !ok || unit.ArmyID == "" {
 		return
 	}
+	before := *unit
+	beforeArmies := nativeLifecycleGroupBefore(state, before)
 	army, ok := armyByID(state, unit.ArmyID)
 	if !ok {
 		unit.ArmyID = ""
+		noteNativePhysicalMutation(state, recordNativeLifecycleGroup(state, before, beforeArmies))
 		return
 	}
 	army.UnitIDs = removeString(army.UnitIDs, unit.ID)
@@ -1048,6 +1063,7 @@ func leaveUnitArmy(state *State, unitID string) {
 	if len(army.UnitIDs) == 0 {
 		state.Armies = removeArmy(state.Armies, army.ID)
 	}
+	noteNativePhysicalMutation(state, recordNativeLifecycleGroup(state, before, beforeArmies))
 }
 
 func leaveArmy(state *State, actorID string, payload armyUnitPayload) error {
@@ -1056,12 +1072,8 @@ func leaveArmy(state *State, actorID string, payload armyUnitPayload) error {
 	if !ok || err != nil || army.OwnerID != actorID || unit.ArmyID != army.ID {
 		return ErrObstructed
 	}
-	army.UnitIDs = removeString(army.UnitIDs, unit.ID)
-	unit.ArmyID = ""
-	if len(army.UnitIDs) == 0 {
-		state.Armies = removeArmy(state.Armies, army.ID)
-	}
-	return nil
+	leaveUnitArmy(state, unit.ID)
+	return state.NativePhysicalOrderError
 }
 
 func armyMembers(state *State, actorID string, ids []string) ([]*Unit, error) {

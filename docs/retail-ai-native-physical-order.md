@@ -120,3 +120,21 @@ Genuine additional runtime REDs found selected-but-missing physical authority si
 Native prepared nuclear admission also borrowed mutable unit effects despite its immutable-snapshot contract. Parent RED mutates the caller's original effects after preparation; owned canonical cloning plus context checks keeps prepared decisions unchanged (`/tmp/ctp-native-nuke-ownership-{red,green}.log`). Preparation occurs once per bounded candidate search, not per-probe database reads.
 
 Focused/full selected-installation plus actual TEMP PostgreSQL, six affected full race suites, vet and exact428-file freeze pass (`/tmp/ctp-native-physical-order-nuke-{all,race,vet}.log`, focused `...order-nuke-focused.log`). Normal unchanged hook required. This still does NOT close continuing lifecycle history, new allparticipant source turn callbacks, universal locked historical/source claims, all native bodies, full native games or huge-turn acceptance. The nuclear checkpoint's conservative approach-fuel bound remains explicitly temporary until the ready shared ordinary refuel/crash increment is integrated and reviewed.
+Parent runtime RED/GREEN found selected-but-nil physical metadata could fall back
+inside central removal/army displacement/flood/space-removal helpers, despite
+constructor UNKNOWN being valid. Those branches now admit through
+`nativePhysicalMutationEnabled` BEFORE choosing legacy/native mutation. Shared
+fuel callback also refuses BEFORE debiting when selected physical authority is
+unknown. Parent's prepared-nuclear ownership RED/GREEN is preserved: one owned
+canonical clone when preparing, context recheck, NO per-Check/probe clone. These
+are parent-owned review corrections, not relabelled as new lane discoveries.
+
+### Continuing journal and current owner DTO increment
+
+The separate explicitly versioned continuing journal and owner-only current
+physical/semantic-army projection are now implemented; see
+[actual lifecycle journal](retail-ai-native-lifecycle-journal.md). Initial baseline-v1
+remains unchanged. New optional body army references require explicit
+`physical_order_version`; old unselected bodies emit none. This does not close
+source execution-frame, authenticated per-task replay/retirement, all45 effects or
+whole-controller/native-game acceptance.
