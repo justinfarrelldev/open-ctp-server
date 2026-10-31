@@ -1083,7 +1083,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_unit_fuel.go",
-      "sha256": "aab994d68ae1d7ff66c05ab184c7a7f7394fdb4750412d7abe2b9b90d1bcca81"
+      "sha256": "2c9ff8bb9acb2e7a51df21a1338c64ad29a83e3f9300f393d441d19097235363"
     },
     {
       "path": "internal/gameplay/engine/original_order_budget.go",

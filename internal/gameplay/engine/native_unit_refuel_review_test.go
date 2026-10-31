@@ -30,6 +30,24 @@ func nativeRefuelCurrentEffectFixture(t *testing.T) State {
 	return state
 }
 
+func TestNativeUnitFuelSelectedUnknownCannotDebitBeforeRemovalAdmission(t *testing.T) {
+	state := nativePhysicalOrderFixture(t)
+	if err := InitializeNativePhysicalOrder(&state); err != nil {
+		t.Fatal(err)
+	}
+	appendPhysicalUnit(t, &state, "fuel-guard", "player-a", state.Tiles[0].ID, 0)
+	unit, _ := ownedUnit(&state, "player-a", "fuel-guard")
+	unit.Movement, unit.Fuel, unit.MaxFuel = 300, 100, 300
+	unit.Effects = []Effect{{Kind: EffectNoFuelThenCrash}}
+	state.NativePhysicalOrder = nil
+	if _, err := deductNativeUnitMoveCost(&state, unit.ID, 100, 100); err != ErrNativePhysicalOrderUnknown {
+		t.Fatal("selected unknown authority admitted fuel callback", err)
+	}
+	if unit.Movement != 300 || unit.Fuel != 100 || len(state.Units) != 1 {
+		t.Fatal("unknown physical authority debited before removal admission")
+	}
+}
+
 func TestNativeRefuelMissingSourceIsUnknownAndDoesNotCommit(t *testing.T) {
 	state := nativeRefuelCurrentEffectFixture(t)
 	var runtime rules.RuntimeRules

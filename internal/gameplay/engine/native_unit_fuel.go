@@ -75,6 +75,9 @@ func deductNativeUnitMoveCostWithRuntime(state *State, id string, moveCost, nonS
 	if state == nil || moveCost < 0 || nonSpaceFuelCost < 0 {
 		return false, fmt.Errorf("invalid native movement/fuel cost")
 	}
+	if _, err := nativePhysicalMutationEnabled(state); err != nil {
+		return false, err
+	}
 	unit, known := unitByID(*state, id)
 	if !known {
 		return false, fmt.Errorf("actual native fuel actor unavailable")
