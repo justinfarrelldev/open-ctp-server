@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 )
@@ -29,17 +30,22 @@ type NativeReadinessGovernment struct {
 }
 
 type RuntimeNativeReadiness struct {
-	Version              string                      `json:"version"`
-	GovernmentSourceHash string                      `json:"government_source_hash"`
-	Governments          []NativeReadinessGovernment `json:"governments"`
+	Material             *RuntimeNativeReadinessMaterial `json:"material,omitempty"`
+	Version              string                          `json:"version"`
+	GovernmentSourceHash string                          `json:"government_source_hash"`
+	Governments          []NativeReadinessGovernment     `json:"governments"`
 }
 
 func (p *RuntimeNativeReadiness) UnmarshalJSON(raw []byte) error {
-	var next RuntimeNativeReadiness
-	if err := decodeRequiredRuntimeObject(raw, map[string]any{"version": &next.Version, "government_source_hash": &next.GovernmentSourceHash, "governments": &next.Governments}, "native readiness"); err != nil {
+	type plain RuntimeNativeReadiness
+	var next plain
+	if err := nativeJSONShape(raw, reflect.TypeOf(next)); err != nil {
 		return err
 	}
-	*p = next
+	if err := json.Unmarshal(raw, &next); err != nil {
+		return err
+	}
+	*p = RuntimeNativeReadiness(next)
 	return nil
 }
 func (p *NativeReadinessGovernment) UnmarshalJSON(raw []byte) error {
@@ -110,6 +116,19 @@ func ValidateNativeReadiness(runtime RuntimeRules) error {
 	p := runtime.NativeReadiness
 	if p == nil {
 		return nil
+	}
+	if p.Material != nil {
+		if runtime.NativeUnitHealthVersion != NativeUnitHealthVersion || runtime.NativeArmyRosterVersion != NativeArmyRosterVersion || runtime.NativeTransitVersion != NativeTransitVersion || runtime.NativePhysicalQueueVersion != NativePhysicalQueueVersion || runtime.NativeEconomy == nil || runtime.NativeEconomy.PipelineVersion != NativeEconomicPipelineV1 || runtime.NativeEconomy.WorldEcology == nil || p.Material.GovernmentSourceHash != p.GovernmentSourceHash {
+			return fmt.Errorf("native material requires actual raw HP/army/transit/queue/world pipeline")
+		}
+		for _, unit := range runtime.Units {
+			if unit.NativeHealth == nil || unit.NativeHealth.SourceSHA256 != p.Material.UnitSourceHash {
+				return fmt.Errorf("native material and unit traits source cohorts differ")
+			}
+		}
+	}
+	if err := validateNativeReadinessMaterial(p.Material, runtime); err != nil {
+		return err
 	}
 	hash, err := hex.DecodeString(p.GovernmentSourceHash)
 	if p.Version != NativeReadinessVersion || err != nil || len(hash) != 32 || p.GovernmentSourceHash != strings.ToLower(p.GovernmentSourceHash) || p.Governments == nil || len(p.Governments) == 0 || len(p.Governments) > 16384 || len(p.Governments) != len(runtime.Governments) {

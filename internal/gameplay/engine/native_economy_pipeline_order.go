@@ -50,6 +50,14 @@ func appendNativeOwnedCity(state *State, owner, id string) {
 		}
 	}
 	order.IDs = append(order.IDs, id)
+	runtime, err := runtimeRulesForState(*state)
+	if err != nil {
+		noteNativePhysicalMutation(state, err)
+		return
+	}
+	if nativeMaterialEnabled(runtime) {
+		nation.MaxCityCount = max(nation.MaxCityCount, len(order.IDs))
+	}
 }
 func removeNativeOwnedCity(state *State, owner, id string) {
 	nation := nationForID(state, nationForPlayer(*state, owner))

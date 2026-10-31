@@ -115,6 +115,9 @@ func NativePhysicalUnitAppended(state *State, id string, sourceSeed ...string) e
 	if err := initializeNativeUnitHealthAtBirth(state, u); err != nil {
 		return err
 	}
+	if err := supportNativeReadinessUnit(state, *u); err != nil {
+		return err
+	}
 	p.Actors[n].UnitIDs = append(p.Actors[n].UnitIDs, id)
 	if physicalOnMap(*u) {
 		physicalAppendCell(p, u.TileID, id)
@@ -193,6 +196,9 @@ func NativePhysicalUnitMutated(state *State, before Unit) error {
 		after.MaxHealth = int(maximum)
 	}
 	if before.OwnerID != after.OwnerID {
+		if err := transferNativeReadinessUnit(state, before, *after); err != nil {
+			return err
+		}
 		old, _ := physicalActorRow(p, before.OwnerID)
 		next, known := physicalActorRow(p, after.OwnerID)
 		if !known || containsString(p.Actors[next].UnitIDs, after.ID) {
@@ -252,20 +258,54 @@ func NativePhysicalUnitRemoving(state *State, id string) error {
 	if !known {
 		return fmt.Errorf("actual removed physical unit absent")
 	}
-	p := state.NativePhysicalOrder
-	if err := physicalCheckBefore(p, *u); err != nil {
-		return err
-	}
-	if err := invalidateNativePhysicalQueue(state, *u, nil); err != nil {
-		return err
-	}
 	if u.CargoCapacity > 0 {
-		n, known := physicalCargoRow(p, id)
-		if !known || len(p.Cargo[n].UnitIDs) > 0 {
+		n, known := physicalCargoRow(state.NativePhysicalOrder, id)
+		if !known || len(state.NativePhysicalOrder.Cargo[n].UnitIDs) > 0 {
 			return fmt.Errorf("physical carrier removal precedes actual cargo callbacks")
 		}
-		p.Cargo = append(p.Cargo[:n], p.Cargo[n+1:]...)
 	}
+	departure, err := nativePhysicalUnitDeparting(state, id)
+	if err != nil {
+		return err
+	}
+	return nativePhysicalUnitDepartureFinished(state, departure)
+}
+
+// Unit::RemoveAllReferences removes cell/owner/parent-cargo references BEFORE
+// recursive reverse cargo death. Its own carrier row, army and UnitPool object
+// still exist until AFTER children. These engine-only stages never publish an
+// incomplete snapshot or relax a public complete-current roster validator.
+type nativePhysicalUnitDeparture struct {
+	state                                    *State
+	id, typeID, owner, tile, transport, army string
+	capacity                                 int
+	inSpace, finished                        bool
+}
+
+func nativePhysicalUnitDeparting(state *State, id string) (*nativePhysicalUnitDeparture, error) {
+	enabled, err := nativePhysicalMutationEnabled(state)
+	if err != nil {
+		return nil, err
+	}
+	if !enabled {
+		return nil, ErrNativePhysicalOrderUnknown
+	}
+	u, known := unitByID(*state, id)
+	if !known {
+		return nil, fmt.Errorf("actual departing physical unit absent")
+	}
+	p := state.NativePhysicalOrder
+	if err := physicalCheckBefore(p, *u); err != nil {
+		return nil, err
+	}
+	if err := invalidateNativePhysicalQueue(state, *u, nil); err != nil {
+		return nil, err
+	}
+	if err := unsupportNativeReadinessUnit(state, *u); err != nil {
+		return nil, err
+	}
+	recordAIPhysicalRemoval(state, *u)
+	departure := &nativePhysicalUnitDeparture{state: state, id: id, typeID: u.TypeID, owner: u.OwnerID, tile: u.TileID, transport: u.TransportID, army: u.ArmyID, capacity: u.CargoCapacity, inSpace: u.InSpace}
 	n, _ := physicalActorRow(p, u.OwnerID)
 	p.Actors[n].UnitIDs = physicalStableDelete(p.Actors[n].UnitIDs, id)
 	if physicalOnMap(*u) {
@@ -276,7 +316,53 @@ func NativePhysicalUnitRemoving(state *State, id string) error {
 		n, _ := physicalCargoRow(p, u.TransportID)
 		p.Cargo[n].UnitIDs = physicalStableDelete(p.Cargo[n].UnitIDs, id)
 	}
-	return recordNativeLifecycle(state, u.OwnerID, "unit-removed", u, nil, nil, nil)
+	if err := recordNativeLifecycle(state, u.OwnerID, "unit-removed", u, nil, nil, nil); err != nil {
+		return nil, err
+	}
+	return departure, nil
+}
+func nativePhysicalUnitDepartureFinished(state *State, departure *nativePhysicalUnitDeparture) error {
+	if departure == nil || departure.state != state || departure.finished {
+		return fmt.Errorf("missing/reused/cross-trial physical departure")
+	}
+	enabled, err := nativePhysicalMutationEnabled(state)
+	if err != nil {
+		return err
+	}
+	if !enabled {
+		return ErrNativePhysicalOrderUnknown
+	}
+	id := departure.id
+	u, known := unitByID(*state, id)
+	if !known || u.TypeID != departure.typeID || u.OwnerID != departure.owner || u.TileID != departure.tile || u.TransportID != departure.transport || u.ArmyID != departure.army || u.CargoCapacity != departure.capacity || u.InSpace != departure.inSpace {
+		return fmt.Errorf("actual departing physical reference changed")
+	}
+	p := state.NativePhysicalOrder
+	n, known := physicalActorRow(p, u.OwnerID)
+	if !known || containsString(p.Actors[n].UnitIDs, id) {
+		return fmt.Errorf("physical departure did not remove actual owner reference")
+	}
+	if physicalOnMap(*u) {
+		n, known := physicalCellRow(p, u.TileID)
+		if !known || containsString(p.Cells[n].UnitIDs, id) {
+			return fmt.Errorf("physical departure did not remove actual cell reference")
+		}
+	}
+	if u.TransportID != "" {
+		n, known := physicalCargoRow(p, u.TransportID)
+		if !known || containsString(p.Cargo[n].UnitIDs, id) {
+			return fmt.Errorf("physical departure did not remove actual parent cargo reference")
+		}
+	}
+	if u.CargoCapacity > 0 {
+		n, known := physicalCargoRow(p, id)
+		if !known || len(p.Cargo[n].UnitIDs) > 0 {
+			return fmt.Errorf("physical departure finalizes before cargo deaths")
+		}
+		p.Cargo = append(p.Cargo[:n], p.Cargo[n+1:]...)
+	}
+	departure.finished = true
+	return nil
 }
 
 // Existing ordinary lifecycle callbacks include void helpers. Never silently
@@ -342,14 +428,13 @@ func removeNativePhysicalUnitAndCargo(state *State, id string) error {
 		return err
 	}
 	for _, id := range order {
-		unit, known := unitByID(*state, id)
+		_, known := unitByID(*state, id)
 		if !known {
 			return ErrNativePhysicalOrderUnknown
 		}
 		if err := NativePhysicalUnitRemoving(state, id); err != nil {
 			return err
 		}
-		recordAIPhysicalRemoval(state, *unit)
 		leaveUnitArmy(state, id)
 		for n := range state.Units {
 			if state.Units[n].ID == id {

@@ -9,17 +9,19 @@ import (
 // NativeReadinessState is the retained raw HP/interpolation portion of the
 // actual MilitaryReadiness object, never desired-level or integer-effect HP.
 type NativeReadinessState struct {
-	Version     string  `json:"version"`
-	OwnerID     string  `json:"owner_id"`
-	NationID    string  `json:"nation_id"`
-	RulesHash   string  `json:"rules_hash"`
-	CreatedTurn int     `json:"created_turn"`
-	Turn        int     `json:"turn"`
-	Level       string  `json:"level"`
-	HPModifier  float64 `json:"hp_modifier"`
-	Delta       float64 `json:"delta"`
-	TurnStarted int32   `json:"turn_started"`
-	Begun       bool    `json:"begun"`
+	SourceBegin *NativeSourceCallbackReference `json:"source_begin,omitempty"`
+	Material    *NativeReadinessMaterial       `json:"material,omitempty"`
+	Version     string                         `json:"version"`
+	OwnerID     string                         `json:"owner_id"`
+	NationID    string                         `json:"nation_id"`
+	RulesHash   string                         `json:"rules_hash"`
+	CreatedTurn int                            `json:"created_turn"`
+	Turn        int                            `json:"turn"`
+	Level       string                         `json:"level"`
+	HPModifier  float64                        `json:"hp_modifier"`
+	Delta       float64                        `json:"delta"`
+	TurnStarted int32                          `json:"turn_started"`
+	Begun       bool                           `json:"begun"`
 }
 
 func (p *NativeReadinessState) UnmarshalJSON(raw []byte) error {
@@ -36,6 +38,14 @@ func cloneNativeReadiness(p *NativeReadinessState) *NativeReadinessState {
 		return nil
 	}
 	next := *p
+	if p.SourceBegin != nil {
+		ref := *p.SourceBegin
+		next.SourceBegin = &ref
+	}
+	if p.Material != nil {
+		material := *p.Material
+		next.Material = &material
+	}
 	return &next
 }
 func validateNativeReadinessState(state State, nation Nation, runtime *rules.RuntimeRules) error {
@@ -43,7 +53,28 @@ func validateNativeReadinessState(state State, nation Nation, runtime *rules.Run
 		return nil
 	}
 	p := nation.NativeEconomy.Readiness
-	if runtime == nil || runtime.NativeReadiness == nil || p.Version != rules.NativeReadinessVersion || p.OwnerID != nation.NativeEconomy.OwnerID || p.NationID != nation.ID || p.RulesHash != state.Rules.ContentHash || p.CreatedTurn != nation.NativeEconomy.CreatedTurn || p.CreatedTurn < 1 || !p.Begun && p.HPModifier != 1 || p.Turn < p.CreatedTurn || p.Turn > state.Phase.Turn || p.Turn > math.MaxInt32 || !p.Begun && p.Turn != p.CreatedTurn || p.TurnStarted >= 0 && int(p.TurnStarted) < p.CreatedTurn || p.TurnStarted < -1 || int(p.TurnStarted) > state.Phase.Turn || !supportedReadiness(p.Level) || nation.Readiness != p.Level || math.IsNaN(p.HPModifier) || math.IsInf(p.HPModifier, 0) || math.IsNaN(p.Delta) || math.IsInf(p.Delta, 0) {
+	if err := validateNativeReadinessMaterialState(p, runtime); err != nil {
+		return err
+	}
+	sourceClock := runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion
+	if sourceClock {
+		cursor, err := nativeParticipantCursorFor(state, p.OwnerID, runtime)
+		if err != nil || cursor == nil || cursor.SourceRound == nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if p.TurnStarted > *cursor.SourceRound {
+			return fmt.Errorf("readiness starts after actual source round")
+		}
+		if p.Begun {
+			ref := p.SourceBegin
+			if ref == nil || ref.Version != rules.NativeSourceEventsVersion || ref.Actor != p.OwnerID || ref.EventActor != p.OwnerID || ref.RulesHash != state.Rules.ContentHash || ref.Callback != NativeSourceCallbackPlayerBegin || ref.EventKind != NativeSourceEventBeginTurn || ref.PlayerRound < 1 || ref.PlayerRound > *cursor.SourceRound || ref.FrameTurn != p.Turn || ref.EventSerial == 0 || ref.FrameGeneration == 0 || ref.FrameStage != NativeSourceStageCallback {
+				return fmt.Errorf("readiness missing actual source Begin reference")
+			}
+		}
+	} else if p.SourceBegin != nil {
+		return fmt.Errorf("unselected readiness source reference")
+	}
+	if runtime == nil || runtime.NativeReadiness == nil || p.Version != rules.NativeReadinessVersion || p.OwnerID != nation.NativeEconomy.OwnerID || p.NationID != nation.ID || p.RulesHash != state.Rules.ContentHash || p.CreatedTurn != nation.NativeEconomy.CreatedTurn || p.CreatedTurn < 1 || !p.Begun && p.HPModifier != 1 || p.Turn < p.CreatedTurn || p.Turn > state.Phase.Turn || p.Turn > math.MaxInt32 || !p.Begun && p.Turn != p.CreatedTurn || !sourceClock && p.TurnStarted >= 0 && int(p.TurnStarted) < p.CreatedTurn || p.TurnStarted < -1 || !sourceClock && int(p.TurnStarted) > state.Phase.Turn || !supportedReadiness(p.Level) || nation.Readiness != p.Level || math.IsNaN(p.HPModifier) || math.IsInf(p.HPModifier, 0) || math.IsNaN(p.Delta) || math.IsInf(p.Delta, 0) {
 		return fmt.Errorf("invalid retained native readiness binding/chronology/scalar")
 	}
 	return nil
@@ -123,7 +154,7 @@ func InitializeNativeReadiness(state *State, actor string) error {
 	}
 	// Source ctor sets WAR/HP1/Started-1. AI084 fixes its uninitialized delta
 	// ONLY here at genuine birth; nil loaded history never acquires that zero.
-	p.Readiness = nativeReadinessConstructorState(*state, actor, nation.ID)
+	p.Readiness = nativeReadinessConstructorState(*state, actor, nation.ID, runtime)
 	nation.Readiness = "war"
 	return nil
 }
@@ -131,8 +162,12 @@ func InitializeNativeReadiness(state *State, actor string) error {
 // Used only by the genuine Player.Init body or the fully admitted explicit
 // constructor above. It needs no later diplomatic/physical birth callback: source
 // Readiness is created before those objects exist, including for late players.
-func nativeReadinessConstructorState(state State, actor, nationID string) *NativeReadinessState {
-	return &NativeReadinessState{Version: rules.NativeReadinessVersion, OwnerID: actor, NationID: nationID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Level: "war", HPModifier: 1, Delta: 0, TurnStarted: -1}
+func nativeReadinessConstructorState(state State, actor, nationID string, runtime *rules.RuntimeRules) *NativeReadinessState {
+	born := &NativeReadinessState{Version: rules.NativeReadinessVersion, OwnerID: actor, NationID: nationID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Level: "war", HPModifier: 1, Delta: 0, TurnStarted: -1}
+	if nativeMaterialEnabled(runtime) {
+		born.Material = &NativeReadinessMaterial{}
+	}
+	return born
 }
 
 // SourceReadinessHPModifier reads ONLY the actual retained CURRENT raw value.
@@ -197,6 +232,16 @@ func SetNativeReadinessLevel(state *State, actor, level string, immediate bool) 
 	}
 	turns := row.TurnsToNewReadiness
 	started := int32(state.Phase.Turn)
+	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && nativeReadinessRank(level) >= nativeReadinessRank(p.Level) && !immediate {
+		clock, err := CurrentNativeSourceClock(*state)
+		if err != nil {
+			return err
+		}
+		if clock.Actor() != actor {
+			return ErrNativeSourceFrameUnavailable
+		}
+		started = clock.PlayerRound()
+	}
 	if nativeReadinessRank(level) < nativeReadinessRank(p.Level) || immediate {
 		turns = 1
 		started = -1
@@ -208,9 +253,19 @@ func SetNativeReadinessLevel(state *State, actor, level string, immediate bool) 
 	if math.IsNaN(delta) || math.IsInf(delta, 0) {
 		return fmt.Errorf("nonfinite native readiness delta")
 	}
+	var materialCost float64
+	if nativeMaterialEnabled(runtime) {
+		materialCost, err = recalculateNativeReadinessMaterial(*state, actor, level, runtime)
+		if err != nil {
+			return err
+		}
+	}
 	p.Level = level
 	p.Delta = delta
 	p.TurnStarted = started
+	if nativeMaterialEnabled(runtime) {
+		p.Material.Cost = materialCost
+	}
 	nation.Readiness = level
 	return nil
 }
@@ -226,11 +281,26 @@ func BeginNativeReadiness(state *State, actor string) error {
 	if err != nil {
 		return err
 	}
-	if p.Begun && p.Turn >= state.Phase.Turn {
-		return fmt.Errorf("native readiness BeginTurn repeated")
-	}
-	if p.Begun && state.Phase.Turn != p.Turn+1 || !p.Begun && state.Phase.Turn > p.CreatedTurn+1 {
-		return fmt.Errorf("native readiness missing actual player year")
+	var sourceBegin *NativeSourceCallbackReference
+	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		ref, err := CurrentNativeSourceCallbackReference(*state, actor, NativeSourceCallbackPlayerBegin)
+		if err != nil {
+			return err
+		}
+		if ref.PlayerRound < 1 {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if p.SourceBegin != nil && ref.PlayerRound != p.SourceBegin.PlayerRound+1 || p.SourceBegin == nil && ref.PlayerRound != 1 {
+			return fmt.Errorf("native readiness repeated/missing actual source Begin")
+		}
+		sourceBegin = &ref
+	} else {
+		if p.Begun && p.Turn >= state.Phase.Turn {
+			return fmt.Errorf("native readiness BeginTurn repeated")
+		}
+		if p.Begun && state.Phase.Turn != p.Turn+1 || !p.Begun && state.Phase.Turn > p.CreatedTurn+1 {
+			return fmt.Errorf("native readiness missing actual player year")
+		}
 	}
 	row, known := runtime.NativeReadiness.Government(nation.GovernmentID)
 	if !known {
@@ -257,6 +327,7 @@ func BeginNativeReadiness(state *State, actor string) error {
 	if math.IsNaN(next.HPModifier) || math.IsInf(next.HPModifier, 0) {
 		return fmt.Errorf("nonfinite native readiness current HP")
 	}
+	next.SourceBegin = sourceBegin
 	next.Turn = state.Phase.Turn
 	next.Begun = true
 	*p = next

@@ -16,7 +16,10 @@ const NativeEconomicPipelineV1 = "ctp2-source-economic-pipeline-v1"
 const NativeEconomyGeometry = "ctp-server-rectangular-city-radius-v1"
 const NativeEconomyDefaultMod = "ctp2-source-default-city-happiness-v1"
 
+const NativeGoldStatsVersion = "ctp2-source-gold-statistics-v1"
+
 type RuntimeNativeEconomy struct {
+	GoldStatsVersion    string                             `json:"gold_stats_version,omitempty"`
 	WorldEcology        *NativeWorldEcology                `json:"world_ecology,omitempty"`
 	PipelineGovernments []NativeEconomicPipelineGovernment `json:"pipeline_governments,omitempty"`
 	PipelineConstants   *NativeEconomicPipelineConstants   `json:"pipeline_constants,omitempty"`
@@ -239,6 +242,9 @@ func ValidateNativeEconomy(runtime RuntimeRules) error {
 	}
 	if !knownNativeEconomyVersion(p.Version) || p.Geometry != NativeEconomyGeometry || p.ModPolicy != NativeEconomyDefaultMod || runtime.PopulationVersion != "" {
 		return fmt.Errorf("unsupported/ambiguous native economy profile")
+	}
+	if p.GoldStatsVersion != "" && (p.GoldStatsVersion != NativeGoldStatsVersion || p.Version != NativeEconomyVersionV2) {
+		return fmt.Errorf("unsupported native Gold statistics profile")
 	}
 	if p.PipelineVersion != "" && (p.PipelineVersion != NativeEconomicPipelineV1 || p.Version != NativeEconomyVersionV2) {
 		return fmt.Errorf("unsupported native economic pipeline")

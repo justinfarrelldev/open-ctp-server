@@ -132,8 +132,7 @@ func applyUnitCommandContext(ctx context.Context, state *State, command Command,
 		if _, err := ownedUnit(state, command.ActorPlayerID, payload.UnitID); err != nil {
 			return "", err
 		}
-		removeUnitAndCargo(state, payload.UnitID)
-		return EventUnitDisbanded, nil
+		return EventUnitDisbanded, removeUnitAndCargoContext(ctx, state, payload.UnitID, NativeUnitDeathDisbanded, "", runtime)
 	case CommandEmbark:
 		var payload embarkPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
@@ -1209,6 +1208,15 @@ func armyMembers(state *State, actorID string, ids []string) ([]*Unit, error) {
 }
 
 func removeUnitAndCargo(state *State, unitID string) {
+	runtime, lookupErr := runtimeRulesForState(*state)
+	if lookupErr != nil {
+		noteNativePhysicalMutation(state, lookupErr)
+		return
+	}
+	if nativeMaterialEnabled(runtime) {
+		noteNativePhysicalMutation(state, fmt.Errorf("source death requires actual context/cause callback"))
+		return
+	}
 	native, err := nativePhysicalMutationEnabled(state)
 	if err != nil {
 		noteNativePhysicalMutation(state, err)

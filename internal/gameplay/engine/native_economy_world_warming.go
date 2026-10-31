@@ -62,7 +62,9 @@ func (g *nativeWorldGrid) floodOccupants(ctx context.Context, index int) error {
 			if survives {
 				continue
 			}
-			removeUnitAndCargo(g.state, unit.ID)
+			if err := removeUnitAndCargoContext(ctx, g.state, unit.ID, NativeUnitDeathFlood, "", g.runtime); err != nil {
+				return err
+			}
 			if g.state.NativePhysicalOrderError != nil {
 				return g.state.NativePhysicalOrderError
 			}
@@ -429,7 +431,9 @@ func (g *nativeWorldGrid) finishWarmingOccupants(ctx context.Context) error {
 					}
 					if !canEnter {
 						for n := len(ids) - 1; n >= 0; n-- {
-							removeUnitAndCargo(g.state, ids[n])
+							if err := removeUnitAndCargoContext(ctx, g.state, ids[n], NativeUnitDeathIllegalCell, "", g.runtime); err != nil {
+								return err
+							}
 							if g.state.NativePhysicalOrderError != nil {
 								return g.state.NativePhysicalOrderError
 							}

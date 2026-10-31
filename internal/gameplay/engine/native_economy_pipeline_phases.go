@@ -103,22 +103,31 @@ func (c *nativeAnnualContext) prepareProduction(ids []string) error {
 	}
 	// Source BeginTurnProduction pays readiness/franchises BEFORE TryToBuild;
 	// newborn units do not retroactively enter this year's support roster.
-	if c.actor != "" {
-		nation := nationForID(c.state, nationForPlayer(*c.state, c.actor))
-		if nation == nil {
-			return ErrNativeEconomyUnavailable
+	if nativeMaterialEnabled(c.inspector.runtime) {
+		if c.actor == "" {
+			return fmt.Errorf("native retained readiness requires actual own player callback")
 		}
-		total := 0
-		for _, id := range ids {
-			if city, known := cityByID(*c.state, id); known {
-				total += city.Yields.Production
+		if err := applyNativeReadinessSupport(c.ctx, c.state, c.actor, ids, c.inspector.runtime); err != nil {
+			return err
+		}
+	} else {
+		if c.actor != "" {
+			nation := nationForID(c.state, nationForPlayer(*c.state, c.actor))
+			if nation == nil {
+				return ErrNativeEconomyUnavailable
+			}
+			total := 0
+			for _, id := range ids {
+				if city, known := cityByID(*c.state, id); known {
+					total += city.Yields.Production
+				}
+			}
+			if (len(ids) > 0 || nation.MaxCityCount > 0) && readinessSupportCost(*c.state, *nation, playerIDsForNation(*c.state, nation.ID), c.inspector.runtime) > total+nation.FranchiseProduction {
+				return fmt.Errorf("native readiness loss requires actual physical actor-unit order")
 			}
 		}
-		if (len(ids) > 0 || nation.MaxCityCount > 0) && readinessSupportCost(*c.state, *nation, playerIDsForNation(*c.state, nation.ID), c.inspector.runtime) > total+nation.FranchiseProduction {
-			return fmt.Errorf("native readiness loss requires actual physical actor-unit order")
-		}
+		applyReadinessSupportTaxOrdered(c.state, c.inspector.runtime, ids, c.actor)
 	}
-	applyReadinessSupportTaxOrdered(c.state, c.inspector.runtime, ids, c.actor)
 	for _, id := range ids {
 		if city, known := cityByID(*c.state, id); known {
 			value := c.production[id]

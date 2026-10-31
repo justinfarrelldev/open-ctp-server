@@ -52,7 +52,18 @@ func (i *Inspector) OwnNativeEconomicForecast(ctx context.Context, request OwnEc
 		value := *request.Social
 		out.Request.Social = &value
 	}
-	out.ReadinessCost = readinessSupportCost(i.state, *nation, map[string]bool{request.PlayerID: true}, i.runtime)
+	if nativeMaterialEnabled(i.runtime) {
+		ledger, _, _, err := nativeMaterialForActor(i.state, request.PlayerID)
+		if err != nil {
+			return nil, err
+		}
+		out.ReadinessCost, err = nativeReadinessIntegerCost(ledger.Cost, false)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		out.ReadinessCost = readinessSupportCost(i.state, *nation, map[string]bool{request.PlayerID: true}, i.runtime)
+	}
 	for _, city := range i.state.Cities {
 		if err := ctx.Err(); err != nil {
 			return nil, err

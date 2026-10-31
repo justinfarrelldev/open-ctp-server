@@ -170,5 +170,8 @@ func endNativeSourceUnit(ctx context.Context, state *State, unit *Unit, runtime 
 	// Physical removal alone cannot execute Unit::Kill's configured raw death
 	// pollution/recursive owner callbacks. Missing source death history is not
 	// known zero, for either controller. The ordinary source Kill kernel owns it.
-	return fmt.Errorf("source unit death callbacks unavailable: %w", ErrNativeEconomyUnavailable)
+	if !nativeMaterialEnabled(runtime) {
+		return fmt.Errorf("source unit death callbacks unavailable: %w", ErrNativeEconomyUnavailable)
+	}
+	return removeUnitAndCargoContext(ctx, state, unit.ID, NativeUnitDeathOutOfFuel, "", runtime)
 }

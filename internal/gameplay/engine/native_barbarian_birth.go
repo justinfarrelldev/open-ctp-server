@@ -23,7 +23,7 @@ func initializeNativeBarbarianBirth(state *State, runtime *rules.RuntimeRules) e
 			return err
 		}
 		if runtime.NativeReadiness != nil {
-			nation.NativeEconomy.Readiness = nativeReadinessConstructorState(*state, state.Barbarians.PlayerID, nation.ID)
+			nation.NativeEconomy.Readiness = nativeReadinessConstructorState(*state, state.Barbarians.PlayerID, nation.ID, runtime)
 		}
 	}
 	if runtime.NativeController == nil {

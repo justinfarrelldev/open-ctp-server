@@ -10,6 +10,7 @@ import (
 // NativeNationEconomyState retains PlayHap's source doubles, never shared centis.
 // Constructor-only zero history is explicit; nil is unknown, not zero.
 type NativeNationEconomyState struct {
+	GoldStats         *NativeGoldStatsState   `json:"gold_stats,omitempty"`
 	Readiness         *NativeReadinessState   `json:"readiness,omitempty"`
 	Year              *NativePlayerYear       `json:"year,omitempty"`
 	Ecology           *NativePlayerEcology    `json:"ecology,omitempty"`
@@ -41,6 +42,7 @@ func cloneNativeNationEconomy(p *NativeNationEconomyState) *NativeNationEconomyS
 		return nil
 	}
 	next := *p
+	next.GoldStats = cloneNativeGoldStats(p.GoldStats)
 	next.Readiness = cloneNativeReadiness(p.Readiness)
 	if p.Year != nil {
 		year := *p.Year
@@ -103,6 +105,9 @@ func InitializeNativeEconomyPlayer(state *State, actor string) error {
 		return fmt.Errorf("native player constructor cannot reconstruct prior casualties/history")
 	}
 	nation.NativeEconomy = &NativeNationEconomyState{Version: rules.NativeEconomyVersionV2, OwnerID: actor, NationID: nation.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn}
+	if runtime.NativeEconomy.GoldStatsVersion == rules.NativeGoldStatsVersion {
+		nation.NativeEconomy.GoldStats = &NativeGoldStatsState{Version: rules.NativeGoldStatsVersion}
+	}
 	if nativeWorldEcologyEnabled(runtime) {
 		nation.NativeEconomy.Ecology = &NativePlayerEcology{Version: NativePlayerEcologyVersion, OwnerID: actor, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, PollutionHistory: make([]int64, nativePollutionHistoryLength), EventHistory: make([]int64, nativeEventPollutionLength)}
 	}
@@ -151,6 +156,9 @@ func validateNativeNationEconomy(state State, nation Nation, runtime *rules.Runt
 	}
 	if p.Year != nil && !nativeWorldEcologyEnabled(runtime) {
 		return fmt.Errorf("unbound native player year")
+	}
+	if err := validateNativeGoldStats(state, nation, runtime); err != nil {
+		return err
 	}
 	if err := validateNativeReadinessState(state, nation, runtime); err != nil {
 		return err
