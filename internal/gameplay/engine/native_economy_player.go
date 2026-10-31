@@ -10,6 +10,8 @@ import (
 // NativeNationEconomyState retains PlayHap's source doubles, never shared centis.
 // Constructor-only zero history is explicit; nil is unknown, not zero.
 type NativeNationEconomyState struct {
+	Year              *NativePlayerYear       `json:"year,omitempty"`
+	Ecology           *NativePlayerEcology    `json:"ecology,omitempty"`
 	Income            *NativePlayerIncome     `json:"income,omitempty"`
 	CityOrder         *NativeOwnedCityOrder   `json:"city_order,omitempty"`
 	Peace             *NativePlayerPeaceState `json:"peace,omitempty"`
@@ -38,6 +40,11 @@ func cloneNativeNationEconomy(p *NativeNationEconomyState) *NativeNationEconomyS
 		return nil
 	}
 	next := *p
+	if p.Year != nil {
+		year := *p.Year
+		next.Year = &year
+	}
+	next.Ecology = cloneNativePlayerEcology(p.Ecology)
 	if p.Income != nil {
 		income := *p.Income
 		income.CityIDs = append([]string{}, p.Income.CityIDs...)
@@ -94,6 +101,9 @@ func InitializeNativeEconomyPlayer(state *State, actor string) error {
 		return fmt.Errorf("native player constructor cannot reconstruct prior casualties/history")
 	}
 	nation.NativeEconomy = &NativeNationEconomyState{Version: rules.NativeEconomyVersionV2, OwnerID: actor, NationID: nation.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn}
+	if nativeWorldEcologyEnabled(runtime) {
+		nation.NativeEconomy.Ecology = &NativePlayerEcology{Version: NativePlayerEcologyVersion, OwnerID: actor, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, PollutionHistory: make([]int64, nativePollutionHistoryLength), EventHistory: make([]int64, nativeEventPollutionLength)}
+	}
 	if nativePipeline(runtime) {
 		nation.NativeEconomy.CityOrder = &NativeOwnedCityOrder{Version: NativeOwnedCityOrderVersion, OwnerID: actor, RulesHash: state.Rules.ContentHash, IDs: []string{}}
 		nation.NativeEconomy.Peace = &NativePlayerPeaceState{Version: NativePlayerPeaceVersion, OwnerID: actor, RulesHash: state.Rules.ContentHash, Turn: state.Phase.Turn}
@@ -131,6 +141,24 @@ func validateNativeNationEconomy(state State, nation Nation, runtime *rules.Runt
 	if p.Peace != nil && !nativePipeline(runtime) {
 		return fmt.Errorf("unbound native player peace cache")
 	}
+	if p.Year != nil && p.Year.Turn < p.CreatedTurn {
+		return fmt.Errorf("native player year predates birth")
+	}
+	if p.Ecology != nil && p.Ecology.CreatedTurn != p.CreatedTurn {
+		return fmt.Errorf("native ecology birth mismatch")
+	}
+	if p.Year != nil && !nativeWorldEcologyEnabled(runtime) {
+		return fmt.Errorf("unbound native player year")
+	}
+	if err := validateNativePlayerYear(state, p.Year, p.OwnerID); err != nil {
+		return err
+	}
+	if p.Ecology != nil && !nativeWorldEcologyEnabled(runtime) {
+		return fmt.Errorf("unbound native player ecology")
+	}
+	if err := validateNativePlayerEcology(state, p.Ecology, p.OwnerID); err != nil {
+		return err
+	}
 	if p.Income != nil && !nativePipeline(runtime) {
 		return fmt.Errorf("unbound native actual income")
 	}
@@ -146,7 +174,11 @@ func validateNativeNationEconomy(state State, nation Nation, runtime *rules.Runt
 	return validateNativePlayerPeace(state, nation)
 }
 
-func advanceNativePlayerPeaceMovement(state *State, runtime *rules.RuntimeRules) error {
+func advanceNativePlayerPeaceMovement(state *State, runtime *rules.RuntimeRules, actors ...string) error {
+	actor := ""
+	if len(actors) > 0 {
+		actor = actors[0]
+	}
 	type update struct {
 		index int
 		value NativeNationEconomyState
@@ -168,6 +200,9 @@ func advanceNativePlayerPeaceMovement(state *State, runtime *rules.RuntimeRules)
 		owners[player.NationID] = player.ID
 	}
 	for index, nation := range state.Nations {
+		if actor != "" && owners[nation.ID] != actor {
+			continue
+		}
 		if _, assigned := owners[nation.ID]; !assigned {
 			continue
 		}
@@ -229,7 +264,7 @@ func advanceNativePlayerPeaceMovement(state *State, runtime *rules.RuntimeRules)
 		nation := &state.Nations[u.index]
 		value := u.value
 		nation.NativeEconomy = &value
-		if nation.PeaceMovement != nil {
+		if actor == "" && nation.PeaceMovement != nil {
 			nation.PeaceMovement.UnitsLostHome = 0
 			nation.PeaceMovement.UnitsLostOverseas = 0
 			if *nation.PeaceMovement == (PeaceMovementState{}) {

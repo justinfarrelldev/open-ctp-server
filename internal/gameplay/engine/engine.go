@@ -540,13 +540,14 @@ type Deadline struct {
 }
 
 type PollutionState struct {
-	Phase              int     `json:"phase,omitempty"`
-	GWPhase            int     `json:"gw_phase,omitempty"`
-	History            []int64 `json:"history,omitempty"`
-	Trend              string  `json:"trend,omitempty"`
-	LastDisaster       string  `json:"last_disaster,omitempty"`
-	LastTriggerLevel   int64   `json:"last_trigger_level,omitempty"`
-	LastPollutionLevel int64   `json:"last_pollution_level,omitempty"`
+	Native             *NativeWorldEcologyCache `json:"native,omitempty"`
+	Phase              int                      `json:"phase,omitempty"`
+	GWPhase            int                      `json:"gw_phase,omitempty"`
+	History            []int64                  `json:"history,omitempty"`
+	Trend              string                   `json:"trend,omitempty"`
+	LastDisaster       string                   `json:"last_disaster,omitempty"`
+	LastTriggerLevel   int64                    `json:"last_trigger_level,omitempty"`
+	LastPollutionLevel int64                    `json:"last_pollution_level,omitempty"`
 }
 
 type VictoryState struct {
@@ -1155,6 +1156,9 @@ func ValidateState(state State) error {
 			return errors.New("tile pollution must be nonnegative")
 		}
 	}
+	if err := validateNativeWorldEcologyCache(state, nil); err != nil {
+		return err
+	}
 	if state.Pollution != nil {
 		for _, value := range state.Pollution.History {
 			if value < 0 {
@@ -1405,6 +1409,9 @@ func DecodeCanonicalStateJSON(data []byte) (State, error) {
 }
 
 func decodeCanonicalStateJSON(data []byte) (State, error) {
+	if err := validateNativeWorldStateJSON(data); err != nil {
+		return State{}, err
+	}
 	if err := validateNativePhysicalOrderStateJSON(data); err != nil {
 		return State{}, err
 	}
@@ -1451,6 +1458,7 @@ func cloneStateForNormalization(state State) State {
 	state.NativeObserverLifecycle = cloneNativeObserverLifecycle(state.NativeObserverLifecycle)
 	state.NativePhysicalOrder = cloneNativePhysicalOrder(state.NativePhysicalOrder)
 	state.NativeDiplomaticGenesis = cloneNativeDiplomaticGenesis(state.NativeDiplomaticGenesis)
+	state.Pollution = cloneNativeWorldPollution(state.Pollution)
 	state.AIControl = cloneAIControl(state.AIControl)
 	state.Overlays = append([]TileOverlay(nil), state.Overlays...)
 	for index := range state.Overlays {

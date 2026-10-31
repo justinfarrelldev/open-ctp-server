@@ -64,14 +64,24 @@ func removeNativeOwnedCity(state *State, owner, id string) {
 		}
 	}
 }
-func nativePipelineCityOrder(state State) ([]string, error) {
+func nativePipelineCityOrder(state State, actors ...string) ([]string, error) {
+	actor := ""
+	if len(actors) > 0 {
+		actor = actors[0]
+	}
 	actual := map[string]string{}
 	for _, city := range state.Cities {
+		if actor != "" && city.OwnerID != actor {
+			continue
+		}
 		actual[city.ID] = city.OwnerID
 	}
 	out := []string{}
 	seen := map[string]bool{}
 	for _, player := range state.Players {
+		if actor != "" && player.ID != actor {
+			continue
+		}
 		nation := nationForID(&state, player.NationID)
 		if nation == nil || nation.NativeEconomy == nil || nation.NativeEconomy.CityOrder == nil {
 			return nil, ErrNativeEconomyUnavailable

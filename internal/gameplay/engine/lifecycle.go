@@ -134,6 +134,9 @@ func advanceRound(state *State, runtime *rules.RuntimeRules) error {
 // Shared by explicit lifecycle commands and the production policy scheduler.
 // Neither path may omit setup-dependent economy, pollution, or barbarian risk.
 func advanceYearEffects(state *State, runtime *rules.RuntimeRules) (err error) {
+	if nativeWorldEcologyEnabled(runtime) {
+		return errors.New("native world economy requires source-phased player lifecycle")
+	}
 	defer func() {
 		if err == nil {
 			recordDiplomaticTurnStart(state)

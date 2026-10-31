@@ -1,0 +1,124 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func nativeWorldHistoryState(t *testing.T) (State, *rules.RuntimeRules) {
+	t.Helper()
+	state, runtime := nativeEcologyState(t)
+	root := os.Getenv("CTP_ORIGINAL_AI_INSTALLATION")
+	if root == "" {
+		t.Skip("set CTP_ORIGINAL_AI_INSTALLATION for complete native world catalog")
+	}
+	dir := filepath.Join(root, "ctp2_data", "default", "gamedata")
+	db, err := rules.LoadRetailRulesFromDirectory(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, err := rules.ImportNativeEconomicPipeline(dir, rules.ProjectRetailRuntime(db))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime.NativeEconomy.WorldEcology = full.WorldEcology
+	pwRaw, err := os.ReadFile(filepath.Join(dir, "tileimp.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pwRecords, err := rules.ParseRetailRawRecords("tileimp.txt", pwRaw, rules.RetailCatalog{Kind: "terrain_improvement", Prefixes: []string{"TILEIMP_"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime.NativePublicWorks, err = rules.ImportNativePublicWorks(pwRecords)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repinNativePipeline(t, &state, runtime)
+	cities := state.Cities
+	state.Cities = nil
+	state.Units = nil
+	state.Pollution = nil
+	for n := range state.Nations {
+		state.Nations[n].NativeEconomy = nil
+	}
+	if err := InitializeNativeEconomyWorld(&state); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range state.Players {
+		if err := InitializeNativeEconomyPlayer(&state, p.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state.Cities = cities
+	for n := range state.Cities {
+		state.Cities[n].NativeEconomy = nil
+		if err := initializeNativeCityEconomy(&state, state.Cities[n].ID, runtime); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return state, runtime
+}
+
+func TestNativeWorldHistoryGenuineFreshShapesAndActualPlayerPollutionCallbacks(t *testing.T) {
+	state, _ := nativeWorldHistoryState(t)
+	if state.Nations[0].MaxCityCount != 1 {
+		t.Fatal("actualnativebirth didn't retain first-city history for later readiness")
+	}
+	p := state.Nations[0].NativeEconomy.Ecology
+	if p == nil || len(p.PollutionHistory) != 1000 || len(p.EventHistory) != 5 || state.Pollution == nil || state.Pollution.Native == nil || len(state.Pollution.History) != 5 || state.Pollution.Native.NextLevel != 1 {
+		t.Fatalf("source constructor shapes/defaults: %+v %+v", p, state.Pollution)
+	}
+	for _, v := range p.PollutionHistory {
+		if v != 0 {
+			t.Fatal("invented fresh pollution")
+		}
+	}
+	p.EventHistory = []int64{10, 20, 30, 40, 50}
+	if err := BeginNativeEconomyPlayerEcology(context.Background(), &state, "player-a"); err != nil {
+		t.Fatal(err)
+	}
+	want := []int64{0, 10, 20, 30, 40}
+	for n, v := range want {
+		if p.EventHistory[n] != v {
+			t.Fatalf("event begin source shift%v", p.EventHistory)
+		}
+	}
+	state.Cities[0].NativeEconomy.Ecology.Total = 35
+	if err := EndNativeEconomyPlayerEcology(context.Background(), &state, "player-a"); err != nil {
+		t.Fatal(err)
+	}
+	if p.PollutionHistory[0] != 35 || p.PollutionHistory[1] != 0 {
+		t.Fatal("actual city pollution sum lost", p.PollutionHistory[:2])
+	}
+	before, _ := CanonicalStateJSON(state)
+	if err := EndNativeEconomyPlayerEcology(context.Background(), &state, "player-a"); err == nil {
+		t.Fatal("sameyear own pollution shifted twice")
+	}
+	after, _ := CanonicalStateJSON(state)
+	if string(before) != string(after) {
+		t.Fatal("rejected duplicate history callback changed state")
+	}
+	state.Nations[0].NativeEconomy.Ecology = nil
+	if err := BeginNativeEconomyPlayerEcology(context.Background(), &state, "player-a"); err == nil || state.Nations[0].NativeEconomy.Ecology != nil {
+		t.Fatal("nil old ecology history backfilled")
+	}
+}
+func TestNativeWorldHistoryClosedExactArraysRejectMissingAndNullEntries(t *testing.T) {
+	state, _ := nativeWorldHistoryState(t)
+	raw, _ := json.Marshal(state.Nations[0].NativeEconomy.Ecology)
+	var object map[string]json.RawMessage
+	_ = json.Unmarshal(raw, &object)
+	for _, bad := range []string{`[]`, `[0]`, `[null,0,0,0,0]`, `[0,0,0,0,0,0]`} {
+		object["event_history"] = json.RawMessage(bad)
+		body, _ := json.Marshal(object)
+		var p NativePlayerEcology
+		if err := json.Unmarshal(body, &p); err == nil {
+			t.Fatalf("unclosed event history accepted %s", bad)
+		}
+	}
+}

@@ -11,13 +11,20 @@ import (
 // AI-067: source's post-city affordability loop accumulates the previous
 // candidate's requirement and omits legal-2. Recompute each candidate, bounded
 // by the five ordinary levels; automatic mechanics are controller-neutral.
-func normalizeNativePipelineWages(state *State, runtime *rules.RuntimeRules) error {
+func normalizeNativePipelineWages(state *State, runtime *rules.RuntimeRules, actors ...string) error {
+	actor := ""
+	if len(actors) > 0 {
+		actor = actors[0]
+	}
 	if !nativePipeline(runtime) {
 		return nil
 	}
 	var inspector *NativeEconomicInspector
 	for n := range state.Nations {
 		nation := &state.Nations[n]
+		if actor != "" && nation.ID != nationForPlayer(*state, actor) {
+			continue
+		}
 		if nation.Wages == nil {
 			continue
 		}
@@ -50,7 +57,9 @@ func normalizeNativePipelineWages(state *State, runtime *rules.RuntimeRules) err
 			if err != nil {
 				return err
 			}
-			inspector.state.Phase.Turn = nativeActualIncomeYear(*state)
+			if actor == "" {
+				inspector.state.Phase.Turn = nativeActualIncomeYear(*state)
+			}
 		}
 		for index := range state.Cities {
 			city := &state.Cities[index]

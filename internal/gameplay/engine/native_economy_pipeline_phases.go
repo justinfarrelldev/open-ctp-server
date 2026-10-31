@@ -43,6 +43,9 @@ func (c *nativeAnnualContext) prepareProduction(ids []string) error {
 	c.production = map[string]NativeCityEconomicResult{}
 	c.collected = map[string]Yield{}
 	for _, player := range c.state.Players {
+		if c.actor != "" && player.ID != c.actor {
+			continue
+		}
 		if _, err := beginNativePlayerIncome(c.state, player.ID); err != nil {
 			return err
 		}
@@ -100,7 +103,22 @@ func (c *nativeAnnualContext) prepareProduction(ids []string) error {
 	}
 	// Source BeginTurnProduction pays readiness/franchises BEFORE TryToBuild;
 	// newborn units do not retroactively enter this year's support roster.
-	applyReadinessSupportTax(c.state, c.inspector.runtime, ids)
+	if c.actor != "" {
+		nation := nationForID(c.state, nationForPlayer(*c.state, c.actor))
+		if nation == nil {
+			return ErrNativeEconomyUnavailable
+		}
+		total := 0
+		for _, id := range ids {
+			if city, known := cityByID(*c.state, id); known {
+				total += city.Yields.Production
+			}
+		}
+		if (len(ids) > 0 || nation.MaxCityCount > 0) && readinessSupportCost(*c.state, *nation, playerIDsForNation(*c.state, nation.ID), c.inspector.runtime) > total+nation.FranchiseProduction {
+			return fmt.Errorf("native readiness loss requires actual physical actor-unit order")
+		}
+	}
+	applyReadinessSupportTaxOrdered(c.state, c.inspector.runtime, ids, c.actor)
 	for _, id := range ids {
 		if city, known := cityByID(*c.state, id); known {
 			value := c.production[id]
@@ -114,13 +132,15 @@ func (c *nativeAnnualContext) prepareProduction(ids []string) error {
 	c.rebuildUnits()
 	return nil
 }
-func refreshNativePipelinePostCityHappiness(state *State, runtimeInspector *NativeEconomicInspector) error {
-	ids, err := nativePipelineCityOrder(*state)
+func refreshNativePipelinePostCityHappiness(state *State, runtimeInspector *NativeEconomicInspector, actors ...string) error {
+	ids, err := nativePipelineCityOrder(*state, actors...)
 	if err != nil {
 		return err
 	}
 	runtimeInspector.state = *state
-	runtimeInspector.state.Phase.Turn = nativeActualIncomeYear(*state)
+	if len(actors) == 0 {
+		runtimeInspector.state.Phase.Turn = nativeActualIncomeYear(*state)
+	}
 	runtimeInspector.effects = map[string]nativeEconomicEffects{}
 	for _, id := range ids {
 		city, known := cityByID(*state, id)

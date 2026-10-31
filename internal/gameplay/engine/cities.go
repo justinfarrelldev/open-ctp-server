@@ -1385,8 +1385,14 @@ func applyReadinessSupportTax(state *State, runtime *rules.RuntimeRules, sourceO
 	} else {
 		sort.Strings(cityOrder)
 	}
+	applyReadinessSupportTaxOrdered(state, runtime, cityOrder, "")
+}
+func applyReadinessSupportTaxOrdered(state *State, runtime *rules.RuntimeRules, cityOrder []string, actor string) {
 	for nationIndex := range state.Nations {
 		nation := &state.Nations[nationIndex]
+		if actor != "" && nation.ID != nationForPlayer(*state, actor) {
+			continue
+		}
 		ownerIDs := playerIDsForNation(*state, nation.ID)
 		if len(ownerIDs) == 0 {
 			continue

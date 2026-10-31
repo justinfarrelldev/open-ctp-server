@@ -1,6 +1,23 @@
 package engine
 
-import "fmt"
+import (
+	"fmt"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+func nativeCurrentOverlayEffect(runtime *rules.RuntimeRules, overlay TileOverlay, terrainID string) (rules.NativePublicWorksEffect, bool, error) {
+	if runtime == nil {
+		return rules.NativePublicWorksEffect{}, false, ErrNativeEconomyUnavailable
+	}
+	if _, known := runtime.TerrainImprovement(overlay.ImprovementID); !known {
+		return rules.NativePublicWorksEffect{}, false, ErrNativeEconomyUnavailable
+	}
+	effect, applicable, err := currentNativeImprovementEffect(runtime, overlay.ImprovementID, terrainID)
+	if err != nil {
+		return rules.NativePublicWorksEffect{}, false, ErrNativeEconomyUnavailable
+	}
+	return effect, applicable, nil
+}
 
 // Cell::{GetFoodProduced,GetShieldsProduced,GetGoldProduced}: city and river
 // environments ADD to EnvBase. The legacy city display helper replaces EnvBase
@@ -31,6 +48,18 @@ func (i *NativeEconomicInspector) cellYield(tile Tile, center bool) (Yield, erro
 		gold += int64(terrain.RiverGold)
 	}
 	for _, overlay := range i.overlays[tile.ID] {
+		if nativeWorldEcologyEnabled(i.runtime) {
+			effect, applicable, err := nativeCurrentOverlayEffect(i.runtime, overlay, terrainID)
+			if err != nil {
+				return Yield{}, err
+			}
+			if applicable {
+				food += int64(effect.Food)
+				production += int64(effect.Production)
+				gold += int64(effect.Gold)
+			}
+			continue
+		}
 		for _, value := range []int{overlay.YieldFood, overlay.YieldProduction, overlay.YieldGold} {
 			if _, err := nativeInt(float64(value)); err != nil {
 				return Yield{}, err

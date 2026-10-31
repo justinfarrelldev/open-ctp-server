@@ -180,6 +180,10 @@ func initializeNativeCityEconomy(state *State, cityID string, runtime *rules.Run
 		}
 	}
 	city.NativeEconomy = &NativeCityEconomyState{Version: runtime.NativeEconomy.Version, OwnerID: city.OwnerID, CityID: city.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Happiness: float64(difficulty.BaseContentment)}
+	if nativeWorldEcologyEnabled(runtime) {
+		nation := nationForID(state, nationForPlayer(*state, city.OwnerID))
+		nation.MaxCityCount = max(nation.MaxCityCount, ownedCityCount(*state, city.OwnerID))
+	}
 	if nativePipeline(runtime) {
 		appendNativeOwnedCity(state, city.OwnerID, city.ID)
 		city.StarvationTurns = runtime.NativeEconomy.PipelineConstants.BaseStarvationProtection

@@ -12,6 +12,7 @@ import (
 // Geometry is indexed once; each lookup reads the CURRENT canonical slice. The
 // source pre-city global peace cache intentionally does not track later births.
 type nativeAnnualContext struct {
+	actor                                           string
 	production                                      map[string]NativeCityEconomicResult
 	collected                                       map[string]Yield
 	cityTiles                                       map[string]bool
@@ -25,7 +26,7 @@ type nativeAnnualContext struct {
 	indexedTiles, indexedUnits                      int
 }
 
-func newNativeAnnualContext(ctx context.Context, state *State, runtime *rules.RuntimeRules) (*nativeAnnualContext, error) {
+func newNativeAnnualContext(ctx context.Context, state *State, runtime *rules.RuntimeRules, actors ...string) (*nativeAnnualContext, error) {
 	if !nativePipeline(runtime) {
 		return nil, nil
 	}
@@ -34,6 +35,9 @@ func newNativeAnnualContext(ctx context.Context, state *State, runtime *rules.Ru
 		return nil, err
 	}
 	out := &nativeAnnualContext{state: state, inspector: inspector, ctx: ctx, tileIndices: map[[2]int]int{}, tilesByID: map[string]int{}}
+	if len(actors) > 0 {
+		out.actor = actors[0]
+	}
 	for n, tile := range state.Tiles {
 		if err := ctx.Err(); err != nil {
 			return nil, err

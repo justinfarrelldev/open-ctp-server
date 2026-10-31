@@ -62,11 +62,17 @@ func (c *nativeAnnualContext) refreshCapitalCosts() error {
 	// Optional old city history remains unknown. Preflight before publishing
 	// any path so a failed live build cannot dereference/backfill a nil cache.
 	for _, city := range c.state.Cities {
+		if c.actor != "" && city.OwnerID != c.actor {
+			continue
+		}
 		if city.NativeEconomy == nil {
 			return ErrNativeEconomyUnavailable
 		}
 	}
 	for _, player := range c.state.Players {
+		if c.actor != "" && player.ID != c.actor {
+			continue
+		}
 		capital := -1
 		targets := map[int]int{}
 		for n, city := range c.state.Cities {
@@ -164,11 +170,21 @@ func (c *nativeAnnualContext) capitalCellCost(index int) (int, error) {
 		cost = min(cost, terrain.RiverCost)
 	}
 	for _, overlay := range c.inspector.overlays[tile.ID] {
+		if nativeWorldEcologyEnabled(c.inspector.runtime) {
+			effect, applicable, err := nativeCurrentOverlayEffect(c.inspector.runtime, overlay, tile.Terrain)
+			if err != nil {
+				return 0, err
+			}
+			if applicable && effect.MovementCost != nil {
+				cost = min(cost, *effect.MovementCost)
+			}
+			continue
+		}
 		if overlay.MovementCostDelta != 0 {
 			cost = min(cost, terrain.Cost+overlay.MovementCostDelta)
 		}
 	}
-	if cost <= 0 || cost > math.MaxInt32 {
+	if cost < 0 || cost == 0 && !nativeWorldEcologyEnabled(c.inspector.runtime) || cost > math.MaxInt32 {
 		return 0, fmt.Errorf("invalid native capital cell cost")
 	}
 	return cost, nil

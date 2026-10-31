@@ -68,3 +68,15 @@ Approved bounded intermediate: shared ordinary economy, **not** native numerical
 - [x] Actual sum-before-expiry firstpass, <=0 once/MinInt32safe/MaxInt32safe, preserved secondpass subtotal, readonly/incoming-between-passes no reconstruction.
 - [x] All Effect-pointer clones owned, observer/report timer redaction, both-controller ordinary native0-once/legacy0-permanent, restart/cancel/reject/scope literals.
 - [ ] Scheduler producer integration and complete world/player-year/GW/disaster/default-game acceptance remain parent/worker OPEN.
+
+### Actual own-year / raw world ecology increment (broad acceptance OPEN)
+- [x] Optional closed exact own pollution1000 unsigned32/event5 signed32 and world5 signed32 history/flags; genuine constructor0/NextLevel1 only, nilold unknown, strict shape/deep clone/restart/cancel.
+- [x] Concrete canonical own-only AdvanceNativeEconomyPlayerYear and deferred actual FinishNativeEconomyPlayerBegin2474 once; same existing kernels, source physical city order, actual income/HH, otherNation unchanged; no private AI operation.
+- [x] Separate actual BeginWorld/EndPlayer/EndWorld history/conditional event hooks; explicit new world profile rejects legacy all-player/year shortcut, no trial publication.
+- [x] Exact source ozone/GW/meridian/river metadata and real ozone terrain/goods/improvement/beach/RNG callback.
+- [x] Actual empty-world GW terrain/river callback, shared source draw chronology, AI076 coastal-base and AI080 full-region correction, explicit RECT river projection; retain phase0 overlay identity/current-terrain effects.
+- [x] Exact parent5bda PW static dependency only; SAME currentterrain getter for native yields/absolute capitalcost; knownnone vs missingunknown, no PWbody duplication.
+- [x] AI081 actual selected shallow-only/sea/land/air MASK predicate, no RNG/fallback; not full death/cargo integration.
+- [ ] Actual SourceCell/Actor/CargoUnitRoster dependency +ordered flood/readiness/cargo/finalstack callbacks and source identity journal; conditional occupied branches remain unavailable.
+- [ ] Parent source phase driver/genesis and shared PW body/effect/visibility wiring; disease/remaining lifecycle+monetary/controller/default-game/SQL/CAS/replay/performance acceptance still REQUIRED.
+- [x] SMALL public SourceActorCityRoster wrapper: same actual NativeEconomy.CityOrder authority, pinned selected v2/pipeline/header/complete-own-cohort validation, owned result, nil/foreign/invalid unknown; canonical storage sorting never changes physical append order. Focused source tests/race/vet GREEN; no new city store or history backfill. Master retains the full real generic physical journal (not the worker-local optional omission).

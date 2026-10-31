@@ -17,6 +17,7 @@ const NativeEconomyGeometry = "ctp-server-rectangular-city-radius-v1"
 const NativeEconomyDefaultMod = "ctp2-source-default-city-happiness-v1"
 
 type RuntimeNativeEconomy struct {
+	WorldEcology        *NativeWorldEcology                `json:"world_ecology,omitempty"`
 	PipelineGovernments []NativeEconomicPipelineGovernment `json:"pipeline_governments,omitempty"`
 	PipelineConstants   *NativeEconomicPipelineConstants   `json:"pipeline_constants,omitempty"`
 	PipelineVersion     string                             `json:"pipeline_version,omitempty"`
@@ -241,6 +242,22 @@ func ValidateNativeEconomy(runtime RuntimeRules) error {
 	}
 	if p.PipelineVersion != "" && (p.PipelineVersion != NativeEconomicPipelineV1 || p.Version != NativeEconomyVersionV2) {
 		return fmt.Errorf("unsupported native economic pipeline")
+	}
+	if p.WorldEcology != nil {
+		if p.PipelineVersion != NativeEconomicPipelineV1 {
+			return fmt.Errorf("world ecology without native pipeline")
+		}
+		if err := validateNativeWorldEcology(p.WorldEcology); err != nil {
+			return err
+		}
+		for _, transition := range p.WorldEcology.Warming {
+			if _, known := runtime.Movement.Terrain(transition.From); !known {
+				return fmt.Errorf("unknown native warming terrain")
+			}
+			if _, known := runtime.Movement.Terrain(transition.To); !known {
+				return fmt.Errorf("unknown native warming target")
+			}
+		}
 	}
 	if p.PipelineVersion != "" {
 		if err := validateNativePipelineConstants(p.PipelineConstants); err != nil {

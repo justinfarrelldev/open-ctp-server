@@ -795,7 +795,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "47c58d625ff34bf956e299b331e993aec91ea47c35d7d2a45bb071cea4604fd9"
+      "sha256": "615754939778fe6917b97dbd7e799cfbd1e4bd7dafc9b29d8085c97583701ad4"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -851,7 +851,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "8409e2ef9c405b325ff710e3aef0aea96f5b9de9e9b7d3f9c05b359ab9accc9b"
+      "sha256": "889ce7584de4196caf06c129bd4e8fde288d72b1a018fc1202111338a2355f07"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -883,7 +883,7 @@
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
-      "sha256": "e9610d7edb18c1df919687ed7ed268973f231ed29038f03d17d9cf0fe05add49"
+      "sha256": "6176c8480a32f205c32c13a2b0e6c1e313cd66a65ccd4b012b5ff89b074bffd4"
     },
     {
       "path": "internal/gameplay/engine/management_timing.go",
@@ -927,15 +927,15 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy.go",
-      "sha256": "8ebeb8222afebedc46fa4daf954caef45daa8d753b9dab7d789e09919c9b985f"
+      "sha256": "46f3fa21866f46231c3241d16d404ca3f248b10e1261042a9d9e36eeb4b76ddf"
     },
     {
       "path": "internal/gameplay/engine/native_economy_annual.go",
-      "sha256": "e541df29e9ee6d26e40726e1fae857454f76348103821a824b9a00b7fcfa7ae8"
+      "sha256": "fc2abc0648a6175d37a22a29780a8d1e5e21479ca60a172838c651b32c4b7c15"
     },
     {
       "path": "internal/gameplay/engine/native_economy_cells.go",
-      "sha256": "e0e0cb4c3e75dab1d1afd616b8ecf721e988903ab80ea9b9ac41f1b312c34628"
+      "sha256": "b85c891f40d2a27b4674ab959a76ecf37b24a9372ef030cb6154de940dfc1d1a"
     },
     {
       "path": "internal/gameplay/engine/native_economy_effects.go",
@@ -959,7 +959,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_pipeline_capital.go",
-      "sha256": "5c8bb5a3370b575a20c37cec967bb47b90f182d1ec23a466ebf03aa2a43b066d"
+      "sha256": "b9f9115024e5a56d0be336d2e2e3a512cac49586883556de2bfd76876a4a04ea"
     },
     {
       "path": "internal/gameplay/engine/native_economy_pipeline_capture.go",
@@ -987,7 +987,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_pipeline_order.go",
-      "sha256": "0704b023a0d6cd28567e40d2a6b89d57829d974e8561bf599a3763d49ddc0ffc"
+      "sha256": "16d90c5b30220793c3585bfb387a155226adce79d8c9a6c076c43de9cee1ec79"
     },
     {
       "path": "internal/gameplay/engine/native_economy_pipeline_peace.go",
@@ -995,7 +995,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_pipeline_phases.go",
-      "sha256": "dd8246b607946c3fe5700597d06e347d245c2bf4c1c7877753f73adf2b3857a5"
+      "sha256": "c2b2005a3e53e29dee25ab616a5c11562e39a909c7b20d5f8364c7f86c24568c"
     },
     {
       "path": "internal/gameplay/engine/native_economy_pipeline_sale.go",
@@ -1003,11 +1003,27 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_pipeline_wages.go",
-      "sha256": "1660860347f65afd3401a8349411f5e62928e2993d2660dda6d876587949144c"
+      "sha256": "818ed2d9a11e83fdab1a362820438070d297e3def992ed0c2a863d9119249dd5"
     },
     {
       "path": "internal/gameplay/engine/native_economy_player.go",
-      "sha256": "e69f3fe08b82041d1dad5b194ed2f54e44abdfc8afcd408bad9d00badea5fd7a"
+      "sha256": "504e1f70119eb08cf6ba570b072e8bca0bc9d18755e926cd32dde2bafc12285d"
+    },
+    {
+      "path": "internal/gameplay/engine/native_economy_player_year.go",
+      "sha256": "828220cb1edd2997e01d38067d8405c44b6edc110846eff0cc88ddefc87d96ba"
+    },
+    {
+      "path": "internal/gameplay/engine/native_economy_world_events.go",
+      "sha256": "bd85fc9c6f375fc40649dd0b3e9db2e34af7b524b26979e1cf42b8f658317649"
+    },
+    {
+      "path": "internal/gameplay/engine/native_economy_world_history.go",
+      "sha256": "201dc8bbc6e90f1f9804277d899b4828d771a7f073370142382de6f752722656"
+    },
+    {
+      "path": "internal/gameplay/engine/native_economy_world_warming.go",
+      "sha256": "c725506f42428dcb2126044438ca8680d94b15defbdf33a1ab519f98cfcb7622"
     },
     {
       "path": "internal/gameplay/engine/native_happiness_timer.go",
@@ -1120,6 +1136,10 @@
     {
       "path": "internal/gameplay/engine/settlement_site.go",
       "sha256": "f03e244aa383550e345d2f1f2035365b5f1206862c2501d2d6c18a4fa2ffd111"
+    },
+    {
+      "path": "internal/gameplay/engine/source_actor_city_roster.go",
+      "sha256": "52dd310a2184adfcaef428777df177696374b13e27d9329f93b8f35f6d397890"
     },
     {
       "path": "internal/gameplay/engine/special.go",
@@ -1251,15 +1271,19 @@
     },
     {
       "path": "internal/gameplay/rules/native_economy.go",
-      "sha256": "7e638a25561f2ee95b2122e8e1bf52e97ff488b932ffa3c5543e0209afc29c06"
+      "sha256": "ca5b575f35df18746ddcc084649b37c4f466790d157594a381f8ce9944f19031"
     },
     {
       "path": "internal/gameplay/rules/native_economy_import.go",
-      "sha256": "1d542a5f3a60790e0adc2a106b123cde40b1ceab73eaf02741ffeee82ed52bd0"
+      "sha256": "3beb4c9a5fe47da7f61a0cfb903697ebe33c4b276f6268020cdd285bad7e7dd9"
     },
     {
       "path": "internal/gameplay/rules/native_economy_pipeline.go",
       "sha256": "7c224a94a78ed3b4e546274a7df1eabbcbb7554d92fc252ecec6debf7c918fbc"
+    },
+    {
+      "path": "internal/gameplay/rules/native_economy_world_ecology.go",
+      "sha256": "6a064ebd752e9f19edad2d1b2917656e0a070a3ff78a9a798e47f323eedce827"
     },
     {
       "path": "internal/gameplay/rules/native_nuclear_attack.go",
