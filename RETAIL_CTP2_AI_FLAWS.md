@@ -728,6 +728,28 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Status:** Parent independently verified constructor, player initialization and first-read chain; source-first shared raw readiness profile/cache/getter, actual player-begin/set-level, exact-HP consumer/restart/privacy/cancellation regressions and complete native integration are in progress. No full readiness/controller/default activation claim. Professional material-support cost0 is an explicit DIFFERENT source rule, not this uninitialized delta defect.
 
+## AI-085 — Honoring pollution accidentally clears an unrelated embargo
+
+**Source:** `ai/diplomacy/diplomat.cpp:Execute_Proposal:1617–1626` explicitly breaks for OFFER_HONOR_POLLUTION_AGREEMENT but REQUEST_HONOR_POLLUTION_AGREEMENT falls into OFFER_END_EMBARGO and calls sender.SetEmbargo(receiver,false). An accepted pollution-honor request therefore changes a different negotiated relationship, without an end-embargo term.
+
+**Chosen correction:** Do not perform this unrelated embargo mutation. Honor-pollution target/pact semantics come only from their actual typed accepted argument and ordinary pollution callbacks; a separate explicit end-embargo term retains its actual direction. Do not manufacture pollution compliance or resources to replace the empty source branch.
+
+**Status:** Parent independently read the switch and excluded the fallthrough; fresh versioned full typed-term arguments/pact targets, actual execution/restart and direction/privacy regressions remain in progress. Source-only finding, not independent original-binary certification.
+
+## AI-086 — Unit lifecycle pollution uses a presence flag and the wrong death field
+
+**Source:** `gs/gameobj/Unit.cpp:KillUnit:97–105` and `Unit::Launch:554–558` pass NO-ARG GetLaunchPollution() to Player.AdjustEventPollution. `gs/newdb/UnitRecord.h:1402–1420` defines the no-arg getters as BOOL presence; the sint32-out-argument overload supplies the configured LaunchPollution/DeathPollution amounts. Thus a declared LaunchPollution amount of0 or100 is treated as1; death additionally reads launch rather than death configuration. `Player.cpp:AdjustEventPollution:7146` accumulates the actual enabled player's current event history.
+
+**Chosen correction:** In the explicitly selected new shared lifecycle-pollution profile, actual death uses configured raw DeathPollution, and a genuine launch-pollution callback uses configured raw LaunchPollution, not presence1 or a death-to-launch fallback. Capture actual source presence/defaults and raw signed amounts; explicit0 stays0. Missing old native metadata stays unknown. Preflight signed overflow and cancellation before publishing; preserve one canonical event history and ordinary human/AI authority.
+
+**Reachability boundary:** ArmyData::Launch queues GEV_LaunchUnit, whose audited map/vision/space/reentry body does not call the otherwise unreferenced Unit::Launch pollution helper. Correcting that helper is NOT evidence that ordinary space launch invokes it. Do not add a new space-launch charge merely because an unused helper exists, nor conflate it with nuclear launch flags. Full ordinary death also requires the actual root-owner/world removal before recursive reverse cargo deaths, with final pool/army cleanup afterward; preapplying pollution then old postorder physics is not full source callback parity.
+
+**Status:** Parent independently verified both call sites and generated overloads; raw metadata/event adjustment and full shared two-stage death integration/regressions are in progress. Intentional field/amount correction is documented explicitly; no original-binary trace claimed. Existing legacy pins retain their prior rules.
+
+### Audited non-defect: nano-weapon disarm classification
+
+Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based on names. `diplomat.cpp:5491–5528` and `ArmyData::CountNanoUnits:8621–8634` consistently classify CreateParks units as nano weapons. The actual Eco-Ranger CreateParks action is Nanite Cleansing (released unit/Great Library description), distinct from cybernetic NanoTerror infection. Retain the intentional weapon classification and actual reverse source roster/truncating reduction, rather than introducing a false correction.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
