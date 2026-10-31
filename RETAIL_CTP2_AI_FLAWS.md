@@ -758,6 +758,30 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 **Status:** Parent independently verified the subtraction/owner guard/professional branch and active caller. Full actual readiness ledger/budget/death callbacks, source0 first-city/capture reachability tests, restart/privacy/cancellation and native-game integration remain in progress. No independent original-binary/default-game trigger trace claimed.
 
+## AI-088 — Trade routing inherits an inadmissible terrain heuristic and disables relaxation
+
+**Source:** `robot/pathing/TradeAstar.cpp:29–55` permits payer-explored cells and uses `ceil(World::CalcTerrainFreightCost)`. `gs/world/wldgen.cpp:1984` returns the constant5, not terrain movement cost. Inherited `Astar::EstimateFutureCost` (`robot/pathing/astar.cpp:110–174`) instead reads the world's nearby terrain movement minimum and multiplies by distance. This is neither the trade edge-cost lower bound nor restricted to authorized explored terrain. The normal already-seen-node cost improvement is disabled under `#if 0` at556+, so a cheaper discovered route need not relax an existing node. This is source-level analysis, not a binary shortest-path trace.
+
+**Chosen correction:** The fresh shared route profile uses payer-explored eligibility, actual float32 freight5/orthogonal0.95 costs, a known-only admissible heuristic (zero is permitted), and proper cheaper-path relaxation. Use the explicitly declared server rectangular/wrapping projection and portable source-neighbor birth-order ties, not a claim of original skew-coordinate/heap tie identity. Hidden terrain must not affect path choice, cost, command or RNG; AI-001 also applies. Old pins remain unchanged.
+
+**Status:** Parent independently inspected the active cost, heuristic and disabled relaxation. Corrected shared routing and noninterference/shortest-path/ordinary-route/restart acceptance are in progress; no native-game or independent-binary certification claimed.
+
+## AI-089 — Pending trade-path installation loses cell membership and waypoints
+
+**Source:** `gs/gameobj/TradeRouteData.cpp:GeneratePath:206–267` registers actual cell route objects only for path positions1 through end, excluding the source position. `SetPath:266–275` copies the pending full path but ignores its waypoint argument; no active writer populates `m_setWayPoints`. `BeginTurn:278–293` removes old cell memberships and replaces the path/waypoints, but never re-adds the route to the new cells. Geometric path and actual cell objects therefore diverge, affecting Trade environment flags and consumers such as piracy/infection.
+
+**Chosen correction:** In the explicitly new shared route profile, preserve validated pending waypoints and atomically remove old memberships, install the new path and register the new actual cell objects in source order (positions1 onward). Keep path and actual membership separate authorities; do not hydrate missing old membership from a path. Preserve other routes and retain the Trade bit until the last actual member is removed. Use the same cell/environment authority as ordinary public works and city callbacks, not an independent inferred bit store.
+
+**Status:** Parent independently verified both missing writes and the source insertion/removal loops. Actual route lifecycle, membership/currentness, ordinary callback and restart/privacy tests remain in progress. No original-binary trace claimed.
+
+## AI-090 — Removing a trade route can dereference a null cell object array
+
+**Source:** `gs/world/Cell.cpp:DelTradeRoute:470–489` guards the first object-array access but, when no route remains, calls `m_objects->Num()` without a null check. The cell constructor initializes `m_objects=NULL` (`Cell.cpp:111`). `TradeRouteData::RemoveFromCells:129–139` visits the source position as well, although generation does not insert that route there; empty/missing-object removal is therefore not proven to have an allocated array. This is an unsafe source path, not a claim of an independently observed retail crash.
+
+**Chosen correction:** Treat a genuinely known empty/missing object array safely; removing an absent route must not dereference it or erase another route's Trade permission. Preserve source object order and normal lifecycle callbacks. Unknown old canonical membership remains unknown, not automatically initialized as empty.
+
+**Status:** Parent independently verified constructor, removal and generation call sites. The fresh shared cell/route kernel must exclude this crash path; implementation and ordinary lifecycle regression acceptance remain in progress.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
