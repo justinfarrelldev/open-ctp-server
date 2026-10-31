@@ -750,6 +750,14 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based on names. `diplomat.cpp:5491–5528` and `ArmyData::CountNanoUnits:8621–8634` consistently classify CreateParks units as nano weapons. The actual Eco-Ranger CreateParks action is Nanite Cleansing (released unit/Great Library description), distinct from cybernetic NanoTerror infection. Retain the intentional weapon classification and actual reverse source roster/truncating reduction, rather than introducing a false correction.
 
+## AI-087 — Neutral support budget relieves cost without removing units
+
+**Source:** `gs/gameobj/Readiness.cpp:KillUnitsOverBudget:287–304` sets IgnoreUnsupport and subtracts each selected nonprofessional's cost, but encloses the actual NO_MAT_SUPPORT Kill in `if (0 != m_owner)`. Neutral0 therefore receives ledger relief while retaining the live unsupported unit. The later professional fallback has no corresponding owner0 guard; professional material-support cost0 is an intentional DIFFERENT source rule. `Player.cpp:2128–2129` invokes the budget callback only after its real first-city flag clears; that genuine history gate must not be lost.
+
+**Chosen correction:** For the explicitly selected new ordinary material/readiness profile, apply the same actual budget removal to neutral0 as other participants. Keep actual source army/member selection/ties, the first-city-history gate and exactly-once ledger relief under IgnoreUnsupport; retain positive actual removal callbacks/journals and normal human/AI mechanics. Never infer removal from a decreased cost or invent resource relief. Existing unselected pins retain their prior behavior.
+
+**Status:** Parent independently verified the subtraction/owner guard/professional branch and active caller. Full actual readiness ledger/budget/death callbacks, source0 first-city/capture reachability tests, restart/privacy/cancellation and native-game integration remain in progress. No independent original-binary/default-game trigger trace claimed.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
