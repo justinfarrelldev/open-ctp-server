@@ -85,3 +85,16 @@ func TestNativeReadinessClosedShapePresenceAndSourceOrdinalAdmission(t *testing.
 		}
 	}
 }
+
+func TestNativeReadinessRawDeclaredGetterMustNotBecomeGeneratedZeroOrIgnoreExtraTokens(t *testing.T) {
+	dir := t.TempDir()
+	runtime := RuntimeRules{Governments: []RuntimeGovernmentDefinition{{ID: "GOVERNMENT_FIXTURE"}}}
+	for _, source := range []string{"GOVERNMENT_FIXTURE { ReadyPeaceHP }", "GOVERNMENT_FIXTURE { ReadyPeaceHP .5 .8 }", "GOVERNMENT_FIXTURE { TurnsToNewReadiness }"} {
+		if err := os.WriteFile(filepath.Join(dir, "govern.txt"), []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ImportNativeReadiness(dir, runtime); err == nil {
+			t.Fatal("malformed declared rawgetter becameomitted0/truncated", source)
+		}
+	}
+}

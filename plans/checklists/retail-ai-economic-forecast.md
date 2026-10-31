@@ -101,3 +101,10 @@ Approved bounded intermediate: shared ordinary economy, **not** native numerical
 - [x] Actual ordinary both-controller SetLevel HP kernel and Player1973 Begin before firstpass/production; source old-target delta/one-callback overshoot/once/strict/restart/deep clone/query purity.
 - [x] Actual TEMP-only PostgreSQL JSONB .515 retained current modifier evidence; full selected/TEMP PG360 restored +engine/rulesrace/vet normalhook GREEN.
 - [ ] Actual full source material support/cost/ARMY array/wormhole/professional/shortages and single exact HP consumer wiring remain parent/worker coordinated requirements; not sourceReadiness complete.
+
+### Urgent single raw lifecycle-pollution authority (AI086 intentional correction)
+- [x] Actual source overload audit caught bool-presence + wrong death field BEFORE code; parent assigned086/approved rawDEATH vs rawLAUNCH, negative signed/overflow safe rejection.
+- [x] Optional closed pinned source Units/raw2 coefficients+Declared/sourceorder/SHA table; actual selected missingtags generated0 known, oldnil UNKNOWN. No competing cache/health brain.
+- [x] Canonical AdjustNativeEventPollution uses SOLE existing Ecology.EventHistory[0]; independent scalar Unit::Launch callback, no unproved ordinary spaceLaunch charge.
+- [x] Both-controller/restart/context/RNG/no refund/zero-disabled/strict/source scalar regression+actual TEMP JSONB, full selected/TEMP PG363 restored/race/vet normalhook gate.
+- [ ] FULL actual two-stage shared KillNativeUnit source root owner/world refs-before-cargo, cargo reverse, root army/pool-after-cargo, normal generic/lifecycle/queue/DIP/owner EOP callbacks is REQUIRED NEXT; no public fakeKill wrapper and no full-death closure from scalar checkpoint.

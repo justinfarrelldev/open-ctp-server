@@ -1150,6 +1150,10 @@
       "sha256": "2c9ff8bb9acb2e7a51df21a1338c64ad29a83e3f9300f393d441d19097235363"
     },
     {
+      "path": "internal/gameplay/engine/native_unit_lifecycle_pollution.go",
+      "sha256": "e90fa87146c128961263cddab84951211d77d40d92d558b460e929b541adea41"
+    },
+    {
       "path": "internal/gameplay/engine/original_order_budget.go",
       "sha256": "046a4b25dcae7cdb24112c97ab6e6373008c510cbb2af239ccc4f11641c65c7b"
     },
@@ -1411,7 +1415,11 @@
     },
     {
       "path": "internal/gameplay/rules/native_readiness.go",
-      "sha256": "185cbaf5d5ef130b74f005a9c852f42b64aafeff8994a982b2a1f1b018dc721e"
+      "sha256": "d29244525a4b387ae091518c8eb164aee0874f7a6f9744034f54de647dc126aa"
+    },
+    {
+      "path": "internal/gameplay/rules/native_source_scalar.go",
+      "sha256": "83cc1bb1b14a38314e19156d3948ab19d81b369c39edadb0208b54bb3a076900"
     },
     {
       "path": "internal/gameplay/rules/native_source_turn.go",
@@ -1436,6 +1444,10 @@
     {
       "path": "internal/gameplay/rules/native_unit_actions_runtime.go",
       "sha256": "398e76bca69daf6afa9db6166441c480afc260090bf1a9a0c9ec2b91ca3aed03"
+    },
+    {
+      "path": "internal/gameplay/rules/native_unit_lifecycle_pollution.go",
+      "sha256": "bb658c9f541b357ad13bb51e7f071851670e91bd88940f43c1cd25ebac87a77a"
     },
     {
       "path": "internal/gameplay/rules/original_ai.go",
@@ -1531,7 +1543,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "e75aa03e1430379219e1957f3461ae8f72c68bdae5bb404e99fd1ffe4719f98b"
+      "sha256": "a456746e19a1354ccb82b635f05aa72ed7f31e7ab146d91fc72c153cfe615543"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",

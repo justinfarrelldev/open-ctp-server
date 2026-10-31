@@ -71,26 +71,26 @@ func ImportNativeReadiness(directory string, runtime RuntimeRules) (*RuntimeNati
 			value    *float64
 			declared *bool
 		}{{"ReadyPeaceHP", &row.PeaceHP, &row.PeaceHPDeclared}, {"ReadyAlertHP", &row.AlertHP, &row.AlertHPDeclared}, {"ReadyWarHP", &row.WarHP, &row.WarHPDeclared}} {
-			values := record.Values(entry.name)
-			if len(values) == 0 {
+			rawValue, declared, err := nativeSourceScalar(record, entry.name)
+			if err != nil {
+				return nil, err
+			}
+			if !declared {
 				continue
 			}
-			if len(values) != 1 {
-				return nil, fmt.Errorf("duplicate/malformed source readiness HP")
-			}
-			value, err := strconv.ParseFloat(values[0], 64)
+			value, err := strconv.ParseFloat(rawValue, 64)
 			if err != nil {
 				return nil, err
 			}
 			*entry.value = value
 			*entry.declared = true
 		}
-		values := record.Values("TurnsToNewReadiness")
-		if len(values) > 0 {
-			if len(values) != 1 {
-				return nil, fmt.Errorf("duplicate/malformed readiness turns")
-			}
-			value, err := strconv.ParseInt(values[0], 10, 32)
+		rawValue, declared, err := nativeSourceScalar(record, "TurnsToNewReadiness")
+		if err != nil {
+			return nil, err
+		}
+		if declared {
+			value, err := strconv.ParseInt(rawValue, 10, 32)
 			if err != nil {
 				return nil, err
 			}
