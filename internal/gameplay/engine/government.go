@@ -40,7 +40,7 @@ func applyGovernmentCommand(state *State, command Command, runtime *rules.Runtim
 		return applySocialPolicyCommand(state, command)
 	}
 	if command.Type == CommandSetReadiness {
-		return applyReadinessCommand(state, command)
+		return applyReadinessCommand(state, command, runtime)
 	}
 	var payload setGovernmentPayload
 	if err := json.Unmarshal(command.Payload, &payload); err != nil || payload.GovernmentID == "" {
@@ -67,7 +67,7 @@ func applyGovernmentCommand(state *State, command Command, runtime *rules.Runtim
 	return EventGovernmentChanged, encoded, nil
 }
 
-func applyReadinessCommand(state *State, command Command) (string, json.RawMessage, error) {
+func applyReadinessCommand(state *State, command Command, runtime *rules.RuntimeRules) (string, json.RawMessage, error) {
 	var payload setReadinessPayload
 	if err := json.Unmarshal(command.Payload, &payload); err != nil || !supportedReadiness(payload.Readiness) {
 		return "", nil, errors.New("readiness payload is invalid")
@@ -80,7 +80,13 @@ func applyReadinessCommand(state *State, command Command) (string, json.RawMessa
 	if nation == nil {
 		return "", nil, errors.New("government is unavailable")
 	}
-	nation.Readiness = payload.Readiness
+	if runtime != nil && runtime.NativeReadiness != nil {
+		if err := SetNativeReadinessLevel(state, command.ActorPlayerID, payload.Readiness, false); err != nil {
+			return "", nil, err
+		}
+	} else {
+		nation.Readiness = payload.Readiness
+	}
 	encoded, _ := json.Marshal(payload)
 	return EventReadinessChanged, encoded, nil
 }

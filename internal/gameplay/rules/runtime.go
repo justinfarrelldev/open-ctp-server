@@ -15,6 +15,7 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	NativeReadiness                   *RuntimeNativeReadiness               `json:"native_readiness,omitempty"`
 	NativeTurnLifecycleVersion        string                                `json:"native_turn_lifecycle_version,omitempty"`
 	NativeTransitVersion              string                                `json:"native_transit_version,omitempty"`
 	NativeArmyRosterVersion           string                                `json:"native_army_roster_version,omitempty"`
@@ -677,6 +678,9 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 	if err := validateNativeControllerJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
+	if err := validateNativeReadinessJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validateManagementTimingJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -834,6 +838,9 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if err := ValidateNativeReadiness(runtime); err != nil {
+		return err
+	}
 	if err := validateNativeTurnLifecycle(runtime); err != nil {
 		return err
 	}

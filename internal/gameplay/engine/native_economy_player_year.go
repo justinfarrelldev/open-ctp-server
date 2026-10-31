@@ -86,6 +86,11 @@ func AdvanceNativeEconomyPlayerYear(ctx context.Context, state *State, actor str
 	if err := BeginNativeEconomyPlayerEcology(ctx, &next, actor); err != nil {
 		return err
 	}
+	if runtime.NativeReadiness != nil {
+		if err := BeginNativeReadiness(&next, actor); err != nil {
+			return err
+		}
+	}
 	annual, err := newNativeAnnualContext(ctx, &next, runtime, actor)
 	if err != nil {
 		return err

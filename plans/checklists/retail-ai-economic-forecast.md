@@ -94,3 +94,10 @@ Approved bounded intermediate: shared ordinary economy, **not** native numerical
 - [ ] Actual touching-route order/path/object lifecycle +ownerloss/EOP/sourcecity lifetime journal still required; no-route death checkpoint is NOT full city lifecycle acceptance.
 - [ ] Genuine actor ARMY-array and source IN_WORMHOLE dependency awaited fromscheduler before readiness overbudget; no ActorUNIT/IDsort substitute.
 - [ ] Actual full phased native driver/year/lateWonders/Science/readiness/infection/trade/history/monetary/controller/SQL/CAS/huge-map/time/default-game closure remains required, no partial activation.
+
+### Urgent raw CURRENT readiness HP (full material support OPEN)
+- [x] Explicit optional closed/source-ordered actual raw ReadyHP3/Turns table/source hash/Declared-vs-generated0 metadata; old source selectors/pins/wires unchanged.
+- [x] ONE genuine NativeEconomy.Readiness raw state and SourceReadinessHPModifier getter; fresh WAR1/Started-1/AI084 Delta0 only at actual birth, oldnil UNKNOWN, finite positive divisor guard, no desired/gov/centis reconstruction and no competing unit HP.
+- [x] Actual ordinary both-controller SetLevel HP kernel and Player1973 Begin before firstpass/production; source old-target delta/one-callback overshoot/once/strict/restart/deep clone/query purity.
+- [x] Actual TEMP-only PostgreSQL JSONB .515 retained current modifier evidence; full selected/TEMP PG360 restored +engine/rulesrace/vet normalhook GREEN.
+- [ ] Actual full source material support/cost/ARMY array/wormhole/professional/shortages and single exact HP consumer wiring remain parent/worker coordinated requirements; not sourceReadiness complete.

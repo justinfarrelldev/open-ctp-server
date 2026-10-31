@@ -221,6 +221,9 @@ func ConstructNativeParticipant(ctx context.Context, state State, setup NativePa
 	if err := InitializeNativeEconomyPlayer(&candidate, setup.PlayerID); err != nil {
 		return State{}, err
 	}
+	if runtime.NativeReadiness != nil {
+		nation.NativeEconomy.Readiness = nativeReadinessConstructorState(candidate, setup.PlayerID, setup.NationID)
+	}
 	// CivilisationPool::Create is AFTER InitPlayer, including ResetCanResearch.
 	gender := setup.Gender
 	if gender == "" {

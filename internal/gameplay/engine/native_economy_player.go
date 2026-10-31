@@ -10,6 +10,7 @@ import (
 // NativeNationEconomyState retains PlayHap's source doubles, never shared centis.
 // Constructor-only zero history is explicit; nil is unknown, not zero.
 type NativeNationEconomyState struct {
+	Readiness         *NativeReadinessState   `json:"readiness,omitempty"`
 	Year              *NativePlayerYear       `json:"year,omitempty"`
 	Ecology           *NativePlayerEcology    `json:"ecology,omitempty"`
 	Income            *NativePlayerIncome     `json:"income,omitempty"`
@@ -40,6 +41,7 @@ func cloneNativeNationEconomy(p *NativeNationEconomyState) *NativeNationEconomyS
 		return nil
 	}
 	next := *p
+	next.Readiness = cloneNativeReadiness(p.Readiness)
 	if p.Year != nil {
 		year := *p.Year
 		next.Year = &year
@@ -149,6 +151,9 @@ func validateNativeNationEconomy(state State, nation Nation, runtime *rules.Runt
 	}
 	if p.Year != nil && !nativeWorldEcologyEnabled(runtime) {
 		return fmt.Errorf("unbound native player year")
+	}
+	if err := validateNativeReadinessState(state, nation, runtime); err != nil {
+		return err
 	}
 	if err := validateNativePlayerYear(state, p.Year, p.OwnerID); err != nil {
 		return err
