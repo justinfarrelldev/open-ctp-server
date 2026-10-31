@@ -18,6 +18,7 @@ const AIControllerVersion = "ctp2-2003-ai-controller-v1"
 const MaxAIWorkBytes = 8 << 20
 
 type AIControlState struct {
+	PhysicalBodyHistoryVersion  string         `json:"physical_body_history_version,omitempty"`
 	EvidenceVerificationVersion string         `json:"evidence_verification_version,omitempty"`
 	OrdinaryBodyHistoryVersion  string         `json:"ordinary_body_history_version,omitempty"`
 	DiplomaticHistoryVersion    string         `json:"diplomatic_history_version,omitempty"`
@@ -115,6 +116,9 @@ func validateAIControl(state State) error {
 	}
 	if err := validateDiplomaticHistoryControl(control); err != nil {
 		return err
+	}
+	if control.PhysicalBodyHistoryVersion != "" && (control.PhysicalBodyHistoryVersion != AIPhysicalBodyObservationVersion || control.EvidenceVerificationVersion != AIEvidenceVerificationVersion) {
+		return fmt.Errorf("unsupported/unbound physical body history profile")
 	}
 	if err := validateAIEvidenceControl(control); err != nil {
 		return err
@@ -233,7 +237,7 @@ func (c *AIControlState) UnmarshalJSON(raw []byte) error {
 		if err := d.Decode(&value); err != nil {
 			return err
 		}
-		if key == "diplomatic_history_version" || key == "ordinary_body_history_version" || key == "evidence_verification_version" {
+		if key == "diplomatic_history_version" || key == "ordinary_body_history_version" || key == "evidence_verification_version" || key == "physical_body_history_version" {
 			name := key.(string)
 			if seen[name] || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
 				return fmt.Errorf("duplicate/null AI history version %s", name)

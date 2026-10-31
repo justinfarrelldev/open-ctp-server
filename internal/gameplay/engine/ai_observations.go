@@ -26,6 +26,8 @@ type AICityObservation struct {
 	PreviousPopulation int                 `json:"previous_population,omitempty"`
 }
 type AIObservationBatch struct {
+	PhysicalBodySchema string                      `json:"physical_body_schema,omitempty"`
+	PhysicalBodies     []AIPhysicalBodyObservation `json:"physical_bodies,omitempty"`
 	OrdinaryBodySchema string                      `json:"ordinary_body_schema,omitempty"`
 	OrdinaryBodies     []AIOrdinaryBodyObservation `json:"ordinary_bodies,omitempty"`
 	DiplomacySchema    string                      `json:"diplomacy_schema,omitempty"`
@@ -45,12 +47,14 @@ type AIObservationBatch struct {
 // execution. Initial Apply cloning discards any caller-supplied trace. Internal
 // trial/round clones explicitly copy entries, sharing only immutable geometry.
 type aiObservationTrace struct {
-	ordinaryBodies []AIOrdinaryBodyObservation
-	diplomacy      []AIDiplomaticObservation
-	coordinates    map[string][2]int
-	cities         []AICityObservation
-	production     []AIProductionObservation
-	rejections     []AIRejectionObservation
+	physicalBodies   []AIPhysicalBodyObservation
+	physicalRecorder *aiPhysicalBodyRecorder
+	ordinaryBodies   []AIOrdinaryBodyObservation
+	diplomacy        []AIDiplomaticObservation
+	coordinates      map[string][2]int
+	cities           []AICityObservation
+	production       []AIProductionObservation
+	rejections       []AIRejectionObservation
 }
 
 func copyAIObservationTrace(next *State, previous State) {
@@ -63,6 +67,8 @@ func copyAIObservationTrace(next *State, previous State) {
 	trace.production = append([]AIProductionObservation(nil), trace.production...)
 	trace.rejections = cloneAIEvidenceRejections(trace.rejections)
 	trace.ordinaryBodies = cloneAIOrdinaryBodies(trace.ordinaryBodies)
+	trace.physicalBodies = cloneAIPhysicalBodies(trace.physicalBodies)
+	trace.physicalRecorder = cloneAIPhysicalRecorder(trace.physicalRecorder)
 	next.AIObservationTrace = &trace
 }
 func observesAIOwner(state *State, owner string) bool {
@@ -107,7 +113,7 @@ func recordAICityPopulation(state *State, city City, previousPopulation int) {
 func takeAIObservationBatch(state *State) *AIObservationBatch {
 	trace := state.AIObservationTrace
 	state.AIObservationTrace = nil
-	if trace == nil || len(trace.cities) == 0 && len(trace.production) == 0 && len(trace.rejections) == 0 && len(trace.ordinaryBodies) == 0 && len(trace.diplomacy) == 0 || state.AIControl == nil {
+	if trace == nil || len(trace.cities) == 0 && len(trace.production) == 0 && len(trace.rejections) == 0 && len(trace.ordinaryBodies) == 0 && len(trace.diplomacy) == 0 && len(trace.physicalBodies) == 0 || state.AIControl == nil {
 		return nil
 	}
 	control := state.AIControl
@@ -130,6 +136,10 @@ func takeAIObservationBatch(state *State) *AIObservationBatch {
 	if len(trace.diplomacy) > 0 {
 		batch.DiplomacySchema = state.AIControl.DiplomaticHistoryVersion
 		batch.Diplomacy = cloneDiplomaticObservations(trace.diplomacy)
+	}
+	if len(trace.physicalBodies) > 0 {
+		batch.PhysicalBodySchema = AIPhysicalBodyObservationVersion
+		batch.PhysicalBodies = cloneAIPhysicalBodies(trace.physicalBodies)
 	}
 	return batch
 }

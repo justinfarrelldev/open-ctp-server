@@ -228,3 +228,77 @@ private read gateways; existing production submit/receipt transactions remain
 separate authority. No tests claim whole-controller activation, full ten-system
 native games or whole-turn huge-map performance from these component/lifecycle
 measurements. Broad scheduler/controller requirements remain unchecked.
+
+## Active generic scheduler continuation: physical queued advertisements
+
+The fresh **explicit** `physical_queue_advertisement_version` value
+`ctp2-source-independent-physical-queue-v1` adds independent CURRENT owned
+physical cohorts to the queued observer view. Legacy pins remain omitted and
+unchanged. This is ordinary human/AI advertisement, not extra engine permission,
+source task completion, future MP/capacity, or an AI reservation authority.
+The producer filters queue owner **before** payload parsing, closes actual
+acting-field schemas (ignored management `unit_id` is not an actor), and unions
+current top-army/cargo plus queued grouping/embark references. Every actor and
+carrier/army target is filtered, not just a leading actor. Ambiguous/unknown
+owned schemas suppress only extra physical advertisements; management timing
+remains separate. A shared pure subject-key extractor carries no ownership or
+eligibility authority. Actor-filtered queue membership is still not body outcome.
+
+Actual ordinary simultaneous/hybrid queues, both controllers, all six orders of
+three independent two-member armies, current cargo, future group aliases, BOTH
+embark subjects, foreign-payload noninterference and stale-body rejection pass.
+Four affected packages pass full/race/vet. These are component gates, not full
+scheduler/all-family/full-turn acceptance. Generic V2 immutable request/cursor
+work remains active; missing queue data never retires a body. Fresh exact
+per-body owned history and all-family ordinary source execution are required
+before generic pending-body retirement/activation.
+
+## Active continuation: exact owned ordinary physical-body journal
+
+`engine.InitializeAIPhysicalBodyHistory` opts a genuine fresh strict419 baseline
+into `AIControl.PhysicalBodyHistoryVersion = "ctp2-ai-own-physical-bodies-v1"`.
+The control field is omitted for old saves and rejects null/duplicate/unknown
+versions. No ordinary import enables it. This is a metadata/history feature,
+NOT native order-price/effect parity, controller activation or goal completion.
+
+The existing accepted-event batch receives `PhysicalBodySchema` and
+`PhysicalBodies`. A closed typed semantic `CommandPayload` removes ignored
+caller fields/private work; raw ordinary event/combat/covert payloads and foreign
+rosters are never copied. `EventType` is the actual admitted body event: a real
+random failed accepted effect is still an attempted body, not a successful goal.
+Call-bound OWN `OwnBefore`/`OwnAfter` unit-reference frames are recorded DURING
+actual execution, not reconstructed from later observer snapshots. They describe
+references, not inferred affected/consumed objects. `RemovedOwnUnitIDs` is emitted
+ONLY from the actual removal mutation; post-frame absence alone proves nothing.
+Current physical closure is linear and owner-filtered before copying fields.
+
+Actual late rejected physical bodies add NEW nested
+`AIRejectionObservation.PhysicalBodyRequest{Version,Payload}`. Existing scalar
+rejected-payload admission is not broadened. The gateway requires the new profile
+before exposing this metadata; all nested arrays/pointers/payloads are owned.
+
+Exact adapter seam: `AIGateway.PhysicalBodyObservationHistory` implements
+`ai.PhysicalBodyHistorySource`, with distinct page/cursor/entry types.
+`Store.AIPhysicalBodyWindow` reuses the same closed actor-filter-before-number,
+fixed-frontier, LIMIT+1 bounded SQL. JSONB request ordering/spacing is normalized
+semantically; ignored/extra journal fields, missing/null primitive facts, foreign
+actors and invalid events reject. Missing receipts still never prove failure.
+
+Actual ordinary sleep/wake/disband, grouping/BOTH transport references, queued
+proposal exclusion, actual late rejection, random FAILED accepted attempt,
+restart/deep ownership and unchanged ordinary resources/RNG/IDs pass. TEMP-only
+PostgreSQL32794 acceptance uses one connection and only three local TEMP tables;
+real gateway/history/JSONB continuation preserves old/new bodies and foreign
+canary noninterference. Full tests (lane freeze340, then restored exactly), seven
+package race, vet and diff checks pass. Strict419 parent extraction does NOT yet
+authenticate these new per-task claims: rootV2 birth/cohort CAS binding,
+authenticated source claims/replay/retirement and full native-family bodies remain
+active requirements, not completion claims.
+
+### Parent integration review: e07c8c3 +3350b6a +7a97768
+
+Parent preserves all independent founding/diplomatic/scalar/rejection traces and the SINGLE AIControl decoder, early V2 reconciliation, actual native genesis/constructor/timer/PW roots and caller-context sale projection. New-family profile checks use the existing SAME-snapshot actorHistoryFamily.authorize hook rather than adding a duplicate parallel authorization mechanism. Physical request subject semantics are shared with queued cohort filtering; exact Body DTO wire naming is corrected by7a97768.
+
+Genuine additional runtime REDs rejected neither negative movement/health in supposed actual unit reference frames nor an unselected management sale in a physical-only queued view. Physical scalar admission now rejects negative references, and extra queued physical advertisements cannot enable city management without its separate selected management profile. Tests `/tmp/ctp-physical-integrated-review-{red,green}.log` and `/tmp/ctp-physical-sale-queued-{runtime-red,green}.log` are GREEN. The first sale test draft named the wrong policy constant; that compile failure was a fixture error, not evidence of a product/source bug.
+
+Fresh focused/full selected-installation and actual TEMP PostgreSQL, six affected full race suites, vet and exact419-file freeze pass (`/tmp/ctp-physical-integrated-{focused,all,race,vet}.log`). Normal unchanged hook retained. These are actual ordinary journal/transport/independent-advertisement gates, NOT native all-order effect/cost completion, canonical physical birth/membership authority, scheduler V2 root proof authentication or whole native controller/game/huge-turn acceptance. Those remain open.

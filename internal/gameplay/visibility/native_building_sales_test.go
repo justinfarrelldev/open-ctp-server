@@ -76,6 +76,30 @@ func TestNativeBuildingSaleActualSelectedInspectorProjectAndOrdinaryBody(t *test
 	if next.Nations[0].Gold != 100+quote.Options[0].Gold || len(next.Cities[0].Buildings) != 0 {
 		t.Fatal("normal sale quote/body mismatch")
 	}
+	// Independent physical advertisements are NOT management authority. A
+	// queued actor without the management profile must not gain city actions.
+	runtime.ManagementTimingVersion = ""
+	runtime.PhysicalQueueAdvertisementVersion = rules.OriginalPhysicalQueueAdvertisementVersion
+	definitions, hash, err := rules.CanonicalRuntimeDefinitions(runtime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.Rules.Definitions, state.Rules.ContentHash = definitions, hash
+	state.Cities[0].NativeEconomy.RulesHash = hash
+	state.Phase.Mode = "simultaneous"
+	queued, _, _, err := engine.Apply(state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: "queue-sleep", ActorPlayerID: "a", Type: engine.CommandSleep, Payload: []byte(`{"unit_id":"scout"}`)}, state.Rules, engine.Sources{Clock: topologyClock{}, IDs: &topologyIDs{}, RNG: topologyRNG{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	queuedProjection, err := ProjectContext(context.Background(), queued, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, candidate := range queuedProjection.LegalActions {
+		if candidate.Command == engine.CommandSellBuilding {
+			t.Fatal("physical-only queued policy exposed unselected management action")
+		}
+	}
 }
 
 type nativeSaleTestReader struct {

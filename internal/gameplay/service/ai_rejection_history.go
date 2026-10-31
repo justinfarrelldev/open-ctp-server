@@ -64,7 +64,22 @@ func admitActorRejectionFact(raw []byte, actor string, ordinal, turn int) (engin
 func (g *AIGateway) RejectionObservationHistory(ctx context.Context, gameID int64, playerID string, through int64, after ai.RejectionHistoryCursor, limit int) (ai.RejectionHistoryPage, error) {
 	// Method values on the store are safe only after the normal gateway read has
 	// verified initialization; defer dereferencing it until the window is needed.
-	family := actorHistoryFamily[engine.AIRejectionObservation]{schema: engine.AIRejectionObservationVersion, gap: ai.ErrRejectionHistoryGap, admit: admitActorRejectionFact,
+	physicalProfile := ""
+	family := actorHistoryFamily[engine.AIRejectionObservation]{schema: engine.AIRejectionObservationVersion, gap: ai.ErrRejectionHistoryGap,
+		authorize: func(state engine.State) error {
+			physicalProfile = state.AIControl.PhysicalBodyHistoryVersion
+			return nil
+		},
+		admit: func(raw []byte, actor string, ordinal, turn int) (engine.AIRejectionObservation, error) {
+			fact, err := admitActorRejectionFact(raw, actor, ordinal, turn)
+			if err != nil {
+				return engine.AIRejectionObservation{}, err
+			}
+			if fact.PhysicalBodyRequest != nil && physicalProfile != engine.AIPhysicalBodyObservationVersion {
+				return engine.AIRejectionObservation{}, fmt.Errorf("unbound physical rejected body history profile")
+			}
+			return fact, nil
+		},
 		window: func(ctx context.Context, id int64, actor string, start, end, seq int64, ord, bound int) ([]store.AIObservationWindowRow, error) {
 			return g.service.store.AIRejectionWindow(ctx, id, actor, start, end, seq, ord, bound)
 		}}

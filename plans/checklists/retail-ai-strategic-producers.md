@@ -30,3 +30,26 @@
 - [ ] Full activated ten-subsystem retail controller, source-backed complete games, whole-turn huge-map/replay/terminal acceptance. Existing fullgame suites are regression evidence ONLY.
 
 Parent owns integrated freeze regeneration and broad primary-checklist/flaw updates. Full dynamic source numeric economy/regard/incursion/phase/controller integration remains OPEN.
+
+## Generic scheduler / independent pending bodies — active continuation
+
+- [x] Re-read current worker contract, instructions/README/server issue contracts and primary plan/checklist; re-inspect native Match_Resources/Execute_Task queued-event chronology.
+- [x] Obtain explicit genericV2 per-task sidecar/source-IN_PROGRESS contract and native metrics dependency approval; V1 stays immutable/unmigrated.
+- [ ] RED/GREEN/refactor immutable task/cohort/request highwaters and exact submitted-command bindings; actual independent pending bodies, not newest-only actor state.
+- [ ] Wire complete current owned-queue DTO from timing lane; exact positive request membership only; queue absence never implies result.
+- [x] Proposal/approval and fresh narrowly versioned independent-cohort physical action advertisement; preserve legacy, shared authority and management timing. Actual 3-army/all6orders/both modes/controllers, cargo/group/embark subjects/privacy/stale guards and four-package full/race/vet GREEN.
+- [ ] Complete all supported native goal/target/order dispatch, current native metrics/garrisons, transport/rally/refuel/opportunity chronology and source round/pass reconciliation.
+- [ ] Parent root/reservation/history-auth integration APIs and focused integration tests; no parent root file edits.
+- [ ] Real multi-army/multi-goal/transport planning-turn, restart/rejection/CAS/terminal/noninterference and whole-turn huge-map acceptance; full selected/actual-DB/race/vet/freeze/hook gates.
+
+The prior three GREEN commits are checkpoints only. Full assignment/all ten native subsystems remain required, not completed by bounded SETTLE examples.
+
+- [x] Fresh strict physical-body metadata profile, exact CLOSED semantic requests,
+  actual owned reference frames/direct removal mutation proof, distinct accepted
+  FAILED-attempt events, nested new-profile physical rejection requests and bounded
+  actor-before-number gateway/SQL adapter. Actual ordinary/TEMP-PG/restart/privacy,
+  seven-package race/vet/full lane freeze340 GREEN; shared freeze restored.
+- [x] Parent e07/335/7a integration preserves all independent traces/strict versions and SAME-snapshot family authorization; real negative-reference and physical-only queued management-leak runtime RED/GREEN fixes. Full/selected/actual-PG/six-package race/vet/freeze419 pass; not all-family historical authentication/physics authority.
+- [ ] Native V2 per-task claims/replay and SAME-CAS submitted body/cohort binding,
+  actual per-family terminal retirement and source next-pass reconciliation. The
+  new journal is NOT already-covered strict419 authority or native effect parity.

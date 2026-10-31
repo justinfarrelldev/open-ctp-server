@@ -14,6 +14,7 @@ const AIRejectionObservationVersion = "ctp2-ai-own-command-rejections-v1"
 // after its presentation notification is evicted. It never represents proposal
 // admission, immediate command failure or a reconstructed missing result.
 type AIRejectionObservation struct {
+	PhysicalBodyRequest *AIPhysicalRejectedRequest `json:"physical_body_request,omitempty"`
 	// Present only for actual supported failed bodies under strict verification.
 	CommandPayload json.RawMessage `json:"command_payload,omitempty"`
 	Ordinal        int             `json:"ordinal"`
@@ -54,7 +55,7 @@ func ValidateAIRejectionObservation(fact AIRejectionObservation, actor string, t
 			return err
 		}
 	}
-	return nil
+	return validateAIPhysicalRejectedRequest(fact.CommandType, fact.PhysicalBodyRequest)
 }
 
 func recordAIRejection(state *State, command Command, notice Notification) {
@@ -67,5 +68,6 @@ func recordAIRejection(state *State, command Command, notice Notification) {
 	trace := state.AIObservationTrace
 	fact := AIRejectionObservation{Ordinal: len(trace.rejections), CommandType: command.Type, PlayerID: command.ActorPlayerID, Notification: notice}
 	recordAIEvidenceRejectedPayload(state, command, &fact)
+	recordAIPhysicalRejectedPayload(state, command, &fact)
 	trace.rejections = append(trace.rejections, fact)
 }

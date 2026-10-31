@@ -718,6 +718,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 	if isBarbarianPlayer(*state, command.ActorPlayerID) && !BarbarianCommandAllowed(command.Type) {
 		return "", nil, nil, errors.New("command is unavailable to neutral barbarians")
 	}
+	physicalRecorder := beginAIPhysicalBody(state, command)
 	eventType := "command.accepted"
 	eventPayload := canonicalPayload(command.Payload)
 	var combatResult *CombatResult
@@ -769,6 +770,9 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 		refreshCityInfluence(state, runtime)
 		pruneMovementOrders(state)
 		recordAIOrdinaryBody(state, command, eventType, eventPayload)
+	}
+	if captureErr := finishAIPhysicalBody(state, physicalRecorder, eventType, err); captureErr != nil && err == nil {
+		return "", nil, nil, captureErr
 	}
 	return eventType, eventPayload, combatResult, err
 }

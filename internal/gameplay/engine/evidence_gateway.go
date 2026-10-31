@@ -453,6 +453,11 @@ func cloneAIEvidenceRejections(input []AIRejectionObservation) []AIRejectionObse
 	out := append([]AIRejectionObservation{}, input...)
 	for n := range out {
 		out[n].CommandPayload = append(json.RawMessage(nil), input[n].CommandPayload...)
+		if input[n].PhysicalBodyRequest != nil {
+			value := *input[n].PhysicalBodyRequest
+			value.Payload = append(json.RawMessage(nil), value.Payload...)
+			out[n].PhysicalBodyRequest = &value
+		}
 	}
 	return out
 }

@@ -1016,6 +1016,8 @@ func removeUnitAndCargo(state *State, unitID string) {
 	for _, unit := range state.Units {
 		if !removed[unit.ID] {
 			units = append(units, unit)
+		} else {
+			recordAIPhysicalRemoval(state, unit)
 		}
 	}
 	state.Units = units
