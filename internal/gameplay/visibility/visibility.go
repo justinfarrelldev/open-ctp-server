@@ -257,6 +257,7 @@ type ActionProjection struct {
 }
 
 type Projection struct {
+	OwnNativeParticipant *engine.NativeParticipantCursor               `json:"own_native_participant,omitempty"`
 	OwnDiplomaticGenesis *engine.OwnNativeDiplomaticGenesisObservation `json:"own_diplomatic_genesis,omitempty"`
 	OwnNativeIdentity    *engine.NativePlayerIdentity                  `json:"own_native_identity,omitempty"`
 	OwnCommandQueue      *engine.OwnCommandQueueObservation            `json:"own_command_queue,omitempty"`
@@ -390,6 +391,10 @@ func ProjectContext(ctx context.Context, state engine.State, playerID string) (P
 		return Projection{}, err
 	}
 	result.OwnNativeIdentity, err = inspector.OwnNativePlayerIdentity(playerID)
+	if err != nil {
+		return Projection{}, err
+	}
+	result.OwnNativeParticipant, err = inspector.OwnNativeParticipantCursor(playerID)
 	if err != nil {
 		return Projection{}, err
 	}

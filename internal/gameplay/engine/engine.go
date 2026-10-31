@@ -207,6 +207,9 @@ type Sources struct {
 	RNG   RNGSource
 	// Canonical-side read-only authentication, installed by the locked gateway.
 	VerifyAIEvidence func(AIEvidenceRequest) error
+	// Installed/overridden by the same locked command gateway, after old-work CAS.
+	PrepareNativeParticipantProgress func(NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error)
+	nativeParticipantProgress        *NativeParticipantProgressAdmission
 }
 
 // GenerationMetadata pins public map/catalog lineage without seeds or geography.
@@ -362,6 +365,7 @@ type PeaceMovementState struct {
 }
 
 type Nation struct {
+	NativeParticipant    *NativeParticipantCursor  `json:"native_participant,omitempty"`
 	NativeIdentity       *NativePlayerIdentity     `json:"native_identity,omitempty"`
 	NativeEconomy        *NativeNationEconomyState `json:"native_economy,omitempty"`
 	ResearchOffers       *NativeResearchOfferCache `json:"research_offers,omitempty"`
@@ -657,8 +661,16 @@ func Apply(state State, command Command, pin RulesPin, sources Sources) (State, 
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
+	admitted, err := prepareNativeParticipantProgress(state, command, runtime, sources)
+	if err != nil {
+		return State{}, nil, Result{}, err
+	}
+	sources.nativeParticipantProgress = admitted
 	next, err := canonicalClone(state)
 	if err != nil {
+		return State{}, nil, Result{}, err
+	}
+	if err := applyNativeParticipantPureProgress(&next, admitted); err != nil {
 		return State{}, nil, Result{}, err
 	}
 	next, err = WithQueueIdentities(next)
@@ -787,6 +799,9 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 }
 
 func finalizeApply(next State, command Command, eventType string, eventPayload json.RawMessage, combatResult *CombatResult, sources Sources) (State, []Event, Result, error) {
+	if err := finishNativeParticipantBody(&next, sources.nativeParticipantProgress, eventType); err != nil {
+		return State{}, nil, Result{}, err
+	}
 	attachAIWork(&next, command)
 	next.Revision++
 	next.EventSequence++
@@ -1074,6 +1089,9 @@ func ValidateState(state State) error {
 	if err := validateNativeDiplomaticGenesis(state); err != nil {
 		return err
 	}
+	if err := validateNativeParticipantCursors(state); err != nil {
+		return err
+	}
 	if err := validateNativeIdentities(state); err != nil {
 		return err
 	}
@@ -1335,7 +1353,9 @@ func CanonicalStateJSON(state State) ([]byte, error) {
 		return nil, err
 	}
 	state = cloneStateForNormalization(state)
-	normalizeState(&state)
+	if err := normalizeState(&state); err != nil {
+		return nil, err
+	}
 	return json.Marshal(state)
 }
 
@@ -1355,7 +1375,9 @@ func GameplayStateJSON(state State) ([]byte, error) {
 		return nil, err
 	}
 	state = cloneStateForNormalization(state)
-	normalizeState(&state)
+	if err := normalizeState(&state); err != nil {
+		return nil, err
+	}
 	state.Audit = Audit{}
 	return json.Marshal(state)
 }
@@ -1519,6 +1541,7 @@ func cloneStateForNormalization(state State) State {
 	}
 	state.Nations = append([]Nation(nil), state.Nations...)
 	for index := range state.Nations {
+		state.Nations[index].NativeParticipant = cloneNativeParticipantCursor(state.Nations[index].NativeParticipant)
 		state.Nations[index].NativeEconomy = cloneNativeNationEconomy(state.Nations[index].NativeEconomy)
 		state.Nations[index].Effects = cloneEffects(state.Nations[index].Effects)
 		state.Nations[index].Advances = append([]string(nil), state.Nations[index].Advances...)
@@ -1578,7 +1601,10 @@ func cloneStateForNormalization(state State) State {
 	return state
 }
 
-func normalizeState(state *State) {
+func normalizeState(state *State) error {
+	if err := normalizeNativeLifecycleRules(state); err != nil {
+		return err
+	}
 	if state.AIControl != nil {
 		sort.Slice(state.AIControl.Players, func(i, j int) bool { return state.AIControl.Players[i].PlayerID < state.AIControl.Players[j].PlayerID })
 	}
@@ -1672,6 +1698,7 @@ func normalizeState(state *State) {
 			sort.Strings(state.Armies[i].UnitIDs)
 		}
 	}
+	return nil
 }
 
 func normalizeEffects(effects []Effect) {

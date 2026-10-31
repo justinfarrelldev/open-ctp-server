@@ -1,6 +1,7 @@
 package world
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -253,6 +254,18 @@ func CreateInTx(tx *sqlx.Tx, snapshot WorldSnapshot) error {
 // snapshot INSERT. Existing snapshots cannot acquire a pin later because snapshots
 // are immutable at the database boundary.
 func CreateV1InTx(tx *sqlx.Tx, snapshot WorldSnapshot, pin RulesetPin, initialCanonicalStateJSON []byte) error {
+	return CreateV1InTxContext(context.Background(), tx, snapshot, pin, initialCanonicalStateJSON)
+}
+
+// CreateV1InTxContext retains the same immutable INSERT contract in the caller's
+// transaction and interrupts the actual existence read and both INSERTs.
+func CreateV1InTxContext(ctx context.Context, tx *sqlx.Tx, snapshot WorldSnapshot, pin RulesetPin, initialCanonicalStateJSON []byte) error {
+	if ctx == nil {
+		return errors.New("world persistence requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if tx == nil {
 		return errors.New("world store requires a transaction")
 	}
@@ -269,15 +282,16 @@ func CreateV1InTx(tx *sqlx.Tx, snapshot WorldSnapshot, pin RulesetPin, initialCa
 	}
 
 	var existingGameID int64
-	if err := tx.Get(&existingGameID, worldSnapshotExistsQuery, normalized.GameID); err == nil {
+	if err := tx.GetContext(ctx, &existingGameID, worldSnapshotExistsQuery, normalized.GameID); err == nil {
 		return fmt.Errorf("%w for game %d", ErrWorldAlreadyExists, normalized.GameID)
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("an error occurred while checking for an existing world for game %d: %v", normalized.GameID, err)
 	}
-	if err := insertWorldSnapshotV1(tx, normalized, pin); err != nil {
+	executor := worldContextExecer{ctx: ctx, tx: tx}
+	if err := insertWorldSnapshotV1(executor, normalized, pin); err != nil {
 		return err
 	}
-	if err := insertWorldTurnStateV1(tx, normalized.GameID, normalized.Turn, initialCanonicalStateJSON); err != nil {
+	if err := insertWorldTurnStateV1(executor, normalized.GameID, normalized.Turn, initialCanonicalStateJSON); err != nil {
 		return err
 	}
 	return nil

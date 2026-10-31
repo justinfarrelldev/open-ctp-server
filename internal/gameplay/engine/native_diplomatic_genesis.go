@@ -9,6 +9,7 @@ import (
 	"math"
 	"reflect"
 	"sort"
+	"strings"
 )
 
 const NativeDiplomaticGenesisVersion = "ctp2-source-diplomatic-genesis-v1"
@@ -63,8 +64,13 @@ func decodeNativeGenesisObject(raw []byte, target any) error {
 	}
 	typ := reflect.TypeOf(target).Elem()
 	required := map[string]bool{}
+	allowed := map[string]bool{}
 	for n := 0; n < typ.NumField(); n++ {
-		required[typ.Field(n).Tag.Get("json")] = true
+		tag := strings.Split(typ.Field(n).Tag.Get("json"), ",")
+		allowed[tag[0]] = true
+		if len(tag) == 1 || tag[1] != "omitempty" {
+			required[tag[0]] = true
+		}
 	}
 	for d.More() {
 		token, err = d.Token()
@@ -72,7 +78,7 @@ func decodeNativeGenesisObject(raw []byte, target any) error {
 			return err
 		}
 		key, ok := token.(string)
-		if !ok || !required[key] {
+		if !ok || !allowed[key] {
 			return fmt.Errorf("unknown/duplicate native genesis field")
 		}
 		var value json.RawMessage
@@ -83,6 +89,7 @@ func decodeNativeGenesisObject(raw []byte, target any) error {
 			return fmt.Errorf("missing/null native genesis proof")
 		}
 		delete(required, key)
+		delete(allowed, key)
 	}
 	if _, err = d.Token(); err != nil {
 		return err

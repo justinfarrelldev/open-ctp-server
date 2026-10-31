@@ -437,6 +437,8 @@ definitions:
         type: integer
       receipt_id:
         type: string
+      result_format:
+        type: string
       revision:
         type: integer
       viewer_projection:

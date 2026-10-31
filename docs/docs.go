@@ -2908,6 +2908,9 @@ const docTemplate = `{
                 "receipt_id": {
                     "type": "string"
                 },
+                "result_format": {
+                    "type": "string"
+                },
                 "revision": {
                     "type": "integer"
                 },

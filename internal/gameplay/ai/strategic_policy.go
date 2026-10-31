@@ -51,21 +51,5 @@ func ComposeOriginalStrategicPolicy(ctx context.Context, program *rules.Original
 }
 
 func originalStrategicPersonality(indexed rules.OriginalAIIndexedRecord) retail.StrategicPersonality {
-	has := originalPersonalityPredicate(indexed.Record)
-	return retail.StrategicPersonality{
-		Barbarian:          indexed.Ordinal == 0,
-		Scientist:          has("Discovery", "Scientist"),
-		Military:           has("Discovery", "Military"),
-		Economic:           has("Discovery", "Economic"),
-		Ecotopian:          has("Discovery", "Ecotopian"),
-		Diplomatic:         has("Discovery", "Diplomatic"),
-		ExpansionMinimum:   has("Expansion", "Minimum"),
-		ExpansionMaximum:   has("Expansion", "Maximum"),
-		ExplorationMinimal: has("Exploration", "Minimal"),
-		ExplorationMedium:  has("Exploration", "Medium"),
-		ExplorationWide:    has("Exploration", "Wide"),
-		Aggressive:         has("Conquest", "Agressive"),
-		Chaotic:            has("Trustworthiness", "Chaotic"),
-		Evil:               has("Alignment", "Evil"),
-	}
+	return rules.OriginalStrategicPersonality(indexed)
 }

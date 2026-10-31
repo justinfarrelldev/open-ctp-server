@@ -6,17 +6,13 @@ import (
 	"math"
 	"sort"
 	"strings"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 // Personality flags deliberately remain independent source bit predicates, not
 // mutually exclusive invented enums. Barbarian denotes personality ordinal0.
-type StrategicPersonality struct {
-	Barbarian                                              bool
-	Scientist, Military, Economic, Ecotopian, Diplomatic   bool
-	ExpansionMinimum, ExpansionMaximum                     bool
-	ExplorationMinimal, ExplorationMedium, ExplorationWide bool
-	Aggressive, Chaotic, Evil                              bool
-}
+type StrategicPersonality = rules.OriginalAIStrategicPersonality
 type StrategicUnitDemand struct {
 	BestAvailable    bool
 	Desired, Maximum int64
@@ -75,24 +71,7 @@ func PrioritizeStrategicStates(states []StrategicState) ([]StrategicState, error
 // NextStrategicState callbacks run at this constructor boundary. Later Next
 // merges selected overlays into CURRENT strategy; it does not reload this base.
 func InitialStrategicBase(p StrategicPersonality) string { return strategicBase(p) }
-func strategicBase(p StrategicPersonality) string {
-	switch {
-	case p.Barbarian:
-		return "STRATEGY_BARBARIAN"
-	case p.Scientist:
-		return "STRATEGY_SCIENTIST_DEFAULT"
-	case p.Military:
-		return "STRATEGY_MILITARIST_DEFAULT"
-	case p.Economic:
-		return "STRATEGY_ECONOMIC_DEFAULT"
-	case p.Ecotopian:
-		return "STRATEGY_ECOTOPIAN_DEFAULT"
-	case p.Diplomatic:
-		return "STRATEGY_DIPLOMATIC_DEFAULT"
-	default:
-		return "STRATEGY_DEFAULT"
-	}
-}
+func strategicBase(p StrategicPersonality) string        { return rules.InitialStrategicBase(p) }
 func validateStrategicObservation(ctx context.Context, input StrategicObservation) error {
 	if ctx == nil {
 		return fmt.Errorf("strategic selection requires context")

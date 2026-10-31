@@ -14,6 +14,10 @@ import (
 // or activated native controller. No existing runtime or save selects it implicitly.
 const NativeConstructorVersion = "ctp2-source-native-player-constructor-v1"
 
+// NativeParticipantLifecycleVersion additionally retains actual canonical birth
+// and current strategy. It is not selection/activation of a complete controller.
+const NativeParticipantLifecycleVersion = "ctp2-source-native-participant-lifecycle-v1"
+
 // RuntimeNativeController retains actual immutable source, not only a claimed
 // catalog digest. Catalog is base64 in the outer rules JSON so canonicalizing
 // that envelope cannot reorder the catalog's separately canonical source bytes.
@@ -58,7 +62,7 @@ func (p *RuntimeNativeController) UnmarshalJSON(raw []byte) error {
 var nativeControllerPrograms = newRulesCache[*OriginalAIProgram](rulesCacheEntries, rulesCacheInputBytes, func(p *OriginalAIProgram) *OriginalAIProgram { return p })
 
 func (p *RuntimeNativeController) Program() (*OriginalAIProgram, error) {
-	if p == nil || p.Version != NativeConstructorVersion || !validOriginalAIHash(p.CatalogHash) || len(p.Catalog) == 0 || len(p.Catalog) > 8<<20 {
+	if p == nil || (p.Version != NativeConstructorVersion && p.Version != NativeParticipantLifecycleVersion) || !validOriginalAIHash(p.CatalogHash) || len(p.Catalog) == 0 || len(p.Catalog) > 8<<20 {
 		return nil, fmt.Errorf("unsupported/unbound native constructor source")
 	}
 	return nativeControllerPrograms.get(p.Catalog, p.CatalogHash, func() (*OriginalAIProgram, error) {
@@ -90,6 +94,15 @@ func validateNativeController(runtime RuntimeRules) error {
 	}
 	if err := runtime.NativePersonalities.ValidateProgram(program); err != nil {
 		return err
+	}
+	if p.Version == NativeParticipantLifecycleVersion {
+		for _, civilization := range runtime.NativePersonalities.Civilizations {
+			for _, personality := range []string{civilization.Male, civilization.Female} {
+				if _, err := program.InitialStrategicPolicy(personality); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	if p.GovernmentOrder == nil || len(p.GovernmentOrder) < 2 || len(p.GovernmentOrder) != len(runtime.Governments) {
 		return fmt.Errorf("native constructor needs complete source government order")

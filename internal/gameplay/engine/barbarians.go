@@ -210,6 +210,7 @@ func ensureBarbarianActor(state *State, runtime *rules.RuntimeRules) error {
 		// A dormant/live template is not the late participant's own history.
 		nation.NativeIdentity = nil
 		nation.NativeEconomy = nil
+		nation.NativeParticipant = nil
 	}
 	candidate.Nations = append(candidate.Nations, nation)
 	if err := initializeNativeBarbarianBirth(&candidate, runtime); err != nil {

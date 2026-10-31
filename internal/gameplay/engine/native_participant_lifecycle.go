@@ -1,0 +1,207 @@
+package engine
+
+import (
+	"encoding/json"
+	"fmt"
+	"reflect"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+type NativeParticipantPhase string
+
+// Begin is an actual born participant whose source begin callback has not run.
+// Its existence is not permission to skip callbacks or emit overall PASS.
+const NativeParticipantPhaseBegin NativeParticipantPhase = "begin"
+
+type NativeParticipantGenesis struct {
+	Turn            int                              `json:"turn"`
+	Revision        int64                            `json:"revision"`
+	Sequence        int64                            `json:"sequence"`
+	InitialStrategy rules.OriginalAIRetainedStrategy `json:"initial_strategy"`
+}
+
+// NativeParticipantCursor is canonical source lifecycle/retained authority, not
+// AI private work. Immutable Genesis records actual birth; CurrentStrategy is
+// the single retained composition. Human source policy has the same authority
+// but never forces ROBOT-only country/governor choices onto manual users.
+type NativeParticipantCursor struct {
+	Version            string                           `json:"version"`
+	PlayerID           string                           `json:"player_id"`
+	NativeIdentityHash string                           `json:"native_identity_hash"`
+	Genesis            NativeParticipantGenesis         `json:"genesis"`
+	Turn               int                              `json:"turn"`
+	Invocation         uint64                           `json:"invocation"`
+	Phase              NativeParticipantPhase           `json:"phase"`
+	CurrentStrategy    rules.OriginalAIRetainedStrategy `json:"current_strategy"`
+	Pending            *NativeParticipantPending        `json:"pending,omitempty"`
+}
+
+func (g *NativeParticipantGenesis) UnmarshalJSON(raw []byte) error {
+	type plain NativeParticipantGenesis
+	var next plain
+	if err := decodeNativeGenesisObject(raw, &next); err != nil {
+		return err
+	}
+	if err := validateNativeParticipantCompositionJSON(raw, "initial_strategy"); err != nil {
+		return err
+	}
+	*g = NativeParticipantGenesis(next)
+	return nil
+}
+func (c *NativeParticipantCursor) UnmarshalJSON(raw []byte) error {
+	type plain NativeParticipantCursor
+	var next plain
+	if len(raw) > 2*rules.MaxRetainedStrategyBytes+16384 {
+		return fmt.Errorf("native participant cursor exceeds bound")
+	}
+	if err := decodeNativeGenesisObject(raw, &next); err != nil {
+		return err
+	}
+	if err := validateNativeParticipantCompositionJSON(raw, "current_strategy"); err != nil {
+		return err
+	}
+	*c = NativeParticipantCursor(next)
+	return nil
+}
+func validateNativeParticipantCompositionJSON(raw []byte, field string) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return err
+	}
+	var composition rules.OriginalAIRetainedStrategy
+	if err := decodeNativeGenesisObject(fields[field], &composition); err != nil {
+		return err
+	}
+	_, err := rules.EncodeRetainedStrategy(composition)
+	return err
+}
+
+func cloneNativeParticipantCursor(c *NativeParticipantCursor) *NativeParticipantCursor {
+	if c == nil {
+		return nil
+	}
+	next := *c
+	next.Genesis.InitialStrategy.Overlays = append([]string{}, c.Genesis.InitialStrategy.Overlays...)
+	next.CurrentStrategy.Overlays = append([]string{}, c.CurrentStrategy.Overlays...)
+	if c.Pending != nil {
+		pending := *c.Pending
+		pending.Payload = append(json.RawMessage(nil), c.Pending.Payload...)
+		next.Pending = &pending
+	}
+	return &next
+}
+
+// Called only by actual identity birth, before publishing that identity. Pure
+// preparation means another birth callback can reject without partial metadata.
+func prepareBornNativeParticipantCursor(state State, identity NativePlayerIdentity, runtime *rules.RuntimeRules) (*NativeParticipantCursor, error) {
+	if runtime == nil || runtime.NativeController == nil || runtime.NativeController.Version != rules.NativeParticipantLifecycleVersion {
+		return nil, nil
+	}
+	nation := nationForID(&state, identity.NationID)
+	if nation == nil || nation.NativeParticipant != nil {
+		return nil, fmt.Errorf("native lifecycle requires an actual new source birth, not a cache/identity miss")
+	}
+	if identity.CreatedTurn != state.Phase.Turn {
+		return nil, fmt.Errorf("native lifecycle is not actual current participant birth")
+	}
+	program, err := runtime.NativeController.Program()
+	if err != nil {
+		return nil, err
+	}
+	initial, err := program.InitialStrategicPolicy(identity.PersonalityID)
+	if err != nil {
+		return nil, err
+	}
+	hash, err := NativePlayerIdentityHash(identity)
+	if err != nil {
+		return nil, err
+	}
+	cursor := &NativeParticipantCursor{Version: rules.NativeParticipantLifecycleVersion, PlayerID: identity.PlayerID, NativeIdentityHash: hash, Genesis: NativeParticipantGenesis{Turn: state.Phase.Turn, Revision: state.Revision, Sequence: state.EventSequence, InitialStrategy: initial}, Turn: state.Phase.Turn, Invocation: 1, Phase: NativeParticipantPhaseBegin, CurrentStrategy: initial}
+	return cloneNativeParticipantCursor(cursor), nil
+}
+
+func nativeParticipantCursorFor(state State, actor string, runtime *rules.RuntimeRules) (*NativeParticipantCursor, error) {
+	player, known := playerByIDValue(state, actor)
+	if !known {
+		return nil, nil
+	}
+	nation := nationForID(&state, player.NationID)
+	if nation == nil {
+		return nil, nil
+	}
+	selected := runtime != nil && runtime.NativeController != nil && runtime.NativeController.Version == rules.NativeParticipantLifecycleVersion
+	cursor := nation.NativeParticipant
+	if cursor == nil {
+		if selected {
+			return nil, fmt.Errorf("native participant source lifecycle unavailable; no history backfill")
+		}
+		return nil, nil
+	}
+	if !selected || cursor.Version != rules.NativeParticipantLifecycleVersion || cursor.PlayerID != actor || cursor.Genesis.Turn < 1 || cursor.Genesis.Turn > state.Phase.Turn || cursor.Genesis.Revision < 0 || cursor.Genesis.Revision > state.Revision || cursor.Genesis.Sequence < 0 || cursor.Genesis.Sequence > state.EventSequence || cursor.Turn < cursor.Genesis.Turn || cursor.Turn > state.Phase.Turn || cursor.Invocation == 0 {
+		return nil, fmt.Errorf("invalid/unpinned native participant source cursor")
+	}
+	identity, err := nativeIdentityFor(state, actor, runtime)
+	if err != nil || identity == nil {
+		return nil, fmt.Errorf("native participant actual identity unavailable: %v", err)
+	}
+	hash, err := NativePlayerIdentityHash(*identity)
+	if err != nil || hash != cursor.NativeIdentityHash || identity.CreatedTurn != cursor.Genesis.Turn {
+		return nil, fmt.Errorf("native participant actual birth identity rebound")
+	}
+	program, err := runtime.NativeController.Program()
+	if err != nil {
+		return nil, err
+	}
+	expected, err := program.InitialStrategicPolicy(identity.PersonalityID)
+	if err != nil {
+		return nil, err
+	}
+	if !reflect.DeepEqual(expected, cursor.Genesis.InitialStrategy) {
+		return nil, fmt.Errorf("native participant immutable constructor policy changed")
+	}
+	if err := validateNativeCountryCursor(state, cursor); err != nil {
+		return nil, err
+	}
+	return cloneNativeParticipantCursor(cursor), nil
+}
+func OwnNativeParticipantCursor(state State, actor string) (*NativeParticipantCursor, error) {
+	runtime, err := runtimeRulesForState(state)
+	if err != nil {
+		return nil, err
+	}
+	return nativeParticipantCursorFor(state, actor, runtime)
+}
+func (i *Inspector) OwnNativeParticipantCursor(actor string) (*NativeParticipantCursor, error) {
+	if i == nil {
+		return nil, nil
+	}
+	return nativeParticipantCursorFor(i.state, actor, i.runtime)
+}
+func validateNativeParticipantCursors(state State) error {
+	var runtime *rules.RuntimeRules
+	for _, nation := range state.Nations {
+		if nation.NativeParticipant == nil {
+			continue
+		}
+		if runtime == nil {
+			var err error
+			runtime, err = runtimeRulesForState(state)
+			if err != nil {
+				return err
+			}
+		}
+		owner, exists := playerByIDValue(state, nation.NativeParticipant.PlayerID)
+		if !exists || owner.NationID != nation.ID {
+			return fmt.Errorf("native participant source cursor has foreign nation namespace")
+		}
+		cursor, err := nativeParticipantCursorFor(state, nation.NativeParticipant.PlayerID, runtime)
+		if err != nil {
+			return err
+		}
+		if cursor == nil {
+			return fmt.Errorf("orphan native participant source cursor")
+		}
+	}
+	return nil
+}

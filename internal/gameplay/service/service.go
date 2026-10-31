@@ -49,6 +49,7 @@ type CommandRequest struct {
 }
 
 type Result struct {
+	ResultFormat     string               `json:"result_format,omitempty"`
 	Revision         int64                `json:"revision"`
 	ReceiptID        string               `json:"receipt_id"`
 	EventCursor      int64                `json:"event_cursor"`
@@ -231,7 +232,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, fmt.Errorf("recording pre-command visibility: %w", err)
 	}
 	meter.step(&meter.metric.Engine)
-	next, engineEvents, applied, err := engine.Apply(state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: request.CommandID, ActorPlayerID: actorID, IdempotencyKey: request.IdempotencyKey, Type: request.Type, Payload: canonicalPayload(request.Payload), AI: request.AI}, rulesPin(aggregate.Ruleset), evidenceSources(ctx, tx, state, s.sources))
+	next, engineEvents, applied, err := engine.Apply(state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: request.CommandID, ActorPlayerID: actorID, IdempotencyKey: request.IdempotencyKey, Type: request.Type, Payload: canonicalPayload(request.Payload), AI: request.AI}, rulesPin(aggregate.Ruleset), evidenceSources(ctx, tx, state, nativeParticipantSources(ctx, state, s.sources)))
 	if err != nil {
 		return Result{}, engineRejection(err)
 	}
@@ -250,7 +251,11 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, fmt.Errorf("encoding gameplay state: %w", err)
 	}
 	result = Result{Revision: applied.Revision, ReceiptID: request.IdempotencyKey, EventCursor: applied.EventSequence, ViewerProjection: projection, Combat: applied.Combat, Terminal: next.Terminal.Ended}
-	resultJSON, err := json.Marshal(result)
+	result.ResultFormat, err = nativeResultFormatForState(next)
+	if err != nil {
+		return Result{}, fmt.Errorf("selecting gameplay result format: %w", err)
+	}
+	resultJSON, storedResultJSON, err := encodeStoredResult(result)
 	if err != nil {
 		return Result{}, fmt.Errorf("encoding gameplay result: %w", err)
 	}
@@ -260,7 +265,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	}
 	after := aggregate
 	after.Revision, after.LastEventSequence, after.CanonicalStateJSON = next.Revision, next.EventSequence, nextJSON
-	receipt = store.CommandReceipt{GameID: request.GameID, ActorPlayerID: player.ID, IdempotencyKey: request.IdempotencyKey, PayloadSHA256: payloadSHA, ResultJSON: resultJSON, ResultingRevision: result.Revision, ResultingEventSequence: result.EventCursor}
+	receipt = store.CommandReceipt{GameID: request.GameID, ActorPlayerID: player.ID, IdempotencyKey: request.IdempotencyKey, PayloadSHA256: payloadSHA, ResultJSON: storedResultJSON, ResultingRevision: result.Revision, ResultingEventSequence: result.EventCursor}
 	step, recordsExploration, err := acceptedAIExplorationStep(request, controller, receipt)
 	if err != nil {
 		return Result{}, fmt.Errorf("deriving AI exploration history: %w", err)
@@ -467,6 +472,13 @@ func payloadHash(request CommandRequest) string {
 	return hex.EncodeToString(sum[:])
 }
 func decodeStoredResult(body []byte) (Result, error) {
+	native, err := hasNativeStoredReceiptMarker(body)
+	if err != nil {
+		return Result{}, err
+	}
+	if native {
+		return decodeNativeStoredResult(body)
+	}
 	var result Result
 	if err := json.Unmarshal(body, &result); err != nil {
 		return Result{}, err

@@ -237,10 +237,15 @@ func initializeNativeBornIdentity(state *State, actor, gender string, runtime *r
 	if err := validateNativeIdentityFields(identity); err != nil {
 		return err
 	}
+	cursor, err := prepareBornNativeParticipantCursor(*state, identity, runtime)
+	if err != nil {
+		return err
+	}
 	nation.NativeIdentity = &identity
 	if err := initializeBornNativeDiplomaticGenesis(state, actor, runtime); err != nil {
 		nation.NativeIdentity = nil
 		return err
 	}
+	nation.NativeParticipant = cursor
 	return nil
 }

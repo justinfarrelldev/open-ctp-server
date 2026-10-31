@@ -11,8 +11,17 @@
 - [x] Propagate actual late-neutral source/economic birth errors through ordinary ruin and annual transactions, with actual current-turn identity and no copied live raw history.
 - [x] Foundation full suite, seven affected race suites, vet and self-review GREEN; exact temporary387 inventory restored byte-for-byte.
 - [x] Parent2679fd2 source/authority/maintainability review and integration preserve current DIP genesis/economy/PW roots; focused/full selected-installation/actual PostgreSQL/seven-package race/vet/freeze410 pass. This is actual constructor foundation, NOT live startup/full source driver/complete-game acceptance.
-- [ ] Wire real neutral account first in existing startup SQL transaction, actual constructor branch and complete startup rollback/replay acceptance.
-- [ ] Persist source-bound all-participant retained/diplomatic genesis at actual birth.
+- [x] Recover prior context WIP without discarding; independently validate context-aware world/store SQL persistence with actual blocked TEMP PostgreSQL cancellation, late rollback, full affected tests/race/vet. Existing APIs retain Background/SQL/CAS/write order.
+- [ ] Wire real neutral account first in existing startup SQL transaction, actual constructor branch and complete startup rollback/replay/HTTP cancellation acceptance.
+- [x] Import approved DIP actual-birth/genesis bridge separately (2b414cc) and parent canonical closure review separately (5d98273), preserving newer own boundaries.
+- [x] Relocate single source strategic constructor kernel to rules with retail type alias/delegation; existing fixtures before/after unchanged.
+- [x] Persist actual source initial/current retained strategy and immutable birth frontier in canonical human/AI/late-born cursor; owned getter/codec/namespace/no-backfill tests.
+- [x] Birth-cursor unit full selected/actualPG suite, six race suites, vet GREEN; temporary392 inventory restored.
+- [ ] Wire source-bound all-participant retained/diplomatic genesis into actual game startup before first action, with actual physical-order and observer-lifecycle initial append hooks.
+- [x] Execute country-progress/factory/receipt API REDs and implement canonical early4 source callbacks attached to real bodies with one old-work CAS; queued intent remains pending, human manual/legacy unchanged. Full phase graph remains open.
+- [x] Fix/test native-only embedded-rule JSONB hash stability and versioned opaque native receipt first/replay bytes, exact >2^53 frontiers/raw numeric payloads, strict envelope/base64 and unchanged legacy bytes.
+- [x] Import approved physical journal/roster dependencies separately as7c05bba; actual4-mode startup now compiles/passes real APIs, fixing actual starter army source-order marker (not stubs).
+- [ ] Implement remaining canonical source lifecycle progression, authenticated queued outcomes and complete real event ordering, not merely country callbacks.
 - [ ] Admit actual constructor/source at read and original locked ordinary command submission after work CAS.
 - [ ] Integrate complete economy, diplomacy and generic scheduler exports without adapter fallback.
 - [ ] Execute full ordered native phase-driver RED/GREEN, including physical pending outcomes and explicit uncertainty.

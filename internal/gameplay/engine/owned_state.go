@@ -26,7 +26,9 @@ func cloneOwnedState(state State) (State, error) {
 		return State{}, err
 	}
 	next := value.Interface().(State)
-	normalizeState(&next)
+	if err := normalizeState(&next); err != nil {
+		return State{}, err
+	}
 	return next, nil
 }
 

@@ -46,6 +46,7 @@ type CommandRequestDocs struct {
 
 // CommandResponseDocs is the viewer-safe gameplay receipt envelope.
 type CommandResponseDocs struct {
+	ResultFormat     string         `json:"result_format,omitempty"`
 	Revision         int64          `json:"revision"`
 	ReceiptID        string         `json:"receipt_id"`
 	EventCursor      int64          `json:"event_cursor"`

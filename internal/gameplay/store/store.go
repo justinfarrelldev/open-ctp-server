@@ -4,6 +4,7 @@
 package store
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -321,6 +322,18 @@ func (s *Store) PersistCommand(expectedRevision int64, after Aggregate, receipt 
 // PersistCommandInTx stages one authoritative revision, receipt, events, and delivery
 // outbox rows. It does not commit or notify; callers must commit before dispatching.
 func PersistCommandInTx(tx *sqlx.Tx, expectedRevision int64, after Aggregate, receipt CommandReceipt, events []Event, exploration ...AIExplorationStep) error {
+	return PersistCommandInTxContext(context.Background(), tx, expectedRevision, after, receipt, events, exploration...)
+}
+
+// PersistCommandInTxContext preserves the original transaction/CAS/write order;
+// cancellation interrupts each actual SQL write, not only an initial precheck.
+func PersistCommandInTxContext(ctx context.Context, tx *sqlx.Tx, expectedRevision int64, after Aggregate, receipt CommandReceipt, events []Event, exploration ...AIExplorationStep) error {
+	if ctx == nil {
+		return errors.New("gameplay persistence requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if tx == nil {
 		return errors.New("gameplay store requires a transaction")
 	}
@@ -339,7 +352,7 @@ func PersistCommandInTx(tx *sqlx.Tx, expectedRevision int64, after Aggregate, re
 	if err := validateAIExplorationSteps(after, receipt, exploration); err != nil {
 		return err
 	}
-	result, err := tx.Exec(updateAggregateQuery, after.CanonicalStateJSON, after.LastEventSequence, after.GameID, expectedRevision)
+	result, err := tx.ExecContext(ctx, updateAggregateQuery, after.CanonicalStateJSON, after.LastEventSequence, after.GameID, expectedRevision)
 	if err != nil {
 		return fmt.Errorf("updating gameplay aggregate: %w", err)
 	}
@@ -350,19 +363,19 @@ func PersistCommandInTx(tx *sqlx.Tx, expectedRevision int64, after Aggregate, re
 	if rows != 1 {
 		return ErrStaleRevision
 	}
-	if _, err := tx.Exec(insertReceiptQuery, receipt.GameID, receipt.ActorPlayerID, receipt.IdempotencyKey, receipt.PayloadSHA256, receipt.ResultJSON, receipt.ResultingRevision, receipt.ResultingEventSequence); err != nil {
+	if _, err := tx.ExecContext(ctx, insertReceiptQuery, receipt.GameID, receipt.ActorPlayerID, receipt.IdempotencyKey, receipt.PayloadSHA256, receipt.ResultJSON, receipt.ResultingRevision, receipt.ResultingEventSequence); err != nil {
 		return fmt.Errorf("storing gameplay command receipt: %w", err)
 	}
 	for _, step := range exploration {
-		if _, err := tx.Exec(insertAIExplorationStepQuery, step.GameID, step.ActorPlayerID, step.Sequence, step.CommandType, step.DestinationTileID); err != nil {
+		if _, err := tx.ExecContext(ctx, insertAIExplorationStepQuery, step.GameID, step.ActorPlayerID, step.Sequence, step.CommandType, step.DestinationTileID); err != nil {
 			return fmt.Errorf("storing AI exploration history: %w", err)
 		}
 	}
 	for _, event := range events {
-		if _, err := tx.Exec(insertEventQuery, event.GameID, event.Sequence, event.Revision, event.Ordinal, event.ID, event.Type, event.PayloadJSON); err != nil {
+		if _, err := tx.ExecContext(ctx, insertEventQuery, event.GameID, event.Sequence, event.Revision, event.Ordinal, event.ID, event.Type, event.PayloadJSON); err != nil {
 			return fmt.Errorf("storing gameplay event: %w", err)
 		}
-		if _, err := tx.Exec(insertOutboxQuery, event.GameID, event.Sequence); err != nil {
+		if _, err := tx.ExecContext(ctx, insertOutboxQuery, event.GameID, event.Sequence); err != nil {
 			return fmt.Errorf("storing gameplay event outbox row: %w", err)
 		}
 	}
