@@ -53,3 +53,32 @@ The prior three GREEN commits are checkpoints only. Full assignment/all ten nati
 - [ ] Native V2 per-task claims/replay and SAME-CAS submitted body/cohort binding,
   actual per-family terminal retirement and source next-pass reconciliation. The
   new journal is NOT already-covered strict419 authority or native effect parity.
+
+- [x] Blocking DIP ordinary nuclear physical dependency: explicit source-fuel
+  flight-intent profile, pure prepared canonical preflight (management/intent,
+  NOT future physical-phase authority), exact city/unit/tile request, real shared
+  movement/fuel approach and accepted consume/fizzle/blast, normal HOSTILE timing,
+  exact execution-versioned body/rejection normalization and ordinary quotes.
+  Actual source-range/current-budget/cargo/hidden-protection/pure/restart/stale/
+  human-AI/simultaneous/hybrid-conflict tests GREEN. Independent staged tree full
+  five-package tests and current affected five-package race/vet GREEN. No native
+  all-family/root/activation/full-game/whole-turn closure claim.
+- [ ] Parent/DIP canonical deferred-intent birth/gen/attempt/cohort/reservations,
+  actual source-phase hooks and locked authenticated physical history binding;
+  a preflight/component hash alone is not event or future resource authority.
+
+- [x] Blocking source physical order checkpoint: audited actual array stable
+  deletion (not tail-swap), explicit optional single canonical actor/cell/cargo
+  order authority and real ordinary mutation hooks, semantic sole Army.UnitIDs
+  ordering, owned readers/partial owner DTO, real empty fresh-genesis init and
+  exact late birth, selected-nil construction UNKNOWN with execution/append
+  refusal; no snapshot migration/ordinal/AI-private physics.
+- [x] Actual initial observer cohort baseline API
+  InitializeNativeObserverLifecycle(state,actor), after real appends before
+  sorting/events, same actual DIP birth/frontier and once guard. Explicit
+  baseline-only version, immutable owned evidence, NOT current physics authority.
+- [ ] Complete actual produced/lost/group/transfer/space/end-turn own lifecycle
+  journal + authenticated parent binding; initial baseline is not that completion.
+- [ ] Parent7e4 genuine constructor/SQL rollback and parent467 actual production,
+  owner change, GW CanEnter/death batching and upkeep integration using canonical
+  physical metadata. Parent integration/activation/huge-map gates remain open.

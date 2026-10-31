@@ -763,15 +763,15 @@
     },
     {
       "path": "internal/gameplay/engine/ai_physical_bodies.go",
-      "sha256": "20be1b735c9992e723ea27ccebe6c35ae019b9ab6a8cc8d26df1419bc2925ee3"
+      "sha256": "0d5505c92c1cc8063f78a901e367863b6271a2b7c60ebbf3bd695131940744a9"
     },
     {
       "path": "internal/gameplay/engine/ai_physical_rejection.go",
-      "sha256": "3ca7ea87f310295f86b0799547ddda6a396ebfe787994f0bb23c0205465685e5"
+      "sha256": "98d7f622eb71de33375d20ccd08c2f150e504b70ef68290831a3a1c8ac4485b0"
     },
     {
       "path": "internal/gameplay/engine/ai_physical_request.go",
-      "sha256": "e20a491ba6b259a7643875238644f856ab2fcf03f925615af8f1c4fa666c6808"
+      "sha256": "93306ad9606878cc4c0d5e3a77fdd629a9eed90b291080973dbc5a4c0917dbeb"
     },
     {
       "path": "internal/gameplay/engine/ai_production_observations.go",
@@ -791,11 +791,11 @@
     },
     {
       "path": "internal/gameplay/engine/barbarians.go",
-      "sha256": "09d4aee0ce438a7627ea77d9018f04f71e8faf7f4e12169a00c08d51ecb2a377"
+      "sha256": "886690055b0f13823126e3e06f6ab5b46f38c767e594bdbc378d6ca271e8e980"
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "58697753aa395cd68354ec5c096dccfbbdf3db098ce5fcfebe27c7e5c259b083"
+      "sha256": "47c58d625ff34bf956e299b331e993aec91ea47c35d7d2a45bb071cea4604fd9"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -815,7 +815,7 @@
     },
     {
       "path": "internal/gameplay/engine/combat.go",
-      "sha256": "12b3e61040386138386ec40a33688464c4dca2c8f48f95b34828afdd45801605"
+      "sha256": "66abd9d5612d5604b12aa402d324e1e7f0e1573dc5c7f2a773eab2c99938dd97"
     },
     {
       "path": "internal/gameplay/engine/decode_cache.go",
@@ -851,7 +851,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "8d795c9a6f67c002ce9b79afb9b9d22814e1d85b8721a719659fd46fd12e0320"
+      "sha256": "8409e2ef9c405b325ff710e3aef0aea96f5b9de9e9b7d3f9c05b359ab9accc9b"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -883,7 +883,7 @@
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
-      "sha256": "25d6efa80a0c1fa642eec5caee48daabc588d0c6c9c94e8c374921477be194e5"
+      "sha256": "697918187da90038997f088be77d6dc32e3fc199e165d003c78251056cd34d0f"
     },
     {
       "path": "internal/gameplay/engine/management_timing.go",
@@ -908,6 +908,10 @@
     {
       "path": "internal/gameplay/engine/movement_sight.go",
       "sha256": "a06459bb3655a9b08617c35c0199d19a8587eabf9c4ae57e928842dc1fa7fad3"
+    },
+    {
+      "path": "internal/gameplay/engine/native_army_order.go",
+      "sha256": "f844730db2e90974b28904fd0b5daa82e469100f46b4fdbca15c97ddd44c2e1b"
     },
     {
       "path": "internal/gameplay/engine/native_barbarian_birth.go",
@@ -1014,8 +1018,24 @@
       "sha256": "72830082854cff5fb0d298f7d4d1bc7f94d05e6b1236e4da3c9d45afc8618f57"
     },
     {
+      "path": "internal/gameplay/engine/native_nuclear_attack.go",
+      "sha256": "3ee05fc265dc374413939011832d565053e72896137282971c45cdc1051c8907"
+    },
+    {
+      "path": "internal/gameplay/engine/native_observer_lifecycle.go",
+      "sha256": "cf42a9b55e8dc87566c065027f88bb88d8e3cc66214011882c0ec0ebfd6bd118"
+    },
+    {
       "path": "internal/gameplay/engine/native_participant_constructor.go",
       "sha256": "9923002826a121e31fed324df83d12228717d32e709ed1860182513a95ad2aa0"
+    },
+    {
+      "path": "internal/gameplay/engine/native_physical_order.go",
+      "sha256": "21a462872c66dc20528448ba45cd1157e0485b4591b725436e9179b38a35710d"
+    },
+    {
+      "path": "internal/gameplay/engine/native_physical_order_mutation.go",
+      "sha256": "77487bfcfd89acbe7b57d2fd501ead17561bb3f08421fc8d3a75dfb434b95b81"
     },
     {
       "path": "internal/gameplay/engine/native_player_indices.go",
@@ -1087,7 +1107,7 @@
     },
     {
       "path": "internal/gameplay/engine/ruins.go",
-      "sha256": "1aa8430ea11ebececd903233a3b6ceb58c7b30b7b7dda605f6ba92729bda60bc"
+      "sha256": "a682e5d53b458e61788e5395eac4f3ba985e92bb31ca289758e0f56967220906"
     },
     {
       "path": "internal/gameplay/engine/settlement_site.go",
@@ -1095,7 +1115,7 @@
     },
     {
       "path": "internal/gameplay/engine/special.go",
-      "sha256": "b1184722a117a5e26e3801232f0846208ca150e04f8d6364104a95d7f0565f17"
+      "sha256": "dc8d7309876f85952cfe857adaa2317e9afd553b78393e0704b8e51dc7965289"
     },
     {
       "path": "internal/gameplay/engine/starting_advances.go",
@@ -1119,7 +1139,7 @@
     },
     {
       "path": "internal/gameplay/engine/units.go",
-      "sha256": "6071d6062bed7d53084933633095e9005b3f29ab677d394ba1638de54d31b575"
+      "sha256": "8cf467fffccf3a426edac82811bc528ba4fccb6aba035369a57a2ca3c2f6f8ac"
     },
     {
       "path": "internal/gameplay/engine/war.go",
@@ -1140,6 +1160,10 @@
     {
       "path": "internal/gameplay/http/http.go",
       "sha256": "b57458ca48e743ed892b3437a8517f9c033d5ce322ca520aa4cf14bdf270b2e9"
+    },
+    {
+      "path": "internal/gameplay/rules/army_member_order.go",
+      "sha256": "f0677f004f9dca65ca325037ec97e5ad2ded885ebb7b41967b11e50b8aa5bb74"
     },
     {
       "path": "internal/gameplay/rules/cache.go",
@@ -1222,8 +1246,16 @@
       "sha256": "7c224a94a78ed3b4e546274a7df1eabbcbb7554d92fc252ecec6debf7c918fbc"
     },
     {
+      "path": "internal/gameplay/rules/native_nuclear_attack.go",
+      "sha256": "486dfc80905da3002a0436ca1f89146f48574700a3ea9cf747b16ab95bc100c6"
+    },
+    {
       "path": "internal/gameplay/rules/native_personalities.go",
       "sha256": "e460f30e0359fc4f928ad75dd1c85aa9f620b5585f809accaaa571078df66997"
+    },
+    {
+      "path": "internal/gameplay/rules/native_physical_order.go",
+      "sha256": "d8dd137f5b7208d2d68e2d17452fe198cd9c723fad8f817729eb9b5a4c8dd571"
     },
     {
       "path": "internal/gameplay/rules/native_public_works.go",
@@ -1335,7 +1367,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "ba2e910140a657eadf38a3fd67b66f267a72f3d010fa47a23155a405cc95c1ff"
+      "sha256": "f11c75cca3d5ea899890be27cabde21cba7419d308015e90c6a35fdd1ec4a2f3"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -1391,7 +1423,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_physical_body_history.go",
-      "sha256": "cc316a9e0444341c7245794d83aa5e2c1b0e3b66ddbcb4ee63026d83e8348c09"
+      "sha256": "300c58e2b69f2328e3dab7a031860380b6b8f420ca90dd48e966a048b0f294d6"
     },
     {
       "path": "internal/gameplay/service/ai_production_history.go",
@@ -1530,6 +1562,10 @@
       "sha256": "ec8c0d65aac90c66e9d3e5f0132c628c16c0da92ecdb3862eeac59fbc76e5e5f"
     },
     {
+      "path": "internal/gameplay/visibility/native_nuclear_attack.go",
+      "sha256": "51a6438296ba9e0564e1217d3ebeff29fe2b6b052d7073a2f988efb66ddff440"
+    },
+    {
       "path": "internal/gameplay/visibility/original_special_order.go",
       "sha256": "f131af5bb3e9dd6acda4765ad67ef421048734ecf58356fd0c18cc1e7b8d4d26"
     },
@@ -1563,7 +1599,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "8fad3d60f7d1a22133759b31e14082b27103781793fc89883e24bcec1a07559b"
+      "sha256": "a4c382588accceec655086fdfc3380d82e198f4a4e52521a84774e64eed9136a"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

@@ -1,0 +1,425 @@
+package engine
+
+import (
+	"container/heap"
+	"context"
+	"errors"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
+	"sort"
+	"time"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+var ErrNativeNuclearAttackUnavailable = errors.New("native nuclear flight is unavailable")
+
+// This is an exact ordinary INTENT, not proof of a previous target assignment.
+type NativeNuclearAttackRequest struct {
+	UnitID       string `json:"unit_id"`
+	TargetCityID string `json:"target_city_id,omitempty"`
+	TargetTileID string `json:"target_tile_id"`
+}
+
+// Canonical-side immutable preparation. Never expose this state/path index as
+// chooser knowledge; Check returns no hidden protection or outcome information.
+// Open MANAGEMENT/INTENT admission is not permission to execute a hostile body
+// now: ordinary turn policy additionally enforces the actual physical phase.
+type NativeNuclearAttackPreflight struct {
+	state      State
+	runtime    *rules.RuntimeRules
+	actor      string
+	visible    map[string]bool
+	tiles      map[string]Tile
+	own        map[string]Unit
+	cities     map[string]City
+	knownUnits []Unit
+}
+
+func PrepareNativeNuclearAttack(ctx context.Context, state State, actor string) (*NativeNuclearAttackPreflight, error) {
+	if ctx == nil {
+		return nil, ErrNativeNuclearAttackUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	owned, err := canonicalClone(state)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	state = owned
+	runtime, err := runtimeRulesForState(state)
+	if err != nil || runtime == nil || runtime.NativeNuclearAttack == nil || runtime.NativeNuclearAttack.Version != rules.NativeNuclearAttackVersion || !nativeNuclearPhaseEligible(state, actor) {
+		return nil, ErrNativeNuclearAttackUnavailable
+	}
+	frame := &NativeNuclearAttackPreflight{state: state, runtime: runtime, actor: actor, visible: MovementSight(state, actor, true), tiles: map[string]Tile{}, own: map[string]Unit{}, cities: map[string]City{}}
+	for i, tile := range state.Tiles {
+		if i%256 == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
+		if frame.visible[tile.ID] {
+			frame.tiles[tile.ID] = tile
+		}
+	}
+	for _, city := range state.Cities {
+		if frame.visible[city.TileID] {
+			frame.cities[city.ID] = city
+		}
+	}
+	for i, unit := range state.Units {
+		if i%256 == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
+		if unit.OwnerID == actor {
+			frame.own[unit.ID] = unit
+		}
+		if MovementUnitVisible(state, actor, frame.visible, unit) {
+			frame.knownUnits = append(frame.knownUnits, unit)
+		}
+	}
+	return frame, nil
+}
+func PreflightNativeNuclearAttack(ctx context.Context, state State, actor string, request NativeNuclearAttackRequest) error {
+	frame, err := PrepareNativeNuclearAttack(ctx, state, actor)
+	if err != nil {
+		return err
+	}
+	return frame.Check(ctx, request)
+}
+func (f *NativeNuclearAttackPreflight) Check(ctx context.Context, request NativeNuclearAttackRequest) error {
+	_, err := f.plan(ctx, request)
+	return err
+}
+
+type nativeNuclearFlight struct {
+	path   []string
+	movers []Unit
+}
+
+func (f *NativeNuclearAttackPreflight) plan(ctx context.Context, request NativeNuclearAttackRequest) (nativeNuclearFlight, error) {
+	fail := nativeNuclearFlight{}
+	if ctx == nil || f == nil || request.UnitID == "" || request.TargetCityID == "" || request.TargetTileID == "" {
+		return fail, ErrNativeNuclearAttackUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return fail, err
+	}
+	unit, owned := f.own[request.UnitID]
+	city, observed := f.cities[request.TargetCityID]
+	if !owned || !observed || city.TileID != request.TargetTileID || city.OwnerID == f.actor || unit.TransportID != "" || unit.InSpace || unit.Health <= 0 || unit.TileID == "" || !hasEffect(unit.Effects, EffectNuclearAttack) {
+		return fail, ErrNativeNuclearAttackUnavailable
+	}
+	definition, known := f.runtime.Unit(unit.TypeID)
+	if !known || definition.Domain != unit.Domain || definition.MaxFuel != unit.MaxFuel || definition.OrderAbilities == nil || definition.OrderAbilities.Version != rules.OriginalUnitOrderAbilitiesVersion || definition.Mobility == nil || definition.Mobility.Version != rules.OriginalUnitMobilityVersion {
+		return fail, ErrNativeNuclearAttackUnavailable
+	}
+	ability := false
+	for _, predicate := range definition.OrderAbilities.Pretests {
+		ability = ability || predicate == "CanNukeCity"
+	}
+	if !ability {
+		return fail, ErrNativeNuclearAttackUnavailable
+	}
+	origin, exists := f.tiles[unit.TileID]
+	target, targetKnown := f.tiles[request.TargetTileID]
+	if !exists || !targetKnown {
+		return fail, ErrNativeNuclearAttackUnavailable
+	}
+	radius := definition.Movement/100 - 5
+	if radius <= 0 {
+		return fail, ErrNativeNuclearAttackUnavailable
+	}
+	dx, dy := f.state.TileDelta(origin, target)
+	squared := float64(dx)*float64(dx) + float64(dy)*float64(dy)
+	if squared >= float64(radius)*float64(radius) {
+		return fail, ErrNativeNuclearAttackUnavailable
+	}
+	movers := []Unit{unit}
+	if unit.ArmyID != "" {
+		army, exists := armyByID(&f.state, unit.ArmyID)
+		if !exists || army.OwnerID != f.actor || len(army.UnitIDs) == 0 {
+			return fail, ErrNativeNuclearAttackUnavailable
+		}
+		movers = nil
+		seen := map[string]bool{}
+		for _, id := range army.UnitIDs {
+			member, exists := f.own[id]
+			if !exists || seen[id] || member.ArmyID != army.ID || member.TileID != unit.TileID || member.TransportID != "" || member.InSpace {
+				return fail, ErrNativeNuclearAttackUnavailable
+			}
+			seen[id] = true
+			movers = append(movers, member)
+		}
+		if !seen[unit.ID] {
+			return fail, ErrNativeNuclearAttackUnavailable
+		}
+	}
+	allAir := true
+	maximum := 0
+	for _, member := range movers {
+		if !HasMovementAllowance(member.Movement, member.FirstMove) {
+			return fail, ErrNativeNuclearAttackUnavailable
+		}
+		allAir = allAir && member.Domain == DomainAir
+		maximum = max(maximum, member.Movement)
+	}
+	searchRadius := maximum + 1
+	if allAir {
+		searchRadius = maximum/100 + 1
+	}
+	local := f.state
+	local.Tiles = nil
+	local.Cities = nil
+	local.Overlays = nil
+	local.Units = f.knownUnits
+	tiles := map[string]Tile{}
+	coordinates := map[[2]int]string{}
+	for id, tile := range f.tiles {
+		if err := ctx.Err(); err != nil {
+			return fail, err
+		}
+		x, y := f.state.TileDelta(origin, tile)
+		if max(absInt(x), absInt(y)) > searchRadius {
+			continue
+		}
+		tiles[id] = tile
+		coordinates[[2]int{tile.X, tile.Y}] = id
+		local.Tiles = append(local.Tiles, tile)
+	}
+	for _, c := range f.cities {
+		if _, inside := tiles[c.TileID]; inside {
+			local.Cities = append(local.Cities, c)
+		}
+	}
+	for _, overlay := range f.state.Overlays {
+		if _, inside := tiles[overlay.TileID]; inside {
+			local.Overlays = append(local.Overlays, overlay)
+		}
+	}
+	moverPointers := make([]*Unit, len(movers))
+	for i := range movers {
+		moverPointers[i] = &movers[i]
+	}
+	domains := movementDomains(local, movers[0])
+	queue := &routeQueue{{id: origin.ID}}
+	heap.Init(queue)
+	best := map[string]int{origin.ID: 0}
+	previous := map[string]string{}
+	costs := map[string]int{}
+	foreignCities := map[string]bool{}
+	for _, c := range local.Cities {
+		foreignCities[c.TileID] = c.OwnerID != f.actor
+	}
+	for queue.Len() > 0 {
+		if err := ctx.Err(); err != nil {
+			return fail, err
+		}
+		if len(best) > 1<<20 {
+			return fail, ErrNativeNuclearAttackUnavailable
+		}
+		current := heap.Pop(queue).(routeNode)
+		if best[current.id] != current.cost {
+			continue
+		}
+		if current.id == target.ID {
+			path := []string{}
+			for id := target.ID; id != origin.ID; id = previous[id] {
+				if id == "" {
+					return fail, ErrNativeNuclearAttackUnavailable
+				}
+				path = append(path, id)
+			}
+			for i, j := 0, len(path)-1; i < j; i, j = i+1, j-1 {
+				path[i], path[j] = path[j], path[i]
+			}
+			if len(path) == 0 {
+				return fail, ErrNativeNuclearAttackUnavailable
+			}
+			if !f.flightBudgets(movers, unit.ID, path, costs) {
+				return fail, ErrNativeNuclearAttackUnavailable
+			}
+			return nativeNuclearFlight{path: path, movers: movers}, nil
+		}
+		if current.id != origin.ID && !moversIgnoreZOC(moverPointers) && inEnemyZOC(local, f.runtime, f.actor, current.id, domains) {
+			continue
+		}
+		from := tiles[current.id]
+		neighbors := []string{}
+		for x := -1; x <= 1; x++ {
+			for y := -1; y <= 1; y++ {
+				if x == 0 && y == 0 {
+					continue
+				}
+				point, valid := f.state.coordinate(from.X+x, from.Y+y)
+				id, exists := coordinates[point]
+				if valid && exists && id != current.id {
+					neighbors = append(neighbors, id)
+				}
+			}
+		}
+		sort.Strings(neighbors)
+		for _, id := range neighbors {
+			to := tiles[id]
+			if id != target.ID {
+				if foreignCities[id] || !canEnterMovementTile(local, f.runtime, f.actor, moverPointers, domains, to) {
+					continue
+				}
+			} else {
+				legal := true
+				for _, member := range movers {
+					legal = legal && domainCanEnter(f.runtime, []string{member.Domain}, EffectiveTerrain(local, id))
+				}
+				if !legal {
+					continue
+				}
+			}
+			cost, exists := costs[id]
+			if !exists {
+				var known bool
+				cost, known = terrainCost(local, f.runtime, id)
+				if !known {
+					continue
+				}
+				costs[id] = cost
+			}
+			step := 0
+			for _, member := range movers {
+				step = max(step, UnitStepCost(1, member.Domain, cost))
+			}
+			if step < 1 || current.cost > int(^uint(0)>>1)-step {
+				continue
+			}
+			total := current.cost + step
+			if old, exists := best[id]; exists && old <= total {
+				continue
+			}
+			best[id] = total
+			previous[id] = current.id
+			heap.Push(queue, routeNode{id: id, cost: total, estimate: total})
+		}
+	}
+	return fail, ErrNativeNuclearAttackUnavailable
+}
+func nativeNuclearFuelRemaining(unit Unit, profile *rules.RuntimeNativeNuclearAttack, cost int) (int, bool) {
+	if profile != nil && hasEffect(unit.Effects, EffectNoFuelThenCrash) {
+		if unit.Fuel <= 0 {
+			return 0, false
+		}
+		remaining := float64(unit.Fuel) - profile.NonSpaceFuelCost
+		if remaining < 0 {
+			return 0, false
+		}
+		return int(remaining), true
+	}
+	if unit.MaxFuel <= 0 {
+		return unit.Fuel, true
+	}
+	if unit.Fuel < cost {
+		return 0, false
+	}
+	return unit.Fuel - cost, true
+}
+func (f *NativeNuclearAttackPreflight) flightBudgets(movers []Unit, weapon string, path []string, costs map[string]int) bool {
+	budgets := append([]Unit(nil), movers...)
+	for step, id := range path {
+		for i := range budgets {
+			unit := &budgets[i]
+			if step == len(path)-1 && unit.ID != weapon {
+				continue
+			}
+			cost := UnitStepCost(1, unit.Domain, costs[id])
+			remaining, allowed := MovementRemaining(unit.Movement, cost, unit.FirstMove)
+			if !allowed {
+				return false
+			}
+			fuel, allowed := nativeNuclearFuelRemaining(*unit, f.runtime.NativeNuclearAttack, cost)
+			if !allowed {
+				return false
+			}
+			// Bounded checkpoint until the shared accepted refuel/crash path
+			// is integrated: no living escort/approach weapon may end at zero.
+			// Only the actual weapon's final consumed intercept is distinct.
+			if hasEffect(unit.Effects, EffectNoFuelThenCrash) && fuel <= 0 && !(unit.ID == weapon && step == len(path)-1) {
+				return false
+			}
+			unit.Movement = remaining
+			unit.Fuel = fuel
+			consumeFirstMove(unit)
+		}
+	}
+	return true
+}
+func executeNativeNuclearAttack(state *State, actor string, request NativeNuclearAttackRequest, runtime *rules.RuntimeRules) (string, error) {
+	frame, err := PrepareNativeNuclearAttack(context.Background(), *state, actor)
+	if err != nil {
+		return "", err
+	}
+	flight, err := frame.plan(context.Background(), request)
+	if err != nil {
+		return "", err
+	}
+	for _, id := range flight.path[:len(flight.path)-1] {
+		if err := moveUnitWithNuclearFuel(state, actor, moveUnitPayload{UnitID: request.UnitID, Path: []string{id}}, runtime, runtime.NativeNuclearAttack); err != nil {
+			return "", err
+		}
+	}
+	weapon, exists := unitByID(*state, request.UnitID)
+	if !exists {
+		return EventNuclearAttackFailed, nil
+	}
+	city, exists := cityByID(*state, request.TargetCityID)
+	if !exists || city.TileID != request.TargetTileID || city.OwnerID == actor {
+		return "", ErrNativeNuclearAttackUnavailable
+	}
+	cost, known := terrainCost(*state, runtime, request.TargetTileID)
+	if !known {
+		return "", ErrNativeNuclearAttackUnavailable
+	}
+	remaining, allowed := MovementRemaining(weapon.Movement, UnitStepCost(1, weapon.Domain, cost), weapon.FirstMove)
+	if !allowed {
+		return "", ErrNativeNuclearAttackUnavailable
+	}
+	fuel, allowed := nativeNuclearFuelRemaining(*weapon, runtime.NativeNuclearAttack, UnitStepCost(1, weapon.Domain, cost))
+	if !allowed {
+		return "", ErrNativeNuclearAttackUnavailable
+	}
+	weapon.Movement = remaining
+	weapon.Fuel = fuel
+	consumeFirstMove(weapon)
+	setWarState(state, actor, city.OwnerID, true)
+	if cityProtectedFromNuclearAttack(*state, *city) {
+		removeUnitAndCargo(state, weapon.ID)
+		return EventNuclearAttackFailed, nil
+	}
+	detonateNukeAtCity(state, city.ID, weapon.ID, runtime)
+	removeUnitAndCargo(state, request.UnitID)
+	return EventNuclearAttack, nil
+}
+
+func nativeNuclearPhaseEligible(state State, actor string) bool {
+	if state.Terminal.Ended {
+		return false
+	}
+	player, exists := playerByIDValue(state, actor)
+	if !exists || player.Lifecycle != PlayerActive {
+		return false
+	}
+	if state.Phase.ResolutionLocked {
+		return true
+	}
+	if state.Phase.Mode != turns.ModeSimultaneous && state.Phase.Mode != turns.ModeHybrid {
+		return activeActor(state, actor) == nil
+	}
+	policy, err := turns.New(state.Phase.Mode, time.Second)
+	if err != nil {
+		return false
+	}
+	_, _, err = policy.Apply(state.AsTurnPolicyState(), turns.Command{Kind: turns.CommandManagement, ActorID: actor}, time.Time{})
+	return err == nil
+}

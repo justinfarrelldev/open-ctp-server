@@ -1174,6 +1174,30 @@ func adjacentTiles(state State, fromID, toID string) bool {
 	return a && b && state.adjacent(from, to)
 }
 func moveArmyToTile(state *State, armyID, tileID string) {
+	native, err := nativePhysicalMutationEnabled(state)
+	if err != nil {
+		noteNativePhysicalMutation(state, err)
+		return
+	}
+	if native {
+		army, known := armyByID(state, armyID)
+		if !known {
+			noteNativePhysicalMutation(state, ErrNativePhysicalOrderUnknown)
+			return
+		}
+		for _, id := range army.UnitIDs {
+			unit, known := unitByID(*state, id)
+			if !known {
+				noteNativePhysicalMutation(state, ErrNativePhysicalOrderUnknown)
+				return
+			}
+			before := *unit
+			unit.TileID = tileID
+			unit.Fortified = false
+			noteNativePhysicalMutation(state, NativePhysicalUnitMutated(state, before))
+		}
+		return
+	}
 	for i := range state.Units {
 		if state.Units[i].ArmyID == armyID {
 			state.Units[i].TileID = tileID

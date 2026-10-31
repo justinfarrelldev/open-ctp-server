@@ -153,7 +153,12 @@ func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.R
 		unit.FirstMove = NewFirstMove(runtime)
 		unit.ActionState = NewUnitActionState(runtime)
 		state.Units = append(state.Units, unit)
-		state.Armies = append(state.Armies, Army{ID: unit.ArmyID, OwnerID: unit.OwnerID, UnitIDs: []string{id}})
+		noteNativePhysicalMutation(state, NativePhysicalUnitAppended(state, unit.ID))
+		army := Army{ID: unit.ArmyID, OwnerID: unit.OwnerID, UnitIDs: []string{id}}
+		if state.NativePhysicalOrder != nil {
+			army.MemberOrderVersion = rules.OriginalArmyMemberOrderVersion
+		}
+		state.Armies = append(state.Armies, army)
 		count++
 	}
 	return count > 0, nil

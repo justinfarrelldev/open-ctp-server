@@ -675,7 +675,11 @@ func expelUnit(state *State, actorID string, payload ExpelPayload, runtime *rule
 	if err := spendSpecialMove(unit, runtime); err != nil {
 		return "", nil, err
 	}
+	beforePhysical := *target
 	target.TileID = destination
+	if err := NativePhysicalUnitMutated(state, beforePhysical); err != nil {
+		return "", nil, err
+	}
 	target.Fortified = false
 	return EventUnitExpelled, json.RawMessage(`{"disclosed":true}`), nil
 }
@@ -1071,7 +1075,9 @@ func resolvePlantNukeEscape(state *State, unit *Unit, sources Sources) {
 		moveArmyToTile(state, unit.ArmyID, tileID)
 		return
 	}
+	beforePhysical := *unit
 	unit.TileID = tileID
+	noteNativePhysicalMutation(state, NativePhysicalUnitMutated(state, beforePhysical))
 }
 
 func nearestFriendlyCityTile(state State, ownerID, fromTileID string) string {

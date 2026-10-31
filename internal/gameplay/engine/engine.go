@@ -2,6 +2,7 @@
 package engine
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -347,9 +348,10 @@ type City struct {
 }
 
 type Army struct {
-	ID      string   `json:"id"`
-	OwnerID string   `json:"owner_id"`
-	UnitIDs []string `json:"unit_ids"`
+	MemberOrderVersion rules.ArmyMemberOrderProfile `json:"member_order_version,omitempty"`
+	ID                 string                       `json:"id"`
+	OwnerID            string                       `json:"owner_id"`
+	UnitIDs            []string                     `json:"unit_ids"`
 }
 
 type PeaceMovementState struct {
@@ -564,8 +566,11 @@ type Audit struct {
 
 // State is the complete versioned dynamic authority. Storage bytes retain audit timestamps; gameplay hashes exclude them.
 type State struct {
-	NativeDiplomaticGenesis *NativeDiplomaticGenesisState `json:"native_diplomatic_genesis,omitempty"`
-	ResearchStopsVersion    string                        `json:"research_stops_version,omitempty"`
+	NativeObserverLifecycle  *NativeObserverLifecycleState `json:"native_observer_lifecycle,omitempty"`
+	NativePhysicalOrder      *NativePhysicalOrderState     `json:"native_physical_order,omitempty"`
+	NativePhysicalOrderError error                         `json:"-"`
+	NativeDiplomaticGenesis  *NativeDiplomaticGenesisState `json:"native_diplomatic_genesis,omitempty"`
+	ResearchStopsVersion     string                        `json:"research_stops_version,omitempty"`
 	// Execution-only private observation trace; never canonical/client state.
 	AIObservationTrace *aiObservationTrace `json:"-"`
 	AIControl          *AIControlState     `json:"ai_control,omitempty"`
@@ -706,6 +711,9 @@ func prepareApply(state State, command Command, pin RulesPin, sources Sources) (
 		if err != nil {
 			return nil, err
 		}
+		if compiled.NativePhysicalOrderVersion != "" && state.NativePhysicalOrder == nil {
+			return nil, ErrNativePhysicalOrderUnknown
+		}
 		return &compiled, nil
 	}
 	return nil, nil
@@ -718,7 +726,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 	if isBarbarianPlayer(*state, command.ActorPlayerID) && !BarbarianCommandAllowed(command.Type) {
 		return "", nil, nil, errors.New("command is unavailable to neutral barbarians")
 	}
-	physicalRecorder := beginAIPhysicalBody(state, command)
+	physicalRecorder := beginAIPhysicalBody(state, command, runtime)
 	eventType := "command.accepted"
 	eventPayload := canonicalPayload(command.Payload)
 	var combatResult *CombatResult
@@ -803,6 +811,22 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 		}
 	}
 	resolverCommand := policyEnvelope(command, next.EventSequence+1)
+	if command.Type == CommandNuclearAttack && runtime != nil && runtime.NativeNuclearAttack != nil {
+		var request NativeNuclearAttackRequest
+		if err := decodePayload(command.Payload, &request); err != nil {
+			return State{}, nil, Result{}, err
+		}
+		if err := PreflightNativeNuclearAttack(context.Background(), next, command.ActorPlayerID, request); err != nil {
+			return State{}, nil, Result{}, err
+		}
+		city, known := cityByID(next, request.TargetCityID)
+		if !known {
+			return State{}, nil, Result{}, ErrNativeNuclearAttackUnavailable
+		}
+		resolverCommand.Hostile = true
+		resolverCommand.ActionClass = "hostile"
+		resolverCommand.TargetPlayerID = city.OwnerID
+	}
 	if next.Phase.Mode == turns.ModeLongTurn && command.Type == CommandRoundComplete {
 		resolverCommand.Kind = turns.CommandPass
 	}
@@ -936,6 +960,14 @@ func decodeQueuedCommand(queued turns.Command) (Command, error) {
 // preflightPlanningCommand validates mechanics before storing an intent. Every
 // eligible planner can act in this isolated trial, not just ActivePlayerIndex.
 func preflightPlanningCommand(state State, command Command, runtime *rules.RuntimeRules, sources Sources) error {
+	if command.Type == CommandNuclearAttack && runtime != nil && runtime.NativeNuclearAttack != nil {
+		var request NativeNuclearAttackRequest
+		if err := decodePayload(command.Payload, &request); err != nil {
+			return err
+		}
+		state.Phase.ResolutionLocked = true
+		return PreflightNativeNuclearAttack(context.Background(), state, command.ActorPlayerID, request)
+	}
 	state.Phase.ResolutionLocked = true
 	_, _, _, err := planningCommandTrial(state, command, runtime, sources)
 	return err
@@ -1007,6 +1039,12 @@ func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) {
 }
 
 func ValidateState(state State) error {
+	if err := validateNativeObserverLifecycle(state); err != nil {
+		return err
+	}
+	if err := validateNativePhysicalOrder(state); err != nil {
+		return err
+	}
 	if state.Topology != nil {
 		if err := state.Topology.Validate(); err != nil {
 			return err
@@ -1367,6 +1405,9 @@ func DecodeCanonicalStateJSON(data []byte) (State, error) {
 }
 
 func decodeCanonicalStateJSON(data []byte) (State, error) {
+	if err := validateNativePhysicalOrderStateJSON(data); err != nil {
+		return State{}, err
+	}
 	var state State
 	if err := json.Unmarshal(data, &state); err != nil {
 		return State{}, fmt.Errorf("decode canonical state: %w", err)
@@ -1407,6 +1448,8 @@ func cloneIntMap(input map[string]int) map[string]int {
 }
 
 func cloneStateForNormalization(state State) State {
+	state.NativeObserverLifecycle = cloneNativeObserverLifecycle(state.NativeObserverLifecycle)
+	state.NativePhysicalOrder = cloneNativePhysicalOrder(state.NativePhysicalOrder)
 	state.NativeDiplomaticGenesis = cloneNativeDiplomaticGenesis(state.NativeDiplomaticGenesis)
 	state.AIControl = cloneAIControl(state.AIControl)
 	state.Overlays = append([]TileOverlay(nil), state.Overlays...)
@@ -1617,7 +1660,9 @@ func normalizeState(state *State) {
 		})
 	}
 	for i := range state.Armies {
-		sort.Strings(state.Armies[i].UnitIDs)
+		if state.Armies[i].MemberOrderVersion == "" {
+			sort.Strings(state.Armies[i].UnitIDs)
+		}
 	}
 }
 

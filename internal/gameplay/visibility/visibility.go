@@ -213,6 +213,7 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
+	NativeNuclearAttack               *rules.RuntimeNativeNuclearAttack           `json:"native_nuclear_attack,omitempty"`
 	PhysicalQueueAdvertisementVersion string                                      `json:"physical_queue_advertisement_version,omitempty"`
 	ManagementTimingVersion           string                                      `json:"management_timing_version,omitempty"`
 	FoundingHistoryVersion            string                                      `json:"founding_history_version,omitempty"`
@@ -744,6 +745,7 @@ func rulesProjection(state engine.State) *RulesProjection {
 		}
 	}
 	return &RulesProjection{
+		NativeNuclearAttack:               rules.CloneNativeNuclearAttack(runtime.NativeNuclearAttack),
 		PhysicalQueueAdvertisementVersion: runtime.PhysicalQueueAdvertisementVersion,
 		ManagementTimingVersion:           runtime.ManagementTimingVersion,
 		NativeConnectivity:                rules.CloneNativeConnectivity(runtime.NativeConnectivity),
@@ -892,7 +894,7 @@ func legalActions(ctx context.Context, state engine.State, projection Projection
 		}
 		filtered = append(filtered, candidate)
 	}
-	actions = filtered
+	actions = nativeNuclearActionQuotes(ctx, state, projection, playerID, filtered)
 	sort.Slice(actions, func(i, j int) bool {
 		if actions[i].Command == actions[j].Command {
 			if actions[i].EntityID == actions[j].EntityID {

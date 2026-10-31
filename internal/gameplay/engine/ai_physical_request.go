@@ -196,3 +196,23 @@ func physicalJSONEqual(left, right json.RawMessage) bool {
 	b, err := rules.CanonicalDefinitions(right)
 	return err == nil && bytes.Equal(a, b)
 }
+
+// NormalizePhysicalCommandExecution closes versioned semantic request changes
+// without retaining ignored new fields in earlier ordinary/metadata profiles.
+func NormalizePhysicalCommandExecution(kind string, raw json.RawMessage, version string) (json.RawMessage, PhysicalCommandSubjects, error) {
+	if version == "" {
+		return NormalizePhysicalCommandRequest(kind, raw)
+	}
+	if version != rules.NativeNuclearAttackVersion || kind != CommandNuclearAttack {
+		return nil, PhysicalCommandSubjects{}, fmt.Errorf("unsupported physical command execution version")
+	}
+	var request NativeNuclearAttackRequest
+	if err := decodePayload(raw, &request); err != nil {
+		return nil, PhysicalCommandSubjects{}, err
+	}
+	if !physicalBodyToken(request.UnitID) || !physicalBodyToken(request.TargetCityID) || !physicalBodyToken(request.TargetTileID) {
+		return nil, PhysicalCommandSubjects{}, fmt.Errorf("invalid exact native nuclear intent")
+	}
+	encoded, err := json.Marshal(request)
+	return encoded, PhysicalCommandSubjects{UnitIDs: []string{request.UnitID}}, err
+}

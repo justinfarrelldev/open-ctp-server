@@ -3316,6 +3316,9 @@ func completeUnitProduction(state *State, city *City, item ProductionItem, runti
 		}
 	}
 	state.Units = append(state.Units, unit)
+	if err := NativePhysicalUnitAppended(state, unit.ID); err != nil {
+		return err
+	}
 	if hasEffect(unit.Effects, EffectBuildingRemovesPopulation) && city.Population > 1 {
 		previous := city.Population
 		city.Population--

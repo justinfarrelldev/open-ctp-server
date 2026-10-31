@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"sort"
 	"unicode/utf8"
 )
@@ -31,6 +32,7 @@ type AIPhysicalUnitFact struct {
 	Asleep      bool             `json:"asleep,omitempty"`
 }
 type AIPhysicalBodyObservation struct {
+	ExecutionVersion  string               `json:"execution_version,omitempty"`
 	Ordinal           int                  `json:"ordinal"`
 	Turn              int                  `json:"turn"`
 	PlayerID          string               `json:"player_id"`
@@ -172,7 +174,7 @@ func ValidateAIPhysicalBodyObservation(fact AIPhysicalBodyObservation, actor str
 	if fact.Ordinal < 0 || fact.Turn < 1 || fact.Turn > turn || fact.PlayerID != actor || !physicalBodyToken(fact.PlayerID) || !physicalBodyToken(fact.CommandID) || !physicalBodyEventAllowed(fact.CommandType, fact.EventType) || len(fact.OwnBefore) > MaxAIPhysicalBodyUnits || len(fact.OwnAfter) > MaxAIPhysicalBodyUnits || len(fact.RemovedOwnUnitIDs) > MaxAIPhysicalBodyUnits {
 		return fmt.Errorf("invalid physical body owner/identity/event/bounds")
 	}
-	normalized, subjects, err := NormalizePhysicalCommandRequest(fact.CommandType, fact.CommandPayload)
+	normalized, subjects, err := NormalizePhysicalCommandExecution(fact.CommandType, fact.CommandPayload, fact.ExecutionVersion)
 	if err != nil || !physicalJSONEqual(normalized, fact.CommandPayload) {
 		return fmt.Errorf("noncanonical physical body semantic request")
 	}
@@ -237,11 +239,15 @@ func physicalUnitFact(unit Unit) AIPhysicalUnitFact {
 	}
 	return fact
 }
-func beginAIPhysicalBody(state *State, command Command) *aiPhysicalBodyRecorder {
+func beginAIPhysicalBody(state *State, command Command, runtime ...*rules.RuntimeRules) *aiPhysicalBodyRecorder {
 	if !observesAIOwner(state, command.ActorPlayerID) || state.AIControl.PhysicalBodyHistoryVersion != AIPhysicalBodyObservationVersion {
 		return nil
 	}
-	payload, subjects, err := NormalizePhysicalCommandRequest(command.Type, command.Payload)
+	executionVersion := ""
+	if len(runtime) == 1 && runtime[0] != nil && runtime[0].NativeNuclearAttack != nil && command.Type == CommandNuclearAttack {
+		executionVersion = rules.NativeNuclearAttackVersion
+	}
+	payload, subjects, err := NormalizePhysicalCommandExecution(command.Type, command.Payload, executionVersion)
 	if err != nil {
 		return nil
 	}
@@ -292,7 +298,7 @@ func beginAIPhysicalBody(state *State, command Command) *aiPhysicalBodyRecorder 
 		}
 		frontier = append(frontier, cargo[id]...)
 	}
-	recorder := &aiPhysicalBodyRecorder{fact: AIPhysicalBodyObservation{Turn: state.Phase.Turn, PlayerID: command.ActorPlayerID, CommandID: command.ID, CommandType: command.Type, CommandPayload: payload, OwnBefore: []AIPhysicalUnitFact{}, OwnAfter: []AIPhysicalUnitFact{}}, referenced: referenced, removed: map[string]bool{}}
+	recorder := &aiPhysicalBodyRecorder{fact: AIPhysicalBodyObservation{ExecutionVersion: executionVersion, Turn: state.Phase.Turn, PlayerID: command.ActorPlayerID, CommandID: command.ID, CommandType: command.Type, CommandPayload: payload, OwnBefore: []AIPhysicalUnitFact{}, OwnAfter: []AIPhysicalUnitFact{}}, referenced: referenced, removed: map[string]bool{}}
 	for _, unit := range state.Units {
 		if unit.OwnerID == command.ActorPlayerID && referenced[unit.ID] {
 			recorder.fact.OwnBefore = append(recorder.fact.OwnBefore, physicalUnitFact(unit))

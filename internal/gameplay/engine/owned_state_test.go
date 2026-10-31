@@ -19,9 +19,10 @@ func legacyStateClone(state State) (State, error) {
 
 // State deliberately uses ordinary exported JSON fields. If future schema work
 // introduces embedding/private fields, audit codec promotion/omission before the
-// execution copy is allowed to silently diverge from encoding/json. The one
-// explicitly audited transient trace is omitted and covered by the nonnil
-// canonical-round-trip oracle below; new omissions still require an audit.
+// execution copy is allowed to silently diverge from encoding/json. The
+// audited transient trace is omitted and covered by the nonnil round-trip
+// oracle; the physical callback failure is rejected before cloning/persisting.
+// New omissions still require an audit.
 func TestExecutionCopyCoversTheCompleteStateSchema(t *testing.T) {
 	seen := make(map[reflect.Type]bool)
 	var inspect func(reflect.Type)
@@ -41,7 +42,7 @@ func TestExecutionCopyCoversTheCompleteStateSchema(t *testing.T) {
 					t.Fatalf("audit execution JSON-copy semantics for %s.%s", typ, field.Name)
 				}
 				if field.Tag.Get("json") == "-" {
-					if typ != reflect.TypeOf(State{}) || field.Name != "AIObservationTrace" || field.Type != reflect.TypeOf((*aiObservationTrace)(nil)) {
+					if typ != reflect.TypeOf(State{}) || !(field.Name == "AIObservationTrace" && field.Type == reflect.TypeOf((*aiObservationTrace)(nil)) || field.Name == "NativePhysicalOrderError" && field.Type == reflect.TypeOf((*error)(nil)).Elem()) {
 						t.Fatalf("audit new execution JSON omission for %s.%s", typ, field.Name)
 					}
 					continue

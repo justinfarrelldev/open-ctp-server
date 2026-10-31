@@ -209,12 +209,31 @@ func advanceSpaceReentry(state *State) {
 		if unitsOnTileCount(*state, unit.ReentryTileID) >= maxArmySize {
 			continue
 		}
+		beforePhysical := *unit
 		unit.TileID = unit.ReentryTileID
 		unit.InSpace = false
 		unit.ReentryTileID = ""
 		unit.ReentryTurns = 0
+		noteNativePhysicalMutation(state, NativePhysicalUnitMutated(state, beforePhysical))
 	}
 	if len(remove) == 0 {
+		return
+	}
+	native, err := nativePhysicalMutationEnabled(state)
+	if err != nil {
+		noteNativePhysicalMutation(state, err)
+		return
+	}
+	if native {
+		ids := []string{}
+		for _, unit := range state.Units {
+			if remove[unit.ID] {
+				ids = append(ids, unit.ID)
+			}
+		}
+		for _, id := range ids {
+			removeUnitAndCargo(state, id)
+		}
 		return
 	}
 	units := state.Units[:0]
@@ -444,6 +463,11 @@ func deadTerrain(runtime *rules.RuntimeRules) string {
 }
 
 func removeFloodedOccupants(state *State, tileID string) {
+	native, err := nativePhysicalMutationEnabled(state)
+	if err != nil {
+		noteNativePhysicalMutation(state, err)
+		return
+	}
 	cities := state.Cities[:0]
 	for _, city := range state.Cities {
 		if city.TileID != tileID {
@@ -454,6 +478,21 @@ func removeFloodedOccupants(state *State, tileID string) {
 		}
 	}
 	state.Cities = cities
+	if native {
+		ids, err := SourceCellUnitRoster(*state, tileID)
+		if err != nil {
+			noteNativePhysicalMutation(state, err)
+			return
+		}
+		for i := len(ids) - 1; i >= 0; i-- {
+			unit, exists := unitByID(*state, ids[i])
+			if exists && unit.Domain != DomainSea && unit.Domain != DomainAmphibious && unit.Domain != DomainAir {
+				removeUnitAndCargo(state, unit.ID)
+			}
+		}
+		pruneArmiesToExistingUnits(state)
+		return
+	}
 
 	units := state.Units[:0]
 	for _, unit := range state.Units {

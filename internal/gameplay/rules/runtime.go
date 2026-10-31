@@ -15,6 +15,8 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	NativePhysicalOrderVersion        string                                `json:"native_physical_order_version,omitempty"`
+	NativeNuclearAttack               *RuntimeNativeNuclearAttack           `json:"native_nuclear_attack,omitempty"`
 	PhysicalQueueAdvertisementVersion string                                `json:"physical_queue_advertisement_version,omitempty"`
 	NativePublicWorks                 *RuntimeNativePublicWorks             `json:"native_public_works,omitempty"`
 	NativePersonalities               *RuntimeNativePersonalities           `json:"native_personalities,omitempty"`
@@ -639,6 +641,12 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 	if err := json.Unmarshal(definitions, &top); err != nil {
 		return RuntimeRules{}, errors.New("rules definitions are malformed")
 	}
+	if err := validateNativePhysicalOrderJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativeNuclearAttackJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validatePhysicalQueueAdvertisementJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -808,7 +816,13 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 	if err := validateNativeController(runtime); err != nil {
 		return err
 	}
+	if runtime.NativePhysicalOrderVersion != "" && runtime.NativePhysicalOrderVersion != NativePhysicalOrderVersion {
+		return fmt.Errorf("unsupported physical roster profile")
+	}
 	if err := ValidateNativePersonalities(runtime.NativePersonalities); err != nil {
+		return err
+	}
+	if err := validateNativeNuclearRuntime(runtime); err != nil {
 		return err
 	}
 	if err := ValidateNativeConnectivity(runtime); err != nil {

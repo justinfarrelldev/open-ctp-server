@@ -153,6 +153,13 @@ func applyUnitCommand(state *State, command Command, runtime *rules.RuntimeRules
 		}
 		return EventUnitLaunched, spaceLaunch(state, command.ActorPlayerID, payload)
 	case CommandNuclearAttack:
+		if runtime != nil && runtime.NativeNuclearAttack != nil {
+			var request NativeNuclearAttackRequest
+			if err := decodePayload(command.Payload, &request); err != nil {
+				return "", err
+			}
+			return executeNativeNuclearAttack(state, command.ActorPlayerID, request, runtime)
+		}
 		var payload nuclearAttackPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
 			return "", err
@@ -163,7 +170,7 @@ func applyUnitCommand(state *State, command Command, runtime *rules.RuntimeRules
 		if err := decodePayload(command.Payload, &payload); err != nil {
 			return "", err
 		}
-		return "army.created", createArmy(state, command.ActorPlayerID, payload)
+		return "army.created", createArmy(state, command.ActorPlayerID, payload, runtime)
 	case CommandArmyJoin:
 		var payload armyUnitPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
@@ -354,6 +361,7 @@ func spaceLaunch(state *State, actorID string, payload spaceLaunchPayload) error
 	if !ok || city.OwnerID != actorID {
 		return errors.New("space launch destination must be an owned city")
 	}
+	beforePhysical := *unit
 	unit.TileID = ""
 	unit.Movement = 0
 	consumeFirstMove(unit)
@@ -361,7 +369,7 @@ func spaceLaunch(state *State, actorID string, payload spaceLaunchPayload) error
 	unit.InSpace = true
 	unit.ReentryTileID = payload.TargetTileID
 	unit.ReentryTurns = turns
-	return nil
+	return NativePhysicalUnitMutated(state, beforePhysical)
 }
 
 func nuclearAttack(state *State, actorID string, payload nuclearAttackPayload, runtime *rules.RuntimeRules) (string, error) {
@@ -452,6 +460,9 @@ func unitHasRetailCapabilityMetadata(unit Unit) bool {
 }
 
 func moveUnit(state *State, actorID string, payload moveUnitPayload, runtime *rules.RuntimeRules) error {
+	return moveUnitWithNuclearFuel(state, actorID, payload, runtime, nil)
+}
+func moveUnitWithNuclearFuel(state *State, actorID string, payload moveUnitPayload, runtime *rules.RuntimeRules, nuclear *rules.RuntimeNativeNuclearAttack) error {
 	unit, err := ownedUnit(state, actorID, payload.UnitID)
 	if err != nil || unit.TransportID != "" {
 		return invalidUnitAction(err)
@@ -517,13 +528,14 @@ func moveUnit(state *State, actorID string, payload moveUnitPayload, runtime *ru
 			}
 			memberCost := UnitStepCost(runtime.Movement.RetailMovementVersion, member.Domain, cost)
 			remaining, admitted := MovementRemaining(member.Movement, memberCost, first)
-			if !admitted || (member.MaxFuel > 0 && member.Fuel < memberCost) {
+			fuel, fueled := nativeNuclearFuelRemaining(*member, nuclear, memberCost)
+			if !admitted || !fueled {
 				return ErrObstructed
 			}
 			member.Movement = remaining
 			consumeFirstMove(member)
 			if member.MaxFuel > 0 {
-				member.Fuel -= memberCost
+				member.Fuel = fuel
 			}
 		}
 		visitedColumns = append(visitedColumns, to.X)
@@ -533,10 +545,14 @@ func moveUnit(state *State, actorID string, payload moveUnitPayload, runtime *ru
 		from = to
 	}
 	for i, mover := range movers {
+		beforePhysical := *mover
 		mover.TileID, mover.Movement, mover.Fortified = from.ID, budgets[i].Movement, false
 		mover.FirstMove, mover.Fuel = budgets[i].FirstMove, budgets[i].Fuel
 		mover.Asleep = false
 		recordCircumnavigationColumns(state, mover, visitedColumns, runtime)
+		if err := NativePhysicalUnitMutated(state, beforePhysical); err != nil {
+			return err
+		}
 	}
 	recordDiplomaticTerritorialEntry(state, *unit, payload.Path)
 	captureCityAt(state, actorID, from.ID, runtime)
@@ -772,8 +788,9 @@ func embark(state *State, actorID string, payload embarkPayload) error {
 	if err != nil || transport.ID == unit.ID || transport.TransportID != "" || unit.TileID != transport.TileID || transport.CargoCapacity <= cargoCount(*state, transport.ID) || !transportCanCarryUnit(*transport, *unit) {
 		return ErrObstructed
 	}
+	beforePhysical := *unit
 	unit.TransportID, unit.TileID, unit.Fortified = transport.ID, "", false
-	return nil
+	return NativePhysicalUnitMutated(state, beforePhysical)
 }
 
 func transportCanCarryUnit(transport Unit, unit Unit) bool {
@@ -845,9 +862,10 @@ func disembark(state *State, actorID string, payload disembarkPayload, runtime *
 	if !cargoKeepsMovementAfterDisembark(*unit, *transport) {
 		remainingMovement = 0
 	}
+	beforePhysical := *unit
 	unit.TransportID, unit.TileID, unit.Movement = "", to.ID, remainingMovement
 	consumeFirstMove(unit)
-	return nil
+	return NativePhysicalUnitMutated(state, beforePhysical)
 }
 
 func cargoKeepsMovementAfterDisembark(unit Unit, transport Unit) bool {
@@ -870,12 +888,13 @@ func giftUnit(state *State, actorID string, payload giftUnitPayload) error {
 	if cargoCount(*state, unit.ID) > 0 {
 		return ErrObstructed
 	}
+	beforePhysical := *unit
 	leaveUnitArmy(state, unit.ID)
 	unit.OwnerID = payload.TargetPlayerID
 	unit.TileID = capital.TileID
 	unit.TransportID = ""
 	unit.Fortified = false
-	return nil
+	return NativePhysicalUnitMutated(state, beforePhysical)
 }
 
 func pirateTrade(state *State, actorID string, payload pirateTradePayload, runtime *rules.RuntimeRules) error {
@@ -921,7 +940,7 @@ func tradeRouteSourceOwner(state State, route TradeRoute) string {
 	return city.OwnerID
 }
 
-func createArmy(state *State, actorID string, payload armyCreatePayload) error {
+func createArmy(state *State, actorID string, payload armyCreatePayload, runtime ...*rules.RuntimeRules) error {
 	if payload.ArmyID == "" || len(payload.UnitIDs) == 0 || len(payload.UnitIDs) > maxArmySize || armyExists(*state, payload.ArmyID) {
 		return errors.New("army composition is invalid")
 	}
@@ -930,6 +949,9 @@ func createArmy(state *State, actorID string, payload armyCreatePayload) error {
 		return err
 	}
 	army := Army{ID: payload.ArmyID, OwnerID: actorID, UnitIDs: append([]string(nil), payload.UnitIDs...)}
+	if len(runtime) == 1 && runtime[0] != nil && runtime[0].NativePhysicalOrderVersion == rules.NativePhysicalOrderVersion {
+		army.MemberOrderVersion = rules.OriginalArmyMemberOrderVersion
+	}
 	for _, member := range members {
 		member.ArmyID = army.ID
 	}
@@ -1003,6 +1025,15 @@ func armyMembers(state *State, actorID string, ids []string) ([]*Unit, error) {
 }
 
 func removeUnitAndCargo(state *State, unitID string) {
+	native, err := nativePhysicalMutationEnabled(state)
+	if err != nil {
+		noteNativePhysicalMutation(state, err)
+		return
+	}
+	if native {
+		noteNativePhysicalMutation(state, removeNativePhysicalUnitAndCargo(state, unitID))
+		return
+	}
 	removed := map[string]bool{unitID: true}
 	for changed := true; changed; {
 		changed = false
@@ -1063,6 +1094,11 @@ func validateUnitState(state State) error {
 			if !supportedDomain(domain) {
 				return errors.New("cargo domain is unsupported")
 			}
+		}
+	}
+	for _, army := range state.Armies {
+		if army.MemberOrderVersion != "" && army.MemberOrderVersion != rules.OriginalArmyMemberOrderVersion {
+			return errors.New("unsupported native army member order")
 		}
 	}
 	// Pre-Task-8 v1 states did not carry canonical terrain or reciprocal army

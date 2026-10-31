@@ -59,7 +59,7 @@ func admitActorPhysicalBodyFact(raw []byte, actor string, ordinal, turn int) (en
 	if err := engine.ValidateAIPhysicalBodyObservation(fact, actor, turn); err != nil {
 		return zero, err
 	}
-	normalized, _, err := engine.NormalizePhysicalCommandRequest(fact.CommandType, fact.CommandPayload)
+	normalized, _, err := engine.NormalizePhysicalCommandExecution(fact.CommandType, fact.CommandPayload, fact.ExecutionVersion)
 	if err != nil {
 		return zero, err
 	}
