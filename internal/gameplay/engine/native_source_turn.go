@@ -19,6 +19,7 @@ const (
 	NativeSourceStagePhysicalResolution NativeSourceStage = "physical-resolution"
 	NativeSourceStagePhysicalOutcomes   NativeSourceStage = "physical-outcomes"
 	NativeSourceStagePlayerBegin        NativeSourceStage = "player-begin"
+	NativeSourceStageCallback           NativeSourceStage = "source-callback"
 )
 
 var ErrNativeSourceFrameUnavailable = errors.New("native source execution frame unavailable")
@@ -27,14 +28,15 @@ var ErrNativeSourceTurnCallbacksUnavailable = errors.New("native source end/year
 // Canonical ordinary engine chronology, shared by human and AI. It is not a
 // private policy cursor, inferred intent year, or a caller permission flag.
 type NativeSourceTurnState struct {
-	Version         string            `json:"version"`
-	RulesHash       string            `json:"rules_hash"`
-	Turn            int               `json:"turn"`
-	Generation      uint64            `json:"generation"`
-	Stage           NativeSourceStage `json:"stage"`
-	Actor           string            `json:"actor"`
-	EnteredRevision int64             `json:"entered_revision"`
-	EnteredSequence int64             `json:"entered_sequence"`
+	Events          *NativeSourceEventFrontier `json:"events,omitempty"`
+	Version         string                     `json:"version"`
+	RulesHash       string                     `json:"rules_hash"`
+	Turn            int                        `json:"turn"`
+	Generation      uint64                     `json:"generation"`
+	Stage           NativeSourceStage          `json:"stage"`
+	Actor           string                     `json:"actor"`
+	EnteredRevision int64                      `json:"entered_revision"`
+	EnteredSequence int64                      `json:"entered_sequence"`
 }
 
 func (p *NativeSourceTurnState) UnmarshalJSON(raw []byte) error {
@@ -51,6 +53,7 @@ func cloneNativeSourceTurn(p *NativeSourceTurnState) *NativeSourceTurnState {
 		return nil
 	}
 	copy := *p
+	copy.Events = cloneNativeSourceEvents(p.Events)
 	return &copy
 }
 
@@ -89,6 +92,10 @@ func validateNativeSourceTurn(state State, runtime *rules.RuntimeRules) error {
 	}
 	switch p.Stage {
 	case NativeSourceStagePlayerBegin, NativeSourceStagePhysicalResolution, NativeSourceStagePhysicalOutcomes:
+	case NativeSourceStageCallback:
+		if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || p.Events == nil || p.Events.Current == nil {
+			return ErrNativeSourceFrameUnavailable
+		}
 	default:
 		return fmt.Errorf("unsupported native source stage")
 	}
@@ -116,7 +123,7 @@ func validateNativeSourceTurn(state State, runtime *rules.RuntimeRules) error {
 	if err != nil || birth == nil || birth.BirthTurn > p.Turn || birth.BirthRevision > p.EnteredRevision || birth.BirthSequence > p.EnteredSequence {
 		return fmt.Errorf("native source frame lacks actual participant birth")
 	}
-	return nil
+	return validateNativeSourceEvents(state, runtime)
 }
 func InitializeNativeSourceTurn(state *State) error {
 	if state == nil || state.NativeSourceTurn != nil || state.Revision != 0 || state.EventSequence != 0 || state.Phase.Turn != 1 || len(state.Units) != 0 || len(state.Cities) != 0 || len(state.Armies) != 0 || state.AIObservationTrace != nil {
@@ -176,7 +183,7 @@ func CurrentNativeSourceExecutionFrame(state State) (NativeSourceExecutionFrame,
 	p := state.NativeSourceTurn
 	// Physical scopes are usable only IN the actual locked body/outcome trial,
 	// not from the later persisted receipt snapshot of a completed command.
-	if p.Stage != NativeSourceStagePlayerBegin && (p.EnteredRevision != state.Revision || p.EnteredSequence != state.EventSequence) {
+	if (p.Stage == NativeSourceStagePhysicalResolution || p.Stage == NativeSourceStagePhysicalOutcomes) && (p.EnteredRevision != state.Revision || p.EnteredSequence != state.EventSequence) {
 		return NativeSourceExecutionFrame{}, ErrNativeSourceFrameUnavailable
 	}
 	return NativeSourceExecutionFrame{header: *p, revision: state.Revision, sequence: state.EventSequence}, nil

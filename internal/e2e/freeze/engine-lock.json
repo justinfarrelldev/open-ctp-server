@@ -1095,11 +1095,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_participant_lifecycle.go",
-      "sha256": "c559635d7196772bcb8371ec0aea34d74586161a928e7177059775b612b16e1b"
+      "sha256": "f4bca43d94465fea577ab36451cc64a4e2233a5272b7764eb86f3d3743a4df72"
     },
     {
       "path": "internal/gameplay/engine/native_participant_progress.go",
-      "sha256": "cd54a4b59ba73766531845d349c8192b6b3a14590c04b97bfea3ca46982e794e"
+      "sha256": "7db71fd2dd4006e491679bc1b3c64f0f4d0ff3595958fa66e1adacab929c0565"
     },
     {
       "path": "internal/gameplay/engine/native_physical_order.go",
@@ -1142,8 +1142,16 @@
       "sha256": "0742a1c79243b9ff1698b74ac1e391de7f6c3abb2bbf809b3cac53c64c11b51a"
     },
     {
+      "path": "internal/gameplay/engine/native_source_event_entry.go",
+      "sha256": "5fc197727331ee175c004506534fbfae2311569f1cf526034fd896ff304714f9"
+    },
+    {
+      "path": "internal/gameplay/engine/native_source_events.go",
+      "sha256": "08fc5715ef7d4885efb48fe7893892bf27156d70ea8ecb4f0ee3cc6702971df0"
+    },
+    {
       "path": "internal/gameplay/engine/native_source_turn.go",
-      "sha256": "7ddfb729f5365695347d9b68f0ae5f751e0b96f94747ce6e6c950e5116f975d7"
+      "sha256": "7b69d86a70db7fd2c14ef55f4a50587cfedabf2068aedfdae7480e0bf85006ac"
     },
     {
       "path": "internal/gameplay/engine/native_source_unit_end.go",
@@ -1430,6 +1438,10 @@
       "sha256": "d29244525a4b387ae091518c8eb164aee0874f7a6f9744034f54de647dc126aa"
     },
     {
+      "path": "internal/gameplay/rules/native_source_events.go",
+      "sha256": "b3aa2479d0c57e127c0e7ad6e2be26b43632e886816cbb80eb86d881b87612b2"
+    },
+    {
       "path": "internal/gameplay/rules/native_source_scalar.go",
       "sha256": "83cc1bb1b14a38314e19156d3948ab19d81b369c39edadb0208b54bb3a076900"
     },
@@ -1567,7 +1579,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "b29702ffbda9b879afa27ea659f78998eb6047cda87204458d057fe5ad522ca9"
+      "sha256": "3c1c3e6c75ecee1d5d41d2b8c05f71ac6dda2a6cf980f49624cf1d2973ba96bf"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",

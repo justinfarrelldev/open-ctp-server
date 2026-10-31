@@ -45,17 +45,18 @@ func (p *NativeParticipantPending) UnmarshalJSON(raw []byte) error {
 }
 
 type NativeParticipantProgressRequest struct {
-	Command      Command
-	Cursor       NativeParticipantCursor
-	OldWork      *AIPlayerWork
-	ProposedWork *AIPlayerWork
-	GameID       int64
-	RulesHash    string
-	CatalogHash  string
-	Turn         int
-	Revision     int64
-	Sequence     int64
-	origin       *nativeParticipantProgressOrigin
+	SourceCallback *NativeSourceCallbackReference
+	Command        Command
+	Cursor         NativeParticipantCursor
+	OldWork        *AIPlayerWork
+	ProposedWork   *AIPlayerWork
+	GameID         int64
+	RulesHash      string
+	CatalogHash    string
+	Turn           int
+	Revision       int64
+	Sequence       int64
+	origin         *nativeParticipantProgressOrigin
 }
 type nativeParticipantProgressOrigin struct {
 	scope NativeParticipantProgressRequest
@@ -109,6 +110,10 @@ func cloneNativeProgressCommand(command Command) Command {
 	return command
 }
 func cloneNativeProgressRequest(request NativeParticipantProgressRequest) NativeParticipantProgressRequest {
+	if request.SourceCallback != nil {
+		ref := *request.SourceCallback
+		request.SourceCallback = &ref
+	}
 	request.Command = cloneNativeProgressCommand(request.Command)
 	request.Cursor = *cloneNativeParticipantCursor(&request.Cursor)
 	request.OldWork = cloneNativeProgressWork(request.OldWork)
@@ -145,9 +150,56 @@ func NewNativeParticipantProgressAdmission(request NativeParticipantProgressRequ
 	return &NativeParticipantProgressAdmission{origin: origin, completed: append([]NativeParticipantPhase(nil), completed...), bodyPhase: phase}, nil
 }
 
+// nativeCountryCallbackForCommand classifies only the four inline country bodies.
+// It does not establish that a callback was entered by the actual source graph.
+func nativeCountryCallbackForCommand(command string) (NativeSourceCallbackKind, bool) {
+	switch command {
+	case CommandSetGovernment:
+		return NativeSourceCallbackGovernment, true
+	case CommandSetPublicWorksRate:
+		return NativeSourceCallbackPublicWorks, true
+	case CommandSetScienceRate:
+		return NativeSourceCallbackScience, true
+	case CommandSetResearch:
+		return NativeSourceCallbackResearch, true
+	default:
+		return "", false
+	}
+}
+
 func prepareNativeParticipantProgress(state State, command Command, runtime *rules.RuntimeRules, sources Sources) (*NativeParticipantProgressAdmission, error) {
 	if runtime == nil || runtime.NativeController == nil || runtime.NativeController.Version != rules.NativeParticipantLifecycleVersion {
 		return nil, nil
+	}
+	var callback *NativeSourceCallbackReference
+	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && command.Type != CommandNoop {
+		if state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
+			return nil, ErrNativeSourceFrameUnavailable
+		}
+		frontier := state.NativeSourceTurn.Events
+		if command.AI == nil {
+			if frontier.Current != nil || len(frontier.Queue) != 0 {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		} else {
+			if frontier.Current == nil {
+				return nil, ErrNativeSourceFrameUnavailable
+			}
+			ref, err := CurrentNativeSourceCallbackReference(state, command.ActorPlayerID, frontier.Current.Callback)
+			if err != nil {
+				return nil, err
+			}
+			callback = &ref
+			required, country := nativeCountryCallbackForCommand(command.Type)
+			if !country {
+				// Other families require their actual semantic callback planner.
+				// The early-country admission cannot grant MatchResources scope.
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+			if ref.Callback != required {
+				return nil, ErrNativeSourceFrameUnavailable
+			}
+		}
 	}
 	player, known := playerByIDValue(state, command.ActorPlayerID)
 	if !known || player.Controller != ControllerAI {
@@ -166,7 +218,7 @@ func prepareNativeParticipantProgress(state State, command Command, runtime *rul
 		return nil, fmt.Errorf("native actual source cursor unavailable: %v", err)
 	}
 	old, exists := findAIPlayerWork(state.AIControl, command.ActorPlayerID)
-	request := NativeParticipantProgressRequest{Command: command, Cursor: *cursor, ProposedWork: &command.AI.Next, GameID: state.AIControl.GameID, RulesHash: state.Rules.ContentHash, CatalogHash: state.AIControl.CatalogHash, Turn: state.Phase.Turn, Revision: state.Revision, Sequence: state.EventSequence}
+	request := NativeParticipantProgressRequest{SourceCallback: callback, Command: command, Cursor: *cursor, ProposedWork: &command.AI.Next, GameID: state.AIControl.GameID, RulesHash: state.Rules.ContentHash, CatalogHash: state.AIControl.CatalogHash, Turn: state.Phase.Turn, Revision: state.Revision, Sequence: state.EventSequence}
 	if exists {
 		request.OldWork = &old
 	}

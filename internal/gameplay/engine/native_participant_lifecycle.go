@@ -26,6 +26,9 @@ type NativeParticipantGenesis struct {
 // the single retained composition. Human source policy has the same authority
 // but never forces ROBOT-only country/governor choices onto manual users.
 type NativeParticipantCursor struct {
+	// Actual Player.m_current_round; distinct from logical/birth Turn. Nil old
+	// history is unknown. Only genuine constructor0 / BeginTurn old+1 write it.
+	SourceRound        *int32                           `json:"source_round,omitempty"`
 	Version            string                           `json:"version"`
 	PlayerID           string                           `json:"player_id"`
 	NativeIdentityHash string                           `json:"native_identity_hash"`
@@ -82,6 +85,10 @@ func cloneNativeParticipantCursor(c *NativeParticipantCursor) *NativeParticipant
 		return nil
 	}
 	next := *c
+	if c.SourceRound != nil {
+		round := *c.SourceRound
+		next.SourceRound = &round
+	}
 	next.Genesis.InitialStrategy.Overlays = append([]string{}, c.Genesis.InitialStrategy.Overlays...)
 	next.CurrentStrategy.Overlays = append([]string{}, c.CurrentStrategy.Overlays...)
 	if c.Pending != nil {
@@ -118,6 +125,10 @@ func prepareBornNativeParticipantCursor(state State, identity NativePlayerIdenti
 		return nil, err
 	}
 	cursor := &NativeParticipantCursor{Version: rules.NativeParticipantLifecycleVersion, PlayerID: identity.PlayerID, NativeIdentityHash: hash, Genesis: NativeParticipantGenesis{Turn: state.Phase.Turn, Revision: state.Revision, Sequence: state.EventSequence, InitialStrategy: initial}, Turn: state.Phase.Turn, Invocation: 1, Phase: NativeParticipantPhaseBegin, CurrentStrategy: initial}
+	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		round := int32(0)
+		cursor.SourceRound = &round
+	}
 	return cloneNativeParticipantCursor(cursor), nil
 }
 
@@ -140,6 +151,13 @@ func nativeParticipantCursorFor(state State, actor string, runtime *rules.Runtim
 	}
 	if !selected || cursor.Version != rules.NativeParticipantLifecycleVersion || cursor.PlayerID != actor || cursor.Genesis.Turn < 1 || cursor.Genesis.Turn > state.Phase.Turn || cursor.Genesis.Revision < 0 || cursor.Genesis.Revision > state.Revision || cursor.Genesis.Sequence < 0 || cursor.Genesis.Sequence > state.EventSequence || cursor.Turn < cursor.Genesis.Turn || cursor.Turn > state.Phase.Turn || cursor.Invocation == 0 {
 		return nil, fmt.Errorf("invalid/unpinned native participant source cursor")
+	}
+	if cursor.SourceRound != nil {
+		if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || *cursor.SourceRound < 0 {
+			return nil, fmt.Errorf("unbound/invalid native actor source round")
+		}
+	} else if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		return nil, ErrNativeSourceFrameUnavailable
 	}
 	identity, err := nativeIdentityFor(state, actor, runtime)
 	if err != nil || identity == nil {
