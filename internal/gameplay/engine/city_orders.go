@@ -83,7 +83,7 @@ func disbandCity(state *State, actor string, payload CityIdentityPayload, runtim
 	}
 	city, _ := cityByID(*state, payload.CityID)
 	unitCount := len(state.Units)
-	if err := completeUnitProduction(state, city, ProductionItem{ID: settler, Kind: ProductionUnit}, runtime); err != nil {
+	if err := completeUnitProduction(state, city, ProductionItem{ID: settler, Kind: ProductionUnit}, runtime, "city-disband:"+city.ID); err != nil {
 		return err
 	}
 	if len(state.Units) != unitCount+1 {

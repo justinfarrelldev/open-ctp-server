@@ -49,15 +49,18 @@ type AIObservationBatch struct {
 // execution. Initial Apply cloning discards any caller-supplied trace. Internal
 // trial/round clones explicitly copy entries, sharing only immutable geometry.
 type aiObservationTrace struct {
-	lifecycle        []NativeLifecycleObservation
-	physicalBodies   []AIPhysicalBodyObservation
-	physicalRecorder *aiPhysicalBodyRecorder
-	ordinaryBodies   []AIOrdinaryBodyObservation
-	diplomacy        []AIDiplomaticObservation
-	coordinates      map[string][2]int
-	cities           []AICityObservation
-	production       []AIProductionObservation
-	rejections       []AIRejectionObservation
+	nativeArmyCommandID string
+	nativeArmyMints     map[nativeArmyMintKey]uint64
+	physicalQueue       map[nativePhysicalQueueKey]*NativeQueuedPhysicalBinding
+	lifecycle           []NativeLifecycleObservation
+	physicalBodies      []AIPhysicalBodyObservation
+	physicalRecorder    *aiPhysicalBodyRecorder
+	ordinaryBodies      []AIOrdinaryBodyObservation
+	diplomacy           []AIDiplomaticObservation
+	coordinates         map[string][2]int
+	cities              []AICityObservation
+	production          []AIProductionObservation
+	rejections          []AIRejectionObservation
 }
 
 func copyAIObservationTrace(next *State, previous State) {
@@ -66,6 +69,8 @@ func copyAIObservationTrace(next *State, previous State) {
 	}
 	trace := *previous.AIObservationTrace
 	trace.diplomacy = cloneDiplomaticObservations(trace.diplomacy)
+	trace.nativeArmyMints = copyNativeArmyMints(trace.nativeArmyMints)
+	trace.physicalQueue = cloneNativePhysicalQueueBatch(trace.physicalQueue)
 	trace.lifecycle = cloneNativeLifecycleObservations(trace.lifecycle)
 	trace.cities = cloneAICityObservations(trace.cities)
 	trace.production = append([]AIProductionObservation(nil), trace.production...)

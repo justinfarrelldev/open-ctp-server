@@ -171,7 +171,7 @@ func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRu
 				unit.FirstMove = NewFirstMove(runtime)
 				unit.ActionState = NewUnitActionState(runtime)
 				state.Units = append(state.Units, unit)
-				if err := NativePhysicalUnitAppended(state, unit.ID); err != nil {
+				if err := NativePhysicalUnitAppended(state, unit.ID, "ruin-unit:"+tileID); err != nil {
 					return err
 				}
 				notice.RewardKind = "unit"

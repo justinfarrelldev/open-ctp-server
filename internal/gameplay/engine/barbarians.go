@@ -150,21 +150,31 @@ func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.R
 		state.Barbarians.SpawnSequence++
 		id := fmt.Sprintf("barbarian-unit-%d", state.Barbarians.SpawnSequence)
 		unit := Unit{ID: id, OwnerID: state.Barbarians.PlayerID, TileID: tile.ID, ArmyID: "army:" + id}
+		if runtime.NativeArmyRosterVersion != "" {
+			unit.ArmyID = ""
+		}
 		applyUnitDefinition(&unit, definition)
 		unit.FirstMove = NewFirstMove(runtime)
 		unit.ActionState = NewUnitActionState(runtime)
 		state.Units = append(state.Units, unit)
-		noteNativePhysicalMutation(state, NativePhysicalUnitAppended(state, unit.ID))
-		army := Army{ID: unit.ArmyID, OwnerID: unit.OwnerID, UnitIDs: []string{id}}
-		if state.NativePhysicalOrder != nil {
-			army.MemberOrderVersion = rules.OriginalArmyMemberOrderVersion
+		noteNativePhysicalMutation(state, NativePhysicalUnitAppended(state, unit.ID, "barbarian-unit:"+unit.ID))
+		if runtime.NativeArmyRosterVersion == "" {
+			army := Army{ID: unit.ArmyID, OwnerID: unit.OwnerID, UnitIDs: []string{id}}
+			if state.NativePhysicalOrder != nil {
+				army.MemberOrderVersion = rules.OriginalArmyMemberOrderVersion
+			}
+			state.Armies = append(state.Armies, army)
 		}
-		state.Armies = append(state.Armies, army)
 		count++
 	}
 	if count > 0 && !actorExisted && runtime.NativePhysicalOrderVersion != "" {
 		if err := InitializeNativeObserverLifecycle(state, state.Barbarians.PlayerID); err != nil {
 			return false, err
+		}
+		if runtime.NativePhysicalQueueVersion != "" {
+			if err := InitializeNativeLifecycleJournal(state, state.Barbarians.PlayerID); err != nil {
+				return false, err
+			}
 		}
 	}
 	return count > 0, nil
@@ -225,6 +235,11 @@ func ensureBarbarianActor(state *State, runtime *rules.RuntimeRules) error {
 	if runtime != nil && runtime.NativePhysicalOrderVersion != "" {
 		if err := RegisterNativePhysicalActorBirth(&candidate, id); err != nil {
 			return err
+		}
+		if runtime.NativeArmyRosterVersion != "" {
+			if err := RegisterNativeArmyRosterActorBirth(&candidate, id); err != nil {
+				return err
+			}
 		}
 	}
 	*state = candidate

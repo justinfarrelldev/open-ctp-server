@@ -537,6 +537,7 @@ func pruneArmiesToExistingUnits(state *State) {
 			}
 		}
 		if len(members) == 0 {
+			noteNativePhysicalMutation(state, nativeArmyRemoving(state, army.ID))
 			continue
 		}
 		army.UnitIDs = members

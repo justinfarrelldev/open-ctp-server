@@ -274,52 +274,53 @@ type Tile struct {
 }
 
 type Unit struct {
-	ActionState            *UnitActionState `json:"action_state,omitempty"`
-	ID                     string           `json:"id"`
-	TypeID                 string           `json:"type_id,omitempty"`
-	OwnerID                string           `json:"owner_id"`
-	TileID                 string           `json:"tile_id"`
-	ArmyID                 string           `json:"army_id,omitempty"`
-	TransportID            string           `json:"transport_id,omitempty"`
-	Domain                 string           `json:"domain,omitempty"`
-	Movement               int              `json:"movement,omitempty"`
-	MaxMovement            int              `json:"max_movement,omitempty"`
-	FirstMove              *bool            `json:"first_move,omitempty"`
-	Fuel                   int              `json:"fuel,omitempty"`
-	MaxFuel                int              `json:"max_fuel,omitempty"`
-	CargoCapacity          int              `json:"cargo_capacity,omitempty"`
-	CargoDomains           []string         `json:"cargo_domains,omitempty"`
-	CargoClasses           []string         `json:"cargo_classes,omitempty"`
-	Size                   string           `json:"size,omitempty"`
-	Upkeep                 int              `json:"upkeep,omitempty"`
-	ShieldHunger           int              `json:"shield_hunger,omitempty"`
-	FoodHunger             int              `json:"food_hunger,omitempty"`
-	NeedsNoSupport         bool             `json:"needs_no_support,omitempty"`
-	IsProfessional         bool             `json:"is_professional,omitempty"`
-	IsSpecialForces        bool             `json:"is_special_forces,omitempty"`
-	ZOC                    bool             `json:"zoc,omitempty"`
-	Fortified              bool             `json:"fortified,omitempty"`
-	Asleep                 bool             `json:"asleep,omitempty"`
-	Veteran                bool             `json:"veteran,omitempty"`
-	Effects                []Effect         `json:"effects,omitempty"`
-	Attack                 int              `json:"attack,omitempty"`
-	Defense                int              `json:"defense,omitempty"`
-	Ranged                 int              `json:"ranged,omitempty"`
-	BombardRange           int              `json:"bombard_range,omitempty"`
-	BombRounds             int              `json:"bomb_rounds,omitempty"`
-	ActiveDefenseRange     int              `json:"active_defense_range,omitempty"`
-	UsedActiveDefense      bool             `json:"used_active_defense,omitempty"`
-	Strength               int              `json:"strength,omitempty"`
-	Armor                  int              `json:"armor,omitempty"`
-	Firepower              int              `json:"firepower,omitempty"`
-	Health                 int              `json:"health,omitempty"`
-	MaxHealth              int              `json:"max_health,omitempty"`
-	VisibilityRange        int              `json:"visibility_range,omitempty"`
-	CircumnavigatedColumns []int            `json:"circumnavigated_columns,omitempty"`
-	InSpace                bool             `json:"in_space,omitempty"`
-	ReentryTileID          string           `json:"reentry_tile_id,omitempty"`
-	ReentryTurns           int              `json:"reentry_turns,omitempty"`
-	SettleCityTypeID       string           `json:"settle_city_type_id,omitempty"`
+	NativeTransit          *NativeUnitTransit `json:"native_transit,omitempty"`
+	ActionState            *UnitActionState   `json:"action_state,omitempty"`
+	ID                     string             `json:"id"`
+	TypeID                 string             `json:"type_id,omitempty"`
+	OwnerID                string             `json:"owner_id"`
+	TileID                 string             `json:"tile_id"`
+	ArmyID                 string             `json:"army_id,omitempty"`
+	TransportID            string             `json:"transport_id,omitempty"`
+	Domain                 string             `json:"domain,omitempty"`
+	Movement               int                `json:"movement,omitempty"`
+	MaxMovement            int                `json:"max_movement,omitempty"`
+	FirstMove              *bool              `json:"first_move,omitempty"`
+	Fuel                   int                `json:"fuel,omitempty"`
+	MaxFuel                int                `json:"max_fuel,omitempty"`
+	CargoCapacity          int                `json:"cargo_capacity,omitempty"`
+	CargoDomains           []string           `json:"cargo_domains,omitempty"`
+	CargoClasses           []string           `json:"cargo_classes,omitempty"`
+	Size                   string             `json:"size,omitempty"`
+	Upkeep                 int                `json:"upkeep,omitempty"`
+	ShieldHunger           int                `json:"shield_hunger,omitempty"`
+	FoodHunger             int                `json:"food_hunger,omitempty"`
+	NeedsNoSupport         bool               `json:"needs_no_support,omitempty"`
+	IsProfessional         bool               `json:"is_professional,omitempty"`
+	IsSpecialForces        bool               `json:"is_special_forces,omitempty"`
+	ZOC                    bool               `json:"zoc,omitempty"`
+	Fortified              bool               `json:"fortified,omitempty"`
+	Asleep                 bool               `json:"asleep,omitempty"`
+	Veteran                bool               `json:"veteran,omitempty"`
+	Effects                []Effect           `json:"effects,omitempty"`
+	Attack                 int                `json:"attack,omitempty"`
+	Defense                int                `json:"defense,omitempty"`
+	Ranged                 int                `json:"ranged,omitempty"`
+	BombardRange           int                `json:"bombard_range,omitempty"`
+	BombRounds             int                `json:"bomb_rounds,omitempty"`
+	ActiveDefenseRange     int                `json:"active_defense_range,omitempty"`
+	UsedActiveDefense      bool               `json:"used_active_defense,omitempty"`
+	Strength               int                `json:"strength,omitempty"`
+	Armor                  int                `json:"armor,omitempty"`
+	Firepower              int                `json:"firepower,omitempty"`
+	Health                 int                `json:"health,omitempty"`
+	MaxHealth              int                `json:"max_health,omitempty"`
+	VisibilityRange        int                `json:"visibility_range,omitempty"`
+	CircumnavigatedColumns []int              `json:"circumnavigated_columns,omitempty"`
+	InSpace                bool               `json:"in_space,omitempty"`
+	ReentryTileID          string             `json:"reentry_tile_id,omitempty"`
+	ReentryTurns           int                `json:"reentry_turns,omitempty"`
+	SettleCityTypeID       string             `json:"settle_city_type_id,omitempty"`
 }
 
 type City struct {
@@ -479,16 +480,17 @@ type PhaseState struct {
 }
 
 type TurnPolicyCommand struct {
-	Kind            string          `json:"kind"`
-	ActorID         string          `json:"actor_id"`
-	ActionClass     string          `json:"action_class,omitempty"`
-	UnitOrArmyID    string          `json:"unit_or_army_id,omitempty"`
-	ReceiptSequence int64           `json:"receipt_sequence,omitempty"`
-	Hostile         bool            `json:"hostile,omitempty"`
-	TargetPlayerID  string          `json:"target_player_id,omitempty"`
-	CommandID       string          `json:"command_id,omitempty"`
-	IdempotencyKey  string          `json:"idempotency_key,omitempty"`
-	Payload         json.RawMessage `json:"payload,omitempty"`
+	NativePhysicalBinding *NativeQueuedPhysicalBinding `json:"native_physical_binding,omitempty"`
+	Kind                  string                       `json:"kind"`
+	ActorID               string                       `json:"actor_id"`
+	ActionClass           string                       `json:"action_class,omitempty"`
+	UnitOrArmyID          string                       `json:"unit_or_army_id,omitempty"`
+	ReceiptSequence       int64                        `json:"receipt_sequence,omitempty"`
+	Hostile               bool                         `json:"hostile,omitempty"`
+	TargetPlayerID        string                       `json:"target_player_id,omitempty"`
+	CommandID             string                       `json:"command_id,omitempty"`
+	IdempotencyKey        string                       `json:"idempotency_key,omitempty"`
+	Payload               json.RawMessage              `json:"payload,omitempty"`
 }
 
 type TurnPolicyWar struct {
@@ -577,6 +579,7 @@ type State struct {
 	// Execution-only DENY guard: isolated mechanical probes are not source events.
 	NativeSourcePreflight    bool                          `json:"-"`
 	NativeSourceTurn         *NativeSourceTurnState        `json:"native_source_turn,omitempty"`
+	NativeArmyRoster         *NativeArmyRosterState        `json:"native_army_roster,omitempty"`
 	NativeLifecycleJournal   *NativeLifecycleJournalState  `json:"native_lifecycle_journal,omitempty"`
 	NativeObserverLifecycle  *NativeObserverLifecycleState `json:"native_observer_lifecycle,omitempty"`
 	NativePhysicalOrder      *NativePhysicalOrderState     `json:"native_physical_order,omitempty"`
@@ -752,6 +755,9 @@ func prepareApply(state State, command Command, pin RulesPin, sources Sources) (
 		if err != nil {
 			return nil, err
 		}
+		if compiled.NativeArmyRosterVersion != "" && state.NativeArmyRoster == nil {
+			return nil, ErrNativeArmyRosterUnknown
+		}
 		if compiled.NativePhysicalOrderVersion != "" && state.NativePhysicalOrder == nil {
 			return nil, ErrNativePhysicalOrderUnknown
 		}
@@ -783,6 +789,12 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 		if err := enterNativeSourceFrame(state, stage, command.ActorPlayerID, runtime); err != nil {
 			return "", nil, nil, err
 		}
+	}
+	if err := beginNativeArmyBody(state, command, runtime); err != nil {
+		return "", nil, nil, err
+	}
+	if err := preflightNativeTransitBody(state, command, runtime); err != nil {
+		return "", nil, nil, err
 	}
 	physicalRecorder := beginAIPhysicalBody(state, command, runtime)
 	eventType := "command.accepted"
@@ -922,6 +934,13 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 		if err := preflightPlanningCommand(next, command, runtime, sources); err != nil {
 			return State{}, nil, Result{}, err
 		}
+		binding, err := mintNativeQueuedPhysicalBinding(next, command, runtime)
+		if err != nil {
+			return State{}, nil, Result{}, err
+		}
+		if binding != nil {
+			resolvedPolicy.Queue[len(resolvedPolicy.Queue)-1].NativePhysicalBinding = marshalNativePhysicalBinding(binding)
+		}
 	}
 	if nativeSourceTurnSelected(runtime) {
 		next, err = withNativeSourceResolvedPolicy(next, resolvedPolicy, resolved.Resolved, runtime)
@@ -951,11 +970,26 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 			return State{}, nil, Result{}, err
 		}
 	}
+	if resolved.Resolved {
+		if err := StartNativePhysicalQueueBatch(&next, resolved.ResolvedCommands); err != nil {
+			return State{}, nil, Result{}, err
+		}
+	}
 	var resolvedDisconnectPayload json.RawMessage
 	for _, queued := range resolved.ResolvedCommands {
 		replayed, err := decodeQueuedCommand(queued)
 		if err != nil {
 			return State{}, nil, Result{}, err
+		}
+		invalidated, err := RetireNativePhysicalQueueEntry(&next, queued)
+		if err != nil {
+			return State{}, nil, Result{}, err
+		}
+		if invalidated {
+			if err := recordRejectedOrderNotification(&next, replayed); err != nil {
+				return State{}, nil, Result{}, err
+			}
+			continue
 		}
 		trial, replayedEventType, replayedEventPayload, err := planningCommandTrial(next, replayed, runtime, sources)
 		if err != nil {
@@ -1144,6 +1178,15 @@ func ValidateState(state State) error {
 		return err
 	}
 	if err := validateSourceCellEnvironments(state); err != nil {
+		return err
+	}
+	if err := validateNativeTransitState(state); err != nil {
+		return err
+	}
+	if err := validateNativeArmyRoster(state); err != nil {
+		return err
+	}
+	if err := validateNativePhysicalQueue(state); err != nil {
 		return err
 	}
 	if err := validateNativeLifecycleJournal(state); err != nil {
@@ -1540,6 +1583,9 @@ func decodeCanonicalStateJSON(data []byte) (State, error) {
 	if err := validateNativeSourceTurnJSON(data); err != nil {
 		return State{}, err
 	}
+	if err := validateNativeTransitStateJSON(data); err != nil {
+		return State{}, err
+	}
 	if err := validateNativePhysicalOrderStateJSON(data); err != nil {
 		return State{}, err
 	}
@@ -1584,6 +1630,7 @@ func cloneIntMap(input map[string]int) map[string]int {
 
 func cloneStateForNormalization(state State) State {
 	state.NativeSourceTurn = cloneNativeSourceTurn(state.NativeSourceTurn)
+	state.NativeArmyRoster = cloneNativeArmyRoster(state.NativeArmyRoster)
 	state.NativeLifecycleJournal = cloneNativeLifecycleJournal(state.NativeLifecycleJournal)
 	state.NativeObserverLifecycle = cloneNativeObserverLifecycle(state.NativeObserverLifecycle)
 	state.NativePhysicalOrder = cloneNativePhysicalOrder(state.NativePhysicalOrder)
@@ -1607,6 +1654,7 @@ func cloneStateForNormalization(state State) State {
 	}
 	state.Units = append([]Unit(nil), state.Units...)
 	for index := range state.Units {
+		state.Units[index].NativeTransit = CloneNativeUnitTransit(state.Units[index].NativeTransit)
 		state.Units[index].ActionState = cloneUnitActionState(state.Units[index].ActionState)
 		if state.Units[index].FirstMove != nil {
 			value := *state.Units[index].FirstMove
@@ -1689,6 +1737,7 @@ func cloneStateForNormalization(state State) State {
 	state.Policy.Queue = append([]TurnPolicyCommand(nil), state.Policy.Queue...)
 	for index := range state.Policy.Queue {
 		state.Policy.Queue[index].Payload = append(json.RawMessage(nil), state.Policy.Queue[index].Payload...)
+		state.Policy.Queue[index].NativePhysicalBinding = cloneNativeQueuedPhysicalBinding(state.Policy.Queue[index].NativePhysicalBinding)
 	}
 	state.Policy.Wars = append([]TurnPolicyWar(nil), state.Policy.Wars...)
 	state.Policy.EarlyEnds = append([]string(nil), state.Policy.EarlyEnds...)

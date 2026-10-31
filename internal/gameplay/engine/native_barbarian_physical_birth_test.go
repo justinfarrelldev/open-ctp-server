@@ -9,11 +9,14 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-func nativeLatePhysicalBirthFixture(t *testing.T) State {
+func nativeLatePhysicalBirthFixture(t *testing.T, configure ...func(*rules.RuntimeRules)) State {
 	t.Helper()
 	state := nativeParticipantLifecycleFixture(t)
 	runtime := mustNativeBirthRuntime(t, state)
 	runtime.NativePhysicalOrderVersion = rules.NativePhysicalOrderVersion
+	for _, option := range configure {
+		option(runtime)
+	}
 	profiles, err := rules.RetailRiskProfiles()
 	if err != nil {
 		t.Fatal(err)
@@ -47,12 +50,22 @@ func nativeLatePhysicalBirthFixture(t *testing.T) State {
 	if err := InitializeNativePhysicalOrder(&state); err != nil {
 		t.Fatal(err)
 	}
+	if runtime.NativeArmyRosterVersion != "" {
+		if err := InitializeNativeArmyRoster(&state); err != nil {
+			t.Fatal(err)
+		}
+	}
 	state.Units = []Unit{{ID: "traveller", TypeID: "warrior", OwnerID: "human", TileID: fmtTile(0, 1), Domain: DomainLand, Movement: 100, MaxMovement: 100, Health: 10, MaxHealth: 10}}
 	if err := NativePhysicalUnitAppended(&state, "traveller"); err != nil {
 		t.Fatal(err)
 	}
 	if err := InitializeNativeObserverLifecycle(&state, "human"); err != nil {
 		t.Fatal(err)
+	}
+	if runtime.NativePhysicalQueueVersion != "" {
+		if err := InitializeNativeLifecycleJournal(&state, "human"); err != nil {
+			t.Fatal(err)
+		}
 	}
 	state.Phase.Turn, state.Revision, state.EventSequence = 9, 42, 71
 	state.Barbarians = &BarbarianState{PlayerID: "actual-managed-neutral"}

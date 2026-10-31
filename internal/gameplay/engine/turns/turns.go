@@ -37,16 +37,18 @@ type Deadline struct {
 	AtUnix   int64
 }
 type Command struct {
-	Kind            string
-	ActorID         string
-	ActionClass     string
-	UnitOrArmyID    string
-	ReceiptSequence int64
-	Hostile         bool
-	TargetPlayerID  string
-	CommandID       string
-	IdempotencyKey  string
-	Payload         json.RawMessage
+	// Opaque server-minted physical guard, never interpreted by turn policy.
+	NativePhysicalBinding json.RawMessage
+	Kind                  string
+	ActorID               string
+	ActionClass           string
+	UnitOrArmyID          string
+	ReceiptSequence       int64
+	Hostile               bool
+	TargetPlayerID        string
+	CommandID             string
+	IdempotencyKey        string
+	Payload               json.RawMessage
 }
 type State struct {
 	Mode             string

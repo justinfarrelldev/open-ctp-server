@@ -12,7 +12,7 @@ func (state State) AsTurnPolicyState() turns.State {
 		policy.Players = append(policy.Players, turns.Player{ID: player.ID, Eligible: player.Lifecycle == PlayerActive})
 	}
 	for _, command := range state.Policy.Queue {
-		policy.Queue = append(policy.Queue, turns.Command{Kind: command.Kind, ActorID: command.ActorID, ActionClass: command.ActionClass, UnitOrArmyID: command.UnitOrArmyID, ReceiptSequence: command.ReceiptSequence, Hostile: command.Hostile, TargetPlayerID: command.TargetPlayerID, CommandID: command.CommandID, IdempotencyKey: command.IdempotencyKey, Payload: append([]byte(nil), command.Payload...)})
+		policy.Queue = append(policy.Queue, turns.Command{NativePhysicalBinding: marshalNativePhysicalBinding(command.NativePhysicalBinding), Kind: command.Kind, ActorID: command.ActorID, ActionClass: command.ActionClass, UnitOrArmyID: command.UnitOrArmyID, ReceiptSequence: command.ReceiptSequence, Hostile: command.Hostile, TargetPlayerID: command.TargetPlayerID, CommandID: command.CommandID, IdempotencyKey: command.IdempotencyKey, Payload: append([]byte(nil), command.Payload...)})
 	}
 	if state.Policy.Deadline != nil {
 		policy.Deadline = &turns.Deadline{PlayerID: state.Policy.Deadline.PlayerID, AtUnix: state.Policy.Deadline.AtUnix}
@@ -39,7 +39,11 @@ func (state State) WithTurnPolicyState(policy turns.State) State {
 	state.Policy.EarlyEnds = append([]string(nil), policy.EarlyEnds...)
 	state.Policy.Queue = make([]TurnPolicyCommand, 0, len(policy.Queue))
 	for _, command := range policy.Queue {
-		state.Policy.Queue = append(state.Policy.Queue, TurnPolicyCommand{Kind: command.Kind, ActorID: command.ActorID, ActionClass: command.ActionClass, UnitOrArmyID: command.UnitOrArmyID, ReceiptSequence: command.ReceiptSequence, Hostile: command.Hostile, TargetPlayerID: command.TargetPlayerID, CommandID: command.CommandID, IdempotencyKey: command.IdempotencyKey, Payload: append([]byte(nil), command.Payload...)})
+		binding, err := decodeNativePhysicalBinding(command.NativePhysicalBinding)
+		if err != nil {
+			noteNativePhysicalMutation(&state, err)
+		}
+		state.Policy.Queue = append(state.Policy.Queue, TurnPolicyCommand{NativePhysicalBinding: binding, Kind: command.Kind, ActorID: command.ActorID, ActionClass: command.ActionClass, UnitOrArmyID: command.UnitOrArmyID, ReceiptSequence: command.ReceiptSequence, Hostile: command.Hostile, TargetPlayerID: command.TargetPlayerID, CommandID: command.CommandID, IdempotencyKey: command.IdempotencyKey, Payload: append([]byte(nil), command.Payload...)})
 	}
 	state.Policy.Wars = make([]TurnPolicyWar, 0, len(policy.Wars))
 	for _, war := range policy.Wars {

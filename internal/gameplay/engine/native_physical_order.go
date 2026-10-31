@@ -479,10 +479,10 @@ func validateNativePhysicalOrderStateJSON(raw []byte) error {
 			return err
 		}
 		name := strings.ToLower(key.(string))
-		if name != "native_physical_order" && name != "native_observer_lifecycle" && name != "native_lifecycle_journal" {
+		if name != "native_physical_order" && name != "native_observer_lifecycle" && name != "native_lifecycle_journal" && name != "native_army_roster" {
 			continue
 		}
-		if seen[name] || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+		if name == "native_army_roster" && key != "native_army_roster" || seen[name] || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
 			return fmt.Errorf("duplicate/null native physical/lifecycle metadata")
 		}
 		seen[name] = true

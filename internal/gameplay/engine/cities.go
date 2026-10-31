@@ -3261,7 +3261,19 @@ func removeWarsWithPlayer(state *State, playerID string) {
 	state.Policy.Wars = wars
 }
 
-func completeUnitProduction(state *State, city *City, item ProductionItem, runtime *rules.RuntimeRules) error {
+func completeUnitProduction(state *State, city *City, item ProductionItem, runtime *rules.RuntimeRules, sourceSeed ...string) error {
+	seed := "production:" + item.EntryID
+	if runtime != nil && runtime.NativeArmyRosterVersion != "" {
+		if len(sourceSeed) > 1 || len(sourceSeed) == 0 && !physicalBodyToken(item.EntryID) {
+			return fmt.Errorf("source unit production requires actual entry identity")
+		}
+		if len(sourceSeed) == 1 {
+			seed = sourceSeed[0]
+			if !physicalBodyToken(seed) {
+				return fmt.Errorf("source unit birth seed unavailable")
+			}
+		}
+	}
 	if runtime == nil {
 		return nil
 	}
@@ -3322,7 +3334,7 @@ func completeUnitProduction(state *State, city *City, item ProductionItem, runti
 		}
 	}
 	state.Units = append(state.Units, unit)
-	if err := NativePhysicalUnitAppended(state, unit.ID); err != nil {
+	if err := NativePhysicalUnitAppended(state, unit.ID, seed); err != nil {
 		return err
 	}
 	if hasEffect(unit.Effects, EffectBuildingRemovesPopulation) && city.Population > 1 {

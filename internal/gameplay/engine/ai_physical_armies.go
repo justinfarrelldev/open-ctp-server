@@ -15,6 +15,15 @@ type AIPhysicalArmyFact struct {
 	UnitIDs            []string                     `json:"unit_ids"`
 }
 
+func (a *AIPhysicalArmyFact) UnmarshalJSON(raw []byte) error {
+	var v AIPhysicalArmyFact
+	if err := decodePhysicalOrderObject(raw, map[string]any{"army_id": &v.ArmyID, "member_order_version": &v.MemberOrderVersion, "unit_ids": &v.UnitIDs}); err != nil {
+		return err
+	}
+	*a = v
+	return nil
+}
+
 func physicalArmyFacts(state *State, actor string, referenced map[string]bool) []AIPhysicalArmyFact {
 	var out []AIPhysicalArmyFact
 	for _, army := range state.Armies {

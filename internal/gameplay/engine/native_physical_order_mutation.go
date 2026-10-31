@@ -78,7 +78,11 @@ func physicalCheckDestination(state State, u Unit, addCell, addCargo bool) error
 
 // Call ONLY immediately AFTER the actual shared unit append, before canonical
 // sorting. The unit itself is read from ordinary state; no supplied birth DTO.
-func NativePhysicalUnitAppended(state *State, id string) error {
+func NativePhysicalUnitAppended(state *State, id string, sourceSeed ...string) error {
+	nativeArmy, err := nativeArmyRosterEnabled(state)
+	if err != nil {
+		return err
+	}
 	enabled, err := nativePhysicalMutationEnabled(state)
 	if err != nil || !enabled {
 		return err
@@ -86,6 +90,17 @@ func NativePhysicalUnitAppended(state *State, id string) error {
 	u, known := unitByID(*state, id)
 	if !known {
 		return fmt.Errorf("actual appended unit absent")
+	}
+	if err := initializeNativeUnitTransitAtAppend(state, u); err != nil {
+		return err
+	}
+	seed := ""
+	if nativeArmy && u.TransportID == "" {
+		var err error
+		seed, err = nativeArmyAppendSeed(state, *u, sourceSeed)
+		if err != nil {
+			return err
+		}
 	}
 	p := state.NativePhysicalOrder
 	n, _ := physicalActorRow(p, u.OwnerID)
@@ -108,7 +123,13 @@ func NativePhysicalUnitAppended(state *State, id string) error {
 	if u.CargoCapacity > 0 {
 		physicalAppendCarrier(p, id)
 	}
-	return recordNativeLifecycle(state, u.OwnerID, "unit-created", nil, u, nil, nil)
+	if err := recordNativeLifecycle(state, u.OwnerID, "unit-created", nil, u, nil, nil); err != nil {
+		return err
+	}
+	if nativeArmy && u.TransportID == "" {
+		return createNativeSingletonArmy(state, u.ID, "unit-append:"+seed)
+	}
+	return nil
 }
 func physicalCheckBefore(p *NativePhysicalOrderState, u Unit) error {
 	n, known := physicalActorRow(p, u.OwnerID)
@@ -192,7 +213,18 @@ func NativePhysicalUnitMutated(state *State, before Unit) error {
 		n, _ := physicalCargoRow(p, before.ID)
 		p.Cargo = append(p.Cargo[:n], p.Cargo[n+1:]...)
 	}
-	return recordNativeLifecycleChange(state, before, *after)
+	if err := invalidateNativePhysicalQueue(state, before, after); err != nil {
+		return err
+	}
+	if err := recordNativeLifecycleChange(state, before, *after); err != nil {
+		return err
+	}
+	if enabled, err := nativeArmyRosterEnabled(state); err != nil {
+		return err
+	} else if enabled && after.TransportID == "" && after.ArmyID == "" {
+		return createNativeSingletonArmy(state, after.ID, "unit-independent")
+	}
+	return nil
 }
 
 // Immediately BEFORE actual removal; shared recursive death must remove cargo
@@ -208,6 +240,9 @@ func NativePhysicalUnitRemoving(state *State, id string) error {
 	}
 	p := state.NativePhysicalOrder
 	if err := physicalCheckBefore(p, *u); err != nil {
+		return err
+	}
+	if err := invalidateNativePhysicalQueue(state, *u, nil); err != nil {
 		return err
 	}
 	if u.CargoCapacity > 0 {

@@ -366,8 +366,20 @@ func spaceLaunch(state *State, actorID string, payload spaceLaunchPayload) error
 	if err != nil || payload.TargetTileID == "" || unit.TransportID != "" || unit.InSpace || turns < 1 {
 		return invalidUnitAction(err)
 	}
-	if unit.ArmyID != "" {
+	native, nativeErr := nativeArmyRosterEnabled(state)
+	if nativeErr != nil {
+		return nativeErr
+	}
+	if unit.ArmyID != "" && (!native || !nativeSingletonSource(state, *unit)) {
 		leaveUnitArmy(state, unit.ID)
+		if state.NativePhysicalOrderError != nil {
+			return state.NativePhysicalOrderError
+		}
+		if native {
+			if err := createNativeSingletonArmy(state, unit.ID, "space-split"); err != nil {
+				return err
+			}
+		}
 	}
 	city, ok := cityByTile(*state, payload.TargetTileID)
 	if !ok || city.OwnerID != actorID {
@@ -840,13 +852,23 @@ func conquestDistressForOwner(state State, ownerID string) int {
 }
 
 func embark(state *State, actorID string, payload embarkPayload) error {
+	native, nativeErr := nativeArmyRosterEnabled(state)
+	if nativeErr != nil {
+		return nativeErr
+	}
 	unit, err := ownedUnit(state, actorID, payload.UnitID)
-	if err != nil || unit.TransportID != "" || unit.ArmyID != "" {
+	if err != nil || unit.TransportID != "" || unit.ArmyID != "" && (!native || !nativeSingletonSource(state, *unit)) {
 		return invalidUnitAction(err)
 	}
 	transport, err := ownedUnit(state, actorID, payload.TransportID)
 	if err != nil || transport.ID == unit.ID || transport.TransportID != "" || unit.TileID != transport.TileID || transport.CargoCapacity <= cargoCount(*state, transport.ID) || !transportCanCarryUnit(*transport, *unit) {
 		return ErrObstructed
+	}
+	if unit.ArmyID != "" {
+		leaveUnitArmy(state, unit.ID)
+		if state.NativePhysicalOrderError != nil {
+			return state.NativePhysicalOrderError
+		}
 	}
 	beforePhysical := *unit
 	unit.TransportID, unit.TileID, unit.Fortified = transport.ID, "", false
@@ -948,8 +970,11 @@ func giftUnit(state *State, actorID string, payload giftUnitPayload) error {
 	if cargoCount(*state, unit.ID) > 0 {
 		return ErrObstructed
 	}
-	beforePhysical := *unit
 	leaveUnitArmy(state, unit.ID)
+	if state.NativePhysicalOrderError != nil {
+		return state.NativePhysicalOrderError
+	}
+	beforePhysical := *unit
 	unit.OwnerID = payload.TargetPlayerID
 	unit.TileID = capital.TileID
 	unit.TransportID = ""
@@ -1001,6 +1026,9 @@ func tradeRouteSourceOwner(state State, route TradeRoute) string {
 }
 
 func createArmy(state *State, actorID string, payload armyCreatePayload, runtime ...*rules.RuntimeRules) error {
+	if err := nativeArmyRequestAllowed(state, payload.ArmyID); err != nil {
+		return err
+	}
 	if payload.ArmyID == "" || len(payload.UnitIDs) == 0 || len(payload.UnitIDs) > maxArmySize || armyExists(*state, payload.ArmyID) {
 		return errors.New("army composition is invalid")
 	}
@@ -1016,10 +1044,22 @@ func createArmy(state *State, actorID string, payload armyCreatePayload, runtime
 	// Preserve those intermediate prefixes, not a repeated final cohort frame.
 	army.UnitIDs = []string{}
 	state.Armies = append(state.Armies, army)
-	armyIndex := len(state.Armies) - 1
+	if err := nativeArmyAppended(state, army.ID); err != nil {
+		return err
+	}
 	for _, member := range members {
+		if member.ArmyID != "" {
+			leaveUnitArmy(state, member.ID)
+			if state.NativePhysicalOrderError != nil {
+				return state.NativePhysicalOrderError
+			}
+		}
 		before := *member
-		state.Armies[armyIndex].UnitIDs = append(state.Armies[armyIndex].UnitIDs, member.ID)
+		actual, ok := armyByID(state, army.ID)
+		if !ok {
+			return ErrNativeArmyRosterUnknown
+		}
+		actual.UnitIDs = append(actual.UnitIDs, member.ID)
 		member.ArmyID = army.ID
 		if err := recordNativeLifecycleGroup(state, before, nil); err != nil {
 			return err
@@ -1029,14 +1069,28 @@ func createArmy(state *State, actorID string, payload armyCreatePayload, runtime
 }
 
 func joinArmy(state *State, actorID string, payload armyUnitPayload) error {
+	native, nativeErr := nativeArmyRosterEnabled(state)
+	if nativeErr != nil {
+		return nativeErr
+	}
 	army, ok := armyByID(state, payload.ArmyID)
 	unit, err := ownedUnit(state, actorID, payload.UnitID)
-	if !ok || err != nil || army.OwnerID != actorID || len(army.UnitIDs) >= maxArmySize || unit.ArmyID != "" || unit.TransportID != "" {
+	if !ok || err != nil || army.OwnerID != actorID || len(army.UnitIDs) >= maxArmySize || unit.ArmyID != "" && (!native || unit.ArmyID == payload.ArmyID || !nativeSingletonSource(state, *unit)) || unit.TransportID != "" {
 		return ErrObstructed
 	}
 	first, ok := unitByID(*state, army.UnitIDs[0])
 	if !ok || first.TileID != unit.TileID {
 		return ErrObstructed
+	}
+	if unit.ArmyID != "" {
+		leaveUnitArmy(state, unit.ID)
+		if state.NativePhysicalOrderError != nil {
+			return state.NativePhysicalOrderError
+		}
+		army, ok = armyByID(state, payload.ArmyID)
+		if !ok {
+			return ErrNativeArmyRosterUnknown
+		}
 	}
 	before := *unit
 	beforeArmies := nativeLifecycleGroupBefore(state, before)
@@ -1046,6 +1100,10 @@ func joinArmy(state *State, actorID string, payload armyUnitPayload) error {
 }
 
 func leaveUnitArmy(state *State, unitID string) {
+	if _, err := nativeArmyRosterEnabled(state); err != nil {
+		noteNativePhysicalMutation(state, err)
+		return
+	}
 	unit, ok := unitByID(*state, unitID)
 	if !ok || unit.ArmyID == "" {
 		return
@@ -1061,6 +1119,10 @@ func leaveUnitArmy(state *State, unitID string) {
 	army.UnitIDs = removeString(army.UnitIDs, unit.ID)
 	unit.ArmyID = ""
 	if len(army.UnitIDs) == 0 {
+		if err := nativeArmyRemoving(state, army.ID); err != nil {
+			noteNativePhysicalMutation(state, err)
+			return
+		}
 		state.Armies = removeArmy(state.Armies, army.ID)
 	}
 	noteNativePhysicalMutation(state, recordNativeLifecycleGroup(state, before, beforeArmies))
@@ -1072,16 +1134,33 @@ func leaveArmy(state *State, actorID string, payload armyUnitPayload) error {
 	if !ok || err != nil || army.OwnerID != actorID || unit.ArmyID != army.ID {
 		return ErrObstructed
 	}
+	native, err := nativeArmyRosterEnabled(state)
+	if err != nil {
+		return err
+	}
+	if native && nativeSingletonSource(state, *unit) {
+		return nil
+	}
 	leaveUnitArmy(state, unit.ID)
-	return state.NativePhysicalOrderError
+	if state.NativePhysicalOrderError != nil {
+		return state.NativePhysicalOrderError
+	}
+	if native {
+		return createNativeSingletonArmy(state, unit.ID, "ungroup")
+	}
+	return nil
 }
 
 func armyMembers(state *State, actorID string, ids []string) ([]*Unit, error) {
+	native, nativeErr := nativeArmyRosterEnabled(state)
+	if nativeErr != nil {
+		return nil, nativeErr
+	}
 	seen := map[string]bool{}
 	members := make([]*Unit, 0, len(ids))
 	for _, id := range ids {
 		unit, err := ownedUnit(state, actorID, id)
-		if err != nil || seen[id] || unit.ArmyID != "" || unit.TransportID != "" {
+		if err != nil || seen[id] || unit.ArmyID != "" && (!native || !nativeSingletonSource(state, *unit)) || unit.TransportID != "" {
 			return nil, ErrObstructed
 		}
 		seen[id] = true

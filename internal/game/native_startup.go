@@ -91,6 +91,11 @@ func initialNativeGameplayState(ctx context.Context, state engine.State, snapsho
 			return engine.State{}, err
 		}
 	}
+	if runtime.NativeArmyRosterVersion != "" {
+		if err := engine.InitializeNativeArmyRoster(&state); err != nil {
+			return engine.State{}, err
+		}
+	}
 	counts := retailStartingUnitCounts(snapshot, runtime, players)
 	for _, player := range players {
 		actor := fmt.Sprintf("account-%d", player.AccountID)
@@ -102,9 +107,14 @@ func initialNativeGameplayState(ctx context.Context, state engine.State, snapsho
 				return engine.State{}, err
 			}
 			id := fmt.Sprintf("settler-%d-%d", player.AccountID, ordinal+1)
-			armyID := "army:" + id
+			armyID := ""
+			if runtime.NativeArmyRosterVersion == "" {
+				armyID = "army:" + id
+			}
 			state.Units = append(state.Units, engine.Unit{ID: id, ArmyID: armyID, TypeID: runtime.Starter.TypeID, OwnerID: actor, TileID: spawns[player.AccountID], Domain: runtime.Starter.Domain, Movement: runtime.Starter.Movement, MaxMovement: runtime.Starter.Movement, FirstMove: engine.NewFirstMove(&runtime), ActionState: engine.NewUnitActionState(&runtime), Fuel: runtime.Starter.MaxFuel, MaxFuel: runtime.Starter.MaxFuel, CargoCapacity: runtime.Starter.TransportCapacity, CargoDomains: append([]string(nil), runtime.Starter.CargoDomains...), ZOC: runtime.Starter.ZOC, Effects: starterEffects(runtime.Starter), Attack: runtime.Starter.Attack, Defense: runtime.Starter.Defense, Ranged: runtime.Starter.Ranged, Strength: runtime.Starter.Strength, Armor: runtime.Starter.Armor, Firepower: runtime.Starter.Firepower, Health: runtime.Starter.Health, MaxHealth: runtime.Starter.Health, VisibilityRange: runtime.Starter.VisibilityRange})
-			state.Armies = append(state.Armies, engine.Army{MemberOrderVersion: rules.OriginalArmyMemberOrderVersion, ID: armyID, OwnerID: actor, UnitIDs: []string{id}})
+			if runtime.NativeArmyRosterVersion == "" {
+				state.Armies = append(state.Armies, engine.Army{MemberOrderVersion: rules.OriginalArmyMemberOrderVersion, ID: armyID, OwnerID: actor, UnitIDs: []string{id}})
+			}
 			if err := engine.NativePhysicalUnitAppended(&state, id); err != nil {
 				return engine.State{}, err
 			}
@@ -113,8 +123,14 @@ func initialNativeGameplayState(ctx context.Context, state engine.State, snapsho
 	// The observer journal's baseline is a genuine source constructor callback,
 	// once per actor after real initial appends, never a read-time snapshot repair.
 	for _, player := range players {
-		if err := engine.InitializeNativeObserverLifecycle(&state, fmt.Sprintf("account-%d", player.AccountID)); err != nil {
+		actor := fmt.Sprintf("account-%d", player.AccountID)
+		if err := engine.InitializeNativeObserverLifecycle(&state, actor); err != nil {
 			return engine.State{}, err
+		}
+		if runtime.NativePhysicalQueueVersion != "" {
+			if err := engine.InitializeNativeLifecycleJournal(&state, actor); err != nil {
+				return engine.State{}, err
+			}
 		}
 	}
 	state.StartingAdvancesInitialized = true

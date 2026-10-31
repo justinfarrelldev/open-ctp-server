@@ -33,20 +33,21 @@ type AIPhysicalUnitFact struct {
 	Asleep      bool             `json:"asleep,omitempty"`
 }
 type AIPhysicalBodyObservation struct {
-	PhysicalOrderVersion string               `json:"physical_order_version,omitempty"`
-	ExecutionVersion     string               `json:"execution_version,omitempty"`
-	OwnArmiesBefore      []AIPhysicalArmyFact `json:"own_armies_before,omitempty"`
-	OwnArmiesAfter       []AIPhysicalArmyFact `json:"own_armies_after,omitempty"`
-	Ordinal              int                  `json:"ordinal"`
-	Turn                 int                  `json:"turn"`
-	PlayerID             string               `json:"player_id"`
-	CommandID            string               `json:"command_id"`
-	CommandType          string               `json:"command_type"`
-	EventType            string               `json:"event_type"`
-	CommandPayload       json.RawMessage      `json:"command_payload"`
-	OwnBefore            []AIPhysicalUnitFact `json:"own_before"`
-	OwnAfter             []AIPhysicalUnitFact `json:"own_after"`
-	RemovedOwnUnitIDs    []string             `json:"removed_own_unit_ids,omitempty"`
+	Lifecycle            *AIPhysicalBodyLifecycleSpan `json:"lifecycle,omitempty"`
+	PhysicalOrderVersion string                       `json:"physical_order_version,omitempty"`
+	ExecutionVersion     string                       `json:"execution_version,omitempty"`
+	OwnArmiesBefore      []AIPhysicalArmyFact         `json:"own_armies_before,omitempty"`
+	OwnArmiesAfter       []AIPhysicalArmyFact         `json:"own_armies_after,omitempty"`
+	Ordinal              int                          `json:"ordinal"`
+	Turn                 int                          `json:"turn"`
+	PlayerID             string                       `json:"player_id"`
+	CommandID            string                       `json:"command_id"`
+	CommandType          string                       `json:"command_type"`
+	EventType            string                       `json:"event_type"`
+	CommandPayload       json.RawMessage              `json:"command_payload"`
+	OwnBefore            []AIPhysicalUnitFact         `json:"own_before"`
+	OwnAfter             []AIPhysicalUnitFact         `json:"own_after"`
+	RemovedOwnUnitIDs    []string                     `json:"removed_own_unit_ids,omitempty"`
 }
 type aiPhysicalBodyRecorder struct {
 	fact       AIPhysicalBodyObservation
@@ -185,6 +186,9 @@ func ValidateAIPhysicalBodyObservation(fact AIPhysicalBodyObservation, actor str
 	if fact.PhysicalOrderVersion != "" && fact.PhysicalOrderVersion != rules.NativePhysicalOrderVersion || fact.PhysicalOrderVersion == "" && (len(fact.OwnArmiesBefore) != 0 || len(fact.OwnArmiesAfter) != 0) {
 		return fmt.Errorf("unbound physical source army reference profile")
 	}
+	if err := validateAIPhysicalLifecycleSpan(fact.Lifecycle, fact.PhysicalOrderVersion); err != nil {
+		return err
+	}
 	if err := validatePhysicalArmyFacts(fact.OwnArmiesBefore, fact.OwnBefore); err != nil {
 		return err
 	}
@@ -264,11 +268,133 @@ func beginAIPhysicalBody(state *State, command Command, runtime ...*rules.Runtim
 	if err != nil {
 		return nil
 	}
+	referenced := physicalOwnReferenceClosure(state, command.ActorPlayerID, subjects)
+	if referenced == nil {
+		return nil
+	}
+	recorder := &aiPhysicalBodyRecorder{fact: AIPhysicalBodyObservation{ExecutionVersion: executionVersion, Turn: state.Phase.Turn, PlayerID: command.ActorPlayerID, CommandID: command.ID, CommandType: command.Type, CommandPayload: payload, OwnBefore: []AIPhysicalUnitFact{}, OwnAfter: []AIPhysicalUnitFact{}}, referenced: referenced, removed: map[string]bool{}}
+	for _, unit := range state.Units {
+		if unit.OwnerID == command.ActorPlayerID && referenced[unit.ID] {
+			recorder.fact.OwnBefore = append(recorder.fact.OwnBefore, physicalUnitFact(unit))
+		}
+	}
+	if state.NativePhysicalOrder != nil {
+		recorder.fact.PhysicalOrderVersion = rules.NativePhysicalOrderVersion
+		recorder.fact.OwnArmiesBefore = physicalArmyFacts(state, command.ActorPlayerID, referenced)
+		if cursor := nativeLifecycleActor(state.NativeLifecycleJournal, command.ActorPlayerID); cursor != nil {
+			recorder.fact.Lifecycle = &AIPhysicalBodyLifecycleSpan{Version: NativeLifecycleJournalVersion, NativeIdentityHash: cursor.Baseline.NativeIdentityHash, BeforeMutation: cursor.LastMutation, AfterMutation: cursor.LastMutation}
+		}
+	}
+	sort.Slice(recorder.fact.OwnBefore, func(i, j int) bool { return recorder.fact.OwnBefore[i].UnitID < recorder.fact.OwnBefore[j].UnitID })
+	if len(recorder.fact.OwnBefore) > MaxAIPhysicalBodyUnits {
+		return nil
+	}
+	if state.AIObservationTrace == nil {
+		state.AIObservationTrace = &aiObservationTrace{}
+	}
+	state.AIObservationTrace.physicalRecorder = recorder
+	return recorder
+}
+func recordAIPhysicalRemoval(state *State, unit Unit) {
+	if state.AIObservationTrace == nil || state.AIObservationTrace.physicalRecorder == nil {
+		return
+	}
+	recorder := state.AIObservationTrace.physicalRecorder
+	if unit.OwnerID == recorder.fact.PlayerID {
+		recorder.removed[unit.ID] = true
+	}
+}
+func finishAIPhysicalBody(state *State, recorder *aiPhysicalBodyRecorder, eventType string, bodyError error) error {
+	if recorder == nil {
+		return nil
+	}
+	state.AIObservationTrace.physicalRecorder = nil
+	if bodyError != nil || !physicalBodyEventAllowed(recorder.fact.CommandType, eventType) {
+		return nil
+	}
+	fact := recorder.fact
+	fact.EventType = eventType
+	if fact.Lifecycle != nil {
+		cursor := nativeLifecycleActor(state.NativeLifecycleJournal, fact.PlayerID)
+		if cursor == nil || cursor.Baseline.NativeIdentityHash != fact.Lifecycle.NativeIdentityHash {
+			return fmt.Errorf("physical body lifecycle birth changed during execution")
+		}
+		fact.Lifecycle.AfterMutation = cursor.LastMutation
+	}
+	if fact.PhysicalOrderVersion == rules.NativePhysicalOrderVersion {
+		fact.OwnArmiesAfter = physicalArmyFacts(state, fact.PlayerID, recorder.referenced)
+	}
+	for _, unit := range state.Units {
+		if unit.OwnerID == fact.PlayerID && recorder.referenced[unit.ID] {
+			fact.OwnAfter = append(fact.OwnAfter, physicalUnitFact(unit))
+		}
+	}
+	sort.Slice(fact.OwnAfter, func(i, j int) bool { return fact.OwnAfter[i].UnitID < fact.OwnAfter[j].UnitID })
+	for id := range recorder.removed {
+		fact.RemovedOwnUnitIDs = append(fact.RemovedOwnUnitIDs, id)
+	}
+	sort.Strings(fact.RemovedOwnUnitIDs)
+	fact.Ordinal = len(state.AIObservationTrace.physicalBodies)
+	if err := ValidateAIPhysicalBodyObservation(fact, fact.PlayerID, state.Phase.Turn); err != nil {
+		return err
+	}
+	state.AIObservationTrace.physicalBodies = append(state.AIObservationTrace.physicalBodies, fact)
+	return nil
+}
+func cloneAIPhysicalBodies(input []AIPhysicalBodyObservation) []AIPhysicalBodyObservation {
+	if input == nil {
+		return nil
+	}
+	out := append([]AIPhysicalBodyObservation{}, input...)
+	for i := range out {
+		if input[i].Lifecycle != nil {
+			span := *input[i].Lifecycle
+			out[i].Lifecycle = &span
+		}
+		out[i].CommandPayload = append(json.RawMessage(nil), input[i].CommandPayload...)
+		out[i].RemovedOwnUnitIDs = append([]string(nil), input[i].RemovedOwnUnitIDs...)
+		out[i].OwnBefore = cloneAIPhysicalUnits(input[i].OwnBefore)
+		out[i].OwnAfter = cloneAIPhysicalUnits(input[i].OwnAfter)
+		out[i].OwnArmiesBefore = cloneAIPhysicalArmies(input[i].OwnArmiesBefore)
+		out[i].OwnArmiesAfter = cloneAIPhysicalArmies(input[i].OwnArmiesAfter)
+	}
+	return out
+}
+func cloneAIPhysicalUnits(input []AIPhysicalUnitFact) []AIPhysicalUnitFact {
+	if input == nil {
+		return nil
+	}
+	out := append([]AIPhysicalUnitFact{}, input...)
+	for i := range out {
+		if input[i].FirstMove != nil {
+			value := *input[i].FirstMove
+			out[i].FirstMove = &value
+		}
+		out[i].ActionState = cloneUnitActionState(input[i].ActionState)
+	}
+	return out
+}
+func cloneAIPhysicalRecorder(input *aiPhysicalBodyRecorder) *aiPhysicalBodyRecorder {
+	if input == nil {
+		return nil
+	}
+	out := &aiPhysicalBodyRecorder{fact: cloneAIPhysicalBodies([]AIPhysicalBodyObservation{input.fact})[0], referenced: map[string]bool{}, removed: map[string]bool{}}
+	for id, value := range input.referenced {
+		out.referenced[id] = value
+	}
+	for id, value := range input.removed {
+		out.removed[id] = value
+	}
+	return out
+}
+
+// Shared actual own subject closure; map iteration never defines source member order.
+func physicalOwnReferenceClosure(state *State, actor string, subjects PhysicalCommandSubjects) map[string]bool {
 	own := make(map[string]int)
 	armyMembers := map[string][]string{}
 	cargo := map[string][]string{}
 	for index, unit := range state.Units {
-		if unit.OwnerID != command.ActorPlayerID {
+		if unit.OwnerID != actor {
 			continue
 		}
 		own[unit.ID] = index
@@ -311,104 +437,5 @@ func beginAIPhysicalBody(state *State, command Command, runtime ...*rules.Runtim
 		}
 		frontier = append(frontier, cargo[id]...)
 	}
-	recorder := &aiPhysicalBodyRecorder{fact: AIPhysicalBodyObservation{ExecutionVersion: executionVersion, Turn: state.Phase.Turn, PlayerID: command.ActorPlayerID, CommandID: command.ID, CommandType: command.Type, CommandPayload: payload, OwnBefore: []AIPhysicalUnitFact{}, OwnAfter: []AIPhysicalUnitFact{}}, referenced: referenced, removed: map[string]bool{}}
-	for _, unit := range state.Units {
-		if unit.OwnerID == command.ActorPlayerID && referenced[unit.ID] {
-			recorder.fact.OwnBefore = append(recorder.fact.OwnBefore, physicalUnitFact(unit))
-		}
-	}
-	if state.NativePhysicalOrder != nil {
-		recorder.fact.PhysicalOrderVersion = rules.NativePhysicalOrderVersion
-		recorder.fact.OwnArmiesBefore = physicalArmyFacts(state, command.ActorPlayerID, referenced)
-	}
-	sort.Slice(recorder.fact.OwnBefore, func(i, j int) bool { return recorder.fact.OwnBefore[i].UnitID < recorder.fact.OwnBefore[j].UnitID })
-	if len(recorder.fact.OwnBefore) > MaxAIPhysicalBodyUnits {
-		return nil
-	}
-	if state.AIObservationTrace == nil {
-		state.AIObservationTrace = &aiObservationTrace{}
-	}
-	state.AIObservationTrace.physicalRecorder = recorder
-	return recorder
-}
-func recordAIPhysicalRemoval(state *State, unit Unit) {
-	if state.AIObservationTrace == nil || state.AIObservationTrace.physicalRecorder == nil {
-		return
-	}
-	recorder := state.AIObservationTrace.physicalRecorder
-	if unit.OwnerID == recorder.fact.PlayerID {
-		recorder.removed[unit.ID] = true
-	}
-}
-func finishAIPhysicalBody(state *State, recorder *aiPhysicalBodyRecorder, eventType string, bodyError error) error {
-	if recorder == nil {
-		return nil
-	}
-	state.AIObservationTrace.physicalRecorder = nil
-	if bodyError != nil || !physicalBodyEventAllowed(recorder.fact.CommandType, eventType) {
-		return nil
-	}
-	fact := recorder.fact
-	fact.EventType = eventType
-	if fact.PhysicalOrderVersion == rules.NativePhysicalOrderVersion {
-		fact.OwnArmiesAfter = physicalArmyFacts(state, fact.PlayerID, recorder.referenced)
-	}
-	for _, unit := range state.Units {
-		if unit.OwnerID == fact.PlayerID && recorder.referenced[unit.ID] {
-			fact.OwnAfter = append(fact.OwnAfter, physicalUnitFact(unit))
-		}
-	}
-	sort.Slice(fact.OwnAfter, func(i, j int) bool { return fact.OwnAfter[i].UnitID < fact.OwnAfter[j].UnitID })
-	for id := range recorder.removed {
-		fact.RemovedOwnUnitIDs = append(fact.RemovedOwnUnitIDs, id)
-	}
-	sort.Strings(fact.RemovedOwnUnitIDs)
-	fact.Ordinal = len(state.AIObservationTrace.physicalBodies)
-	if err := ValidateAIPhysicalBodyObservation(fact, fact.PlayerID, state.Phase.Turn); err != nil {
-		return err
-	}
-	state.AIObservationTrace.physicalBodies = append(state.AIObservationTrace.physicalBodies, fact)
-	return nil
-}
-func cloneAIPhysicalBodies(input []AIPhysicalBodyObservation) []AIPhysicalBodyObservation {
-	if input == nil {
-		return nil
-	}
-	out := append([]AIPhysicalBodyObservation{}, input...)
-	for i := range out {
-		out[i].CommandPayload = append(json.RawMessage(nil), input[i].CommandPayload...)
-		out[i].RemovedOwnUnitIDs = append([]string(nil), input[i].RemovedOwnUnitIDs...)
-		out[i].OwnBefore = cloneAIPhysicalUnits(input[i].OwnBefore)
-		out[i].OwnAfter = cloneAIPhysicalUnits(input[i].OwnAfter)
-		out[i].OwnArmiesBefore = cloneAIPhysicalArmies(input[i].OwnArmiesBefore)
-		out[i].OwnArmiesAfter = cloneAIPhysicalArmies(input[i].OwnArmiesAfter)
-	}
-	return out
-}
-func cloneAIPhysicalUnits(input []AIPhysicalUnitFact) []AIPhysicalUnitFact {
-	if input == nil {
-		return nil
-	}
-	out := append([]AIPhysicalUnitFact{}, input...)
-	for i := range out {
-		if input[i].FirstMove != nil {
-			value := *input[i].FirstMove
-			out[i].FirstMove = &value
-		}
-		out[i].ActionState = cloneUnitActionState(input[i].ActionState)
-	}
-	return out
-}
-func cloneAIPhysicalRecorder(input *aiPhysicalBodyRecorder) *aiPhysicalBodyRecorder {
-	if input == nil {
-		return nil
-	}
-	out := &aiPhysicalBodyRecorder{fact: cloneAIPhysicalBodies([]AIPhysicalBodyObservation{input.fact})[0], referenced: map[string]bool{}, removed: map[string]bool{}}
-	for id, value := range input.referenced {
-		out.referenced[id] = value
-	}
-	for id, value := range input.removed {
-		out.removed[id] = value
-	}
-	return out
+	return referenced
 }

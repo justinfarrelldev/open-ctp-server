@@ -117,3 +117,27 @@ preserved genericV2 and native-body registry WIP remain active, not discarded.
 - [ ] GenericV2 exact per-task body/claim replay/retirement and same-original-CAS
   trusted-policy factory/root integration still required; source lifecycle replay
   alone does not supply command, goal completion, phase or lifetime permission.
+
+## Ordinary generic selected queue lifetime guard / body spans
+
+- [x] Source-first API RED and actual A→B then A→C runtime RED (B can C), both controllers and simultaneous/hybrid; server-only post-preflight frozen binding now preserves B + one typed rejection, restart/RNG unchanged.
+- [x] Deep-owned execution-only active map from ACTUAL resolved entries, persisted pending bindings, retire-current-before-trial, accepted retain/rejected discard, no second queue/cursor/token store.
+- [x] Actual central removal/owner/type/transport/space/army invalidation once before reuse; normal movement/HP/MP unchanged; stale original work CAS/strict selected missing journal/pending guard/legacy omission tests.
+- [x] Actual body same-actor lifecycle before/after span, profile/birth/highwater admission, deep copy/closed wire; real TEMP-PG create/leave/move/remove0→2→3→4→5 and substituted-birth runtime RED→GREEN.
+- [ ] Parent new physical source-frame loop integration/reviewer acceptance, all genericV2 actual authenticated task claims/retirement/root factory and full45/native-game/huge-turn gates. Neither spans nor ordinary queue guards close those requirements.
+- [ ] NEW approved source Player.m_all_armies array with ACTUAL selected singleton births/splits/detaches; legacy standalone units must not be falsely certified complete. Urgent next atomic API checkpoint for readiness/constructor consumers.
+
+## Actual source actor-army array (urgent readiness dependency)
+
+- [x] Exact supervisor approval: separate explicit source array profile, no v1 migration/member-list duplication; source audit proves ALL independent units need real canonical singleton armies.
+- [x] API compile RED + actual missing-singleton/selected-nil runtime RED→GREEN; actual fresh/late actor registration, stable append/delete, complete canonical sole-member source reader and defensive owned arrays.
+- [x] Ordinary selected birth/create/join/user-ungroup versus detach/load/death/transfer/unload/orbital hooks; reserved deterministic server object IDs bind actual original frontier/seed with no global order counter/external speculative ID debit.
+- [x] Actual Human/AI and all three turn modes, source Z/A versus canonical A/Z, cargo/death/restart/collision/malformed/legacy/failed-trial tests; actual TEMP-PG semantic canonical/order restart after every body.
+- [ ] Parent actual constructor/late registration/readiness consumer integration and reviewer gate; wormhole native flag/actual CheckEnter/Exit producer, full45/genericV2/source-frame/full native games/huge-turn remain open.
+
+## Actual native transit flag (urgent readiness dependency)
+
+- [x] Exact source audit separates IN_WORMHOLE from orbital/SpaceDomain and confirms army retention; genuine fresh game NULL portal versus legacy archive<55/network synchronization creation conditions documented.
+- [x] Approved explicit profile + optional closed actual Unit.NativeTransit, genuine append false before physical placement, old nil unknown/no migration, normal type/owner/space preservation and no public bool setter.
+- [x] Missing-API RED→GREEN; source getter, closed/null/duplicate/alias/version/clone tests, orbital nonconflation, unsupported actual legacy-portal body rollback, owner-only projection/privacy and actual TEMP-PG per-body restart flags.
+- [ ] Actual imported legacy portal CheckEnter/Exit/physical cell handling remains UNAVAILABLE; parent reviews supported-new-game source-gating evidence. No successful stub/phase permission or whole45/full native-game closure is claimed.

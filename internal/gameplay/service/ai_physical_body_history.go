@@ -33,6 +33,9 @@ func admitActorPhysicalBodyFact(raw []byte, actor string, ordinal, turn int) (en
 	if len(raw) > engine.MaxAIPhysicalBodyBytes {
 		return zero, fmt.Errorf("owned physical body exceeds byte bound")
 	}
+	if err := validateLifecycleJSONKeys(raw); err != nil {
+		return zero, err
+	}
 	fields, err := physicalHistoryObject(raw, "turn", "player_id", "command_id", "command_type", "event_type", "command_payload", "own_before", "own_after")
 	if err != nil {
 		return zero, err
@@ -71,12 +74,29 @@ func admitActorPhysicalBodyFact(raw []byte, actor string, ordinal, turn int) (en
 // It neither completes native goals nor authenticates caller-owned private work;
 // the locked parent gateway must bind each retained per-task fact to these rows.
 func (g *AIGateway) PhysicalBodyObservationHistory(ctx context.Context, gameID int64, playerID string, through int64, after ai.PhysicalBodyHistoryCursor, limit int) (ai.PhysicalBodyHistoryPage, error) {
-	family := actorHistoryFamily[engine.AIPhysicalBodyObservation]{schema: engine.AIPhysicalBodyObservationVersion, gap: ai.ErrPhysicalBodyHistoryGap, admit: admitActorPhysicalBodyFact,
+	var lifecycle *engine.NativeLifecycleCursor
+	family := actorHistoryFamily[engine.AIPhysicalBodyObservation]{schema: engine.AIPhysicalBodyObservationVersion, gap: ai.ErrPhysicalBodyHistoryGap,
+		admit: func(raw []byte, actor string, ordinal, turn int) (engine.AIPhysicalBodyObservation, error) {
+			fact, err := admitActorPhysicalBodyFact(raw, actor, ordinal, turn)
+			if err != nil {
+				return engine.AIPhysicalBodyObservation{}, err
+			}
+			if lifecycle == nil {
+				if fact.Lifecycle != nil {
+					return engine.AIPhysicalBodyObservation{}, fmt.Errorf("physical body span without actual lifecycle profile")
+				}
+			} else if fact.Lifecycle == nil || fact.Lifecycle.NativeIdentityHash != lifecycle.Baseline.NativeIdentityHash || fact.Lifecycle.AfterMutation > lifecycle.LastMutation || fact.Turn < lifecycle.Baseline.BirthTurn {
+				return engine.AIPhysicalBodyObservation{}, fmt.Errorf("physical body lifecycle birth/highwater mismatch")
+			}
+			return fact, nil
+		},
 		authorize: func(state engine.State) error {
 			if state.AIControl == nil || state.AIControl.PhysicalBodyHistoryVersion != engine.AIPhysicalBodyObservationVersion || state.AIControl.EvidenceVerificationVersion != engine.AIEvidenceVerificationVersion {
 				return commandError(422, "physical body history requires explicit strict body profile")
 			}
-			return nil
+			var err error
+			lifecycle, err = engine.OwnNativeLifecycleCursor(state, playerID)
+			return err
 		},
 		window: func(ctx context.Context, id int64, actor string, start, end, seq int64, ord, bound int) ([]store.AIObservationWindowRow, error) {
 			return g.service.store.AIPhysicalBodyWindow(ctx, id, actor, start, end, seq, ord, bound)

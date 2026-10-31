@@ -282,6 +282,9 @@ func recordNativeLifecycleGroup(state *State, before Unit, armiesBefore []AIPhys
 	if before.ArmyID == after.ArmyID {
 		return nil
 	}
+	if err := invalidateNativePhysicalQueue(state, before, after); err != nil {
+		return err
+	}
 	return recordNativeLifecycle(state, after.OwnerID, "unit-grouped", &before, after, armiesBefore, physicalArmyFacts(state, after.OwnerID, map[string]bool{after.ID: true}))
 }
 func recordNativeLifecycleChange(state *State, before, after Unit) error {

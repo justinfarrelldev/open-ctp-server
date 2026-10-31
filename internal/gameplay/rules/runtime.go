@@ -16,6 +16,9 @@ const calendarFinalTurn = 48
 
 type RuntimeRules struct {
 	NativeTurnLifecycleVersion        string                                `json:"native_turn_lifecycle_version,omitempty"`
+	NativeTransitVersion              string                                `json:"native_transit_version,omitempty"`
+	NativeArmyRosterVersion           string                                `json:"native_army_roster_version,omitempty"`
+	NativePhysicalQueueVersion        string                                `json:"native_physical_queue_version,omitempty"`
 	NativePhysicalOrderVersion        string                                `json:"native_physical_order_version,omitempty"`
 	NativeNuclearAttack               *RuntimeNativeNuclearAttack           `json:"native_nuclear_attack,omitempty"`
 	NativeActionContext               *RuntimeNativeActionContext           `json:"native_action_context,omitempty"`
@@ -647,6 +650,15 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 	if err := json.Unmarshal(definitions, &top); err != nil {
 		return RuntimeRules{}, errors.New("rules definitions are malformed")
 	}
+	if err := validateNativeTransitJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativeArmyRosterJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativePhysicalQueueJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validateNativePhysicalOrderJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -824,6 +836,15 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 func validateRuntimeProjection(runtime RuntimeRules) error {
 	if err := validateNativeTurnLifecycle(runtime); err != nil {
 		return err
+	}
+	if runtime.NativeTransitVersion != "" && (runtime.NativeTransitVersion != NativeTransitVersion || runtime.NativePhysicalOrderVersion != NativePhysicalOrderVersion) {
+		return errors.New("unsupported/unbound native transit profile")
+	}
+	if runtime.NativeArmyRosterVersion != "" && (runtime.NativeArmyRosterVersion != NativeArmyRosterVersion || runtime.NativePhysicalOrderVersion != NativePhysicalOrderVersion) {
+		return errors.New("unsupported/unbound native actor army roster profile")
+	}
+	if runtime.NativePhysicalQueueVersion != "" && (runtime.NativePhysicalQueueVersion != NativePhysicalQueueVersion || runtime.NativePhysicalOrderVersion != NativePhysicalOrderVersion) {
+		return errors.New("unsupported/unbound native physical queue profile")
 	}
 	if err := ValidateNativePublicWorksRuntime(runtime); err != nil {
 		return err

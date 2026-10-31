@@ -18,7 +18,7 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
-func nativeLifecycleServiceFixture(t *testing.T) engine.State {
+func nativeLifecycleServiceFixture(t *testing.T, configure ...func(*rules.RuntimeRules)) engine.State {
 	t.Helper()
 	catalog, err := rules.CompileOriginalAI(rules.OriginalAIInput{Files: map[string][]byte{
 		"UnitBuildLists.txt": []byte(`U {}`), "BuildingBuildLists.txt": []byte(`B {}`), "WonderBuildLists.txt": []byte(`W {}`), "AdvanceLists.txt": []byte(`A {}`), "ImprovementLists.txt": []byte(`I {}`), "BuildListSequences.txt": []byte(`S {}`), "Goals.txt": []byte(`G {}`), "strategies.txt": []byte(`STRATEGY {}`), "personalities.txt": []byte(`MALE { Discovery:Scientist } FEMALE { Discovery:Diplomatic }`), "diplomacyproposal.txt": []byte(`P {}`), "diplomacythreat.txt": []byte(`T {}`), "diplomacy.txt": []byte(`D {}`)}})
@@ -40,6 +40,9 @@ func nativeLifecycleServiceFixture(t *testing.T) engine.State {
 	rt.PlayerIndexVersion = rules.OriginalPlayerIndexVersion
 	rt.NativePhysicalOrderVersion = rules.NativePhysicalOrderVersion
 	rt.NativePersonalities = &rules.RuntimeNativePersonalities{Version: rules.NativeCivilizationPersonalitiesVersion, CatalogHash: program.ContentHash(), SourceHash: strings.Repeat("a", 64), Civilizations: []rules.NativeCivilizationPersonalities{{ID: "BARBARIAN", Male: "MALE", Female: "FEMALE"}, {ID: "CIV", Male: "MALE", Female: "FEMALE"}}}
+	for _, apply := range configure {
+		apply(&rt)
+	}
 	raw, hash, err := rules.CanonicalRuntimeDefinitions(rt)
 	if err != nil {
 		t.Fatal(err)
@@ -71,6 +74,11 @@ func nativeLifecycleServiceFixture(t *testing.T) engine.State {
 	}
 	if err := engine.InitializeNativePhysicalOrder(&s); err != nil {
 		t.Fatal(err)
+	}
+	if rt.NativeArmyRosterVersion != "" {
+		if err := engine.InitializeNativeArmyRoster(&s); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, id := range []string{"z", "a"} {
 		s.Units = append(s.Units, engine.Unit{ID: id, TypeID: rt.Units[0].ID, OwnerID: "account-7", TileID: "home", Domain: engine.DomainLand, Movement: 2, MaxMovement: 2, Health: 1, MaxHealth: 1})
@@ -130,6 +138,18 @@ func TestNativeLifecycleActualPostgresHistoryRestartAndForeignNoninterference(t 
 		}
 	}
 	state := nativeLifecycleServiceFixture(t)
+	state, err = engine.InitializeAIOrdinaryBodyHistory(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err = engine.InitializeAIEvidenceVerification(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err = engine.InitializeAIPhysicalBodyHistory(state)
+	if err != nil {
+		t.Fatal(err)
+	}
 	sources := engine.Sources{Clock: fixedClock{time.Unix(100, 0)}, IDs: &fixedIDs{}, RNG: fixedRNG{}}
 	for i, body := range []struct{ kind, payload string }{{engine.CommandArmyCreate, `{"army_id":"ordered","unit_ids":["z","a"]}`}, {engine.CommandArmyLeave, `{"army_id":"ordered","unit_id":"a"}`}, {engine.CommandMoveUnit, `{"unit_id":"a","path":["next"]}`}, {engine.CommandDisband, `{"unit_id":"z"}`}} {
 		next, events, _, err := engine.Apply(state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: body.kind, ActorPlayerID: "account-7", Type: body.kind, Payload: []byte(body.payload)}, state.Rules, sources)
@@ -214,6 +234,22 @@ func TestNativeLifecycleActualPostgresHistoryRestartAndForeignNoninterference(t 
 	}
 	if len(memory.Members) != 1 || memory.Members[0].UnitID != "a" || memory.Members[0].ArrivalMutation != 0 || len(memory.Armies) != 0 {
 		t.Fatal("actual source removal/group replay retained wrong current lineage", memory)
+	}
+	bodies, err := gateway.PhysicalBodyObservationHistory(ctx, 44, "account-7", 4, ai.PhysicalBodyHistoryCursor{ActorOrdinal: -1}, 128)
+	if err != nil || !bodies.Complete || len(bodies.Bodies) != 4 {
+		t.Fatal("actual body spans", bodies, err)
+	}
+	for i, bounds := range [][2]uint64{{0, 2}, {2, 3}, {3, 4}, {4, 5}} {
+		span := bodies.Bodies[i].Observation.Lifecycle
+		if span == nil || span.BeforeMutation != bounds[0] || span.AfterMutation != bounds[1] {
+			t.Fatal("actual body/callback span mismatch", i, span)
+		}
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE gameplay_events SET payload_json=jsonb_set(payload_json,'{ai_observations,physical_bodies,0,lifecycle,native_identity_hash}',to_jsonb($1::text)) WHERE sequence=1`, strings.Repeat("b", 64)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gateway.PhysicalBodyObservationHistory(ctx, 44, "account-7", 4, ai.PhysicalBodyHistoryCursor{ActorOrdinal: -1}, 128); err == nil {
+		t.Fatal("substituted participant birth admitted as actual body span")
 	}
 	if _, err := db.ExecContext(ctx, `UPDATE gameplay_events SET payload_json=jsonb_set(payload_json,'{ai_observations,lifecycle,1,native_identity_hash}',to_jsonb($1::text)) WHERE sequence=1`, strings.Repeat("b", 64)); err != nil {
 		t.Fatal(err)
