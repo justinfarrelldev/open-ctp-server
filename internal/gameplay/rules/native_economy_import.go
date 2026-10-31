@@ -99,6 +99,10 @@ func ImportNativeEconomicPipeline(directory string, runtime RuntimeRules) (*Runt
 	if err != nil {
 		return nil, err
 	}
+	p.Infection, err = importNativeEconomicInfection(directory)
+	if err != nil {
+		return nil, err
+	}
 	p.PipelineVersion = NativeEconomicPipelineV1
 	return p, nil
 }

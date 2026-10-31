@@ -78,6 +78,9 @@ func (i *Inspector) OwnNativeEconomicForecast(ctx context.Context, request OwnEc
 		if result == nil {
 			return nil, nil
 		}
+		if !result.ProductionKnown {
+			out.SourceSliderMoney = nil
+		}
 		if out.SourceSliderMoney != nil {
 			out.SourceSliderMoney.Cities = append(out.SourceSliderMoney.Cities, NativeSourceCityMoney{ID: city.ID, GrossGold: result.GrossGold, NetGoldBeforeExplicitCosts: int64(result.NetGold) + int64(result.Wages) + int64(result.Upkeep), Wages: result.Wages, Upkeep: result.Upkeep})
 		}
@@ -86,7 +89,11 @@ func (i *Inspector) OwnNativeEconomicForecast(ctx context.Context, request OwnEc
 			counts = request.Specialists
 		}
 		f := func(value float64) *float64 { return &value }
-		metrics := NativeCityEconomicMetrics{Value: f(float64(result.Value)), GrossProduction: f(float64(result.GrossProduction)), GrowthRate: f(float64(result.GrowthRate)), GrossGold: f(float64(result.GrossGold))}
+		metrics := NativeCityEconomicMetrics{GrowthRate: f(float64(result.GrowthRate)), GrossGold: f(float64(result.GrossGold))}
+		if result.ProductionKnown {
+			metrics.Value = f(float64(result.Value))
+			metrics.GrossProduction = f(float64(result.GrossProduction))
+		}
 		var bounds *NativePopulationForecast
 		if result.HappinessKnown {
 			metrics.Happiness = f(result.Happiness)
@@ -168,12 +175,17 @@ func (i *Inspector) OwnNativeCityMetrics(ctx context.Context, cityID, actor stri
 	if err != nil {
 		return nil, err
 	}
-	value, err := nativeInt(float64(effects.value + city.Yields.Production + cache.NetGold + cache.RouteGold))
-	if err != nil {
-		return nil, err
-	}
 	f := func(v float64) *float64 { return &v }
-	return &NativeCityEconomicMetrics{Value: f(float64(value)), GrossProduction: f(float64(cache.GrossProduction)), GrossGold: f(float64(cache.GrossGold)), GrowthRate: f(float64(cache.GrowthRate)), Happiness: f(cache.Happiness)}, ctx.Err()
+	metrics := &NativeCityEconomicMetrics{GrossGold: f(float64(cache.GrossGold)), GrowthRate: f(float64(cache.GrowthRate)), Happiness: f(cache.Happiness)}
+	if !nativeCityInfectionEnabled(i.runtime) || cache.ProductionKnown {
+		value, err := nativeInt(float64(effects.value + city.Yields.Production + cache.NetGold + cache.RouteGold))
+		if err != nil {
+			return nil, err
+		}
+		metrics.Value = f(float64(value))
+		metrics.GrossProduction = f(float64(cache.GrossProduction))
+	}
+	return metrics, ctx.Err()
 }
 
 func (i *NativeEconomicInspector) populationBounds(ctx context.Context, city City, counts map[string]int, social EconomicSocialSettings, happiness float64) (*NativePopulationForecast, error) {

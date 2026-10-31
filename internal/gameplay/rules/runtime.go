@@ -665,6 +665,9 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 	if err := json.Unmarshal(definitions, &top); err != nil {
 		return RuntimeRules{}, errors.New("rules definitions are malformed")
 	}
+	if err := validateNativeEconomicInfectionJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validateNativeTransitJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}

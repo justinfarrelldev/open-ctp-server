@@ -17,13 +17,21 @@ func nativeEconomicYield(state State, city City, runtime *rules.RuntimeRules) (e
 	if err != nil {
 		return economicYield{}, err
 	}
-	if result == nil || !result.HappinessKnown {
+	if result == nil || !result.ProductionKnown || !result.HappinessKnown {
 		return economicYield{}, ErrNativeEconomyUnavailable
 	}
 	return economicYield{yield: result.Yield(), franchiseOwnerID: result.FranchiseOwnerID, franchiseLoss: result.FranchiseLoss, grossProduction: result.GrossProduction, grossGold: result.GrossGold, netGold: result.NetGold + result.Wages + result.Upkeep, wages: result.Wages, upkeep: result.Upkeep}, nil
 }
 
 func advanceNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeRules, annualContexts ...*nativeAnnualContext) error {
+	if nativeCityInfectionEnabled(runtime) {
+		if city.NativeEconomy == nil || city.NativeEconomy.Infection == nil {
+			return ErrNativeEconomyUnavailable
+		}
+		if city.NativeEconomy.Infection.BioTurns > 0 || city.NativeEconomy.Infection.NanoTurns > 0 {
+			return fmt.Errorf("native active infection requires actual counter/route encounter spread callbacks")
+		}
+	}
 	ctx := context.Background()
 	var annual *nativeAnnualContext
 	var inspector *NativeEconomicInspector
@@ -50,7 +58,7 @@ func advanceNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeRu
 	if err != nil {
 		return err
 	}
-	if result == nil || (!result.HappinessKnown && !(nativePipeline(runtime) && city.NativeEconomy.OwnerTransition)) {
+	if result == nil || !result.ProductionKnown || (!result.HappinessKnown && !(nativePipeline(runtime) && city.NativeEconomy.OwnerTransition)) {
 		return ErrNativeEconomyUnavailable
 	}
 	if nativePipeline(runtime) {
@@ -70,7 +78,7 @@ func advanceNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeRu
 		if err != nil {
 			return err
 		}
-		if result == nil || (!result.HappinessKnown && !city.NativeEconomy.OwnerTransition) {
+		if result == nil || !result.ProductionKnown || (!result.HappinessKnown && !city.NativeEconomy.OwnerTransition) {
 			return ErrNativeEconomyUnavailable
 		}
 		// Food/production were processed before support sales; science/trade and
@@ -80,6 +88,7 @@ func advanceNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeRu
 		result.FoodDelta = before.FoodDelta
 		result.GrowthRate = before.GrowthRate
 		result.GrossProduction = before.GrossProduction
+		result.ProductionKnown = before.ProductionKnown
 		result.NetProduction = before.NetProduction
 		result.FranchiseLoss = before.FranchiseLoss
 		result.Wages = before.Wages
@@ -103,6 +112,7 @@ func advanceNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeRu
 	if annual != nil && annual.production != nil {
 		if production, known := annual.production[city.ID]; known {
 			result.GrossProduction = production.GrossProduction
+			result.ProductionKnown = production.ProductionKnown
 			result.NetProduction = production.NetProduction
 			result.FranchiseLoss = production.FranchiseLoss
 		}

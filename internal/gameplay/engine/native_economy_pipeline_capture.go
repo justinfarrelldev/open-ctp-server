@@ -25,6 +25,15 @@ func transferNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeR
 	p.OwnerID = city.OwnerID
 	p.OwnerTransition = true
 	p.Evaluated = false
+	p.ProductionKnown = false
+	if p.Infection != nil {
+		p.Infection.OwnerID = city.OwnerID
+		p.Infection.BioTurns = 0
+		p.Infection.NanoTurns = 0
+		p.Infection.BioBy = -1
+		p.Infection.NanoBy = -1
+		p.Infection.Turn = state.Phase.Turn
+	}
 	p.Timed = 0
 	if p.Capital != nil {
 		p.Capital.OwnerID = city.OwnerID

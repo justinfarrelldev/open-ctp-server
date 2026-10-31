@@ -91,12 +91,13 @@ func (c *nativeAnnualContext) prepareProduction(ids []string) error {
 		if err != nil {
 			return err
 		}
-		if result == nil {
+		if result == nil || !result.ProductionKnown {
 			return ErrNativeEconomyUnavailable
 		}
 		c.production[id] = *result
 		city.Yields = result.Yield()
 		city.NativeEconomy.GrossProduction = result.GrossProduction
+		city.NativeEconomy.ProductionKnown = result.ProductionKnown && nativeCityInfectionEnabled(c.inspector.runtime)
 		if result.FranchiseLoss > 0 {
 			addFranchiseProduction(c.state, result.FranchiseOwnerID, result.FranchiseLoss)
 		}

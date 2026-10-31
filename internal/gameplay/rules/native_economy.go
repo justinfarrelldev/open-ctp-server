@@ -20,6 +20,7 @@ const NativeGoldStatsVersion = "ctp2-source-gold-statistics-v1"
 
 type RuntimeNativeEconomy struct {
 	GoldStatsVersion    string                             `json:"gold_stats_version,omitempty"`
+	Infection           *NativeEconomicInfection           `json:"infection,omitempty"`
 	WorldEcology        *NativeWorldEcology                `json:"world_ecology,omitempty"`
 	PipelineGovernments []NativeEconomicPipelineGovernment `json:"pipeline_governments,omitempty"`
 	PipelineConstants   *NativeEconomicPipelineConstants   `json:"pipeline_constants,omitempty"`
@@ -248,6 +249,14 @@ func ValidateNativeEconomy(runtime RuntimeRules) error {
 	}
 	if p.PipelineVersion != "" && (p.PipelineVersion != NativeEconomicPipelineV1 || p.Version != NativeEconomyVersionV2) {
 		return fmt.Errorf("unsupported native economic pipeline")
+	}
+	if p.Infection != nil {
+		if p.PipelineVersion != NativeEconomicPipelineV1 {
+			return fmt.Errorf("infection without native pipeline")
+		}
+		if err := validateNativeEconomicInfection(p.Infection); err != nil {
+			return err
+		}
 	}
 	if p.WorldEcology != nil {
 		if p.PipelineVersion != NativeEconomicPipelineV1 {

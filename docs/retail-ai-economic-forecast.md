@@ -356,13 +356,13 @@ Parent659 actualSourceEvents cursor design now separates logical FrameTurn/birth
 
 Departure type binding review caught an additional genuine runtime RED: same private local handle could finalize a changed source TypeID while other references remained equal. Exact private before TypeID now binds finalization as documented; changed type rejects without consuming handle. `/tmp/ctp-native-physical-departure-type-{runtime-red,green,vet}.log`; focused full relevant lifecycle/physical/army/departure tests under race and whole vet GREEN. Parent integration must preserve this extra field, not just an owner/placement match. No public full Kill or material ledger claim.
 
-## Historical lane recovery: genuine infection history and independent production knownness (partial)
-
-This subsection describes the separate `cb32c769630ea0729025feb9577c655ed6063d30` lane dependency. The material/death/Gold parent increment alone does not import that infection feature.
+## Restart recovery: genuine infection history and independent production knownness (partial)
 
 Recovered durable uncommitted WIP after6b304a1 from transcript467adb40; exact extraction/replay/provenance in `/home/justi/Projects/ctp-ai-parity-recovery/economy/recovery.md`. Deleted old `/tmp` logs are not claimed recovered. Explicit optional source infection metadata imports actual Const fields. City constructor retains source Bio/NanoTurns=-1 and authors=-1; real ownership reset uses0/-1. Existing native happiness timer remains sole timer store. Bio production loss follows laborers BEFORE crime (`CityData.cpp1209`). Old missing counters cannot certify production/value, but independent food/growth/gold/happiness remain available. `ProductionKnown` is established only by an actual supported preproduction callback, never current numeric cache/query/history guess. Source current metrics preserve that independent knownness.
 
 This recovered increment does NOT complete infection: real active-year counter decrement/spread callbacks/route order are still explicitly unavailable. Missing old history remains unknown. Static/source shape, genuine constructor/bio arithmetic, current knownness, privacy, clone and transfer tests are preserved; full route/death/readiness/sourceclock/native-game task remains OPEN. Source raw source excerpts and historical RED/GREEN tool outputs persisted in recovery/economy; fresh gates supersede lost logs.
+
+Parent now integrates this separate infection/production-knownness increment while preserving the newer material, Gold, source-frame, queue, context and environment roots. Fresh selected full-repository tests with actual TEMP PostgreSQL, six full affected race suites, vet and exact493-production-file freeze pass; persistent evidence `/home/justi/Projects/ctp-ai-parity-recovery/infection-parent-{focused,all,race,vet}.log`. This verifies the constructor/history/production component, not the still-missing full decrement/spread/route callback family or native games.
 
 ## Retained material support, actual source death and clock joins (full lane still OPEN)
 

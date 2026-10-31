@@ -23,6 +23,8 @@ const NativeEconomicForecastVersion = "ctp2-source-own-economic-forecast-v1"
 // caches are unknown, never reconstructed from integer Happiness/CrimePercent.
 // All fields are required in persisted nonnil state, including explicit zeros.
 type NativeCityEconomyState struct {
+	Infection           *NativeCityInfection    `json:"infection,omitempty"`
+	ProductionKnown     bool                    `json:"production_known,omitempty"`
 	OwnerTransition     bool                    `json:"owner_transition,omitempty"`
 	ManualSaleTurn      *int                    `json:"manual_sale_turn,omitempty"`
 	Capital             *NativeCapitalCostState `json:"capital,omitempty"`
@@ -116,6 +118,7 @@ func cloneNativeCityEconomy(p *NativeCityEconomyState) *NativeCityEconomyState {
 		return nil
 	}
 	next := *p
+	next.Infection = cloneNativeCityInfection(p.Infection)
 	if p.ManualSaleTurn != nil {
 		turn := *p.ManualSaleTurn
 		next.ManualSaleTurn = &turn
@@ -142,6 +145,12 @@ func validateNativeCityEconomy(state State, city City, runtime *rules.RuntimeRul
 		if math.IsNaN(value) || math.IsInf(value, 0) || math.Abs(value) > 1<<53 {
 			return fmt.Errorf("nonfinite/unbounded native city cache")
 		}
+	}
+	if err := validateNativeCityInfection(state, city, runtime); err != nil {
+		return err
+	}
+	if p.ProductionKnown && (!nativeCityInfectionEnabled(runtime) || p.Infection == nil) {
+		return fmt.Errorf("unbound native source production certification")
 	}
 	if p.Ecology != nil && !nativePipeline(runtime) {
 		return fmt.Errorf("unbound native ecology")
@@ -180,6 +189,7 @@ func initializeNativeCityEconomy(state *State, cityID string, runtime *rules.Run
 		}
 	}
 	city.NativeEconomy = &NativeCityEconomyState{Version: runtime.NativeEconomy.Version, OwnerID: city.OwnerID, CityID: city.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Happiness: float64(difficulty.BaseContentment)}
+	initializeNativeCityInfection(state, city, runtime)
 	if nativeWorldEcologyEnabled(runtime) {
 		nation := nationForID(state, nationForPlayer(*state, city.OwnerID))
 		nation.MaxCityCount = max(nation.MaxCityCount, ownedCityCount(*state, city.OwnerID))
@@ -194,6 +204,7 @@ func initializeNativeCityEconomy(state *State, cityID string, runtime *rules.Run
 }
 
 type NativeCityEconomicResult struct {
+	ProductionKnown                                                                                                                          bool
 	ProducedFood, GrossProduction, NetProduction, GrossGold, NetGold, Science, Wages, Upkeep, RouteGold, ConvertedGold, FranchiseLoss, Value int
 	FoodConsumed, FoodDelta, Happiness, NextCrime                                                                                            float64
 	GrowthRate                                                                                                                               int
@@ -204,10 +215,11 @@ type NativeCityEconomicResult struct {
 }
 
 func (r NativeCityEconomicResult) State() *NativeCityEconomyState {
-	if !r.HappinessKnown {
+	if !r.HappinessKnown || !r.ProductionKnown {
 		return nil
 	}
 	next := r.cache
+	next.ProductionKnown = r.ProductionKnown && next.Infection != nil
 	next.Evaluated = true
 	next.RouteGold = r.RouteGold
 	next.ProducedFood = r.ProducedFood
@@ -447,7 +459,7 @@ func (i *NativeEconomicInspector) City(ctx context.Context, cityID, actor string
 	}
 	specialists := i.specialists(*nation)
 	c := i.runtime.NativeEconomy.Constants
-	result := &NativeCityEconomicResult{GrossGold: basis.Gold, cache: *city.NativeEconomy}
+	result := &NativeCityEconomicResult{GrossGold: basis.Gold, ProductionKnown: true, cache: *city.NativeEconomy}
 	result.cache.Turn = i.state.Phase.Turn
 	result.cache.ConvertedToPlayerID = city.ConvertedToPlayerID
 	// citydata.h declares gross/produced food DOUBLE. Preserve the building
@@ -469,6 +481,15 @@ func (i *NativeEconomicInspector) City(ctx context.Context, cityID, actor string
 	production += nativeStep(math.Ceil(float64(production)*effects.wonderProduction*.01), &err)
 	production = nativeStep(math.Ceil(float64(production)*government["ProductionCoef"]), &err)
 	production += nativeStep(float64(city.Specialists["POP_LABORER"]*specialists[2]), &err)
+	if nativeCityInfectionEnabled(i.runtime) {
+		if city.NativeEconomy.Infection == nil {
+			result.ProductionKnown = false
+			result.Unavailable = append(result.Unavailable, "missing native raw bio infection history")
+			production = 0
+		} else if city.NativeEconomy.Infection.BioTurns > 0 {
+			production -= nativeStep(math.Ceil(float64(production)*c.BioInfectionProductionCoef), &err)
+		}
+	}
 	result.GrossProduction = production
 	production -= max(0, nativeStep(math.Ceil(float64(production)*city.NativeEconomy.Crime), &err))
 	result.FranchiseOwnerID = cityFranchiseOwnerID(city)
@@ -545,13 +566,15 @@ func (i *NativeEconomicInspector) City(ctx context.Context, cityID, actor string
 	if err != nil {
 		return nil, err
 	}
-	result.Value = nativeStep(float64(effects.value+result.NetProduction+result.NetGold+result.RouteGold), &err)
+	if result.ProductionKnown {
+		result.Value = nativeStep(float64(effects.value+result.NetProduction+result.NetGold+result.RouteGold), &err)
+	}
 	if err != nil {
 		return nil, err
 	}
 	result.Happiness, result.NextCrime, result.cache, err = i.happiness(ctx, city, *nation, settings, government, effects, result.cache, false)
 	if err != nil {
-		result.Unavailable = []string{err.Error()}
+		result.Unavailable = append(result.Unavailable, err.Error())
 	} else {
 		result.HappinessKnown = true
 	}
