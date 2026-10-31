@@ -259,17 +259,18 @@ type TileOverlay struct {
 // Tile is canonical server terrain/access input for unit transitions. Coordinates
 // are used only to validate submitted adjacent path steps.
 type Tile struct {
-	InfluenceCityID string `json:"influence_city_id,omitempty"`
-	ID              string `json:"id"`
-	X               int    `json:"x"`
-	Y               int    `json:"y"`
-	Terrain         string `json:"terrain"`
-	River           bool   `json:"river,omitempty"`
-	GoodID          string `json:"good_id,omitempty"`
-	OwnerID         string `json:"owner_id,omitempty"`
-	Open            bool   `json:"open"`
-	Pollution       int    `json:"pollution,omitempty"`
-	Ruin            *Ruin  `json:"ruin,omitempty"`
+	NativeEnvironment *NativeCellEnvironment `json:"native_environment,omitempty"`
+	InfluenceCityID   string                 `json:"influence_city_id,omitempty"`
+	ID                string                 `json:"id"`
+	X                 int                    `json:"x"`
+	Y                 int                    `json:"y"`
+	Terrain           string                 `json:"terrain"`
+	River             bool                   `json:"river,omitempty"`
+	GoodID            string                 `json:"good_id,omitempty"`
+	OwnerID           string                 `json:"owner_id,omitempty"`
+	Open              bool                   `json:"open"`
+	Pollution         int                    `json:"pollution,omitempty"`
+	Ruin              *Ruin                  `json:"ruin,omitempty"`
 }
 
 type Unit struct {
@@ -1141,6 +1142,9 @@ func ValidateState(state State) error {
 	if err := validateNativeSourceTurn(state, nil); err != nil {
 		return err
 	}
+	if err := validateSourceCellEnvironments(state); err != nil {
+		return err
+	}
 	if err := validateNativeObserverLifecycle(state); err != nil {
 		return err
 	}
@@ -1523,6 +1527,9 @@ func DecodeCanonicalStateJSON(data []byte) (State, error) {
 }
 
 func decodeCanonicalStateJSON(data []byte) (State, error) {
+	if err := validateSourceCellEnvironmentJSON(data); err != nil {
+		return State{}, err
+	}
 	if err := validateNativeWorldStateJSON(data); err != nil {
 		return State{}, err
 	}
@@ -1587,6 +1594,7 @@ func cloneStateForNormalization(state State) State {
 	}
 	state.Tiles = append([]Tile(nil), state.Tiles...)
 	for index := range state.Tiles {
+		state.Tiles[index].NativeEnvironment = cloneNativeCellEnvironment(state.Tiles[index].NativeEnvironment)
 		if state.Tiles[index].Ruin != nil {
 			ruin := *state.Tiles[index].Ruin
 			state.Tiles[index].Ruin = &ruin

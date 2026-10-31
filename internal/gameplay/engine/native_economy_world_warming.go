@@ -9,12 +9,10 @@ import (
 )
 
 func (g *nativeWorldGrid) mountain(index int) bool {
-	terrain, _ := g.runtime.Movement.Terrain(g.state.Tiles[index].Terrain)
-	return terrain.Allows("mountain")
+	return g.movement(index)&rules.NativeMoveMountain != 0
 }
 func (g *nativeWorldGrid) land(index int) bool {
-	terrain, _ := g.runtime.Movement.Terrain(g.state.Tiles[index].Terrain)
-	return terrain.Allows(DomainLand)
+	return g.movement(index)&rules.NativeMoveLand != 0
 }
 func (g *nativeWorldGrid) nextToWater(index int, diagonal bool) bool {
 	tile := g.state.Tiles[index]
@@ -40,20 +38,42 @@ func (g *nativeWorldGrid) shallow(index int) error {
 	}
 	g.state.Tiles[index].Terrain = "TERRAIN_WATER_SHALLOW"
 	g.state.Tiles[index].River = false
-	return nil
+	return setSourceCellEnvironment(g.state, index, rules.NativeMoveSea|rules.NativeMoveShallowWater, true)
 }
 
-// Actual native flooding cannot invent a canonical cell-unit insertion order.
-// The shared physical-order/removal hook is supplied by the lifecycle lane.
-// Until that dependency arrives, affected nonempty cells fail closed atomically.
-func (g *nativeWorldGrid) floodOccupants(index int) error {
+// FloodArmies iterates the actual cell insertion roster in reverse. Its
+// Sea|Shallow correction is distinct from the later whole-stack CanEnter test.
+func (g *nativeWorldGrid) floodOccupants(ctx context.Context, index int) error {
 	tileID := g.state.Tiles[index].ID
 	if g.occupiedTiles[tileID] {
-		return fmt.Errorf("native flood requires actual physical cell-unit order")
+		ids, err := g.sourceCellRoster(tileID)
+		if err != nil {
+			return err
+		}
+		for n := len(ids) - 1; n >= 0; n-- {
+			unit, known := unitByID(*g.state, ids[n])
+			if !known {
+				return ErrNativePhysicalOrderUnknown
+			}
+			survives, err := nativeFloodWaterSurvivor(g.runtime, *unit)
+			if err != nil {
+				return err
+			}
+			if survives {
+				continue
+			}
+			removeUnitAndCargo(g.state, unit.ID)
+			if g.state.NativePhysicalOrderError != nil {
+				return g.state.NativePhysicalOrderError
+			}
+		}
+		pruneArmiesToExistingUnits(g.state)
 	}
 	for _, city := range append([]City(nil), g.state.Cities...) {
 		if city.TileID == tileID {
-			removeCityByID(g.state, city.ID)
+			if err := DestroyNativeCity(ctx, g.state, city.ID); err != nil {
+				return err
+			}
 		}
 	}
 	removeOverlaysOnTile(g.state, tileID)
@@ -101,7 +121,7 @@ func (g *nativeWorldGrid) warmingPhase(ctx context.Context, phase int) ([]bool, 
 					target = transition.To
 				}
 			}
-			terrain, known := g.runtime.Movement.Terrain(target)
+			terrain, known := g.connectivity.Cell(target, nil)
 			if !known {
 				return nil, ErrNativeEconomyUnavailable
 			}
@@ -109,13 +129,18 @@ func (g *nativeWorldGrid) warmingPhase(ctx context.Context, phase int) ([]bool, 
 				flood[n] = true
 				continue
 			}
-			if terrain.Allows(DomainSea) {
+			wasLand := g.land(n) || g.mountain(n)
+			if terrain.Movement&rules.NativeMoveSea != 0 && terrain.Movement&rules.NativeMoveShallowWater == 0 {
 				target = "TERRAIN_WATER_SHALLOW"
 				flood[n] = true
 			}
 			tile.Terrain = target
-			if target == "TERRAIN_WATER_SHALLOW" && target != original {
-				if err := g.floodOccupants(n); err != nil {
+			// GWPhase changes the record before MakeBeaches recalculates movement.
+			if tile.NativeEnvironment != nil {
+				tile.NativeEnvironment.TerrainID = target
+			}
+			if target == "TERRAIN_WATER_SHALLOW" && target != original && wasLand {
+				if err := g.floodOccupants(ctx, n); err != nil {
 					return nil, err
 				}
 			}
@@ -299,6 +324,9 @@ func (g *nativeWorldGrid) regenerateRivers(ctx context.Context) error {
 						return ErrNativeEconomyUnavailable
 					}
 					g.state.Tiles[current].Terrain = "TERRAIN_WATER_BEACH"
+					if err := setSourceCellEnvironment(g.state, current, rules.NativeMoveSea|rules.NativeMoveShallowWater, true); err != nil {
+						return err
+					}
 					break
 				}
 				visited[target] = true
@@ -332,7 +360,7 @@ func applyNativeGlobalWarming(ctx context.Context, state *State, runtime *rules.
 		for x := 0; x < g.width; x++ {
 			n := g.indices[[2]int{x, y}]
 			if flood[n] && !g.water(n) {
-				if err := g.floodOccupants(n); err != nil {
+				if err := g.floodOccupants(ctx, n); err != nil {
 					return err
 				}
 				if err := g.shallow(n); err != nil {
@@ -353,37 +381,84 @@ func applyNativeGlobalWarming(ctx context.Context, state *State, runtime *rules.
 	if err := g.makeBeaches(ctx); err != nil {
 		return err
 	}
-	// Final actual stack/city pass must use source physical movement/order,
-	// supplied by the same ordinary lifecycle lane, not sorted IDs/AI memory.
-	for _, unit := range state.Units {
-		if unit.TransportID != "" || unit.InSpace {
-			continue
-		}
-		index, known := g.indexForTileID(unit.TileID)
-		if !known {
-			return ErrNativeEconomyUnavailable
-		}
-		if g.water(index) {
-			return fmt.Errorf("native warming final stack movement/order unavailable")
-		}
-	}
-	for _, city := range append([]City(nil), state.Cities...) {
-		index, known := g.indexForTileID(city.TileID)
-		if !known {
-			return ErrNativeEconomyUnavailable
-		}
-		definition, known := runtime.Unit(city.TypeID)
-		if !known || definition.Mobility == nil {
-			return ErrNativeEconomyUnavailable
-		}
-		mask := definition.Mobility.Movement
-		if g.water(index) && mask&rules.NativeMoveSea == 0 || !g.water(index) && mask&rules.NativeMoveLand == 0 {
-			removeCityByID(state, city.ID)
-		}
-	}
-	return nil
+	return g.finishWarmingOccupants(ctx)
 }
 func (g *nativeWorldGrid) indexForTileID(id string) (int, bool) {
 	index, known := g.tileIDs[id]
 	return index, known
+}
+
+func (g *nativeWorldGrid) sourceCellRoster(tileID string) ([]string, error) {
+	if g.physical == nil {
+		var err error
+		g.physical, err = PrepareSourcePhysicalRosters(*g.state)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return g.physical.Cell(tileID)
+}
+
+func (g *nativeWorldGrid) finishWarmingOccupants(ctx context.Context) error {
+	var movement *sourceCellStackMovement
+	if len(g.state.Units) > 0 {
+		var err error
+		movement, err = prepareSourceCellStackMovement(*g.state, g.runtime)
+		if err != nil {
+			return err
+		}
+		movement.currentMovementKnownFromActualMakeBeaches = g.currentMovementKnownFromActualMakeBeaches
+	}
+	// World::GlobalWarming522: X-major whole CELL stack, then that cell's city.
+	for x := 0; x < g.width; x++ {
+		for y := 0; y < g.height; y++ {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			index := g.indices[[2]int{x, y}]
+			tile := g.state.Tiles[index]
+			if movement != nil {
+				ids, err := movement.physical.Cell(tile.ID)
+				if err != nil {
+					return err
+				}
+				if len(ids) > 0 {
+					canEnter, err := movement.cell(*g.state, ids, tile)
+					if err != nil {
+						return err
+					}
+					if !canEnter {
+						for n := len(ids) - 1; n >= 0; n-- {
+							removeUnitAndCargo(g.state, ids[n])
+							if g.state.NativePhysicalOrderError != nil {
+								return g.state.NativePhysicalOrderError
+							}
+						}
+						pruneArmiesToExistingUnits(g.state)
+					}
+				}
+			}
+			city, known := cityByTile(*g.state, tile.ID)
+			if !known {
+				continue
+			}
+			definition, known := g.runtime.Unit(city.TypeID)
+			if !known || definition.Mobility == nil {
+				return ErrNativeEconomyUnavailable
+			}
+			if err := rules.ValidateRuntimeUnitMobility(definition.Mobility); err != nil {
+				return err
+			}
+			mask := definition.Mobility.Movement
+			if g.water(index) && mask&rules.NativeMoveSea == 0 || !g.water(index) && mask&rules.NativeMoveLand == 0 {
+				if err := DestroyNativeCity(ctx, g.state, city.ID); err != nil {
+					return err
+				}
+				if movement != nil {
+					delete(movement.cities, tile.ID)
+				}
+			}
+		}
+	}
+	return nil
 }

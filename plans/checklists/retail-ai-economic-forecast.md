@@ -80,3 +80,17 @@ Approved bounded intermediate: shared ordinary economy, **not** native numerical
 - [ ] Actual SourceCell/Actor/CargoUnitRoster dependency +ordered flood/readiness/cargo/finalstack callbacks and source identity journal; conditional occupied branches remain unavailable.
 - [ ] Parent source phase driver/genesis and shared PW body/effect/visibility wiring; disease/remaining lifecycle+monetary/controller/default-game/SQL/CAS/replay/performance acceptance still REQUIRED.
 - [x] SMALL public SourceActorCityRoster wrapper: same actual NativeEconomy.CityOrder authority, pinned selected v2/pipeline/header/complete-own-cohort validation, owned result, nil/foreign/invalid unknown; canonical storage sorting never changes physical append order. Focused source tests/race/vet GREEN; no new city store or history backfill. Master retains the full real generic physical journal (not the worker-local optional omission).
+- [x] Shared SourceCellStackCanEnter: actual cell roster/order, raw source movement/intersection/first-owner city/air/boat-wonder branches, current applicable road/OceanRoad (AI082), owned snapshot indexes; same parent current effect resolver, no legacy Domain preflight substitute.
+- [x] Optional actual NativeCellEnvironment version/bindings/known0/canal-clear retained across restart, strict decode/deep clone; genuine RecalculateSourceCellEnvironment only, no load/query backfill. Required unknown trade-cell membership fails closed.
+- [ ] Parent ordinary PW/recalc consumers and all actual world terrain/cargo/stack/city aftermath still must consume shared source environment/predicate; actual both-controller occupied WorldBegin RED now preserved for next GREEN, not component completion.
+
+### Actual occupied world / city death increment (full acceptance OPEN)
+- [x] Actual both-controller WorldBegin AI081 reverse physical cell/cargo/actor/army deletion, real shallow-only/sea survivors vsair/carrier/cargo deaths,8 draws/treasury/restart/original-input replay.
+- [x] Actual phase0 distinct whole-cell final KillList and AIR survival,4 draws; actual MakeBeaches water-city death precedes final own-city exemption (Go chronology port gap RED/GREEN).
+- [x] Real ALL-cell MakeBeaches source movement precedence, current canonical ENV/raw base world predicates, explicit direct sea-not-shallow/wasLand/scratch chronology; no legacy Domains bit inference.
+- [x] Genuine fresh0/0/1 complete actual prePW grid initializes raw BASE ENV including0; all-cell preflight/invalid/prior/unknown no partial publication, oldnil unknown, parentdc strong history/envelope guards preserved.
+- [x] Shared DestroyNativeCity(ctx,state*,id) selected no-route death callback, real wonder destruction/nativecityorder/loss/influence, actual paidincome/treasury/maxcityhistory preserved; WORLD starvation same actual ctx/kernel, old behavior unchanged.
+- [x] No current trade proof from stale cached positive/negative ENV; exact all-cell real setter execution-only proof stays in private world batch, no public/query/clone certificate.
+- [ ] Actual touching-route order/path/object lifecycle +ownerloss/EOP/sourcecity lifetime journal still required; no-route death checkpoint is NOT full city lifecycle acceptance.
+- [ ] Genuine actor ARMY-array and source IN_WORMHOLE dependency awaited fromscheduler before readiness overbudget; no ActorUNIT/IDsort substitute.
+- [ ] Actual full phased native driver/year/lateWonders/Science/readiness/infection/trade/history/monetary/controller/SQL/CAS/huge-map/time/default-game closure remains required, no partial activation.

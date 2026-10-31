@@ -1,13 +1,14 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"math"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-func advanceNativePipelinePopulation(state *State, city *City, runtime *rules.RuntimeRules, result *NativeCityEconomicResult, e nativeEconomicEffects) error {
+func advanceNativePipelinePopulation(ctx context.Context, state *State, city *City, runtime *rules.RuntimeRules, result *NativeCityEconomicResult, e nativeEconomicEffects) error {
 	partial := int64(city.NativeEconomy.PartialPopulation)
 	if result.FoodDelta < 0 && result.GrowthRate < 0 {
 		if city.StarvationTurns > 0 {
@@ -40,6 +41,9 @@ func advanceNativePipelinePopulation(state *State, city *City, runtime *rules.Ru
 		recordAICityPopulation(state, *city, previous)
 	}
 	if city.Population <= 0 {
+		if nativeWorldEcologyEnabled(runtime) {
+			return DestroyNativeCity(ctx, state, city.ID)
+		}
 		removeCityByID(state, city.ID)
 	}
 	return nil

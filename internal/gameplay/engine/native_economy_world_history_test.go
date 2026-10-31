@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+	"github.com/justinfarrelldev/open-ctp-server/internal/topology"
 	"os"
 	"path/filepath"
 	"testing"
@@ -43,6 +44,9 @@ func nativeWorldHistoryState(t *testing.T) (State, *rules.RuntimeRules) {
 	state.Cities = nil
 	state.Units = nil
 	state.Pollution = nil
+	grid, _ := topology.New(topology.Flat, 2, 2)
+	state.Topology = &grid
+	state.Tiles = append(state.Tiles, Tile{ID: "unowned-fourth", X: 1, Y: 1, Terrain: "TERRAIN_PLAINS"})
 	for n := range state.Nations {
 		state.Nations[n].NativeEconomy = nil
 	}
@@ -120,5 +124,53 @@ func TestNativeWorldHistoryClosedExactArraysRejectMissingAndNullEntries(t *testi
 		if err := json.Unmarshal(body, &p); err == nil {
 			t.Fatalf("unclosed event history accepted %s", bad)
 		}
+	}
+}
+
+func TestNativeWorldGenuineFreshConstructorCreatesRawCellEnvironmentAtomically(t *testing.T) {
+	state, _ := nativeWorldHistoryState(t)
+	for _, tile := range state.Tiles {
+		if tile.NativeEnvironment == nil || tile.NativeEnvironment.CanalTunnelCleared || tile.NativeEnvironment.RulesHash != state.Rules.ContentHash || tile.NativeEnvironment.TerrainID != tile.Terrain {
+			t.Fatal("fresh rawcellENV missing orhistoricclearinvented", tile)
+		}
+	}
+}
+
+func TestNativeWorldFreshEnvironmentPreflightsAllCellsAndRejectsPriorPWOrUnknownSource(t *testing.T) {
+	for _, kind := range []string{"overlays", "prior-environment", "incomplete-grid", "unknown-last-terrain", "missing-source-profile"} {
+		t.Run(kind, func(t *testing.T) {
+			state, runtime := nativeWorldHistoryState(t)
+			state.Cities = nil
+			state.Units = nil
+			state.Pollution = nil
+			for n := range state.Nations {
+				state.Nations[n].NativeEconomy = nil
+			}
+			prior := state.Tiles[0].NativeEnvironment
+			for n := range state.Tiles {
+				state.Tiles[n].NativeEnvironment = nil
+			}
+			switch kind {
+			case "overlays":
+				state.Overlays = []TileOverlay{{ID: "prior-pw", TileID: state.Tiles[0].ID, Kind: "improvement", OwnerID: "player-a", ImprovementID: "TILEIMP_ROAD"}}
+			case "prior-environment":
+				state.Tiles[0].NativeEnvironment = prior
+			case "incomplete-grid":
+				state.Tiles = state.Tiles[:len(state.Tiles)-1]
+			case "unknown-last-terrain":
+				state.Tiles[len(state.Tiles)-1].Terrain = "SOURCE_UNKNOWN_TERRAIN"
+			case "missing-source-profile":
+				runtime.NativeConnectivity = nil
+				repinNativePipeline(t, &state, runtime)
+			}
+			before, _ := json.Marshal(state)
+			if err := InitializeNativeEconomyWorld(&state); err == nil {
+				t.Fatal("nongenuinefresh environment accepted", kind)
+			}
+			after, _ := json.Marshal(state)
+			if string(before) != string(after) {
+				t.Fatal("constructorpartiallypublished beforecompletepreflight", kind)
+			}
+		})
 	}
 }

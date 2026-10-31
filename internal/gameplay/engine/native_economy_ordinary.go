@@ -143,7 +143,7 @@ func advanceNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeRu
 	}
 	advanceTemporaryCityEffects(city)
 	if nativePipeline(runtime) {
-		return advanceNativePipelinePopulation(state, city, runtime, result, effects)
+		return advanceNativePipelinePopulation(ctx, state, city, runtime, result, effects)
 	}
 	// GrowOrStarve owns a 10,000-person fractional population accumulator. Never
 	// run the legacy food-store threshold growth on the native pin as well.

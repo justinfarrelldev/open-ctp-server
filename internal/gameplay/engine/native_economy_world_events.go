@@ -216,12 +216,15 @@ func EndNativeEconomyWorldEcology(ctx context.Context, state *State) error {
 }
 
 type nativeWorldGrid struct {
-	state         *State
-	runtime       *rules.RuntimeRules
-	indices       map[[2]int]int
-	tileIDs       map[string]int
-	occupiedTiles map[string]bool
-	width, height int
+	state                                     *State
+	runtime                                   *rules.RuntimeRules
+	indices                                   map[[2]int]int
+	tileIDs                                   map[string]int
+	occupiedTiles                             map[string]bool
+	physical                                  *SourcePhysicalRosterReader
+	connectivity                              *rules.PreparedNativeConnectivity
+	currentMovementKnownFromActualMakeBeaches bool
+	width, height                             int
 }
 
 func newNativeWorldGrid(ctx context.Context, state *State, runtime *rules.RuntimeRules) (*nativeWorldGrid, error) {
@@ -233,6 +236,11 @@ func newNativeWorldGrid(ctx context.Context, state *State, runtime *rules.Runtim
 		return nil, fmt.Errorf("native world event requires complete pinned grid")
 	}
 	g := &nativeWorldGrid{state: state, runtime: runtime, indices: map[[2]int]int{}, tileIDs: map[string]int{}, occupiedTiles: map[string]bool{}, width: w, height: h}
+	var err error
+	g.connectivity, err = rules.PrepareNativeConnectivity(runtime.NativeConnectivity)
+	if err != nil || g.connectivity == nil {
+		return nil, ErrNativeEconomyUnavailable
+	}
 	for n, tile := range state.Tiles {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -244,8 +252,11 @@ func newNativeWorldGrid(ctx context.Context, state *State, runtime *rules.Runtim
 		if _, dup := g.indices[key]; dup {
 			return nil, fmt.Errorf("duplicate native world cell")
 		}
-		if _, known := runtime.Movement.Terrain(tile.Terrain); !known {
+		if _, known := g.connectivity.Cell(tile.Terrain, nil); !known {
 			return nil, ErrNativeEconomyUnavailable
+		}
+		if err := validateSourceCellEnvironment(*state, tile); err != nil {
+			return nil, err
 		}
 		g.indices[key] = n
 		if _, dup := g.tileIDs[tile.ID]; dup {
@@ -261,8 +272,7 @@ func newNativeWorldGrid(ctx context.Context, state *State, runtime *rules.Runtim
 	return g, nil
 }
 func (g *nativeWorldGrid) water(index int) bool {
-	terrain, _ := g.runtime.Movement.Terrain(g.state.Tiles[index].Terrain)
-	return terrain.Allows(DomainSea)
+	return g.movement(index)&rules.NativeMoveSea != 0
 }
 func (g *nativeWorldGrid) neighbors(index int) []int {
 	tile := g.state.Tiles[index]
@@ -289,20 +299,46 @@ func (g *nativeWorldGrid) removeBeaches() error {
 			if _, known := g.runtime.Movement.Terrain("TERRAIN_WATER_SHALLOW"); !known {
 				return ErrNativeEconomyUnavailable
 			}
-			g.state.Tiles[n].Terrain = "TERRAIN_WATER_SHALLOW"
+			if err := g.shallow(n); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 func (g *nativeWorldGrid) makeBeaches(ctx context.Context) error {
+	g.currentMovementKnownFromActualMakeBeaches = false
+	improvements := map[string][]TileOverlay{}
+	for _, overlay := range g.state.Overlays {
+		improvements[overlay.TileID] = append(improvements[overlay.TileID], overlay)
+	}
 	for y := 0; y < g.height; y++ {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		for x := 0; x < g.width; x++ {
 			n := g.indices[[2]int{x, y}]
+			if err := g.resetSourceMovement(n, improvements[g.state.Tiles[n].ID]); err != nil {
+				return err
+			}
 			if !g.water(n) {
 				continue
+			}
+			// MakeBeaches kills an invalid water city BEFORE the final stack's
+			// friendly-city exemption is evaluated (WrldPoll333–341).
+			if city, known := cityByTile(*g.state, g.state.Tiles[n].ID); known {
+				definition, known := g.runtime.Unit(city.TypeID)
+				if !known || definition.Mobility == nil {
+					return ErrNativeEconomyUnavailable
+				}
+				if err := rules.ValidateRuntimeUnitMobility(definition.Mobility); err != nil {
+					return err
+				}
+				if definition.Mobility.Movement&rules.NativeMoveSea == 0 {
+					if err := DestroyNativeCity(ctx, g.state, city.ID); err != nil {
+						return err
+					}
+				}
 			}
 			surrounded := true
 			for _, other := range g.neighbors(n) {
@@ -314,9 +350,13 @@ func (g *nativeWorldGrid) makeBeaches(ctx context.Context) error {
 				}
 				g.state.Tiles[n].Terrain = "TERRAIN_WATER_BEACH"
 				g.state.Tiles[n].River = false
+				if err := setSourceCellEnvironment(g.state, n, rules.NativeMoveSea|rules.NativeMoveShallowWater, true); err != nil {
+					return err
+				}
 			}
 		}
 	}
+	g.currentMovementKnownFromActualMakeBeaches = true
 	return nil
 }
 func applyNativeOzone(ctx context.Context, state *State, runtime *rules.RuntimeRules) error {
@@ -349,16 +389,88 @@ func applyNativeOzone(ctx context.Context, state *State, runtime *rules.RuntimeR
 		for x := 0; x < g.width; x++ {
 			n := g.indices[[2]int{x, y}]
 			tile := &state.Tiles[n]
-			terrain, _ := runtime.Movement.Terrain(tile.Terrain)
-			if !terrain.Allows(DomainLand) {
+			if g.rawMovement(n)&rules.NativeMoveLand == 0 {
 				continue
 			}
 			if float64(state.RetailRNG.Raw())*(1.0/1000000000.0) < probability {
 				tile.Terrain = "TERRAIN_DEAD"
 				tile.GoodID = ""
 				removeOverlaysOnTile(state, tile.ID)
+				if tile.NativeEnvironment != nil {
+					if err := RecalculateSourceCellEnvironment(state, runtime, tile.ID); err != nil {
+						return err
+					}
+				}
 			}
 		}
 	}
 	return g.makeBeaches(ctx)
+}
+
+// MakeBeaches resets movement for EVERY cell, not just newly coastal water.
+// Its source precedence differs from CalcMovementType's raw terrain union.
+func (g *nativeWorldGrid) resetSourceMovement(index int, overlays []TileOverlay) error {
+	if g.connectivity == nil {
+		var err error
+		g.connectivity, err = rules.PrepareNativeConnectivity(g.runtime.NativeConnectivity)
+		if err != nil || g.connectivity == nil {
+			return ErrNativeEconomyUnavailable
+		}
+	}
+	tile := g.state.Tiles[index]
+	base, known := g.connectivity.Cell(tile.Terrain, nil)
+	if !known {
+		return ErrNativeEconomyUnavailable
+	}
+	mask := base.Movement
+	cleared := tile.NativeEnvironment != nil && tile.NativeEnvironment.CanalTunnelCleared
+	if tile.NativeEnvironment != nil {
+		mask = tile.NativeEnvironment.Movement
+	}
+	recognized := true
+	switch {
+	case base.Movement&rules.NativeMoveLand != 0:
+		mask = rules.NativeMoveLand
+	case base.Movement&rules.NativeMoveMountain != 0:
+		mask = rules.NativeMoveMountain
+	case base.Movement&rules.NativeMoveShallowWater != 0:
+		mask = rules.NativeMoveSea | rules.NativeMoveShallowWater
+	case base.Movement&rules.NativeMoveSea != 0:
+		mask = rules.NativeMoveSea
+	default:
+		recognized = false
+	}
+	if !recognized && tile.NativeEnvironment == nil && len(g.state.TradeRoutes) > 0 {
+		return ErrNativeEconomyUnavailable
+	}
+	if mask&rules.NativeMoveSea != 0 && !cleared {
+		indexed := *g.state
+		indexed.Overlays = overlays
+		ids, err := sourceCurrentPermissionImprovements(indexed, g.runtime, g.connectivity, tile, false)
+		if err != nil {
+			return err
+		}
+		cell, known := g.connectivity.Cell(tile.Terrain, ids)
+		if !known {
+			return ErrNativeEconomyUnavailable
+		}
+		if cell.CanalTunnel {
+			if tile.NativeEnvironment == nil {
+				return ErrNativeEconomyUnavailable
+			}
+			mask |= rules.NativeMoveLand
+		}
+	}
+	return setSourceCellEnvironment(g.state, index, mask, cleared)
+}
+
+func (g *nativeWorldGrid) rawMovement(index int) rules.NativeMovementMask {
+	cell, _ := g.connectivity.Cell(g.state.Tiles[index].Terrain, nil)
+	return cell.Movement
+}
+func (g *nativeWorldGrid) movement(index int) rules.NativeMovementMask {
+	if p := g.state.Tiles[index].NativeEnvironment; p != nil {
+		return p.Movement
+	}
+	return g.rawMovement(index)
 }
