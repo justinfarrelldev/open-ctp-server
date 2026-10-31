@@ -82,3 +82,10 @@ The prior three GREEN commits are checkpoints only. Full assignment/all ten nati
 - [ ] Parent7e4 genuine constructor/SQL rollback and parent467 actual production,
   owner change, GW CanEnter/death batching and upkeep integration using canonical
   physical metadata. Parent integration/activation/huge-map gates remain open.
+
+- [x] Replace temporary nuclear zero-fuel escort refusal with real shared
+  ordinary MOVE/approach raw debit→actual refuel/zeroMP or crash, same human/AI,
+  normal removal metadata, public-only pure budgets, accepted prefix weapon
+  crash/fizzle, final source CheckSpecial-before-Deduct resource adaptation.
+  Actual cargo/city/owned-airfield eligibility and new-turn reset distinguished;
+  full source lifecycle/space/whole-turn acceptance remains OPEN.

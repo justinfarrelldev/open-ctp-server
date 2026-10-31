@@ -73,20 +73,36 @@ all other task families, lifecycle/history authority and parent phase integratio
 remain required. Routing uses bounded/cancellable owner/public prepared indexes;
 no whole-turn performance claim is made.
 
-## Explicit unfinished refuel/crash checkpoint bound
+## Shared ordinary approach fuel/refuel/crash checkpoint
 
-Source `UnitData::DeductMoveCost531` debits RAW NonSpaceFuelCost once per call,
-not Move-scaled. The delivered helper already does this; an additional0/50/100/
-200-MP regression passes unchanged. Capability-first admission also refuses
-NoFuelThenCrash with generated MaxFuel0; zero capacity must never mean unlimited.
+The temporary zero-fuel escort refusal in6f3a2e8 is superseded by actual shared
+ordinary movement debit/refuel/crash. Both ordinary MOVE and the nuclear physical
+APPROACH use `nativeUnitMoveBudget` and the SAME actual
+`deductNativeUnitMoveCost`/normal removal pipeline. NoFuelThenCrash controls fuel
+use; raw NonSpaceFuelCost is once per call, source sint32 (no fractional truncate).
+Actual cargo/city/completed owned-airfield refuel restores source MaxFuel and
+sets movement0 at that step; crash removes the actual unit/cargo through ordinary
+callbacks for BOTH controllers, with no RNG/IDs or robot survival exemption.
 
-Until the real shared accepted per-step refuel/crash resolver is integrated,
-preflight conservatively refuses an approach leaving a living escort/weapon at
-zero fuel. The final actual consumed weapon intercept is distinct. This parent-
-approved TEMPORARY availability bound prevents surviving zero-fuel privilege;
-it is NOT final source fuel/refuel/crash closure or permission to mark the full
-native task complete. Final required implementation is actual debit→legitimate
-ordinary refuel→zero-MP/crash for BOTH controllers, source cohort/death/journal
-chronology, using shared normal mechanics, not a separate nuclear fuel brain.
-Source CheckForRefuel's city-owner eligibility still requires precise source/
-permission audit; no friendly-only invented balance rule or MAD reset is added.
+Pure flight preparation uses ONLY current own/public visible refuel facts, never
+hidden facilities/protections, trial mechanics, RNG or predicted-outcome DTOs.
+Known escort crashes can be accepted, and actual chosen-weapon prefix crash is an
+accepted fizzle, not fake detonation/completion. Refuel that stops a full flight
+at0MP cannot promise further movement; ordinary movement/refuel first may be
+needed. Final chosen-weapon intercept remains the approved b52 resource
+adaptation, not a new target refuel/escort teleport: source
+ArmyData5189 CheckSpecialUnitMove runs BEFORE normal FinishMove/DeductMoveCost6038.
+Final consumed weapon at0fuel is distinct from an illegally surviving escort.
+
+Source city-owner omission in CheckForRefuel is interpreted WITH actual normal
+occupancy/capture permission (CellUnitList495 and shared move guard), not as a
+new friendly-only balance rule. Current ordinary new-turn ResetMovement refuels
+without retaining the midstep movement0 (source UnitData594–636); legacy profiles
+retain prior semantics. Full source all-family/space/transit order/whole-turn
+acceptance and actual own lifecycle journal remain OPEN integration work.
+
+## Parent integrated current-effect review
+
+Parent actual ordinary MOVE RED exposed stale flat Airport permission after the tile terrain lost its source Airport effect. Shared currentNativeImprovementEffect(runtime,id,terrain) now distinguishes missing profile/record (UNKNOWN/error) from known no applicable effect (NONE); actual fuel, year reset and prepared nuclear budgeting use the CURRENT effect. A real source-current airport can refuel even if its old flat snapshot says false. Missing critical zero-fuel refuel knowledge rejects atomically; irrelevant missing refuel knowledge does not block an adequately fuelled approach. NativeUnitFuel's old own-airfield fixture now supplies actual source PW data. Initial test drafts guessed wrong constant/helper names and compared error-returned zero State rather than the untouched input; those were fixture errors, not product defects or original CTP2 flaws.
+
+Evidence `/tmp/ctp-native-refuel-current-effect-{runtime-red,green,expanded-green}.log`; raw native values/cloner correction in native-action-values.md. Full selected/actual TEMP PostgreSQL, six affected race suites, vet and exact435 freeze pass (`/tmp/ctp-native-coeff-fuel-final-{all,race,vet}.log`), normal unchanged hook. This remains shared bounded mechanics, NOT all45 orders, complete source turn callbacks/locked historical authentication or full native game/huge-turn acceptance.

@@ -460,9 +460,24 @@ func unitHasRetailCapabilityMetadata(unit Unit) bool {
 }
 
 func moveUnit(state *State, actorID string, payload moveUnitPayload, runtime *rules.RuntimeRules) error {
-	return moveUnitWithNuclearFuel(state, actorID, payload, runtime, nil)
+	var fuel *rules.RuntimeNativeNuclearAttack
+	if runtime != nil {
+		fuel = runtime.NativeNuclearAttack
+	}
+	return moveUnitWithNativeFuel(state, actorID, payload, runtime, fuel)
 }
-func moveUnitWithNuclearFuel(state *State, actorID string, payload moveUnitPayload, runtime *rules.RuntimeRules, nuclear *rules.RuntimeNativeNuclearAttack) error {
+func moveUnitWithNativeFuel(state *State, actorID string, payload moveUnitPayload, runtime *rules.RuntimeRules, nuclear *rules.RuntimeNativeNuclearAttack) error {
+	if nuclear != nil && len(payload.Path) > 1 {
+		for _, tile := range payload.Path {
+			if err := moveUnitWithNativeFuel(state, actorID, moveUnitPayload{UnitID: payload.UnitID, Path: []string{tile}}, runtime, nuclear); err != nil {
+				return err
+			}
+			if _, alive := unitByID(*state, payload.UnitID); !alive {
+				return nil
+			}
+		}
+		return nil
+	}
 	unit, err := ownedUnit(state, actorID, payload.UnitID)
 	if err != nil || unit.TransportID != "" {
 		return invalidUnitAction(err)
@@ -528,7 +543,10 @@ func moveUnitWithNuclearFuel(state *State, actorID string, payload moveUnitPaylo
 			}
 			memberCost := UnitStepCost(runtime.Movement.RetailMovementVersion, member.Domain, cost)
 			remaining, admitted := MovementRemaining(member.Movement, memberCost, first)
-			fuel, fueled := nativeNuclearFuelRemaining(*member, nuclear, memberCost)
+			fuel, fueled := member.Fuel, true
+			if nuclear == nil {
+				fuel, fueled = nativeNuclearFuelRemaining(*member, nil, memberCost)
+			}
 			if !admitted || !fueled {
 				return ErrObstructed
 			}
@@ -544,10 +562,15 @@ func moveUnitWithNuclearFuel(state *State, actorID string, payload moveUnitPaylo
 		}
 		from = to
 	}
+	movingIDs := make([]string, len(movers))
 	for i, mover := range movers {
+		movingIDs[i] = mover.ID
 		beforePhysical := *mover
-		mover.TileID, mover.Movement, mover.Fortified = from.ID, budgets[i].Movement, false
-		mover.FirstMove, mover.Fuel = budgets[i].FirstMove, budgets[i].Fuel
+		mover.TileID, mover.Fortified = from.ID, false
+		if nuclear == nil {
+			mover.Movement = budgets[i].Movement
+			mover.FirstMove, mover.Fuel = budgets[i].FirstMove, budgets[i].Fuel
+		}
 		mover.Asleep = false
 		recordCircumnavigationColumns(state, mover, visitedColumns, runtime)
 		if err := NativePhysicalUnitMutated(state, beforePhysical); err != nil {
@@ -556,6 +579,31 @@ func moveUnitWithNuclearFuel(state *State, actorID string, payload moveUnitPaylo
 	}
 	recordDiplomaticTerritorialEntry(state, *unit, payload.Path)
 	captureCityAt(state, actorID, from.ID, runtime)
+	if nuclear != nil {
+		cost, known := terrainCost(*state, runtime, from.ID)
+		if !known {
+			return ErrObstructed
+		}
+		survivors := false
+		for i := len(movingIDs) - 1; i >= 0; i-- {
+			unit, alive := unitByID(*state, movingIDs[i])
+			if !alive {
+				continue
+			}
+			if _, err := deductNativeUnitMoveCostWithRuntime(state, unit.ID, UnitStepCost(1, unit.Domain, cost), int(nuclear.NonSpaceFuelCost), runtime); err != nil {
+				return err
+			}
+		}
+		for _, id := range movingIDs {
+			if _, alive := unitByID(*state, id); alive {
+				survivors = true
+				break
+			}
+		}
+		if !survivors {
+			return nil
+		}
+	}
 	state.Fog = append(state.Fog, FogObservation{PlayerID: actorID, TileID: from.ID, Turn: state.Phase.Turn})
 	for _, tileID := range payload.Path {
 		if err := exploreRuin(state, actorID, tileID, runtime); err != nil {

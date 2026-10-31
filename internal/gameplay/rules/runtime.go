@@ -17,6 +17,7 @@ const calendarFinalTurn = 48
 type RuntimeRules struct {
 	NativePhysicalOrderVersion        string                                `json:"native_physical_order_version,omitempty"`
 	NativeNuclearAttack               *RuntimeNativeNuclearAttack           `json:"native_nuclear_attack,omitempty"`
+	NativeActionContext               *RuntimeNativeActionContext           `json:"native_action_context,omitempty"`
 	PhysicalQueueAdvertisementVersion string                                `json:"physical_queue_advertisement_version,omitempty"`
 	NativePublicWorks                 *RuntimeNativePublicWorks             `json:"native_public_works,omitempty"`
 	NativePersonalities               *RuntimeNativePersonalities           `json:"native_personalities,omitempty"`
@@ -116,6 +117,7 @@ type RuntimeFeatDefinition struct {
 }
 
 type RuntimeUnitDefinition struct {
+	NativeActions                *RuntimeNativeUnitActions  `json:"native_actions,omitempty"`
 	OrderAbilities               *RuntimeUnitOrderAbilities `json:"order_abilities,omitempty"`
 	Mobility                     *RuntimeUnitMobility       `json:"mobility,omitempty"`
 	OriginalClass                *RuntimeUnitClass          `json:"original_class,omitempty"`
@@ -647,6 +649,12 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 	if err := validateNativeNuclearAttackJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
+	if err := validateNativeActionContextJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativeUnitActionsJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validatePhysicalQueueAdvertisementJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -825,6 +833,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 	if err := validateNativeNuclearRuntime(runtime); err != nil {
 		return err
 	}
+	if err := validateNativeActionContextReferences(runtime); err != nil {
+		return err
+	}
 	if err := ValidateNativeConnectivity(runtime); err != nil {
 		return err
 	}
@@ -899,6 +910,12 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 		}
 		if _, exists := seenUnits[unit.ID]; exists {
 			return fmt.Errorf("runtime unit %q is duplicated", unit.ID)
+		}
+		if err := ValidateRuntimeNativeUnitActions(unit.NativeActions, unit.ID); err != nil {
+			return err
+		}
+		if unit.NativeActions != nil && unit.SourceIndex != unit.NativeActions.SourceIndex+1 {
+			return fmt.Errorf("native action source unit ordinal mismatch")
 		}
 		if err := ValidateRuntimeUnitOrderAbilities(unit.OrderAbilities); err != nil {
 			return fmt.Errorf("runtime unit %q: %w", unit.ID, err)

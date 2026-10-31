@@ -82,7 +82,7 @@ func TestNativeNuclearOrdinaryBodyUsesActualFlightAndConsumesOnlyActualWeapon(t 
 			}
 			escort := s.Units[0]
 			escort.ID = "witness"
-			escort.Effects = nil
+			escort.Effects = []Effect{{Kind: EffectNoFuelThenCrash}}
 			s.Units[0].ArmyID = "flight"
 			escort.ArmyID = "flight"
 			s.Units = append(s.Units, escort)
@@ -253,7 +253,7 @@ func TestNativeNuclearFuelCrashCapabilityNeverBecomesUnlimitedAtGeneratedMaxFuel
 	}
 }
 
-func TestNativeNuclearUnfinishedRefuelCheckpointNeverLeavesSurvivingEscortAtZeroFuel(t *testing.T) {
+func TestNativeNuclearResolvedFuelCheckpointAcceptsActualEscortCrashWithoutLivingExemption(t *testing.T) {
 	s := nativeNuclearState(t)
 	escort := s.Units[0]
 	escort.ID = "escort"
@@ -262,7 +262,7 @@ func TestNativeNuclearUnfinishedRefuelCheckpointNeverLeavesSurvivingEscortAtZero
 	s.Units[0].ArmyID = "flight"
 	s.Units = append(s.Units, escort)
 	s.Armies = []Army{{ID: "flight", OwnerID: "player-a", UnitIDs: []string{"weapon", "escort"}}}
-	if err := PreflightNativeNuclearAttack(context.Background(), s, "player-a", nativeNuclearRequest()); err == nil {
-		t.Fatal("unfinished refuel/crash resolver would retain living zero-fuel escort")
+	if err := PreflightNativeNuclearAttack(context.Background(), s, "player-a", nativeNuclearRequest()); err != nil {
+		t.Fatal("ordinary shared fuel crash is now implemented", err)
 	}
 }

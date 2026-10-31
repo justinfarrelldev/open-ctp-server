@@ -58,7 +58,7 @@ func validateNativeNuclearProfile(p *RuntimeNativeNuclearAttack) error {
 	if p == nil {
 		return nil
 	}
-	if p.Version != NativeNuclearAttackVersion || !validOriginalOrderHash(p.ConstSourceSHA256) || math.IsNaN(p.NonSpaceFuelCost) || math.IsInf(p.NonSpaceFuelCost, 0) || p.NonSpaceFuelCost < 0 || p.NonSpaceFuelCost > math.MaxInt32 {
+	if p.Version != NativeNuclearAttackVersion || !validOriginalOrderHash(p.ConstSourceSHA256) || math.IsNaN(p.NonSpaceFuelCost) || math.IsInf(p.NonSpaceFuelCost, 0) || p.NonSpaceFuelCost < 0 || p.NonSpaceFuelCost > math.MaxInt32 || math.Trunc(p.NonSpaceFuelCost) != p.NonSpaceFuelCost {
 		return fmt.Errorf("unsupported/unsafe native nuclear flight profile")
 	}
 	return nil

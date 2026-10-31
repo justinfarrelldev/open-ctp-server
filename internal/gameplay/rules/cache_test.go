@@ -123,7 +123,7 @@ func filledRulesValue(typ reflect.Type, marker string) reflect.Value {
 		result.SetString(marker)
 	case reflect.Bool:
 		result.SetBool(marker == "original")
-	case reflect.Int, reflect.Int64:
+	case reflect.Int, reflect.Int32, reflect.Int64:
 		if marker == "original" {
 			result.SetInt(1)
 		} else {
@@ -190,7 +190,7 @@ func mutateRulesLeaves(value reflect.Value) {
 		value.SetString("changed")
 	case reflect.Bool:
 		value.SetBool(!value.Bool())
-	case reflect.Int, reflect.Int64:
+	case reflect.Int, reflect.Int32, reflect.Int64:
 		value.SetInt(9)
 	case reflect.Uint8, reflect.Uint16, reflect.Uint32:
 		value.SetUint(9)

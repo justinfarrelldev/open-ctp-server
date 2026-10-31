@@ -165,12 +165,28 @@ func advanceYearEffects(state *State, runtime *rules.RuntimeRules) (err error) {
 			state.Units[index].Movement = refreshedUnitMovement(*state, state.Units[index], runtime.Starter.Movement)
 			state.Units[index].FirstMove = NewFirstMove(runtime)
 		}
-		if state.Units[index].MaxFuel > 0 && unitCanRefuel(*state, state.Units[index]) {
-			state.Units[index].Fuel = state.Units[index].MaxFuel
+		if runtime.NativeNuclearAttack != nil && hasEffect(state.Units[index].Effects, EffectNoFuelThenCrash) {
+			// ResetMovement restores ordinary new-turn MP after its source
+			// CheckForRefuel call; this is not the mid-step zero-MP callback.
+			canRefuel, refuelErr := nativeUnitCanRefuel(*state, state.Units[index], runtime)
+			if refuelErr != nil {
+				return refuelErr
+			}
+			if canRefuel {
+				state.Units[index].Fuel = state.Units[index].MaxFuel
+			}
+			if state.Units[index].Fuel <= 0 {
+				crashedUnits = append(crashedUnits, state.Units[index].ID)
+			}
+		} else {
+			if state.Units[index].MaxFuel > 0 && unitCanRefuel(*state, state.Units[index]) {
+				state.Units[index].Fuel = state.Units[index].MaxFuel
+			}
+			if state.Units[index].MaxFuel > 0 && state.Units[index].Fuel == 0 && hasEffect(state.Units[index].Effects, EffectNoFuelThenCrash) {
+				crashedUnits = append(crashedUnits, state.Units[index].ID)
+			}
 		}
-		if state.Units[index].MaxFuel > 0 && state.Units[index].Fuel == 0 && hasEffect(state.Units[index].Effects, EffectNoFuelThenCrash) {
-			crashedUnits = append(crashedUnits, state.Units[index].ID)
-		}
+
 	}
 	for _, unitID := range crashedUnits {
 		removeUnitAndCargo(state, unitID)

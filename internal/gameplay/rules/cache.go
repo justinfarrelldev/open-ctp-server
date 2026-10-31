@@ -200,7 +200,7 @@ func cloneRulesValue(value reflect.Value) reflect.Value {
 			next.Field(index).Set(cloneRulesValue(value.Field(index)))
 		}
 		return next
-	case reflect.String, reflect.Bool, reflect.Int, reflect.Int64, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Float64:
+	case reflect.String, reflect.Bool, reflect.Int, reflect.Int32, reflect.Int64, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Float64:
 		return value
 	default:
 		panic("unsupported closed rules leaf " + value.Type().String())

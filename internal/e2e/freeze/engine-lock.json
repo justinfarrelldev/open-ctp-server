@@ -883,7 +883,7 @@
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
-      "sha256": "697918187da90038997f088be77d6dc32e3fc199e165d003c78251056cd34d0f"
+      "sha256": "e9610d7edb18c1df919687ed7ed268973f231ed29038f03d17d9cf0fe05add49"
     },
     {
       "path": "internal/gameplay/engine/management_timing.go",
@@ -1019,7 +1019,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_nuclear_attack.go",
-      "sha256": "3ee05fc265dc374413939011832d565053e72896137282971c45cdc1051c8907"
+      "sha256": "42fcd3c3a155c6228c4eb407c68d8b9a6567ad2e88cdf740651dee5875bc2565"
     },
     {
       "path": "internal/gameplay/engine/native_observer_lifecycle.go",
@@ -1042,8 +1042,16 @@
       "sha256": "5bcc6a56eaf54fdb3d4fe1c43fae24f308761167ea3090f621d7e79cb6a06b92"
     },
     {
+      "path": "internal/gameplay/engine/native_public_works_effect.go",
+      "sha256": "5d34a10c7864b6f82729dd32dc3313accf8239ff907a7317b9e160b8de9d7fcb"
+    },
+    {
       "path": "internal/gameplay/engine/native_research_goals.go",
       "sha256": "8cacda2e16b8ad5120501df6e1d30fe3fc02f84e353af233f6ae70ee7d61d7ce"
+    },
+    {
+      "path": "internal/gameplay/engine/native_unit_fuel.go",
+      "sha256": "aab994d68ae1d7ff66c05ab184c7a7f7394fdb4750412d7abe2b9b90d1bcca81"
     },
     {
       "path": "internal/gameplay/engine/original_order_budget.go",
@@ -1139,7 +1147,7 @@
     },
     {
       "path": "internal/gameplay/engine/units.go",
-      "sha256": "8cf467fffccf3a426edac82811bc528ba4fccb6aba035369a57a2ca3c2f6f8ac"
+      "sha256": "b156110046d9bdaf59fb5d08743b6965576182c75a0a44750cda18959de73f65"
     },
     {
       "path": "internal/gameplay/engine/war.go",
@@ -1167,7 +1175,7 @@
     },
     {
       "path": "internal/gameplay/rules/cache.go",
-      "sha256": "72957451ef6b676210949b52eaa0aad7d8640f3f65e99bd281cc1c65a2047f98"
+      "sha256": "df8f23105151f12d18a1bf96b0573ad92a1fb3d3dab5aa2efac42933b99004ec"
     },
     {
       "path": "internal/gameplay/rules/calendar.go",
@@ -1222,6 +1230,14 @@
       "sha256": "da1ac5f2a8e09b5c0a8280e41cedba4339656662e1616dc1dd62ff10a502a4ba"
     },
     {
+      "path": "internal/gameplay/rules/native_action_context.go",
+      "sha256": "4c7dcfca235e54ceafc517f420c6cd7b999a1f2926d1b815eb666517021558f8"
+    },
+    {
+      "path": "internal/gameplay/rules/native_action_context_json.go",
+      "sha256": "dc32368cdae846dca46ff7de05e3f6877e555d029f64c1f595a70ef65de77838"
+    },
+    {
       "path": "internal/gameplay/rules/native_connectivity.go",
       "sha256": "aa56984f44e3e93ed89683ad06bd455fbc37fc522dc735fabc3a7d07466cd447"
     },
@@ -1247,7 +1263,7 @@
     },
     {
       "path": "internal/gameplay/rules/native_nuclear_attack.go",
-      "sha256": "486dfc80905da3002a0436ca1f89146f48574700a3ea9cf747b16ab95bc100c6"
+      "sha256": "61e15387c0720e7ea15afc8b404695a9169c20895fe40f8fe730ae83222b41a5"
     },
     {
       "path": "internal/gameplay/rules/native_personalities.go",
@@ -1272,6 +1288,18 @@
     {
       "path": "internal/gameplay/rules/native_public_works_runtime.go",
       "sha256": "1f3fccc5b7832a43143bd8313d82ed95426155ef3469d6236b914686aee985df"
+    },
+    {
+      "path": "internal/gameplay/rules/native_unit_actions.go",
+      "sha256": "c3721f22a816137430cf4c72cfdeca53e7c542e569dcf4cdde2f0f1b1ccceadd"
+    },
+    {
+      "path": "internal/gameplay/rules/native_unit_actions_json.go",
+      "sha256": "8c8c941bd3340d9b77c10995ba8e7b1afec881070f70b21cc979a7a0feb56e20"
+    },
+    {
+      "path": "internal/gameplay/rules/native_unit_actions_runtime.go",
+      "sha256": "398e76bca69daf6afa9db6166441c480afc260090bf1a9a0c9ec2b91ca3aed03"
     },
     {
       "path": "internal/gameplay/rules/original_ai.go",
@@ -1367,7 +1395,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "f11c75cca3d5ea899890be27cabde21cba7419d308015e90c6a35fdd1ec4a2f3"
+      "sha256": "636db88ec890ed9603e5893e778d12b99e7b3c937dbb513046c3327ce1b69100"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",

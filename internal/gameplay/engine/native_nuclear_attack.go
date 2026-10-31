@@ -25,14 +25,16 @@ type NativeNuclearAttackRequest struct {
 // Open MANAGEMENT/INTENT admission is not permission to execute a hostile body
 // now: ordinary turn policy additionally enforces the actual physical phase.
 type NativeNuclearAttackPreflight struct {
-	state      State
-	runtime    *rules.RuntimeRules
-	actor      string
-	visible    map[string]bool
-	tiles      map[string]Tile
-	own        map[string]Unit
-	cities     map[string]City
-	knownUnits []Unit
+	state              State
+	runtime            *rules.RuntimeRules
+	actor              string
+	visible            map[string]bool
+	tiles              map[string]Tile
+	own                map[string]Unit
+	cities             map[string]City
+	knownUnits         []Unit
+	knownRefuelTiles   map[string]bool
+	unknownRefuelTiles map[string]bool
 }
 
 func PrepareNativeNuclearAttack(ctx context.Context, state State, actor string) (*NativeNuclearAttackPreflight, error) {
@@ -51,10 +53,10 @@ func PrepareNativeNuclearAttack(ctx context.Context, state State, actor string) 
 	}
 	state = owned
 	runtime, err := runtimeRulesForState(state)
-	if err != nil || runtime == nil || runtime.NativeNuclearAttack == nil || runtime.NativeNuclearAttack.Version != rules.NativeNuclearAttackVersion || !nativeNuclearPhaseEligible(state, actor) {
+	if err != nil || runtime == nil || runtime.NativeNuclearAttack == nil || runtime.NativeNuclearAttack.Version != rules.NativeNuclearAttackVersion || runtime.NativePhysicalOrderVersion != "" && state.NativePhysicalOrder == nil || !nativeNuclearPhaseEligible(state, actor) {
 		return nil, ErrNativeNuclearAttackUnavailable
 	}
-	frame := &NativeNuclearAttackPreflight{state: state, runtime: runtime, actor: actor, visible: MovementSight(state, actor, true), tiles: map[string]Tile{}, own: map[string]Unit{}, cities: map[string]City{}}
+	frame := &NativeNuclearAttackPreflight{state: state, runtime: runtime, actor: actor, visible: MovementSight(state, actor, true), tiles: map[string]Tile{}, own: map[string]Unit{}, cities: map[string]City{}, knownRefuelTiles: map[string]bool{}, unknownRefuelTiles: map[string]bool{}}
 	for i, tile := range state.Tiles {
 		if i%256 == 0 {
 			if err := ctx.Err(); err != nil {
@@ -68,6 +70,20 @@ func PrepareNativeNuclearAttack(ctx context.Context, state State, actor string) 
 	for _, city := range state.Cities {
 		if frame.visible[city.TileID] {
 			frame.cities[city.ID] = city
+			frame.knownRefuelTiles[city.TileID] = true
+		}
+	}
+	for _, overlay := range state.Overlays {
+		if !frame.visible[overlay.TileID] || overlay.OwnerID != actor || overlay.Kind != "improvement" || overlay.Remaining > 0 {
+			continue
+		}
+		effect, applicable, err := currentNativeImprovementEffect(runtime, overlay.ImprovementID, EffectiveTerrain(state, overlay.TileID))
+		if err != nil {
+			frame.unknownRefuelTiles[overlay.TileID] = true
+			continue
+		}
+		if applicable && containsString(effect.Flags, "Airport") {
+			frame.knownRefuelTiles[overlay.TileID] = true
 		}
 	}
 	for i, unit := range state.Units {
@@ -327,34 +343,54 @@ func nativeNuclearFuelRemaining(unit Unit, profile *rules.RuntimeNativeNuclearAt
 }
 func (f *NativeNuclearAttackPreflight) flightBudgets(movers []Unit, weapon string, path []string, costs map[string]int) bool {
 	budgets := append([]Unit(nil), movers...)
+	alive := make([]bool, len(budgets))
+	for i, unit := range budgets {
+		alive[i] = true
+		if hasEffect(unit.Effects, EffectNoFuelThenCrash) && unit.Fuel <= 0 {
+			return false
+		}
+	}
 	for step, id := range path {
 		for i := range budgets {
+			if !alive[i] {
+				continue
+			}
 			unit := &budgets[i]
-			if step == len(path)-1 && unit.ID != weapon {
+			final := step == len(path)-1
+			if final && unit.ID != weapon {
 				continue
 			}
 			cost := UnitStepCost(1, unit.Domain, costs[id])
-			remaining, allowed := MovementRemaining(unit.Movement, cost, unit.FirstMove)
-			if !allowed {
+			if _, allowed := MovementRemaining(unit.Movement, cost, unit.FirstMove); !allowed {
 				return false
 			}
-			fuel, allowed := nativeNuclearFuelRemaining(*unit, f.runtime.NativeNuclearAttack, cost)
-			if !allowed {
+			if final {
+				fuel, allowed := nativeNuclearFuelRemaining(*unit, f.runtime.NativeNuclearAttack, cost)
+				if !allowed {
+					return false
+				}
+				unit.Fuel = fuel
+				unit.Movement = max(0, unit.Movement-cost)
+				consumeFirstMove(unit)
+				continue
+			}
+			unit.TileID = id
+			if hasEffect(unit.Effects, EffectNoFuelThenCrash) && unit.Fuel <= int(f.runtime.NativeNuclearAttack.NonSpaceFuelCost) && f.unknownRefuelTiles[id] && !f.knownRefuelTiles[id] {
 				return false
 			}
-			// Bounded checkpoint until the shared accepted refuel/crash path
-			// is integrated: no living escort/approach weapon may end at zero.
-			// Only the actual weapon's final consumed intercept is distinct.
-			if hasEffect(unit.Effects, EffectNoFuelThenCrash) && fuel <= 0 && !(unit.ID == weapon && step == len(path)-1) {
-				return false
+			after, crashed := nativeUnitMoveBudget(*unit, cost, int(f.runtime.NativeNuclearAttack.NonSpaceFuelCost), f.knownRefuelTiles[id])
+			*unit = after
+			if crashed {
+				if unit.ID == weapon {
+					return true
+				}
+				alive[i] = false
 			}
-			unit.Movement = remaining
-			unit.Fuel = fuel
-			consumeFirstMove(unit)
 		}
 	}
 	return true
 }
+
 func executeNativeNuclearAttack(state *State, actor string, request NativeNuclearAttackRequest, runtime *rules.RuntimeRules) (string, error) {
 	frame, err := PrepareNativeNuclearAttack(context.Background(), *state, actor)
 	if err != nil {
@@ -365,8 +401,11 @@ func executeNativeNuclearAttack(state *State, actor string, request NativeNuclea
 		return "", err
 	}
 	for _, id := range flight.path[:len(flight.path)-1] {
-		if err := moveUnitWithNuclearFuel(state, actor, moveUnitPayload{UnitID: request.UnitID, Path: []string{id}}, runtime, runtime.NativeNuclearAttack); err != nil {
+		if err := moveUnitWithNativeFuel(state, actor, moveUnitPayload{UnitID: request.UnitID, Path: []string{id}}, runtime, runtime.NativeNuclearAttack); err != nil {
 			return "", err
+		}
+		if _, alive := unitByID(*state, request.UnitID); !alive {
+			return EventNuclearAttackFailed, nil
 		}
 	}
 	weapon, exists := unitByID(*state, request.UnitID)

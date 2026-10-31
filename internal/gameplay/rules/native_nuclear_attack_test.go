@@ -54,3 +54,9 @@ func TestNativeNuclearFlightProfileFreshExplicitSourceClosedAndLegacyOmitted(t *
 		t.Fatal("nuclear MOVE price borrowed changed executionrecord")
 	}
 }
+
+func TestNativeNuclearNonSpaceFuelCostClosesAgainstSourceSint32(t *testing.T) {
+	if _, err := CompileNativeNuclearAttackPolicy([]byte("NON_SPACE_FUEL_COST .5\n")); err == nil {
+		t.Fatal("source ConstDB sint32 fuel debit became fractional/truncated mechanics")
+	}
+}
