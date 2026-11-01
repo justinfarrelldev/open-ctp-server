@@ -15,6 +15,7 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	NativeStrategicCityMetricsVersion string                                `json:"native_strategic_city_metrics_version,omitempty"`
 	NativeSourceEventsVersion         string                                `json:"native_source_events_version,omitempty"`
 	NativeUnitHealthVersion           string                                `json:"native_unit_health_version,omitempty"`
 	NativeTurnConstants               *RuntimeNativeTurnConstants           `json:"native_turn_constants,omitempty"`
@@ -641,6 +642,9 @@ func CompileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 }
 
 func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error) {
+	if err := validateNativeStrategicCityMetricsJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validateNativeSourceEventsJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -858,6 +862,9 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if err := validateNativeStrategicCityMetrics(runtime); err != nil {
+		return err
+	}
 	if err := validateNativeSourceEvents(runtime); err != nil {
 		return err
 	}

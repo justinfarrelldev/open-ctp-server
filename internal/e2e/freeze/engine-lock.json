@@ -282,6 +282,10 @@
       "sha256": "45dc9393bcc7ee5a98354eb576c7a2718b74c1f8ea1cc0cae44f76b349dd18b0"
     },
     {
+      "path": "internal/gameplay/ai/native_strategic_city_metrics.go",
+      "sha256": "85da1d381642ebf82bc4cec4bdc6d89bec5f42c98f5755bf9099f9b8228ddffc"
+    },
+    {
       "path": "internal/gameplay/ai/observed_player_indices.go",
       "sha256": "cf830d1c6a92a8ee49480d8081aa8e157be4d6ce9509b96f50eb548ada984177"
     },
@@ -755,7 +759,7 @@
     },
     {
       "path": "internal/gameplay/ai/strategic_frame.go",
-      "sha256": "d8da433f3980c8e0ff12c5c4c5850e9b77363b44f18313d39945db6e77a28935"
+      "sha256": "7790a1786191da57e07b88b4554f37f6c292daed7e21b65f9e6248b0566df082"
     },
     {
       "path": "internal/gameplay/ai/strategic_observation_geography.go",
@@ -991,7 +995,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_forecast.go",
-      "sha256": "a48a9f293d88d7f47a92ec39689fb8ad17b71895e3e48020cf927e7e4c8c3d84"
+      "sha256": "9c80900da91f56a1e53f44b575d69d1feea321d91c839ac6bdb74b583a2ff342"
     },
     {
       "path": "internal/gameplay/engine/native_economy_happiness.go",
@@ -1172,6 +1176,10 @@
     {
       "path": "internal/gameplay/engine/native_source_unit_end.go",
       "sha256": "29badbead92f6689519fc2b54e0f05a4fff33d8efbb8add846739993c1fd8571"
+    },
+    {
+      "path": "internal/gameplay/engine/native_strategic_city_metrics.go",
+      "sha256": "0ddee128dd9c16207dcba7460f27230343adfeed26ed6e5d93261e5ed1815cb3"
     },
     {
       "path": "internal/gameplay/engine/native_transit.go",
@@ -1478,6 +1486,10 @@
       "sha256": "0ae3cf1447a651c83c93f044bc1d2464d9a268dd849d65bf44386355f438880e"
     },
     {
+      "path": "internal/gameplay/rules/native_strategic_city_metrics.go",
+      "sha256": "45cb284e1445de32783193fdee75ec0e92a367112614ef422d00796c38d0feed"
+    },
+    {
       "path": "internal/gameplay/rules/native_strategic_constructor.go",
       "sha256": "e63ccca4a97b7bcf5f86ef5cba314d1f9325ec898ee5bc78bfb83acc98830041"
     },
@@ -1607,7 +1619,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "763c963ed3ab05c54c879fdbd5dacfc3e6ee66e487122eab11312aa0767e6243"
+      "sha256": "523d141317b23dacab22570003f360f495f3803b2754229319950058bfc344bd"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -1822,6 +1834,10 @@
       "sha256": "51a6438296ba9e0564e1217d3ebeff29fe2b6b052d7073a2f988efb66ddff440"
     },
     {
+      "path": "internal/gameplay/visibility/native_strategic_city_metrics.go",
+      "sha256": "c58e0f9f936385e692d2e827aa44b92538001a2da81f794ca60b354bd87d22b8"
+    },
+    {
       "path": "internal/gameplay/visibility/original_special_order.go",
       "sha256": "f131af5bb3e9dd6acda4765ad67ef421048734ecf58356fd0c18cc1e7b8d4d26"
     },
@@ -1855,7 +1871,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "cafe46ca22322aefe71d52158135b0cf9bb4b11a4801c6663517bc3497905be6"
+      "sha256": "a36e3209a159c1ba63f0455e1e961c7b207d419d9926b822bf397e14a2139c62"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

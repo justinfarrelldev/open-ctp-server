@@ -26,7 +26,8 @@
 - [x] Final full selected-installation/actual-DB suite, race, vet, exact lane-local freeze324, thorough scoped review and unchanged-hook atomic commits. Shared freeze artifacts restored exactly; parent integration/reviewer gate remains OPEN.
 - [ ] Parent wires original/final structural headers, draft helper and reservations into SAME shared root map, extends authenticated4196080 city/rejection claim extraction to new scheduler metadata/proofs before activation, and resolves retained compiled policy at all production paths.
 - [ ] Complete all source goal/task families, multi-independent queued pending bodies, positive scheduler transport-tail/cargo/group/escort/space variants and active-policy/cross-phase integration.
-- [ ] Complete native own-city asset/directed regard/intelligence producers and partial-map choke support; missing facts currently DEFER, never zero-fill.
+- [x] Explicit current owner source city metrics component: genuine source city array, retained evaluated Growth/GrossGold/raw-double HH with actual CacheTurn/current-frame binding; strict owner projection/observer admission/actual TEMP JSONB restart. Source BIO ProductionKnown missing => Production/Value remain independently UNKNOWN, never net-yield fallback.
+- [ ] Complete native own-city asset/directed regard/intelligence producers and partial-map choke support; missing source BIO production/value and other facts still DEFER, never zero-fill.
 - [ ] Full activated ten-subsystem retail controller, source-backed complete games, whole-turn huge-map/replay/terminal acceptance. Existing fullgame suites are regression evidence ONLY.
 
 Parent owns integrated freeze regeneration and broad primary-checklist/flaw updates. Full dynamic source numeric economy/regard/incursion/phase/controller integration remains OPEN.
@@ -142,3 +143,8 @@ preserved genericV2 and native-body registry WIP remain active, not discarded.
 - [x] Approved explicit profile + optional closed actual Unit.NativeTransit, genuine append false before physical placement, old nil unknown/no migration, normal type/owner/space preservation and no public bool setter.
 - [x] Missing-API RED→GREEN; source getter, closed/null/duplicate/alias/version/clone tests, orbital nonconflation, unsupported actual legacy-portal body rollback, owner-only projection/privacy and actual TEMP-PG per-body restart flags.
 - [ ] Actual imported legacy portal CheckEnter/Exit/physical cell handling remains UNAVAILABLE; parent reviews supported-new-game source-gating evidence. No successful stub/phase permission or whole45/full native-game closure is claimed.
+
+## Genuine source production getter continuation
+
+- [x] Source-first selected-installation runtime RED → GREEN: actual infection constructor and actual city-year prepass now certify Production12; strategic Production/Value consume shared current source getter only with genuine ProductionKnown, preserve independent unknowns and older CacheTurn. Not forecast or source-history authentication.
+- [ ] Complete all40 producer/task integration and full source CreateCity/grouped Settle/callback history/root/genericV2/native-games/9800 acceptance; new getter knownness is not whole assignment completion.

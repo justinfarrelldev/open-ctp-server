@@ -142,25 +142,8 @@ func (i *Inspector) preparedNativeEconomy(ctx context.Context) (*NativeEconomicI
 // callback, so reprocessing resources would incorrectly replace current growth
 // or trade with a future probe. Value alone adds current effective asset costs.
 func (i *Inspector) OwnNativeCityMetrics(ctx context.Context, cityID, actor string) (*NativeCityEconomicMetrics, error) {
-	if ctx == nil {
-		return nil, fmt.Errorf("native current metrics require context")
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if i == nil || i.runtime == nil || i.runtime.NativeEconomy == nil {
-		return nil, nil
-	}
-	n, known := i.cities[cityID]
-	if !known || i.state.Cities[n].OwnerID != actor {
-		return nil, nil
-	}
-	city := i.state.Cities[n]
-	cache := city.NativeEconomy
-	if cache == nil || !cache.Evaluated {
-		return nil, nil
-	}
-	if err := validateNativeCityEconomy(i.state, city, i.runtime); err != nil {
+	city, cache, err := i.currentNativeCityMetricCache(ctx, cityID, actor)
+	if err != nil || cache == nil {
 		return nil, err
 	}
 	prepared, err := i.preparedNativeEconomy(ctx)

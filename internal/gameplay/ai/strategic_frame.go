@@ -141,6 +141,11 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 		}
 		tiles[tile.ID] = [2]int{x, y}
 	}
+	nativeCityMetrics, err := observeNativeStrategicCityMetrics(ctx, in)
+	if err != nil {
+		return zero, err
+	}
+	nativeEconomyKnown := true
 	cityIDs := make(map[string]bool)
 	ownPositions := [][2]int{}
 	ownPositionsKnown := true
@@ -154,6 +159,10 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 		cityIDs[c.ID] = true
 		own := c.OwnerID == p.ViewerPlayerID
 		if own {
+			m := nativeCityMetrics[c.ID]
+			if c.Stale || c.Observed != p.Turn || m.Value == nil || m.GrossProduction == nil || m.GrowthRate == nil || m.GrossGold == nil || m.Happiness == nil {
+				nativeEconomyKnown = false
+			}
 			f.Empire.CityCount++
 			if c.Stale || c.Observed != p.Turn {
 				f.Empire.PopulationKnown = false
@@ -175,6 +184,14 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 		}
 		observed := retail.AnalysisCity{ID: c.ID, OwnerID: c.OwnerID, X: point[0], Y: point[1]}
 		if own {
+			m := nativeCityMetrics[c.ID]
+			if m.Value != nil {
+				value := int64(*m.Value)
+				observed.Value = &value
+			}
+			if m.GrossProduction != nil && m.GrowthRate != nil && m.GrossGold != nil && m.Happiness != nil {
+				observed.Metrics = &retail.AnalysisCityMetrics{Production: int64(*m.GrossProduction), Growth: int64(*m.GrowthRate), Commerce: int64(*m.GrossGold), Happiness: *m.Happiness}
+			}
 			ownPositions = append(ownPositions, point)
 			if c.NuclearSafe != nil {
 				safe := *c.NuclearSafe
@@ -182,9 +199,9 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 			}
 		}
 		f.Analysis.Cities = append(f.Analysis.Cities, observed)
-		f.AnalysisIncomplete = true // source native city value/economics are unavailable
+		f.AnalysisIncomplete = f.AnalysisIncomplete || observed.Value == nil || observed.Metrics == nil
 	}
-	if f.Empire.CityCount == 0 {
+	if nativeEconomyKnown {
 		f.Empire.NativeEconomyKnown = true
 	} else {
 		f.Missing = append(f.Missing, "native-city-value-gross-production-growth-gross-gold-happiness")
