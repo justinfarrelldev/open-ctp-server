@@ -248,6 +248,16 @@ func validateNativeWorldEcologyCache(state State, runtime *rules.RuntimeRules) e
 // InitializeNativeEconomyWorld belongs ONLY to genuine fresh world creation,
 // before physical units/cities and actual yearly callbacks. Never call on load.
 func InitializeNativeEconomyWorld(state *State) error {
+	return InitializeNativeEconomyWorldContext(context.Background(), state)
+}
+
+func InitializeNativeEconomyWorldContext(ctx context.Context, state *State) error {
+	if ctx == nil {
+		return fmt.Errorf("native world constructor requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if state == nil {
 		return fmt.Errorf("native world constructor requires state")
 	}
@@ -278,6 +288,21 @@ func InitializeNativeEconomyWorld(state *State) error {
 	if err != nil {
 		return err
 	}
+	var goodsValues *NativeWorldGoodValues
+	if state.NativeGoodValues != nil {
+		if err := validateNativeWorldGoodValues(*state); err != nil {
+			return err
+		}
+		goodsValues = cloneNativeWorldGoodValues(state.NativeGoodValues)
+	} else {
+		goodsValues, err = prepareFreshNativeWorldGoods(ctx, *state, runtime)
+		if err != nil {
+			return err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	for n, environment := range environments {
 		state.Tiles[n].NativeEnvironment = environment
 		if objects != nil {
@@ -285,6 +310,7 @@ func InitializeNativeEconomyWorld(state *State) error {
 		}
 	}
 	state.NativeTradeRoutes = tradeState
+	state.NativeGoodValues = goodsValues
 	state.Pollution = &PollutionState{History: []int64{0, 0, 0, 0, 0}, Trend: rules.RetailPollutionTrendLevel, Native: &NativeWorldEcologyCache{Version: NativeWorldEcologyCacheVersion, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, BeginTurn: state.Phase.Turn, BeginActors: []string{}, EndTurn: state.Phase.Turn - 1, NextLevel: 1}}
 	return nil
 }

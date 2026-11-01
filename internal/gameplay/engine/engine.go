@@ -580,6 +580,7 @@ type Audit struct {
 
 // State is the complete versioned dynamic authority. Storage bytes retain audit timestamps; gameplay hashes exclude them.
 type State struct {
+	NativeGoodValues *NativeWorldGoodValues `json:"native_good_values,omitempty"`
 	// Execution-only DENY guard: isolated mechanical probes are not source events.
 	NativeSourcePreflight    bool                          `json:"-"`
 	NativeTradeRoutes        *NativeTradeRouteState        `json:"native_trade_routes,omitempty"`
@@ -1185,6 +1186,9 @@ func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) error {
 }
 
 func ValidateState(state State) error {
+	if err := validateNativeWorldGoodValues(state); err != nil {
+		return err
+	}
 	if err := validateNativeCellObjects(state); err != nil {
 		return err
 	}
@@ -1597,6 +1601,9 @@ func DecodeCanonicalStateJSON(data []byte) (State, error) {
 }
 
 func decodeCanonicalStateJSON(data []byte) (State, error) {
+	if err := validateNativeWorldGoodsJSON(data); err != nil {
+		return State{}, err
+	}
 	if err := validateNativeTradeStateJSON(data); err != nil {
 		return State{}, err
 	}
@@ -1661,6 +1668,7 @@ func cloneIntMap(input map[string]int) map[string]int {
 }
 
 func cloneStateForNormalization(state State) State {
+	state.NativeGoodValues = cloneNativeWorldGoodValues(state.NativeGoodValues)
 	state.NativeTradeRoutes = cloneNativeTradeState(state.NativeTradeRoutes)
 	state.NativeSourceTurn = cloneNativeSourceTurn(state.NativeSourceTurn)
 	state.NativeArmyRoster = cloneNativeArmyRoster(state.NativeArmyRoster)

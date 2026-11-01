@@ -15,6 +15,7 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	NativeGoods                       *RuntimeNativeGoods                   `json:"native_goods,omitempty"`
 	NativeUnitResetVersion            string                                `json:"native_unit_reset_version,omitempty"`
 	NativeTradeRoutes                 *RuntimeNativeTradeRoutes             `json:"native_trade_routes,omitempty"`
 	NativeUnitMovementVersion         string                                `json:"native_unit_movement_version,omitempty"`
@@ -647,6 +648,9 @@ func CompileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 }
 
 func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error) {
+	if err := validateNativeGoodsJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validateNativeUnitResetJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -895,6 +899,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 		return err
 	}
 	if err := ValidateNativeTurnConstants(runtime.NativeTurnConstants); err != nil {
+		return err
+	}
+	if err := ValidateNativeGoods(runtime.NativeGoods); err != nil {
 		return err
 	}
 	if err := validateNativeTradeRoutesRuntime(runtime); err != nil {

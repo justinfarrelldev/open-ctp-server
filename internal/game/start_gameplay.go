@@ -225,6 +225,11 @@ func initialGameplayStateWithNativeSetup(ctx context.Context, snapshot world.Wor
 		}
 		state.Tiles = append(state.Tiles, engine.Tile{ID: tileID(tile.X, tile.Y), X: tile.X, Y: tile.Y, Terrain: terrain, River: tile.River, GoodID: tile.GoodID, Ruin: ruin, Open: true})
 	}
+	if runtime.NativeGoods != nil {
+		if err := engine.InitializeNativeWorldGoods(ctx, &state); err != nil {
+			return engine.State{}, err
+		}
+	}
 	if runtime.NativeController != nil {
 		return initialNativeGameplayState(ctx, state, snapshot, players, spawnTileIDs, runtime, native)
 	}
