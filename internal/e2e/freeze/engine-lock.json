@@ -279,7 +279,7 @@
     },
     {
       "path": "internal/gameplay/ai/native_lifecycle_replay.go",
-      "sha256": "45dc9393bcc7ee5a98354eb576c7a2718b74c1f8ea1cc0cae44f76b349dd18b0"
+      "sha256": "bd182e343cb3b24fabbe517c0c8a9afca1dcee0c6f6dceead6bb637cbd12441f"
     },
     {
       "path": "internal/gameplay/ai/native_strategic_city_metrics.go",
@@ -672,6 +672,10 @@
     {
       "path": "internal/gameplay/ai/retained_strategic_policy.go",
       "sha256": "c53f6c1be756296ab954c33fd2398bed7b82970779afedcf64ce088e3dd0c1e2"
+    },
+    {
+      "path": "internal/gameplay/ai/scheduler_native_cohorts.go",
+      "sha256": "b90766bc4379d8af3765d1e4dd821b94821843ba90e2a68ef9371597576a4de4"
     },
     {
       "path": "internal/gameplay/ai/scheduler_runtime.go",

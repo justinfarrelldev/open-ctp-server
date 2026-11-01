@@ -217,6 +217,9 @@ func TestNativeLifecycleActualPostgresHistoryRestartAndForeignNoninterference(t 
 	if known, err := ai.ReconcileObservedNativeLifecycle(ctx, input, memory); err != nil || known {
 		t.Fatal("partial page certified current physical roster", known, err)
 	}
+	if _, known, err := ai.FreezeObservedNativeTaskCohorts(ctx, input, memory, []string{"unit:a"}); err != nil || known {
+		t.Fatal("partial actual SQL history froze a current task cohort", known, err)
+	}
 	encoded, err := ai.EncodeObservedNativeLifecycle(ctx, input, memory)
 	if err != nil {
 		t.Fatal(err)
@@ -234,6 +237,13 @@ func TestNativeLifecycleActualPostgresHistoryRestartAndForeignNoninterference(t 
 	}
 	if len(memory.Members) != 1 || memory.Members[0].UnitID != "a" || memory.Members[0].ArrivalMutation != 0 || len(memory.Armies) != 0 {
 		t.Fatal("actual source removal/group replay retained wrong current lineage", memory)
+	}
+	cohorts, known, err := ai.FreezeObservedNativeTaskCohorts(ctx, input, memory, []string{"unit:a"})
+	if err != nil || !known || len(cohorts) != 1 || len(cohorts[0].Members) != 1 || cohorts[0].Members[0].ArrivalMutation != 0 || cohorts[0].Members[0].Reference == nil || cohorts[0].Members[0].Reference.TileID != "next" {
+		t.Fatal("actual actor-filtered SQL replay lost frozen source reference", cohorts, err)
+	}
+	if _, known, err := ai.FreezeObservedNativeTaskCohorts(ctx, input, memory, []string{"unit:z"}); known || err == nil {
+		t.Fatal("actual removed source member still froze a task cohort")
 	}
 	bodies, err := gateway.PhysicalBodyObservationHistory(ctx, 44, "account-7", 4, ai.PhysicalBodyHistoryCursor{ActorOrdinal: -1}, 128)
 	if err != nil || !bodies.Complete || len(bodies.Bodies) != 4 {

@@ -48,6 +48,20 @@ type ObservedNativeLifecycle struct {
 func observedNativeReference(u engine.AIPhysicalUnitFact) ObservedNativeUnitReference {
 	return ObservedNativeUnitReference{TypeID: u.TypeID, TileID: u.TileID, TransportID: u.TransportID, InSpace: u.InSpace}
 }
+func validateObservedNativeUnitReference(ref *ObservedNativeUnitReference) error {
+	if ref == nil {
+		return nil
+	}
+	for _, id := range []string{ref.TypeID, ref.TileID, ref.TransportID} {
+		if id != "" && (!ownObservationID(id) || len(id) > engine.MaxAIPhysicalReferenceBytes || strings.ContainsRune(id, 0)) {
+			return fmt.Errorf("invalid observed native unit reference")
+		}
+	}
+	if ref.InSpace && (ref.TileID != "" || ref.TransportID != "") || ref.TransportID != "" && ref.TileID != "" || !ref.InSpace && ref.TransportID == "" && ref.TileID == "" {
+		return fmt.Errorf("invalid observed native unit placement")
+	}
+	return nil
+}
 func validateObservedNativeBaseline(in ControllerInput, b engine.NativeObserverLifecycleBaseline) error {
 	if b.PlayerID != in.Projection.ViewerPlayerID || !controllerHashValid(b.NativeIdentityHash) || b.BirthTurn < 1 || b.BirthTurn > in.Projection.Turn || b.BirthRevision < 0 || b.BirthRevision > in.Projection.Revision || b.BirthSequence < 0 || b.BirthSequence > in.EventSequence || b.UnitIDs == nil || b.Armies == nil || len(b.UnitIDs) > engine.MaxAIPhysicalBodyUnits || len(b.Armies) > engine.MaxAIPhysicalBodyUnits {
 		return fmt.Errorf("invalid observed native initial baseline")
@@ -108,15 +122,8 @@ func validateObservedNativeLifecycle(ctx context.Context, in ControllerInput, m 
 		if u.ArrivalMutation != 0 && u.Reference == nil {
 			return fmt.Errorf("observed native arrival lacks its actual source reference")
 		}
-		if ref := u.Reference; ref != nil {
-			for _, id := range []string{ref.TypeID, ref.TileID, ref.TransportID} {
-				if id != "" && (!ownObservationID(id) || len(id) > engine.MaxAIPhysicalReferenceBytes || strings.ContainsRune(id, 0)) {
-					return fmt.Errorf("invalid observed native unit reference")
-				}
-			}
-			if ref.InSpace && (ref.TileID != "" || ref.TransportID != "") || ref.TransportID != "" && ref.TileID != "" || !ref.InSpace && ref.TransportID == "" && ref.TileID == "" {
-				return fmt.Errorf("invalid observed native unit placement")
-			}
+		if err := validateObservedNativeUnitReference(u.Reference); err != nil {
+			return err
 		}
 		if u.ArrivalMutation != 0 {
 			arrivals[u.ArrivalMutation] = true

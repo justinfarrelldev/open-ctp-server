@@ -44,7 +44,8 @@ Parent owns integrated freeze regeneration and broad primary-checklist/flaw upda
 
 - [x] Re-read current worker contract, instructions/README/server issue contracts and primary plan/checklist; re-inspect native Match_Resources/Execute_Task queued-event chronology.
 - [x] Obtain explicit genericV2 per-task sidecar/source-IN_PROGRESS contract and native metrics dependency approval; V1 stays immutable/unmigrated.
-- [ ] RED/GREEN/refactor immutable task/cohort/request highwaters and exact submitted-command bindings; actual independent pending bodies, not newest-only actor state.
+- [x] Source-reconciled preparation cohort API: actual ordered source army/cargo, EACH own observed arrival/current reference, real singleton/group/load/ordinary replacement birth/restart; closed current-source/cargo/overlap/unknown/reference guards and actual TEMP-PG gateway partial-parent acceptance. Not issuance/callback/outcome/root permission.
+- [ ] RED/GREEN/refactor complete immutable task/source-invocation/execution-versioned request/highwaters and exact submitted-command bindings; independent pending bodies/history spans/retirement, not newest-only actor state. Preserved pending5/registry WIP remains UNACTIVATED.
 - [ ] Wire complete current owned-queue DTO from timing lane; exact positive request membership only; queue absence never implies result.
 - [x] Proposal/approval and fresh narrowly versioned independent-cohort physical action advertisement; preserve legacy, shared authority and management timing. Actual 3-army/all6orders/both modes/controllers, cargo/group/embark subjects/privacy/stale guards and four-package full/race/vet GREEN.
 - [ ] Complete all supported native goal/target/order dispatch, current native metrics/garrisons, transport/rally/refuel/opportunity chronology and source round/pass reconciliation.
