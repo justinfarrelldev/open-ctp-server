@@ -355,7 +355,7 @@ func applyCityCommandContext(ctx context.Context, state *State, command Command,
 		if err := decodePayload(command.Payload, &payload); err != nil {
 			return "", err
 		}
-		return EventSpecialistsChanged, setSpecialists(state, command.ActorPlayerID, payload, runtime)
+		return EventSpecialistsChanged, setSpecialistsContext(ctx, state, command.ActorPlayerID, payload, runtime)
 	case CommandCreateTradeRoute:
 		var payload CreateTradeRoutePayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
@@ -593,6 +593,16 @@ func isWaterTerrain(terrain string) bool {
 }
 
 func setSpecialists(state *State, actor string, payload SetSpecialistsPayload, runtime *rules.RuntimeRules) error {
+	return setSpecialistsContext(context.Background(), state, actor, payload, runtime)
+}
+
+func setSpecialistsContext(ctx context.Context, state *State, actor string, payload SetSpecialistsPayload, runtime *rules.RuntimeRules) error {
+	if ctx == nil {
+		return errors.New("specialist update requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if payload.CityID == "" {
 		return errors.New("specialist payload is invalid")
 	}
@@ -620,10 +630,35 @@ func setSpecialists(state *State, actor string, payload SetSpecialistsPayload, r
 	if total > positivePopulation(city.Population) {
 		return errors.New("specialist payload is invalid")
 	}
+	var goods *NativeCityGoods
+	if runtime != nil && runtime.NativeEconomy != nil && runtime.NativeGoods != nil {
+		if state.NativeSourcePreflight {
+			return errors.New("probe cannot publish specialist size callbacks")
+		}
+		inspector, err := newNativeEconomicInspectorContext(ctx, *state, runtime, nil)
+		if err != nil {
+			return err
+		}
+		// ChangeSpecialists -> AdjustSizeIndices recollects PHYSICAL city size,
+		// even when its terrain-working population becomes zero. No new worker
+		// forecast or source production callback is executed here.
+		size := runtime.NativeEconomy.Sizes[nativeSizeIndex(runtime.NativeEconomy, city.Population)]
+		goods, err = inspector.collectGoodsAtRadius(ctx, *city, size.IntRadius)
+		if err != nil {
+			return err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if len(next) == 0 {
 		city.Specialists = nil
 	} else {
 		city.Specialists = next
+	}
+	if goods != nil {
+		city.NativeEconomy = cloneNativeCityEconomy(city.NativeEconomy)
+		city.NativeEconomy.Goods = goods
 	}
 	return nil
 }

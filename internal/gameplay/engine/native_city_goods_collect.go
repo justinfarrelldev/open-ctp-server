@@ -48,17 +48,21 @@ func (i *NativeEconomicInspector) terrainCollectionRings(city City, workers int)
 // collectGoods is a pure current-snapshot calculation. Only the actual ordinary
 // collection callback below may publish it; forecasts never change counters.
 func (i *NativeEconomicInspector) collectGoods(ctx context.Context, city City, workers int) (*NativeCityGoods, error) {
+	rings, err := i.terrainCollectionRings(city, workers)
+	if err != nil {
+		return nil, err
+	}
+	return i.collectGoodsAtRadius(ctx, city, rings.radius)
+}
+
+func (i *NativeEconomicInspector) collectGoodsAtRadius(ctx context.Context, city City, radius int) (*NativeCityGoods, error) {
 	if city.NativeEconomy == nil || city.NativeEconomy.Goods == nil {
 		return nil, ErrNativeEconomyUnavailable
 	}
 	if err := validateNativeCityGoods(city.NativeEconomy.Goods, i.runtime); err != nil {
 		return nil, err
 	}
-	rings, err := i.terrainCollectionRings(city, workers)
-	if err != nil {
-		return nil, err
-	}
-	positions, err := i.nativeInfluencePositionsAtRadius(ctx, city, rings.radius)
+	positions, err := i.nativeInfluencePositionsAtRadius(ctx, city, radius)
 	if err != nil {
 		return nil, err
 	}

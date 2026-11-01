@@ -835,7 +835,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "fd9117586d10b8dd93464f8c494c9cd776cbe8031fa9de2f0abc5c5364f56191"
+      "sha256": "820ee9896727543f71bd1a7e943c248b4676a6060aa52bd445d02ccef2e540a9"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -991,7 +991,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_city_goods_collect.go",
-      "sha256": "cbe5fb40126ddade75b4cf30433e0dfc08d42b48aa8029a5120262deacd4b966"
+      "sha256": "aaeaf875a95623ea9467531e34043fffd29306dce4cc832e6efdf7e95d2e48ab"
     },
     {
       "path": "internal/gameplay/engine/native_city_infection.go",
