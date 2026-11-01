@@ -204,11 +204,16 @@ func initializeNativeCityEconomyContext(ctx context.Context, state *State, cityI
 		}
 	}
 	var goodDistances *NativeCityGoodDistances
+	var foundingTiles []Tile
 	if runtime.NativeGoods != nil && runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion {
 		if state.NativeSourcePreflight {
 			return fmt.Errorf("probe cannot construct city good distances")
 		}
-		finder, err := PrepareNativeGoodDistances(ctx, *state)
+		founding, err := prepareNativeCityFoundingCell(ctx, *state, *city, runtime)
+		if err != nil {
+			return err
+		}
+		finder, err := PrepareNativeGoodDistances(ctx, founding)
 		if err != nil {
 			return err
 		}
@@ -217,9 +222,13 @@ func initializeNativeCityEconomyContext(ctx context.Context, state *State, cityI
 			return err
 		}
 		goodDistances = &NativeCityGoodDistances{Version: NativeCityGoodDistancesVersion, Distances: distances}
+		foundingTiles = founding.Tiles
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if foundingTiles != nil {
+		state.Tiles = foundingTiles
 	}
 	city.NativeEconomy = &NativeCityEconomyState{GoodDistances: goodDistances, Version: runtime.NativeEconomy.Version, OwnerID: city.OwnerID, CityID: city.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Happiness: float64(difficulty.BaseContentment)}
 	initializeNativeCityInfection(state, city, runtime)

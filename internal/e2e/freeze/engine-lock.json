@@ -983,7 +983,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_city_good_distances.go",
-      "sha256": "cb29801346d95c5f7bbe869d739b5227a79ccbbfb30299c828861d83bbf2b49e"
+      "sha256": "31ed714edc760bcccc821bdf40b09b323ecefe365a38638013a95c216818e044"
     },
     {
       "path": "internal/gameplay/engine/native_city_infection.go",
@@ -999,7 +999,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy.go",
-      "sha256": "347bd7c94cc15006140d2ef19408a900f3d6883beb203f48d1c60019b29a9866"
+      "sha256": "2369c1e2e075362b1b251fe8fc8a82190e7fa19b82d7a3df72633d90e127f2e4"
     },
     {
       "path": "internal/gameplay/engine/native_economy_annual.go",

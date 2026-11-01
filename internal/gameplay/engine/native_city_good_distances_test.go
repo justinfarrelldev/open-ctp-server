@@ -16,7 +16,7 @@ func TestNativeCityGoodDistancesGenuineConstructorRetainsHistoryAndValue(t *test
 	if state.Cities[0].NativeEconomy.GoodDistances == nil {
 		t.Fatal("actual city constructor omitted distance array")
 	}
-	if got, err := SourceResourceTradeValue(state, "home", "TERRAIN_B"); err != nil || got != 4 {
+	if got, err := SourceResourceTradeValue(state, "home", "TERRAIN_B"); err != nil || got != 3 {
 		t.Fatal("source truncation/value not destination retained distance", got, err)
 	}
 	raw, err := CanonicalStateJSON(state)
@@ -28,12 +28,12 @@ func TestNativeCityGoodDistancesGenuineConstructorRetainsHistoryAndValue(t *test
 		t.Fatal(err)
 	}
 	restored.Tiles[3].GoodID = "" // A query MUST NOT search today's map to repair the city array.
-	if got, err := SourceResourceTradeValue(restored, "home", "TERRAIN_B"); err != nil || got != 4 {
+	if got, err := SourceResourceTradeValue(restored, "home", "TERRAIN_B"); err != nil || got != 3 {
 		t.Fatal("distance cache was recomputed on load/read", got, err)
 	}
 	clone := cloneStateForNormalization(restored)
 	clone.Cities[0].NativeEconomy.GoodDistances.Distances[1].Cost = 999
-	if restored.Cities[0].NativeEconomy.GoodDistances.Distances[1].Cost != 400 {
+	if restored.Cities[0].NativeEconomy.GoodDistances.Distances[1].Cost != 325 {
 		t.Fatal("city distance child aliases trial")
 	}
 	before, _ := CanonicalStateJSON(restored)
@@ -76,7 +76,7 @@ func TestNativeCityGoodDistancesSharedFoundingAndDeferredAcceptanceBothControlle
 			if len(next.Cities) != 1 || next.Cities[0].NativeEconomy == nil || next.Cities[0].NativeEconomy.GoodDistances == nil {
 				t.Fatal("ordinary founding omitted retained array", controller)
 			}
-			if value, err := SourceResourceTradeValue(next, "home", "TERRAIN_B"); err != nil || value != 4 {
+			if value, err := SourceResourceTradeValue(next, "home", "TERRAIN_B"); err != nil || value != 3 {
 				t.Fatal(controller, value, err)
 			}
 			if len(state.Cities) != 0 || len(state.Units) != 1 {
@@ -113,6 +113,45 @@ func TestNativeCityGoodDistancesOrdinaryContextReachesConstructor(t *testing.T) 
 	}
 	if len(state.Cities) > 0 && state.Cities[0].NativeEconomy != nil {
 		t.Fatal("canceled constructor published retained child")
+	}
+}
+
+func TestNativeCityGoodDistancesCapturesAfterActualCitySetRoad(t *testing.T) {
+	state, rt := nativeGoodDistanceState(t)
+	state.Cities = []City{{ID: "home", Name: "Home", OwnerID: "player-a", TileID: "distance-0", Population: 1}}
+	if err := initializeNativeCityEconomyContext(context.Background(), &state, "home", rt); err != nil {
+		t.Fatal(err)
+	}
+	// CityData Initialize498–506 clears categories and executes SetRoad BEFORE
+	// FindGoodDistances581. All equal enabled raw road rows here cost25;
+	// terrainutil's last-row tie is TUNNEL. This must not cache old cost100.
+	if got := state.Cities[0].NativeEconomy.GoodDistances.Distances[1].Cost; got != 325 {
+		t.Fatal("city distances captured before actual source SetRoad", got)
+	}
+}
+
+func TestNativeCityGoodDistancesFailedCellPrefixPublishesNothing(t *testing.T) {
+	for _, installation := range []bool{false, true} {
+		state, rt := nativeGoodDistanceState(t)
+		state.Cities = []City{{ID: "home", Name: "Home", OwnerID: "player-a", TileID: "distance-0", Population: 1}}
+		if installation {
+			state.Tiles[0].NativeEnvironment.Categories.Installation = true
+		} else {
+			state.Tiles[4].NativeEnvironment.TerrainMoveCost = nil
+		}
+		// The unavailable installation branch must not delete an unknown pool;
+		// a later bad cell must not publish an earlier valid road/cost prefix.
+		before, err := json.Marshal(state)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := initializeNativeCityEconomyContext(context.Background(), &state, "home", rt); err == nil {
+			t.Fatal("unavailable city source prefix accepted", installation)
+		}
+		after, err := json.Marshal(state)
+		if err != nil || !bytes.Equal(before, after) {
+			t.Fatal("failed prefix published partial road/city history", installation, err)
+		}
 	}
 }
 

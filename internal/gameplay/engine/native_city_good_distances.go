@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"math"
 
@@ -58,6 +59,39 @@ func validateNativeCityGoodDistances(p *NativeCityGoodDistances, runtime *rules.
 		}
 	}
 	return nil
+}
+
+// prepareNativeCityFoundingCell applies Initialize's SetEnv and SetRoad prefix
+// in an isolated tile trial before FindGoodDistances. Installation destruction
+// needs its real pool/tree; a positive installation flag cannot become knownNONE.
+func prepareNativeCityFoundingCell(ctx context.Context, state State, city City, runtime *rules.RuntimeRules) (State, error) {
+	next := state
+	next.Tiles = append([]Tile(nil), state.Tiles...)
+	p, err := prepareNativeCellObjects(&next, runtime)
+	if err != nil {
+		return State{}, err
+	}
+	index, err := p.cell(city.TileID)
+	if err != nil {
+		return State{}, err
+	}
+	env := cloneNativeCellEnvironment(next.Tiles[index].NativeEnvironment)
+	if env.Categories.Installation {
+		return State{}, fmt.Errorf("city founding requires actual installation destruction: %w", ErrNativeEconomyUnavailable)
+	}
+	env.Categories.RoadLevel, env.Categories.IrrigationLevel, env.Categories.MineLevel = 0, 0, 0
+	next.Tiles[index].NativeEnvironment = env
+	// Cell::SetEnv recalculates cost, but does not erase retained DB objects or
+	// independently recalculate movement. Duplicate SetRoad returns keep that.
+	if err := p.recalculateTerrainMoveCost(ctx, city.TileID); err != nil {
+		return State{}, err
+	}
+	if err := p.setCityRoad(ctx, city.TileID, city.OwnerID); err != nil {
+		return State{}, err
+	}
+	// Source World::SetCanalTunnel is empty (WrlEnv.cpp945–949). Do not invent
+	// a transition here; actual inserted OceanRoad already uses the shared cache.
+	return next, nil
 }
 
 // SourceResourceTradeValue is TradeRouteData::GetValue's RESOURCE branch.

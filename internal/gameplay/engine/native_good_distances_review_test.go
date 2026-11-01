@@ -93,7 +93,7 @@ func TestNativeCityGoodDistancesActualCapturePreservesPhysicalArray(t *testing.T
 		t.Fatal("capture failed owner/deep ownership transition")
 	}
 	state.Tiles[3].GoodID = ""
-	if value, err := SourceResourceTradeValue(state, "home", "TERRAIN_B"); err != nil || value != 4 {
+	if value, err := SourceResourceTradeValue(state, "home", "TERRAIN_B"); err != nil || value != 3 {
 		t.Fatal("capture recomputed or discarded retained distance", value, err)
 	}
 	raw, err := CanonicalStateJSON(state)
@@ -135,7 +135,7 @@ func TestNativeCityGoodDistancesActualOrdinaryJSONBRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value, err := SourceResourceTradeValue(loaded, "home", "TERRAIN_B"); err != nil || value != 4 {
+	if value, err := SourceResourceTradeValue(loaded, "home", "TERRAIN_B"); err != nil || value != 3 {
 		t.Fatal("actual JSONB changed retained destination value", value, err)
 	}
 }
