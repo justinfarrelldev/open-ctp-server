@@ -798,6 +798,14 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 **Status:** Parent independently verified the constructor fields, queued MakePop, immediate growth call and division. Full CreateCity/tail implementation and regression acceptance remain in progress; no native-game or independent-binary certification is claimed.
 
+## AI-093 — Kill-list cleanup uses source capacity for a length-sized temporary
+
+**Source:** `robot/aibackdoor/dynarr.h:639–675` copies exactly `m_nElements` objects into a new temporary, kills that logical prefix forward, then calls `DelPointers` through `m_maxElements` rather than the temporary's length. Capacity grows geometrically (`Insert:371`), so a three-member list may have capacity4 but only three temporary objects. `Player::ResetAllMovement` (`gs/gameobj/Player.cpp:1808–1830`) uses this method for deferred out-of-fuel deaths. The separate `robotcom/backdoor/DynArr.h:592–627` has the same bound error. `Unit` inherits `ID::DelPointers`, whose body is empty; that does not justify forming an out-of-array object reference, but no concrete memory access, release-binary crash or runtime failure is claimed from the empty cleanup alone.
+
+**Chosen correction:** Iterate only the actual captured logical death IDs in source forward order, after every unit's reset callback. Do not copy capacity or perform raw pointer cleanup. If a real earlier carrier death already removed a later cargo ID, do not dispatch death twice. All effects/support/pollution use the shared normal death kernel in the same owned trial; failure/cancellation publishes no earlier resets or deaths.
+
+**Status:** Implemented in the explicitly selected shared reset kernel. Source-backed tests kill exactly three actual units in birth order (not lexical order), verify support and signed death pollution exactly once and compare canonical restart/reexecution. Cargo refueling retains the computed movement, and a later actual death-pollution overflow rolls back all earlier resets. The full PlayerBegin/event-dispatch join and native-game acceptance remain open; this is not independent binary verification.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.

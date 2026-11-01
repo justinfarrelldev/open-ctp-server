@@ -1223,11 +1223,15 @@
     },
     {
       "path": "internal/gameplay/engine/native_unit_movement.go",
-      "sha256": "3cd33afdc7745c2a0a08e6504b3e933b68f1e227e7026425e5d44f438b966378"
+      "sha256": "2646a065bd7932f2655376f95b8d9bdcab7a69ae5ad0b4530c35994cdba1ea02"
     },
     {
       "path": "internal/gameplay/engine/native_unit_movement_json.go",
       "sha256": "a5093bac86bb83313861310075dd3b8c56e7cec8b5d1d0a4aa551c5c54b5eb31"
+    },
+    {
+      "path": "internal/gameplay/engine/native_unit_reset.go",
+      "sha256": "fe52dacdc50bbe7f517f09f1bad957a47c77bbcf2a099c7dee8fbe874f6bd605"
     },
     {
       "path": "internal/gameplay/engine/original_order_budget.go",
@@ -1335,7 +1339,7 @@
     },
     {
       "path": "internal/gameplay/engine/units.go",
-      "sha256": "6a1e4523a367192d4583dc5c87314902cc0785b68c13facf114c196d08255809"
+      "sha256": "0edb8863dc91c9aa1e56fe949bddce0581de796e6f4fa6be2bbf3e53013028b1"
     },
     {
       "path": "internal/gameplay/engine/war.go",
@@ -1566,6 +1570,10 @@
       "sha256": "45c49dba70ef794d78ed6795e9dd052aec30c82cfdd92e2db86bdcc85b2b52c4"
     },
     {
+      "path": "internal/gameplay/rules/native_unit_reset.go",
+      "sha256": "7b014be9b39b00dc949cd897711941743f932af65be812159845b114e0ef21a0"
+    },
+    {
       "path": "internal/gameplay/rules/original_ai.go",
       "sha256": "c9645cc345af2d12511bb9c301b74c8d0cff53bf9d7f9c30acfae7b67aacc820"
     },
@@ -1659,7 +1667,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "16e3e438b97d1b1a90cfb0224152659022d1ace62ef2c592af09ebf1e05a9c68"
+      "sha256": "c128f50ab591366c458c7de5dd4e442cdb2bc6f33188c0815d4e59bd95f0f059"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -1911,7 +1919,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "14834193ee4c7518ec86ef5188ec17f673186a5006dbe394247f044dec3d17ab"
+      "sha256": "c0286240dbed8918bcb26c52c668e489fe225f905875eead298c2d4dc269aabb"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

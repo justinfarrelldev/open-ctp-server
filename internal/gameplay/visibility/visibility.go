@@ -536,10 +536,7 @@ func ProjectContext(ctx context.Context, state engine.State, playerID string) (P
 				projected.ZOC = unit.ZOC
 				projected.Attack, projected.Defense, projected.Ranged, projected.BombardRange, projected.BombRounds, projected.ActiveDefenseRange, projected.Strength, projected.Armor, projected.Firepower = unit.Attack, unit.Defense, unit.Ranged, unit.BombardRange, unit.BombRounds, unit.ActiveDefenseRange, unit.Strength, unit.Armor, unit.Firepower
 				projected.Health, projected.MaxHealth = unit.Health, unit.MaxHealth
-				if unit.NativeMovement != nil {
-					movement := *unit.NativeMovement
-					projected.NativeMovement = &movement
-				}
+				projected.NativeMovement = engine.CloneNativeUnitMovement(unit.NativeMovement)
 				if unit.NativeHealth != nil {
 					hp := *unit.NativeHealth
 					if hp.Professional != nil {

@@ -15,12 +15,13 @@ var ErrNativeUnitMovementUnavailable = errors.New("native exact unit movement un
 // Current is UnitData.m_movement_points, not an integer step allowance. The
 // legacy Movement field is a floor display mirror only under this profile.
 type NativeUnitMovement struct {
-	Version string  `json:"version"`
-	Current float64 `json:"current"`
+	ResetFlags *NativeUnitResetFlags `json:"reset_flags,omitempty"`
+	Version    string                `json:"version"`
+	Current    float64               `json:"current"`
 }
 
 func validNativeUnitMovement(p *NativeUnitMovement) bool {
-	return p != nil && p.Version == NativeUnitMovementVersion && p.Current >= 0 && p.Current <= math.MaxInt32 && !math.IsNaN(p.Current) && !math.IsInf(p.Current, 0)
+	return p != nil && p.Version == NativeUnitMovementVersion && p.Current >= 0 && p.Current <= math.MaxInt32 && !math.IsNaN(p.Current) && !math.IsInf(p.Current, 0) && (p.ResetFlags == nil || p.ResetFlags.Version == rules.NativeUnitResetVersion)
 }
 func (p *NativeUnitMovement) UnmarshalJSON(raw []byte) error {
 	type plain NativeUnitMovement
@@ -44,12 +45,12 @@ func SetNativeUnitMovement(unit *Unit, current float64) error {
 	if unit == nil || !validNativeUnitMovement(unit.NativeMovement) {
 		return ErrNativeUnitMovementUnavailable
 	}
-	next := *unit.NativeMovement
+	next := cloneNativeUnitMovement(unit.NativeMovement)
 	next.Current = current
-	if !validNativeUnitMovement(&next) {
+	if !validNativeUnitMovement(next) {
 		return fmt.Errorf("invalid native exact movement transition")
 	}
-	unit.NativeMovement = &next
+	unit.NativeMovement = next
 	unit.Movement = int(math.Floor(current))
 	return nil
 }
@@ -116,8 +117,18 @@ func cloneNativeUnitMovement(p *NativeUnitMovement) *NativeUnitMovement {
 		return nil
 	}
 	next := *p
+	if p.ResetFlags != nil {
+		flags := *p.ResetFlags
+		next.ResetFlags = &flags
+	}
 	return &next
 }
+
+// CloneNativeUnitMovement owns the optional reset flags as well as the scalar.
+func CloneNativeUnitMovement(p *NativeUnitMovement) *NativeUnitMovement {
+	return cloneNativeUnitMovement(p)
+}
+
 func nativeUnitMaximumMovement(state State, unit Unit, runtime *rules.RuntimeRules) (float64, error) {
 	if runtime == nil || runtime.NativeUnitMovementVersion != NativeUnitMovementVersion {
 		return 0, ErrNativeUnitMovementUnavailable
@@ -157,6 +168,10 @@ func initializeNativeUnitMovementAtBirth(state *State, unit *Unit) error {
 		return err
 	}
 	unit.NativeMovement = &NativeUnitMovement{Version: NativeUnitMovementVersion, Current: maximum}
+	if runtime.NativeUnitResetVersion == rules.NativeUnitResetVersion {
+		unit.NativeMovement.ResetFlags = &NativeUnitResetFlags{Version: rules.NativeUnitResetVersion}
+		unit.Fortified = false
+	}
 	// Source UnitData::Create sets FIRST_MOVE at actual birth, independently
 	// of caller-supplied action metadata. This is never a load-time backfill.
 	first := true
@@ -177,6 +192,13 @@ func validateNativeUnitMovementState(state State) error {
 				return fmt.Errorf("unselected canonical native movement")
 			}
 			continue
+		}
+		if runtime.NativeUnitResetVersion == rules.NativeUnitResetVersion {
+			if unit.NativeMovement == nil || unit.NativeMovement.ResetFlags == nil || unit.NativeMovement.ResetFlags.Version != rules.NativeUnitResetVersion || unit.FirstMove == nil {
+				return ErrNativeUnitMovementUnavailable
+			}
+		} else if unit.NativeMovement != nil && unit.NativeMovement.ResetFlags != nil {
+			return fmt.Errorf("unselected native movement reset flags")
 		}
 		if _, err := CurrentUnitMovement(unit); err != nil {
 			return err

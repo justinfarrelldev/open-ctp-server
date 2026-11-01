@@ -102,7 +102,18 @@ func applyUnitCommandContext(ctx context.Context, state *State, command Command,
 		if err != nil || unit.TransportID != "" || !unitCanFortify(*unit) {
 			return "", invalidUnitAction(err)
 		}
-		unit.Fortified, unit.Asleep = true, false
+		if runtime.NativeUnitResetVersion == rules.NativeUnitResetVersion {
+			if unit.NativeMovement == nil || unit.NativeMovement.ResetFlags == nil || unit.NativeMovement.ResetFlags.Version != rules.NativeUnitResetVersion {
+				return "", ErrNativeUnitMovementUnavailable
+			}
+			if !unit.Fortified {
+				unit.NativeMovement = cloneNativeUnitMovement(unit.NativeMovement)
+				unit.NativeMovement.ResetFlags.Entrenching = true
+			}
+			unit.Asleep = false
+		} else {
+			unit.Fortified, unit.Asleep = true, false
+		}
 		return "unit.fortified", nil
 	case CommandSleep, CommandWake:
 		var payload unitPayload
@@ -636,6 +647,13 @@ func moveUnitWithNativeFuel(state *State, actorID string, payload moveUnitPayloa
 			mover.Movement = budgets[i].Movement
 			mover.NativeMovement = cloneNativeUnitMovement(budgets[i].NativeMovement)
 			mover.FirstMove, mover.Fuel = budgets[i].FirstMove, budgets[i].Fuel
+		}
+		if runtime.NativeUnitResetVersion == rules.NativeUnitResetVersion {
+			if mover.NativeMovement == nil || mover.NativeMovement.ResetFlags == nil {
+				return ErrNativeUnitMovementUnavailable
+			}
+			mover.NativeMovement = cloneNativeUnitMovement(mover.NativeMovement)
+			mover.NativeMovement.ResetFlags.Entrenching = false
 		}
 		mover.Asleep = false
 		recordCircumnavigationColumns(state, mover, visitedColumns, runtime)
