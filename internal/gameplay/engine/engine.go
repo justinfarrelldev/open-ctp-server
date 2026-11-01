@@ -1161,20 +1161,23 @@ func completePolicyRound(state *State, runtime *rules.RuntimeRules) error {
 	return nil
 }
 
-func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) {
+func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) error {
 	resetUnitActionStates(state, runtime)
 	if runtime == nil || runtime.Starter.Movement < 1 {
-		return
+		return nil
 	}
 	for index := range state.Units {
 		if state.Units[index].TransportID == "" {
-			healUnitFromTerrainImprovements(state, &state.Units[index])
+			if err := healUnitFromTerrainImprovements(state, &state.Units[index]); err != nil {
+				return err
+			}
 		}
 		if state.Units[index].TransportID == "" || runtime.Movement.RetailMovementVersion == 1 {
 			state.Units[index].Movement = refreshedUnitMovement(*state, state.Units[index], runtime.Starter.Movement)
 			state.Units[index].FirstMove = NewFirstMove(runtime)
 		}
 	}
+	return nil
 }
 
 func ValidateState(state State) error {

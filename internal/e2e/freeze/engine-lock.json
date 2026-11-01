@@ -831,7 +831,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "5fc9d908a85429c4784461c44b7e64febc19d5e63d02c97f16efd4d2a152e64e"
+      "sha256": "14ebf3072133fc433959b4abc5e6d757f5aed7b97349b70998313271f78ce9f9"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -851,7 +851,7 @@
     },
     {
       "path": "internal/gameplay/engine/combat.go",
-      "sha256": "200e1e2abba61a5bf3ecd817a0ec79ee0aefaff32b5bc07e4ab68dc85cd790db"
+      "sha256": "12cab22e044d0774d3255307d568d6bf182d648d34b0344e873be95c5556166c"
     },
     {
       "path": "internal/gameplay/engine/decode_cache.go",
@@ -887,7 +887,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "f4dc77810098cb4eb4eadf70cb3964f86ff01f1d72fc805cafed3c3678707ead"
+      "sha256": "6a9127b06501ff4e16e784e87b1dd9efa3895ef726b91d1fb64ab07f5c039250"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -919,7 +919,7 @@
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
-      "sha256": "98da05c7c6a78d0f3d36c2d4953926e3f63e6b07873aba9f46645fe9046bc45c"
+      "sha256": "f5ae9afe810f62519b941274ed230481d56b1dbdd2143037b7a18d2a3689edf4"
     },
     {
       "path": "internal/gameplay/engine/management_timing.go",
@@ -1191,7 +1191,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_unit_health.go",
-      "sha256": "3dfabda16dfb745dc878e1477a202783e063f22ce26b5da803bd0767638a159a"
+      "sha256": "e986a1e950d947f2046a55bbb2fe4c2f357e08fe7af75711055b6421adae1164"
     },
     {
       "path": "internal/gameplay/engine/native_unit_kill.go",
@@ -1307,7 +1307,7 @@
     },
     {
       "path": "internal/gameplay/engine/units.go",
-      "sha256": "223ac9e61fb33b657a4f0c8e17d8f874ca6684fdb6cec507083d2e6f099123d6"
+      "sha256": "862212a93286b2fc261f327e87f59e3ec0b59d553cb1188c854a14e3ff620245"
     },
     {
       "path": "internal/gameplay/engine/war.go",

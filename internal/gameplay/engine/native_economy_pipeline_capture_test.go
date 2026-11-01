@@ -10,7 +10,7 @@ func TestNativePipelineActualCapturePreservesBirthDebtAndChangesOnlyCityNamespac
 	state.Cities[0].NativeEconomy.PartialPopulation = -100
 	priorBirth := state.Cities[0].NativeEconomy.CreatedTurn
 	newOwnerHistory := *state.Nations[1].NativeEconomy
-	if captureCityAt(&state, "player-b", "a", runtime) != "home" {
+	if got, err := captureCityAt(&state, "player-b", "a", runtime); err != nil || got != "home" {
 		t.Fatal("actual capture callback failed")
 	}
 	p := state.Cities[0].NativeEconomy

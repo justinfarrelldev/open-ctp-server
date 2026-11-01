@@ -31,6 +31,8 @@
 - [x] Consume supplier raw retained readiness for exact damage and initialize actual fresh/late participant readiness; no competing cache/centis/default1. Full material-support/readiness order remains open.
 - [x] Source EndUnit leaf exact unmoved fractional healing/remaining-MP fuel/refill, with missing/probe/context rollback and explicit unavailable source death; NOT EndPlayer/year completion or actual event scheduling.
 - [x] Audit/capture the live professional flag in the single native HP/status namespace: genuine m_flags=0 constructor, actual TRUE setter, strict unknown old history, shared damage/support getter, owned DTO/clone and foreign privacy RED/GREEN. No static-professional/legacy-bool default.
+- [x] Recover durable transcript/tool inputs under persistent driver recovery directory; no post08b2603 uncommitted mutations survived in complete records. Preserve committed work, do not replay it.
+- [x] Exact shared wonder completion/capture/old-owner derived maximum and terrain-heal writers; propagate errors through ordinary capture/production/combat/movement, retain legacy bytes/semantics. Runtime RED/GREEN; source raw-MP Reset remains distinct.
 - [ ] Finish ALL shared exact-HP mutations/readiness reset and shared source Kill/death/launch pollution/owner/EOP integration; current optional profile does not activate a completed native lifecycle.
 - [ ] Integrate complete economy, diplomacy and generic scheduler exports without adapter fallback.
 - [ ] Execute full ordered native phase-driver RED/GREEN, including physical pending outcomes and explicit uncertainty.

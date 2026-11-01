@@ -141,7 +141,11 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 		result.EnslavedPopulation = applyVictoryEnslavement(state, attackers.ID)
 		if armyCanCaptureTargetCity(*state, *attackers, targetTileID) {
 			moveArmyToTile(state, attackers.ID, targetTileID)
-			result.CapturedCityID = captureCityAt(state, command.ActorPlayerID, targetTileID, runtime)
+			captured, err := captureCityAt(state, command.ActorPlayerID, targetTileID, runtime)
+			if err != nil {
+				return nil, nil, err
+			}
+			result.CapturedCityID = captured
 		}
 		promoteArmyVeterans(state, attackers.ID)
 	} else {

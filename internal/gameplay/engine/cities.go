@@ -2761,7 +2761,9 @@ func completeProduction(state *State, city *City, runtime *rules.RuntimeRules, a
 			return nil
 		}
 		state.Wonders = append(state.Wonders, Wonder{ID: item.ID, OwnerID: city.OwnerID, CityID: city.ID, Scope: item.Scope, ObsoletedBy: item.ObsoletedBy, Effects: item.Effects})
-		applyWonderCompletionEffects(state, state.Wonders[len(state.Wonders)-1], runtime)
+		if err := applyWonderCompletionEffects(state, state.Wonders[len(state.Wonders)-1], runtime); err != nil {
+			return err
+		}
 		return recordProductionNotification(state, *city, item, "")
 	default:
 		return errors.New("unsupported production kind")
@@ -2980,9 +2982,9 @@ func HasEffectiveEmbassyWith(state State, actorPlayerID, targetPlayerID string) 
 	return actorNation != nil && targetNationID != "" && containsString(actorNation.Embassies, targetNationID)
 }
 
-func applyWonderCompletionEffects(state *State, wonder Wonder, runtime *rules.RuntimeRules) {
+func applyWonderCompletionEffects(state *State, wonder Wonder, runtime *rules.RuntimeRules) error {
 	if wonder.Destroyed {
-		return
+		return nil
 	}
 	for _, effect := range wonder.Effects {
 		switch effect.Kind {
@@ -2994,8 +2996,24 @@ func applyWonderCompletionEffects(state *State, wonder Wonder, runtime *rules.Ru
 				if state.Units[index].OwnerID != wonder.OwnerID {
 					continue
 				}
-				state.Units[index].Health += effect.Value
-				state.Units[index].MaxHealth += effect.Value
+				unit := &state.Units[index]
+				if unit.NativeHealth != nil {
+					current, err := CurrentUnitHealth(*unit)
+					if err != nil {
+						return err
+					}
+					maximum, err := nativeUnitMaximumHealth(*state, *unit, runtime)
+					if err != nil {
+						return err
+					}
+					if err := SetNativeUnitHealth(unit, current+float64(effect.Value)); err != nil {
+						return err
+					}
+					unit.MaxHealth = int(maximum)
+				} else {
+					unit.Health += effect.Value
+					unit.MaxHealth += effect.Value
+				}
 			}
 		case EffectCloseEmbassies:
 			closeForeignEmbassiesWithOwner(state, wonder.OwnerID)
@@ -3014,6 +3032,7 @@ func applyWonderCompletionEffects(state *State, wonder Wonder, runtime *rules.Ru
 			removeWarsWithPlayer(state, wonder.OwnerID)
 		}
 	}
+	return nil
 }
 
 func eliminateNukes(state *State) {

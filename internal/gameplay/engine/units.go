@@ -635,7 +635,9 @@ func moveUnitWithNativeFuel(state *State, actorID string, payload moveUnitPayloa
 		}
 	}
 	recordDiplomaticTerritorialEntry(state, *unit, payload.Path)
-	captureCityAt(state, actorID, from.ID, runtime)
+	if _, err := captureCityAt(state, actorID, from.ID, runtime); err != nil {
+		return err
+	}
 	if nuclear != nil {
 		cost, known := terrainCost(*state, runtime, from.ID)
 		if !known {
@@ -739,7 +741,7 @@ func containsInt(values []int, target int) bool {
 	return false
 }
 
-func captureCityAt(state *State, actorID, tileID string, runtimes ...*rules.RuntimeRules) string {
+func captureCityAt(state *State, actorID, tileID string, runtimes ...*rules.RuntimeRules) (string, error) {
 	var runtime *rules.RuntimeRules
 	if len(runtimes) > 0 {
 		runtime = runtimes[0]
@@ -760,16 +762,18 @@ func captureCityAt(state *State, actorID, tileID string, runtimes ...*rules.Runt
 			normalizeCityConversionOwner(&state.Cities[i])
 			state.Cities[i].ConquestDistress = conquestDistressForOwner(*state, actorID)
 			state.TradeRoutes = removeTradeRoutesTouchingCity(state.TradeRoutes, cityID)
-			transferCityWondersToOwner(state, cityID, actorID, runtime)
+			if err := transferCityWondersToOwner(state, cityID, actorID, runtime); err != nil {
+				return "", err
+			}
 			applyConqueredByForceFeat(state, actorID, defeatedOwnerID, defeatedCityCount, runtime)
 			if recapturedByFounder {
 				applyCityRecapturedFeat(state, actorID, runtime)
 			}
 			transferCityTerritory(state, cityID, actorID, runtime)
-			return cityID
+			return cityID, nil
 		}
 	}
-	return ""
+	return "", nil
 }
 
 func resetCapturedCityEffects(city *City) {
@@ -799,15 +803,22 @@ func removeCapturedCapitolBuildings(city *City) {
 	city.Buildings = kept
 }
 
-func transferCityWondersToOwner(state *State, cityID, newOwnerID string, runtime *rules.RuntimeRules) {
+func transferCityWondersToOwner(state *State, cityID, newOwnerID string, runtime *rules.RuntimeRules) error {
 	for index := range state.Wonders {
 		wonder := &state.Wonders[index]
 		if wonder.CityID != cityID || wonder.Destroyed || wonder.OwnerID == newOwnerID {
 			continue
 		}
+		oldOwnerID := wonder.OwnerID
 		wonder.OwnerID = newOwnerID
-		applyWonderCompletionEffects(state, *wonder, runtime)
+		if err := refreshNativeUnitHealthMaximums(state, oldOwnerID, runtime); err != nil {
+			return err
+		}
+		if err := applyWonderCompletionEffects(state, *wonder, runtime); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 func ownerCityCount(state State, ownerID string) int {

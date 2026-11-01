@@ -120,7 +120,9 @@ func TestGovernorPriorityReplacementAndCaptureReset(t *testing.T) {
 	if len(city.Queue) != 1 || city.Queue[0].ID != "FACTORY" {
 		t.Fatal("new priority ignored")
 	}
-	captureCityAt(&state, "player-b", "t0")
+	if _, err := captureCityAt(&state, "player-b", "t0"); err != nil {
+		t.Fatal(err)
+	}
 	city, _ = cityByID(state, "home")
 	if settings := governorWire(t, *city); settings != nil && settings["enabled"] == true {
 		t.Fatal("captured governor kept former owner's orders")

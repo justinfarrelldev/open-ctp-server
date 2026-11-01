@@ -96,7 +96,7 @@ func TestCityInfluenceGrowthShrinkCaptureAndRemoval(t *testing.T) {
 	if shrunk.InfluenceCityID != "" || shrunk.OwnerID != "player-a" {
 		t.Fatal("shrink failed to distinguish influence from historical national ownership")
 	}
-	if id := captureCityAt(&state, "player-b", "0,0", runtime); id != "home" {
+	if id, err := captureCityAt(&state, "player-b", "0,0", runtime); err != nil || id != "home" {
 		t.Fatal("capture failed")
 	}
 	center, _ := tileByID(state, "0,0")
@@ -105,7 +105,7 @@ func TestCityInfluenceGrowthShrinkCaptureAndRemoval(t *testing.T) {
 	if center.OwnerID != "player-b" || near.OwnerID != "player-b" || near.InfluenceCityID != "home" || outer.OwnerID != "player-a" {
 		t.Fatalf("captured territory disagrees with original influence transfer: %+v %+v %+v", center, near, outer)
 	}
-	if id := captureCityAt(&state, "player-a", "0,0", runtime); id != "home" {
+	if id, err := captureCityAt(&state, "player-a", "0,0", runtime); err != nil || id != "home" {
 		t.Fatal("recapture failed")
 	}
 	if tile, _ := tileByID(state, "1,0"); tile.OwnerID != "player-a" || tile.InfluenceCityID != "home" {

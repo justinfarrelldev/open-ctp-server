@@ -165,7 +165,9 @@ func advanceYearEffects(state *State, runtime *rules.RuntimeRules) (err error) {
 		}
 		state.Units[index].UsedActiveDefense = false
 		if state.Units[index].TransportID == "" {
-			healUnitFromTerrainImprovements(state, &state.Units[index])
+			if err := healUnitFromTerrainImprovements(state, &state.Units[index]); err != nil {
+				return err
+			}
 		}
 		if state.Units[index].TransportID == "" || runtime.Movement.RetailMovementVersion == 1 {
 			state.Units[index].Movement = refreshedUnitMovement(*state, state.Units[index], runtime.Starter.Movement)
@@ -312,9 +314,9 @@ func advanceTemporaryNationEffects(state *State) {
 	}
 }
 
-func healUnitFromTerrainImprovements(state *State, unit *Unit) {
-	if unit == nil || unit.TileID == "" || unit.Health <= 0 || unit.MaxHealth <= 0 || unit.Health >= unit.MaxHealth {
-		return
+func healUnitFromTerrainImprovements(state *State, unit *Unit) error {
+	if unit == nil || unit.TileID == "" || unitCurrentHealth(*unit) <= 0 || unit.MaxHealth <= 0 || unitCurrentHealth(*unit) >= float64(unit.MaxHealth) {
+		return nil
 	}
 	bestPercent := 0
 	for _, overlay := range state.Overlays {
@@ -327,7 +329,15 @@ func healUnitFromTerrainImprovements(state *State, unit *Unit) {
 		bestPercent = overlay.HealRatePercent
 	}
 	if bestPercent <= 0 {
-		return
+		return nil
+	}
+	if unit.NativeHealth != nil {
+		current, err := CurrentUnitHealth(*unit)
+		if err != nil {
+			return err
+		}
+		heal := float64(unit.MaxHealth) * float64(bestPercent) / 100
+		return SetNativeUnitHealth(unit, min(float64(unit.MaxHealth), current+heal))
 	}
 	heal := unit.MaxHealth * bestPercent / 100
 	if heal < 1 {
@@ -337,6 +347,7 @@ func healUnitFromTerrainImprovements(state *State, unit *Unit) {
 	if unit.Health > unit.MaxHealth {
 		unit.Health = unit.MaxHealth
 	}
+	return nil
 }
 
 func unitCanRefuel(state State, unit Unit) bool {
@@ -605,8 +616,13 @@ func refreshedUnitMovement(state State, unit Unit, fallback int) int {
 	if unit.MaxMovement > 0 {
 		movement = unit.MaxMovement
 	}
-	if !hasEffect(unit.Effects, EffectLossMoveToDmgNone) && unit.Health > 0 && unit.MaxHealth > 0 && unit.Health < unit.MaxHealth {
-		movement = movement * unit.Health / unit.MaxHealth
+	current := unitCurrentHealth(unit)
+	if !hasEffect(unit.Effects, EffectLossMoveToDmgNone) && current > 0 && unit.MaxHealth > 0 && current < float64(unit.MaxHealth) {
+		if unit.NativeHealth != nil {
+			movement = int(float64(movement) * current / float64(unit.MaxHealth))
+		} else {
+			movement = movement * unit.Health / unit.MaxHealth
+		}
 		if hasEffect(unit.Effects, EffectLossMoveToDmgTwo) && movement < 2 {
 			movement = 2
 		}

@@ -101,6 +101,29 @@ func nativeUnitMaximumHealth(state State, unit Unit, runtime *rules.RuntimeRules
 	return float64(maximum), nil
 }
 
+// A changed owner effect changes the derived display maximum, not retained HP.
+// Losing a wonder must not clamp existing double m_hp to the smaller maximum.
+func refreshNativeUnitHealthMaximums(state *State, actor string, runtime *rules.RuntimeRules) error {
+	if runtime == nil || runtime.NativeUnitHealthVersion == "" {
+		return nil
+	}
+	for n := range state.Units {
+		unit := &state.Units[n]
+		if unit.OwnerID != actor {
+			continue
+		}
+		if _, err := CurrentUnitHealth(*unit); err != nil {
+			return err
+		}
+		maximum, err := nativeUnitMaximumHealth(*state, *unit, runtime)
+		if err != nil {
+			return err
+		}
+		unit.MaxHealth = int(maximum)
+	}
+	return nil
+}
+
 // Called only from NativePhysicalUnitAppended AFTER actual append and destination
 // preflight, BEFORE the sole source unit array records that new identity.
 func initializeNativeUnitHealthAtBirth(state *State, unit *Unit) error {

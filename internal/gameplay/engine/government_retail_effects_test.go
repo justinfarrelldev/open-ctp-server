@@ -240,7 +240,7 @@ func TestRetailCityCaptureClearsConversionWhenConvertedOwnerCaptures(t *testing.
 	state.Cities = []City{{ID: "city", OwnerID: "player-b", TileID: "city-tile", ConvertedToPlayerID: "player-a", ConvertedBy: "cleric"}}
 	state.Tiles = append(state.Tiles, Tile{ID: "city-tile", X: 2, Y: 2, Terrain: TerrainPlains, OwnerID: "player-b", Open: true})
 
-	if got := captureCityAt(&state, "player-a", "city-tile"); got != "city" {
+	if got, err := captureCityAt(&state, "player-a", "city-tile"); err != nil || got != "city" {
 		t.Fatalf("captureCityAt() = %q", got)
 	}
 	if state.Cities[0].ConvertedToPlayerID != "" || state.Cities[0].ConvertedBy != "" {
@@ -254,7 +254,7 @@ func TestRetailConquestDistressAppliesToCapturedCityAndDecays(t *testing.T) {
 		Nations: []Nation{{ID: "nation-a", Effects: []Effect{{ID: "distress", Kind: EffectConquestDistress, Value: -5}, {ID: "decay", Kind: EffectConquestDistressDecay, Value: 20}}}, {ID: "nation-b"}},
 		Cities:  []City{{ID: "city", OwnerID: "player-b", TileID: "city-tile", Effects: []Effect{{ID: "base", Kind: EffectHappiness, Value: 80}}}},
 	}
-	if got := captureCityAt(&state, "player-a", "city-tile"); got != "city" {
+	if got, err := captureCityAt(&state, "player-a", "city-tile"); err != nil || got != "city" {
 		t.Fatalf("captured city = %q", got)
 	}
 	if got, want := state.Cities[0].ConquestDistress, -5; got != want {
@@ -277,7 +277,7 @@ func TestRetailCityCaptureRemovesTradeRoutesTouchingCapturedCity(t *testing.T) {
 			{ID: "third-ally", SourceCityID: "third", DestinationCityID: "ally"},
 		},
 	}
-	if got := captureCityAt(&state, "player-a", "city-tile"); got != "captured" {
+	if got, err := captureCityAt(&state, "player-a", "city-tile"); err != nil || got != "captured" {
 		t.Fatalf("captured city = %q", got)
 	}
 	if len(state.TradeRoutes) != 1 || state.TradeRoutes[0].ID != "third-ally" {

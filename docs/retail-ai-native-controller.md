@@ -206,3 +206,29 @@ ACTIVE chronology correction, confirmed by parent: global `Pollution::BeginTurn`
 API compile RED `/tmp/ctp-native-source-event-api-red.log`; genuine constructor/Begin entry, missing-three-stage permission, probe/stale/reference, strict null/duplicate/alias root/cursor decoding and actual late neutral birth9/R42/S71 versus raw round0 GREEN `/tmp/ctp-native-source-event-api-strict-green.log`. Tests are source-named component evidence, NOT fabricated complete native-game acceptance. Full fair observer-estimate policy, all-participant canonical DIP cache, actual event insertion/handlers/reentrancy, shared source Kill/EOP and full games remain OPEN.
 
 Parent integration keeps the stronger source-frame, readiness birth, environment, queue, army and lifecycle guards. Country-only callback classification now rejects unknown families instead of assigning every non-country command `MatchResources`: an extracted-classifier API RED and runtime RED (`move-unit` incorrectly gaining `match-resources`) precede GREEN. This classification is not proof of genuine callback entry; later families require their actual source dispatcher and policy planner. Full selected repository/actual TEMP PostgreSQL, seven full affected race suites, vet and exact486-entry freeze pass. Persistent evidence: `/home/justi/Projects/ctp-ai-parity-recovery/source-events-parent-{family-red,family-runtime-red,focused,all,race,vet}.log`. No dispatcher or all-body factory completion is claimed.
+
+## Recovery and remaining HP writer corrections
+
+Persistent recovery evidence now lives under `/home/justi/Projects/ctp-ai-parity-recovery/driver`.
+The durable transcript contained1754 complete records and a damaged NUL tail. Its last
+mutation was committed08b2603; subsequent records were source inspection only. No
+committed edits were replayed or missing uncommitted implementation claimed recovered.
+
+`Player::AddWonder` → `UnitData::AddWonderHPBonus` (Player.cpp7516,
+UnitData.cpp5401) now adds to the ONE double Current for ordinary completion and
+capture. Capture refreshes the previous owner's derived maximum without clamping
+retained Current. Error returns propagate through production, capture, ordinary
+movement and combat; the enclosing ordinary trial owns rollback. Legacy nil HP
+uses its unchanged integer path. The existing ordinary terrain-heal extension now
+uses exact Current and fractional increments when selected. The legacy normalized
+movement-refresh helper reads exact HP, but is explicitly NOT native ResetMovement:
+source uses raw MaxHPr (generated default1.0), not inferred1/MaxHP. The new literal
+native reset/exact-MP integration remains required.
+
+Genuine runtime REDs: `hp-wonder-terrain-movement-red.log` and
+`hp-captured-wonder-red.log`; focused GREEN in `native-unit-hp-mp-focused-green.log`.
+Initial canonical fixture omissions (wonder CityID/effect ID) were fixture errors,
+not product/source bugs. No new flaw ID, profile activation or full source-game
+claim is made by this writer increment.
+
+Direct parent integration preserves the newer source clock, material/death, Gold, infection and queue/lifecycle roots. Full selected repository tests with actual TEMP PostgreSQL, six full affected race suites, vet and the exact497-entry freeze pass. Persistent evidence: `/home/justi/Projects/ctp-ai-parity-recovery/hp-writers-parent-{focused,all,race,vet}.log`. These checks include actual ordinary capture/completion/healing paths; complete native reset/MP, callback graph and game acceptance remain open.

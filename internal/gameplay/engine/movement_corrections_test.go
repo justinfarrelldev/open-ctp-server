@@ -153,18 +153,16 @@ func TestCorrectedPerMemberFirstMoveAndFuel(t *testing.T) {
 }
 
 func TestCorrectedCargoReceivesPerUnitRefresh(t *testing.T) {
-	for _, refresh := range []func(*State, *rules.RuntimeRules){refreshStarterMovement, func(state *State, runtime *rules.RuntimeRules) {
-		if err := advanceRound(state, runtime); err != nil {
-			t.Fatal(err)
-		}
-	}} {
+	for _, refresh := range []func(*State, *rules.RuntimeRules) error{refreshStarterMovement, advanceRound} {
 		s := correctedMovementState(t)
 		s.Units[0].TransportID = "ship"
 		s.Units[0].Movement = 0
 		setFirstMove(t, &s.Units[0], false)
 		s.Units = append(s.Units, Unit{ID: "ship", OwnerID: "player-a", TileID: "t0", Domain: DomainSea, MaxMovement: 1})
 		runtime, _ := rules.CompileRuntime(s.Rules.Definitions, s.Rules.ContentHash)
-		refresh(&s, &runtime)
+		if err := refresh(&s, &runtime); err != nil {
+			t.Fatal(err)
+		}
 		cargo, _ := unitByID(s, "traveller")
 		if cargo.Movement != 1 || cargo.FirstMove == nil || !*cargo.FirstMove {
 			t.Fatalf("cargo allowance not refreshed: %+v", cargo)

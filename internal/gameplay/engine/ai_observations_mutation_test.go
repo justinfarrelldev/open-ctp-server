@@ -8,7 +8,7 @@ func TestPrivateCityCaptureLossRevoltRemovalAndFloodFacts(t *testing.T) {
 		state.Players[index].Controller = ControllerAI
 	}
 	state.Cities = []City{{ID: "owned", OwnerID: "player-a", TileID: "home", Population: 3}}
-	if captureCityAt(&state, "player-b", "home") != "owned" {
+	if got, err := captureCityAt(&state, "player-b", "home"); err != nil || got != "owned" {
 		t.Fatal("capture failed")
 	}
 	batch := takeAIObservationBatch(&state)

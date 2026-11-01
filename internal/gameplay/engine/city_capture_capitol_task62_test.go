@@ -9,7 +9,9 @@ func TestRetailCityCaptureDestroysCapturedCapitolBuilding(t *testing.T) {
 		{ID: "IMPROVE_GRANARY", Effects: []Effect{{ID: "food", Kind: EffectYieldFood, Value: 1}}},
 	}}}
 
-	captureCityAt(&state, "player-a", "tile-b")
+	if _, err := captureCityAt(&state, "player-a", "tile-b"); err != nil {
+		t.Fatal(err)
+	}
 	if cityHasBuilding(state.Cities[0], "IMPROVE_CAPITOL") {
 		t.Fatalf("captured city retained capitol building: %+v", state.Cities[0].Buildings)
 	}
