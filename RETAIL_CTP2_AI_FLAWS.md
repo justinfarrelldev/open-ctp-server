@@ -764,7 +764,7 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 **Chosen correction:** The fresh shared route profile uses payer-explored eligibility, actual float32 freight5/orthogonal0.95 costs, a known-only admissible heuristic (zero is permitted), and proper cheaper-path relaxation. Use the explicitly declared server rectangular/wrapping projection and portable source-neighbor birth-order ties, not a claim of original skew-coordinate/heap tie identity. Hidden terrain must not affect path choice, cost, command or RNG; AI-001 also applies. Old pins remain unchanged.
 
-**Status:** Parent independently inspected the active cost, heuristic and disabled relaxation. Corrected shared routing and noninterference/shortest-path/ordinary-route/restart acceptance are in progress; no native-game or independent-binary certification claimed.
+**Status:** Parent independently inspected the active cost, heuristic and disabled relaxation. Corrected shared explored-only source-direction Dijkstra/float32 pathfinding, proper tiny-wrap duplicate-edge relaxation, multi-waypoint/nearest transport-cost literals, prepared ownership/concurrency and hidden-terrain/enemy noninterference are implemented under the new explicit profile; see [trader/path evidence](docs/retail-ai-native-traders.md). Ordinary route creation/membership/income/restart and native-game acceptance remain in progress; no independent-binary certification claimed.
 
 ## AI-089 — Pending trade-path installation loses cell membership and waypoints
 

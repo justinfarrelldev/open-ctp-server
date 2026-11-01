@@ -243,6 +243,9 @@ func validateNativePhysicalOrder(state State) error {
 		}
 		return nil
 	}
+	if err := validateNativeTradePool(state, rt); err != nil {
+		return err
+	}
 	if err := physicalOrderHeader(state); err != nil {
 		return err
 	}
@@ -346,7 +349,17 @@ func validateNativePhysicalOrder(state State) error {
 			return fmt.Errorf("physical army lacks actual source member order")
 		}
 	}
+	traders, err := nativeTraderMembership(state)
+	if err != nil {
+		return err
+	}
 	for _, u := range state.Units {
+		if nativeTradeEnabled(rt) && traders[u.ID] != "" {
+			if owned[u.ID] || placed[u.ID] || loaded[u.ID] || carriers[u.ID] {
+				return fmt.Errorf("trader duplicated in ordinary physical arrays")
+			}
+			continue
+		}
 		if !owned[u.ID] || !actors[u.OwnerID] || u.TransportID != "" && !loaded[u.ID] || u.TransportID == "" && !u.InSpace && !placed[u.ID] || u.CargoCapacity > 0 && !carriers[u.ID] {
 			return fmt.Errorf("actual unit missing from physical membership authority")
 		}

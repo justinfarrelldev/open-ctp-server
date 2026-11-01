@@ -3307,7 +3307,8 @@ func completeUnitProduction(state *State, city *City, item ProductionItem, runti
 	if !ok {
 		return nil
 	}
-	if runtimeUnitDefinitionHasEffect(definition, EffectIsTrader) {
+	isTrader := runtimeUnitDefinitionHasEffect(definition, EffectIsTrader)
+	if isTrader && !nativeTradeEnabled(runtime) {
 		if nation := nationForID(state, nationForPlayer(*state, city.OwnerID)); nation != nil {
 			nation.TradeTransportPoints += definition.Movement
 		}
@@ -3354,13 +3355,20 @@ func completeUnitProduction(state *State, city *City, item ProductionItem, runti
 		VisibilityRange:    definition.VisibilityRange,
 		SettleCityTypeID:   definition.SettleCityTypeID,
 	}
-	if unit.Domain == DomainSea || unit.Domain == DomainAmphibious {
+	if !isTrader && (unit.Domain == DomainSea || unit.Domain == DomainAmphibious) {
 		if tile, ok := tileByID(*state, city.TileID); ok {
 			unit.CircumnavigatedColumns = []int{tile.X}
 		}
 	}
+	if isTrader {
+		unit.TileID = ""
+	}
 	state.Units = append(state.Units, unit)
-	if err := NativePhysicalUnitAppended(state, unit.ID, seed); err != nil {
+	if isTrader {
+		if err := NativeTraderUnitAppended(state, unit.ID, city.TileID); err != nil {
+			return err
+		}
+	} else if err := NativePhysicalUnitAppended(state, unit.ID, seed); err != nil {
 		return err
 	}
 	if hasEffect(unit.Effects, EffectBuildingRemovesPopulation) && city.Population > 1 {

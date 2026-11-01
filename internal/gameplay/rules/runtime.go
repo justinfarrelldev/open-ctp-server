@@ -16,6 +16,7 @@ const calendarFinalTurn = 48
 
 type RuntimeRules struct {
 	NativeUnitResetVersion            string                                `json:"native_unit_reset_version,omitempty"`
+	NativeTradeRoutes                 *RuntimeNativeTradeRoutes             `json:"native_trade_routes,omitempty"`
 	NativeUnitMovementVersion         string                                `json:"native_unit_movement_version,omitempty"`
 	NativeCellObjectsVersion          string                                `json:"native_cell_objects_version,omitempty"`
 	NativeStrategicCityMetricsVersion string                                `json:"native_strategic_city_metrics_version,omitempty"`
@@ -652,6 +653,9 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 	if err := validateNativeCellObjectsJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
+	if err := validateNativeTradeRoutesJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validateNativeUnitMovementJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -891,6 +895,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 		return err
 	}
 	if err := ValidateNativeTurnConstants(runtime.NativeTurnConstants); err != nil {
+		return err
+	}
+	if err := validateNativeTradeRoutesRuntime(runtime); err != nil {
 		return err
 	}
 	if err := ValidateNativeUnitLifecyclePollution(runtime); err != nil {

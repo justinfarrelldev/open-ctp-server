@@ -195,7 +195,17 @@ func validateNativeArmyRoster(state State) error {
 	if len(seen) != len(armies) {
 		return fmt.Errorf("canonical army absent from source actor array")
 	}
+	traders, err := nativeTraderMembership(state)
+	if err != nil {
+		return err
+	}
 	for _, u := range state.Units {
+		if traders[u.ID] != "" {
+			if u.ArmyID != "" || members[u.ID] {
+				return fmt.Errorf("trader duplicated as army resource")
+			}
+			continue
+		}
 		if u.TransportID == "" && (u.ArmyID == "" || !seen[u.ArmyID] || !members[u.ID]) {
 			return fmt.Errorf("source independent unit lacks actual canonical army")
 		}

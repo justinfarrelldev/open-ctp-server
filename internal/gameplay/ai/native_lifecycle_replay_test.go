@@ -194,3 +194,37 @@ func TestNativeLifecycleReplaySameImmutableParentCannotChangeRevisionOnContinuat
 		t.Fatal("one immutable parent event changed revision between source pages")
 	}
 }
+
+func TestNativeLifecycleReplayTypedTraderNeverBecomesArmyResource(t *testing.T) {
+	ctx := context.Background()
+	in := nativeLifecycleReplayInput(t)
+	in.EventSequence = 3
+	in.Projection.Revision = 3
+	memory, err := InitializeObservedNativeLifecycle(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := nativeLifecycleReplayPage(in)
+	professional := false
+	trader := engine.NativeTraderFact{UnitID: "actual-trader", TypeID: "UNIT_CARAVAN", TransportPoints: 1, Health: &engine.NativeUnitHealth{Version: engine.NativeUnitHealthVersion, Current: 10, Professional: &professional}, Movement: &engine.NativeUnitMovement{Version: engine.NativeUnitMovementVersion, Current: 1}}
+	for n := range page.Mutations {
+		f := &page.Mutations[n].Observation
+		f.OwnBefore = []engine.AIPhysicalUnitFact{}
+		f.OwnAfter = []engine.AIPhysicalUnitFact{}
+		f.Trader = &engine.NativeTraderObservation{Version: rules.NativeTradeRoutesVersion}
+		if n == 0 {
+			f.Kind = "trader-created"
+			f.Trader.After = &trader
+		} else {
+			f.Kind = "trader-removed"
+			f.Trader.Before = &trader
+		}
+	}
+	next, err := ReplayObservedNativeLifecycle(ctx, in, memory, page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.LastMutation != 2 || !reflect.DeepEqual(next.Members, memory.Members) || !reflect.DeepEqual(next.Armies, memory.Armies) {
+		t.Fatal("typed pool trader became/deleted ordinary army membership", next, memory)
+	}
+}

@@ -10,6 +10,7 @@ import (
 type NativeUnitDeathCause string
 
 const (
+	NativeUnitDeathUnknown           NativeUnitDeathCause = "unknown"
 	NativeUnitDeathDisbanded         NativeUnitDeathCause = "disbanded"
 	NativeUnitDeathTransportDied     NativeUnitDeathCause = "transport-died"
 	NativeUnitDeathNoMaterialSupport NativeUnitDeathCause = "no-material-support"
@@ -26,6 +27,14 @@ const (
 
 func validateNativeUnitDeathCause(state State, cause NativeUnitDeathCause, killer string) error {
 	switch cause {
+	case NativeUnitDeathUnknown:
+		runtime, err := runtimeRulesForState(state)
+		if err != nil {
+			return err
+		}
+		if !nativeTradeEnabled(runtime) {
+			return fmt.Errorf("unknown death cause requires the new source trade profile")
+		}
 	case NativeUnitDeathDisbanded, NativeUnitDeathTransportDied, NativeUnitDeathNoMaterialSupport, NativeUnitDeathOutOfFuel, NativeUnitDeathPollution, NativeUnitDeathFlood, NativeUnitDeathIllegalCell, NativeUnitDeathSettle, NativeUnitDeathNuke:
 	case NativeUnitDeathAttacked, NativeUnitDeathDiedInAttack, NativeUnitDeathBombard:
 		if killer == "" {
@@ -43,6 +52,7 @@ func validateNativeUnitDeathCause(state State, cause NativeUnitDeathCause, kille
 }
 
 type nativeUnitDeathStep struct {
+	trader bool
 	id     string
 	finish bool
 	cause  NativeUnitDeathCause
@@ -66,7 +76,8 @@ func KillNativeUnit(ctx context.Context, state *State, id string, cause NativeUn
 	if err != nil {
 		return err
 	}
-	if !nativeMaterialEnabled(runtime) || !runtime.PollutionDisabled && runtime.NativeUnitLifecyclePollution == nil {
+	trader := nativeTradeEnabled(runtime) && nativeTraderPresent(*state, id)
+	if !nativeMaterialEnabled(runtime) && !trader || !runtime.PollutionDisabled && runtime.NativeUnitLifecyclePollution == nil {
 		return ErrNativeEconomyUnavailable
 	}
 	if err := validateNativeUnitDeathCause(*state, cause, killer); err != nil {
@@ -100,6 +111,10 @@ func prepareNativeUnitDeath(ctx context.Context, state State, id string, cause N
 	if _, err := PrepareSourceActorArmyRosters(state); err != nil {
 		return nil, err
 	}
+	traderIDs, err := nativeTraderMembership(state)
+	if err != nil {
+		return nil, err
+	}
 	steps := []nativeUnitDeathStep{}
 	stack := []nativeUnitDeathStep{{id: id, cause: cause, killer: killer}}
 	seen := map[string]bool{}
@@ -111,6 +126,9 @@ func prepareNativeUnitDeath(ctx context.Context, state State, id string, cause N
 		}
 		step := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
+		if !step.finish {
+			step.trader = traderIDs[step.id] != ""
+		}
 		steps = append(steps, step)
 		if step.finish {
 			continue
@@ -120,21 +138,23 @@ func prepareNativeUnitDeath(ctx context.Context, state State, id string, cause N
 			return nil, fmt.Errorf("missing/cyclic/reused source death reference")
 		}
 		seen[step.id] = true
-		ledger, p, _, err := nativeMaterialForActor(state, unit.OwnerID)
-		if err != nil {
-			return nil, err
-		}
-		if _, known := material[unit.OwnerID]; !known {
-			material[unit.OwnerID] = ledger.Cost
-		}
-		if !ledger.IgnoreUnsupport {
-			cost, err := nativeSupportCost(state, *unit, p.Level, runtime)
+		if !step.trader {
+			ledger, p, _, err := nativeMaterialForActor(state, unit.OwnerID)
 			if err != nil {
 				return nil, err
 			}
-			material[unit.OwnerID] -= cost
-			if !finiteNativeMaterial(material[unit.OwnerID]) {
-				return nil, fmt.Errorf("source Unsupport prefix overflow")
+			if _, known := material[unit.OwnerID]; !known {
+				material[unit.OwnerID] = ledger.Cost
+			}
+			if !ledger.IgnoreUnsupport {
+				cost, err := nativeSupportCost(state, *unit, p.Level, runtime)
+				if err != nil {
+					return nil, err
+				}
+				material[unit.OwnerID] -= cost
+				if !finiteNativeMaterial(material[unit.OwnerID]) {
+					return nil, fmt.Errorf("source Unsupport prefix overflow")
+				}
 			}
 		}
 		if !runtime.PollutionDisabled {
@@ -158,7 +178,7 @@ func prepareNativeUnitDeath(ctx context.Context, state State, id string, cause N
 				pollution[unit.OwnerID] = value
 			}
 		}
-		stack = append(stack, nativeUnitDeathStep{id: step.id, finish: true, cause: step.cause, killer: step.killer})
+		stack = append(stack, nativeUnitDeathStep{id: step.id, finish: true, trader: step.trader, cause: step.cause, killer: step.killer})
 		if unit.CargoCapacity > 0 {
 			children, err := physical.Cargo(step.id)
 			if err != nil {
@@ -177,6 +197,7 @@ func killNativeUnitInTrial(ctx context.Context, state *State, id string, cause N
 		return err
 	}
 	departures := map[string]*nativePhysicalUnitDeparture{}
+	traders := map[string]*nativeTraderDeparture{}
 	for _, step := range steps {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -198,6 +219,14 @@ func killNativeUnitInTrial(ctx context.Context, state *State, id string, cause N
 			// Source Score::AddUnitLost is empty; the fresh legacy SLIC death lists
 			// have no active registration writer (#if0 LinkTriggerSymbols). Neither
 			// fact licenses skipping modern event/ordinary journals or real Unsupport.
+			if step.trader {
+				departure, err := nativeTraderUnitDeparting(state, step.id, runtime)
+				if err != nil {
+					return err
+				}
+				traders[step.id] = departure
+				continue
+			}
 			departure, err := nativePhysicalUnitDeparting(state, step.id)
 			if err != nil {
 				return err
@@ -205,12 +234,18 @@ func killNativeUnitInTrial(ctx context.Context, state *State, id string, cause N
 			departures[step.id] = departure
 			continue
 		}
-		if err := nativePhysicalUnitDepartureFinished(state, departures[step.id]); err != nil {
-			return err
-		}
-		leaveUnitArmy(state, step.id)
-		if state.NativePhysicalOrderError != nil {
-			return state.NativePhysicalOrderError
+		if departure := traders[step.id]; departure != nil {
+			if err := nativeTraderUnitDepartureFinished(state, departure); err != nil {
+				return err
+			}
+		} else {
+			if err := nativePhysicalUnitDepartureFinished(state, departures[step.id]); err != nil {
+				return err
+			}
+			leaveUnitArmy(state, step.id)
+			if state.NativePhysicalOrderError != nil {
+				return state.NativePhysicalOrderError
+			}
 		}
 		for n := range state.Units {
 			if state.Units[n].ID == step.id {

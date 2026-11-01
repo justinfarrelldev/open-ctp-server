@@ -324,6 +324,14 @@ func ReplayObservedNativeLifecycle(ctx context.Context, in ControllerInput, prev
 		if err := engine.ValidateNativeLifecycleObservation(f, page.PlayerID, in.Projection.Turn); err != nil {
 			return zero, err
 		}
+		// A positive trader callback advances the shared real queue/lifecycle
+		// frontier, but never inserts/removes an ordinary Army-agent resource.
+		if f.Trader != nil {
+			next.LastMutation = f.Mutation
+			next.LastEntrySequence, next.LastEntryRevision = entry.Sequence, entry.Revision
+			last = NativeLifecycleHistoryCursor{Sequence: entry.Sequence, ActorOrdinal: f.Ordinal}
+			continue
+		}
 		if err := compareArmies(f.ArmiesBefore); err != nil {
 			return zero, err
 		}

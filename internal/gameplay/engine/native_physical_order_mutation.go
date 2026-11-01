@@ -91,6 +91,16 @@ func NativePhysicalUnitAppended(state *State, id string, sourceSeed ...string) e
 	if !known {
 		return fmt.Errorf("actual appended unit absent")
 	}
+	runtime, lookupErr := runtimeRulesForState(*state)
+	if lookupErr != nil {
+		return lookupErr
+	}
+	if nativeTradeEnabled(runtime) {
+		definition, known := runtime.Unit(u.TypeID)
+		if !known || runtimeUnitDefinitionHasEffect(definition, EffectIsTrader) || nativeTraderPresent(*state, u.ID) {
+			return fmt.Errorf("actual trader early birth requires trader branch")
+		}
+	}
 	if err := initializeNativeUnitTransitAtAppend(state, u); err != nil {
 		return err
 	}
@@ -171,6 +181,12 @@ func NativePhysicalUnitMutated(state *State, before Unit) error {
 	after, known := unitByID(*state, before.ID)
 	if !known {
 		return fmt.Errorf("actual mutated physical unit absent")
+	}
+	// Player::GiveUnit selects m_all_units, not m_traderUnits. A raw
+	// owner/placement rewrite is not proof that unsupported network/editor
+	// ResetUnitOwner made an ordinary gameplay trader transfer legitimate.
+	if nativeTraderPresent(*state, before.ID) {
+		return fmt.Errorf("actual trader is not an ordinary physical/GiveUnit mutation subject")
 	}
 	p := state.NativePhysicalOrder
 	if err := physicalCheckBefore(p, before); err != nil {

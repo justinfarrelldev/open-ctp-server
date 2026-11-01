@@ -25,16 +25,17 @@ type NativeLifecycleJournalState struct {
 	Actors      []NativeLifecycleCursor `json:"actors"`
 }
 type NativeLifecycleObservation struct {
-	Ordinal            int                  `json:"ordinal"`
-	Turn               int                  `json:"turn"`
-	PlayerID           string               `json:"player_id"`
-	NativeIdentityHash string               `json:"native_identity_hash"`
-	Mutation           uint64               `json:"mutation"`
-	Kind               string               `json:"kind"`
-	OwnBefore          []AIPhysicalUnitFact `json:"own_before"`
-	OwnAfter           []AIPhysicalUnitFact `json:"own_after"`
-	ArmiesBefore       []AIPhysicalArmyFact `json:"armies_before"`
-	ArmiesAfter        []AIPhysicalArmyFact `json:"armies_after"`
+	Trader             *NativeTraderObservation `json:"trader,omitempty"`
+	Ordinal            int                      `json:"ordinal"`
+	Turn               int                      `json:"turn"`
+	PlayerID           string                   `json:"player_id"`
+	NativeIdentityHash string                   `json:"native_identity_hash"`
+	Mutation           uint64                   `json:"mutation"`
+	Kind               string                   `json:"kind"`
+	OwnBefore          []AIPhysicalUnitFact     `json:"own_before"`
+	OwnAfter           []AIPhysicalUnitFact     `json:"own_after"`
+	ArmiesBefore       []AIPhysicalArmyFact     `json:"armies_before"`
+	ArmiesAfter        []AIPhysicalArmyFact     `json:"armies_after"`
 }
 
 func (c *NativeLifecycleCursor) UnmarshalJSON(raw []byte) error {
@@ -74,6 +75,7 @@ func cloneNativeLifecycleObservations(facts []NativeLifecycleObservation) []Nati
 	}
 	out := append([]NativeLifecycleObservation{}, facts...)
 	for i := range out {
+		out[i].Trader = cloneNativeTraderObservation(facts[i].Trader)
 		out[i].OwnBefore = cloneAIPhysicalUnits(facts[i].OwnBefore)
 		out[i].OwnAfter = cloneAIPhysicalUnits(facts[i].OwnAfter)
 		out[i].ArmiesBefore = cloneAIPhysicalArmies(facts[i].ArmiesBefore)
@@ -166,6 +168,12 @@ func (i *Inspector) OwnNativeLifecycleCursor(actor string) (*NativeLifecycleCurs
 func ValidateNativeLifecycleObservation(f NativeLifecycleObservation, actor string, turn int) error {
 	if f.Ordinal < 0 || f.Turn < 1 || f.Turn > turn || !physicalBodyToken(actor) || f.PlayerID != actor || !aiHashValid(f.NativeIdentityHash) || f.Mutation == 0 || f.OwnBefore == nil || f.OwnAfter == nil || f.ArmiesBefore == nil || f.ArmiesAfter == nil || len(f.OwnBefore) > 1 || len(f.OwnAfter) > 1 || len(f.ArmiesBefore) > 1 || len(f.ArmiesAfter) > 1 {
 		return fmt.Errorf("invalid native own lifecycle fact")
+	}
+	if f.Trader != nil {
+		if len(f.OwnBefore) != 0 || len(f.OwnAfter) != 0 || len(f.ArmiesBefore) != 0 || len(f.ArmiesAfter) != 0 {
+			return fmt.Errorf("source trader fact masquerades as spatial army")
+		}
+		return validateNativeTraderObservation(f.Trader, f.Kind)
 	}
 	before, after := len(f.OwnBefore), len(f.OwnAfter)
 	switch f.Kind {

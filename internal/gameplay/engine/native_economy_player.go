@@ -105,6 +105,11 @@ func InitializeNativeEconomyPlayer(state *State, actor string) error {
 		return fmt.Errorf("native player constructor cannot reconstruct prior casualties/history")
 	}
 	nation.NativeEconomy = &NativeNationEconomyState{Version: rules.NativeEconomyVersionV2, OwnerID: actor, NationID: nation.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn}
+	if nativeTradeEnabled(runtime) {
+		if err := appendNativeTraderActorAtBirth(state, actor); err != nil {
+			return err
+		}
+	}
 	if runtime.NativeEconomy.GoldStatsVersion == rules.NativeGoldStatsVersion {
 		nation.NativeEconomy.GoldStats = &NativeGoldStatsState{Version: rules.NativeGoldStatsVersion}
 	}
