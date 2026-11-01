@@ -868,6 +868,14 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 **Status:** Audited while checking the source diplomatic dependency graph. Full authentic city-demand target selection/issuance and all38 source-family acceptance remain unfinished and unactivated; existing generic protocol/body components do not prove this callback implemented. This explicit exclusion is required when finishing it, not a claim a nonexistent live selector was fixed.
 
+## AI-102 — Lawsuit callback records the victim as its own cold-war attacker
+
+**Source:** `ai/diplomacy/regardevent.cpp:Lawsuit_RegardEvent` (approximately786–827). The callback extracts `attack_owner` from the acting unit and `victim` from the target cell's first unit. It then obtains the VICTIM diplomat and calls `victim_diplomat.SetColdwarAttack(victim, ...)`, writing the victim's SELF foreigner slot instead of the acting owner's. The subsequent policy lookup and regard event correctly use `attack_owner`, making the inconsistent attack-history key explicit. No binary reproduction or universal empty-cell crash is claimed; target-cell validity depends on the event producer.
+
+**Chosen correction:** Do not copy the self-key write. An implemented source lawsuit attack-history producer must use the actual target owner as observer and the legitimately attributed acting owner as the foreigner key, with a genuine source-round event stamp. Self-targets/absent targets must not fabricate a foreigner. A hidden, unattributed actor remains unknown rather than being disclosed from canonical units.
+
+**Status:** Audited during source attack-history supplier review. The current Go lawsuit mechanics do not reproduce this source self-key write; authentic source cold/hot attack clocks, lawsuit attribution and the complete regard/violation/global-event bridge remain unfinished. This is an explicit exclusion for the required implementation, not a claim that an unimplemented source producer has passed game acceptance.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
