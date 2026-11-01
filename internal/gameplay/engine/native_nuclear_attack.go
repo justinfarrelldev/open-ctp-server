@@ -148,9 +148,9 @@ func (f *NativeNuclearAttackPreflight) plan(ctx context.Context, request NativeN
 	if !exists || !targetKnown {
 		return fail, ErrNativeNuclearAttackUnavailable
 	}
-	radius := definition.Movement/100 - 5
-	if radius <= 0 {
-		return fail, ErrNativeNuclearAttackUnavailable
+	radius, err := nativeNuclearSourceRange(f.runtime, definition)
+	if err != nil {
+		return fail, err
 	}
 	dx, dy := f.state.TileDelta(origin, target)
 	squared := float64(dx)*float64(dx) + float64(dy)*float64(dy)
@@ -179,6 +179,7 @@ func (f *NativeNuclearAttackPreflight) plan(ctx context.Context, request NativeN
 	}
 	allAir := true
 	maximum := 0.0
+	legacyMaximum := 0
 	for _, member := range movers {
 		current := float64(member.Movement)
 		if f.runtime.NativeUnitMovementVersion == rules.NativeUnitMovementVersion || member.NativeMovement != nil {
@@ -193,10 +194,11 @@ func (f *NativeNuclearAttackPreflight) plan(ctx context.Context, request NativeN
 		}
 		allAir = allAir && member.Domain == DomainAir
 		maximum = math.Max(maximum, current)
+		legacyMaximum = max(legacyMaximum, member.Movement)
 	}
-	searchRadius := int(maximum) + 1
+	searchRadius := legacyMaximum + 1
 	if allAir {
-		searchRadius = int(maximum)/100 + 1
+		searchRadius = legacyMaximum/100 + 1
 	}
 	if f.runtime.NativeUnitMovementVersion == rules.NativeUnitMovementVersion {
 		searchRadius = int(math.Ceil(maximum)) + 1
@@ -356,6 +358,38 @@ func nativeNuclearFuelRemaining(unit Unit, profile *rules.RuntimeNativeNuclearAt
 	}
 	return unit.Fuel - cost, true
 }
+
+// Diplomat::TargetNuclearAttack uses the raw DB maximum, not the live
+// movement budget or effective sea/wonder maximum. Its sint32 conversion
+// occurs after division and subtraction.
+func nativeNuclearSourceRange(runtime *rules.RuntimeRules, definition rules.RuntimeUnitDefinition) (int, error) {
+	if runtime == nil {
+		return 0, ErrNativeNuclearAttackUnavailable
+	}
+	if runtime.NativeUnitMovementVersion == "" {
+		// Preserve all previously admitted integer pins, not just source DB
+		// bounds imposed by the new optional exact movement profile.
+		radius := definition.Movement/100 - 5
+		if radius <= 0 {
+			return 0, ErrNativeNuclearAttackUnavailable
+		}
+		return radius, nil
+	}
+	profile := definition.NativeMovement
+	if runtime.NativeUnitMovementVersion != rules.NativeUnitMovementVersion || profile == nil || profile.Version != rules.NativeUnitMovementVersion || profile.UnitID != definition.ID {
+		return 0, ErrNativeNuclearAttackUnavailable
+	}
+	maximum := profile.Maximum
+	if maximum < 0 || maximum > math.MaxInt32 || math.IsNaN(maximum) || math.IsInf(maximum, 0) {
+		return 0, ErrNativeNuclearAttackUnavailable
+	}
+	radius := int(maximum/100 - 5)
+	if radius <= 0 {
+		return 0, ErrNativeNuclearAttackUnavailable
+	}
+	return radius, nil
+}
+
 func (f *NativeNuclearAttackPreflight) flightBudgets(movers []Unit, weapon string, path []string, costs map[string]int) bool {
 	budgets := append([]Unit(nil), movers...)
 	alive := make([]bool, len(budgets))
