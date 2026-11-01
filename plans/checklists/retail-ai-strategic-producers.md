@@ -34,6 +34,14 @@ Parent owns integrated freeze regeneration and broad primary-checklist/flaw upda
 
 ## Generic scheduler / independent pending bodies — active continuation
 
+- [x] Persistent restart recovery at23ce: exact ALL9 old/current WIP hashes, full318+527 handoff checksums and six latest cfc ENV staged blobs independently recovered; original/current/index snapshots and evidence retained under persistent recovery/strategic. No identified code path remains unrecovered; deleted historical tmp logs/containers are not falsely recreated. See docs/retail-ai-strategic-recovery.md.
+- [x] Fresh API RED and getter GREEN; selected-installation/actual-TEMP-PG complete engine/rules/AI regression suites pass. This is not native all45/controller/game acceptance.
+- [ ] Complete approved explicit grouped-founding source profile/first-eligible source member, exact new semantic execution/queue/history version and full ordinary death/Unsupport/city-constructor integration; legacy absent profile unchanged.
+
+- [x] Fresh sole-writer recovery at23ce: full318+527 handoffs and mandatory docs/source read; exact9 WIP/archive/hook/BOTH freezes verified, no overlapping writer or index changes.
+- [x] Approved current retained SourceCellEnvironment getter: source-first API RED→GREEN, narrow parent c61 ENV dependency/strong canonical admission/owned cloning, no read-side recomputation; known zero/unknown/current conversion/restart tests. Not world constructor activation or grouped founding/body closure.
+- [ ] Approved fresh raw native founding profile + source-first eligible Army.UnitIDs member selection, shared ordinary body/Inspector/both advertisements and explicit queue/body execution version; full source death/economy joins remain required.
+
 - [x] Re-read current worker contract, instructions/README/server issue contracts and primary plan/checklist; re-inspect native Match_Resources/Execute_Task queued-event chronology.
 - [x] Obtain explicit genericV2 per-task sidecar/source-IN_PROGRESS contract and native metrics dependency approval; V1 stays immutable/unmigrated.
 - [ ] RED/GREEN/refactor immutable task/cohort/request highwaters and exact submitted-command bindings; actual independent pending bodies, not newest-only actor state.

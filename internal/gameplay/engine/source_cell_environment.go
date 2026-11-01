@@ -256,3 +256,43 @@ func prepareFreshSourceCellEnvironments(state State, runtime *rules.RuntimeRules
 	}
 	return environments, nil
 }
+
+// SourceCellEnvironment reads an actual retained Cell::m_env cache. It never
+// runs CalcMovementType or infers missing history from terrain/improvements.
+// The returned scalar value owns its data; unrelated route membership is not
+// needed by World::EnvIsLand/Water/Mountain/Space.
+func SourceCellEnvironment(state State, tileID string) (NativeCellEnvironment, error) {
+	runtime, err := runtimeRulesForState(state)
+	if err != nil {
+		return NativeCellEnvironment{}, err
+	}
+	var tile *Tile
+	for n := range state.Tiles {
+		if state.Tiles[n].ID != tileID {
+			continue
+		}
+		if tile != nil {
+			return NativeCellEnvironment{}, ErrNativeEconomyUnavailable
+		}
+		tile = &state.Tiles[n]
+	}
+	if tile == nil {
+		return NativeCellEnvironment{}, ErrNativeEconomyUnavailable
+	}
+	return sourceCellEnvironmentPrepared(state, *tile, runtime)
+}
+
+// runtime and tile belong to one already admitted canonical execution/Inspector
+// snapshot. This avoids rule compilation or another world scan per candidate.
+func sourceCellEnvironmentPrepared(state State, tile Tile, runtime *rules.RuntimeRules) (NativeCellEnvironment, error) {
+	if runtime == nil || runtime.NativeConnectivity == nil || runtime.NativeConnectivity.Version != rules.OriginalNativeConnectivityVersion || tile.NativeEnvironment == nil {
+		return NativeCellEnvironment{}, ErrNativeEconomyUnavailable
+	}
+	if _, known := runtime.Movement.Terrain(tile.Terrain); !known {
+		return NativeCellEnvironment{}, ErrNativeEconomyUnavailable
+	}
+	if err := validateSourceCellEnvironment(state, tile); err != nil {
+		return NativeCellEnvironment{}, err
+	}
+	return *tile.NativeEnvironment, nil
+}
