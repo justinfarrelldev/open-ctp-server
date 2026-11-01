@@ -58,7 +58,10 @@ func TestNativeUnitFuelSourceDebitRefuelCrashAreSharedActualCallbacks(t *testing
 }
 func TestNativeUnitFuelSourceNoCrashFlagIsUnlimitedRegardlessLegacyMaxFuel(t *testing.T) {
 	unit := Unit{Movement: 300, MaxFuel: 500, Fuel: 500}
-	after, crashed := nativeUnitMoveBudget(unit, 200, 100, false)
+	after, crashed, err := nativeUnitMoveBudget(unit, 200, 100, false)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if crashed || after.Movement != 100 || after.Fuel != 500 {
 		t.Fatal("source nonfuel capability borrowed legacy fuel authority", after, crashed)
 	}

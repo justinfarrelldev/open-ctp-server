@@ -27,7 +27,7 @@ type RuntimeNativeActionContext struct {
 	Buildings            []RuntimeNativeBuildingActions `json:"buildings"`
 }
 
-var nativeActionFloatConstants = map[string]bool{"WATCHFUL_CITY_SUCCESS_MODIFIER": true, "WATCHFUL_CITY_DEATH_MODIFIER": true, "ELITE_SPY_BONUS": true, "NON_SPACE_FUEL_COST": true}
+var nativeActionFloatConstants = map[string]bool{"WATCHFUL_CITY_SUCCESS_MODIFIER": true, "WATCHFUL_CITY_DEATH_MODIFIER": true, "ELITE_SPY_BONUS": true, "NON_SPACE_FUEL_COST": true, "SPECIAL_ACTION_MOVE_COST": true}
 var nativeActionIntConstants = map[string]bool{"WATCHFUL_CITY_TURNS": true}
 var nativeActionBuildingFields = map[string]bool{"PreventConversion": true, "PreventSlavery": true, "ProtectFromBioAgents": true, "ProtectFromNanoVirus": true}
 

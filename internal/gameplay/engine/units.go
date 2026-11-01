@@ -330,7 +330,9 @@ func applyUnitDefinition(unit *Unit, definition rules.RuntimeUnitDefinition, nat
 	oldHealth, oldMaxHealth := unit.Health, unit.MaxHealth
 	unit.TypeID = definition.ID
 	unit.Domain = definition.Domain
-	unit.Movement = 0
+	if err := clearUnitMovement(unit); err != nil {
+		return err
+	}
 	consumeFirstMove(unit)
 	unit.MaxMovement = definition.Movement
 	unit.Fuel = definition.MaxFuel
@@ -420,7 +422,9 @@ func spaceLaunch(state *State, actorID string, payload spaceLaunchPayload) error
 	}
 	beforePhysical := *unit
 	unit.TileID = ""
-	unit.Movement = 0
+	if err := clearUnitMovement(unit); err != nil {
+		return err
+	}
 	consumeFirstMove(unit)
 	unit.Fortified = false
 	unit.InSpace = true
@@ -599,7 +603,10 @@ func moveUnitWithNativeFuel(state *State, actorID string, payload moveUnitPayloa
 				first = nil
 			}
 			memberCost := UnitStepCost(runtime.Movement.RetailMovementVersion, member.Domain, cost)
-			remaining, admitted := MovementRemaining(member.Movement, memberCost, first)
+			after, admitted, err := unitMovementRemaining(*member, memberCost, first)
+			if err != nil {
+				return err
+			}
 			fuel, fueled := member.Fuel, true
 			if nuclear == nil {
 				fuel, fueled = nativeNuclearFuelRemaining(*member, nil, memberCost)
@@ -607,7 +614,8 @@ func moveUnitWithNativeFuel(state *State, actorID string, payload moveUnitPayloa
 			if !admitted || !fueled {
 				return ErrObstructed
 			}
-			member.Movement = remaining
+			member.Movement = after.Movement
+			member.NativeMovement = after.NativeMovement
 			consumeFirstMove(member)
 			if member.MaxFuel > 0 {
 				member.Fuel = fuel
@@ -626,6 +634,7 @@ func moveUnitWithNativeFuel(state *State, actorID string, payload moveUnitPayloa
 		mover.TileID, mover.Fortified = from.ID, false
 		if nuclear == nil {
 			mover.Movement = budgets[i].Movement
+			mover.NativeMovement = cloneNativeUnitMovement(budgets[i].NativeMovement)
 			mover.FirstMove, mover.Fuel = budgets[i].FirstMove, budgets[i].Fuel
 		}
 		mover.Asleep = false
@@ -981,15 +990,21 @@ func disembark(state *State, actorID string, payload disembarkPayload, runtime *
 	if runtime.Movement.RetailMovementVersion != 1 {
 		first = nil
 	}
-	remainingMovement, admitted := MovementRemaining(unit.Movement, UnitStepCost(runtime.Movement.RetailMovementVersion, unit.Domain, cost), first)
+	after, admitted, err := unitMovementRemaining(*unit, UnitStepCost(runtime.Movement.RetailMovementVersion, unit.Domain, cost), first)
+	if err != nil {
+		return err
+	}
 	if !admitted {
 		return ErrObstructed
 	}
 	if !cargoKeepsMovementAfterDisembark(*unit, *transport) {
-		remainingMovement = 0
+		if err := clearUnitMovement(&after); err != nil {
+			return err
+		}
 	}
 	beforePhysical := *unit
-	unit.TransportID, unit.TileID, unit.Movement = "", to.ID, remainingMovement
+	unit.TransportID, unit.TileID, unit.Movement = "", to.ID, after.Movement
+	unit.NativeMovement = after.NativeMovement
 	consumeFirstMove(unit)
 	return NativePhysicalUnitMutated(state, beforePhysical)
 }

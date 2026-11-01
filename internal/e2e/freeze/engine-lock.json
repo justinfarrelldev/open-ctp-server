@@ -843,7 +843,7 @@
     },
     {
       "path": "internal/gameplay/engine/city_orders.go",
-      "sha256": "bde385a1242875b1cee03b60e94615fe28eaa41122f4a186176ed44bc0e0f0e2"
+      "sha256": "82740a9d9392cb751bcb0f0ce244c62fc6b0418e91245389f2ed29b64bd3e84f"
     },
     {
       "path": "internal/gameplay/engine/city_territory.go",
@@ -851,7 +851,7 @@
     },
     {
       "path": "internal/gameplay/engine/combat.go",
-      "sha256": "12cab22e044d0774d3255307d568d6bf182d648d34b0344e873be95c5556166c"
+      "sha256": "ab2ae31792a80967ebf873c4280efb24dcfe40d13b728f40d3f4d3979279639f"
     },
     {
       "path": "internal/gameplay/engine/decode_cache.go",
@@ -1095,7 +1095,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_nuclear_attack.go",
-      "sha256": "476b524acdbd79754e363a670914d22b644ccbd9e66a81efc52759320dc65421"
+      "sha256": "c3915356bead070cdb815fffac2c52f22b11d2c569ccaae8159cd16b6d3d17cf"
     },
     {
       "path": "internal/gameplay/engine/native_observer_lifecycle.go",
@@ -1119,7 +1119,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_physical_order_mutation.go",
-      "sha256": "57b7a457f4a0f24fde8ce93d4714e07aaa4a38ef4639ada509de38e312310b8c"
+      "sha256": "1d977aa30af8b9bc43bc17e951717489c22f20a3e0e52887db247ba8a8f59c0d"
     },
     {
       "path": "internal/gameplay/engine/native_physical_queue.go",
@@ -1175,7 +1175,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_unit_end.go",
-      "sha256": "29badbead92f6689519fc2b54e0f05a4fff33d8efbb8add846739993c1fd8571"
+      "sha256": "a5bfa22e865bd3b681c8b193bb60749ab9ce96320ab7a82f0eecf8968fe75cea"
     },
     {
       "path": "internal/gameplay/engine/native_strategic_city_metrics.go",
@@ -1187,7 +1187,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_unit_fuel.go",
-      "sha256": "2c9ff8bb9acb2e7a51df21a1338c64ad29a83e3f9300f393d441d19097235363"
+      "sha256": "263736ffc5ada02c8868dfb44b67fa6cfccf8bacba311541c1f6c88dd0b2d021"
     },
     {
       "path": "internal/gameplay/engine/native_unit_health.go",
@@ -1203,7 +1203,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_unit_movement.go",
-      "sha256": "91a4bee0f571fbb109c44530479792f4ad64d28dee5771a230ec7f3f546c5974"
+      "sha256": "3cd33afdc7745c2a0a08e6504b3e933b68f1e227e7026425e5d44f438b966378"
     },
     {
       "path": "internal/gameplay/engine/native_unit_movement_json.go",
@@ -1211,7 +1211,7 @@
     },
     {
       "path": "internal/gameplay/engine/original_order_budget.go",
-      "sha256": "046a4b25dcae7cdb24112c97ab6e6373008c510cbb2af239ccc4f11641c65c7b"
+      "sha256": "7a2076391c57c9fa82f301a6cb6dde45624a996b47ed762b16844c593ecfd068"
     },
     {
       "path": "internal/gameplay/engine/own_command_queue.go",
@@ -1291,7 +1291,7 @@
     },
     {
       "path": "internal/gameplay/engine/special.go",
-      "sha256": "dc8d7309876f85952cfe857adaa2317e9afd553b78393e0704b8e51dc7965289"
+      "sha256": "47469f4f0c0ebdb4fc99fe47501f57e80de418aecbede8d70a06947ef51f9e23"
     },
     {
       "path": "internal/gameplay/engine/starting_advances.go",
@@ -1315,7 +1315,7 @@
     },
     {
       "path": "internal/gameplay/engine/units.go",
-      "sha256": "862212a93286b2fc261f327e87f59e3ec0b59d553cb1188c854a14e3ff620245"
+      "sha256": "9bff612c3537559c7ffaa3e8895af2de0919c22a88151cf247fc13750f0937c9"
     },
     {
       "path": "internal/gameplay/engine/war.go",
@@ -1399,7 +1399,7 @@
     },
     {
       "path": "internal/gameplay/rules/native_action_context.go",
-      "sha256": "4c7dcfca235e54ceafc517f420c6cd7b999a1f2926d1b815eb666517021558f8"
+      "sha256": "f67c36c0385c72986c358d112a75232f63a0cd33ed3ef7e90acd294ab4bc02b7"
     },
     {
       "path": "internal/gameplay/rules/native_action_context_json.go",
@@ -1535,7 +1535,7 @@
     },
     {
       "path": "internal/gameplay/rules/native_unit_movement.go",
-      "sha256": "fb77ac76d64b07ff823e4d4586827377a2d4ab63cbce4685e20b5f67fe8119b5"
+      "sha256": "9cf9024e37ad0e15c60699cd35083aa9803db52a4c5f9b1103c95bd5c349083a"
     },
     {
       "path": "internal/gameplay/rules/native_unit_movement_json.go",
@@ -1651,7 +1651,7 @@
     },
     {
       "path": "internal/gameplay/rules/unit_actions.go",
-      "sha256": "6bd4597deb86c4abc236ae975600bb1c1e3da8790c08f7e95cb19a35f903ca77"
+      "sha256": "03ac738db6c498a6dbef963ed8667a06d4a57fb9290e1db3bb95851848cc67b0"
     },
     {
       "path": "internal/gameplay/rules/unit_buildability.go",

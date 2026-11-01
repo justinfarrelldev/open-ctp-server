@@ -8,24 +8,28 @@ import (
 // Pure UnitData::DeductMoveCost/CheckForRefuel arithmetic, shared by actual
 // ordinary callbacks and authorized-current-facts budget guards. refuel is a
 // derived physical eligibility fact, never an outcome supplied in a command.
-func nativeUnitMoveBudget(unit Unit, moveCost, nonSpaceFuelCost int, refuel bool) (Unit, bool) {
-	unit.Movement = max(0, unit.Movement-moveCost)
+func nativeUnitMoveBudget(unit Unit, moveCost, nonSpaceFuelCost int, refuel bool) (Unit, bool, error) {
+	if err := deductUnitMovement(&unit, moveCost); err != nil {
+		return Unit{}, false, err
+	}
 	consumeFirstMove(&unit)
 	if !hasEffect(unit.Effects, EffectNoFuelThenCrash) {
-		return unit, false
+		return unit, false, nil
 	}
 	remaining := int64(unit.Fuel) - int64(nonSpaceFuelCost)
 	if remaining > 0 {
 		unit.Fuel = int(remaining)
-		return unit, false
+		return unit, false, nil
 	}
-	unit.Movement = 0
+	if err := clearUnitMovement(&unit); err != nil {
+		return Unit{}, false, err
+	}
 	if refuel && unit.MaxFuel > 0 {
 		unit.Fuel = unit.MaxFuel
-		return unit, false
+		return unit, false, nil
 	}
 	unit.Fuel = 0
-	return unit, true
+	return unit, true, nil
 }
 
 // Source UnitData.cpp5662 checks actual cargo, ANY existing city, or a completed
@@ -40,6 +44,9 @@ func nativeUnitCanRefuel(state State, unit Unit, runtime *rules.RuntimeRules) (b
 	}
 	for _, city := range state.Cities {
 		if city.TileID == unit.TileID {
+			if runtime != nil && runtime.NativeUnitMovementVersion == NativeUnitMovementVersion && city.OwnerID != unit.OwnerID {
+				continue // AI-039: selected shared refueling needs ordinary owner authority.
+			}
 			return true, nil
 		}
 	}
@@ -90,8 +97,12 @@ func deductNativeUnitMoveCostWithRuntime(state *State, id string, moveCost, nonS
 			return false, err
 		}
 	}
-	after, crashed := nativeUnitMoveBudget(*unit, moveCost, nonSpaceFuelCost, refuel)
+	after, crashed, err := nativeUnitMoveBudget(*unit, moveCost, nonSpaceFuelCost, refuel)
+	if err != nil {
+		return false, err
+	}
 	unit.Movement, unit.Fuel, unit.FirstMove = after.Movement, after.Fuel, after.FirstMove
+	unit.NativeMovement = after.NativeMovement
 	if crashed {
 		removeUnitAndCargo(state, id)
 		if state.NativePhysicalOrderError != nil {

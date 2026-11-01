@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -1827,6 +1828,29 @@ func maybeResolveSpecialDeath(state *State, unitID, actionKind string, sources S
 }
 
 func spendSpecialMove(unit *Unit, runtime ...*rules.RuntimeRules) error {
+	if unit.NativeMovement != nil {
+		if len(runtime) != 1 || runtime[0] == nil {
+			return ErrNativeUnitMovementUnavailable
+		}
+		cost, known := runtime[0].NativeActionContext.Float("SPECIAL_ACTION_MOVE_COST")
+		if !known || cost <= 0 || math.IsNaN(cost) || math.IsInf(cost, 0) {
+			return ErrNativeUnitMovementUnavailable
+		}
+		current, err := CurrentUnitMovement(*unit)
+		if err != nil {
+			return err
+		}
+		remaining, allowed := SourceMovementRemaining(current, cost, unit.FirstMove)
+		if !allowed {
+			return errors.New("special action is not authorized")
+		}
+		if err := SetNativeUnitMovement(unit, remaining); err != nil {
+			return err
+		}
+		consumeFirstMove(unit)
+		markUnitSpecialAction(unit, runtime[0])
+		return nil
+	}
 	cost := 1
 	if len(runtime) > 0 && runtime[0] != nil && runtime[0].Constants.SpecialActionMoveCost > 0 {
 		cost = runtime[0].Constants.SpecialActionMoveCost

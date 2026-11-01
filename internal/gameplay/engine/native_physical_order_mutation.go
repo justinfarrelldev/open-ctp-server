@@ -198,6 +198,17 @@ func NativePhysicalUnitMutated(state *State, before Unit) error {
 		}
 		after.MaxHealth = int(maximum)
 	}
+	if after.NativeMovement != nil && (before.OwnerID != after.OwnerID || before.TypeID != after.TypeID) {
+		runtime, err := runtimeRulesForState(*state)
+		if err != nil {
+			return err
+		}
+		maximum, err := nativeUnitMaximumMovement(*state, *after, runtime)
+		if err != nil {
+			return err
+		}
+		after.MaxMovement = int(maximum)
+	}
 	if before.OwnerID != after.OwnerID {
 		if err := transferNativeReadinessUnit(state, before, *after); err != nil {
 			return err

@@ -153,16 +153,23 @@ func endNativeSourceUnit(ctx context.Context, state *State, unit *Unit, runtime 
 	}
 	if refuel {
 		unit.Fuel = unit.MaxFuel
-		unit.Movement = 0
-		return nil
+		return clearUnitMovement(unit)
 	}
 	if unit.InSpace {
 		return nil
 	}
-	if unit.Movement < 0 || unit.Movement > math.MaxInt32 || unit.Fuel < 0 || unit.Fuel > math.MaxInt32 {
+	movement := float64(unit.Movement)
+	if unit.NativeMovement != nil {
+		var err error
+		movement, err = CurrentUnitMovement(*unit)
+		if err != nil {
+			return err
+		}
+	}
+	if movement < 0 || movement > math.MaxInt32 || unit.Fuel < 0 || unit.Fuel > math.MaxInt32 {
 		return fmt.Errorf("native end-unit fuel inputs exceed source range")
 	}
-	remaining := int64(unit.Fuel) - int64(runtime.NativeNuclearAttack.NonSpaceFuelCost)*int64(unit.Movement/100)
+	remaining := int64(unit.Fuel) - int64(runtime.NativeNuclearAttack.NonSpaceFuelCost)*int64(movement/100)
 	if remaining > 0 {
 		unit.Fuel = int(remaining)
 		return nil

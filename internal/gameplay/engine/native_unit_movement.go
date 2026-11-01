@@ -53,6 +53,64 @@ func SetNativeUnitMovement(unit *Unit, current float64) error {
 	unit.Movement = int(math.Floor(current))
 	return nil
 }
+
+// SourceMovementRemaining is pure allowance arithmetic, not command permission.
+// FIRST_MOVE is explicit source history; unknown history grants no exception.
+func SourceMovementRemaining(current, cost float64, first *bool) (float64, bool) {
+	if current < 0 || current > math.MaxInt32 || cost <= 0 || math.IsNaN(current) || math.IsInf(current, 0) || math.IsNaN(cost) || math.IsInf(cost, 0) {
+		return current, false
+	}
+	if current < cost && (first == nil || !*first) {
+		return current, false
+	}
+	return max(0, current-cost), true
+}
+
+func unitMovementRemaining(unit Unit, cost int, first *bool) (Unit, bool, error) {
+	if unit.NativeMovement == nil {
+		remaining, allowed := MovementRemaining(unit.Movement, cost, first)
+		unit.Movement = remaining
+		return unit, allowed, nil
+	}
+	current, err := CurrentUnitMovement(unit)
+	if err != nil {
+		return Unit{}, false, err
+	}
+	remaining, allowed := SourceMovementRemaining(current, float64(cost), first)
+	if !allowed {
+		return unit, false, nil
+	}
+	if err := SetNativeUnitMovement(&unit, remaining); err != nil {
+		return Unit{}, false, err
+	}
+	return unit, true, nil
+}
+
+func clearUnitMovement(unit *Unit) error {
+	if unit.NativeMovement != nil {
+		return SetNativeUnitMovement(unit, 0)
+	}
+	unit.Movement = 0
+	return nil
+}
+
+// A debit is not allowance admission. Native FIRST_MOVE/readiness and normal
+// target/cost authority are checked by the caller before this source clamp.
+func deductUnitMovement(unit *Unit, cost int) error {
+	if cost < 0 {
+		return fmt.Errorf("negative movement debit")
+	}
+	if unit.NativeMovement != nil {
+		current, err := CurrentUnitMovement(*unit)
+		if err != nil {
+			return err
+		}
+		return SetNativeUnitMovement(unit, max(0, current-float64(cost)))
+	}
+	unit.Movement = max(0, unit.Movement-cost)
+	return nil
+}
+
 func cloneNativeUnitMovement(p *NativeUnitMovement) *NativeUnitMovement {
 	if p == nil {
 		return nil

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 )
 
 const NativeUnitMovementVersion = "ctp2-source-unit-movement-v1"
@@ -47,41 +48,70 @@ func CompileNativeUnitMovement(raw []byte) ([]RuntimeNativeUnitMovement, error) 
 	if len(raw) == 0 || len(raw) > maxNativeUnitActionSourceBytes {
 		return nil, fmt.Errorf("native unit movement source exceeds bound")
 	}
-	records, err := ParseRetailRawRecords("Units.txt", raw, RetailCatalog{Kind: "unit", Prefixes: []string{"UNIT_"}})
+	tokens, err := lexRetailCTP2(string(raw), "Units.txt")
 	if err != nil {
 		return nil, err
 	}
-	if len(records) == 0 || len(records) >= 1<<20 {
-		return nil, fmt.Errorf("native unit movement source unavailable")
+	if len(tokens) > 1<<20 {
+		return nil, fmt.Errorf("native movement source token bound")
 	}
 	digest := sha256.Sum256(raw)
 	hash := hex.EncodeToString(digest[:])
-	out := make([]RuntimeNativeUnitMovement, 0, len(records))
-	for n, record := range records {
-		p := RuntimeNativeUnitMovement{Version: NativeUnitMovementVersion, UnitID: record.ID, SourceSHA256: hash, SourceIndex: n}
+	out := []RuntimeNativeUnitMovement{}
+	ids := map[string]bool{}
+	for at := 0; at < len(tokens); {
+		if at+1 >= len(tokens) || tokens[at+1].value != "{" {
+			at++
+			continue
+		}
+		id := tokens[at].value
+		if !strings.HasPrefix(id, "UNIT_") || ids[id] {
+			return nil, fmt.Errorf("invalid/duplicate native movement source identity")
+		}
+		ids[id] = true
+		end, known := nativeActionClosing(tokens, at+1)
+		if !known {
+			return nil, fmt.Errorf("unclosed native movement record")
+		}
+		p := RuntimeNativeUnitMovement{Version: NativeUnitMovementVersion, UnitID: id, SourceSHA256: hash, SourceIndex: len(out)}
 		seen := map[string]bool{}
-		for _, field := range record.Fields {
-			if field.Key != "MaxMovePoints" && field.Key != "LossMoveToDmgNone" && field.Key != "LossMoveToDmgTwo" {
+		for n := at + 2; n < end; n++ {
+			key := tokens[n].value
+			if key == "{" {
+				close, known := nativeActionClosing(tokens, n)
+				if !known || close > end {
+					return nil, fmt.Errorf("unclosed native movement nested record")
+				}
+				n = close
 				continue
 			}
-			if seen[field.Key] || len(field.Fields) != 0 {
-				return nil, fmt.Errorf("ambiguous native movement source %s", record.ID)
+			if key != "MaxMovePoints" && key != "LossMoveToDmgNone" && key != "LossMoveToDmgTwo" {
+				continue
 			}
-			seen[field.Key] = true
-			if field.Key == "MaxMovePoints" {
-				if len(field.Values) != 1 {
-					return nil, fmt.Errorf("invalid native maximum movement")
+			if seen[key] || n+1 < end && (tokens[n+1].value == "{" || tokens[n+1].value == ":") {
+				return nil, fmt.Errorf("ambiguous native movement source %s", id)
+			}
+			seen[key] = true
+			if key == "MaxMovePoints" {
+				if n+1 >= end {
+					return nil, fmt.Errorf("missing native maximum movement")
 				}
-				p.Maximum, err = strconv.ParseFloat(field.Values[0], 64)
+				n++
+				p.Maximum, err = strconv.ParseFloat(tokens[n].value, 64)
 				if err != nil {
 					return nil, err
 				}
+				if n+1 < end && tokens[n+1].value == "{" {
+					return nil, fmt.Errorf("native maximum movement is not a block")
+				}
 				p.MaximumDeclared = true
 			} else {
-				if len(field.Values) != 0 {
-					return nil, fmt.Errorf("invalid native movement flag")
+				if n+1 < end {
+					if _, err := strconv.ParseFloat(tokens[n+1].value, 64); err == nil {
+						return nil, fmt.Errorf("numeric native movement flag")
+					}
 				}
-				if field.Key == "LossMoveToDmgNone" {
+				if key == "LossMoveToDmgNone" {
 					p.LossMoveNone = true
 				} else {
 					p.LossMoveTwo = true
@@ -92,6 +122,13 @@ func CompileNativeUnitMovement(raw []byte) ([]RuntimeNativeUnitMovement, error) 
 			return nil, err
 		}
 		out = append(out, p)
+		if len(out) >= 1<<20 {
+			return nil, fmt.Errorf("native movement source record bound")
+		}
+		at = end + 1
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("native unit movement source unavailable")
 	}
 	return out, nil
 }

@@ -318,7 +318,7 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 		return "", nil, errors.New("bombard target is unavailable")
 	}
 	unit, err := ownedUnit(state, command.ActorPlayerID, payload.UnitID)
-	if err != nil || unit.TileID == "" || unit.TransportID != "" || unit.Movement < 1 || unit.Ranged <= 0 || unit.BombardRange < 1 || unit.BombRounds < 1 {
+	if err != nil || unit.TileID == "" || unit.TransportID != "" || unit.NativeMovement == nil && unit.Movement < 1 || unit.NativeMovement != nil && unit.NativeMovement.Current < 1 || unit.Ranged <= 0 || unit.BombardRange < 1 || unit.BombRounds < 1 {
 		return "", nil, errors.New("bombard target is unavailable")
 	}
 	origin, ok := tileByID(*state, unit.TileID)
@@ -356,7 +356,9 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 		}
 	}
 	if unitCurrentHealth(*unit) <= 0 {
-		unit.Movement--
+		if err := deductUnitMovement(unit, 1); err != nil {
+			return "", nil, err
+		}
 		consumeFirstMove(unit)
 		markUnitSpecialAction(unit, runtime)
 		removeUnitAndCargo(state, unit.ID)
@@ -394,7 +396,9 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 	if err != nil {
 		return "", nil, err
 	}
-	unit.Movement--
+	if err := deductUnitMovement(unit, 1); err != nil {
+		return "", nil, err
+	}
 	consumeFirstMove(unit)
 	markUnitSpecialAction(unit, runtime)
 	destroyed := 0
@@ -442,7 +446,9 @@ func bombardUndefendedCity(state *State, actorID string, unit *Unit, targetTile 
 		recordAICityPopulation(state, *city, previousPopulation)
 		populationKilled = 1
 	}
-	unit.Movement--
+	if err := deductUnitMovement(unit, 1); err != nil {
+		return "", nil, err
+	}
 	consumeFirstMove(unit)
 	markUnitSpecialAction(unit, runtime)
 	if unitCurrentHealth(*unit) <= 0 || hasEffect(unit.Effects, EffectSingleUse) {

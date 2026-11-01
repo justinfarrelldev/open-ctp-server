@@ -12,9 +12,9 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-func nativeExactMovementState(t *testing.T) (State, *rules.RuntimeRules) {
+func nativeExactMovementState(t *testing.T, configure ...func(*State, *rules.RuntimeRules)) (State, *rules.RuntimeRules) {
 	t.Helper()
-	return nativeExactHealthState(t, func(_ *State, rt *rules.RuntimeRules) {
+	return nativeExactHealthState(t, func(state *State, rt *rules.RuntimeRules) {
 		raw, err := os.ReadFile(filepath.Join(os.Getenv("CTP_ORIGINAL_AI_INSTALLATION"), "ctp2_data/default/gamedata/Units.txt"))
 		if err != nil {
 			t.Fatal(err)
@@ -32,6 +32,9 @@ func nativeExactMovementState(t *testing.T) (State, *rules.RuntimeRules) {
 			rt.Units[n].NativeMovement = &p
 		}
 		rt.NativeUnitMovementVersion = rules.NativeUnitMovementVersion
+		for _, apply := range configure {
+			apply(state, rt)
+		}
 	})
 }
 

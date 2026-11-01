@@ -89,7 +89,9 @@ func disbandCity(state *State, actor string, payload CityIdentityPayload, runtim
 	if len(state.Units) != unitCount+1 {
 		return errors.New("city disband could not create a settler")
 	}
-	state.Units[len(state.Units)-1].Movement = 0
+	if err := clearUnitMovement(&state.Units[len(state.Units)-1]); err != nil {
+		return err
+	}
 	consumeFirstMove(&state.Units[len(state.Units)-1])
 	for index := range state.Wonders {
 		if state.Wonders[index].CityID == city.ID {

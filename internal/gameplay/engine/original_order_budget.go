@@ -26,7 +26,9 @@ func spendBoundOriginalOrderMove(state *State, unit *Unit, runtime *rules.Runtim
 	}
 	// UnitData::DeductMoveCost clamps after the native FIRST_MOVE/current
 	// readiness-threshold predicate; order Move is NOT that threshold.
-	unit.Movement = max(0, unit.Movement-payment.Move)
+	if err := deductUnitMovement(unit, payment.Move); err != nil {
+		return err
+	}
 	spent := false
 	unit.FirstMove = &spent
 	markUnitSpecialAction(unit, runtime)
@@ -41,7 +43,21 @@ func validateNativeExecutingArmyReadiness(state *State, actor *Unit, runtime *ru
 		if unit.ActionState != nil {
 			used, fought = unit.ActionState.UsedSpecial, unit.ActionState.Fought
 		}
-		ready, known, err := rules.OriginalSpecialReadiness(context.Background(), unit.FirstMove, unit.Movement, runtime.Constants.SpecialActionMoveCost, used, fought)
+		var ready, known bool
+		var err error
+		if unit.NativeMovement != nil {
+			current, movementErr := CurrentUnitMovement(*unit)
+			if movementErr != nil {
+				return movementErr
+			}
+			cost, costKnown := runtime.NativeActionContext.Float("SPECIAL_ACTION_MOVE_COST")
+			if !costKnown {
+				return ErrNativeUnitMovementUnavailable
+			}
+			ready, known, err = rules.OriginalSpecialReadinessExact(context.Background(), unit.FirstMove, current, cost, used, fought)
+		} else {
+			ready, known, err = rules.OriginalSpecialReadiness(context.Background(), unit.FirstMove, unit.Movement, runtime.Constants.SpecialActionMoveCost, used, fought)
+		}
 		if err != nil {
 			return err
 		}

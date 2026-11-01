@@ -21,6 +21,12 @@ func validateRuntimeUnitActions(runtime RuntimeRules) error {
 // OriginalSpecialReadiness is UnitData::CanPerformSpecialAction's exact ordered
 // predicate, with nil indicating unavailable own flags rather than false.
 func OriginalSpecialReadiness(ctx context.Context, first *bool, movement, cost int, used, fought *bool) (ready, known bool, err error) {
+	return OriginalSpecialReadinessExact(ctx, first, float64(movement), float64(cost), used, fought)
+}
+
+// The same source predicate over actual double m_movement_points and the raw
+// SPECIAL_ACTION_MOVE_COST; the integer compatibility API delegates here.
+func OriginalSpecialReadinessExact(ctx context.Context, first *bool, movement, cost float64, used, fought *bool) (ready, known bool, err error) {
 	defer func() {
 		if err == nil && ctx != nil {
 			if cancelled := ctx.Err(); cancelled != nil {
@@ -36,7 +42,7 @@ func OriginalSpecialReadiness(ctx context.Context, first *bool, movement, cost i
 	if err := ctx.Err(); err != nil {
 		return false, false, err
 	}
-	if movement < 0 || int64(movement) > math.MaxInt32 || cost <= 0 || int64(cost) > math.MaxInt32 {
+	if movement < 0 || movement > math.MaxInt32 || math.IsNaN(movement) || math.IsInf(movement, 0) || cost <= 0 || cost > math.MaxInt32 || math.IsNaN(cost) || math.IsInf(cost, 0) {
 		return false, false, fmt.Errorf("invalid actual special-action allowance/cost")
 	}
 	if first != nil && *first {

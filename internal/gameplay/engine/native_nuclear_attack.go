@@ -378,7 +378,10 @@ func (f *NativeNuclearAttackPreflight) flightBudgets(movers []Unit, weapon strin
 			if hasEffect(unit.Effects, EffectNoFuelThenCrash) && unit.Fuel <= int(f.runtime.NativeNuclearAttack.NonSpaceFuelCost) && f.unknownRefuelTiles[id] && !f.knownRefuelTiles[id] {
 				return false
 			}
-			after, crashed := nativeUnitMoveBudget(*unit, cost, int(f.runtime.NativeNuclearAttack.NonSpaceFuelCost), f.knownRefuelTiles[id])
+			after, crashed, err := nativeUnitMoveBudget(*unit, cost, int(f.runtime.NativeNuclearAttack.NonSpaceFuelCost), f.knownRefuelTiles[id])
+			if err != nil {
+				return false
+			}
 			*unit = after
 			if crashed {
 				if unit.ID == weapon {
