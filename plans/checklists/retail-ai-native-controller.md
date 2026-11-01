@@ -33,6 +33,9 @@
 - [x] Audit/capture the live professional flag in the single native HP/status namespace: genuine m_flags=0 constructor, actual TRUE setter, strict unknown old history, shared damage/support getter, owned DTO/clone and foreign privacy RED/GREEN. No static-professional/legacy-bool default.
 - [x] Recover durable transcript/tool inputs under persistent driver recovery directory; no post08b2603 uncommitted mutations survived in complete records. Preserve committed work, do not replay it.
 - [x] Exact shared wonder completion/capture/old-owner derived maximum and terrain-heal writers; propagate errors through ordinary capture/production/combat/movement, retain legacy bytes/semantics. Runtime RED/GREEN; source raw-MP Reset remains distinct.
+- [x] Approved fresh exact-MP source profile/current getter/mutator/genuine append/strict codecs/deep copies/owner DTO/physical facts; compile RED and focused2.25/restart/privacy GREEN. No literal Reset or complete consumer claim.
+- [x] Direct continuation: genuine native movement birth sets FIRST_MOVE itself, independent of caller metadata; missing-constructor runtime RED then GREEN with clone ownership. No load-time backfill or full reset claim.
+- [ ] Finish exact-MP normal movement/special/cargo/space/fuel/readiness/bid consumers, actual Reset callback and native every-command/JSONB acceptance; integer mirrors are not permission.
 - [ ] Finish ALL shared exact-HP mutations/readiness reset and shared source Kill/death/launch pollution/owner/EOP integration; current optional profile does not activate a completed native lifecycle.
 - [ ] Integrate complete economy, diplomacy and generic scheduler exports without adapter fallback.
 - [ ] Execute full ordered native phase-driver RED/GREEN, including physical pending outcomes and explicit uncertainty.

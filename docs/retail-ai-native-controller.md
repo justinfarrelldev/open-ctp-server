@@ -232,3 +232,30 @@ not product/source bugs. No new flaw ID, profile activation or full source-game
 claim is made by this writer increment.
 
 Direct parent integration preserves the newer source clock, material/death, Gold, infection and queue/lifecycle roots. Full selected repository tests with actual TEMP PostgreSQL, six full affected race suites, vet and the exact497-entry freeze pass. Persistent evidence: `/home/justi/Projects/ctp-ai-parity-recovery/hp-writers-parent-{focused,all,race,vet}.log`. These checks include actual ordinary capture/completion/healing paths; complete native reset/MP, callback graph and game acceptance remain open.
+
+## Fresh exact movement authority API (integration in progress)
+
+Supervisor-approved explicit `NativeUnitMovementVersion=ctp2-source-unit-movement-v1`
+requires the genuine exact-HP/physical-birth profile. `CompileNativeUnitMovement`
+captures source-double MaxMovePoints (actual generated default0 with declaration
+presence), raw loss-to-damage flags, exact source ordinal and hash. It binds to the
+SAME unit-file identity as NativeHealth; no inferred MaxHPr reciprocal or legacy
+integer fallback. `Unit.NativeMovement{Version,Current}` is the SOLE selected live
+`m_movement_points`; `CurrentUnitMovement(Unit)(float64,error)` reads it and
+`SetNativeUnitMovement(*Unit,float64)error` preserves fractions/knownness. Integer
+Movement is only a FLOOR display mirror. Genuine append initializes from the raw
+source maximum and actual Sea/ShallowWater wonder/feat bonuses, never caller100.
+Old nil data remains UNKNOWN. Closed source/state envelopes, cloning, owner-only
+DTOs and exact owned physical facts preserve independent doubles and legacy omission.
+
+Missing-API compile RED: `native-movement-api-red.log`; focused actual constructor,
+2.25/restart/owned clone, strict root/selector/duplicate/null, private foreign
+noninterference and journal copies GREEN: `native-unit-hp-mp-focused-green.log`.
+This is a small ready authority API, NOT completed movement integration: all normal
+legality/cost/reset/fuel/special/cargo/space/readiness/bid consumers must still be
+audited and switched to exact Current before the new profile is usable/activated.
+Actual reset must use raw source flag branch/MaxHPr and typed real source callback;
+compatibility refreshedUnitMovement is NOT a substitute. No new CLI/default/save
+migration or second live resource brain is introduced.
+
+Direct continuation exposed and fixed a real constructor omission: UnitData::Create sets FIRST_MOVE itself, whereas the new append had relied on caller metadata. The runtime RED and constructor/clone GREEN are in `movement-parent-birth-red.log` and `movement-parent-focused.log`. Full selected repository tests with actual TEMP PostgreSQL, six full affected race suites, vet and exact501-entry freeze pass (`/home/justi/Projects/ctp-ai-parity-recovery/movement-parent-{all,race,vet}.log`). No load-time flag repair or complete reset/consumer/game acceptance is claimed.

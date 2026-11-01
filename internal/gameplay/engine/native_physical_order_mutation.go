@@ -115,6 +115,9 @@ func NativePhysicalUnitAppended(state *State, id string, sourceSeed ...string) e
 	if err := initializeNativeUnitHealthAtBirth(state, u); err != nil {
 		return err
 	}
+	if err := initializeNativeUnitMovementAtBirth(state, u); err != nil {
+		return err
+	}
 	if err := supportNativeReadinessUnit(state, *u); err != nil {
 		return err
 	}

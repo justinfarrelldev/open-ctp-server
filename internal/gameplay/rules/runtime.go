@@ -15,6 +15,7 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	NativeUnitMovementVersion         string                                `json:"native_unit_movement_version,omitempty"`
 	NativeStrategicCityMetricsVersion string                                `json:"native_strategic_city_metrics_version,omitempty"`
 	NativeSourceEventsVersion         string                                `json:"native_source_events_version,omitempty"`
 	NativeUnitHealthVersion           string                                `json:"native_unit_health_version,omitempty"`
@@ -127,6 +128,7 @@ type RuntimeFeatDefinition struct {
 }
 
 type RuntimeUnitDefinition struct {
+	NativeMovement               *RuntimeNativeUnitMovement `json:"native_movement,omitempty"`
 	NativeHealth                 *RuntimeNativeUnitHealth   `json:"native_health,omitempty"`
 	NativeActions                *RuntimeNativeUnitActions  `json:"native_actions,omitempty"`
 	OrderAbilities               *RuntimeUnitOrderAbilities `json:"order_abilities,omitempty"`
@@ -642,6 +644,9 @@ func CompileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 }
 
 func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error) {
+	if err := validateNativeUnitMovementJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validateNativeStrategicCityMetricsJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -862,6 +867,9 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if err := validateNativeUnitMovementRuntime(runtime); err != nil {
+		return err
+	}
 	if err := validateNativeStrategicCityMetrics(runtime); err != nil {
 		return err
 	}
