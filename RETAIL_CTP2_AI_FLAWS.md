@@ -822,6 +822,14 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 **Status:** Implemented in the shared prepared good-distance kernel with literal changed-map A/B initial +new nearer C (all three found), removed-B known0, source-inclusive weighted costs, cancellation/ownership/strict-source-input tests. Fresh city integration and full feature gates are recorded in the good-distance checklist. Source-only finding, no retail-binary crash or external verification claim.
 
+## AI-096 — Projected science queries publish resource-counter changes
+
+**Source:** `CityData.cpp:5916–5949` saves terrain/science/trade/wage scalars, calls `CollectResources()` and `DoSupport(true)`/`SplitScience(true)`, then restores those scalars. `CollectResources:1371–1414` clears/repopulates actual `m_collectingResources`; this is NOT among the restored fields. Thus the purported projected read can change collecting supply subsequently consulted by HasResource3473/route creation. This is reachable through `Advances::GetProjectedScience:942–958`, active map analysis (`mapanalysis.cpp:242`) and UI science (`sciencewin.cpp:1381`); it is not merely a malformed private call. After an ordinary map/population change, querying can update mechanical supply while not querying leaves earlier callback counters. No binary behavior or crash is asserted.
+
+**Chosen correction:** All forecast/projected-science calculations use owned prepared immutable snapshots/results. Only genuine ordinary collection/size/resource-route callbacks publish retained city supply. Do not silently invoke those setters from a read, pretend the old counters were always current, or fabricate old history from a visible/deduplicated city goods list.
+
+**Status:** Shared Go native forecasts already avoid original mutation; the new retained supply child makes this invariant explicit. Canonical-before/after forecast and independent pure collection tests preserve actual constructor counters; actual production callback updates collecting, with restart/clone/unknown/probe/context guards. Remaining size/route/endpoint counter callbacks and full source/controller acceptance remain required. Source-only finding, independent external verification deferred.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
