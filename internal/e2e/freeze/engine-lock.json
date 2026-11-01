@@ -111,7 +111,7 @@
     },
     {
       "path": "internal/gameplay/ai/controller_input.go",
-      "sha256": "bc7ae13634185afaf4195f348b49b91c5c219d3557a803dfbb1023367ac64362"
+      "sha256": "ed66e4a5abcc40256fa5602ebe0d99e9543b444be9195bc444b207ba84efadbf"
     },
     {
       "path": "internal/gameplay/ai/controller_work_batch.go",
@@ -263,7 +263,7 @@
     },
     {
       "path": "internal/gameplay/ai/native_controller.go",
-      "sha256": "fe0361e050086ac0da6260f2ef76b4f8ab79fc0c9cc26d8037a5dedac0a779f0"
+      "sha256": "35edd4a75c654db9da0a9743b5d76299d6499fb37a8674554e0ea22ad0a71dfb"
     },
     {
       "path": "internal/gameplay/ai/native_diplomatic_genesis.go",
@@ -887,7 +887,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "0ba945981d96b534e189115c247bb23cc42bfe7c76f4a03fcdca01ebae57db60"
+      "sha256": "66e63218506b546f9738d2ae5186a34d7c0ebad24a6fde477cbce78909e62681"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -1102,6 +1102,10 @@
       "sha256": "cf42a9b55e8dc87566c065027f88bb88d8e3cc66214011882c0ec0ebfd6bd118"
     },
     {
+      "path": "internal/gameplay/engine/native_participant_callback_admission.go",
+      "sha256": "d061660df9bc4f62d0d33e39da82276617a5da4e6ae055ab375611ffc43dec18"
+    },
+    {
       "path": "internal/gameplay/engine/native_participant_constructor.go",
       "sha256": "0f7068e38d63e79812d18c1fdc125b3c1f614daa3a4e07352948fd01488c7bc3"
     },
@@ -1111,7 +1115,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_participant_progress.go",
-      "sha256": "7db71fd2dd4006e491679bc1b3c64f0f4d0ff3595958fa66e1adacab929c0565"
+      "sha256": "e83c521bdcbfd4845a03a5f0f7ff9080e2b2be11064773ef7893cb8953604cf8"
     },
     {
       "path": "internal/gameplay/engine/native_physical_order.go",
@@ -1675,7 +1679,7 @@
     },
     {
       "path": "internal/gameplay/service/ai.go",
-      "sha256": "05bc60a88b200986ec0cd94f1e47b4698ec92d1385a1dde93aba1a27e36d657f"
+      "sha256": "2ae3fba2a9f7189220d671dd57e1ddfca9e9821b085ba84ff66663f1e35a9a95"
     },
     {
       "path": "internal/gameplay/service/ai_actor_history.go",
@@ -1747,7 +1751,7 @@
     },
     {
       "path": "internal/gameplay/service/native_participant_progress.go",
-      "sha256": "1b8aea4d7fa246d5a80d5cc0560ad5a8932dc615d930fb1efa595dab02758ac2"
+      "sha256": "18799f1a1f61bf3fa34aa3bb0eeacea59cd35117bd13db6d6666ed87f836bce3"
     },
     {
       "path": "internal/gameplay/service/native_receipt.go",

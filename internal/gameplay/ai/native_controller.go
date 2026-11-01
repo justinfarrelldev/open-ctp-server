@@ -140,6 +140,13 @@ func NewNativeParticipantProgressFactory(ctx context.Context, in ControllerInput
 		if request.GameID != in.GameID || request.RulesHash != in.RulesHash || request.CatalogHash != in.CatalogHash || request.Revision != in.Projection.Revision || request.Sequence != in.EventSequence || request.Turn != in.Projection.Turn || !reflect.DeepEqual(&request.Cursor, in.Projection.OwnNativeParticipant) || !reflect.DeepEqual(request.OldWork, in.Work) {
 			return nil, fmt.Errorf("native factory lost actual locked old observation/frontier")
 		}
+		if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+			if request.SourceCallback == nil || in.SourceCallback == nil || !reflect.DeepEqual(request.SourceCallback, in.SourceCallback) {
+				return nil, fmt.Errorf("native factory lost actual current callback")
+			}
+		} else if request.SourceCallback != nil || in.SourceCallback != nil || in.NativeSourceEventsVersion != "" {
+			return nil, fmt.Errorf("native factory source selector/reference mismatch")
+		}
 		step, err := PlanNativeParticipant(ctx, in, program)
 		if err != nil {
 			return nil, err

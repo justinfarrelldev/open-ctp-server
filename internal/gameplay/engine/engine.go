@@ -208,7 +208,7 @@ type Sources struct {
 	// Canonical-side read-only authentication, installed by the locked gateway.
 	VerifyAIEvidence func(AIEvidenceRequest) error
 	// Installed/overridden by the same locked command gateway, after old-work CAS.
-	PrepareNativeParticipantProgress func(NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error)
+	PrepareNativeParticipantProgress func(State, NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error)
 	nativeParticipantProgress        *NativeParticipantProgressAdmission
 	context                          context.Context
 	nativePreflight                  bool

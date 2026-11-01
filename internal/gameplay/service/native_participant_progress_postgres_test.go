@@ -59,7 +59,7 @@ func TestNativeParticipantProgressActualTEMPPostgresCASRollbackRestartAndReceipt
 		t.Fatal(err)
 	}
 	sources := engine.Sources{Clock: fixedClock{time.Unix(100, 0)}, IDs: &fixedIDs{}, RNG: fixedRNG{}}
-	sources.PrepareNativeParticipantProgress = func(engine.NativeParticipantProgressRequest) (*engine.NativeParticipantProgressAdmission, error) {
+	sources.PrepareNativeParticipantProgress = func(engine.State, engine.NativeParticipantProgressRequest) (*engine.NativeParticipantProgressAdmission, error) {
 		t.Fatal("ExecuteAICommand did not override configured source callback")
 		return nil, nil
 	}

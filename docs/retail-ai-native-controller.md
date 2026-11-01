@@ -265,3 +265,49 @@ Direct continuation exposed and fixed a real constructor omission: UnitData::Cre
 Recovered movement consumers now retain exact remainders in ordinary MOVE, disembark, space launch, upgrades, city-disband births, fuel debit/refill, end-unit fuel accounting and special-action payment. The source movement compiler accepts actual token-separated fields and rejects malformed scalar/flag blocks and duplicate identities. The integer special-readiness API delegates to the same double predicate; missing raw special cost remains unknown. A direct runtime RED additionally exposed payment incorrectly rejecting FIRST_MOVE when current points were below the cost: the debit now uses the shared source exception and clamps to zero. The first test attempt omitted its fixture context version and is recorded separately from that real runtime RED.
 
 Actual ordinary MOVE2.25 minus2 retains0.25 through canonical restart and cannot pay the next full step. Foreign-city refuel is rejected under the fresh profile (AI-039), while old profiles retain their behavior. Type/owner transitions refresh only the derived movement maximum. Full selected repository/actual TEMP PostgreSQL, six full affected race suites, vet and exact501-entry freeze pass (`/home/justi/Projects/ctp-ai-parity-recovery/movement-consumers-{focused,special-runtime-red,green,all,race,vet}.log`). Literal ResetMovement, remaining nuclear/retained-route/queue/planner readers, shared death/context joins and actual native games/performance remain required; this increment does not enable the profile in live games.
+
+## Actual-snapshot single factory admission API (graph still required)
+
+Approved trusted hook signature is now
+`Sources.PrepareNativeParticipantProgress(actualEngineSnapshot State, request NativeParticipantProgressRequest)`.
+Only the engine→SERVICE adapter receives canonical State; the AI factory and all
+chooser APIs still receive owned ControllerInput/request data only. The adapter
+retains original locked game/pins/revision/event-sequence/own old-work binding,
+then projects the actual engine snapshot without a second read/transaction.
+`ControllerInput.NativeSourceEventsVersion` and `.SourceCallback` are private
+owned read data from that same snapshot, never permission seals.
+
+`NewNativeParticipantCallbackAdmission(request)` requires opaque engine origin,
+an unchanged owned request, actual current callback equality, actor/identity/pins/
+program/round/generation/event/invocation/original-CAS validation and probe denial.
+Before a body, the actual callback scope is revalidated. Immediate body return may
+resume the SAME source callback; no callback/goal completion is inferred from an
+accepted command or random FAIL. The broad noncountry→MatchResources assumption
+is removed; semantic callback-family dispatch belongs to the independently
+reexecuted source planner, not a command whitelist. Existing no-selector four-phase
+behavior remains unchanged.
+
+API compile REDs: `native-callback-admission-api-red.log`,
+`native-actual-snapshot-hook-api-red.log`. Provenance-only tests use genuine
+constructor0→queued Begin1→actual PlayerBegin entry (NOT fabricated Attributes or
+completed PlayerBegin), check every reference mutation/probe/original-CAS ordering,
+and existing actual PostgreSQL country rollback/restart/receipt tests remain GREEN
+in `native-actual-snapshot-callback-focused-green.log`.
+
+**Not yet implemented:** real PlayerBegin/country/map/Attributes continuation,
+direct `PlanNativeDiplomaticParticipant` / `PlanNativeGenericParticipant` routing,
+source-family queued pending/outcome binding, and positive same-transaction
+progressed-callback integration. Queued callback-body admission deliberately rejects
+until its complete issuance/history binding exists; old country pending semantics
+are unchanged. This API is not a completed factory/dispatcher or native-game claim.
+
+Final actual-snapshot API checkpoint validation: latest selected-installation +
+actual TEMP PostgreSQL `go test -timeout 30m -p 2 ./... -count=1` PASS; six FULL
+affected race packages PASS (game323.720s/engine161.144s/rules19.978s/AI363.701s/
+service88.361s/visibility2.028s); full vet/diff check PASS. Logs use
+`factory-final-*` under persistent driver recovery. Exact temporary464 enumerated
+freeze/count passed; BOTH original files restored byte-for-byte. These gates also
+compile/exercise the retained MP consumer WIP, but do NOT turn it into completed
+native mechanics or source graph/game acceptance. Normal hook unchanged.
+
+Direct parent integration factors the existing authenticated input builder into `controllerInputFromSnapshot`, with no store access, and retains original locked game/pins/revision/event sequence/work while projecting the actual callback snapshot. Stronger current city metrics, movement, material and independent trace/root guards remain intact. Full selected repository tests with actual TEMP PostgreSQL, seven full affected race suites, vet and exact502-entry freeze pass (`/home/justi/Projects/ctp-ai-parity-recovery/actual-factory-parent-{focused,all,race,vet}.log`). Initial missing-import merge compile errors were corrected separately; they are not source mechanics REDs. Full dispatcher, semantic family planners, queued-source history and native game acceptance remain open.

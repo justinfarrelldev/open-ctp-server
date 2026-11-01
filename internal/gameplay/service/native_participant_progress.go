@@ -3,53 +3,47 @@ package service
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
-// Always override caller configuration. Engine invokes this factory only AFTER
-// its actual original work CAS/evidence admission and BEFORE any body/ID/RNG.
-// The projection/program/work all come from this SAME locked old aggregate;
-// there is no second read, speculative Apply or controller canonical-state input.
+// Always override caller configuration. The engine invokes this factory only
+// after original work CAS/evidence admission. Pure source progress may change
+// the current callback, but not the original locked identity, frontier or work.
+// Projection uses that actual engine snapshot without another store read.
 func nativeParticipantSources(ctx context.Context, state engine.State, sources engine.Sources) engine.Sources {
-	sources.PrepareNativeParticipantProgress = func(request engine.NativeParticipantProgressRequest) (*engine.NativeParticipantProgressAdmission, error) {
+	sources.PrepareNativeParticipantProgress = func(actual engine.State, request engine.NativeParticipantProgressRequest) (*engine.NativeParticipantProgressAdmission, error) {
 		if ctx == nil {
 			return nil, fmt.Errorf("native source gateway requires context")
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if state.AIControl == nil || request.GameID != state.AIControl.GameID || request.Revision != state.Revision || request.Sequence != state.EventSequence || request.Turn != state.Phase.Turn {
-			return nil, fmt.Errorf("native source gateway lost locked old frontier")
+		if state.AIControl == nil || actual.AIControl == nil || request.GameID != state.AIControl.GameID || actual.AIControl.GameID != state.AIControl.GameID || actual.Rules.ContentHash != state.Rules.ContentHash || actual.AIControl.RulesHash != state.AIControl.RulesHash || actual.AIControl.CatalogHash != state.AIControl.CatalogHash || actual.AIControl.Version != state.AIControl.Version || request.RulesHash != state.Rules.ContentHash || request.CatalogHash != state.AIControl.CatalogHash || request.Revision != state.Revision || actual.Revision != state.Revision || request.Sequence != state.EventSequence || actual.EventSequence != state.EventSequence || request.Turn != state.Phase.Turn || actual.Phase.Turn != state.Phase.Turn {
+			return nil, fmt.Errorf("native source gateway lost original locked identity/pins/frontier")
 		}
-		runtime, err := rules.CompileRuntime(state.Rules.Definitions, state.Rules.ContentHash)
+		workFor := func(s engine.State) *engine.AIPlayerWork {
+			for _, work := range s.AIControl.Players {
+				if work.PlayerID == request.Command.ActorPlayerID {
+					return &work
+				}
+			}
+			return nil
+		}
+		if !reflect.DeepEqual(workFor(actual), workFor(state)) || !reflect.DeepEqual(request.OldWork, workFor(state)) {
+			return nil, fmt.Errorf("native source gateway changed the original work CAS root")
+		}
+		input, err := controllerInputFromSnapshot(ctx, actual, state.AIControl.GameID, request.Command.ActorPlayerID)
 		if err != nil {
 			return nil, err
 		}
-		if runtime.NativeController == nil || runtime.NativeController.Version != rules.NativeParticipantLifecycleVersion {
+		if input.NativeProfile != rules.NativeParticipantLifecycleVersion || input.NativeProgram == nil {
 			return nil, fmt.Errorf("native source gateway actual profile unavailable")
 		}
-		program, err := runtime.NativeController.Program()
-		if err != nil {
-			return nil, err
-		}
-		projection, err := visibility.ProjectContext(ctx, state, request.Command.ActorPlayerID)
-		if err != nil {
-			return nil, err
-		}
-		input := ai.ControllerInput{Projection: projection, GameID: state.AIControl.GameID, EventSequence: state.EventSequence, Version: state.AIControl.Version, RulesHash: state.Rules.ContentHash, CatalogHash: state.AIControl.CatalogHash}
-		for _, work := range state.AIControl.Players {
-			if work.PlayerID == request.Command.ActorPlayerID {
-				copy := work
-				copy.Data = append([]byte(nil), work.Data...)
-				input.Work = &copy
-				break
-			}
-		}
-		return ai.NewNativeParticipantProgressFactory(ctx, input, program)(request)
+		return ai.NewNativeParticipantProgressFactory(ctx, input, input.NativeProgram)(request)
 	}
 	return sources
 }

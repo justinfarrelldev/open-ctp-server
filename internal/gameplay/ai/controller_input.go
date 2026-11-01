@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
@@ -15,13 +16,19 @@ import (
 // authenticated retail bytes.
 type ControllerInput struct {
 	diplomaticAdmission *diplomaticSourceAdmission
-	Projection          visibility.Projection
-	GameID              int64
-	EventSequence       int64
-	Version             string
-	RulesHash           string
-	CatalogHash         string
-	Work                *engine.AIPlayerWork
+	// NativeProgram is owned static source only; it contains no live state or
+	// admission authority. Empty profile/program retains the legacy policy.
+	NativeSourceEventsVersion string                                `json:"-"`
+	SourceCallback            *engine.NativeSourceCallbackReference `json:"-"`
+	NativeProfile             string                                `json:"-"`
+	NativeProgram             *rules.OriginalAIProgram              `json:"-"`
+	Projection                visibility.Projection
+	GameID                    int64
+	EventSequence             int64
+	Version                   string
+	RulesHash                 string
+	CatalogHash               string
+	Work                      *engine.AIPlayerWork
 }
 
 type ControllerInputSource interface {

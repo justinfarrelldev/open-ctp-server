@@ -14,7 +14,7 @@ func TestNativeParticipantProgressQueuedCountryIntentIsNotCompletedBody(t *testi
 	state.Phase.Mode = "hybrid"
 	command := nativeProgressCommand(t, state)
 	sources := fixtureSources()
-	sources.PrepareNativeParticipantProgress = func(request NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
+	sources.PrepareNativeParticipantProgress = func(_ State, request NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
 		return NewNativeParticipantProgressAdmission(request, []NativeParticipantPhase{NativeParticipantPhaseBegin, NativeParticipantPhaseGovernment})
 	}
 	next, events, _, err := Apply(state, command, state.Rules, sources)
@@ -50,7 +50,7 @@ func TestNativeParticipantProgressHumanManualAndLegacyCommandsDoNotRunRobotChoic
 		t.Fatal(err)
 	}
 	sources := fixtureSources()
-	sources.PrepareNativeParticipantProgress = func(NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
+	sources.PrepareNativeParticipantProgress = func(State, NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
 		t.Fatal("human command forced through robot source choice")
 		return nil, nil
 	}

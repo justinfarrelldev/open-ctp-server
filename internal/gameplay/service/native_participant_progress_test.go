@@ -111,7 +111,7 @@ func TestNativeLockedSourceFactoryRecomputesActualChoiceAndOverridesConfiguredVe
 		t.Fatal("actual selected source literal first body", step, err)
 	}
 	configured := engine.Sources{Clock: fixedClock{time.Unix(100, 0)}, IDs: &fixedIDs{}, RNG: fixedRNG{}}
-	configured.PrepareNativeParticipantProgress = func(engine.NativeParticipantProgressRequest) (*engine.NativeParticipantProgressAdmission, error) {
+	configured.PrepareNativeParticipantProgress = func(engine.State, engine.NativeParticipantProgressRequest) (*engine.NativeParticipantProgressAdmission, error) {
 		t.Fatal("caller-configured source verifier survived locked override")
 		return nil, nil
 	}

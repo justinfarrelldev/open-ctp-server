@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"strconv"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
@@ -66,6 +68,18 @@ func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID 
 	if err != nil {
 		return ai.ControllerInput{}, err
 	}
+	return controllerInputFromSnapshot(ctx, state, gameID, playerID)
+}
+
+// The caller supplies the already-read or locked canonical snapshot. This helper
+// performs no store access and never exposes that State to the AI chooser.
+func controllerInputFromSnapshot(ctx context.Context, state engine.State, gameID int64, playerID string) (ai.ControllerInput, error) {
+	if ctx == nil {
+		return ai.ControllerInput{}, commandError(400, "private AI input requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return ai.ControllerInput{}, err
+	}
 	player, ok := statePlayer(state, playerID)
 	if !ok || player.Controller != engine.ControllerAI || player.Lifecycle != engine.PlayerActive {
 		return ai.ControllerInput{}, commandError(403, "private AI input requires its server-controlled actor")
@@ -78,6 +92,30 @@ func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID 
 		return ai.ControllerInput{}, err
 	}
 	input := ai.ControllerInput{Projection: projection, GameID: gameID, EventSequence: state.EventSequence, RulesHash: state.Rules.ContentHash}
+	if raw := bytes.TrimSpace(state.Rules.Definitions); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
+		runtime, err := rules.CompileRuntime(state.Rules.Definitions, state.Rules.ContentHash)
+		if err != nil {
+			return ai.ControllerInput{}, err
+		}
+		input.NativeSourceEventsVersion = runtime.NativeSourceEventsVersion
+		if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && state.NativeSourceTurn != nil && state.NativeSourceTurn.Events != nil {
+			frontier := state.NativeSourceTurn.Events
+			if frontier.Current != nil && frontier.SelectedActor == playerID && frontier.Pause != engine.NativeSourcePauseAwaitOutcome {
+				ref, err := engine.CurrentNativeSourceCallbackReference(state, playerID, frontier.Current.Callback)
+				if err != nil {
+					return ai.ControllerInput{}, err
+				}
+				input.SourceCallback = &ref
+			}
+		}
+		if runtime.NativeController != nil {
+			input.NativeProfile = runtime.NativeController.Version
+			input.NativeProgram, err = runtime.NativeController.Program()
+			if err != nil {
+				return ai.ControllerInput{}, err
+			}
+		}
+	}
 	if state.AIControl != nil {
 		input.Version = state.AIControl.Version
 		input.CatalogHash = state.AIControl.CatalogHash

@@ -44,7 +44,7 @@ func TestNativeParticipantProgressActualBodyAdvancesCanonicalCursorAndRestarts(t
 	before, _ := CanonicalStateJSON(state)
 	sources := fixtureSources()
 	calls := 0
-	sources.PrepareNativeParticipantProgress = func(request NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
+	sources.PrepareNativeParticipantProgress = func(_ State, request NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
 		calls++
 		if request.Cursor.Phase != NativeParticipantPhaseBegin || request.OldWork != nil || request.ProposedWork == nil || request.Revision != 0 || request.Sequence != 0 {
 			t.Fatal("factory did not receive actual old frontier")
@@ -84,7 +84,7 @@ func TestNativeParticipantProgressRejectsMissingFactoryBeforeSourcesAndStaleWork
 	}
 	calls := 0
 	sources := fixtureSources()
-	sources.PrepareNativeParticipantProgress = func(request NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
+	sources.PrepareNativeParticipantProgress = func(_ State, request NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
 		calls++
 		return NewNativeParticipantProgressAdmission(request, nil)
 	}
@@ -99,7 +99,7 @@ func TestNativeParticipantProgressClosedRequestAndPhaseSequence(t *testing.T) {
 			state := nativeProgressFixture(t)
 			command := nativeProgressCommand(t, state)
 			sources := fixtureSources()
-			sources.PrepareNativeParticipantProgress = func(request NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
+			sources.PrepareNativeParticipantProgress = func(_ State, request NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
 				steps := []NativeParticipantPhase{NativeParticipantPhaseBegin, NativeParticipantPhaseGovernment}
 				switch kind {
 				case "frontier":
@@ -133,7 +133,7 @@ func TestNativeParticipantProgressMechanicalRejectionCommitsNeitherCursorNorWork
 	command := nativeProgressCommand(t, state)
 	command.Payload = json.RawMessage(`{"public_works_percent":101}`)
 	sources := fixtureSources()
-	sources.PrepareNativeParticipantProgress = func(request NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
+	sources.PrepareNativeParticipantProgress = func(_ State, request NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
 		return NewNativeParticipantProgressAdmission(request, []NativeParticipantPhase{NativeParticipantPhaseBegin, NativeParticipantPhaseGovernment})
 	}
 	before, _ := CanonicalStateJSON(state)

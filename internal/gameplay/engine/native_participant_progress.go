@@ -60,15 +60,17 @@ type NativeParticipantProgressRequest struct {
 }
 type nativeParticipantProgressOrigin struct {
 	scope NativeParticipantProgressRequest
+	state State // SAME immutable locked old snapshot; never exposed to the chooser.
 }
 
 // Private admission fields prevent a caller-supplied cursor/strategy/hash from
 // being used as an update. The same locked-state trusted factory must recompute
 // source semantics; this builder alone proves only scope and phase structure.
 type NativeParticipantProgressAdmission struct {
-	origin    *nativeParticipantProgressOrigin
-	completed []NativeParticipantPhase
-	bodyPhase NativeParticipantPhase
+	origin       *nativeParticipantProgressOrigin
+	completed    []NativeParticipantPhase
+	bodyPhase    NativeParticipantPhase
+	callbackBody bool
 }
 
 func nativeCountryPhaseIndex(phase NativeParticipantPhase) int {
@@ -144,6 +146,12 @@ func NewNativeParticipantProgressAdmission(request NativeParticipantProgressRequ
 		index++
 	}
 	phase := nativeCountryPhases[index]
+	if request.SourceCallback != nil {
+		required := map[NativeParticipantPhase]NativeSourceCallbackKind{NativeParticipantPhaseGovernment: NativeSourceCallbackGovernment, NativeParticipantPhasePublicWorks: NativeSourceCallbackPublicWorks, NativeParticipantPhaseScience: NativeSourceCallbackScience, NativeParticipantPhaseResearch: NativeSourceCallbackResearch}[phase]
+		if request.SourceCallback.Callback != required {
+			return nil, ErrNativeSourceFrameUnavailable
+		}
+	}
 	if nativeCountryCommand(phase) == "" || request.Command.Type != nativeCountryCommand(phase) {
 		return nil, fmt.Errorf("native source progress is not attached to its real country body")
 	}
@@ -190,15 +198,6 @@ func prepareNativeParticipantProgress(state State, command Command, runtime *rul
 				return nil, err
 			}
 			callback = &ref
-			required, country := nativeCountryCallbackForCommand(command.Type)
-			if !country {
-				// Other families require their actual semantic callback planner.
-				// The early-country admission cannot grant MatchResources scope.
-				return nil, ErrNativeSourceTurnCallbacksUnavailable
-			}
-			if ref.Callback != required {
-				return nil, ErrNativeSourceFrameUnavailable
-			}
 		}
 	}
 	player, known := playerByIDValue(state, command.ActorPlayerID)
@@ -223,9 +222,9 @@ func prepareNativeParticipantProgress(state State, command Command, runtime *rul
 		request.OldWork = &old
 	}
 	request = cloneNativeProgressRequest(request)
-	origin := &nativeParticipantProgressOrigin{scope: cloneNativeProgressRequest(request)}
+	origin := &nativeParticipantProgressOrigin{scope: cloneNativeProgressRequest(request), state: state}
 	request.origin = origin
-	admitted, err := sources.PrepareNativeParticipantProgress(request)
+	admitted, err := sources.PrepareNativeParticipantProgress(state, request)
 	if err != nil {
 		return nil, err
 	}
@@ -239,6 +238,11 @@ func applyNativeParticipantPureProgress(state *State, admitted *NativeParticipan
 		return nil
 	}
 	scope := admitted.origin.scope
+	if admitted.callbackBody {
+		if err := validateNativeParticipantCallbackScope(*state, scope); err != nil {
+			return err
+		}
+	}
 	player, known := playerByIDValue(*state, scope.Cursor.PlayerID)
 	if !known {
 		return fmt.Errorf("native source actor disappeared")
@@ -270,6 +274,12 @@ func finishNativeParticipantBody(state *State, admitted *NativeParticipantProgre
 	nation := nationForID(state, player.NationID)
 	if nation == nil || nation.NativeParticipant == nil || nation.NativeParticipant.Phase != admitted.bodyPhase {
 		return fmt.Errorf("native source body lost actual phase")
+	}
+	if admitted.callbackBody {
+		if eventType == "command.queued" {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		return resumeNativeParticipantCallback(state, admitted)
 	}
 	next := cloneNativeParticipantCursor(nation.NativeParticipant)
 	if eventType == "command.queued" {
