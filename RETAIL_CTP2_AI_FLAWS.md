@@ -790,6 +790,14 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 **Status:** Parent independently verified storage, selection, suffix, increment and call sites. The strategic lane has unactivated source-name constructor/kernel WIP with wider counters; full ordinary CreateCity/founding, overflow atomicity and history/restart acceptance remain required. No complete naming/body or native-game certification is claimed.
 
+## AI-092 — Deferred city population creation reaches zero-divided growth
+
+**Source:** `gs/gameobj/CityData.cpp` initializes food delta0 at256 and population0 at297. `Initialize:452–464` queues MakePop at the global tail, then synchronously calls CalculateGrowthRate at579. Its nonnegative-food branch divides food delta by PopCount and converts the result to sint32 (`CalculateGrowthRate:1531–1580`). Inside an already processing CreateCity event the queued population callback is deferred, so this reaches0/0 and an undefined NaN-to-integer conversion. Outside event processing the MakePop may drain first; this is not a claim that every startup city or a retail binary crashes.
+
+**Chosen correction:** In the fresh native constructor's genuine population0/food-delta0 interval, retain growth0 until the actual population/resource callback. Do not fabricate population1, food, forecast or an early MakePop. Preserve positive-population growth and public positive-population state validation; malformed or unproven zero-population cases fail before publication. Both controllers use the same source creation trial and real global tail.
+
+**Status:** Parent independently verified the constructor fields, queued MakePop, immediate growth call and division. Full CreateCity/tail implementation and regression acceptance remain in progress; no native-game or independent-binary certification is claimed.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
