@@ -838,6 +838,14 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 **Status:** Recovered shared typed gold terms implement cumulative/FIRST-request guards and original counter/threat orientation; actual ordinary combined-obligation rejection/both-controller/four-mode/restart/SQL tests pass. Parent review found and fixed a distinct Go-port gap: the recovered recipient overflow guard used host MaxInt instead of source MaxInt32. A real accepted-payment runtime RED now rejects MaxInt32 recipient+1 without partial state/events. Nonfinancial terms do not acquire an irrelevant treasury-range gate. Full source controller/game/whole-turn acceptance remains required.
 
+## AI-098 — An old border-incursion date disables future attribute scans
+
+**Source:** `Diplomat::UpdateAttributes` in `ai/diplomacy/diplomat.cpp:4715–4719` skips the foreign army scan whenever an existing last-incursion date plus5 is LESS than the current source round. Thus a date1 still permits scanning at6 but disables this detector from7 onward; merely waiting longer never re-enables it. `Foreigner::BeginTurn:217–222` resets trade/tribute totals, not this retained date. The scan at4737–4764 is the path that would refresh it for a visible threatening army in owned territory. The separate movement/regard writer (`regardevent.cpp:145`) can refresh the date in some cases, so this finding does not claim all later incursions are globally undetectable. No retail binary reproduction is claimed.
+
+**Chosen correction:** Age is not permission to stop observing current visible threats. Keep actual contact, war/alliance/pact, current visibility/territory and threatening-army predicates, and update the source-round stamp when a genuine observed incursion occurs. Do not inspect hidden armies, fabricate a recent date, or replace it with logical server time.
+
+**Status:** The recovered canonical attribute adapter does not reproduce the reversed age cutoff. Complete source-army/cargo characterization, attribute summaries and actual callback-graph acceptance remain required; this source-only exclusion is not a declaration that those larger mechanics are complete.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
