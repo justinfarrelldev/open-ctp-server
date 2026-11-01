@@ -860,6 +860,14 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 **Chosen correction/status:** The shared Go implementation retains owned city-lifetime slices with checked constructor/clone/restart semantics and automatic memory ownership, not an emulation of mismatched manual deletion. No source asset/code was changed. This exclusion does not replace required city/route/source-game acceptance.
 
+## AI-101 — City-extortion candidate success is unreachable
+
+**Source:** `ai/diplomacy/diplomat.cpp:5901–5946` (`CanExtortCityFrom`) walks the receiver's cities backwards and checks exploration, value ceiling, founder-dependent risk threshold and observed risk. After all candidate checks pass it executes an unconditional `break`, followed by `return true` inside the loop; success is unreachable and the function returns false at its end. `nproposalevent.cpp:2148` immediately rejects this false result, so this source branch cannot issue the qualifying city demand. This is a source control-flow finding, not an independently reproduced retail-binary behavior.
+
+**Chosen correction:** Do not transplant the unconditional break or substitute an always-false implementation. The eventual native source selector must return the first qualifying reverse-source-order city, using authorized explored-city/value/risk observations and the original founder thresholds; missing observations remain unavailable rather than reading a hidden city census.
+
+**Status:** Audited while checking the source diplomatic dependency graph. Full authentic city-demand target selection/issuance and all38 source-family acceptance remain unfinished and unactivated; existing generic protocol/body components do not prove this callback implemented. This explicit exclusion is required when finishing it, not a claim a nonexistent live selector was fixed.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
