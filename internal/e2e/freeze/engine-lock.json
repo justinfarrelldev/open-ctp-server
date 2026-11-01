@@ -835,7 +835,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "8ae0e153dd7b928bf61eb3d2b6369d7085f1f5297bb74420393d1de2793148f4"
+      "sha256": "fd9117586d10b8dd93464f8c494c9cd776cbe8031fa9de2f0abc5c5364f56191"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -891,7 +891,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "f9c5b6b97ca01b24820964a2fd95299873abaed4fef2749c23a224abe9d5a776"
+      "sha256": "1c892d7399f0782547310689007b4fe76ef95f1844d9055f017063b012ee456b"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -982,6 +982,10 @@
       "sha256": "c0926f9c5238192bdabce9d8fe1564ed234c930a8688183288b556166ec79a23"
     },
     {
+      "path": "internal/gameplay/engine/native_city_good_distances.go",
+      "sha256": "cb29801346d95c5f7bbe869d739b5227a79ccbbfb30299c828861d83bbf2b49e"
+    },
+    {
       "path": "internal/gameplay/engine/native_city_infection.go",
       "sha256": "ae8d730803edab65ef61ffc6bdd00369c9ef6db5d3f2ec86e600a522381436a8"
     },
@@ -995,7 +999,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy.go",
-      "sha256": "f6e56b28714d3f61bf10791945187698786232d5c96afcab6fb4164a1004b007"
+      "sha256": "347bd7c94cc15006140d2ef19408a900f3d6883beb203f48d1c60019b29a9866"
     },
     {
       "path": "internal/gameplay/engine/native_economy_annual.go",
@@ -1096,6 +1100,10 @@
     {
       "path": "internal/gameplay/engine/native_gold_stats.go",
       "sha256": "ab2d6a34d70ec927c3bfa442bd8f7c951c1763571791a1f113b0d6d5e73eb8c3"
+    },
+    {
+      "path": "internal/gameplay/engine/native_good_distances.go",
+      "sha256": "23b4f86fbd0b2450597f5588373d652f88d6144ca954ecc37aa61fa8d76b917f"
     },
     {
       "path": "internal/gameplay/engine/native_goods.go",

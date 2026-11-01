@@ -1,0 +1,25 @@
+# Retained source city good distances
+
+This is a shared ordinary mechanics dependency, not full trade/controller/native-game acceptance. It extends only the explicit optional goods + raw mixed-cell profiles. Existing pins omit the child; loaded missing history stays unknown.
+
+## Source and correction
+
+`CityData::FindGoodDistances` (5637–5664) captures `m_distanceToGood` during Initialize581. `World::FindDistances/FDMove` (`WorldDistance.cpp:103–191`) uses entering-cell `m_move_cost`, INCLUDING the source cell; no geometric, explored-only, freight5/4.75f, river/domain heuristic or diagonal discount applies. `Player::CreateCity:1538–1546` inserts the city before InitializeCityData; `Cell::SetCity:672–682` itself does not recalculate the retained cost. The kernel therefore consumes the existing real cell cost, not a new city-cost prediction or a recomputed minimum after DB insertion's duplicate-return behavior.
+
+Original early termination has a real current-vs-initial mismatch: the initial world's price-derived presence count is used as the required hit count, but the callback accepts any current good. Later new nearer goods can consume hits and hide farther original goods; removals can exhaust the queue into an assertion. AI-095 documents the exact source and exclusion. The implementation counts actual current distinct goods while preparing the already-required full cost grid, searches all those targets, and uses known0 for genuine current absence. It does not refresh an existing city's cache or initial world prices. No retail binary crash is claimed.
+
+## Authority and lifetime
+
+`PrepareNativeGoodDistances` validates the selected original goods/raw mixed-cell environment/history, current cost and complete unique bounded grid. Its immutable finder owns only geometry, positive raw costs and good IDs. Repeated/concurrent cancellable Find calls own their results and use the same RECT source-direction occurrences with bounded int64 intermediates and checked source signed32 results. Unknown cells/costs/goods, partial maps, missing world goods profile/history or overflow return errors, never a cheap fallback or a partial result.
+
+The actual fresh shared `initializeNativeCityEconomyContext` captures ONE optional `NativeCityEconomy.GoodDistances` array, in source goods-record order. The parent already binds city/rules/birth and owner. The child is physical city-lifetime history: actual conquest deep-clones and retains it while the parent owner namespace changes. Probe/cancellation/existing-city construction is denied before child publication; missing loaded arrays never hydrate from today's map. Optional profile omission preserves old semantics. The ordinary city dispatcher now passes its real execution context through founding and construction, including huge searches; compatibility wrappers preserve existing call sites.
+
+`SourceResourceTradeValue` is the RESOURCE branch of `TradeRouteData::GetValue:608–616`: retained world good value times DESTINATION retained distance, then truncate once to sint32. It is a canonical engine scalar, not an observer oracle or authority seal. A representable truncated value is allowed even when the fractional product exceeds MaxInt32 by less than1 (actual Go-port runtime RED corrected). Nonfinite/overflow/unknowns deny. No route birth, capacity debit, city income or offer is invented by reading it.
+
+## Evidence
+
+Persistent `good-distance-*`, `city-good-distance-*` logs under `/home/justi/Projects/ctp-ai-parity-recovery` include missing-API REDs and the representable-truncation runtime RED. Fixture setup corrections (source `TERRAIN_PLAINS` vs legacy `plains`, original catalog closure) are not mechanics/source bugs. Weighted10+20=30 /10+20+30+40=100 literals, changed-good A/B/C, removed-good0, wrapping, owned/concurrent reads, positive costs, cancellation and source integer overflow are tested.
+
+Actual ordinary founding works for both controllers in sequential/long_turn and retains the scalar through actual TEMP PostgreSQL JSONB. All four modes admit the corresponding command, but simultaneous/hybrid acceptance DOES NOT construct a city/cache. Attempting complete native-world queue resolution exposed its existing missing source-phased dispatcher dependency; that gate was not weakened, its failure is not labelled a distance-kernel bug, and no four-mode body-resolution completion is claimed. Actual conquest retains distances and canonical restart. Strict codec/unknown/duplicate/missing children and state/trial clone ownership pass.
+
+Full selected repository/actual TEMP PostgreSQL, seven full affected races, vet, exact518-entry freeze and unchanged normal hook verify this increment. Full source controller/global tails, complete grouped founding/population, actual city collecting/selling/buying, route pool/path/cell/endpoint/infection/income/death and all whole-game/9800+ whole-turn acceptance remain required. The selected unfinished native route body remains denied (`d59f6ac`); pure prices cannot enable its legacy fallback.

@@ -23,39 +23,40 @@ const NativeEconomicForecastVersion = "ctp2-source-own-economic-forecast-v1"
 // caches are unknown, never reconstructed from integer Happiness/CrimePercent.
 // All fields are required in persisted nonnil state, including explicit zeros.
 type NativeCityEconomyState struct {
-	Infection           *NativeCityInfection    `json:"infection,omitempty"`
-	ProductionKnown     bool                    `json:"production_known,omitempty"`
-	OwnerTransition     bool                    `json:"owner_transition,omitempty"`
-	ManualSaleTurn      *int                    `json:"manual_sale_turn,omitempty"`
-	Capital             *NativeCapitalCostState `json:"capital,omitempty"`
-	Ecology             *NativeCityEcologyState `json:"ecology,omitempty"`
-	Version             string                  `json:"version"`
-	OwnerID             string                  `json:"owner_id"`
-	CityID              string                  `json:"city_id"`
-	RulesHash           string                  `json:"rules_hash"`
-	CreatedTurn         int                     `json:"created_turn"`
-	Turn                int                     `json:"turn"`
-	Happiness           float64                 `json:"happiness"`
-	Crime               float64                 `json:"crime"`
-	TooManyCities       float64                 `json:"too_many_cities"`
-	ConquestDistress    float64                 `json:"conquest_distress"`
-	EmpireDistance      float64                 `json:"empire_distance"`
-	Timed               float64                 `json:"timed"`
-	FoodConsumed        float64                 `json:"food_consumed"`
-	FoodDelta           float64                 `json:"food_delta"`
-	GrowthRate          int                     `json:"growth_rate"`
-	PartialPopulation   int                     `json:"partial_population"`
-	ProducedFood        int                     `json:"produced_food"`
-	GrossProduction     int                     `json:"gross_production"`
-	NetProduction       int                     `json:"net_production"`
-	GrossGold           int                     `json:"gross_gold"`
-	NetGold             int                     `json:"net_gold"`
-	Science             int                     `json:"science"`
-	ConvertedGold       int                     `json:"converted_gold"`
-	ConvertedToPlayerID string                  `json:"converted_to_player_id"`
-	Value               int                     `json:"value"`
-	RouteGold           int                     `json:"route_gold"`
-	Evaluated           bool                    `json:"evaluated"`
+	GoodDistances       *NativeCityGoodDistances `json:"good_distances,omitempty"`
+	Infection           *NativeCityInfection     `json:"infection,omitempty"`
+	ProductionKnown     bool                     `json:"production_known,omitempty"`
+	OwnerTransition     bool                     `json:"owner_transition,omitempty"`
+	ManualSaleTurn      *int                     `json:"manual_sale_turn,omitempty"`
+	Capital             *NativeCapitalCostState  `json:"capital,omitempty"`
+	Ecology             *NativeCityEcologyState  `json:"ecology,omitempty"`
+	Version             string                   `json:"version"`
+	OwnerID             string                   `json:"owner_id"`
+	CityID              string                   `json:"city_id"`
+	RulesHash           string                   `json:"rules_hash"`
+	CreatedTurn         int                      `json:"created_turn"`
+	Turn                int                      `json:"turn"`
+	Happiness           float64                  `json:"happiness"`
+	Crime               float64                  `json:"crime"`
+	TooManyCities       float64                  `json:"too_many_cities"`
+	ConquestDistress    float64                  `json:"conquest_distress"`
+	EmpireDistance      float64                  `json:"empire_distance"`
+	Timed               float64                  `json:"timed"`
+	FoodConsumed        float64                  `json:"food_consumed"`
+	FoodDelta           float64                  `json:"food_delta"`
+	GrowthRate          int                      `json:"growth_rate"`
+	PartialPopulation   int                      `json:"partial_population"`
+	ProducedFood        int                      `json:"produced_food"`
+	GrossProduction     int                      `json:"gross_production"`
+	NetProduction       int                      `json:"net_production"`
+	GrossGold           int                      `json:"gross_gold"`
+	NetGold             int                      `json:"net_gold"`
+	Science             int                      `json:"science"`
+	ConvertedGold       int                      `json:"converted_gold"`
+	ConvertedToPlayerID string                   `json:"converted_to_player_id"`
+	Value               int                      `json:"value"`
+	RouteGold           int                      `json:"route_gold"`
+	Evaluated           bool                     `json:"evaluated"`
 }
 
 func (p *NativeCityEconomyState) UnmarshalJSON(raw []byte) error {
@@ -118,6 +119,7 @@ func cloneNativeCityEconomy(p *NativeCityEconomyState) *NativeCityEconomyState {
 		return nil
 	}
 	next := *p
+	next.GoodDistances = cloneNativeCityGoodDistances(p.GoodDistances)
 	next.Infection = cloneNativeCityInfection(p.Infection)
 	if p.ManualSaleTurn != nil {
 		turn := *p.ManualSaleTurn
@@ -146,6 +148,9 @@ func validateNativeCityEconomy(state State, city City, runtime *rules.RuntimeRul
 			return fmt.Errorf("nonfinite/unbounded native city cache")
 		}
 	}
+	if err := validateNativeCityGoodDistances(p.GoodDistances, runtime); err != nil {
+		return err
+	}
 	if err := validateNativeCityInfection(state, city, runtime); err != nil {
 		return err
 	}
@@ -168,6 +173,16 @@ func validateNativeCityEconomy(state State, city City, runtime *rules.RuntimeRul
 }
 
 func initializeNativeCityEconomy(state *State, cityID string, runtime *rules.RuntimeRules) error {
+	return initializeNativeCityEconomyContext(context.Background(), state, cityID, runtime)
+}
+
+func initializeNativeCityEconomyContext(ctx context.Context, state *State, cityID string, runtime *rules.RuntimeRules) error {
+	if ctx == nil || state == nil {
+		return fmt.Errorf("native city constructor requires state/context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if runtime == nil || runtime.NativeEconomy == nil {
 		return nil
 	}
@@ -188,7 +203,25 @@ func initializeNativeCityEconomy(state *State, cityID string, runtime *rules.Run
 			return err
 		}
 	}
-	city.NativeEconomy = &NativeCityEconomyState{Version: runtime.NativeEconomy.Version, OwnerID: city.OwnerID, CityID: city.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Happiness: float64(difficulty.BaseContentment)}
+	var goodDistances *NativeCityGoodDistances
+	if runtime.NativeGoods != nil && runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion {
+		if state.NativeSourcePreflight {
+			return fmt.Errorf("probe cannot construct city good distances")
+		}
+		finder, err := PrepareNativeGoodDistances(ctx, *state)
+		if err != nil {
+			return err
+		}
+		distances, err := finder.Find(ctx, city.TileID)
+		if err != nil {
+			return err
+		}
+		goodDistances = &NativeCityGoodDistances{Version: NativeCityGoodDistancesVersion, Distances: distances}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	city.NativeEconomy = &NativeCityEconomyState{GoodDistances: goodDistances, Version: runtime.NativeEconomy.Version, OwnerID: city.OwnerID, CityID: city.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Happiness: float64(difficulty.BaseContentment)}
 	initializeNativeCityInfection(state, city, runtime)
 	if nativeWorldEcologyEnabled(runtime) {
 		nation := nationForID(state, nationForPlayer(*state, city.OwnerID))

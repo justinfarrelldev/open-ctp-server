@@ -834,7 +834,11 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 	case CommandBombard:
 		eventType, eventPayload, err = applyBombard(state, command, sources, runtime)
 	case CommandFoundCity, CommandRenameCity, CommandDisbandCity, CommandQueueProduction, CommandCancelProduction, CommandEditProduction, CommandRushBuy, CommandSellBuilding, CommandSetSpecialists, CommandCreateTradeRoute:
-		eventType, err = applyCityCommand(state, command, runtime)
+		if sources.context != nil {
+			eventType, err = applyCityCommandContext(sources.context, state, command, runtime)
+		} else {
+			eventType, err = applyCityCommand(state, command, runtime)
+		}
 	default:
 		if isSpecialCommand(command.Type) {
 			eventType, eventPayload, err = applySpecialCommand(state, command, sources, runtime)

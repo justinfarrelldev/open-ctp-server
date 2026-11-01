@@ -270,6 +270,16 @@ type CreateTradeRoutePayload struct {
 }
 
 func applyCityCommand(state *State, command Command, runtime *rules.RuntimeRules) (string, error) {
+	return applyCityCommandContext(context.Background(), state, command, runtime)
+}
+
+func applyCityCommandContext(ctx context.Context, state *State, command Command, runtime *rules.RuntimeRules) (string, error) {
+	if ctx == nil {
+		return "", errors.New("city command requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if err := activeActor(*state, command.ActorPlayerID); err != nil {
 		return "", err
 	}
@@ -283,7 +293,7 @@ func applyCityCommand(state *State, command Command, runtime *rules.RuntimeRules
 		if state.AIObservationTrace != nil {
 			first = len(state.AIObservationTrace.cities)
 		}
-		if err := foundCity(state, command.ActorPlayerID, payload, runtime); err != nil {
+		if err := foundCityContext(ctx, state, command.ActorPlayerID, payload, runtime); err != nil {
 			return "", err
 		}
 		return "city.founded", annotateActualAIFounding(state, command, payload, runtime, first)
@@ -619,6 +629,16 @@ func setSpecialists(state *State, actor string, payload SetSpecialistsPayload, r
 }
 
 func foundCity(state *State, actor string, payload FoundCityPayload, runtimeOptions ...*rules.RuntimeRules) error {
+	return foundCityContext(context.Background(), state, actor, payload, runtimeOptions...)
+}
+
+func foundCityContext(ctx context.Context, state *State, actor string, payload FoundCityPayload, runtimeOptions ...*rules.RuntimeRules) error {
+	if ctx == nil {
+		return errors.New("founding requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	var runtime *rules.RuntimeRules
 	if len(runtimeOptions) > 0 {
 		runtime = runtimeOptions[0]
@@ -667,7 +687,7 @@ func foundCity(state *State, actor string, payload FoundCityPayload, runtimeOpti
 		}
 	}
 	initializeCityTerritory(state, city, runtime)
-	return initializeNativeCityEconomy(state, city.ID, runtime)
+	return initializeNativeCityEconomyContext(ctx, state, city.ID, runtime)
 }
 
 func cityGoodsInRadius(state State, tileID string) []string {
