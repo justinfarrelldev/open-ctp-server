@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
+	"math"
 	"sort"
 	"time"
 
@@ -177,17 +178,31 @@ func (f *NativeNuclearAttackPreflight) plan(ctx context.Context, request NativeN
 		}
 	}
 	allAir := true
-	maximum := 0
+	maximum := 0.0
 	for _, member := range movers {
-		if !HasMovementAllowance(member.Movement, member.FirstMove) {
+		current := float64(member.Movement)
+		if f.runtime.NativeUnitMovementVersion == rules.NativeUnitMovementVersion || member.NativeMovement != nil {
+			var err error
+			current, err = CurrentUnitMovement(member)
+			if err != nil {
+				return fail, ErrNativeNuclearAttackUnavailable
+			}
+		}
+		if current <= 0 && (member.FirstMove == nil || !*member.FirstMove) {
 			return fail, ErrNativeNuclearAttackUnavailable
 		}
 		allAir = allAir && member.Domain == DomainAir
-		maximum = max(maximum, member.Movement)
+		maximum = math.Max(maximum, current)
 	}
-	searchRadius := maximum + 1
+	searchRadius := int(maximum) + 1
 	if allAir {
-		searchRadius = maximum/100 + 1
+		searchRadius = int(maximum)/100 + 1
+	}
+	if f.runtime.NativeUnitMovementVersion == rules.NativeUnitMovementVersion {
+		searchRadius = int(math.Ceil(maximum)) + 1
+		if allAir {
+			searchRadius = int(math.Ceil(maximum/100)) + 1
+		}
 	}
 	local := f.state
 	local.Tiles = nil
@@ -345,6 +360,11 @@ func (f *NativeNuclearAttackPreflight) flightBudgets(movers []Unit, weapon strin
 	budgets := append([]Unit(nil), movers...)
 	alive := make([]bool, len(budgets))
 	for i, unit := range budgets {
+		if f.runtime.NativeUnitMovementVersion == rules.NativeUnitMovementVersion && unit.NativeMovement == nil {
+			return false
+		}
+		// The trial budget must not debit the caller's canonical/owned input.
+		budgets[i].NativeMovement = cloneNativeUnitMovement(unit.NativeMovement)
 		alive[i] = true
 		if hasEffect(unit.Effects, EffectNoFuelThenCrash) && unit.Fuel <= 0 {
 			return false
@@ -361,7 +381,8 @@ func (f *NativeNuclearAttackPreflight) flightBudgets(movers []Unit, weapon strin
 				continue
 			}
 			cost := UnitStepCost(1, unit.Domain, costs[id])
-			if _, allowed := MovementRemaining(unit.Movement, cost, unit.FirstMove); !allowed {
+			after, allowed, err := unitMovementRemaining(*unit, cost, unit.FirstMove)
+			if err != nil || !allowed {
 				return false
 			}
 			if final {
@@ -369,8 +390,8 @@ func (f *NativeNuclearAttackPreflight) flightBudgets(movers []Unit, weapon strin
 				if !allowed {
 					return false
 				}
+				*unit = after
 				unit.Fuel = fuel
-				unit.Movement = max(0, unit.Movement-cost)
 				consumeFirstMove(unit)
 				continue
 			}

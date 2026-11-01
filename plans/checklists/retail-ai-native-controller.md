@@ -37,7 +37,8 @@
 - [x] Approved fresh exact-MP source profile/current getter/mutator/genuine append/strict codecs/deep copies/owner DTO/physical facts; compile RED and focused2.25/restart/privacy GREEN. No literal Reset or complete consumer claim.
 - [x] Direct continuation: genuine native movement birth sets FIRST_MOVE itself, independent of caller metadata; missing-constructor runtime RED then GREEN with clone ownership. No load-time backfill or full reset claim.
 - [x] Directly recover/test exact-MP MOVE remainder/restart, special readiness/payment, disembark, launch, upgrade, city-disband and fuel consumers; repair FIRST_MOVE special clamp runtime RED; full selected/PG/six race/vet501 pass.
-- [ ] Finish remaining exact-MP nuclear/retained-route/queue/planner/bid readers, actual Reset callback, all death/context joins and native every-command/JSONB acceptance; integer mirrors are not permission.
+- [x] Nuclear current-MP allowance/search/final-budget reads reject unknown exact resources and preserve legacy bounds; valid fractional budget remains pure; full selected/PG/six races/vet507 pass.
+- [ ] Finish raw DB nuclear maximum range and remaining retained-route/queue/planner/bid readers, actual Reset callback, all death/context joins and native every-command/JSONB acceptance; integer mirrors are not permission.
 - [ ] Finish ALL shared exact-HP mutations/readiness reset and shared source Kill/death/launch pollution/owner/EOP integration; current optional profile does not activate a completed native lifecycle.
 - [ ] Integrate complete economy, diplomacy and generic scheduler exports without adapter fallback.
 - [ ] Execute full ordered native phase-driver RED/GREEN, including physical pending outcomes and explicit uncertainty.

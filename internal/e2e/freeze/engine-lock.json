@@ -1111,7 +1111,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_nuclear_attack.go",
-      "sha256": "c3915356bead070cdb815fffac2c52f22b11d2c569ccaae8159cd16b6d3d17cf"
+      "sha256": "c4f73a7e4b963cfb725f1ec878daab8079d48511532da7ef5ec01ddc1aaa32a1"
     },
     {
       "path": "internal/gameplay/engine/native_observer_lifecycle.go",
