@@ -835,7 +835,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "8889202aa36b1cbf791118ce335c42c4ca05af238ea7e769b08f3d31c794d580"
+      "sha256": "8ae0e153dd7b928bf61eb3d2b6369d7085f1f5297bb74420393d1de2793148f4"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -1939,7 +1939,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "c0286240dbed8918bcb26c52c668e489fe225f905875eead298c2d4dc269aabb"
+      "sha256": "9e7b82cf8d8e53884e13e563b5470a79c45d43f56519d8b032c0830ad833c549"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

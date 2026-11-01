@@ -358,6 +358,11 @@ func applyCityCommand(state *State, command Command, runtime *rules.RuntimeRules
 }
 
 func createTradeRoute(state *State, actor string, payload CreateTradeRoutePayload, runtime *rules.RuntimeRules) error {
+	if nativeTradeEnabled(runtime) {
+		// The source profile requires actual route-pool/city-list/cell-object
+		// callbacks. A pure path quote is not permission for legacy physics.
+		return fmt.Errorf("native trade route creation callbacks unavailable: %w", ErrNativeEconomyUnavailable)
+	}
 	if payload.SourceCityID == "" || payload.DestinationCityID == "" || payload.SourceCityID == payload.DestinationCityID {
 		return errors.New("trade route payload is invalid")
 	}

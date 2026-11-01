@@ -1400,6 +1400,14 @@ func projectedUnitCanFortify(effects []engine.Effect) bool {
 }
 
 func tradeRouteActions(state engine.State, projection Projection, playerID string) []ActionProjection {
+	if state.NativeTradeRoutes != nil {
+		return nil
+	}
+	if runtime, known := runtimeRules(state); known && runtime.NativeTradeRoutes != nil {
+		// Neither missing source history nor a pure path quote permits the
+		// legacy route body while native creation callbacks remain unavailable.
+		return nil
+	}
 	existing := make(map[string]bool, len(state.TradeRoutes))
 	for _, route := range state.TradeRoutes {
 		source, ok := cityByID(state.Cities, route.SourceCityID)
