@@ -846,6 +846,20 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 **Status:** The recovered canonical attribute adapter does not reproduce the reversed age cutoff. Complete source-army/cargo characterization, attribute summaries and actual callback-graph acceptance remain required; this source-only exclusion is not a declaration that those larger mechanics are complete.
 
+## AI-099 — Live-city destructor cleanup advances through shrinking route arrays
+
+**Source:** `CityData::~CityData` in `gs/gameobj/CityData.cpp:329–347` has a branch for an invalid home city OR a still-valid home whose CD is this object. Both route loops advance a forward index while testing the current Num(). With a live home, TradeRoute::RemoveAllReferences (`TradeRoute.cpp:46–67`) calls CityData::DelTradeRoute (`CityData.cpp:1988–2026`), and DynamicArray::Del/DelIndex shifts remaining entries and decrements length (`robot/aibackdoor/dynarr.h:476–500,563–574`; same semantics in robotcom/backdoor). Removing index0 of two references therefore moves the second to0 and ends the loop at index1. UnitData::Serialize2434–2438 explicitly deletes an existing city-data object before replacing it, so this live cleanup branch is distinct from ordinary pool deletion. IMPORTANT: GameObj_Delete222–248 unlinks the pool object BEFORE invoking its destructor; in that ordinary invalid-home path callbacks need not shrink the dying home's own arrays. This finding does NOT claim every ordinary city death skips routes or a reproduced binary failure.
+
+**Chosen correction:** Controlled Go city cleanup runs while endpoints are still valid, captures their actual ordered lists and removes backwards, source then destination, rather than transplanting the unsafe forward loop. Complete every route/endpoint/cell/payer callback and actual first-trader death; do not drop route slices or reset counters to hide leftovers.
+
+**Status:** New native route lifecycle/disband tests remove two incoming resource routes and both real traders with no orphan endpoints/cells/counters. Full ownership/war/embargo/annual/global-session integration remains required. Source-only finding; external verification deferred.
+
+## AI-100 — City good-distance arrays are destroyed with scalar delete
+
+**Source:** `CityData.cpp:325,612,621` allocates m_distanceToGood with `new sint32[...]`; the destructor at353–355 uses scalar `delete m_distanceToGood`, not `delete[]`. In C++ that allocation/deallocation mismatch is undefined behavior. No particular retail allocator crash is claimed.
+
+**Chosen correction/status:** The shared Go implementation retains owned city-lifetime slices with checked constructor/clone/restart semantics and automatic memory ownership, not an emulation of mismatched manual deletion. No source asset/code was changed. This exclusion does not replace required city/route/source-game acceptance.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.
