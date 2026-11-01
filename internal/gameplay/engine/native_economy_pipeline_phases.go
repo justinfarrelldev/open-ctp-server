@@ -82,6 +82,9 @@ func (c *nativeAnnualContext) prepareProduction(ids []string) error {
 		if err != nil {
 			return err
 		}
+		if err := c.collectCityGoods(city, workers-city.Specialists["POP_SLAVE"]); err != nil {
+			return err
+		}
 		basis, err := c.inspector.collect(c.ctx, *city, workers-city.Specialists["POP_SLAVE"])
 		if err != nil {
 			return err

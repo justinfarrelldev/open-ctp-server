@@ -23,6 +23,7 @@ const NativeEconomicForecastVersion = "ctp2-source-own-economic-forecast-v1"
 // caches are unknown, never reconstructed from integer Happiness/CrimePercent.
 // All fields are required in persisted nonnil state, including explicit zeros.
 type NativeCityEconomyState struct {
+	Goods               *NativeCityGoods         `json:"goods,omitempty"`
 	GoodDistances       *NativeCityGoodDistances `json:"good_distances,omitempty"`
 	Infection           *NativeCityInfection     `json:"infection,omitempty"`
 	ProductionKnown     bool                     `json:"production_known,omitempty"`
@@ -120,6 +121,7 @@ func cloneNativeCityEconomy(p *NativeCityEconomyState) *NativeCityEconomyState {
 	}
 	next := *p
 	next.GoodDistances = cloneNativeCityGoodDistances(p.GoodDistances)
+	next.Goods = cloneNativeCityGoods(p.Goods)
 	next.Infection = cloneNativeCityInfection(p.Infection)
 	if p.ManualSaleTurn != nil {
 		turn := *p.ManualSaleTurn
@@ -147,6 +149,9 @@ func validateNativeCityEconomy(state State, city City, runtime *rules.RuntimeRul
 		if math.IsNaN(value) || math.IsInf(value, 0) || math.Abs(value) > 1<<53 {
 			return fmt.Errorf("nonfinite/unbounded native city cache")
 		}
+	}
+	if err := validateNativeCityGoods(p.Goods, runtime); err != nil {
+		return err
 	}
 	if err := validateNativeCityGoodDistances(p.GoodDistances, runtime); err != nil {
 		return err
@@ -203,6 +208,10 @@ func initializeNativeCityEconomyContext(ctx context.Context, state *State, cityI
 			return err
 		}
 	}
+	goods, err := freshNativeCityGoods(*state, *city, runtime)
+	if err != nil {
+		return err
+	}
 	var goodDistances *NativeCityGoodDistances
 	var foundingTiles []Tile
 	if runtime.NativeGoods != nil && runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion {
@@ -230,7 +239,7 @@ func initializeNativeCityEconomyContext(ctx context.Context, state *State, cityI
 	if foundingTiles != nil {
 		state.Tiles = foundingTiles
 	}
-	city.NativeEconomy = &NativeCityEconomyState{GoodDistances: goodDistances, Version: runtime.NativeEconomy.Version, OwnerID: city.OwnerID, CityID: city.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Happiness: float64(difficulty.BaseContentment)}
+	city.NativeEconomy = &NativeCityEconomyState{Goods: goods, GoodDistances: goodDistances, Version: runtime.NativeEconomy.Version, OwnerID: city.OwnerID, CityID: city.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Happiness: float64(difficulty.BaseContentment)}
 	initializeNativeCityInfection(state, city, runtime)
 	if nativeWorldEcologyEnabled(runtime) {
 		nation := nationForID(state, nationForPlayer(*state, city.OwnerID))
@@ -650,39 +659,11 @@ func (i *NativeEconomicInspector) collect(ctx context.Context, city City, worker
 			return basis, nil
 		}
 	}
-	sizes := i.runtime.NativeEconomy.Sizes
-	// AI-065: source AdjustSizeIndices used only ordinary workers while the
-	// collection numerator also counted slaves, allowing >100% utilization.
-	// Select resource rings from the SAME actual terrain-working population;
-	// city size/vision still use PopCount independently.
-	total := int64(workers) + int64(city.Specialists["POP_SLAVE"])
-	if workers < 0 || total < 0 || total > math.MaxInt32 || total > int64(city.Population) {
-		return Yield{}, fmt.Errorf("invalid native terrain-working population")
+	rings, err := i.terrainCollectionRings(city, workers)
+	if err != nil {
+		return Yield{}, err
 	}
-	full, partial := -1, 0
-	for n, size := range sizes {
-		if total >= int64(size.MaxWorkers) {
-			full = n
-			partial = n + 1
-		}
-	}
-	fullRadius, fullWorkers := 0, 0
-	if full >= 0 {
-		fullRadius = sizes[full].SquaredRadius
-		fullWorkers = sizes[full].MaxWorkers
-	}
-	partRadius, radius := 0, sizes[min(partial, len(sizes)-1)].IntRadius
-	ratio := 0.0
-	if partial < len(sizes) {
-		partRadius = sizes[partial].SquaredRadius
-		if num := int(total) - fullWorkers; num > 0 {
-			span := sizes[partial].MaxWorkers - fullWorkers
-			if span <= 0 {
-				return Yield{}, fmt.Errorf("native partial radius has zero worker span")
-			}
-			ratio = float64(num) / float64(span)
-		}
-	}
+	fullRadius, partRadius, radius, ratio := rings.fullRadius, rings.partialRadius, rings.radius, rings.ratio
 	center, ok := i.centers[city.ID]
 	if !ok {
 		return Yield{}, fmt.Errorf("native city center missing")
@@ -725,7 +706,7 @@ func (i *NativeEconomicInspector) collect(ctx context.Context, city City, worker
 		fullYield.Gold = 0
 		partYield.Gold = 0
 	}
-	var err error
+	err = nil
 	result := Yield{Food: nativeStep(float64(fullYield.Food)+math.Ceil(ratio*float64(partYield.Food)), &err), Production: nativeStep(float64(fullYield.Production)+math.Ceil(ratio*float64(partYield.Production)), &err), Gold: nativeStep(float64(fullYield.Gold)+math.Ceil(ratio*float64(partYield.Gold)), &err)}
 	return result, err
 }

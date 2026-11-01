@@ -106,6 +106,17 @@ func advanceNativeCityEcology(state *State, city *City, i *NativeEconomicInspect
 // rows/columns, NOT raw skew MapPoint storage. Actual CityOwner is the cell's
 // influence-city ID. Keep POSITION multiplicity across wrapped small maps.
 func (i *NativeEconomicInspector) nativeInfluencePositions(ctx context.Context, city City) ([]Tile, error) {
+	size := i.runtime.NativeEconomy.Sizes[nativeSizeIndex(i.runtime.NativeEconomy, city.Population)]
+	return i.nativeInfluencePositionsAtRadius(ctx, city, size.IntRadius)
+}
+
+func (i *NativeEconomicInspector) nativeInfluencePositionsAtRadius(ctx context.Context, city City, radius int) ([]Tile, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("native influence requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	center, known := i.centers[city.ID]
 	if !known {
 		return nil, ErrNativeEconomyUnavailable
@@ -114,16 +125,15 @@ func (i *NativeEconomicInspector) nativeInfluencePositions(ctx context.Context, 
 	if !known || center.InfluenceCityID == "" || center.InfluenceCityID != city.ID {
 		return nil, ErrNativeEconomyUnavailable
 	}
-	size := i.runtime.NativeEconomy.Sizes[nativeSizeIndex(i.runtime.NativeEconomy, city.Population)]
-	if size.IntRadius < 0 || size.IntRadius > 64 {
+	if radius < 0 || radius > 64 {
 		return nil, ErrNativeEconomyUnavailable
 	}
 	positions := []Tile{}
-	for dy := -size.IntRadius; dy <= size.IntRadius; dy++ {
+	for dy := -radius; dy <= radius; dy++ {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		for dx := -size.IntRadius; dx <= size.IntRadius; dx++ {
+		for dx := -radius; dx <= radius; dx++ {
 			point, valid := i.state.coordinate(center.X+dx, center.Y+dy)
 			if !valid {
 				continue
