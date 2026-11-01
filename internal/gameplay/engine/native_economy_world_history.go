@@ -266,12 +266,19 @@ func InitializeNativeEconomyWorld(state *State) error {
 			return fmt.Errorf("native world constructor cannot reconstruct existing callbacks")
 		}
 	}
+	objects, err := prepareFreshNativeCellObjects(*state, runtime)
+	if err != nil {
+		return err
+	}
 	environments, err := prepareFreshSourceCellEnvironments(*state, runtime)
 	if err != nil {
 		return err
 	}
 	for n, environment := range environments {
 		state.Tiles[n].NativeEnvironment = environment
+		if objects != nil {
+			state.Tiles[n].NativeCellObjects = objects[n]
+		}
 	}
 	state.Pollution = &PollutionState{History: []int64{0, 0, 0, 0, 0}, Trend: rules.RetailPollutionTrendLevel, Native: &NativeWorldEcologyCache{Version: NativeWorldEcologyCacheVersion, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, BeginTurn: state.Phase.Turn, BeginActors: []string{}, EndTurn: state.Phase.Turn - 1, NextLevel: 1}}
 	return nil

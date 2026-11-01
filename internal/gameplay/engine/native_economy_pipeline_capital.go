@@ -4,6 +4,8 @@ import (
 	"container/heap"
 	"fmt"
 	"math"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 const NativeCapitalCostVersion = "ctp2-source-capital-cost-v1"
@@ -158,6 +160,16 @@ func (c *nativeAnnualContext) refreshCapitalCosts() error {
 }
 func (c *nativeAnnualContext) capitalCellCost(index int) (int, error) {
 	tile := c.state.Tiles[index]
+	if c.inspector.runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion {
+		env, err := sourceCellEnvironmentPrepared(*c.state, tile, c.inspector.runtime)
+		if err != nil {
+			return 0, err
+		}
+		if tile.NativeCellObjects == nil || env.TerrainMoveCost == nil {
+			return 0, ErrNativeEconomyUnavailable
+		}
+		return *env.TerrainMoveCost, nil
+	}
 	terrain, known := c.inspector.runtime.Movement.Terrain(tile.Terrain)
 	if !known {
 		return 0, ErrNativeEconomyUnavailable

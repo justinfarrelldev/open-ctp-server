@@ -1409,6 +1409,17 @@ func domainCanEnter(runtime *rules.RuntimeRules, domains []string, terrainID str
 }
 
 func terrainCost(state State, runtime *rules.RuntimeRules, tileID string) (int, bool) {
+	if runtime != nil && runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion {
+		tile, known := tileByID(state, tileID)
+		if !known {
+			return 0, false
+		}
+		env, err := sourceCellEnvironmentPrepared(state, tile, runtime)
+		if err != nil || tile.NativeCellObjects == nil || env.TerrainMoveCost == nil {
+			return 0, false
+		}
+		return *env.TerrainMoveCost, true
+	}
 	if runtime == nil || !runtime.Movement.Configured {
 		return 0, false
 	}

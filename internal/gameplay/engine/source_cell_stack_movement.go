@@ -101,7 +101,10 @@ func (c *sourceCellStackMovement) cell(state State, ids []string, tile Tile) (bo
 	if tile.NativeEnvironment != nil {
 		cell.Movement = tile.NativeEnvironment.Movement
 	}
-	unknownTrade := len(state.TradeRoutes) > 0 && !c.currentMovementKnownFromActualMakeBeaches
+	unknownTrade := runtime.NativeCellObjectsVersion != rules.NativeCellObjectsVersion && len(state.TradeRoutes) > 0 && !c.currentMovementKnownFromActualMakeBeaches
+	if runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion && tile.NativeEnvironment == nil {
+		return false, ErrNativeEconomyUnavailable
+	}
 	if unknownTrade && baseMovement&rules.NativeMoveTrade == 0 {
 		cell.Movement &^= rules.NativeMoveTrade
 	}

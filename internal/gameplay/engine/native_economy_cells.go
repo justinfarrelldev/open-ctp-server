@@ -47,9 +47,17 @@ func (i *NativeEconomicInspector) cellYield(tile Tile, center bool) (Yield, erro
 		production += int64(terrain.RiverProduction)
 		gold += int64(terrain.RiverGold)
 	}
-	for _, overlay := range i.overlays[tile.ID] {
-		if nativeWorldEcologyEnabled(i.runtime) {
-			effect, applicable, err := nativeCurrentOverlayEffect(i.runtime, overlay, terrainID)
+	if i.runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion {
+		objects, err := nativeCellDBObjectsPrepared(i.state, i.runtime, tile)
+		if err != nil {
+			return Yield{}, err
+		}
+		for n := len(objects) - 1; n >= 0; n-- {
+			object := objects[n]
+			if object.Kind != NativeCellObjectDBImprovement {
+				continue
+			}
+			effect, applicable, err := currentNativeImprovementEffect(i.runtime, object.ID, terrainID)
 			if err != nil {
 				return Yield{}, err
 			}
@@ -58,16 +66,30 @@ func (i *NativeEconomicInspector) cellYield(tile Tile, center bool) (Yield, erro
 				production += int64(effect.Production)
 				gold += int64(effect.Gold)
 			}
-			continue
 		}
-		for _, value := range []int{overlay.YieldFood, overlay.YieldProduction, overlay.YieldGold} {
-			if _, err := nativeInt(float64(value)); err != nil {
-				return Yield{}, err
+	} else {
+		for _, overlay := range i.overlays[tile.ID] {
+			if nativeWorldEcologyEnabled(i.runtime) {
+				effect, applicable, err := nativeCurrentOverlayEffect(i.runtime, overlay, terrainID)
+				if err != nil {
+					return Yield{}, err
+				}
+				if applicable {
+					food += int64(effect.Food)
+					production += int64(effect.Production)
+					gold += int64(effect.Gold)
+				}
+				continue
 			}
+			for _, value := range []int{overlay.YieldFood, overlay.YieldProduction, overlay.YieldGold} {
+				if _, err := nativeInt(float64(value)); err != nil {
+					return Yield{}, err
+				}
+			}
+			food += int64(overlay.YieldFood)
+			production += int64(overlay.YieldProduction)
+			gold += int64(overlay.YieldGold)
 		}
-		food += int64(overlay.YieldFood)
-		production += int64(overlay.YieldProduction)
-		gold += int64(overlay.YieldGold)
 	}
 	var err error
 	result := Yield{Food: nativeStep(float64(food), &err), Production: nativeStep(float64(production), &err), Gold: nativeStep(float64(gold), &err)}

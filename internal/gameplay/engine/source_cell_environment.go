@@ -15,6 +15,8 @@ const sourceAllMovement = rules.NativeMoveLand | rules.NativeMoveSea | rules.Nat
 // recovered from terrain or retained improvement identities after restart.
 // Absence is not evidence that a historical ConvertToShallow cleared a canal.
 type NativeCellEnvironment struct {
+	Categories         *NativeCellCategories    `json:"categories,omitempty"`
+	TerrainMoveCost    *int                     `json:"terrain_move_cost,omitempty"`
 	Version            string                   `json:"version"`
 	RulesHash          string                   `json:"rules_hash"`
 	TileID             string                   `json:"tile_id"`
@@ -37,6 +39,11 @@ func cloneNativeCellEnvironment(p *NativeCellEnvironment) *NativeCellEnvironment
 		return nil
 	}
 	next := *p
+	next.Categories = cloneNativeCellCategories(p.Categories)
+	if p.TerrainMoveCost != nil {
+		cost := *p.TerrainMoveCost
+		next.TerrainMoveCost = &cost
+	}
 	return &next
 }
 func validateSourceCellEnvironment(state State, tile Tile) error {
@@ -47,10 +54,58 @@ func validateSourceCellEnvironment(state State, tile Tile) error {
 	if p.Version != NativeCellEnvironmentVersion || p.RulesHash != state.Rules.ContentHash || p.TileID != tile.ID || p.TerrainID != tile.Terrain || p.Movement&^sourceAllMovement != 0 {
 		return fmt.Errorf("native cell environment binding/version/movement mismatch")
 	}
+	if p.TerrainMoveCost != nil && (*p.TerrainMoveCost <= 0 || *p.TerrainMoveCost > 32767) {
+		return fmt.Errorf("invalid native cell movement cost cache")
+	}
+	if p.Categories != nil {
+		c := p.Categories
+		if c.Version != rules.NativeCellObjectsVersion || c.RoadLevel > 3 || c.IrrigationLevel > 3 || c.MineLevel > 3 || c.CanalTunnel && p.CanalTunnelCleared {
+			return fmt.Errorf("invalid native cell categories")
+		}
+	}
 	return nil
 }
 
 func sourceCurrentPermissionImprovements(state State, runtime *rules.RuntimeRules, prepared *rules.PreparedNativeConnectivity, tile Tile, cleared bool) ([]string, error) {
+	if runtime != nil && runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion {
+		objects, err := nativeCellDBObjectsPrepared(state, runtime, tile)
+		if err != nil {
+			return nil, err
+		}
+		env, err := sourceCellEnvironmentPrepared(state, tile, runtime)
+		if err != nil || env.Categories == nil {
+			return nil, ErrNativeEconomyUnavailable
+		}
+		ids := []string{}
+		for _, object := range objects {
+			if object.Kind != NativeCellObjectDBImprovement {
+				continue
+			}
+			var record *rules.NativePublicWorksRecord
+			for n := range runtime.NativePublicWorks.Records {
+				if runtime.NativePublicWorks.Records[n].ID == object.ID {
+					record = &runtime.NativePublicWorks.Records[n]
+					break
+				}
+			}
+			if record == nil {
+				return nil, ErrNativePublicWorksEffectUnknown
+			}
+			road := record.Class&rules.NativePublicWorksClassRoad != 0 && env.Categories.RoadLevel > 0
+			canal := record.Class&rules.NativePublicWorksClassOceanRoad != 0 && env.Categories.CanalTunnel && !cleared
+			if !road && !canal {
+				continue
+			}
+			_, applicable, err := currentNativeImprovementEffect(runtime, object.ID, tile.Terrain)
+			if err != nil {
+				return nil, err
+			}
+			if applicable {
+				ids = append(ids, object.ID)
+			}
+		}
+		return ids, nil
+	}
 	base, known := prepared.Cell(tile.Terrain, nil)
 	if !known {
 		return nil, ErrNativeEconomyUnavailable
@@ -88,6 +143,26 @@ func RecalculateSourceCellEnvironment(state *State, runtime *rules.RuntimeRules,
 	if state == nil || runtime == nil {
 		return ErrNativeEconomyUnavailable
 	}
+	if runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion {
+		if state.NativeSourcePreflight {
+			return ErrNativeSourceFrameUnavailable
+		}
+		p, err := prepareNativeCellObjects(state, runtime)
+		if err != nil {
+			return err
+		}
+		i, err := p.cell(tileID)
+		if err != nil {
+			return err
+		}
+		tile := state.Tiles[i]
+		env := cloneNativeCellEnvironment(tile.NativeEnvironment)
+		if err := p.calcMovementType(tile, tile.NativeCellObjects, env); err != nil {
+			return err
+		}
+		state.Tiles[i].NativeEnvironment = env
+		return nil
+	}
 	if len(state.TradeRoutes) > 0 {
 		return fmt.Errorf("native environment recalculation requires actual cell trade-route membership")
 	}
@@ -119,7 +194,16 @@ func setSourceCellEnvironment(state *State, index int, movement rules.NativeMove
 		return ErrNativeEconomyUnavailable
 	}
 	tile := &state.Tiles[index]
-	tile.NativeEnvironment = &NativeCellEnvironment{Version: NativeCellEnvironmentVersion, RulesHash: state.Rules.ContentHash, TileID: tile.ID, TerrainID: tile.Terrain, Movement: movement, CanalTunnelCleared: clearCanal}
+	var categories *NativeCellCategories
+	var terrainMoveCost *int
+	if tile.NativeEnvironment != nil {
+		terrainMoveCost = cloneNativeCellEnvironment(tile.NativeEnvironment).TerrainMoveCost
+		categories = cloneNativeCellCategories(tile.NativeEnvironment.Categories)
+		if categories != nil && clearCanal {
+			categories.CanalTunnel = false
+		}
+	}
+	tile.NativeEnvironment = &NativeCellEnvironment{Version: NativeCellEnvironmentVersion, RulesHash: state.Rules.ContentHash, TileID: tile.ID, TerrainID: tile.Terrain, Movement: movement, CanalTunnelCleared: clearCanal, Categories: categories, TerrainMoveCost: terrainMoveCost}
 	return nil
 }
 
@@ -131,7 +215,7 @@ func (tile *Tile) UnmarshalJSON(raw []byte) error {
 	if err != nil || token != json.Delim('{') {
 		return fmt.Errorf("tile requires object")
 	}
-	seen := false
+	seen := map[string]bool{}
 	for d.More() {
 		key, err := d.Token()
 		if err != nil {
@@ -141,11 +225,12 @@ func (tile *Tile) UnmarshalJSON(raw []byte) error {
 		if err := d.Decode(&value); err != nil {
 			return err
 		}
-		if strings.EqualFold(key.(string), "native_environment") {
-			if seen || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
-				return fmt.Errorf("duplicate/null native cell environment")
+		name := strings.ToLower(key.(string))
+		if name == "native_environment" || name == "native_cell_objects" {
+			if seen[name] || key.(string) != name || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+				return fmt.Errorf("duplicate/null/noncanonical native cell metadata")
 			}
-			seen = true
+			seen[name] = true
 		}
 	}
 	type plain Tile
@@ -189,7 +274,7 @@ func validateSourceCellEnvironmentJSON(raw []byte) error {
 		}
 		for _, tile := range tiles {
 			for name := range tile {
-				protected = protected || strings.EqualFold(name, "native_environment")
+				protected = protected || strings.EqualFold(name, "native_environment") || strings.EqualFold(name, "native_cell_objects")
 			}
 		}
 	}
@@ -253,6 +338,14 @@ func prepareFreshSourceCellEnvironments(state State, runtime *rules.RuntimeRules
 		ids[tile.ID] = true
 		positions[key] = true
 		environments[n] = &NativeCellEnvironment{Version: NativeCellEnvironmentVersion, RulesHash: state.Rules.ContentHash, TileID: tile.ID, TerrainID: tile.Terrain, Movement: cell.Movement}
+		if runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion {
+			environments[n].Categories = &NativeCellCategories{Version: rules.NativeCellObjectsVersion}
+			cost, err := sourceCellTerrainMoveCost(runtime, tile, nil, false)
+			if err != nil {
+				return nil, err
+			}
+			environments[n].TerrainMoveCost = &cost
+		}
 	}
 	return environments, nil
 }
@@ -288,11 +381,14 @@ func sourceCellEnvironmentPrepared(state State, tile Tile, runtime *rules.Runtim
 	if runtime == nil || runtime.NativeConnectivity == nil || runtime.NativeConnectivity.Version != rules.OriginalNativeConnectivityVersion || tile.NativeEnvironment == nil {
 		return NativeCellEnvironment{}, ErrNativeEconomyUnavailable
 	}
+	if (tile.NativeEnvironment.Categories != nil || tile.NativeEnvironment.TerrainMoveCost != nil) && runtime.NativeCellObjectsVersion != rules.NativeCellObjectsVersion {
+		return NativeCellEnvironment{}, ErrNativeEconomyUnavailable
+	}
 	if _, known := runtime.Movement.Terrain(tile.Terrain); !known {
 		return NativeCellEnvironment{}, ErrNativeEconomyUnavailable
 	}
 	if err := validateSourceCellEnvironment(state, tile); err != nil {
 		return NativeCellEnvironment{}, err
 	}
-	return *tile.NativeEnvironment, nil
+	return *cloneNativeCellEnvironment(tile.NativeEnvironment), nil
 }

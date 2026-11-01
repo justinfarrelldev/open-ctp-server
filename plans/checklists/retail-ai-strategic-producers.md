@@ -156,3 +156,15 @@ preserved genericV2 and native-body registry WIP remain active, not discarded.
 
 - [x] Source-first selected-installation runtime RED → GREEN: actual infection constructor and actual city-year prepass now certify Production12; strategic Production/Value consume shared current source getter only with genuine ProductionKnown, preserve independent unknowns and older CacheTurn. Not forecast or source-history authentication.
 - [ ] Complete all40 producer/task integration and full source CreateCity/grouped Settle/callback history/root/genericV2/native-games/9800 acceptance; new getter knownness is not whole assignment completion.
+
+
+## Shared native Cell::InsertDBImprovement continuation (UNACTIVATED)
+
+- [x] Read actual Cell/terrainutil/CreateCity/TerrainImprovement chronology; parent approved ONE mixed source object namespace shared with route owner, raw category/cost children on existing ENV, oldnil UNKNOWN and genuine grid construction only.
+- [x] Source-first API RED→GREEN: actual reverse oldClass&newExcludes/duplicate-prefix/tail kernel, road levels1..3/SetEnv/cost/CalcMovementType, actual canal and free source last-equal GetBestRoad with OWN advances; no dummy job/completed overlay or public cost bypass.
+- [x] Actual mixed route and construction-job callbacks, source stable order/IsPresent/last-member Trade/HasImprovement, sourceSetMovementType retained cache chronology; strict wire/ref/pin/root/clone/knownness/context/probe/restart and actual selected fresh-world constructor tests.
+- [x] Runtime RED→GREEN shared economics now consumes actual DB insertion (bonus3 not legacy overlay999); ordinary movement/capital path use same retained source cost, and actual SetEnv/Complete callbacks recalculate it instead of query hydration.
+- [ ] Exact final staged snapshot full selected/actual-TEMP-PG, affected FULL race/vet, unchanged normal-hook atomic commit and reviewer acceptance. Earlier working snapshot is not proof of later final bytes.
+- [ ] Full real CreateCity/installation pool/tree/Kill/globalTail/pop0 history/Inspector/both advertisements, rawMP/genericV2/all40/all45/native four-mode games/9800 whole-turn gates remain OPEN; this kernel is not whole assignment completion.
+
+Evidence/API: docs/retail-ai-native-cell-objects.md. Parent alone owns master checklist, permanent freeze and activation.

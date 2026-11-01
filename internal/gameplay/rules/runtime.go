@@ -16,6 +16,7 @@ const calendarFinalTurn = 48
 
 type RuntimeRules struct {
 	NativeUnitMovementVersion         string                                `json:"native_unit_movement_version,omitempty"`
+	NativeCellObjectsVersion          string                                `json:"native_cell_objects_version,omitempty"`
 	NativeStrategicCityMetricsVersion string                                `json:"native_strategic_city_metrics_version,omitempty"`
 	NativeSourceEventsVersion         string                                `json:"native_source_events_version,omitempty"`
 	NativeUnitHealthVersion           string                                `json:"native_unit_health_version,omitempty"`
@@ -644,6 +645,9 @@ func CompileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 }
 
 func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error) {
+	if err := validateNativeCellObjectsJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validateNativeUnitMovementJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -899,6 +903,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 	}
 	if runtime.NativePhysicalQueueVersion != "" && (runtime.NativePhysicalQueueVersion != NativePhysicalQueueVersion || runtime.NativePhysicalOrderVersion != NativePhysicalOrderVersion) {
 		return errors.New("unsupported/unbound native physical queue profile")
+	}
+	if err := validateNativeCellObjectsRuntime(runtime); err != nil {
+		return err
 	}
 	if err := ValidateNativePublicWorksRuntime(runtime); err != nil {
 		return err

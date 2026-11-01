@@ -887,7 +887,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "66e63218506b546f9738d2ae5186a34d7c0ebad24a6fde477cbce78909e62681"
+      "sha256": "43f2333da81d28476407edc8355eb75436ff91d1d9f44c985e52e648ed261f55"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -962,6 +962,18 @@
       "sha256": "845c6639b5429614c7d0e2272cfcff2a0ff0eaa65bf723a134e2b9a04cb548c0"
     },
     {
+      "path": "internal/gameplay/engine/native_cell_callbacks.go",
+      "sha256": "d223a5bd8fc7e95f482cb3aaf8b64157c26f5d4b242e5c3d10a2cb2911468772"
+    },
+    {
+      "path": "internal/gameplay/engine/native_cell_objects.go",
+      "sha256": "160402f5f435ca4f834593c05198dc72b8ce76e9bda7d798859fabebcc794e1f"
+    },
+    {
+      "path": "internal/gameplay/engine/native_cell_terrain_cost.go",
+      "sha256": "d6ddf1cef15b2b8564a980a88058453ed2c05f3419db7e20994f7be65c75220d"
+    },
+    {
       "path": "internal/gameplay/engine/native_city_death.go",
       "sha256": "c0926f9c5238192bdabce9d8fe1564ed234c930a8688183288b556166ec79a23"
     },
@@ -987,7 +999,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_cells.go",
-      "sha256": "b85c891f40d2a27b4674ab959a76ecf37b24a9372ef030cb6154de940dfc1d1a"
+      "sha256": "d153810b04a1657779d7fb2724257fc30db4e681905c13abd3aae21b0f1ee3d1"
     },
     {
       "path": "internal/gameplay/engine/native_economy_effects.go",
@@ -1011,7 +1023,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_pipeline_capital.go",
-      "sha256": "b9f9115024e5a56d0be336d2e2e3a512cac49586883556de2bfd76876a4a04ea"
+      "sha256": "51e1cf004384b89848d8d10407f5c2a5a0262cc609bb3b78eb017fa755bba975"
     },
     {
       "path": "internal/gameplay/engine/native_economy_pipeline_capture.go",
@@ -1071,7 +1083,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_world_history.go",
-      "sha256": "8bb0146767528d84d3549f4b16f35a7eebf4855d742ee8045a40d02ee01644d1"
+      "sha256": "6837116ece70908e8069f185f2d7ce4b6c98effb39aec0a9e449e442b3ec16c5"
     },
     {
       "path": "internal/gameplay/engine/native_economy_world_warming.go",
@@ -1287,11 +1299,11 @@
     },
     {
       "path": "internal/gameplay/engine/source_cell_environment.go",
-      "sha256": "b203214122b763288aa7d846f0a4d628bc77c31c0e584fb5d1c536b762ca7d27"
+      "sha256": "0667f2a8cb185e07f18628b40fd309a494c2b5ab40f78bca95551f3fe0e85ed1"
     },
     {
       "path": "internal/gameplay/engine/source_cell_stack_movement.go",
-      "sha256": "d61096cf7d07a109bf945f4bb569e2a40dd905d639ba86c70658019c6b4e7bd0"
+      "sha256": "749749cf57d78426f248ee15c87cacf4978f06b27e1e7bb5bf0414ac132c2027"
     },
     {
       "path": "internal/gameplay/engine/special.go",
@@ -1319,7 +1331,7 @@
     },
     {
       "path": "internal/gameplay/engine/units.go",
-      "sha256": "9bff612c3537559c7ffaa3e8895af2de0919c22a88151cf247fc13750f0937c9"
+      "sha256": "6a1e4523a367192d4583dc5c87314902cc0785b68c13facf114c196d08255809"
     },
     {
       "path": "internal/gameplay/engine/war.go",
@@ -1414,6 +1426,10 @@
       "sha256": "bdfe3cbdf373cfe3d47c676b477cc9e11103cb51044f9cae33d4c4df11347b9c"
     },
     {
+      "path": "internal/gameplay/rules/native_cell_objects.go",
+      "sha256": "16cee8418fa9c87c7103fe85095173fc707aa30d8a6a93d3bc2c8f06c48b5137"
+    },
+    {
       "path": "internal/gameplay/rules/native_connectivity.go",
       "sha256": "aa56984f44e3e93ed89683ad06bd455fbc37fc522dc735fabc3a7d07466cd447"
     },
@@ -1463,7 +1479,7 @@
     },
     {
       "path": "internal/gameplay/rules/native_public_works.go",
-      "sha256": "c00b0c699e452c7dd2887ffeedb0c7f19b8850bd23625ea10990a266d4e25fe5"
+      "sha256": "ad2e95d52ee8327081514dcee8acf136177f04ad5ecb2d4280a03e01102e8b92"
     },
     {
       "path": "internal/gameplay/rules/native_public_works_import.go",
@@ -1639,7 +1655,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "23b34e96e34b65deedc3fd3d54ed35a4ac21db1f6176f33b2810c54aff3e5766"
+      "sha256": "16e3e438b97d1b1a90cfb0224152659022d1ace62ef2c592af09ebf1e05a9c68"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",

@@ -9,6 +9,12 @@ import (
 )
 
 const NativePublicWorksVersion = "ctp2-source-public-works-v1"
+
+// TerrainImprovementRecord::Class bit positions from the original schema.
+const (
+	NativePublicWorksClassRoad      uint32 = 1 << 1
+	NativePublicWorksClassOceanRoad uint32 = 1 << 7
+)
 const maxNativePublicWorksRecords = 16384
 
 // RuntimeNativePublicWorks preserves source DB order, terrain-dependent effects
@@ -52,8 +58,8 @@ type NativePublicWorksEffect struct {
 }
 
 var nativePublicWorksClasses = map[string]uint32{
-	"Farm": 1, "Road": 2, "Mine": 4, "ATM": 8, "OceanFarm": 16,
-	"OceanMine": 32, "OceanATM": 64, "OceanRoad": 128, "Structure1": 256,
+	"Farm": 1, "Road": NativePublicWorksClassRoad, "Mine": 4, "ATM": 8, "OceanFarm": 16,
+	"OceanMine": 32, "OceanATM": 64, "OceanRoad": NativePublicWorksClassOceanRoad, "Structure1": 256,
 	"Structure2": 512, "LandDetector": 1024, "OceanDetector": 2048, "Terraform": 4096,
 }
 

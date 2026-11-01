@@ -259,6 +259,7 @@ type TileOverlay struct {
 // Tile is canonical server terrain/access input for unit transitions. Coordinates
 // are used only to validate submitted adjacent path steps.
 type Tile struct {
+	NativeCellObjects *NativeCellObjects     `json:"native_cell_objects,omitempty"`
 	NativeEnvironment *NativeCellEnvironment `json:"native_environment,omitempty"`
 	InfluenceCityID   string                 `json:"influence_city_id,omitempty"`
 	ID                string                 `json:"id"`
@@ -1182,6 +1183,9 @@ func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) error {
 }
 
 func ValidateState(state State) error {
+	if err := validateNativeCellObjects(state); err != nil {
+		return err
+	}
 	if err := validateNativeUnitMovementState(state); err != nil {
 		return err
 	}
@@ -1667,6 +1671,7 @@ func cloneStateForNormalization(state State) State {
 	state.Tiles = append([]Tile(nil), state.Tiles...)
 	for index := range state.Tiles {
 		state.Tiles[index].NativeEnvironment = cloneNativeCellEnvironment(state.Tiles[index].NativeEnvironment)
+		state.Tiles[index].NativeCellObjects = cloneNativeCellObjects(state.Tiles[index].NativeCellObjects)
 		if state.Tiles[index].Ruin != nil {
 			ruin := *state.Tiles[index].Ruin
 			state.Tiles[index].Ruin = &ruin
