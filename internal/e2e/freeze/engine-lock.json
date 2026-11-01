@@ -122,6 +122,10 @@
       "sha256": "062ff8c2680732fbf491198eebda15f917e2a3a94d7b7551545633f3dd5e118d"
     },
     {
+      "path": "internal/gameplay/ai/diplomatic_callbacks_v3.go",
+      "sha256": "6fc9c856bd7436c8afca67e09f9d63392cb6c53bd7df1e940f8c0efa9004540b"
+    },
+    {
       "path": "internal/gameplay/ai/diplomatic_checkpoint.go",
       "sha256": "cd732a94286ed342245f10495496c536bf86769ad747037059cf22266b67d4da"
     },
@@ -131,15 +135,19 @@
     },
     {
       "path": "internal/gameplay/ai/diplomatic_checkpoint_domain.go",
-      "sha256": "c4486f71767b04cac3a3e738cbb11a48e8756fd701479a09d7086ef07955bc73"
+      "sha256": "3e5a76b10a9e821ba24a59bccedc90102d44b9dd17d37acc537dd6f756dbe2d7"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_checkpoint_source.go",
-      "sha256": "0055622be8837eb35c9435774c4e88a4ad50f4f2c37dd085318f137a489dd797"
+      "sha256": "468515ec8fbb082b97b288f020b6dd1becd6ac4e80f0d8e9a2db5455cfccd284"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_checkpoint_v2.go",
-      "sha256": "87914beada9c8cc3113bd6a863abc0a40e9a991eca65fafd75e0b118729d1c75"
+      "sha256": "ac7a8085f908f31c42d674619613bf131d5c66b46d1a7d965323b256d5737e34"
+    },
+    {
+      "path": "internal/gameplay/ai/diplomatic_checkpoint_v3.go",
+      "sha256": "f8f3288ec6b2f2d3840bddcb15aecf613dfd1dfe020edde861d48ebb1cd8de15"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_observation.go",
@@ -147,11 +155,15 @@
     },
     {
       "path": "internal/gameplay/ai/diplomatic_observation_attributes.go",
-      "sha256": "f3673f41b6f56157a204a0bfafb95ad3fb526dab6b2c900642ff59425ba809d9"
+      "sha256": "a68b954a5105575abc8426de735aa3e950dcda22de77988bcc2054e797a47d2e"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_observation_v2.go",
       "sha256": "98fbf622c8221e009d40630cbe3da4e6c1f9f12363558fa5dc83ade865f22276"
+    },
+    {
+      "path": "internal/gameplay/ai/diplomatic_observation_v3.go",
+      "sha256": "64ee2be3248b002e12ac0fdd494013a549c9fb61bdb35df51b51534ea478dd84"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_policy.go",
@@ -179,15 +191,23 @@
     },
     {
       "path": "internal/gameplay/ai/diplomatic_runtime_v2.go",
-      "sha256": "cba71757fb34358d9ddb282a6f54a15a41f44820b4e21b6e8962cf67181f906e"
+      "sha256": "2fe1d461e13121da8cfc7dd9c7e54808f28582b192256c9d26643e75ef914531"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_runtime_v2_plan.go",
       "sha256": "c39fed8fffa430d6f8fcbf8bd9fcd40a286b3ec8de805b4fee8aa88d64620f6f"
     },
     {
+      "path": "internal/gameplay/ai/diplomatic_runtime_v3.go",
+      "sha256": "e72d0b9e8aeab9b8fdbe5dfa8bf45923ab8d8679e465f4132ea89600ad103f3f"
+    },
+    {
       "path": "internal/gameplay/ai/diplomatic_source_admission.go",
-      "sha256": "23c6b33d4043b9bd94779fe0e5aad6d562d914a15ffefac142d56fa0086ac7ed"
+      "sha256": "93a563cac7cc6b2e7018e8f94c0c2b66979884fffe8ddc1bfe0bbdebf61430d6"
+    },
+    {
+      "path": "internal/gameplay/ai/diplomatic_threat_memory_v3.go",
+      "sha256": "48711f9d858e1b7a91b0ccd491d553ff249c35c7fc52f027170eb00b70dcc5a3"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_violation_summary.go",
@@ -835,7 +855,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "820ee9896727543f71bd1a7e943c248b4676a6060aa52bd445d02ccef2e540a9"
+      "sha256": "713ebf54f6b1e6d42f92f12d33ba490f60d6da7df482b56def5392cf3abe88a4"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -875,15 +895,55 @@
     },
     {
       "path": "internal/gameplay/engine/diplomacy.go",
-      "sha256": "a550db99ab5a946f2ec2fa5ded92904a4d1e04378a62f0c913af8de1e6b54ef0"
+      "sha256": "0141e3cede0a229be2d250c919227c16e1754c35b8765af2002d5c05716508d0"
+    },
+    {
+      "path": "internal/gameplay/engine/diplomatic_counter.go",
+      "sha256": "d964f5bfa5e1b73a8761f11359f006f63400f30f33778467a154e9d496fbb653"
+    },
+    {
+      "path": "internal/gameplay/engine/diplomatic_embargo.go",
+      "sha256": "24af9c5c95f1df85d68d9eab770739a463956cbd5ee3dee07f65ae275e76d75c"
+    },
+    {
+      "path": "internal/gameplay/engine/diplomatic_follow_through.go",
+      "sha256": "60ec8f218cf40aca5864220fc527d4a496451fc23594c3f6ab7ce5066ed88638"
     },
     {
       "path": "internal/gameplay/engine/diplomatic_history.go",
-      "sha256": "af5e977f74f1fc65afac9a35fb337aaa7181c7daadf8e9a1240010d8bf5a1322"
+      "sha256": "09cf6001832518ca3527c7fdfbd11b819e067c21ecbeaf08af95d12345e88113"
     },
     {
       "path": "internal/gameplay/engine/diplomatic_history_v2.go",
-      "sha256": "5fd59db0b0dad508d0c8e2bfc306c75c4b57f21bf65d43b2c731e217f82ca71e"
+      "sha256": "3c5f54cbc9b7fe6d466f3f1cc1e0f07f7b0fb2232c015696e6afd44ef09d0711"
+    },
+    {
+      "path": "internal/gameplay/engine/diplomatic_history_v3.go",
+      "sha256": "24ef13e079ab2d559f356eebc76f0484032525544e974ba8730fef9d9e46ad18"
+    },
+    {
+      "path": "internal/gameplay/engine/diplomatic_negotiation_codec.go",
+      "sha256": "edb72ef2fd017583b23211b8e0d7f6d5cdf4cec7b0505c6fc874760e0c7f90ab"
+    },
+    {
+      "path": "internal/gameplay/engine/diplomatic_policy_phase.go",
+      "sha256": "8766b628342c1a4c852d02a0187a7556bded32361e9a8afdd032a7422cb914a0"
+    },
+    {
+      "path": "internal/gameplay/engine/diplomatic_projection.go",
+      "sha256": "5b319ada5cb3efaa98cc531620d87a04b45be1554f5976bbe6e944692e24379b"
+    },
+    {
+      "path": "internal/gameplay/engine/diplomatic_protocol.go",
+      "sha256": "17d298b3841f0da7e67c7a1611b840b91d4c2ff2240462724813e578f54be0a4"
+    },
+    {
+      "path": "internal/gameplay/engine/diplomatic_threat.go",
+      "sha256": "b08799ff6fdf4971812926b4ea89f718c928fab989d8fc796bc7931195590958"
+    },
+    {
+      "path": "internal/gameplay/engine/diplomatic_threat_codec.go",
+      "sha256": "76f30efe3a09a08803cbea25638475719688e5cd2fb2279b2b7d37930591d0b7"
     },
     {
       "path": "internal/gameplay/engine/economic_forecast.go",
@@ -891,7 +951,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "1c892d7399f0782547310689007b4fe76ef95f1844d9055f017063b012ee456b"
+      "sha256": "740b81107f3cea200b6dc4fc2bf1fdf012a422ce828e9e13a636c61274e76949"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -927,7 +987,7 @@
     },
     {
       "path": "internal/gameplay/engine/management_timing.go",
-      "sha256": "05e24bd39a63ee021ebaf2d51314136fbb3c9b54e19d0d1de50c36aaba394d56"
+      "sha256": "cdd8a4455ac54cbd8e38c8bdb207a1778c86aad708d9c0bd1f3aab4542f538fd"
     },
     {
       "path": "internal/gameplay/engine/movement_astar.go",
@@ -1003,7 +1063,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_genesis.go",
-      "sha256": "afc1d4fb14aff1c1011d6470a5c3913f0fd0be70e9a4cb262b4e55db050d2cd3"
+      "sha256": "50859b087c7fe499e3ff51bea5a19d1d29289205816725086307b430572f076f"
     },
     {
       "path": "internal/gameplay/engine/native_economy.go",
@@ -1379,11 +1439,11 @@
     },
     {
       "path": "internal/gameplay/engine/war.go",
-      "sha256": "df034b341ed31e54dec7b3c483e0bd713b54d90e0687ecfef25b3b2e6b95ee5e"
+      "sha256": "3fd738d4fed728c11627ccc702140c285c8435c22d9a9cf29de4ad4e7522824c"
     },
     {
       "path": "internal/gameplay/engine/war_history.go",
-      "sha256": "3851e4ea732b7bc42363f6f8631e1b5821dd952f7afeca8f7647ec5c1da9d1d0"
+      "sha256": "61cc6006efae9ee2f60038addb0f64cebb68c9f293cbd8a6e4f7de973cacecb1"
     },
     {
       "path": "internal/gameplay/events/events.go",
@@ -1395,7 +1455,7 @@
     },
     {
       "path": "internal/gameplay/http/http.go",
-      "sha256": "8d6bd210a6b2ff4d6b3d74cfa02f69164104d6c3e7bf4ef456381e6270830df0"
+      "sha256": "f892df9931b0d24a8300b79d3e7342f376686e22aaead38a8cefedcef87b0cf2"
     },
     {
       "path": "internal/gameplay/rules/army_member_order.go",
@@ -1428,6 +1488,10 @@
     {
       "path": "internal/gameplay/rules/difficulty_effects.go",
       "sha256": "be535793e9067b8a3bba56203629def30d7f147d3af2f61999a71da15cdfbda7"
+    },
+    {
+      "path": "internal/gameplay/rules/diplomatic_commands.go",
+      "sha256": "10c06e4c9d91ced197faf746bf2873abd996fd016f1a30dc5be64cd0aa68cd92"
     },
     {
       "path": "internal/gameplay/rules/diplomatic_participant_policy.go",
@@ -1711,7 +1775,7 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "2e4e0639c34334ebacb71d346628221a818d87dabdf32f126c5158cc553edd12"
+      "sha256": "8c933e697e6f6ae9e1fe061a2d880b213a19ae049c47b8d2a9441c884eb4c775"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",
@@ -1804,6 +1868,10 @@
     {
       "path": "internal/gameplay/service/diplomatic_history_v2.go",
       "sha256": "7fd160a9351d26259238ecd0b4403deeb21a5cf395b668123baf601641ee498c"
+    },
+    {
+      "path": "internal/gameplay/service/diplomatic_history_v3.go",
+      "sha256": "07d40ec3af54db1b2129dfe2c3024068c283f5181f3f240339768ef736c1638e"
     },
     {
       "path": "internal/gameplay/service/economic_forecast_source.go",
@@ -1963,7 +2031,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "9e7b82cf8d8e53884e13e563b5470a79c45d43f56519d8b032c0830ad833c549"
+      "sha256": "537cb6e5dce86112a6be0c347d490647137e3fdaea7e2605215eb34156a83775"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

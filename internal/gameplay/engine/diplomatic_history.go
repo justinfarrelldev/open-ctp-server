@@ -15,19 +15,20 @@ const AIDiplomaticObservationVersion = "ctp2-ai-own-diplomatic-events-v1"
 // order; V2 retains the actual ordinary declaration initiator. Neither exposes
 // an unattributed covert actor.
 type AIDiplomaticObservation struct {
-	Reason       string                   `json:"reason,omitempty"`
-	Evidence     *DiplomaticEventEvidence `json:"evidence,omitempty"`
-	Ordinal      int                      `json:"ordinal"`
-	PlayerID     string                   `json:"player_id"`
-	Turn         int                      `json:"turn"`
-	Kind         string                   `json:"kind"`
-	FromPlayerID string                   `json:"from_player_id"`
-	ToPlayerID   string                   `json:"to_player_id"`
-	ProposalID   string                   `json:"proposal_id"`
-	Term         string                   `json:"term"`
-	AdvanceID    string                   `json:"advance_id"`
-	CreatedTurn  int                      `json:"created_turn"`
-	Accept       bool                     `json:"accept"`
+	Native       *AIDiplomaticProtocolObservation `json:"native,omitempty"`
+	Reason       string                           `json:"reason,omitempty"`
+	Evidence     *DiplomaticEventEvidence         `json:"evidence,omitempty"`
+	Ordinal      int                              `json:"ordinal"`
+	PlayerID     string                           `json:"player_id"`
+	Turn         int                              `json:"turn"`
+	Kind         string                           `json:"kind"`
+	FromPlayerID string                           `json:"from_player_id"`
+	ToPlayerID   string                           `json:"to_player_id"`
+	ProposalID   string                           `json:"proposal_id"`
+	Term         string                           `json:"term"`
+	AdvanceID    string                           `json:"advance_id"`
+	CreatedTurn  int                              `json:"created_turn"`
+	Accept       bool                             `json:"accept"`
 }
 
 // InitializeDiplomaticHistory is an explicit fresh constructor boundary, not a
@@ -82,7 +83,7 @@ func recordAIDiplomaticObservation(state *State, fact AIDiplomaticObservation) {
 // ValidateAIDiplomaticObservation checks a projected fact, not its provenance;
 // only the owner history source is authorized to supply evidence.
 func ValidateAIDiplomaticObservation(f AIDiplomaticObservation, actor string, turn int) error {
-	if f.Reason != "" || f.Evidence != nil {
+	if f.Native != nil || f.Reason != "" || f.Evidence != nil {
 		return fmt.Errorf("unexpected V1 diplomatic evidence")
 	}
 	if err := validateDiplomaticFactReferences(f); err != nil {

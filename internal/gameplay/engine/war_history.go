@@ -37,7 +37,7 @@ func recordWarHistoryBoundary(state *State, relation *DiplomaticRelation, before
 	if after {
 		kind = "war"
 	}
-	if !diplomaticV2(state) {
+	if !detailedDiplomaticHistory(state) {
 		recordAIDiplomaticObservation(state, AIDiplomaticObservation{Kind: kind, FromPlayerID: relation.PlayerAID, ToPlayerID: relation.PlayerBID})
 	}
 	runtime, err := runtimeRulesForState(*state)

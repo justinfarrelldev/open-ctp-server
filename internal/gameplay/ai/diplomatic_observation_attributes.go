@@ -147,8 +147,8 @@ func newDiplomaticAttributesBoundary(in ControllerInput) *DiplomaticAttributesBo
 	return b
 }
 func AdvanceDiplomaticAttributesAndRegard(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, m PersistentDiplomacy, b *DiplomaticAttributesBoundary) (PersistentDiplomacy, error) {
-	if p == nil {
-		return PersistentDiplomacy{}, fmt.Errorf("attributes require pinned source")
+	if p == nil || m.state.Version != PersistentDiplomacyVersion {
+		return PersistentDiplomacy{}, fmt.Errorf("V2 attributes require pinned source")
 	}
 	return advancePersistentDiplomaticAttributes(ctx, in, p, m, b)
 }

@@ -1,0 +1,8 @@
+# Direct preserved diplomacy integration
+
+- [x] Verify parent status and immutable committed lane lineage; no writes/delegation in preserved worker trees. Read protocol/history/root/source contracts and existing shared authority.
+- [x] Parent missing-API RED -> immutable74116f5 ordinary protocol/V3 history/counters/threat FIFO128/embargo/initial separate pacts/HTTP/owner projections recovered additively. Five root conflicts retain all current strong common decoder/identity/body/SQL/source/nuclear/HP/MP/economy/goods selectors and sell-building; no worker writes or older freeze/master/audit import.
+- [ ] Recover source pacts/typed resource terms, directed advance entitlement, exact pending nuclear outcomes and pollution/environment terms from committed ready lineage; no older freeze/audit/default activation.
+- [x] Initial protocol parent source/adversarial review and immutable existing real accepted/rejected/originalCAS/history/SQL/privacy/global RNG/restart/legacy/all-controller tests. Real parent duplicate/aliased protocol-root override runtime RED fixed. Further typed-term/source graph acceptance still required below.
+- [x] Initial immutable protocol full selected repository/actual TEMP PostgreSQL/eight full affected races (HTTP included)/vet/exact537 freeze/normal-hook atomic commit; [evidence](../../docs/retail-ai-diplomacy-direct-integration.md). Subsequent recoveries require their own gates.
+- [ ] Complete actual canonical allparticipant cache/provider/semantic outgoing/reaction/38-body callback graph and locked native source runner, all40/45 planners/source events, full native four-mode/every-command/huge-map acceptance. Preserved component tests do NOT close these.

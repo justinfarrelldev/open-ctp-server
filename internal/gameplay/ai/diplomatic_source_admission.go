@@ -14,9 +14,11 @@ import (
 // Never serialized: a source hash alone cannot authenticate a partial source
 // closure or a personality assignment supplied in raw work JSON.
 type diplomaticSourceAdmission struct {
+	nativeCallbacks    *NativeDiplomaticCallbackSource
 	genesis            *engine.OwnNativeDiplomaticGenesisObservation
 	identity           ControllerIdentity
 	nativeIdentityHash string
+	historyVersion     string
 	version            string
 	turn               int
 	revision, sequence int64
@@ -35,10 +37,28 @@ type diplomaticSourceAdmission struct {
 // owned closure lets first-birth batch validation remain program-free.
 // Admit before the first diplomatic birth append, against its exact work CAS.
 func AdmitOriginalDiplomaticSource(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, constructor RetainedOriginalStrategicPolicy) (ControllerInput, error) {
+	return admitDiplomaticSourceForHistory(ctx, in, p, constructor, engine.AIDiplomaticObservationVersion2)
+}
+func AdmitNativeDiplomaticSource(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram) (ControllerInput, error) {
+	if err := validateNativeDiplomaticInput(ctx, in, p); err != nil {
+		return ControllerInput{}, err
+	}
+	admitted, err := AdmitNativeDiplomaticSourceGenesis(ctx, in, p)
+	if err != nil {
+		return ControllerInput{}, err
+	}
+	callbacks, err := compileNativeDiplomaticCallbacks(ctx, p)
+	if err != nil {
+		return ControllerInput{}, err
+	}
+	admitted.diplomaticAdmission.nativeCallbacks = &callbacks
+	return admitted, nil
+}
+func admitDiplomaticSourceForHistory(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, constructor RetainedOriginalStrategicPolicy, historyVersion string) (ControllerInput, error) {
 	if p == nil {
 		return ControllerInput{}, fmt.Errorf("source admission requires actual pinned program")
 	}
-	if err := validatePersistentDiplomaticInput(ctx, in, p); err != nil {
+	if err := validateDiplomaticCoreInput(ctx, in, p, historyVersion); err != nil {
 		return ControllerInput{}, err
 	}
 	if in.EventSequence != 0 || in.Projection.Revision != 0 || in.Projection.Turn != 1 {
@@ -72,7 +92,7 @@ func AdmitOriginalDiplomaticSource(ctx context.Context, in ControllerInput, p *r
 		return ControllerInput{}, err
 	}
 	expected.Composition.Overlays = append([]string{}, expected.Composition.Overlays...)
-	a := &diplomaticSourceAdmission{identity: in.Identity(), nativeIdentityHash: identityHash, version: in.Version, turn: in.Projection.Turn, revision: in.Projection.Revision, sequence: in.EventSequence, participants: participants, source: owned, constructor: expected}
+	a := &diplomaticSourceAdmission{historyVersion: historyVersion, identity: in.Identity(), nativeIdentityHash: identityHash, version: in.Version, turn: in.Projection.Turn, revision: in.Projection.Revision, sequence: in.EventSequence, participants: participants, source: owned, constructor: expected}
 	if in.Work != nil {
 		a.workSequence = in.Work.Sequence
 		a.workHash = in.Work.ContentHash
@@ -92,7 +112,7 @@ func validateDiplomaticSourceBirth(in ControllerInput, state PersistentDiplomati
 	if err != nil {
 		return err
 	}
-	if a == nil || a.nativeIdentityHash != identityHash || state.NativeIdentityHash != identityHash || a.identity != in.Identity() || a.version != in.Version || a.turn != in.Projection.Turn || a.revision != in.Projection.Revision || a.sequence != in.EventSequence || a.workSequence != sequence || a.workHash != hash {
+	if a == nil || in.Projection.Diplomacy == nil || a.historyVersion != in.Projection.Diplomacy.DiplomaticHistoryVersion || a.nativeIdentityHash != identityHash || state.NativeIdentityHash != identityHash || a.identity != in.Identity() || a.version != in.Version || a.turn != in.Projection.Turn || a.revision != in.Projection.Revision || a.sequence != in.EventSequence || a.workSequence != sequence || a.workHash != hash {
 		return fmt.Errorf("missing/stale diplomatic constructor source admission")
 	}
 	if !reflect.DeepEqual(state.Participants, a.participants) || state.PersonalityID != a.constructor.PersonalityID || !reflect.DeepEqual(state.InitialStrategy, a.constructor) || !reflect.DeepEqual(state.Source, a.source) {

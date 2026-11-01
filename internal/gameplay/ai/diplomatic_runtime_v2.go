@@ -123,6 +123,9 @@ func (m PersistentDiplomacy) Snapshot() PersistentDiplomaticState {
 	return out
 }
 func validatePersistentDiplomaticInput(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram) error {
+	return validateDiplomaticCoreInput(ctx, in, p, engine.AIDiplomaticObservationVersion2)
+}
+func validateDiplomaticCoreInput(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, historyVersion string) error {
 	if ctx == nil {
 		return fmt.Errorf("persistent diplomacy needs context")
 	}
@@ -134,16 +137,22 @@ func validatePersistentDiplomaticInput(ctx context.Context, in ControllerInput, 
 			return err
 		}
 	}
-	if p != nil && p.ContentHash() != in.CatalogHash || in.Projection.Diplomacy == nil || in.Projection.Diplomacy.DiplomaticHistoryVersion != engine.AIDiplomaticObservationVersion2 {
+	if p != nil && p.ContentHash() != in.CatalogHash || in.Projection.Diplomacy == nil || in.Projection.Diplomacy.DiplomaticHistoryVersion != historyVersion {
 		return fmt.Errorf("persistent diplomacy requires actual V2 owner baseline/program")
 	}
 	return nil
 }
 func NewPersistentDiplomacy(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, personality, version string) (PersistentDiplomacy, error) {
-	if err := validatePersistentDiplomaticInput(ctx, in, p); err != nil {
+	if version != PersistentDiplomacyVersion {
+		return PersistentDiplomacy{}, fmt.Errorf("unsupported V2 runtime version")
+	}
+	return newDiplomaticCore(ctx, in, p, personality, version, engine.AIDiplomaticObservationVersion2)
+}
+func newDiplomaticCore(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, personality, version, historyVersion string) (PersistentDiplomacy, error) {
+	if err := validateDiplomaticCoreInput(ctx, in, p, historyVersion); err != nil {
 		return PersistentDiplomacy{}, err
 	}
-	if version != PersistentDiplomacyVersion || in.EventSequence != 0 || in.Projection.Revision != 0 || in.Projection.Turn != 1 || in.Work != nil || len(in.Projection.Diplomacy.Proposals) != 0 || len(in.Projection.Diplomacy.Relations) != 0 {
+	if in.EventSequence != 0 || in.Projection.Revision != 0 || in.Projection.Turn != 1 || in.Work != nil || len(in.Projection.Diplomacy.Proposals) != 0 || len(in.Projection.Diplomacy.Relations) != 0 {
 		return PersistentDiplomacy{}, fmt.Errorf("persistent diplomacy requires explicit fresh constructor")
 	}
 	identityHash, err := actualDiplomaticIdentityHash(in, personality)
@@ -384,8 +393,8 @@ func newDiplomaticStrategyBoundary(in ControllerInput, retained RetainedOriginal
 	return b
 }
 func FinishDiplomaticTurn(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, m PersistentDiplomacy, b *DiplomaticStrategyBoundary) (PersistentDiplomacy, error) {
-	if p == nil {
-		return PersistentDiplomacy{}, fmt.Errorf("actual pinned source program is required")
+	if p == nil || m.state.Version != PersistentDiplomacyVersion {
+		return PersistentDiplomacy{}, fmt.Errorf("actual pinned V2 source program is required")
 	}
 	return finishDiplomaticTurn(ctx, in, p, m, b)
 }
@@ -502,14 +511,18 @@ func finishDiplomaticCoreTurn(ctx context.Context, in ControllerInput, p *rules.
 	return result, nil
 }
 func applyPersistentDiplomaticFact(ctx context.Context, p *rules.OriginalAIProgram, s *PersistentDiplomaticState, entry DiplomaticHistoryEntry) error {
+	if err := engine.ValidateAIDiplomaticObservationV2(entry.Observation, s.Identity.PlayerID, max(s.Turn, entry.Observation.Turn)); err != nil {
+		return err
+	}
+	return applyDiplomaticCoreFact(ctx, p, s, entry)
+}
+func applyDiplomaticCoreFact(ctx context.Context, p *rules.OriginalAIProgram, s *PersistentDiplomaticState, entry DiplomaticHistoryEntry) error {
 	f := entry.Observation
 	if f.Evidence != nil {
 		owned := *f.Evidence
 		f.Evidence = &owned
 	}
-	if err := engine.ValidateAIDiplomaticObservationV2(f, s.Identity.PlayerID, max(s.Turn, f.Turn)); err != nil {
-		return err
-	}
+
 	if f.Kind == "turn-start" {
 		if s.NeedsStrategy || s.AttributesPending || f.Turn != s.Turn+1 {
 			return fmt.Errorf("missing source attributes/strategy phase before next round")

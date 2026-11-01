@@ -15,6 +15,7 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	DiplomaticCommandsVersion         string                                `json:"diplomatic_commands_version,omitempty"`
 	NativeGoods                       *RuntimeNativeGoods                   `json:"native_goods,omitempty"`
 	NativeUnitResetVersion            string                                `json:"native_unit_reset_version,omitempty"`
 	NativeTradeRoutes                 *RuntimeNativeTradeRoutes             `json:"native_trade_routes,omitempty"`
@@ -966,6 +967,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 	}
 	if runtime.FoundingHistoryVersion != "" && runtime.FoundingHistoryVersion != OriginalFoundingHistoryVersion {
 		return fmt.Errorf("unsupported founding history profile")
+	}
+	if runtime.DiplomaticCommandsVersion != "" && runtime.DiplomaticCommandsVersion != OriginalDiplomaticCommandsVersion {
+		return errors.New("unsupported diplomatic commands version")
 	}
 	if runtime.WarHistoryVersion != "" && runtime.WarHistoryVersion != OriginalWarHistoryVersion {
 		return errors.New("unsupported runtime war history version")

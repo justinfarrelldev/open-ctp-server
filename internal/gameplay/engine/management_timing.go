@@ -20,7 +20,7 @@ func IsManagementCommand(version, kind string, payload json.RawMessage) bool {
 	switch kind {
 	case CommandSetGovernment, CommandSetPublicWorksRate, CommandSetScienceRate, CommandSetResearch, CommandSetResearchGoal, CommandSetResearchObjectGoal, CommandSetReadiness, CommandSetSocialPolicy,
 		CommandQueueProduction, CommandCancelProduction, CommandEditProduction, CommandRushBuy, CommandSellBuilding, CommandSetSpecialists,
-		CommandEstablishContact, CommandSetWar, CommandProposeAgreement, CommandRespondAgreement, CommandCancelResearchStop:
+		CommandEstablishContact, CommandSetWar, CommandProposeAgreement, CommandRespondAgreement, CommandCounterAgreement, CommandThreatenAgreement, CommandRespondThreat, CommandSetEmbargo, CommandDiplomaticFollowThrough, CommandCancelResearchStop:
 		return true
 	case CommandBuildImprovement:
 		var body BuildImprovementPayload

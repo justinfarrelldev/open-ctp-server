@@ -1,0 +1,19 @@
+# Direct diplomacy recovery
+
+## Immutable protocol/V3 baseline
+
+Recovered committed `74116f5aa139e916e06a24f93595229bc0e3c36c` additively into the current parent, not from mutable worker roots. No subagents or preserved worker-tree writes. No lane freeze/master/audit/default activation imported. Parent current shared source/event/context/identity/physical/HP/MP/economy/goods/queue/history and decoder protections remain intact. Mechanical conflicts in five roots retained their full parent fields/commands and added only the protocol projection/route/version fields; sell-building and every newer selector survived.
+
+The shared ordinary protocol implements directional generation/counter FIRST+SECOND orientation, accepted/rejected threats, actual active FIFO128 per owner (129 rejects atomically), embargo, source war/embargo follow-through, separate initial pacts/research stops and actual identity-bound late birth. Humans and AI use the same bodies. Native policy phase entry remains a trusted lifecycle dependency, not something AI work can mint. Actual immutable allparticipant genesis binds static policy; owner projections expose only own messages/policy/threat slots and public pacts, never counterpart policies or RNG. Counter acceptance and threat execution preserve original parties (AI-069); active threats use corrected AI-063 semantics. V1/V2 remain separate, not migrated. Existing parent flaw decisions are not reassigned.
+
+Version3 owner receipts, strict service/SQL/gateway replay, bounded V3 checkpoint/history and source-policy bindings are recovered with their tests. Pure progress still needs a real ordinary body/original work CAS. Queue acceptance is not physical completion. Initial protocol supports seven term families; destroy-city physical follow-through is still unavailable at this baseline, before later immutable pending-intent/resolution dependencies. This is NOT38-body/source-controller/native-game acceptance.
+
+## Parent RED/GREEN/review
+
+Parent-only missing-API RED preceded production recovery (19 immutable new test files). Focused current parent engine/AI/rules/service/HTTP/visibility tests then passed; copied historical tests are not claimed newly invented runtime REDs. Parent adversarial review exposed a REAL protocol-root authority override: duplicate/aliased `diplomatic_protocol` with null first and a valid last value was accepted by canonical decode. A closed outer root guard now rejects duplicate/case aliases/null and validates nested protocol codec before state admission. This is a Go integration bug, not an original CTP2 defect.
+
+Persistent `/home/justi/Projects/ctp-ai-parity-recovery/diplomacy-v3-parent-*` logs and immutable/root-resolution patches record exact recovery and current verification. Full selected repository/actual TEMP PostgreSQL, eight full affected race suites (including HTTP), vet, exact537-entry freeze and unchanged normal pre-commit hook pass. No race reports or waived source-factory failures. Component fullgame regressions are not full native-profile games.
+
+## Remaining whole-goal requirements
+
+Recover subsequent committed source pacts, typed resource/advance entitlement, nuclear pending/resolver and map/environment work additively. Then join canonical allparticipant cache/providers and genuine semantic outgoing/reaction/38-family callback graph to the one locked native source session. Do not make private V3 Core a second canonical brain. Source callback/read-plan/CAS/history/source-clock invariants, all40 goals/45 bodies, installation/grouped population/PW/trade/death/infection and complete native four-mode/every-command SQL/privacy/replay/global RNG/terminal/9800+ whole-turn acceptance remain required. Defaults remain unchanged until all required acceptance is proven. Only independent external verification is deferred.

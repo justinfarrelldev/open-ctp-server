@@ -24,6 +24,18 @@ type respondAgreementPayload struct {
 }
 
 func applyDiplomacyCommand(state *State, command Command) (string, json.RawMessage, error) {
+	if command.Type == CommandProposeAgreement || command.Type == CommandRespondAgreement || command.Type == CommandCounterAgreement || command.Type == CommandThreatenAgreement || command.Type == CommandRespondThreat || command.Type == CommandSetEmbargo || command.Type == CommandDiplomaticFollowThrough {
+		r, err := runtimeRulesForState(*state)
+		if err != nil {
+			return "", nil, err
+		}
+		if r != nil && r.DiplomaticCommandsVersion == rules.OriginalDiplomaticCommandsVersion {
+			return applyNativeDiplomacyCommand(state, command)
+		}
+		if command.Type == CommandCounterAgreement || command.Type == CommandThreatenAgreement || command.Type == CommandRespondThreat || command.Type == CommandSetEmbargo || command.Type == CommandDiplomaticFollowThrough {
+			return "", nil, fmt.Errorf("native counter unavailable for legacy protocol")
+		}
+	}
 	switch command.Type {
 	case CommandSetWar:
 		return applyWarStateCommand(state, command)
@@ -182,7 +194,13 @@ func validateDiplomacyState(state State) error {
 		}
 	}
 	for _, proposal := range state.Proposals {
-		if proposal.ID == "" || proposal.FromPlayerID == "" || proposal.ToPlayerID == "" || proposal.FromPlayerID == proposal.ToPlayerID || !players[proposal.FromPlayerID] || !players[proposal.ToPlayerID] || !validAgreementKind(proposal.Kind) || proposal.CreatedTurn < 0 {
+		valid := validAgreementKind(proposal.Kind)
+		if state.DiplomaticProtocol != nil {
+			valid = validNativeTermKind(proposal.Kind)
+		} else if proposal.ProtocolGeneration != 0 || proposal.Counter != nil || proposal.Threat != nil {
+			return fmt.Errorf("native proposal metadata on legacy protocol")
+		}
+		if proposal.ID == "" || proposal.FromPlayerID == "" || proposal.ToPlayerID == "" || proposal.FromPlayerID == proposal.ToPlayerID || !players[proposal.FromPlayerID] || !players[proposal.ToPlayerID] || !valid || proposal.CreatedTurn < 0 {
 			return errors.New("diplomacy proposal is invalid")
 		}
 	}
@@ -245,6 +263,8 @@ func removeWar(state *State, left, right string) {
 		wa, wb := sortedPlayers(war.A, war.B)
 		if wa == a && wb == b {
 			recordWarHistoryBoundary(state, relationForPlayers(*state, left, right), true, false)
+			recordDiplomaticWarBoundaryV2(state, left, right, true, false)
+			recordDiplomaticWarBoundaryV3(state, left, right, true, false)
 			continue
 		}
 		filtered = append(filtered, TurnPolicyWar{A: wa, B: wb})

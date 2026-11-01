@@ -86,10 +86,16 @@ func validateDiplomaticControllerRoot(ctx context.Context, in ControllerInput, r
 	if _, err := diplomaticV1DomainMemory(ctx, in, root); err != nil {
 		return err
 	}
-	_, err := persistentDiplomaticRecordFromRoot(ctx, in, root)
+	if _, err := persistentDiplomaticRecordFromRoot(ctx, in, root); err != nil {
+		return err
+	}
+	_, err := nativeDiplomaticRecordFromRoot(ctx, in, root)
 	return err
 }
 func validateDiplomaticControllerDraft(ctx context.Context, previous ControllerInput, before map[string]json.RawMessage, next ControllerInput, after map[string]json.RawMessage) error {
+	if err := validateNativeDiplomaticDraft(ctx, previous, before, next, after); err != nil {
+		return err
+	}
 	if err := validatePersistentDiplomaticDraft(ctx, previous, before, next, after); err != nil {
 		return err
 	}

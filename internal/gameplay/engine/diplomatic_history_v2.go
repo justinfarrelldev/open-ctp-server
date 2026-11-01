@@ -29,7 +29,7 @@ func InitializeDiplomaticHistoryV2(s State) (State, error) {
 	return next, nil
 }
 func diplomaticHistoryVersion(version string) bool {
-	return version == AIDiplomaticObservationVersion || version == AIDiplomaticObservationVersion2
+	return version == AIDiplomaticObservationVersion || version == AIDiplomaticObservationVersion2 || version == AIDiplomaticObservationVersion3
 }
 func cloneDiplomaticObservations(in []AIDiplomaticObservation) []AIDiplomaticObservation {
 	if in == nil {
@@ -41,6 +41,12 @@ func cloneDiplomaticObservations(in []AIDiplomaticObservation) []AIDiplomaticObs
 			e := *out[n].Evidence
 			out[n].Evidence = &e
 		}
+		if in[n].Native != nil {
+			raw, _ := json.Marshal(in[n].Native)
+			var v AIDiplomaticProtocolObservation
+			_ = json.Unmarshal(raw, &v)
+			out[n].Native = &v
+		}
 	}
 	return out
 }
@@ -49,6 +55,11 @@ func diplomaticV2(s *State) bool {
 }
 func diplomaticPairEvidence(s State, a, b string) *DiplomaticEventEvidence {
 	e := &DiplomaticEventEvidence{War: playersAtWar(s, a, b)}
+	if s.DiplomaticProtocol != nil {
+		e.Peace = NativeDiplomaticPactActive(s, a, b, "peace")
+		e.Trade = NativeDiplomaticPactActive(s, a, b, "trade")
+		return e
+	}
 	if r := relationForPlayers(s, a, b); r != nil {
 		e.Peace = r.Treaty == "peace"
 		e.Trade = r.Trade || r.Treaty == "trade"
@@ -56,13 +67,13 @@ func diplomaticPairEvidence(s State, a, b string) *DiplomaticEventEvidence {
 	return e
 }
 func recordDiplomaticHotAttack(s *State, attacker, victim string) {
-	if !diplomaticV2(s) || isBarbarianPlayer(*s, attacker) || isBarbarianPlayer(*s, victim) {
+	if !detailedDiplomaticHistory(s) || isBarbarianPlayer(*s, attacker) || isBarbarianPlayer(*s, victim) {
 		return
 	}
 	recordAIDiplomaticObservation(s, AIDiplomaticObservation{Kind: "hot-attack", FromPlayerID: attacker, ToPlayerID: victim, Evidence: diplomaticPairEvidence(*s, attacker, victim)})
 }
 func recordDiplomaticTurnStart(s *State) {
-	if !diplomaticV2(s) {
+	if !detailedDiplomaticHistory(s) {
 		return
 	}
 	for _, p := range s.Players {
@@ -76,12 +87,12 @@ func recordDiplomaticTurnStart(s *State) {
 	}
 }
 func recordDiplomaticEmbassy(s *State, actor, target string) {
-	if diplomaticV2(s) {
+	if detailedDiplomaticHistory(s) {
 		recordAIDiplomaticObservation(s, AIDiplomaticObservation{Kind: "embassy", FromPlayerID: actor, ToPlayerID: target})
 	}
 }
 func recordDiplomaticStopEnd(s *State, stop ResearchStopAgreement) {
-	if diplomaticV2(s) {
+	if detailedDiplomaticHistory(s) {
 		recordAIDiplomaticObservation(s, AIDiplomaticObservation{Kind: "stop-ended", FromPlayerID: stop.ResearcherID, ToPlayerID: stop.PartnerID, Term: "offer-stop-research", AdvanceID: stop.AdvanceID, CreatedTurn: stop.StartedTurn})
 	}
 }
@@ -89,7 +100,7 @@ func recordDiplomaticStopEnd(s *State, stop ResearchStopAgreement) {
 // Actual movement only. The territorial owner receives the fact only when the
 // entrant is detected by ordinary observer visibility; foreign cargo is unread.
 func recordDiplomaticTerritorialEntry(s *State, mover Unit, path []string) {
-	if !diplomaticV2(s) || isBarbarianPlayer(*s, mover.OwnerID) {
+	if !detailedDiplomaticHistory(s) || isBarbarianPlayer(*s, mover.OwnerID) {
 		return
 	}
 	seen := map[string]bool{}
@@ -111,6 +122,9 @@ func recordDiplomaticTerritorialEntry(s *State, mover Unit, path []string) {
 	}
 }
 func ValidateAIDiplomaticObservationV2(f AIDiplomaticObservation, actor string, turn int) error {
+	if f.Native != nil {
+		return fmt.Errorf("native V3 payload on closed V2 history")
+	}
 	if err := validateDiplomaticFactReferences(f); err != nil {
 		return err
 	}
@@ -230,7 +244,7 @@ func recordDiplomaticResponseObservation(s *State, f AIDiplomaticObservation) {
 }
 
 func recordDiplomaticOwnCityLossUnsupported(s *State, owner string) {
-	if !diplomaticV2(s) || !observesAIOwner(s, owner) {
+	if !detailedDiplomaticHistory(s) || !observesAIOwner(s, owner) {
 		return
 	}
 	if s.AIObservationTrace == nil {

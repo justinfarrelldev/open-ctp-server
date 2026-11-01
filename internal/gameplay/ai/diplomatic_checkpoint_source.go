@@ -15,6 +15,9 @@ func validatePersistentSourceBindings(ctx context.Context, in ControllerInput, p
 	if identityHash != r.State.NativeIdentityHash {
 		return fmt.Errorf("saved diplomacy lacks actual constructor identity binding")
 	}
+	return validateDiplomaticStrategySourceBindings(ctx, in, p, r)
+}
+func validateDiplomaticStrategySourceBindings(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, r persistentDiplomaticCheckpoint) error {
 	initial, _, err := InitializeOriginalStrategicPolicy(ctx, p, r.State.PersonalityID)
 	if err != nil {
 		return err

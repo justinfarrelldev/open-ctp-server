@@ -530,6 +530,10 @@ func tradeRouteGold(goodID string) int {
 }
 
 func tradeRouteAgreementAllows(state State, sourceOwnerID, destinationOwnerID string) bool {
+	if nativeDiplomaticEmbargo(state, sourceOwnerID, destinationOwnerID) || nativeDiplomaticEmbargo(state, destinationOwnerID, sourceOwnerID) {
+		return false
+	}
+
 	if sourceOwnerID == destinationOwnerID {
 		return true
 	}

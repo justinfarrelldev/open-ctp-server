@@ -233,7 +233,13 @@ func initializeBornNativeDiplomaticGenesis(s *State, actor string, runtime *rule
 	sort.Strings(participants)
 	copy := cloneNativeDiplomaticGenesis(g)
 	copy.Entries = append(copy.Entries, NativeDiplomaticGenesisEntry{PlayerID: actor, NativeIdentityHash: hash, PersonalityID: identity.PersonalityID, Political: identity.NativeIndex != 0, BirthTurn: s.Phase.Turn, BirthRevision: s.Revision, BirthSequence: s.EventSequence, Participants: participants})
+	trial := *s
+	trial.NativeDiplomaticGenesis = copy
+	if err := initializeBornNativeDiplomaticProtocol(&trial, actor, runtime); err != nil {
+		return err
+	}
 	s.NativeDiplomaticGenesis = copy
+	s.DiplomaticProtocol = trial.DiplomaticProtocol
 	return nil
 }
 func cloneNativeDiplomaticGenesis(g *NativeDiplomaticGenesisState) *NativeDiplomaticGenesisState {

@@ -443,12 +443,15 @@ type DiplomaticRelation struct {
 }
 
 type DiplomaticProposal struct {
-	AdvanceID    string `json:"advance_id,omitempty"`
-	ID           string `json:"id"`
-	FromPlayerID string `json:"from_player_id"`
-	ToPlayerID   string `json:"to_player_id"`
-	Kind         string `json:"kind"`
-	CreatedTurn  int    `json:"created_turn"`
+	Threat             *DiplomaticThreatDetail `json:"threat,omitempty"`
+	ProtocolGeneration uint64                  `json:"protocol_generation,omitempty"`
+	Counter            *DiplomaticCounter      `json:"counter,omitempty"`
+	AdvanceID          string                  `json:"advance_id,omitempty"`
+	ID                 string                  `json:"id"`
+	FromPlayerID       string                  `json:"from_player_id"`
+	ToPlayerID         string                  `json:"to_player_id"`
+	Kind               string                  `json:"kind"`
+	CreatedTurn        int                     `json:"created_turn"`
 }
 
 type TradeRoute struct {
@@ -592,6 +595,7 @@ type State struct {
 	NativePhysicalOrderError error                         `json:"-"`
 	NativeDiplomaticGenesis  *NativeDiplomaticGenesisState `json:"native_diplomatic_genesis,omitempty"`
 	ResearchStopsVersion     string                        `json:"research_stops_version,omitempty"`
+	DiplomaticProtocol       *DiplomaticProtocolState      `json:"diplomatic_protocol,omitempty"`
 	// Execution-only private observation trace; never canonical/client state.
 	AIObservationTrace *aiObservationTrace `json:"-"`
 	AIControl          *AIControlState     `json:"ai_control,omitempty"`
@@ -822,7 +826,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 		eventType, err = applyMovementOrder(state, command, runtime)
 	case CommandSetGovernor:
 		eventType, err = setGovernor(state, command, runtime)
-	case CommandSetWar, CommandEstablishContact, CommandProposeAgreement, CommandRespondAgreement, CommandCancelResearchStop:
+	case CommandSetWar, CommandEstablishContact, CommandProposeAgreement, CommandRespondAgreement, CommandCounterAgreement, CommandThreatenAgreement, CommandRespondThreat, CommandSetEmbargo, CommandDiplomaticFollowThrough, CommandCancelResearchStop:
 		eventType, eventPayload, err = applyDiplomacyCommand(state, command)
 	case CommandSetGovernment, CommandSetScienceRate, CommandSetPublicWorksRate, CommandSetSocialPolicy, CommandSetReadiness:
 		eventType, eventPayload, err = applyGovernmentCommand(state, command, runtime)
@@ -1325,6 +1329,9 @@ func ValidateState(state State) error {
 	if err := uniqueIDs("diplomatic proposal", proposalIDs(state.Proposals)); err != nil {
 		return err
 	}
+	if err := validateDiplomaticProtocol(state); err != nil {
+		return err
+	}
 	if err := validateDiplomacyState(state); err != nil {
 		return err
 	}
@@ -1605,6 +1612,9 @@ func DecodeCanonicalStateJSON(data []byte) (State, error) {
 }
 
 func decodeCanonicalStateJSON(data []byte) (State, error) {
+	if err := validateDiplomaticProtocolJSON(data); err != nil {
+		return State{}, err
+	}
 	if err := validateNativeWorldGoodsJSON(data); err != nil {
 		return State{}, err
 	}
@@ -1682,6 +1692,7 @@ func cloneStateForNormalization(state State) State {
 	state.NativeDiplomaticGenesis = cloneNativeDiplomaticGenesis(state.NativeDiplomaticGenesis)
 	state.Pollution = cloneNativeWorldPollution(state.Pollution)
 	state.AIControl = cloneAIControl(state.AIControl)
+	state.DiplomaticProtocol = cloneDiplomaticProtocol(state.DiplomaticProtocol)
 	state.Overlays = append([]TileOverlay(nil), state.Overlays...)
 	for index := range state.Overlays {
 		if state.Overlays[index].NativeConnectivity != nil {
@@ -1775,6 +1786,9 @@ func cloneStateForNormalization(state State) State {
 	}
 	state.TradeRoutes = append([]TradeRoute(nil), state.TradeRoutes...)
 	state.Proposals = append([]DiplomaticProposal(nil), state.Proposals...)
+	for n := range state.Proposals {
+		state.Proposals[n] = cloneDiplomaticProposal(state.Proposals[n])
+	}
 	state.Players = append([]Player(nil), state.Players...)
 	for i := range state.Players {
 		if state.Players[i].NativeIndex != nil {

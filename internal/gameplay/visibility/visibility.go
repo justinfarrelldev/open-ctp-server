@@ -187,23 +187,24 @@ type DiplomacyProposalProjection struct {
 }
 
 type DiplomacyProjection struct {
-	DiplomaticHistoryVersion string                             `json:"diplomatic_history_version,omitempty"`
-	FiscalRates              *engine.OwnFiscalRatesProjection   `json:"fiscal_rates,omitempty"`
-	OwnResearchStops         *engine.OwnResearchStopsProjection `json:"own_research_stops,omitempty"`
-	OwnWars                  *OwnWarProjection                  `json:"own_wars,omitempty"`
-	GovernmentID             string                             `json:"government_id,omitempty"`
-	PublicWorks              int                                `json:"public_works,omitempty"`
-	Gold                     int                                `json:"gold,omitempty"`
-	SciencePercent           *int                               `json:"science_percent,omitempty"`
-	PublicWorksPercent       *int                               `json:"public_works_percent,omitempty"`
-	Workday                  *int                               `json:"workday,omitempty"`
-	Wages                    *int                               `json:"wages,omitempty"`
-	Rations                  *int                               `json:"rations,omitempty"`
-	Readiness                string                             `json:"readiness,omitempty"`
-	TradeTransportPoints     int                                `json:"trade_transport_points,omitempty"`
-	UsedTradeTransportPoints int                                `json:"used_trade_transport_points,omitempty"`
-	Relations                []DiplomacyRelationProjection      `json:"relations,omitempty"`
-	Proposals                []DiplomacyProposalProjection      `json:"proposals,omitempty"`
+	NativeProtocol           *engine.OwnNativeDiplomacyObservation `json:"native_protocol,omitempty"`
+	DiplomaticHistoryVersion string                                `json:"diplomatic_history_version,omitempty"`
+	FiscalRates              *engine.OwnFiscalRatesProjection      `json:"fiscal_rates,omitempty"`
+	OwnResearchStops         *engine.OwnResearchStopsProjection    `json:"own_research_stops,omitempty"`
+	OwnWars                  *OwnWarProjection                     `json:"own_wars,omitempty"`
+	GovernmentID             string                                `json:"government_id,omitempty"`
+	PublicWorks              int                                   `json:"public_works,omitempty"`
+	Gold                     int                                   `json:"gold,omitempty"`
+	SciencePercent           *int                                  `json:"science_percent,omitempty"`
+	PublicWorksPercent       *int                                  `json:"public_works_percent,omitempty"`
+	Workday                  *int                                  `json:"workday,omitempty"`
+	Wages                    *int                                  `json:"wages,omitempty"`
+	Rations                  *int                                  `json:"rations,omitempty"`
+	Readiness                string                                `json:"readiness,omitempty"`
+	TradeTransportPoints     int                                   `json:"trade_transport_points,omitempty"`
+	UsedTradeTransportPoints int                                   `json:"used_trade_transport_points,omitempty"`
+	Relations                []DiplomacyRelationProjection         `json:"relations,omitempty"`
+	Proposals                []DiplomacyProposalProjection         `json:"proposals,omitempty"`
 }
 
 type SetupSettingsProjection struct {
@@ -216,6 +217,8 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
+	DiplomaticActiveThreatCapacity    int                                         `json:"diplomatic_active_threat_capacity,omitempty"`
+	DiplomaticCommandsVersion         string                                      `json:"diplomatic_commands_version,omitempty"`
 	NativeStrategicCityMetricsVersion string                                      `json:"native_strategic_city_metrics_version,omitempty"`
 	NativeUnitHealthVersion           string                                      `json:"native_unit_health_version,omitempty"`
 	NativeTransitVersion              string                                      `json:"native_transit_version,omitempty"`
@@ -454,6 +457,12 @@ func ProjectContext(ctx context.Context, state engine.State, playerID string) (P
 			}
 			result.Diplomacy.OwnResearchStops = stops
 		}
+		if native := inspector.OwnNativeDiplomacy(playerID); native != nil {
+			if result.Diplomacy == nil {
+				result.Diplomacy = &DiplomacyProjection{}
+			}
+			result.Diplomacy.NativeProtocol = native
+		}
 		result.CityReports = cloneCityReports(nation.CityReports)
 		result.Statistics = append([]engine.StatisticsSample(nil), nation.Statistics...)
 		for _, embassyPlayer := range state.Players {
@@ -638,7 +647,7 @@ func diplomacyProjection(state engine.State, playerID string, nation engine.Nati
 		rations := *nation.Rations
 		projection.Rations = &rations
 	}
-	if state.AIControl != nil && (state.AIControl.DiplomaticHistoryVersion == engine.AIDiplomaticObservationVersion || state.AIControl.DiplomaticHistoryVersion == engine.AIDiplomaticObservationVersion2) {
+	if state.AIControl != nil && (state.AIControl.DiplomaticHistoryVersion == engine.AIDiplomaticObservationVersion || state.AIControl.DiplomaticHistoryVersion == engine.AIDiplomaticObservationVersion2 || state.AIControl.DiplomaticHistoryVersion == engine.AIDiplomaticObservationVersion3) {
 		projection.DiplomaticHistoryVersion = state.AIControl.DiplomaticHistoryVersion
 	}
 	for _, relation := range state.Diplomacy {
@@ -785,6 +794,8 @@ func rulesProjection(state engine.State) *RulesProjection {
 		}
 	}
 	return &RulesProjection{
+		DiplomaticActiveThreatCapacity:    diplomaticActiveThreatCapacity(runtime.DiplomaticCommandsVersion),
+		DiplomaticCommandsVersion:         runtime.DiplomaticCommandsVersion,
 		NativeStrategicCityMetricsVersion: runtime.NativeStrategicCityMetricsVersion,
 		NativeUnitHealthVersion:           runtime.NativeUnitHealthVersion,
 		NativeNuclearAttack:               rules.CloneNativeNuclearAttack(runtime.NativeNuclearAttack),
@@ -2777,4 +2788,11 @@ func containsString(items []string, value string) bool {
 		}
 	}
 	return false
+}
+
+func diplomaticActiveThreatCapacity(version string) int {
+	if version == rules.OriginalDiplomaticCommandsVersion {
+		return rules.OriginalDiplomaticActiveThreatCapacity
+	}
+	return 0
 }

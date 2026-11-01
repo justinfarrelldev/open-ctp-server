@@ -1,5 +1,8 @@
 # Diplomatic runtime lane
 
+## Direct immutable protocol recovery (full source graph still open)
+- [x] Parent missing-API RED -> committed74116f5 source ordinary directional protocol/generation/counters/active FIFO128/embargo/initial separate pacts and V3 owner history/HTTP/viewer/runtime checkpoint recovered additively, stronger current parent roots/legacy/defaults preserved. Genuine duplicate/aliased protocol-root override runtime RED fixed. Full selected/actual TEMP PG/eight full affected races/vet537/normal hook pass. [Evidence](../../docs/retail-ai-diplomacy-direct-integration.md). Later typed terms/nuclear/map/provider/full38 graph and native-game/whole-turn acceptance remain required.
+
 ## Committed constructor-turn V1
 - [x] Read contract, plans, reports, prior evidence and original diplomacy callbacks.
 - [x] Preserve cb544585: fresh explicit V1, actual accepted contact/proposal/response/war journal, actor SQL, bounded constructor-turn OFFER reaction, ordinary command/restart/CAS/RNG/actual PostgreSQL evidence.

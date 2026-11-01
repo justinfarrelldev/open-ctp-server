@@ -43,6 +43,12 @@ type persistentDiplomaticCheckpoint struct {
 }
 
 func validatePersistentDiplomaticStructure(ctx context.Context, in ControllerInput, s PersistentDiplomaticState) error {
+	return validateDiplomaticCoreStructure(ctx, in, s, PersistentDiplomacyVersion)
+}
+func validateDiplomaticCoreStructure(ctx context.Context, in ControllerInput, s PersistentDiplomaticState, expectedVersion string) error {
+	return validateDiplomaticCoreStructureFromBirth(ctx, in, s, expectedVersion, 1)
+}
+func validateDiplomaticCoreStructureFromBirth(ctx context.Context, in ControllerInput, s PersistentDiplomaticState, expectedVersion string, birthTurn int) error {
 	if ctx == nil {
 		return fmt.Errorf("persistent checkpoint needs context")
 	}
@@ -51,6 +57,9 @@ func validatePersistentDiplomaticStructure(ctx context.Context, in ControllerInp
 	}
 	if in.Projection.OwnNativeIdentity != nil || s.NativeIdentityHash != "" {
 		hash, err := actualDiplomaticIdentityHash(in, s.PersonalityID)
+		if expectedVersion == NativeDiplomacyVersion {
+			hash, err = actualNativeDiplomaticIdentityHash(in, in.Projection.OwnNativeIdentity)
+		}
 		if err != nil {
 			return err
 		}
@@ -58,10 +67,13 @@ func validatePersistentDiplomaticStructure(ctx context.Context, in ControllerInp
 			return fmt.Errorf("persistent actual constructor identity changed or became unavailable")
 		}
 	}
-	if s.CacheGeneration == 0 && s.AttributesFrame != nil || s.CacheGeneration > 0 && (s.AttributesFrame == nil || s.AttributesFrame.Turn != int(s.CacheGeneration) || s.AttributesFrame.Revision < 0 || s.AttributesFrame.Revision > s.Revision || s.AttributesFrame.Sequence < 0 || s.AttributesFrame.Sequence > s.Frontier) {
+	if s.CacheGeneration == 0 && s.AttributesFrame != nil || s.CacheGeneration > 0 && (s.AttributesFrame == nil || s.AttributesFrame.Turn != birthTurn+int(s.CacheGeneration)-1 || s.AttributesFrame.Revision < 0 || s.AttributesFrame.Revision > s.Revision || s.AttributesFrame.Sequence < 0 || s.AttributesFrame.Sequence > s.Frontier) {
 		return fmt.Errorf("invalid attributes read frame")
 	}
-	expectedGeneration := uint64(s.Turn)
+	if birthTurn < 1 || s.Turn < birthTurn {
+		return fmt.Errorf("source memory predates actual birth")
+	}
+	expectedGeneration := uint64(s.Turn - birthTurn + 1)
 	if s.AttributesPending {
 		expectedGeneration--
 	}
@@ -69,10 +81,13 @@ func validatePersistentDiplomaticStructure(ctx context.Context, in ControllerInp
 	if s.AttributesPending || s.NeedsStrategy {
 		expectedFinished--
 	}
+	if expectedFinished < birthTurn {
+		expectedFinished = 0
+	}
 	if s.AttributesPending && s.NeedsStrategy || s.MotivationsComplete || s.CacheGeneration != expectedGeneration || s.LastFinishedTurn != expectedFinished {
 		return fmt.Errorf("invalid source attributes phase/completeness")
 	}
-	if s.Version != PersistentDiplomacyVersion || s.RegardPolicy != ObserverDiplomaticRegardPolicy || s.Identity != in.Identity() || s.Source.CatalogHash != in.CatalogHash || s.PersonalityID == "" || len(s.PersonalityID) > 512 || !utf8.ValidString(s.PersonalityID) || s.Turn < 1 || s.Turn > in.Projection.Turn || s.Revision < 0 || s.Revision > in.Projection.Revision || s.Cursor.Sequence < 0 || s.Cursor.Sequence > in.EventSequence || s.Cursor.ActorOrdinal < -1 || s.Frontier < s.Cursor.Sequence || s.Frontier > in.EventSequence || s.ParentRevision < 0 || s.ParentRevision > s.Revision || s.Draining != (s.Cursor.Sequence != s.Frontier || s.Cursor.ActorOrdinal != -1) || len(s.Peers) > 31 || len(s.Pending) > 128 || len(s.Motivations) > 16 || s.FriendCount < 0 || s.EnemyCount < 0 || s.FriendCount+s.EnemyCount > 31 {
+	if s.Version != expectedVersion || s.RegardPolicy != ObserverDiplomaticRegardPolicy || s.Identity != in.Identity() || s.Source.CatalogHash != in.CatalogHash || s.PersonalityID == "" || len(s.PersonalityID) > 512 || !utf8.ValidString(s.PersonalityID) || s.Turn < 1 || s.Turn > in.Projection.Turn || s.Revision < 0 || s.Revision > in.Projection.Revision || s.Cursor.Sequence < 0 || s.Cursor.Sequence > in.EventSequence || s.Cursor.ActorOrdinal < -1 || s.Frontier < s.Cursor.Sequence || s.Frontier > in.EventSequence || s.ParentRevision < 0 || s.ParentRevision > s.Revision || s.Draining != (s.Cursor.Sequence != s.Frontier || s.Cursor.ActorOrdinal != -1) || len(s.Peers) > 31 || len(s.Pending) > 128 || len(s.Motivations) > 16 || s.FriendCount < 0 || s.EnemyCount < 0 || s.FriendCount+s.EnemyCount > 31 {
 		return fmt.Errorf("invalid persistent diplomatic checkpoint header")
 	}
 	if s.Strategy.PersonalityID != s.PersonalityID || s.InitialStrategy.PersonalityID != s.PersonalityID || s.InitialStrategy.Composition.Base != s.Strategy.Composition.Base || len(s.InitialStrategy.Composition.Overlays) != 0 || s.InitialStrategy.Composition.CatalogHash != in.CatalogHash || s.Strategy.Composition.CatalogHash != in.CatalogHash {
@@ -174,11 +189,20 @@ func validatePersistentDiplomaticStructure(ctx context.Context, in ControllerInp
 		seen[f.ProposalID] = true
 	}
 	if s.LastResponse != nil {
-		if s.LastResponse.Kind != "responded" || s.ResponseCount == 0 {
-			return fmt.Errorf("unbound last diplomatic response")
-		}
-		if err := engine.ValidateAIDiplomaticObservationV2(*s.LastResponse, s.Identity.PlayerID, s.Turn); err != nil {
-			return err
+		if expectedVersion == NativeDiplomacyVersion {
+			if s.LastResponse.Kind != "native-protocol" || s.LastResponse.Native == nil || s.LastResponse.Native.Negotiation == nil || s.ResponseCount == 0 {
+				return fmt.Errorf("unbound last native diplomatic response")
+			}
+			if err := engine.ValidateAIDiplomaticObservationV3(*s.LastResponse, s.Identity.PlayerID, s.Turn); err != nil {
+				return err
+			}
+		} else {
+			if s.LastResponse.Kind != "responded" || s.ResponseCount == 0 {
+				return fmt.Errorf("unbound last diplomatic response")
+			}
+			if err := engine.ValidateAIDiplomaticObservationV2(*s.LastResponse, s.Identity.PlayerID, s.Turn); err != nil {
+				return err
+			}
 		}
 	} else if s.ResponseCount != 0 {
 		return fmt.Errorf("missing positive last diplomatic response")
