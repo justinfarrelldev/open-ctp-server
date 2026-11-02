@@ -1463,7 +1463,7 @@
     },
     {
       "path": "internal/gameplay/rules/cache.go",
-      "sha256": "b6d46b5a6d3e9deaf18816a02ee72e2e408a47921a063aadd3de1298f9c9a816"
+      "sha256": "340de69dd9fcadb992aec7648c23636895fe1a6c9da11f8494472c4b7a57aa2d"
     },
     {
       "path": "internal/gameplay/rules/calendar.go",

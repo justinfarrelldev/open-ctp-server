@@ -3,7 +3,6 @@ package rules
 import (
 	"bytes"
 	"reflect"
-	"strings"
 	"sync"
 )
 
@@ -199,10 +198,15 @@ func cloneRulesValue(value reflect.Value) reflect.Value {
 		}
 		next := reflect.MakeMapWithSize(value.Type(), value.Len())
 		iter := value.MapRange()
+		key := reflect.New(value.Type().Key()).Elem()
+		entry := reflect.New(value.Type().Elem()).Elem()
 		for iter.Next() {
-			key := reflect.New(value.Type().Key()).Elem()
-			key.SetString(strings.Clone(iter.Key().String()))
-			next.SetMapIndex(key, cloneRulesValue(iter.Value()))
+			// Reuse iterator destinations instead of allocating reflected key
+			// and value temporaries per entry. String keys are immutable just
+			// like scalar string struct/slice fields; only the map is mutable.
+			key.SetIterKey(iter)
+			entry.SetIterValue(iter)
+			next.SetMapIndex(key, cloneRulesValue(entry))
 		}
 		return next
 	case reflect.Struct:
