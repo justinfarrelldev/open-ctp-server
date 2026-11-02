@@ -23,7 +23,7 @@
     },
     {
       "path": "internal/game/game_handler.go",
-      "sha256": "26e0ae4f5ead2d4bde3e414e86281c40b0b39e631e813507243bd578c263bc67"
+      "sha256": "427d2327aeed3fbb2e90af281f6c181f377f212dd356133b000b60f57bdd97f8"
     },
     {
       "path": "internal/game/helpers.go",
