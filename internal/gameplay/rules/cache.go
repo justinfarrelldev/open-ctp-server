@@ -166,12 +166,20 @@ func cloneRulesValue(value reflect.Value) reflect.Value {
 			return reflect.Zero(value.Type())
 		}
 		next := reflect.MakeSlice(value.Type(), value.Len(), value.Len())
-		if value.Type().Elem().Kind() == reflect.String || len(rulesCloneFields[value.Type().Elem()]) == 0 && value.Type().Elem().Kind() == reflect.Struct {
+		switch value.Type().Elem().Kind() {
+		case reflect.String, reflect.Bool, reflect.Int, reflect.Int32, reflect.Int64, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Float64:
+			// In particular, canonical catalogs are large named []byte slices.
+			// Own their backing storage without reflecting every scalar byte.
 			reflect.Copy(next, value)
-		} else {
-			for i := 0; i < value.Len(); i++ {
-				next.Index(i).Set(cloneRulesValue(value.Index(i)))
+			return next
+		case reflect.Struct:
+			if len(rulesCloneFields[value.Type().Elem()]) == 0 {
+				reflect.Copy(next, value)
+				return next
 			}
+		}
+		for i := 0; i < value.Len(); i++ {
+			next.Index(i).Set(cloneRulesValue(value.Index(i)))
 		}
 		return next
 	case reflect.Map:
