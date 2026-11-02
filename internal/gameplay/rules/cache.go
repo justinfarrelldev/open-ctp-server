@@ -173,10 +173,18 @@ func cloneRulesValue(value reflect.Value) reflect.Value {
 			reflect.Copy(next, value)
 			return next
 		case reflect.Struct:
-			if len(rulesCloneFields[value.Type().Elem()]) == 0 {
-				reflect.Copy(next, value)
-				return next
+			// Own the entire row array once. Copy scalar fields in bulk, then
+			// repair ONLY reference-bearing fields directly in those owned rows;
+			// avoid allocating a reflected temporary struct for every record.
+			reflect.Copy(next, value)
+			fields := rulesCloneFields[value.Type().Elem()]
+			for i := 0; i < value.Len() && len(fields) != 0; i++ {
+				source, target := value.Index(i), next.Index(i)
+				for _, index := range fields {
+					target.Field(index).Set(cloneRulesValue(source.Field(index)))
+				}
 			}
+			return next
 		}
 		for i := 0; i < value.Len(); i++ {
 			next.Index(i).Set(cloneRulesValue(value.Index(i)))
