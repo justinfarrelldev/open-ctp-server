@@ -44,8 +44,9 @@ func sameNavigationResult(t *testing.T, p Projection, unit, target string, prett
 }
 
 // Purpose: retain exact target-dependent paths across the orthogonal axes of
-// movement policy. Source: unitastar.cpp::ComputeValidMovCost / Astar::DecayOrtho,
-// engine/movement_policy.go; the frozen search supplies server tie compatibility.
+// movement policy. Source: unitastar.cpp::ComputeValidMovCost and ordinary
+// engine/movement_policy.go; independent scan/sort search checks cost and ties.
+// Human ties intentionally exclude skew-map DecayOrtho under SERVER-PATH-001.
 // Each named subtest isolates a pin/topology/domain/first-move combination.
 func TestPreparedMovementPolicyMatrix(t *testing.T) {
 	for _, shape := range []string{"legacy-bounded", "flat", "earth", "donut"} {

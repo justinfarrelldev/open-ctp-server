@@ -266,16 +266,17 @@ func TestCorrectedRoutingIgnoresUnseenTerrainAndReplansObstacle(t *testing.T) {
 	}
 }
 
-func TestReleasedAstarCappedCostsAndPrettyPath(t *testing.T) {
+func TestCappedTerrainCostsAndDirectHumanTie(t *testing.T) {
 	s := correctedMovementState(t)
 	s.Tiles = []Tile{{ID: "t0", X: 0, Y: 0, Terrain: TerrainPlains, Open: true}, {ID: "forest", X: 0, Y: 1, Terrain: TerrainForest, Open: true}, {ID: "target", X: 0, Y: 2, Terrain: TerrainPlains, Open: true}, {ID: "detour", X: 1, Y: 1, Terrain: TerrainPlains, Open: true}}
 	runtime, _ := rules.CompileRuntime(s.Rules.Definitions, s.Rules.ContentHash)
 	order := MovementOrder{UnitID: "traveller", UnitIDs: []string{"traveller"}, PlayerID: "player-a", TileID: "t0", TargetX: 0, TargetY: 2}
 	next, ok := nextMovementStep(s, order, &runtime)
 	// UnitAstar::ComputeValidMovCost caps the forest to the slowest max (1).
-	// UnitAstar::InitPoint / Astar::DecayOrtho then prefer 0.95+0.95 over 1+0.95.
+	// The server-square-grid correction keeps capped primary costs equal and
+	// prefers the direct route only as a secondary non-backtracking tie.
 	if !ok || next.ID != "forest" {
-		t.Fatalf("not released capped/pretty routing: %+v", next)
+		t.Fatalf("not capped/direct human routing: %+v", next)
 	}
 }
 

@@ -14,9 +14,10 @@ func MovementSight(state State, playerID string, globalRadar bool) map[string]bo
 }
 
 type routeNode struct {
-	id       string
-	cost     int // g: entry costs already paid, scaled by 100
-	estimate int // f = g + admissible remaining cost
+	id         string
+	cost       int // g: entry costs already paid, scaled by 100
+	preference int // secondary human-only path shape; never movement cost
+	estimate   int // f = g + admissible remaining cost
 }
 type routeQueue []routeNode
 
@@ -24,6 +25,9 @@ func (q routeQueue) Len() int { return len(q) }
 func (q routeQueue) Less(i, j int) bool {
 	if q[i].estimate != q[j].estimate {
 		return q[i].estimate < q[j].estimate
+	}
+	if q[i].preference != q[j].preference {
+		return q[i].preference < q[j].preference
 	}
 	if q[i].cost == q[j].cost {
 		return q[i].id < q[j].id
@@ -104,6 +108,7 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 	} // UnitAstar::EstimateFutureCost: 90 points.
 	target := Tile{X: order.TargetX, Y: order.TargetY}
 	best := map[string]int{order.TileID: 0}
+	bestPreference := map[string]int{order.TileID: 0}
 	previous := map[string]string{}
 	queue := &routeQueue{{id: order.TileID, estimate: state.routeEstimate(tiles[order.TileID], target, minimum)}}
 	heap.Init(queue)
@@ -111,7 +116,7 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 	frontierDistance := int(^uint(0) >> 1)
 	for queue.Len() > 0 {
 		current := heap.Pop(queue).(routeNode)
-		if best[current.id] != current.cost {
+		if best[current.id] != current.cost || bestPreference[current.id] != current.preference {
 			continue
 		}
 		from := tiles[current.id]
@@ -140,7 +145,7 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 		zoc := current.id != order.TileID && !moversIgnoreZOC(movers) && inEnemyZOC(known, runtime, order.PlayerID, current.id, domains)
 		if targetID == "" && (boundary || zoc) && current.id != order.TileID {
 			distance := state.routeEstimate(from, target, 1)
-			if distance < frontierDistance || (distance == frontierDistance && (frontier == "" || current.cost < best[frontier] || (current.cost == best[frontier] && current.id < frontier))) {
+			if distance < frontierDistance || (distance == frontierDistance && (frontier == "" || current.cost < best[frontier] || (current.cost == best[frontier] && (current.preference < bestPreference[frontier] || current.preference == bestPreference[frontier] && current.id < frontier)))) {
 				frontier, frontierDistance = current.id, distance
 			}
 		}
@@ -172,11 +177,13 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 				continue
 			}
 			total := current.cost + cost
-			if old, seen := best[id]; seen && old <= total {
+			dx, dy := state.TileDelta(from, to)
+			preference := current.preference + MovementRoutePreference(Tile{}, Tile{X: dx, Y: dy}, pretty)
+			if old, seen := best[id]; seen && (old < total || old == total && bestPreference[id] <= preference) {
 				continue
 			}
-			best[id], previous[id] = total, current.id
-			heap.Push(queue, routeNode{id: id, cost: total, estimate: total + state.routeEstimate(to, target, minimum)})
+			best[id], previous[id], bestPreference[id] = total, current.id, preference
+			heap.Push(queue, routeNode{id: id, cost: total, preference: preference, estimate: total + state.routeEstimate(to, target, minimum)})
 		}
 	}
 	if frontier != "" {

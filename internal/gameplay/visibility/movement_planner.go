@@ -45,6 +45,7 @@ type movementMover struct {
 	allAir, corrected   bool
 	minimum             [2]int // robot / human
 	best                []int
+	bestPreference      []int
 	stamps              []uint32
 	generation          uint32
 	nodes               []movementSearchNode
@@ -54,10 +55,10 @@ type movementMover struct {
 	futureCapacityReady bool
 }
 
-type movementSearchNode struct{ tile, spent, parent int }
+type movementSearchNode struct{ tile, spent, parent, preference int }
 type movementHeapEntry struct {
-	node, spent, estimate int
-	tileID                string
+	node, spent, estimate, preference int
+	tileID                            string
 }
 type movementRouteHeap []movementHeapEntry
 
@@ -65,6 +66,9 @@ func (q movementRouteHeap) Len() int { return len(q) }
 func (q movementRouteHeap) Less(i, j int) bool {
 	if q[i].estimate != q[j].estimate {
 		return q[i].estimate < q[j].estimate
+	}
+	if q[i].preference != q[j].preference {
+		return q[i].preference < q[j].preference
 	}
 	if q[i].spent != q[j].spent {
 		return q[i].spent < q[j].spent
@@ -218,7 +222,7 @@ func (p *MovementPlanner) mover(ctx context.Context, unit UnitProjection, graph 
 	}
 	mover := &movementMover{
 		graph: graph, members: members, armyMax: int(^uint(0) >> 1), allAir: true,
-		allowed: make([]bool, len(graph.tiles)), best: make([]int, len(graph.tiles)),
+		allowed: make([]bool, len(graph.tiles)), best: make([]int, len(graph.tiles)), bestPreference: make([]int, len(graph.tiles)),
 		stamps: make([]uint32, len(graph.tiles)), scratch: make([]int, len(members)),
 	}
 	mover.futureCapacityReady = future
@@ -375,15 +379,15 @@ func (p *MovementPlanner) search(ctx context.Context, unitID, targetTileID strin
 		}
 		entry := heap.Pop(&mover.open).(movementHeapEntry)
 		current := mover.nodes[entry.node]
+		if mover.best[current.tile] != current.spent || mover.bestPreference[current.tile] != current.preference {
+			continue
+		}
 		if current.tile == target {
 			path := mover.path(entry.node)
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
 			return path, nil
-		}
-		if mover.best[current.tile] != current.spent {
-			continue
 		}
 		from := graph.tiles[current.tile]
 		for _, neighbor := range graph.neighbors[current.tile] {
@@ -416,13 +420,15 @@ func (p *MovementPlanner) search(ctx context.Context, unitID, targetTileID strin
 				return nil, errors.New("future route cost overflow")
 			}
 			spent := current.spent + cost
-			if mover.stamps[neighbor] == mover.generation && mover.best[neighbor] <= spent {
+			preference := current.preference + engine.MovementRoutePreference(engine.Tile{}, engine.Tile{X: dx, Y: dy}, pretty)
+			if mover.stamps[neighbor] == mover.generation && (mover.best[neighbor] < spent || mover.best[neighbor] == spent && mover.bestPreference[neighbor] <= preference) {
 				continue
 			}
 			mover.stamps[neighbor] = mover.generation
 			mover.best[neighbor] = spent
+			mover.bestPreference[neighbor] = preference
 			index := len(mover.nodes)
-			mover.nodes = append(mover.nodes, movementSearchNode{tile: neighbor, spent: spent, parent: entry.node})
+			mover.nodes = append(mover.nodes, movementSearchNode{tile: neighbor, spent: spent, parent: entry.node, preference: preference})
 			if !future {
 				mover.remaining = append(mover.remaining, mover.scratch...)
 			}
@@ -430,7 +436,7 @@ func (p *MovementPlanner) search(ctx context.Context, unitID, targetTileID strin
 			if future && heuristic > int(^uint(0)>>1)-spent {
 				heuristic = 0
 			}
-			heap.Push(&mover.open, movementHeapEntry{node: index, tileID: to.ID, spent: spent, estimate: spent + heuristic})
+			heap.Push(&mover.open, movementHeapEntry{node: index, tileID: to.ID, spent: spent, preference: preference, estimate: spent + heuristic})
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -456,6 +462,7 @@ func (m *movementMover) beginSearch(origin, estimate int, future bool) {
 		}
 	}
 	m.best[origin] = 0
+	m.bestPreference[origin] = 0
 	m.stamps[origin] = m.generation
 	heap.Push(&m.open, movementHeapEntry{node: 0, tileID: m.graph.tiles[origin].ID, estimate: estimate})
 }

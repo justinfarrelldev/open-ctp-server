@@ -991,7 +991,7 @@
     },
     {
       "path": "internal/gameplay/engine/movement_astar.go",
-      "sha256": "4cb7435d5a02aa3600072efefb05df64b472b765b6c76de6cded29947cbeddf9"
+      "sha256": "baf26bfd7a16917ec9949727d9faaece4c7c2092dec5a3363e18288a6eca25f5"
     },
     {
       "path": "internal/gameplay/engine/movement_knowledge.go",
@@ -1003,7 +1003,7 @@
     },
     {
       "path": "internal/gameplay/engine/movement_route.go",
-      "sha256": "da1df99918f5626c12c029d2e9b6d45c003a6e89e8aa03331c3887f32da69f3c"
+      "sha256": "d2e7eeacefd86e6a30ed4910fdb7223278c6902e89fd1f1fb4893117700ff3b2"
     },
     {
       "path": "internal/gameplay/engine/movement_sight.go",
@@ -1979,7 +1979,7 @@
     },
     {
       "path": "internal/gameplay/visibility/movement_planner.go",
-      "sha256": "c7dce051efad416bdf7397d126b43361a8e2b10f6a4e47b45747161082bb1967"
+      "sha256": "fdf34b470344eb4c4a052c3b62bf5464e3dff05a635543394fec74d9742a05fb"
     },
     {
       "path": "internal/gameplay/visibility/native_building_sales.go",
@@ -2031,7 +2031,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "537cb6e5dce86112a6be0c347d490647137e3fdaea7e2605215eb34156a83775"
+      "sha256": "dc3bbe6d1156ee8672cea8ec246d68e7b05c84079a7b97dc804182dbee8a8d0f"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

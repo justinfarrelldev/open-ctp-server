@@ -7,9 +7,11 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 )
 
-// referenceMovement freezes the pre-rewrite target-specific search, independently
-// of the prepared index/heap. Purpose: detect changed routes, not just equal costs.
-// This is a server compatibility oracle, NOT a full retail-AI reference harness.
+// referenceMovement independently scans/sorts target-specific search, without
+// the production index/heap or cost/preference helpers. AI ties stay compatible;
+// human ties follow the explicitly corrected square-coordinate policy (no skew
+// discount, coordinate backtracking only as a secondary equal-cost tie).
+// This is a server navigation oracle, NOT a full retail-AI reference harness.
 func referenceMovement(projection Projection, unitID, targetTileID string, pretty bool) ([]string, error) {
 	var mover UnitProjection
 	foundMover := false
@@ -54,7 +56,11 @@ func referenceMovement(projection Projection, unitID, targetTileID string, prett
 	ordered := make([]TileProjection, 0, len(tiles))
 	for _, tile := range tiles {
 		ordered = append(ordered, tile)
-		minimum = min(minimum, engine.MovementRouteCost(engine.Tile{}, engine.Tile{}, tile.Planning.Cost, armyMax, allAir, pretty))
+		entry := min(tile.Planning.Cost, armyMax)
+		if allAir {
+			entry = 100
+		}
+		minimum = min(minimum, max(1, entry)*100)
 	}
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i].ID < ordered[j].ID })
 	positions := movementPositionIndex(ordered)
@@ -69,16 +75,20 @@ func referenceMovement(projection Projection, unitID, targetTileID string, prett
 		return max(abs(dx), abs(dy)) * minimum
 	}
 	type node struct {
-		tileID          string
-		spent, estimate int
-		path            []string
+		tileID                      string
+		spent, estimate, preference int
+		path                        []string
 	}
 	queue := []node{{tileID: mover.TileID, estimate: estimate(tiles[mover.TileID])}}
 	best := map[string]int{mover.TileID: 0}
+	bestPreference := map[string]int{mover.TileID: 0}
 	for len(queue) > 0 {
 		sort.Slice(queue, func(i, j int) bool {
 			if queue[i].estimate != queue[j].estimate {
 				return queue[i].estimate < queue[j].estimate
+			}
+			if queue[i].preference != queue[j].preference {
+				return queue[i].preference < queue[j].preference
 			}
 			if queue[i].spent == queue[j].spent {
 				return queue[i].tileID < queue[j].tileID
@@ -90,7 +100,7 @@ func referenceMovement(projection Projection, unitID, targetTileID string, prett
 		if current.tileID == targetTileID {
 			return current.path, nil
 		}
-		if best[current.tileID] != current.spent {
+		if best[current.tileID] != current.spent || bestPreference[current.tileID] != current.preference {
 			continue
 		}
 		from := tiles[current.tileID]
@@ -100,7 +110,15 @@ func referenceMovement(projection Projection, unitID, targetTileID string, prett
 				continue
 			}
 			dx, dy := projection.tileDelta(from, to)
-			cost := engine.MovementRouteCost(engine.Tile{}, engine.Tile{X: dx, Y: dy}, to.Planning.Cost, armyMax, allAir, pretty)
+			entry := min(to.Planning.Cost, armyMax)
+			if allAir {
+				entry = 100
+			}
+			cost := max(1, entry) * 100
+			preference := current.preference
+			if pretty {
+				preference += abs(dx) + abs(dy)
+			}
 			if !corrected {
 				cost = to.Planning.Cost * 100
 			}
@@ -108,12 +126,13 @@ func referenceMovement(projection Projection, unitID, targetTileID string, prett
 			if !projectedStepAffordable(projection, mover, to.Planning.Cost, current.path) || (to.Planning.EnemyZOC && to.ID != targetTileID) {
 				continue
 			}
-			if previous, seen := best[to.ID]; seen && previous <= spent {
+			if previous, seen := best[to.ID]; seen && (previous < spent || previous == spent && bestPreference[to.ID] <= preference) {
 				continue
 			}
 			best[to.ID] = spent
+			bestPreference[to.ID] = preference
 			path := append(append([]string(nil), current.path...), to.ID)
-			queue = append(queue, node{tileID: to.ID, spent: spent, estimate: spent + estimate(to), path: path})
+			queue = append(queue, node{tileID: to.ID, spent: spent, preference: preference, estimate: spent + estimate(to), path: path})
 		}
 	}
 	return nil, errors.New("no legal visible route")

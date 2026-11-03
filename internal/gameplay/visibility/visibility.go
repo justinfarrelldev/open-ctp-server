@@ -2588,12 +2588,13 @@ func planningTiles(state engine.State, playerID string, visible map[string]bool,
 	return result, nil
 }
 
-// Plan uses released human UnitAstar "pretty path" preferences.
+// Plan uses orientation-neutral route costs and human non-backtracking tie breaks.
+// Released skew-map DecayOrtho is intentionally excluded from this square grid.
 func Plan(projection Projection, unitID, targetTileID string) ([]string, error) {
 	return NewMovementPlanner(projection).Plan(unitID, targetTileID)
 }
 
-// PlanForAI uses the same A* without the human-only directional discount.
+// PlanForAI retains the same primary A* costs without human shape tie breaks.
 func PlanForAI(projection Projection, unitID, targetTileID string) ([]string, error) {
 	return NewMovementPlanner(projection).PlanForAI(unitID, targetTileID)
 }

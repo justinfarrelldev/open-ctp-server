@@ -88,11 +88,11 @@ func TestCorrectedDisembarkPlanningFirstMove(t *testing.T) {
 	}
 }
 
-func TestReleasedAstarProjectionRoutePreferences(t *testing.T) {
+func TestCappedProjectionRouteCostsAndDirectHumanTies(t *testing.T) {
 	p := Projection{Rules: &RulesProjection{Movement: &rules.RuntimeMovement{RetailMovementVersion: 1}}, Units: []UnitProjection{{ID: "u", OwnerID: "a", TileID: "origin", Domain: "land", Movement: 3, MaxMovement: 1}}, Tiles: []TileProjection{{ID: "origin", Planning: &TilePlanning{Cost: 1, Accessible: true, Domains: []string{"land"}}}, {ID: "forest", Y: 1, Planning: &TilePlanning{Cost: 2, Accessible: true, Domains: []string{"land"}}}, {ID: "target", Y: 2, Planning: &TilePlanning{Cost: 1, Accessible: true, Domains: []string{"land"}}}, {ID: "detour", X: 1, Y: 1, Planning: &TilePlanning{Cost: 1, Accessible: true, Domains: []string{"land"}}}}}
 	path, err := Plan(p, "u", "target")
 	if err != nil || len(path) != 2 || path[0] != "forest" {
-		t.Fatalf("human capped/pretty route: %v %v", path, err)
+		t.Fatalf("human capped/direct route: %v %v", path, err)
 	}
 	aiPath, err := PlanForAI(p, "u", "target")
 	if err != nil || len(aiPath) != 2 || aiPath[0] != "detour" {
