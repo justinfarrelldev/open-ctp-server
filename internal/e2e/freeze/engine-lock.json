@@ -843,7 +843,11 @@
     },
     {
       "path": "internal/gameplay/engine/ai_work.go",
-      "sha256": "272ecace9520bef106ce031a8c5207b0ae93db84a6cd1e4ef94a1759df89e1e3"
+      "sha256": "74ba1cf909709395574e8481254f8d7de31cbf010d8f918389111b4172da1404"
+    },
+    {
+      "path": "internal/gameplay/engine/ai_work_admission_cache.go",
+      "sha256": "5ab4536458ab0b08f41118e8f00741c2aae9140fd3e3678288b47c700d6a3052"
     },
     {
       "path": "internal/gameplay/engine/barbarian_bootstrap.go",
@@ -1371,7 +1375,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "70924fb240e9640e761acab4664a8f5ed3014e1d41c3714e1a5a4e6beec53ddd"
+      "sha256": "da57e6a17c5ae7fac81b5fa8fd14b6e262bc47600dc1ec3243c9e5f70115fdd0"
     },
     {
       "path": "internal/gameplay/engine/policy_state.go",

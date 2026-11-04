@@ -20,6 +20,10 @@ Canonical source-envelope preparation declares only the original ten guards,
 scanning unrelated large roots once while preserving raw/typed validation and
 first-error fallback. See [scope and evidence](../docs/canonical-source-json-preparation.md).
 Broader mixed twelve-guard native profiles remain separate work.
+Private canonical work-byte admission and already-validated typed control-envelope
+preparation are bounded pure processing optimizations, never source/work-CAS or
+actor/hash/world authority. See [proof and limits](../docs/private-ai-work-preparation.md).
+The full diplomacy history and all9800 whole-turn acceptance still remain open.
 
 ## Audit scope and findings
 

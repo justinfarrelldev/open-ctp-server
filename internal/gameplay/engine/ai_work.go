@@ -51,6 +51,12 @@ func aiHashValid(value string) bool {
 	return err == nil
 }
 func validateAIWorkData(data json.RawMessage) error {
+	return admittedAIWorkData.validate(data)
+}
+
+// The unchanged first-admission validator. The memo never substitutes for a
+// changed input, failed admission, metadata/digest validation or source authority.
+func validateUncachedAIWorkData(data json.RawMessage) error {
 	if len(data) == 0 || len(data) > MaxAIWorkBytes || !utf8.Valid(data) {
 		return fmt.Errorf("invalid private AI work size/encoding")
 	}

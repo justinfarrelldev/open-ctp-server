@@ -77,6 +77,33 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
   every new profile and existing assertions. Guarded atomic normal-hook publication
   retains unrelated staged/working work; staged extra map guard is moved, not lost.
 
+## Private AI work admission preparation (in progress)
+
+- [x] Read pure canonical work-data admission, current actor/hash/world checks,
+  typed control raw envelope codec and remaining full-history profile. Keep all
+  work-CAS/source factory/state/native checks; no checkpoint authority caching.
+- [x] Actual runtime RED: repeated canonical work32 allocations versus zero;
+  typed control99 versus6 field-copy allocations. Both value/pointer routes use
+  detached owned copies; full original JSON/state/byte-data/base64/nil-empty/UTF8
+  comparisons and unchanged raw optional-history guards pass.
+- [x] Exact valid-byte-only4entry/8MiB FIFO memo, immutable owned keys, errors never
+  cached, disabled/oversized fallback, same-length changed-schema rejection,
+  concurrency/eviction/accounting tests. Actor/turn/sequence/hash/current-world
+  ownership/profile/CAS/factory checks remain ordinary authority. Three repeated
+  focused races pass; independent frozen first-admission/error/byte oracle.
+  Full2050-round diplomacy race still45s timeout; profile confirms old pure JSON
+  work/control reparse removed but remaining runtime-rule cloning/record work.
+  No shortened history, assertion or raised deadline.
+- [x] Full isolated1144top/2051named engine normal and516top/955named AI normal,
+  307top/508named engine races,893consumer and112top/207named entire service races
+  including actual TEMP PostgreSQL/noSKIP. All515top/954named AI races other than
+  the explicitly retained2050-round case pass; governor23.63s, diplomacy still45s
+  timeout. No shortened/reclassified histories, weakened assertions or budgets.
+- [x] Source/privacy/authority self-review, measured retained8MiB/cold-key cost,
+  current kernel scopes, freeze552/vet/build pass. Mixed-world current private/
+  work/evidence/owned races6.19s, all8HTTP-cell SQL cases2.16s and freeze668 pass.
+  Atomic unchanged-hook publication preserves all unrelated staged/working work.
+
 ## Gateway observation-boundary reuse (atomic publication)
 
 - [x] Record pre-command fog after canonical admission, before every actual command;

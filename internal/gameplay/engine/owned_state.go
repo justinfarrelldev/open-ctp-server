@@ -72,6 +72,16 @@ var queueCopyFieldsEnabled = !queueCopyType.Implements(jsonMarshalerType) &&
 	!queueCopyType.Implements(textMarshalerType) &&
 	!reflect.PointerTo(queueCopyType).Implements(textMarshalerType)
 
+// The control decoder guards optional history-version raw keys and trailing
+// syntax only. Typed validated fields cannot represent those ambiguities. Keep
+// complete metadata/work bytes and all upstream state/digest/CAS validation.
+var controlCopyType = reflect.TypeOf(AIControlState{})
+var controlPointerCopyType = reflect.PointerTo(controlCopyType)
+var controlCopyFieldsEnabled = !controlCopyType.Implements(jsonMarshalerType) &&
+	!controlPointerCopyType.Implements(jsonMarshalerType) &&
+	!controlCopyType.Implements(textMarshalerType) &&
+	!controlPointerCopyType.Implements(textMarshalerType)
+
 func customJSONCodec(typ reflect.Type) bool {
 	if typ.NumMethod() == 0 && reflect.PointerTo(typ).NumMethod() == 0 {
 		return false
@@ -140,6 +150,20 @@ func copyJSONStruct(value reflect.Value) (reflect.Value, error) {
 	return next, nil
 }
 
+func copyJSONPointer(value reflect.Value) (reflect.Value, error) {
+	typ := value.Type()
+	if value.IsNil() {
+		return reflect.Zero(typ), nil
+	}
+	copied, err := copyJSONValue(value.Elem())
+	if err != nil {
+		return reflect.Value{}, err
+	}
+	next := reflect.New(typ.Elem())
+	next.Elem().Set(copied)
+	return next, nil
+}
+
 func copyJSONValue(value reflect.Value) (reflect.Value, error) {
 	typ := value.Type()
 	if typ == reflect.TypeOf(RulesPin{}) {
@@ -167,6 +191,14 @@ func copyJSONValue(value reflect.Value) (reflect.Value, error) {
 	if typ == queueCopyType && queueCopyFieldsEnabled {
 		return copyJSONStruct(value)
 	}
+	if controlCopyFieldsEnabled {
+		if typ == controlCopyType {
+			return copyJSONStruct(value)
+		}
+		if typ == controlPointerCopyType {
+			return copyJSONPointer(value)
+		}
+	}
 	if customJSONCodec(typ) {
 		return jsonCodecCopy(value)
 	}
@@ -174,18 +206,9 @@ func copyJSONValue(value reflect.Value) (reflect.Value, error) {
 	case reflect.Struct:
 		return copyJSONStruct(value)
 	case reflect.Pointer:
-		if value.IsNil() {
-			return reflect.Zero(typ), nil
-		}
-		copied, err := copyJSONValue(value.Elem())
-		if err != nil {
-			return reflect.Value{}, err
-		}
-		next := reflect.New(typ.Elem())
-		next.Elem().Set(copied)
-		return next, nil
+		return copyJSONPointer(value)
 	case reflect.Slice:
-		if typ.Elem() != tileCopyType && typ.Elem() != queueCopyType && customJSONCodec(typ.Elem()) {
+		if typ.Elem() != tileCopyType && typ.Elem() != queueCopyType && typ.Elem() != controlCopyType && customJSONCodec(typ.Elem()) {
 			return jsonCodecCopy(value)
 		}
 		if value.IsNil() {
