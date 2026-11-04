@@ -1437,7 +1437,8 @@ func tradeRouteActions(state engine.State, projection Projection, playerID strin
 	if state.NativeTradeRoutes != nil {
 		return nil
 	}
-	if runtime, known := runtimeRules(state); known && runtime.NativeTradeRoutes != nil {
+	runtime, known := runtimeRules(state)
+	if known && runtime.NativeTradeRoutes != nil {
 		// Neither missing source history nor a pure path quote permits the
 		// legacy route body while native creation callbacks remain unavailable.
 		return nil
@@ -1461,19 +1462,24 @@ func tradeRouteActions(state engine.State, projection Projection, playerID strin
 		destinations = append(destinations, city)
 	}
 	maxOutgoing, maxIncoming := projectedTradeRouteCaps(projection)
+	coefficient := 0
+	if known {
+		coefficient = runtime.Constants.CaravanCoefPercent
+	}
+	prepared := prepareLegacyTrade(&state, destinations, coefficient, maxOutgoing, maxIncoming)
 	actions := make([]ActionProjection, 0)
 	for _, source := range owned {
-		if maxOutgoing > 0 && projectedTradeRouteOutgoingCount(state, source.ID) >= maxOutgoing {
+		if maxOutgoing > 0 && prepared.outgoing[source.ID] >= maxOutgoing {
 			continue
 		}
 		for _, destination := range destinations {
 			if source.ID == destination.ID || existing[source.ID+"\x00"+destination.ID] || !projectedTradeAgreementAllows(projection, playerID, destination.OwnerID) {
 				continue
 			}
-			if maxIncoming > 0 && projectedTradeRouteIncomingCount(state, destination.ID) >= maxIncoming {
+			if maxIncoming > 0 && prepared.incoming[destination.ID] >= maxIncoming {
 				continue
 			}
-			if !projectedTradeTransportAllows(state, projection, source, destination) {
+			if !prepared.transportAllows(projection, source, destination) {
 				continue
 			}
 			actions = append(actions, action(engine.CommandCreateTradeRoute, "create-trade-route", source.ID, destination.ID, map[string]string{"source_city_id": source.ID, "destination_city_id": destination.ID}, []string{"source_city_id", "destination_city_id"}))
@@ -1515,11 +1521,7 @@ func projectedTradeRouteTransportCost(state engine.State, source, destination Ci
 	if !sourceOK || !destinationOK {
 		return 0
 	}
-	distance := state.TileDistance(sourceTile, destinationTile)
-	if distance < 1 {
-		distance = 1
-	}
-	return (distance*100*runtime.Constants.CaravanCoefPercent + 50) / 100
+	return projectedTradeCostAtTiles(state, sourceTile, destinationTile, runtime.Constants.CaravanCoefPercent)
 }
 
 func nationForPlayer(state engine.State, playerID string) string {

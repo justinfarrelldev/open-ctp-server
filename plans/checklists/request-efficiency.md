@@ -206,6 +206,21 @@ DTO/body WIP excluded from mixed source. Contract docs/bounded-viewer-action-pre
 Guarded integration must preserve unrelated native/controller/projection/staged
 work; results recorded in root evidence.
 
+## Legacy trade-action preparation (atomic publication)
+
+- [x] Runtime allocation RED616 extra pairwise rule copies→2 preparation allocations
+for identical56 actions. One admitted coefficient, lazy referenced FIRST-ID tile
+handles, once-only cap counts; native guards and all legacy fallbacks unchanged.
+- [x] Frozen3-function oracles72 ordered-action scenarios/500 cost comparisons,
+lazy retention/same-revision changed pin/capacity.915 consumer/freeze normal/893
+actual consumer races/9 actual TEMP-SQL CAS/replay/privacy races PASS/no SKIP;
+vet/build/source review. Freeze547→548 helper only plus visibility hash.
+- [x] CPU9800/16cities/240 full actions measured with explicit scope; no full
+request/AI-turn/goal completion claim. No original source bug attribution.
+- [x] Independently buildable closure committed through unchanged normal hook.
+Guarded publication must preserve mixed native projection/source work; results
+recorded in root evidence. Contract docs/legacy-trade-action-preparation.md.
+
 ## Remaining complete performance objective
 
 - [ ] Routing/planning/neighbor, shared economy/production/source quotes, immutable

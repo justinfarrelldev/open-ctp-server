@@ -1986,6 +1986,10 @@
       "sha256": "96e3456017114cab7e568d75f77f78b6e262f669d54259bb25d89d7d9815acec"
     },
     {
+      "path": "internal/gameplay/visibility/legacy_trade_preparation.go",
+      "sha256": "5ca144706d43aa1e0f29d21852d773fa0800c257201c622240a8a78536f62cfa"
+    },
+    {
       "path": "internal/gameplay/visibility/management_timing.go",
       "sha256": "f05a23dbe1e17324301afcb0a2b6c2c1237c67f98ebf29c1d68e184f0b0fc685"
     },
@@ -2071,7 +2075,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "f53d8eb4fb48767bac2552ed61d37d7f8d2b8ca2523a956bd891e097df8b4940"
+      "sha256": "dfa2bab59b239b987d03f0c6a84b1bd3dd708b0ca456298f2dc6621edba06803"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",
