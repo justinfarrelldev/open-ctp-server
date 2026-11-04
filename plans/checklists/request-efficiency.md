@@ -186,6 +186,26 @@ uncommitted capture mechanics excluded. CPU9800 measurements scoped, not full AI
 Guarded publication must preserve mixed native/manual-cancel/capture work; results
 recorded in root evidence. Contract docs/command-local-route-preparation.md.
 
+## Bounded viewer actions and ZOC (atomic publication)
+
+- [x] Structural5-family whole-map loop RED plus actual legacy alias/unnormalized/
+extreme geometry and park-coincident-cell runtime REDs→GREEN. Preserve exact
+original predicates with conservative legacy fallback, not narrowed behavior.
+- [x] Per-projection known occupancy/neighborhood handles, original traversal and
+city attribution/improvement order; source-first authorized planning ZOC and no
+index for no eligible enemy. No fog/privacy/game mechanics/authority changes.
+- [x] Four frozen-original function oracles,64 projection scenarios complete action/
+payload/order comparisons, positive/nonvacuous cases, full move/ZOC/tiny-wrap/
+alias/hidden/cargo/status tests.819 normal consumers/freeze/797 named actual races/
+9 actual TEMP-SQL CAS/replay/privacy races PASS/no SKIP. Vet/build/source review.
+Same2 exact fullgame failures; row2 GREEN. No acceptance waiver or new CTP2 flaw.
+- [x] Freeze545→547 declares2 private helpers and visibility hash only. CPU9800
+kernels retain explicit extra index memory; not full requests/AI turns. Native
+DTO/body WIP excluded from mixed source. Contract docs/bounded-viewer-action-preparation.md.
+- [x] Independently buildable closure committed through unchanged normal hook.
+Guarded integration must preserve unrelated native/controller/projection/staged
+work; results recorded in root evidence.
+
 ## Remaining complete performance objective
 
 - [ ] Routing/planning/neighbor, shared economy/production/source quotes, immutable

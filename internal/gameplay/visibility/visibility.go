@@ -1696,6 +1696,7 @@ func projectedCitySuggestion(projection Projection, playerID string) string {
 }
 
 func unitActions(projection Projection, playerID string, prepared ...*engine.Inspector) []ActionProjection {
+	var neighborhood *actionNeighborhood
 	tiles := projectedTiles(projection)
 	units := projectedUnits(projection)
 	cities := projectedCities(projection)
@@ -1703,6 +1704,9 @@ func unitActions(projection Projection, playerID string, prepared ...*engine.Ins
 	for _, unit := range projection.Units {
 		if unit.OwnerID != playerID {
 			continue
+		}
+		if neighborhood == nil {
+			neighborhood = prepareActionNeighborhood(projection)
 		}
 		if !unit.InSpace && unit.TransportID == "" {
 			if unit.Asleep {
@@ -1712,7 +1716,7 @@ func unitActions(projection Projection, playerID string, prepared ...*engine.Ins
 			}
 		}
 		if unit.TransportID != "" {
-			actions = append(actions, disembarkActions(projection, tiles, units, unit)...)
+			actions = append(actions, disembarkActions(projection, tiles, units, unit, neighborhood)...)
 			continue
 		}
 		if projectedIndependentUnit(projection, unit, prepared...) && unit.TileID != "" {
@@ -1732,7 +1736,7 @@ func unitActions(projection Projection, playerID string, prepared ...*engine.Ins
 			actions = append(actions, action(engine.CommandFoundCity, "found-city", unit.ID, unit.TileID, map[string]string{"unit_id": unit.ID, "city_id": "client-city-" + unit.ID, "name": projectedCitySuggestion(projection, playerID)}, []string{"unit_id", "city_id", "name"}))
 		}
 		actions = append(actions, upgradeActions(projection, unit)...)
-		actions = append(actions, moveActions(projection, tiles, unit)...)
+		actions = append(actions, moveActions(projection, tiles, unit, neighborhood)...)
 		actions = append(actions, embarkActions(projection, unit, prepared...)...)
 		actions = append(actions, combatActions(projection, tiles, unit)...)
 		actions = append(actions, bombardActions(projection, tiles, unit)...)
@@ -1743,8 +1747,8 @@ func unitActions(projection Projection, playerID string, prepared ...*engine.Ins
 		actions = append(actions, expelActions(projection, tiles, unit)...)
 		actions = append(actions, sueUnitActions(projection, tiles, unit)...)
 		actions = append(actions, specialActions(projection, tiles, cities, unit, playerID)...)
-		actions = append(actions, terrainActions(projection, tiles, unit)...)
-		actions = append(actions, createParkActions(projection, tiles, unit)...)
+		actions = append(actions, terrainActions(projection, tiles, unit, neighborhood)...)
+		actions = append(actions, createParkActions(projection, tiles, unit, neighborhood)...)
 	}
 	return actions
 }
@@ -1754,6 +1758,8 @@ func publicWorksTerrainActions(projection Projection, playerID string) []ActionP
 		return nil
 	}
 	tiles := projectedTiles(projection)
+	neighborhood := prepareActionNeighborhood(projection)
+	improvements := orderedTerrainImprovements(*projection.Rules)
 	actions := make([]ActionProjection, 0)
 	seen := make(map[string]bool)
 	for _, city := range projection.Cities {
@@ -1764,11 +1770,11 @@ func publicWorksTerrainActions(projection Projection, playerID string) []ActionP
 		if !ok || cityTile.Stale {
 			continue
 		}
-		for _, tile := range projection.Tiles {
-			if tile.Stale || tile.ID == "" || (tile.ID != city.TileID && !projection.adjacent(cityTile, tile)) {
+		for _, tile := range neighborhood.neighbors(projection, cityTile, true) {
+			if tile.Stale || tile.ID == "" {
 				continue
 			}
-			for _, improvement := range orderedTerrainImprovements(*projection.Rules) {
+			for _, improvement := range improvements {
 				if terrainImprovementBlockedByAdvance(projection, improvement) || terrainImprovementBlockedByTerrain(improvement, tile.Terrain) || terrainImprovementBlockedByOverlay(*projection.Rules, improvement, tile) {
 					continue
 				}
@@ -1937,7 +1943,7 @@ func sueUnitActions(projection Projection, tiles map[string]TileProjection, unit
 	return actions
 }
 
-func createParkActions(projection Projection, tiles map[string]TileProjection, unit UnitProjection) []ActionProjection {
+func createParkActions(projection Projection, tiles map[string]TileProjection, unit UnitProjection, prepared ...*actionNeighborhood) []ActionProjection {
 	if unit.TileID == "" || unit.Movement < 1 || !hasEffect(unit.Effects, engine.EffectSpecialCreatePark) {
 		return nil
 	}
@@ -1946,7 +1952,7 @@ func createParkActions(projection Projection, tiles map[string]TileProjection, u
 		return nil
 	}
 	actions := make([]ActionProjection, 0)
-	for _, tile := range projection.Tiles {
+	for _, tile := range preparedActionNeighborhood(projection, prepared).parkCandidates(projection, origin) {
 		if tile.Stale || tile.Pollution <= 0 || projection.tileDistance(origin, tile) > 1 {
 			continue
 		}
@@ -1955,7 +1961,7 @@ func createParkActions(projection Projection, tiles map[string]TileProjection, u
 	return actions
 }
 
-func moveActions(projection Projection, tiles map[string]TileProjection, unit UnitProjection) []ActionProjection {
+func moveActions(projection Projection, tiles map[string]TileProjection, unit UnitProjection, prepared ...*actionNeighborhood) []ActionProjection {
 	if unit.TileID == "" || unit.Domain == "" {
 		return nil
 	}
@@ -1963,15 +1969,10 @@ func moveActions(projection Projection, tiles map[string]TileProjection, unit Un
 	if !ok {
 		return nil
 	}
-	occupied := make(map[string]bool)
-	for _, other := range projection.Units {
-		if other.OwnerID != unit.OwnerID && other.TileID != "" {
-			occupied[other.TileID] = true
-		}
-	}
+	neighborhood := preparedActionNeighborhood(projection, prepared)
 	actions := make([]ActionProjection, 0)
-	for _, tile := range projection.Tiles {
-		if tile.Stale || tile.ID == unit.TileID || tile.Planning == nil || !tile.Planning.Accessible || !projectedStepAffordable(projection, unit, tile.Planning.Cost, nil) || !projectedCanEnter(projection, unit, tile) || occupied[tile.ID] || !projection.adjacent(origin, tile) {
+	for _, tile := range neighborhood.neighbors(projection, origin, false) {
+		if tile.Stale || tile.ID == unit.TileID || tile.Planning == nil || !tile.Planning.Accessible || !projectedStepAffordable(projection, unit, tile.Planning.Cost, nil) || !projectedCanEnter(projection, unit, tile) || neighborhood.foreignAt(tile.ID, unit.OwnerID) {
 			continue
 		}
 		actions = append(actions, action(engine.CommandMoveUnit, "move", unit.ID, tile.ID, map[string]any{"unit_id": unit.ID, "path": []string{tile.ID}}, []string{"unit_id", "path"}))
@@ -2045,15 +2046,15 @@ func projectedUnitCargoClasses(unit UnitProjection) []string {
 	}
 }
 
-func disembarkActions(projection Projection, tiles map[string]TileProjection, units map[string]UnitProjection, unit UnitProjection) []ActionProjection {
+func disembarkActions(projection Projection, tiles map[string]TileProjection, units map[string]UnitProjection, unit UnitProjection, prepared ...*actionNeighborhood) []ActionProjection {
 	transport, ok := units[unit.TransportID]
 	origin, tileOK := tiles[transport.TileID]
 	if !ok || !tileOK || !engine.HasMovementAllowance(unit.Movement, unit.FirstMove) || unit.Domain == "" {
 		return nil
 	}
 	actions := make([]ActionProjection, 0)
-	for _, tile := range projection.Tiles {
-		if tile.Stale || tile.Planning == nil || !tile.Planning.Accessible || tile.Planning.EnemyZOC || !projectedCanEnter(projection, unit, tile) || !projectedStepAffordable(projection, unit, tile.Planning.Cost, nil) || !projection.adjacent(origin, tile) {
+	for _, tile := range preparedActionNeighborhood(projection, prepared).neighbors(projection, origin, false) {
+		if tile.Stale || tile.Planning == nil || !tile.Planning.Accessible || tile.Planning.EnemyZOC || !projectedCanEnter(projection, unit, tile) || !projectedStepAffordable(projection, unit, tile.Planning.Cost, nil) {
 			continue
 		}
 		actions = append(actions, action(engine.CommandDisembark, "disembark", unit.ID, tile.ID, map[string]string{"unit_id": unit.ID, "tile_id": tile.ID}, []string{"unit_id", "tile_id"}))
@@ -2268,7 +2269,7 @@ func partyActionAllowed(projection Projection, targetPlayerID string) bool {
 	return true
 }
 
-func terrainActions(projection Projection, tiles map[string]TileProjection, unit UnitProjection) []ActionProjection {
+func terrainActions(projection Projection, tiles map[string]TileProjection, unit UnitProjection, prepared ...*actionNeighborhood) []ActionProjection {
 	if unit.TileID == "" || unit.Movement < 1 || projection.Diplomacy == nil || !hasEffect(unit.Effects, engine.EffectSpecialTerraform) {
 		return nil
 	}
@@ -2278,8 +2279,8 @@ func terrainActions(projection Projection, tiles map[string]TileProjection, unit
 	}
 	actions := make([]ActionProjection, 0)
 	terraformCost, terraformTurns := effectValue(unit.Effects, engine.EffectSpecialTerraform), effectValue(unit.Effects, engine.EffectSpecialTerraformTurns)
-	for _, tile := range projection.Tiles {
-		if tile.Stale || !projection.adjacent(origin, tile) || tileHasPendingOverlay(tile) {
+	for _, tile := range preparedActionNeighborhood(projection, prepared).neighbors(projection, origin, false) {
+		if tile.Stale || tileHasPendingOverlay(tile) {
 			continue
 		}
 		if tile.Terrain == engine.TerrainForest && terraformCost > 0 && terraformTurns > 0 && projection.Diplomacy.PublicWorks >= terraformCost {
@@ -2596,18 +2597,7 @@ func planningTiles(state engine.State, playerID string, visible map[string]bool,
 	if !runtime.Movement.ZOCStopsPath {
 		return result, nil
 	}
-	for _, unit := range state.Units {
-		if unit.OwnerID == playerID || !unit.ZOC || unit.TransportID != "" || !unitVisibleToPlayer(state, playerID, visible, unit) {
-			continue
-		}
-		for tileID, planning := range result {
-			tile, _ := tileByID(state.Tiles, tileID)
-			source, ok := tileByID(state.Tiles, unit.TileID)
-			if ok && state.Adjacent(source, tile) {
-				planning.EnemyZOC = true
-			}
-		}
-	}
+	markPlanningEnemyZOC(state, playerID, visible, result)
 	return result, nil
 }
 

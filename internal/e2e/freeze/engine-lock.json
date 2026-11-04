@@ -1974,6 +1974,10 @@
       "sha256": "505421f81d8d0782901b26c98ce1b7f67f2adacb3d48e81b1b2a4040aef29db0"
     },
     {
+      "path": "internal/gameplay/visibility/action_neighborhood.go",
+      "sha256": "b5e946edae97695c0528aa432e49d9446d378ac54e9e88baf5bb9cad9b71ffe2"
+    },
+    {
       "path": "internal/gameplay/visibility/governors.go",
       "sha256": "f147ae22752fe892f5937107e06378141fd4181708eca0a5fe385ec527418e54"
     },
@@ -2030,6 +2034,10 @@
       "sha256": "feaa6485fa56217005ee17b70fe8d9dbbc9e516d60b2e7a610ec7e6c0efa123f"
     },
     {
+      "path": "internal/gameplay/visibility/planning_indexes.go",
+      "sha256": "274461d0ac875f1eb692195db353a9a92363a40eb0dd36a1afca95f44eb48314"
+    },
+    {
       "path": "internal/gameplay/visibility/player_identity.go",
       "sha256": "d7c76e5fd1a61d05fe8b5153ccf9db0356000b4bdd5981beeeb545686d366da9"
     },
@@ -2063,7 +2071,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "99362d9dbd0411d655e1d2ce1b18eecd002f1bbb8880c5b47c8d2ab6baf45e56"
+      "sha256": "f53d8eb4fb48767bac2552ed61d37d7f8d2b8ca2523a956bd891e097df8b4940"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",
