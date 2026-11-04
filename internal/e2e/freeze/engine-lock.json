@@ -1006,6 +1006,10 @@
       "sha256": "a53174105a536afbad7fa65e07c4fb365adc6117eed89a242662aceb78c1581a"
     },
     {
+      "path": "internal/gameplay/engine/movement_pruning_preparation.go",
+      "sha256": "f9a15a1ceb0db40f1ee85d7b9853b3d826288f49cd80ba8972cbdfd1c18b37fb"
+    },
+    {
       "path": "internal/gameplay/engine/movement_route.go",
       "sha256": "d2e7eeacefd86e6a30ed4910fdb7223278c6902e89fd1f1fb4893117700ff3b2"
     },
@@ -1391,7 +1395,7 @@
     },
     {
       "path": "internal/gameplay/engine/retained_movement.go",
-      "sha256": "999ed6ae414f2909b4cfd0e400e371742df1bd330eec53360688f2378e9b47d3"
+      "sha256": "c15bbc2af8fc962eff9f4e5b16d0c2d3746671b8baeb6e3ed26f556cef34dff1"
     },
     {
       "path": "internal/gameplay/engine/river_geometry.go",

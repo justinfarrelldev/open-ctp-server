@@ -127,6 +127,26 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
  pre-commit hook. Guarded integration must preserve mixed native engine/staged
  freeze work and audit exact reverse patches; results recorded in root evidence.
 
+## Actual-input movement-order pruning preparation (atomic publication)
+
+- [x] Audit actual physical validity dependencies; do not skip stale canonical
+ orders on unchanged commands. Keep every check and stop notification.
+- [x] Structural repeated-scan RED and runtime referenced-cohort2112→64 handle
+ RED→GREEN. FIRST-ID handles for actual post-state player/unit/first-army cohorts,
+ early-stop scans, no cached verdict/foreign authority. Small cohorts no allocation.
+- [x] Frozen80-case matrix plus actual canonical192 stale orders/private bounded
+ notices and alias/current-flag/memory regressions. Shared unchanged predicate;
+ no callbacks/entity changes within synchronous borrowed-view lifetime.
+- [x] Isolated1105 engine/1916 named normal;106 relevant/315 named actual races;
+ 690 consumer/freeze normal/668 consumer actual races/9 actual TEMP-SQL CAS/replay/
+ privacy races PASS/no SKIP. Vet/build/source review pass. Freeze541→542 helper
+ only, retained movement hash update. Same two known fullgame failure bodies;
+ diplomatic row2 GREEN. CPU9800 measurements include explicit transient-map cost.
+- [x] Independently buildable workflow committed through the unchanged normal
+ pre-commit hook. Guarded integration must preserve mixed manual-order cancellation,
+ routing/native work and audit exact reverse patches; results recorded in root
+ evidence. Contract docs/movement-pruning-preparation.md.
+
 ## Remaining complete performance objective
 
 - [ ] Routing/planning/neighbor, shared economy/production/source quotes, immutable

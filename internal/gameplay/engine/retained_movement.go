@@ -114,38 +114,15 @@ func cancelManualMovementOrders(state *State, command Command) {
 }
 
 func movementOrderValid(state State, order MovementOrder) bool {
-	player, ok := playerByIDValue(state, order.PlayerID)
-	if !ok || player.Lifecycle != PlayerActive {
-		return false
-	}
-	unit, ok := unitByID(state, order.UnitID)
-	if !ok || unit.ArmyID != order.ArmyID {
-		return false
-	}
-	ids := []string{unit.ID}
-	if order.ArmyID != "" {
-		army, ok := armyByID(&state, order.ArmyID)
-		if !ok {
-			return false
-		}
-		ids = army.UnitIDs
-	}
-	if len(ids) != len(order.UnitIDs) {
-		return false
-	}
-	for _, id := range ids {
-		member, ok := unitByID(state, id)
-		if !ok || !containsString(order.UnitIDs, id) || member.OwnerID != order.PlayerID || member.TileID != order.TileID || member.TransportID != "" || member.InSpace || member.Asleep || member.Fortified {
-			return false
-		}
-	}
-	return true
+	view := movementOrderValidator{state: &state}
+	return view.valid(order)
 }
 
 func pruneMovementOrders(state *State) {
+	view := prepareMovementOrderValidator(state)
 	kept := state.MovementOrders[:0]
 	for _, order := range state.MovementOrders {
-		if movementOrderValid(*state, order) {
+		if view.valid(order) {
 			kept = append(kept, order)
 		} else {
 			movementOrderNotice(state, order, "stopped")
