@@ -16,6 +16,10 @@ Queued-envelope JSON work preserves complete copies and strict raw admission;
 see [its proof and timing limits](../docs/queued-envelope-json-work.md). It does
 not authorize removing queued trials or callback validation. Broader native quote,
 changed-view dependency and whole-turn acceptance work remains open.
+Canonical source-envelope preparation declares only the original ten guards,
+scanning unrelated large roots once while preserving raw/typed validation and
+first-error fallback. See [scope and evidence](../docs/canonical-source-json-preparation.md).
+Broader mixed twelve-guard native profiles remain separate work.
 
 ## Audit scope and findings
 

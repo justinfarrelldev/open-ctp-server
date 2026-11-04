@@ -1634,34 +1634,7 @@ func DecodeCanonicalStateJSON(data []byte) (State, error) {
 }
 
 func decodeCanonicalStateJSON(data []byte) (State, error) {
-	if err := validateDiplomaticProtocolJSON(data); err != nil {
-		return State{}, err
-	}
-	if err := validateNativeWorldGoodsJSON(data); err != nil {
-		return State{}, err
-	}
-	if err := validateNativeTradeStateJSON(data); err != nil {
-		return State{}, err
-	}
-	if err := validateNativeUnitMovementStateJSON(data); err != nil {
-		return State{}, err
-	}
-	if err := validateNativeUnitHealthStateJSON(data); err != nil {
-		return State{}, err
-	}
-	if err := validateSourceCellEnvironmentJSON(data); err != nil {
-		return State{}, err
-	}
-	if err := validateNativeWorldStateJSON(data); err != nil {
-		return State{}, err
-	}
-	if err := validateNativeSourceTurnJSON(data); err != nil {
-		return State{}, err
-	}
-	if err := validateNativeTransitStateJSON(data); err != nil {
-		return State{}, err
-	}
-	if err := validateNativePhysicalOrderStateJSON(data); err != nil {
+	if err := validateCanonicalSourceJSONForDecode(data); err != nil {
 		return State{}, err
 	}
 	var state State

@@ -27,7 +27,10 @@ func TestOwnedQueueCopyDoesNotReparseTypedEnvelopes(t *testing.T) {
 		reference[n] = plainQueueCopyReference(queue[n])
 	}
 	measure := func(value any) float64 {
-		return testing.AllocsPerRun(5, func() {
+		// Race builds deliberately discard sync.Pool entries randomly. Average
+		// enough complete copies for the SAME +8 allocation gate; five samples
+		// confounded JSON pool churn with envelope reparsing.
+		return testing.AllocsPerRun(1024, func() {
 			if _, err := copyJSONValue(reflect.ValueOf(value)); err != nil {
 				t.Fatal(err)
 			}

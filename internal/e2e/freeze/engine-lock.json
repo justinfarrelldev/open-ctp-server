@@ -854,6 +854,10 @@
       "sha256": "7d8b09e8103faf59e6036bac39184e0b99c29f29e904f3f93ef6fdf56ea0fe7c"
     },
     {
+      "path": "internal/gameplay/engine/canonical_source_json.go",
+      "sha256": "c5b31d68c5531d346083cc9e64efc8c526afbcfe34f5a90598a04a78255e53b8"
+    },
+    {
       "path": "internal/gameplay/engine/cities.go",
       "sha256": "b18bf2cdf3f6aa5d503c5ec59d2ce810b8e0e048837d495146a8cb18dd4e73a1"
     },
@@ -955,7 +959,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "2fb4ad126ecde9c905d40ce4781e39481f1b6692701f258bc6e4fd5fecfb7eec"
+      "sha256": "5f7016d3040f6cf90c73f62111f823098b573ef9d4002909776319d1228da074"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",

@@ -40,6 +40,43 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
   test/55s outer bounds, but little margin; intermediate profiled version still
   timed out in replay. No shortened history, budget increase or full-AI claim.
 
+## Canonical source-envelope scan preparation (in progress)
+
+- [x] Profile full2050-negotiation/>4096-event diplomacy history without shortening
+  restarts/history/assertions or original45s/55s bounds. It still times out; root
+  guard JSON work is a candidate, not yet a verified fix.
+- [x] Read all ten original raw guards and the newer uncommitted twelve-guard
+  projection. Preserve original ten/profile selection in the isolated closure;
+  do not publish two unrelated new native roots from mixed work.
+- [x] Runtime allocation-byte RED:1MiB unrelated root payload52.5MB across ten
+  scans versus5.25MB one-root reference. Guard/null/duplicate/escaped/Unicode/
+  malformed corpus first passes original pipeline, then optimized. Complete ten
+  positive selected state constructors and last-field attacks match old decode.
+  An exploratory malformed-unit crash suspicion did NOT reproduce; no bug claim.
+- [x] One root pass with exact ordered relevant child envelopes, unchanged guard/
+  child/typed validation and ownership; no map last-key loss. Refined test oracle
+  is independent of production dispatch. New test names/files do not overwrite
+  the broader mixed twelve-guard WIP or its existing CPU budget assertion.
+  Memory budget GREEN5.26MB; full positive differential races pass22.08s.
+  Entire2050-round diplomacy race still times out45s; not closed by this kernel.
+- [x] First-error regression RED→fallback GREEN; keep strict projection helper
+  contract and use separate decode wrapper, preserving broader WIP strict tests.
+  Independent raw/positive oracle stays ten guards; error order follows current
+  selected guard list so independently added profiles remain authoritative.
+- [x] Current isolated1135top/2042named normal engine passes/noSKIP;266top/436named
+  relevant engine races,893consumer and entire112top/207named service races
+  including actual TEMP SQL pass/noSKIP. Late old queue allocation test exposed
+  random race sync.Pool sampling noise;1024 samples retain the SAME +8 gate,
+  three complete repeated races pass (more work, no weakened assertion/history).
+- [x] Final unchanged governor full-history race26.39s under original45s/55s;
+  entire2050-round diplomacy still times out45s, no parent gate waiver. Allocation/
+  CPU scope explicit; thorough raw/ownership/privacy review, freeze551/vet/build
+  pass. No CTP2 flaw count added for Go-only regressions or nonreproduced suspicion.
+- [x] Mixed twelve-guard/current-source exact-error/strict CPU/new differential
+  races35.52s, actual8 HTTP/cell TEMP SQL cases2.16s and freeze667 pass; preserve
+  every new profile and existing assertions. Guarded atomic normal-hook publication
+  retains unrelated staged/working work; staged extra map guard is moved, not lost.
+
 ## Gateway observation-boundary reuse (atomic publication)
 
 - [x] Record pre-command fog after canonical admission, before every actual command;
