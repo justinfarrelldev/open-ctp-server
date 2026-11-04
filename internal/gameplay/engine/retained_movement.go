@@ -159,9 +159,22 @@ func advanceMovementOrder(state *State, order *MovementOrder, runtime *rules.Run
 		movementOrderNotice(state, *order, "stopped")
 		return false
 	}
+	// Only immutable tile geometry is reused inside this owned movement body.
+	// All current detection/budgets/destination facts are prepared again per step.
+	var geometry *movementRouteGeometry
+	var waitingPath []string // reachability only; never a cached next-step choice
 	// At most one step per map tile, independent of client distance/movement input.
 	for step := 0; step <= len(state.Tiles); step++ {
-		from, ok := tileByID(*state, order.TileID)
+		var from Tile
+		var ok bool
+		if geometry == nil {
+			from, ok = tileByID(*state, order.TileID)
+		} else {
+			geometry = prepareMovementRouteGeometry(*state, geometry)
+			if index, known := geometry.byID[order.TileID]; known {
+				from, ok = state.Tiles[index], true
+			}
+		}
 		if !ok {
 			break
 		}
@@ -169,11 +182,26 @@ func advanceMovementOrder(state *State, order *MovementOrder, runtime *rules.Run
 			movementOrderNotice(state, *order, "completed")
 			return false
 		}
-		to, found := nextMovementStep(*state, *order, runtime)
+		geometry = prepareMovementRouteGeometry(*state, geometry)
+		prepared, known := prepareMovementRoute(*state, *order, runtime, geometry)
+		if !known {
+			break
+		}
+		if prepared.canWaitOnPath(waitingPath) {
+			return true
+		}
+		to, found := prepared.minimumDirectPrefix()
+		if found {
+			waitingPath = nil
+		} else {
+			to, found = prepared.search()
+			waitingPath = prepared.path
+		}
 		if !found {
 			break
 		}
-		cost, ok := terrainCost(*state, runtime, to.ID)
+		firstCostTile := state.Tiles[geometry.byID[to.ID]]
+		cost, ok := terrainCostAtTile(*state, runtime, firstCostTile)
 		if !ok {
 			break
 		}
@@ -208,6 +236,11 @@ func advanceMovementOrder(state *State, order *MovementOrder, runtime *rules.Run
 			break
 		}
 		order.TileID = to.ID
+		if len(waitingPath) > 0 && waitingPath[0] == to.ID {
+			waitingPath = waitingPath[1:]
+		} else {
+			waitingPath = nil
+		}
 		if to.X == order.TargetX && to.Y == order.TargetY {
 			movementOrderNotice(state, *order, "completed")
 			return false

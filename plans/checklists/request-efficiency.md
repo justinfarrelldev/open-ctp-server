@@ -166,6 +166,26 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
  Guarded publication must preserve unrelated native/routing/staged work; results
  recorded in root evidence. Contract docs/revision-aware-stream-reads.md.
 
+## Command-local authoritative routing preparation (atomic publication)
+
+- [x] Runtime allocation RED11143→under1000 plus located-work structural RED;
+ detector-first spatial occupancy/stack/city/ZOC and located entry costs, immutable
+ command-local geometry only. Every step freshly admits current cohort/fuel/sight.
+- [x] Unique minimum primary/secondary prefix proof and complete fresh exhausted
+ reachability proof only. AI ties/wrap/unknown/blocked/ambiguous cases full A*;
+ FIRST-ID/LAST-coordinate semantics and ordinary validation preserved.
+- [x] Frozen original A* oracle768 cases, actual-body/canonical/budget/notices/RNG,
+128pin/domain/cap and alias/wait/geometry tests.1120 engine/1993 named normal;
+142 relevant/388 named actual races;703 consumer/freeze normal/681 consumer races/
+9 actual TEMP-SQL CAS/replay/privacy races PASS/noSKIP. Vet/build/source review.
+Same two exact fullgame failure bodies; diplomatic row2 GREEN, no waiver.
+- [x] Freeze542→545 declares only3 private helpers,3 existing source hashes; cost/
+AI tie and committed city/prior-war policy unchanged. Manual cancellation and
+uncommitted capture mechanics excluded. CPU9800 measurements scoped, not full AI.
+- [x] Independently buildable closure committed through unchanged normal hook.
+Guarded publication must preserve mixed native/manual-cancel/capture work; results
+recorded in root evidence. Contract docs/command-local-route-preparation.md.
+
 ## Remaining complete performance objective
 
 - [ ] Routing/planning/neighbor, shared economy/production/source quotes, immutable

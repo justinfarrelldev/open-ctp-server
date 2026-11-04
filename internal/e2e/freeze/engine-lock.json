@@ -1003,7 +1003,7 @@
     },
     {
       "path": "internal/gameplay/engine/movement_policy.go",
-      "sha256": "a53174105a536afbad7fa65e07c4fb365adc6117eed89a242662aceb78c1581a"
+      "sha256": "538766544d7fa6d7f6112deb71b69ad327a90a2a514a5e949e7fe36531318433"
     },
     {
       "path": "internal/gameplay/engine/movement_pruning_preparation.go",
@@ -1011,11 +1011,23 @@
     },
     {
       "path": "internal/gameplay/engine/movement_route.go",
-      "sha256": "d2e7eeacefd86e6a30ed4910fdb7223278c6902e89fd1f1fb4893117700ff3b2"
+      "sha256": "9598ebfb1f78617661873605d59924432a194a8d31b4cdd99e09683e21891c48"
+    },
+    {
+      "path": "internal/gameplay/engine/movement_route_prefix.go",
+      "sha256": "1efd4149755d9354b89c37e15d924ae5cff8181a11a4078392a4055a8db2289e"
+    },
+    {
+      "path": "internal/gameplay/engine/movement_route_preparation.go",
+      "sha256": "59b8b8609fa03aa3cc4d904142f0c88252d2552464cadd6af36e06e82400fd55"
     },
     {
       "path": "internal/gameplay/engine/movement_sight.go",
       "sha256": "a06459bb3655a9b08617c35c0199d19a8587eabf9c4ae57e928842dc1fa7fad3"
+    },
+    {
+      "path": "internal/gameplay/engine/movement_spatial_index.go",
+      "sha256": "d5291b951b013c327098796597ef1d24b3e0dcdaf153601362c00a3dc739dfed"
     },
     {
       "path": "internal/gameplay/engine/native_army_order.go",
@@ -1395,7 +1407,7 @@
     },
     {
       "path": "internal/gameplay/engine/retained_movement.go",
-      "sha256": "c15bbc2af8fc962eff9f4e5b16d0c2d3746671b8baeb6e3ed26f556cef34dff1"
+      "sha256": "6bbabe09aa3262be530dcf184607f9e5a7b55d57a38377e138d6ef7122a34bea"
     },
     {
       "path": "internal/gameplay/engine/river_geometry.go",

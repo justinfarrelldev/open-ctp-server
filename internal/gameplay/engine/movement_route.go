@@ -40,23 +40,30 @@ func (q *routeQueue) Pop() any     { old := *q; n := old[len(old)-1]; *q = old[:
 
 // nextMovementStep uses released UnitAstar-style A* over a visible route, or explores a reachable
 // visible frontier toward an unseen destination. Stable ID ties make replay
-// independent of map/slice iteration. Replanning after every step incorporates
-// newly revealed terrain and changing obstacles without persisting hidden paths.
+// independent of map/slice iteration. Every step re-admits current observations;
+// only a proven unique minimum-cost prefix avoids full A*. No hidden path is persisted.
 func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRules) (Tile, bool) {
-	visible := MovementSight(state, order.PlayerID, true)
-	// Keep execution's full state separate: routing sees only detected units.
-	known := state
-	known.Units = nil
-	for _, unit := range state.Units {
-		if MovementUnitVisible(state, order.PlayerID, visible, unit) {
-			known.Units = append(known.Units, unit)
-		}
+	prepared, known := prepareMovementRoute(state, order, runtime, nil)
+	if !known {
+		return Tile{}, false
 	}
+	if first, proven := prepared.minimumDirectPrefix(); proven {
+		return first, true
+	}
+	return prepared.search()
+}
+
+// Full unchanged A* fallback remains separate from the proven unique-prefix
+// shortcut, allowing direct differential verification of every shortcut choice.
+func (p *preparedMovementRoute) search() (Tile, bool) {
+	p.path = nil
+	state, order, runtime := p.state, p.order, p.runtime
+	visible, known, spatial := p.visible, p.known, p.spatial
+	movers, domains := p.group.movers, p.group.domains
+	armyMax, allAir, pretty := p.group.armyMax, p.group.allAir, p.group.pretty
 	tiles := map[string]Tile{}
-	coordinates := map[[2]int]string{}
 	targetID := ""
 	for _, tile := range state.Tiles {
-		coordinates[[2]int{tile.X, tile.Y}] = tile.ID
 		if visible[tile.ID] {
 			tiles[tile.ID] = tile
 			if tile.X == order.TargetX && tile.Y == order.TargetY {
@@ -64,39 +71,16 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 			}
 		}
 	}
-	leader, ok := unitByID(state, order.UnitID)
-	if !ok {
-		return Tile{}, false
-	}
-	movers := make([]*Unit, 0, len(order.UnitIDs))
-	for _, id := range order.UnitIDs {
-		member, ok := unitByID(state, id)
-		if !ok {
-			return Tile{}, false
-		}
-		movers = append(movers, member)
-	}
-	domains := movementDomains(state, *leader)
-	armyMax := int(^uint(0) >> 1)
-	allAir := true
-	for _, member := range movers {
-		allowance := member.MaxMovement
-		if definition, ok := runtime.Unit(member.TypeID); ok {
-			allowance = definition.Movement
-		}
-		if allowance < 1 {
-			allowance = runtime.Starter.Movement
-		}
-		armyMax = min(armyMax, max(1, allowance))
-		allAir = allAir && member.Domain == DomainAir
-	}
-	player, _ := playerByIDValue(state, order.PlayerID)
-	pretty := player.Controller != ControllerAI
 	// Unlike the original nearby-world heuristic, this lower bound reads only
 	// visible costs and cannot overestimate after capped/pretty entry costs.
 	minimum := int(^uint(0) >> 1)
-	for id := range tiles {
-		if cost, ok := terrainCost(state, runtime, id); ok {
+	costs := make(map[string]int, len(tiles))
+	for _, tile := range tiles {
+		// ID wrappers historically resolve FIRST, even for ambiguous legacy
+		// arrays; the visible route-node map intentionally retains LAST.
+		first := state.Tiles[spatial.byID[tile.ID]]
+		if cost, ok := terrainCostAtTile(state, runtime, first); ok {
+			costs[tile.ID] = cost
 			minimum = min(minimum, MovementRouteCost(Tile{}, Tile{}, cost, armyMax, allAir, pretty))
 		}
 	}
@@ -121,7 +105,11 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 		}
 		from := tiles[current.id]
 		if current.id == targetID {
-			return firstRouteTile(tiles, previous, order.TileID, current.id)
+			first, found := firstRouteTile(tiles, previous, order.TileID, current.id)
+			if found {
+				p.path = movementRoutePath(previous, order.TileID, current.id)
+			}
+			return first, found
 		}
 		neighbors := []string{}
 		boundary := false
@@ -131,8 +119,12 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 					continue
 				}
 				point, valid := state.coordinate(from.X+dx, from.Y+dy)
-				id, exists := coordinates[point]
-				if !valid || !exists || id == current.id {
+				index, exists := spatial.coordinates[point]
+				if !valid || !exists {
+					continue
+				}
+				id := spatial.tiles[index].ID
+				if id == current.id {
 					continue
 				}
 				if !visible[id] {
@@ -142,7 +134,7 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 				neighbors = append(neighbors, id)
 			}
 		}
-		zoc := current.id != order.TileID && !moversIgnoreZOC(movers) && inEnemyZOC(known, runtime, order.PlayerID, current.id, domains)
+		zoc := current.id != order.TileID && !moversIgnoreZOC(movers) && spatial.inEnemyZOC(known, runtime, order.PlayerID, from, domains)
 		if targetID == "" && (boundary || zoc) && current.id != order.TileID {
 			distance := state.routeEstimate(from, target, 1)
 			if distance < frontierDistance || (distance == frontierDistance && (frontier == "" || current.cost < best[frontier] || (current.cost == best[frontier] && (current.preference < bestPreference[frontier] || current.preference == bestPreference[frontier] && current.id < frontier)))) {
@@ -155,23 +147,14 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 		sort.Strings(neighbors)
 		for _, id := range neighbors {
 			to := tiles[id]
-			if !canEnterMovementTile(known, runtime, order.PlayerID, movers, domains, to) {
+			if !spatial.canEnter(known, runtime, order.PlayerID, movers, domains, to) {
 				continue
 			}
-			cost, ok := terrainCost(state, runtime, id)
+			cost, ok := costs[id]
 			if !ok {
 				continue
 			}
-			possible := true
-			for _, member := range movers {
-				cost := UnitStepCost(runtime.Movement.RetailMovementVersion, member.Domain, cost)
-				if member.MaxFuel > 0 && (member.MaxFuel < cost || (member.Fuel < cost && !unitCanRefuel(state, *member))) {
-					possible = false
-				}
-				if runtime.Movement.RetailMovementVersion != 1 && refreshedUnitMovement(state, *member, runtime.Starter.Movement) < cost {
-					possible = false
-				}
-			}
+			possible := p.group.possible(state, runtime, cost)
 			cost = state.routeCost(from, to, cost, armyMax, allAir, pretty)
 			if !possible || current.cost > int(^uint(0)>>1)-cost {
 				continue
@@ -201,6 +184,24 @@ func firstRouteTile(tiles map[string]Tile, previous map[string]string, origin, t
 	}
 	tile, ok := tiles[target]
 	return tile, ok && previous[target] == origin
+}
+
+func movementRoutePath(previous map[string]string, origin, target string) []string {
+	path := []string{}
+	for count := 0; count <= len(previous); count++ {
+		if target == origin {
+			for i, j := 0, len(path)-1; i < j; i, j = i+1, j-1 {
+				path[i], path[j] = path[j], path[i]
+			}
+			return path
+		}
+		path = append(path, target)
+		target = previous[target]
+		if target == "" {
+			return nil
+		}
+	}
+	return nil
 }
 
 func absInt(value int) int {

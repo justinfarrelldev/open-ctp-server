@@ -64,31 +64,39 @@ func CanAccessMovementTerrain(state State, runtime *rules.RuntimeRules, actorID 
 }
 
 func canEnterMovementTile(state State, runtime *rules.RuntimeRules, actorID string, movers []*Unit, domains []string, to Tile) bool {
-	if !CanAccessMovementTerrain(state, runtime, actorID, to) || !domainCanEnter(runtime, domains, EffectiveTerrain(state, to.ID)) || occupiedByEnemy(state, actorID, to.ID) {
+	if !movementTerrainEnterable(state, runtime, actorID, movers, domains, to, EffectiveTerrain(state, to.ID)) || occupiedByEnemy(state, actorID, to.ID) {
 		return false
-	}
-	// Domain eligibility is per member, not equality of domain labels: air and
-	// amphibious members may legally accompany land units on ordinary land.
-	for _, member := range movers {
-		if !domainCanEnter(runtime, []string{member.Domain}, EffectiveTerrain(state, to.ID)) {
-			return false
-		}
 	}
 	if runtime.Movement.RetailMovementVersion != 1 {
 		return true
 	}
-	for _, member := range movers {
-		if definition, ok := runtime.Unit(member.TypeID); ok && definition.Movement == 0 {
-			return false
-		}
-	}
-	if stackCount(state, to.ID)+len(movers) > maxArmySize {
+	city, hasCity := cityByTile(state, to.ID)
+	return movementRetailDestinationEnterable(runtime, movers, stackCount(state, to.ID), hasCity && city.OwnerID != actorID)
+}
+
+// Shared located-tile mechanics: indexes supply the same current facts.
+// CanAccessMovementTerrain above retains the original city/treaty restriction.
+func movementTerrainEnterable(state State, runtime *rules.RuntimeRules, actorID string, movers []*Unit, domains []string, to Tile, terrain string) bool {
+	if !CanAccessMovementTerrain(state, runtime, actorID, to) || !domainCanEnter(runtime, domains, terrain) {
 		return false
 	}
-	if city, ok := cityByTile(state, to.ID); ok && city.OwnerID != actorID {
-		if !playersAtWar(state, actorID, city.OwnerID) {
+	for _, member := range movers {
+		if !domainCanEnter(runtime, []string{member.Domain}, terrain) {
 			return false
 		}
+	}
+	return true
+}
+func movementRetailDestinationEnterable(runtime *rules.RuntimeRules, movers []*Unit, occupants int, foreignCity bool) bool {
+	for _, member := range movers {
+		if definition, known := runtime.Unit(member.TypeID); known && definition.Movement == 0 {
+			return false
+		}
+	}
+	if occupants+len(movers) > maxArmySize {
+		return false
+	}
+	if foreignCity {
 		for _, mover := range movers {
 			if hasEffect(mover.Effects, EffectCantCaptureCity) {
 				return false
