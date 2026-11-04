@@ -1,0 +1,106 @@
+# Request-scoped gameplay processing
+
+Added at the user's request; temporarily precedes remaining AI parity work.
+
+## Audit scope and findings
+
+Audit actual call graphs, not apparent HTTP verb or command purpose. The shared
+POST gateway (`service.executeControllerCommand`) currently performs canonical
+state admission, **all-player pre-command fog maintenance**, engine mutation,
+**all-player post-command fog maintenance**, a full requesting-player projection
+(including map planning, legal actions and forecasts), canonical serialization
+and transactional persistence. Idempotent replays already return the stored
+receipt without rebuilding any world state. Stale revisions reject before state
+decode. Keep those early exits.
+
+Every accepted mechanics dispatch (`engine.applyValidatedMutation`) also invokes
+`refreshCityInfluence` and movement-order pruning, even when editing a build queue.
+Influence refresh indexes and scans the entire world, sorts cities, and flood-fills
+all city radii. Visibility Update creates inspection indexes, computes every
+player's sight and rebuilds visible tile/city memory. Projection repeats inspection
+preparation and planning. Thus all command routes inherit broad processing;
+which parts are unnecessary depends on their **actual** resulting changes.
+Canonical decode/validation and atomic full-snapshot persistence currently remain
+required integrity/storage contracts, not work that may simply be skipped.
+
+### Command families (inventory)
+
+The authoritative exhaustive route list is `http.commands`; audit coverage must
+fail if a new route lacks a classification. Engine-only/no-op/AI/policy commands
+must be covered too.
+
+| Requests | Minimum relevant effects / risk |
+|---|---|
+| queue-production, cancel-production, edit-production | One owned city's queue/occurrence lifetime, legal build prerequisites, affected queue quotes/forecast/actions; no territory or sight recalculation solely for a queue change. |
+| set-governor, set-specialists, rush-buy | Owned governor/worker/production/gold and affected quotes; specialists can change yields, rush-buy must not be mistaken for completed production. |
+| rename-city | One city name and observers currently seeing that city; no territory flood fill. |
+| set-research, set-research-goal, set-research-object-goal | Owned research target/goal and relevant quotes; actual source continuation can perform additional work. |
+| set-government, set-science-rate, set-public-works-rate, set-social-policy, set-readiness | Relevant owned economy/readiness/source phases; yields, forecasts, unit or observer state can change. |
+| set-movement-order, cancel-movement-order, army-create/join/leave, fortify, sleep, wake | Orders/army or unit state and relevant actions; native body/vision effects must be checked, not assumed absent. |
+| move, disband, embark/disembark, gift-unit, space-launch, upgrade-unit, expel | Changed unit footprints/detection, affected visible cells, transport/capture/death consequences. |
+| found-city, disband-city, combat, bombard, nuclear-attack | Founding/removal/capture/population/terrain/vision/war/lifecycle; broad consequences can be legitimate, but unchanged empires/regions need not be recomputed. |
+| build-improvement, terraform, cancel-terraform, pillage, create-park | Affected terrain/improvement, LOS/yields/ownership/detection; completion and global effects may expand dependency scope. |
+| establish-contact/embassy, set-war/embargo, propose/respond/counter/threaten-agreement, respond-threat, cancel-research-stop, diplomatic-follow-through | Relevant relations/intelligence/trade/research; city/advance transfers, callbacks or hostile follow-through can affect map and vision. |
+| pirate-trade, create-trade-route | Relevant route/army/resources/freight/price/piracy and observers; native first-trader deletion can change unit visibility. |
+| remaining city/unit special actions | Exact target/status/population/technology/ownership/terrain/death consequences; see exhaustive route inventory test, not a blanket 'special actions are cheap' classification. |
+| pass, round-complete, leave, end-early, takeover-ai | Turn/resolver/lifecycle/terminal changes can execute queued orders or entire annual pipelines. Never skip their map work based only on the submitted request. |
+
+### Read and background paths
+
+Audit gameplay/view projection and polling, `AIGateway.ProjectionModel`, revision-
+scoped observation/quote requests (settlement, production replacement, movement,
+refuel, city/native/economic observations), history paging, AI/deadline/takeover
+workers and startup. Full-view responses must still contain their full public
+contract; do not silently substitute a city-only receipt. Narrow quote requests
+should not generate unrelated full map planning or legal-action catalogues.
+Shared immutable indexes may be reused only with complete dependency/identity
+keys, bounded memory and owned outputs. Old fog must never be refreshed from
+hidden current state.
+
+## Expanded user-requested workflow (after current PollutionTurn item)
+
+Implement all non-breaking candidates from the supplied server/client audit, then
+resume AI parity. Do not change full response/receipt contracts, primary movement
+costs or deterministic choices, fog-before/fog-after memory, untrusted admission,
+final invariants, durable outbox recovery, or viewer isolation. No subagents.
+
+1. Routing/planning: located-tile costs, indexed occupancy/ZOC and bounded neighbors;
+   reuse immutable routing preparation and revalidated path prefixes within commands,
+   check exhausted stacks without unnecessary searches, replan on relevant changes.
+2. Projection/legal actions: eliminate tile-by-ID scans inside whole-map loops,
+   neighbor-only unit/PW candidates preserving output order and exact legality.
+3. Share economic, production, rules, yield and inspector preparation per immutable
+   viewer/request. Local dependency invalidation only with proven complete keys.
+4. Revision-aware snapshot delivery: avoid unchanged-viewer/revision projection,
+   share bounded owned preparation where safe, avoid world reads for terminal-only
+   metadata. Keep immediate wakeups AND durable outbox recovery correct.
+5. Trusted ownership/admission/queued-order isolation: avoid repeated validation or
+   whole-world copies only within explicit immutable/owned boundaries; never remove
+   untrusted guards, final validation, complete receipt artifacts or rollback.
+6. Client: equal-revision receipt acknowledgement without duplicate model rebuild,
+   indexed reconciliation, immutable sharing/off-UI preparation where compatible;
+   presentation/animation independent of command completion; avoid unnecessary
+   text textures, offscreen goods scans and extra frame delay. Preserve fallback
+   recovery admission, authority, pending command order and visible behavior.
+7. Measure sparse/dense9800-cell workloads and mocks for all relevant modes,
+   compatibility/privacy/RNG/events/replay/receipts/SQL/cancellation. Finish thorough
+   self-review and required unchanged hooks/lint/coverage/build, atomic workflow
+   commits, then continue the unchanged entire AI-parity objective.
+
+## Implementation order
+
+1. Complete route/read-path inventory and capture representative request CPU and
+   allocation baselines (including 9800+ cells). Preserve existing timing logs.
+2. Remove unconditional territory rebuild from proven non-territory mutations;
+   keep necessary founding/growth/capture/removal/round-resolution updates.
+3. Reuse same-boundary fog/inspection work when actual observation dependencies
+   are unchanged; locally refresh affected cells/viewers when they are changed.
+   Keep pre-command observation of cells that subsequently disappear from sight.
+4. Make narrow quote/read requests narrow and reuse dependency-keyed preparation;
+   avoid rebuilding full legal-action/planning/forecast state unnecessarily.
+5. Differential state/event/projection/replay/SQL tests, all four turn modes,
+   privacy/old-save/cancellation/rollback checks, bounded normal/race/vet/freeze
+   and unchanged-hook coherent commits; publish measured improvements and limits.
+
+Only verified work is checked off. This work does not activate the incomplete
+native AI or waive any existing full parity acceptance requirement.

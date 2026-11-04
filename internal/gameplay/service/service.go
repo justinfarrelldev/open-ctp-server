@@ -237,7 +237,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, engineRejection(err)
 	}
 	meter.step(&meter.metric.Visibility)
-	next, err = visibility.Update(next)
+	next, err = visibility.UpdateAfterCommand(state, next, request.Type)
 	if err != nil {
 		return Result{}, fmt.Errorf("updating gameplay visibility: %w", err)
 	}

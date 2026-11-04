@@ -1903,7 +1903,7 @@
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "7f16c3956137086f0f2825eb36594841f0bf8a689964d91cea5e35aa50f3481d"
+      "sha256": "17a154ae97518e8232ce8aeb66c7415665fd2b99ce32a7fd409a8ae2b5e59d66"
     },
     {
       "path": "internal/gameplay/service/takeover.go",
@@ -2008,6 +2008,10 @@
     {
       "path": "internal/gameplay/visibility/player_identity.go",
       "sha256": "d7c76e5fd1a61d05fe8b5153ccf9db0356000b4bdd5981beeeb545686d366da9"
+    },
+    {
+      "path": "internal/gameplay/visibility/request_update.go",
+      "sha256": "06a081b7184730360ca2f906bd5c9c6e4567d496f1551090a5f7dd4c447d01f1"
     },
     {
       "path": "internal/gameplay/visibility/settlement_site.go",
