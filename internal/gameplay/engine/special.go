@@ -1627,7 +1627,10 @@ func EffectiveTerrain(state State, tileID string) string {
 	if !ok {
 		return ""
 	}
-	if overlay := overlayForTile(state, tileID); overlay != nil && overlay.Kind == "terraform" && overlay.Remaining == 0 {
+	return effectiveTerrainAtTile(state, tile)
+}
+func effectiveTerrainAtTile(state State, tile Tile) string {
+	if overlay := overlayForTile(state, tile.ID); overlay != nil && overlay.Kind == "terraform" && overlay.Remaining == 0 {
 		return overlay.TargetTerrain
 	}
 	return tile.Terrain

@@ -3850,14 +3850,17 @@ func terrainYield(state State, tileID string) (Yield, error) {
 }
 
 func cityTileYieldWithRuntime(state State, tileID string, runtime *rules.RuntimeRules) (Yield, error) {
-	if runtime == nil {
-		return terrainYieldWithRuntime(state, tileID, nil)
-	}
 	tile, ok := tileByID(state, tileID)
 	if !ok {
 		return Yield{}, errors.New("worked tile does not exist")
 	}
-	terrainID := EffectiveTerrain(state, tile.ID)
+	return cityTileYieldAtTile(state, tile, runtime)
+}
+func cityTileYieldAtTile(state State, tile Tile, runtime *rules.RuntimeRules) (Yield, error) {
+	if runtime == nil {
+		return terrainYieldAtTile(state, tile, nil)
+	}
+	terrainID := effectiveTerrainAtTile(state, tile)
 	if terrain, ok := runtime.Movement.Terrain(terrainID); ok && (terrain.CityFood != 0 || terrain.CityProduction != 0 || terrain.CityGold != 0) {
 		yield := Yield{Food: terrain.CityFood, Production: terrain.CityProduction, Gold: terrain.CityGold}
 		if tile.River {
@@ -3867,7 +3870,7 @@ func cityTileYieldWithRuntime(state State, tileID string, runtime *rules.Runtime
 		}
 		return tileYieldWithOverlays(state, tile.ID, yield), nil
 	}
-	return terrainYieldWithRuntime(state, tileID, runtime)
+	return terrainYieldAtTile(state, tile, runtime)
 }
 
 func terrainYieldWithRuntime(state State, tileID string, runtime *rules.RuntimeRules) (Yield, error) {
@@ -3875,7 +3878,10 @@ func terrainYieldWithRuntime(state State, tileID string, runtime *rules.RuntimeR
 	if !ok {
 		return Yield{}, errors.New("worked tile does not exist")
 	}
-	terrainID := EffectiveTerrain(state, tile.ID)
+	return terrainYieldAtTile(state, tile, runtime)
+}
+func terrainYieldAtTile(state State, tile Tile, runtime *rules.RuntimeRules) (Yield, error) {
+	terrainID := effectiveTerrainAtTile(state, tile)
 	if runtime != nil {
 		if terrain, ok := runtime.Movement.Terrain(terrainID); ok && (terrain.Food != 0 || terrain.Production != 0 || terrain.Gold != 0) {
 			yield := Yield{Food: terrain.Food, Production: terrain.Production, Gold: terrain.Gold}

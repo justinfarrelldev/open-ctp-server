@@ -855,7 +855,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "713ebf54f6b1e6d42f92f12d33ba490f60d6da7df482b56def5392cf3abe88a4"
+      "sha256": "41f2fc7274f5f77933aaa5bc8b2be7d164626bd085a06d51b3d85d6cde6a4c6c"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -967,7 +967,7 @@
     },
     {
       "path": "internal/gameplay/engine/forecasts.go",
-      "sha256": "d6afcd98f2edd5ca0a81883fdc4c98fcad2d61a16039729fca0b8e0d4508109f"
+      "sha256": "86cd7cbadaacda17bbb7f10abc3770a13701034b56801d0ec5154299c066b594"
     },
     {
       "path": "internal/gameplay/engine/government.go",
@@ -979,7 +979,7 @@
     },
     {
       "path": "internal/gameplay/engine/inspection.go",
-      "sha256": "70b18164651476d6b7d7f7b5c4100a8ad50a70ea36160a2b362c7f830b1eebf8"
+      "sha256": "c43a4f59fe5e4407ca81c5fabf23c7c954b12b07d3f4e129c2b56667043a0630"
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",
@@ -1083,7 +1083,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_forecast.go",
-      "sha256": "9c80900da91f56a1e53f44b575d69d1feea321d91c839ac6bdb74b583a2ff342"
+      "sha256": "32d8a2da663ef7b5ba51218858cc789fa282e9c9325764e16898d49c986b9f34"
     },
     {
       "path": "internal/gameplay/engine/native_economy_happiness.go",
@@ -1351,7 +1351,7 @@
     },
     {
       "path": "internal/gameplay/engine/production_options.go",
-      "sha256": "c9dc4916d8686d15b34efbf62e45baf0eb4cfb2b7291d4735fbc5d017deab980"
+      "sha256": "8fae29f478baffaf1c8a4d8b1211b97940a63c674c2c533e9b6302fb15d7667e"
     },
     {
       "path": "internal/gameplay/engine/queue.go",
@@ -1387,7 +1387,7 @@
     },
     {
       "path": "internal/gameplay/engine/river_geometry.go",
-      "sha256": "585efb4f11040979daab868f5295c31a76c4ebd2b380d9d9018510069fb4abd6"
+      "sha256": "982031960e459acb1719e81fc9447996f9f59219533382570e76395e835593f0"
     },
     {
       "path": "internal/gameplay/engine/ruins.go",
@@ -1411,7 +1411,7 @@
     },
     {
       "path": "internal/gameplay/engine/special.go",
-      "sha256": "47469f4f0c0ebdb4fc99fe47501f57e80de418aecbede8d70a06947ef51f9e23"
+      "sha256": "8578ef461335c736b9aefde5d299ca7a5121e9923ab73903763e9b42c2385fd6"
     },
     {
       "path": "internal/gameplay/engine/starting_advances.go",
@@ -1435,7 +1435,7 @@
     },
     {
       "path": "internal/gameplay/engine/units.go",
-      "sha256": "0edb8863dc91c9aa1e56fe949bddce0581de796e6f4fa6be2bbf3e53013028b1"
+      "sha256": "52bc1f25c6134dd0adfd5595499573d44c124dcdbc54a53dab0d1646abb55c03"
     },
     {
       "path": "internal/gameplay/engine/war.go",
@@ -2035,7 +2035,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "dc3bbe6d1156ee8672cea8ec246d68e7b05c84079a7b97dc804182dbee8a8d0f"
+      "sha256": "67b1e04e1ef21f2fa942bb9aec0a5d33c254f259b0e6760c96b0b1a43945d4bb"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

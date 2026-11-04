@@ -314,18 +314,34 @@ func Update(state engine.State) (engine.State, error) {
 		return engine.State{}, err
 	}
 	visible := visibleTiles(state)
+	wanted := map[string]bool{}
+	for _, tiles := range visible {
+		for id := range tiles {
+			wanted[id] = true
+		}
+	}
+	ids := make([]string, 0, len(wanted))
+	for id := range wanted {
+		ids = append(ids, id)
+	}
+	if err := inspector.PrepareTileInspections(context.Background(), ids); err != nil {
+		return engine.State{}, err
+	}
 	memory := make(map[string]engine.FogObservation, len(state.Fog))
 	for _, observation := range state.Fog {
 		memory[observation.PlayerID+"\x00"+observation.TileID] = observation
 	}
 	cities := citiesByTile(state.Cities)
-	for playerID, tiles := range visible {
-		for tileID := range tiles {
-			tile, ok := tileByID(state.Tiles, tileID)
-			if !ok {
+	for _, tile := range state.Tiles {
+		if !wanted[tile.ID] {
+			continue
+		}
+		for playerID, tiles := range visible {
+			if !tiles[tile.ID] {
 				continue
 			}
-			observation := engine.FogObservation{PlayerID: playerID, TileID: tile.ID, Turn: state.Phase.Turn, Terrain: engine.EffectiveTerrain(state, tile.ID), River: copyValue(&tile.River), GoodID: copyValue(&tile.GoodID), Ruin: ruinPresence(tile), OwnerID: copyValue(&tile.OwnerID), InfluenceCityID: copyValue(&tile.InfluenceCityID), Inspection: inspector.Tile(tile.ID)}
+			tileID := tile.ID
+			observation := engine.FogObservation{PlayerID: playerID, TileID: tile.ID, Turn: state.Phase.Turn, Terrain: inspector.EffectiveTerrain(tile.ID), River: copyValue(&tile.River), GoodID: copyValue(&tile.GoodID), Ruin: ruinPresence(tile), OwnerID: copyValue(&tile.OwnerID), InfluenceCityID: copyValue(&tile.InfluenceCityID), Inspection: inspector.Tile(tile.ID)}
 			if city, ok := cities[tile.ID]; ok {
 				observation.CityID = city.ID
 				observation.CityOwnerID = city.OwnerID
@@ -392,6 +408,13 @@ func ProjectContext(ctx context.Context, state engine.State, playerID string) (P
 			visible = engine.MovementSight(state, playerID, true)
 			break
 		}
+	}
+	inspectionIDs := make([]string, 0, len(visible))
+	for id := range visible {
+		inspectionIDs = append(inspectionIDs, id)
+	}
+	if err := inspector.PrepareTileInspections(ctx, inspectionIDs); err != nil {
+		return Projection{}, err
 	}
 	memory := memoryByTile(state.Fog, playerID)
 	planning, err := planningTiles(state, playerID, visible, inspector)
@@ -489,7 +512,7 @@ func ProjectContext(ctx context.Context, state engine.State, playerID string) (P
 			}
 		}
 		if visible[tile.ID] {
-			projected := TileProjection{ID: tile.ID, X: tile.X, Y: tile.Y, Terrain: engine.EffectiveTerrain(state, tile.ID), River: copyValue(&tile.River), GoodID: copyValue(&tile.GoodID), Ruin: ruinPresence(tile), OwnerID: copyValue(&tile.OwnerID), InfluenceCityID: copyValue(&tile.InfluenceCityID), Observed: state.Phase.Turn, Planning: planning[tile.ID]}
+			projected := TileProjection{ID: tile.ID, X: tile.X, Y: tile.Y, Terrain: inspector.EffectiveTerrain(tile.ID), River: copyValue(&tile.River), GoodID: copyValue(&tile.GoodID), Ruin: ruinPresence(tile), OwnerID: copyValue(&tile.OwnerID), InfluenceCityID: copyValue(&tile.InfluenceCityID), Observed: state.Phase.Turn, Planning: planning[tile.ID]}
 			applyInspection(&projected, inspector.Tile(tile.ID))
 			result.Tiles = append(result.Tiles, projected)
 			continue
@@ -928,7 +951,7 @@ func legalActions(ctx context.Context, state engine.State, projection Projection
 		actions = append(actions, diplomacyActions(projection, playerID)...)
 		actions = append(actions, tradeRouteActions(state, projection, playerID)...)
 		actions = append(actions, specialistActions(projection, playerID)...)
-		actions = append(actions, productionActions(state, projection, playerID)...)
+		actions = append(actions, preparedProductionActions(projection, playerID, inspector)...)
 		actions = append(actions, governorActions(projection, playerID)...)
 		actions = append(actions, publicWorksTerrainActions(projection, playerID)...)
 		actions = append(actions, unitActions(projection, playerID, inspector)...)
@@ -2556,7 +2579,7 @@ func planningTiles(state engine.State, playerID string, visible map[string]bool,
 		if !visible[tile.ID] {
 			continue
 		}
-		terrain, ok := runtime.Movement.Terrain(engine.EffectiveTerrain(state, tile.ID))
+		terrain, ok := runtime.Movement.Terrain(inspector.EffectiveTerrain(tile.ID))
 		if !ok {
 			return nil, errors.New("visible tile terrain is unavailable to the runtime movement model")
 		}

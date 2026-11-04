@@ -118,7 +118,20 @@ func (i *Inspector) preparedNativeEconomy(ctx context.Context) (*NativeEconomicI
 		return prepared, nil
 	}
 	i.nativeEconomyMu.Unlock()
-	prepared, err := newNativeEconomicInspectorContext(ctx, i.state, i.runtime, i.coordinates)
+	if ctx == nil {
+		return nil, fmt.Errorf("native inspector requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if i.runtime == nil || i.runtime.NativeEconomy == nil {
+		return nil, ErrNativeEconomyUnavailable
+	}
+	coordinates, err := i.coordinateIndex(ctx)
+	if err != nil {
+		return nil, err
+	}
+	prepared, err := newNativeEconomicInspectorContext(ctx, i.state, i.runtime, coordinates)
 	if err != nil {
 		return nil, err
 	}

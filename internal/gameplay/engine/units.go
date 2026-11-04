@@ -1427,11 +1427,18 @@ func domainCanEnter(runtime *rules.RuntimeRules, domains []string, terrainID str
 }
 
 func terrainCost(state State, runtime *rules.RuntimeRules, tileID string) (int, bool) {
+	if runtime == nil || !runtime.Movement.Configured && runtime.NativeCellObjectsVersion != rules.NativeCellObjectsVersion {
+		return 0, false
+	}
+	tile, known := tileByID(state, tileID)
+	if !known {
+		return 0, false
+	}
+	return terrainCostAtTile(state, runtime, tile)
+}
+func terrainCostAtTile(state State, runtime *rules.RuntimeRules, tile Tile) (int, bool) {
+	tileID := tile.ID
 	if runtime != nil && runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion {
-		tile, known := tileByID(state, tileID)
-		if !known {
-			return 0, false
-		}
 		env, err := sourceCellEnvironmentPrepared(state, tile, runtime)
 		if err != nil || tile.NativeCellObjects == nil || env.TerrainMoveCost == nil {
 			return 0, false
@@ -1441,18 +1448,16 @@ func terrainCost(state State, runtime *rules.RuntimeRules, tileID string) (int, 
 	if runtime == nil || !runtime.Movement.Configured {
 		return 0, false
 	}
-	terrain, ok := runtime.Movement.Terrain(EffectiveTerrain(state, tileID))
+	terrain, ok := runtime.Movement.Terrain(effectiveTerrainAtTile(state, tile))
 	if !ok {
 		return 0, false
 	}
 	cost := terrain.Cost
-	if tile, ok := tileByID(state, tileID); ok {
-		if tile.River && terrain.RiverCost > 0 && (cost == 0 || terrain.RiverCost < cost) {
-			cost = terrain.RiverCost
-		}
-		if _, cityOnTile := cityByTile(state, tileID); cityOnTile && terrain.CityCost > 0 && (cost == 0 || terrain.CityCost < cost) {
-			cost = terrain.CityCost
-		}
+	if tile.River && terrain.RiverCost > 0 && (cost == 0 || terrain.RiverCost < cost) {
+		cost = terrain.RiverCost
+	}
+	if _, cityOnTile := cityByTile(state, tileID); cityOnTile && terrain.CityCost > 0 && (cost == 0 || terrain.CityCost < cost) {
+		cost = terrain.CityCost
 	}
 	for _, overlay := range state.Overlays {
 		if overlay.TileID == tileID && overlay.Kind == "improvement" && overlay.Remaining == 0 {

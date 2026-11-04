@@ -1,5 +1,10 @@
 package engine
 
+import (
+	"context"
+	"fmt"
+)
+
 // Forecast is a constant-current-economy display estimate, not a promised future
 // outcome. Growth, losses, future orders and other players' decisions may change
 // it. A nil turns value is NOT zero: inspect Status for stalled/unavailable cases.
@@ -68,7 +73,7 @@ func (i *Inspector) Production(cityID, actor string) *Forecast {
 	}
 	rate := 0
 	if !hasEffect(city.Effects, EffectInjunction) {
-		yield, err := cityYieldWithRuntime(i.state, *city, i.runtime)
+		yield, err := i.currentCityYield(city.ID, actor)
 		if err != nil {
 			return result
 		}
@@ -80,7 +85,7 @@ func (i *Inspector) Production(cityID, actor string) *Forecast {
 	return finishForecast(result, difficultyProductionCost(i.state, actor, item, i.runtime)-city.StoredProduction, rate)
 }
 
-// Research recalculates only the owner's current city yields in an isolated
+// Research evaluates only the owner's current city yields in an isolated
 // slice, then calls the execution research-rate helper. It never advances turns,
 // reassigns specialists, mutates policy or predicts foreign decisions.
 func (i *Inspector) Research(actor string) *Forecast {
@@ -106,11 +111,57 @@ func (i *Inspector) Research(actor string) *Forecast {
 		if nationForPlayer(evaluated, city.OwnerID) != nation.ID {
 			continue
 		}
-		yield, err := cityYieldWithRuntime(evaluated, city, i.runtime)
+		yield, err := i.currentCityYield(city.ID, city.OwnerID)
 		if err != nil {
 			return result
 		}
 		evaluated.Cities[index].Yields = yield
 	}
 	return finishForecast(result, researchCost(evaluated, *nation, advance, i.runtime)-nation.ResearchProgress, effectiveResearchRate(evaluated, *nation))
+}
+
+// One immutable inspection root, one current scalar yield per city. Neither
+// candidate populations/social settings nor year execution may use this memo.
+// Recheck ownership BEFORE lookup; a prior owner's query grants no authority.
+func (i *Inspector) currentCityYield(cityID, actor string) (Yield, error) {
+	city, known := cityByID(i.state, cityID)
+	if !known || city.OwnerID != actor {
+		return Yield{}, fmt.Errorf("current yield requires owned city")
+	}
+	i.currentYieldsMu.Lock()
+	cached, known := i.currentYields[cityID]
+	i.currentYieldsMu.Unlock()
+	if known {
+		return cached, nil
+	}
+	var value Yield
+	var err error
+	if i.runtime != nil && i.runtime.NativeEconomy != nil {
+		ctx := context.Background() // Forecast methods retain their existing synchronous API.
+		var prepared *NativeEconomicInspector
+		prepared, err = i.preparedNativeEconomy(ctx)
+		if err == nil {
+			var result *NativeCityEconomicResult
+			result, err = prepared.City(ctx, city.ID, city.OwnerID, city.Specialists, nil)
+			if err == nil {
+				if result == nil || !result.ProductionKnown || !result.HappinessKnown {
+					err = ErrNativeEconomyUnavailable
+				} else {
+					value = result.Yield()
+				}
+			}
+		}
+	} else {
+		value, err = cityYieldWithRuntime(i.state, *city, i.runtime)
+	}
+	if err != nil {
+		return Yield{}, err
+	}
+	i.currentYieldsMu.Lock()
+	if i.currentYields == nil {
+		i.currentYields = map[string]Yield{}
+	}
+	i.currentYields[cityID] = value
+	i.currentYieldsMu.Unlock()
+	return value, nil
 }

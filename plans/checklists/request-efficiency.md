@@ -29,6 +29,29 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
  hook (`swag init`) passing, no generated/protected changes. Integration preserves
  unrelated AI-parity/performance work and staged entries, audited separately.
 
+## Immutable inspection/production/economy preparation (atomic publication)
+
+- [x] Preserve strict admission, owned outputs, first-row IDs/overlay order, complete
+ native cached-history validation, viewer gates, immutable snapshots and errors.
+- [x] Share lazy coordinate/FIRST-ID handles and requested tile indices; group
+ city/overlay inputs per tile without narrowing native validation authority.
+- [x] Reuse immutable current scalar city yields/static production candidate IDs,
+ retaining ownership checks and per-candidate eligibility; never annual/candidate
+ economy or action/body authority. Reuse one prepared inspector through projection.
+- [x] Retain actual normal/race RED→GREEN history and fix Go river alias regression:
+ FIRST-ID terrain vs LAST-coordinate geometry, not original CTP2 bug/alias admission.
+- [x] Independently buildable baseline1085 engine tests/1806 named normal PASS;
+ 40 relevant engine tests/82 named actual races including all16 exhaustive spatial
+ shards;685 consumer/freeze normal/663 actual consumer races,9 service actual TEMP
+ SQL/receipt/CAS/foreign-canary races/no SKIP. Vet/build/source/privacy review pass.
+- [x] No new production paths or scope relaxation, freeze538 hashes only. Sparse/
+ dense9800 CPU measurement and explicit retained-memory costs documented separately.
+ Parent fullgame first2 failures identical; diplomatic row2 remains GREEN on both
+ isolated parent/new baselines. Current broader WIP third failure not waived.
+- [x] Normal unchanged `swag init` hook passes for the independently buildable
+ workflow. Integration retains unrelated staged/working native bodies, applying
+ only exact located helper hunks to mixed files and auditing reverse patches.
+
 ## Remaining complete performance objective
 
 - [ ] Routing/planning/neighbor, shared economy/production/source quotes, immutable

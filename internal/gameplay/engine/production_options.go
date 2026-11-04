@@ -90,19 +90,7 @@ func (i *Inspector) productionOptions(cityID, actor string, authorized bool, rep
 	if len(city.Queue) >= MaxProductionQueueEntries {
 		return result
 	}
-	ids := make(map[string]bool, len(i.runtime.Units)+len(i.runtime.Production))
-	for _, item := range i.runtime.Units {
-		ids[item.ID] = true
-	}
-	for _, item := range i.runtime.Production {
-		ids[item.ID] = true
-	}
-	ordered := make([]string, 0, len(ids))
-	for id := range ids {
-		ordered = append(ordered, id)
-	}
-	sort.Strings(ordered)
-	for _, id := range ordered {
+	for _, id := range i.productionCandidateIDs() {
 		item, err := canonicalProductionItem(i.runtime, id)
 		if err != nil {
 			continue
@@ -113,4 +101,29 @@ func (i *Inspector) productionOptions(cityID, actor string, authorized bool, rep
 		}
 	}
 	return result
+}
+
+// Static catalogue enumeration belongs to this immutable pinned Inspector, not
+// each city/append/replacement query. Eligibility STILL runs for every candidate
+// against the current city/retained prefix; this list never grants permission.
+// The private slice is only iterated internally, never returned in a DTO.
+func (i *Inspector) productionCandidateIDs() []string {
+	if i.runtime == nil {
+		return nil
+	}
+	i.productionCandidatesOnce.Do(func() {
+		ids := make(map[string]bool, len(i.runtime.Units)+len(i.runtime.Production))
+		for _, item := range i.runtime.Units {
+			ids[item.ID] = true
+		}
+		for _, item := range i.runtime.Production {
+			ids[item.ID] = true
+		}
+		i.productionCandidates = make([]string, 0, len(ids))
+		for id := range ids {
+			i.productionCandidates = append(i.productionCandidates, id)
+		}
+		sort.Strings(i.productionCandidates)
+	})
+	return i.productionCandidates
 }
