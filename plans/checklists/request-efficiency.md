@@ -89,6 +89,25 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
  guarded integration preserves mixed native DTO/neighborhood/routing work in
  visibility.go and unrelated staged entries, with reverse-patch audit.
 
+## Owned execution/admission preparation (atomic publication)
+
+- [x] Runtime REDs before optimization: Tile256 JSON reparse21519 allocations,
+ decoder3209 vs3103 guarded-reference allocations, empty baseline retained world.
+- [x] Validated typed Tile JSON-semantic alias copy, nested codecs/UTF8/omission/
+ owned mutable pointers intact; raw/untrusted Tile decoder remains unchanged.
+- [x] Remove ONLY duplicate fresh decoder-owned typed admission; all ten original
+ raw validators remain. Apply's borrowed-verifier second validation still required
+ and actual hostile-callback rollback/no-events/RNG/work-prefix race test passes.
+- [x] Zero resolved orders retain ValidateState but no unused replay world; nonempty
+ baseline still exact deep clone/rollback/corrupt-vs-invalidated discrimination.
+- [x] Isolated1094 engine tests/1815 normal named PASS;110 relevant engine tests/181
+ actual-race named exact set;690 consumer/freeze normal/668 consumer actual races/
+ 9 actual TEMP-SQL CAS/replay/privacy races/no SKIP; vet/build/source review pass.
+ No new production path or freeze scope/count change,540 existing hashes updated.
+- [x] Independently buildable workflow committed with unchanged normal `swag init`
+ hook passing; guarded integration preserves unrelated native sessions/dispatch/
+ state/validator/schema work in mixed engine.go via exact reverse-patch audit.
+
 ## Remaining complete performance objective
 
 - [ ] Routing/planning/neighbor, shared economy/production/source quotes, immutable

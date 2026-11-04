@@ -982,7 +982,7 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 	}
 	var replayBaseline State
 	if resolved.Resolved {
-		replayBaseline, err = canonicalClone(next)
+		replayBaseline, err = planningResolutionBaseline(next, len(resolved.ResolvedCommands))
 		if err != nil {
 			return State{}, nil, Result{}, err
 		}
@@ -1138,6 +1138,16 @@ func planningCommandTrial(state State, command Command, runtime *rules.RuntimeRu
 	}
 	eventType, payload, _, err := applyValidatedMutation(&trial, command, runtime, sources)
 	return trial, eventType, payload, err
+}
+
+// The caller owns a canonical execution clone. Preserve invariant admission
+// before batch/year work; no replay baseline can be consulted with zero orders.
+// Nonempty batches retain exact isolated rollback/baseline discrimination.
+func planningResolutionBaseline(state State, orders int) (State, error) {
+	if orders == 0 {
+		return State{}, ValidateState(state)
+	}
+	return canonicalClone(state)
 }
 
 // A previously valid order may be invalidated by earlier ordered actions. Reject
@@ -1646,9 +1656,9 @@ func decodeCanonicalStateJSON(data []byte) (State, error) {
 	if err := json.Unmarshal(data, &state); err != nil {
 		return State{}, fmt.Errorf("decode canonical state: %w", err)
 	}
-	if err := ValidateState(state); err != nil {
-		return State{}, err
-	}
+	// Fresh decoder-owned state: guarded canonicalClone validates BEFORE
+	// copying/normalizing, with no borrowed mutation or external callback here.
+	// Do NOT remove the second admission at Apply's verifier callback boundary.
 	return canonicalClone(state)
 }
 

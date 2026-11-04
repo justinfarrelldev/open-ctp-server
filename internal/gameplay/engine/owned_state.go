@@ -49,6 +49,17 @@ var jsonUnmarshalerType = reflect.TypeOf((*json.Unmarshaler)(nil)).Elem()
 var textMarshalerType = reflect.TypeOf((*encoding.TextMarshaler)(nil)).Elem()
 var textUnmarshalerType = reflect.TypeOf((*encoding.TextUnmarshaler)(nil)).Elem()
 
+// Tile's custom decoder rejects duplicate/null/aliased optional envelope keys.
+// A validated typed Tile cannot contain those raw-JSON ambiguities. Copy its
+// fields with the ordinary JSON-semantic copier instead of reparsing every map
+// cell. Nested native codecs, UTF-8 replacement, omission and ownership remain.
+// The alias tracks future Tile fields automatically; this exception is NOT a
+// blanket bypass for custom codecs or for untrusted canonical JSON admission.
+type tileCopyFields Tile
+
+var tileCopyType = reflect.TypeOf(Tile{})
+var tileCopyFieldsType = reflect.TypeOf(tileCopyFields{})
+
 func customJSONCodec(typ reflect.Type) bool {
 	if typ.NumMethod() == 0 && reflect.PointerTo(typ).NumMethod() == 0 {
 		return false
@@ -113,6 +124,13 @@ func copyJSONValue(value reflect.Value) (reflect.Value, error) {
 		}
 		return reflect.ValueOf(pin), nil
 	}
+	if typ == tileCopyType {
+		copied, err := copyJSONValue(value.Convert(tileCopyFieldsType))
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		return copied.Convert(tileCopyType), nil
+	}
 	if customJSONCodec(typ) {
 		return jsonCodecCopy(value)
 	}
@@ -145,7 +163,7 @@ func copyJSONValue(value reflect.Value) (reflect.Value, error) {
 		next.Elem().Set(copied)
 		return next, nil
 	case reflect.Slice:
-		if customJSONCodec(typ.Elem()) {
+		if typ.Elem() != tileCopyType && customJSONCodec(typ.Elem()) {
 			return jsonCodecCopy(value)
 		}
 		if value.IsNil() {
