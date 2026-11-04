@@ -1251,7 +1251,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_physical_queue_wire.go",
-      "sha256": "694f51c052f41b7e6c9d4decbdef3d444e0cbe83bc2171f379419e2a45cd824f"
+      "sha256": "7f0fe72ba25a63de60e46cb27f2a286ff678f89ca134445f60a1213741c75250"
     },
     {
       "path": "internal/gameplay/engine/native_player_indices.go",
@@ -1367,7 +1367,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "ece519ffba426eb53dd240ed07995db8eb39ce8adee6158accdb28e4c3a4d41e"
+      "sha256": "70924fb240e9640e761acab4664a8f5ed3014e1d41c3714e1a5a4e6beec53ddd"
     },
     {
       "path": "internal/gameplay/engine/policy_state.go",

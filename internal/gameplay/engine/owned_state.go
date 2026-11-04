@@ -60,6 +60,18 @@ type tileCopyFields Tile
 var tileCopyType = reflect.TypeOf(Tile{})
 var tileCopyFieldsType = reflect.TypeOf(tileCopyFields{})
 
+// The queued envelope decoder only rejects raw optional-binding ambiguities.
+// Validated typed fields cannot encode duplicate/null/aliased keys. Keep nested
+// physical binding and RawMessage codecs, JSON omissions and owned references;
+// this does NOT remove untrusted admission or any execution validation/copy.
+var queueCopyType = reflect.TypeOf(TurnPolicyCommand{})
+
+// Any future custom encoder invalidates the guard-only decoder assumption.
+var queueCopyFieldsEnabled = !queueCopyType.Implements(jsonMarshalerType) &&
+	!reflect.PointerTo(queueCopyType).Implements(jsonMarshalerType) &&
+	!queueCopyType.Implements(textMarshalerType) &&
+	!reflect.PointerTo(queueCopyType).Implements(textMarshalerType)
+
 func customJSONCodec(typ reflect.Type) bool {
 	if typ.NumMethod() == 0 && reflect.PointerTo(typ).NumMethod() == 0 {
 		return false
@@ -107,6 +119,27 @@ func jsonCodecCopy(value reflect.Value) (reflect.Value, error) {
 	return next.Elem(), nil
 }
 
+// Field-semantic struct copy, shared with the narrowly admitted typed queue
+// envelope. No conversion/interface allocation per queued entry is necessary.
+func copyJSONStruct(value reflect.Value) (reflect.Value, error) {
+	typ := value.Type()
+	next := reflect.New(typ).Elem()
+	next.Set(value)
+	for _, field := range jsonCopyFields(typ) {
+		original := value.Field(field.index)
+		if field.ignored || field.omit && jsonEmpty(original) {
+			next.Field(field.index).Set(reflect.Zero(original.Type()))
+			continue
+		}
+		copied, err := copyJSONValue(original)
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		next.Field(field.index).Set(copied)
+	}
+	return next, nil
+}
+
 func copyJSONValue(value reflect.Value) (reflect.Value, error) {
 	typ := value.Type()
 	if typ == reflect.TypeOf(RulesPin{}) {
@@ -131,26 +164,15 @@ func copyJSONValue(value reflect.Value) (reflect.Value, error) {
 		}
 		return copied.Convert(tileCopyType), nil
 	}
+	if typ == queueCopyType && queueCopyFieldsEnabled {
+		return copyJSONStruct(value)
+	}
 	if customJSONCodec(typ) {
 		return jsonCodecCopy(value)
 	}
 	switch value.Kind() {
 	case reflect.Struct:
-		next := reflect.New(typ).Elem()
-		next.Set(value)
-		for _, field := range jsonCopyFields(typ) {
-			original := value.Field(field.index)
-			if field.ignored || field.omit && jsonEmpty(original) {
-				next.Field(field.index).Set(reflect.Zero(original.Type()))
-				continue
-			}
-			copied, err := copyJSONValue(original)
-			if err != nil {
-				return reflect.Value{}, err
-			}
-			next.Field(field.index).Set(copied)
-		}
-		return next, nil
+		return copyJSONStruct(value)
 	case reflect.Pointer:
 		if value.IsNil() {
 			return reflect.Zero(typ), nil
@@ -163,7 +185,7 @@ func copyJSONValue(value reflect.Value) (reflect.Value, error) {
 		next.Elem().Set(copied)
 		return next, nil
 	case reflect.Slice:
-		if typ.Elem() != tileCopyType && customJSONCodec(typ.Elem()) {
+		if typ.Elem() != tileCopyType && typ.Elem() != queueCopyType && customJSONCodec(typ.Elem()) {
 			return jsonCodecCopy(value)
 		}
 		if value.IsNil() {

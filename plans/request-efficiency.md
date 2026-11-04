@@ -10,8 +10,12 @@ the client repo. Preserve unfinished combat work separately, then resume it and
 full AI parity after server performance. Identical functionality, full contracts,
 privacy/RNG/order/rollback and unchanged-hook atomic publications remain required.
 
-Legacy annual goods preparation is the next bounded workflow; see
+Legacy annual goods preparation is published; see
 [its evidence and limits](../docs/legacy-annual-goods-preparation.md).
+Queued-envelope JSON work preserves complete copies and strict raw admission;
+see [its proof and timing limits](../docs/queued-envelope-json-work.md). It does
+not authorize removing queued trials or callback validation. Broader native quote,
+changed-view dependency and whole-turn acceptance work remains open.
 
 ## Audit scope and findings
 

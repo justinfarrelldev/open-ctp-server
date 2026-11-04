@@ -14,6 +14,32 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
 - [ ] Finish remaining server candidates/full acceptance; client integration is
   user-owned. Preserve unfinished combat and unchanged full AI parity.
 
+## Queued-envelope JSON work (atomic publication)
+
+- [x] Profile unchanged full-history governor race at original45s test/55s outer
+  budgets; baseline times out inside delayed submission. No shortened history,
+  skipped restart or reduced validation/assertions.
+- [x] Runtime allocation REDs:128 typed rows9743vs1154 allocations; absent optional
+  guard93vs10 ordinary field decoding. Typed ownership/nested codec and raw guard
+  regressions precede closure. Plain custom delegation has unavoidable overhead;
+  budget compares equivalent public delegation, not an impossible zero-overhead
+  custom decoder. First valid refactor passes these allocation gates.
+- [x] Native/legacy complete state/queued payload semantics and detached actual
+  native binding graphs; escaped/Unicode/duplicate/null/malformed/nested-marker
+  raw admission matches frozen decoder. Complete1129top/2020named normal engine,
+  224top/368named relevant races,893consumer races and entire112top/207named
+  service races including actual TEMP SQL CAS/replay/rollback/authority pass with
+  no skips. CPU/memory scope is in `docs/queued-envelope-json-work.md`.
+- [x] Source/privacy self-review: retain every copy, raw/nested selected admission,
+  callback validation, rollback and queue order. Vet/build/freeze550 pass.
+- [x] Exact integrated-WIP engine/native-queue races, all8 real HTTP/cell TEMP-SQL
+  mode cases and freeze667 pass; unchanged normal-hook atomic publication uses
+  guarded index/HEAD updates and preserves unrelated staged/working changes.
+- [ ] Full-history AI races and whole-turn9800 acceptance remain broader work.
+  Final unchanged governor evicted-rejection race passes44.72s at original45s
+  test/55s outer bounds, but little margin; intermediate profiled version still
+  timed out in replay. No shortened history, budget increase or full-AI claim.
+
 ## Gateway observation-boundary reuse (atomic publication)
 
 - [x] Record pre-command fog after canonical admission, before every actual command;

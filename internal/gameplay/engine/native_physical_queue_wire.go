@@ -11,6 +11,13 @@ import (
 func (q *TurnPolicyCommand) UnmarshalJSON(raw []byte) error {
 	type wire TurnPolicyCommand
 	var v wire
+	if physicalQueueBindingAbsent(raw) {
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return err
+		}
+		*q = TurnPolicyCommand(v)
+		return nil
+	}
 	// Legacy queue fields keep their existing decoder semantics. The new optional
 	// guard cannot be null, duplicated or shadowed by a case-folded spelling.
 	d := json.NewDecoder(bytes.NewReader(raw))
@@ -39,6 +46,42 @@ func (q *TurnPolicyCommand) UnmarshalJSON(raw []byte) error {
 	}
 	*q = TurnPolicyCommand(v)
 	return nil
+}
+
+// A one-sided absence proof, never an alternate JSON parser. Only an ASCII,
+// escape-free object with NO case-folded optional marker can skip token guards.
+// Escaped keys, Unicode folds, marker substrings (even in values) and everything
+// uncertain retain the exact old decoder. Plain Unmarshal still validates every
+// legacy field/type/number, rejects malformed JSON and owns nested raw payloads.
+func physicalQueueBindingAbsent(raw []byte) bool {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return false
+	}
+	const marker = "native_physical_binding"
+	for n, c := range raw {
+		if c == '\\' || c >= 0x80 {
+			return false
+		}
+		if c != 'n' && c != 'N' || n+len(marker) > len(raw) {
+			continue
+		}
+		match := true
+		for k := 0; k < len(marker); k++ {
+			actual := raw[n+k]
+			if actual >= 'A' && actual <= 'Z' {
+				actual += 'a' - 'A'
+			}
+			if actual != marker[k] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return false
+		}
+	}
+	return true
 }
 
 // Normalized evidence requests have one spelling/key per concept. JSONB object
