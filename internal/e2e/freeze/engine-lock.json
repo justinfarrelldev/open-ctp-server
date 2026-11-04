@@ -1255,7 +1255,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_rules_canonical.go",
-      "sha256": "25c6b218a5ba566a572d77a1462774cfd673e32d7113acb1ff910750e05ee604"
+      "sha256": "90858b014ca5163032c8412b2ff9b7297e349bf8a1df715e4136edf972e08f81"
+    },
+    {
+      "path": "internal/gameplay/engine/native_rules_normalization_cache.go",
+      "sha256": "c040950d41feae5d592ebd8458c2708b86c590a3e58b91fd3b3417c201feec53"
     },
     {
       "path": "internal/gameplay/engine/native_singleton_founding.go",

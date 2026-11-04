@@ -52,6 +52,24 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
  workflow. Integration retains unrelated staged/working native bodies, applying
  only exact located helper hunks to mixed files and auditing reverse patches.
 
+## Exact native-rules normalization memo (atomic publication)
+
+- [x] Genuine committed lifecycle fixture runtime allocation RED110→GREEN1;
+ original first-admission/closed compilation/profile selector retained exactly.
+ New resource-route profile selection remains separate native implementation work.
+- [x] Exact owned raw+hash keys/owned results, FIFO4 entries/8MiB aggregate payload,
+ errors uncached/oversized fallback, nil/empty/legacy bytes unchanged; no controller
+ authority, world-state reuse or default/native activation.
+- [x] Five cache/admission/ownership/concurrency/strict-key/budget regressions;
+ isolated1090 engine tests/1811 named normal,63 relevant engine tests/111 named
+ actual races,685 consumer/freeze normal/663 consumer races/9 actual TEMP SQL
+ CAS/rollback/replay/privacy races PASS/no SKIP; vet/build/source review pass.
+- [x] Freeze538→539 declares only the new bounded memo helper with unchanged
+ roots/allowlist; existing normalizer hash updated, no newer selector hidden here.
+- [x] Independently buildable closure committed with unchanged normal `swag init`
+ hook passing. Guarded integration preserves unrelated staged/working native-body/
+ resource-route work, with separate index/worktree audit.
+
 ## Remaining complete performance objective
 
 - [ ] Routing/planning/neighbor, shared economy/production/source quotes, immutable
