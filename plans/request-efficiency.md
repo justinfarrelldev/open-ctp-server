@@ -2,6 +2,17 @@
 
 Added at the user's request; temporarily precedes remaining AI parity work.
 
+## Current priority: remaining server recommendations
+
+The user explicitly requested finishing the remaining earlier performance
+recommendations now and is handling client integration themselves. Do not edit
+the client repo. Preserve unfinished combat work separately, then resume it and
+full AI parity after server performance. Identical functionality, full contracts,
+privacy/RNG/order/rollback and unchanged-hook atomic publications remain required.
+
+Legacy annual goods preparation is the next bounded workflow; see
+[its evidence and limits](../docs/legacy-annual-goods-preparation.md).
+
 ## Audit scope and findings
 
 Audit actual call graphs, not apparent HTTP verb or command purpose. The shared

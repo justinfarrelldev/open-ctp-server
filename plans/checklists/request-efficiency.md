@@ -4,6 +4,16 @@ Implementation order and complete objective: [request-efficiency](../request-eff
 Only verified scope is checked. Independent verification is excluded by the user;
 self-review, tests, commits and whole-AI parity acceptance are not excluded.
 
+## Remaining server performance recommendation closure
+
+- [x] Legacy annual goods preparation: actual full-scan/root-replacement runtime
+  REDs→GREEN; local post-terraform immutable geometry, current GoodID, FIRST center,
+  exact aliases/extremes/wrap/nil-empty fallbacks, no native/singleton query change.
+  Complete old annual canonical sparse/dense9800 four-geometry comparisons and
+  explicit memory/CPU scope in `docs/legacy-annual-goods-preparation.md`.
+- [ ] Finish remaining server candidates/full acceptance; client integration is
+  user-owned. Preserve unfinished combat and unchanged full AI parity.
+
 ## Gateway observation-boundary reuse (atomic publication)
 
 - [x] Record pre-command fog after canonical admission, before every actual command;

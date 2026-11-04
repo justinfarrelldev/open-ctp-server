@@ -855,7 +855,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "41f2fc7274f5f77933aaa5bc8b2be7d164626bd085a06d51b3d85d6cde6a4c6c"
+      "sha256": "b18bf2cdf3f6aa5d503c5ec59d2ce810b8e0e048837d495146a8cb18dd4e73a1"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -984,6 +984,10 @@
     {
       "path": "internal/gameplay/engine/inspection.go",
       "sha256": "c43a4f59fe5e4407ca81c5fabf23c7c954b12b07d3f4e129c2b56667043a0630"
+    },
+    {
+      "path": "internal/gameplay/engine/legacy_city_goods_preparation.go",
+      "sha256": "cb0ad7008fca4669f320bb4c0485a6054961c19c6f8b2b333205a5940eb64d93"
     },
     {
       "path": "internal/gameplay/engine/lifecycle.go",

@@ -1371,6 +1371,10 @@ func recalculateRoundForCompletedTurn(state State, completedTurn int) (State, er
 			return State{}, err
 		}
 	}
+	var legacyGoods *legacyCityGoods
+	if annual == nil {
+		legacyGoods = prepareLegacyCityGoods(next)
+	}
 	for _, cityID := range cityOrder {
 		city, ok := cityByID(next, cityID)
 		if !ok {
@@ -1378,6 +1382,8 @@ func recalculateRoundForCompletedTurn(state State, completedTurn int) (State, er
 		}
 		if annual != nil {
 			city.Goods = annual.cityGoods(city.TileID)
+		} else if legacyGoods != nil {
+			city.Goods = legacyGoods.goods(next, city.TileID)
 		} else {
 			city.Goods = cityGoodsInRadius(next, city.TileID)
 		}
