@@ -83,7 +83,7 @@
     },
     {
       "path": "internal/gameplay/ai/ai.go",
-      "sha256": "89fff1999dc531d9baf815a47b61ed7c43eb6115cb70f84245fafa8fe7faf9cc"
+      "sha256": "c221421241d128e20d8bc2b45310cba05447cd4a0bf22f6e258e757336f9f58f"
     },
     {
       "path": "internal/gameplay/ai/analysis_forces.go",
@@ -1879,7 +1879,11 @@
     },
     {
       "path": "internal/gameplay/service/ai_worker.go",
-      "sha256": "a77e0896dc41da43164c647f8a29ccec74223c8b30c1337ff2e4472bb86215af"
+      "sha256": "727e7ff255b3b607de58a37d7b13481543aca5a105d9929aeac3fb47c6f7d8d9"
+    },
+    {
+      "path": "internal/gameplay/service/ai_worker_rejections.go",
+      "sha256": "299c792b07a17b537343fc4abcd0733a0bfe6a22cdc6c3bff6fbd466aa3868fa"
     },
     {
       "path": "internal/gameplay/service/deadline.go",

@@ -34,6 +34,7 @@ type AIWorker struct {
 	MaxDrives   int
 	AfterCommit func(context.Context) error
 	queue       aiWakeQueue
+	rejections  aiRejectionDiagnostics
 }
 
 func NewAIWorker(store startedAggregateFinder, driver aiTurnDriver) *AIWorker {
@@ -51,6 +52,10 @@ func (w *AIWorker) RunOnce(ctx context.Context) error {
 	if budget < 1 {
 		budget = defaultAIWorkerDriveBudget
 	}
+	// A fresh scheduling read can retry a changed revision. An unchanged rejected
+	// actor is attempted at most once in this bounded run, without submitting a
+	// synthetic pass or starving other due games behind it.
+	rejected := make(map[dueAIPlayer]bool)
 	for drive := 0; drive < budget; drive++ {
 		due, err := w.findDuePlayers()
 		if err != nil {
@@ -59,7 +64,14 @@ func (w *AIWorker) RunOnce(ctx context.Context) error {
 		if len(due) == 0 {
 			return nil
 		}
-		candidate := due[0]
+		index := 0
+		for index < len(due) && rejected[due[index]] {
+			index++
+		}
+		if index == len(due) {
+			return nil
+		}
+		candidate := due[index]
 		result, err := w.driver.Drive(ctx, candidate.GameID, candidate.PlayerID, candidate.Revision)
 		if result.Commands > 0 {
 			// Re-read this game's durable scheduling state for its next player.
@@ -78,6 +90,8 @@ func (w *AIWorker) RunOnce(ctx context.Context) error {
 		}
 		if err != nil {
 			if harmlessAIDriveError(err) {
+				rejected[candidate] = true
+				w.recordRejectedChoice(candidate, StatusCode(err))
 				continue
 			}
 			return fmt.Errorf("driving AI for game %d player %q: %w", candidate.GameID, candidate.PlayerID, err)

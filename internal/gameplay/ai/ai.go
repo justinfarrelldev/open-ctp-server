@@ -634,12 +634,30 @@ func diplomacyCandidates(projection visibility.Projection, playerID string) []Ca
 			candidates = append(candidates, candidate(engine.CommandRespondAgreement, proposal.ID, proposal.Kind, 740, map[string]any{"proposal_id": proposal.ID, "accept": true}))
 		}
 	}
+	unionTargets := make(map[string]bool)
 	for _, relation := range projection.Diplomacy.Relations {
-		if relation.TargetPlayerID == "" || relation.Treaty == "union" || pending["union\x00"+playerID+"\x00"+relation.TargetPlayerID] {
+		if relation.TargetPlayerID != "" && relation.TargetPlayerID != playerID && relation.Treaty != "union" && !pending["union\x00"+playerID+"\x00"+relation.TargetPlayerID] {
+			unionTargets[relation.TargetPlayerID] = true
+		}
+	}
+	// Contact/regard is intelligence, not command permission. In particular a
+	// barbarian contact may be projected without a legal diplomatic action.
+	// Reuse the advertised proposal ID/payload too; synthesizing a different ID
+	// would bypass the very legality/identity decision being honored here.
+	for _, action := range projection.LegalActions {
+		if action.Command != engine.CommandProposeAgreement || action.EntityID != playerID {
 			continue
 		}
-		proposalID := "ai-union-" + playerID + "-" + relation.TargetPlayerID
-		candidates = append(candidates, candidate(engine.CommandProposeAgreement, relation.TargetPlayerID, "union", 430, map[string]string{"proposal_id": proposalID, "target_player_id": relation.TargetPlayerID, "kind": "union"}))
+		var payload struct {
+			ProposalID     string `json:"proposal_id"`
+			TargetPlayerID string `json:"target_player_id"`
+			Kind           string `json:"kind"`
+		}
+		if json.Unmarshal(action.Payload, &payload) != nil || payload.Kind != "union" || payload.ProposalID == "" || payload.TargetPlayerID != action.TargetID || !unionTargets[payload.TargetPlayerID] {
+			continue
+		}
+		candidates = append(candidates, Candidate{Type: engine.CommandProposeAgreement, EntityID: action.EntityID, TargetID: action.TargetID, Score: 430, Payload: append(json.RawMessage(nil), action.Payload...)})
+		delete(unionTargets, payload.TargetPlayerID)
 	}
 	return candidates
 }

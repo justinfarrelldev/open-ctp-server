@@ -11,8 +11,9 @@ import (
 
 func TestTask11PlannerUsesProjectionForResearchGovernmentDiplomacy(t *testing.T) {
 	projection := visibility.Projection{
-		Research:  &visibility.ResearchProjection{Available: []string{"ADVANCE_B", "ADVANCE_A"}, Advances: []string{"ADVANCE_SYNTHETIC_ROOT"}},
-		Diplomacy: &visibility.DiplomacyProjection{Proposals: []visibility.DiplomacyProposalProjection{{ID: "p1", FromPlayerID: "other", ToPlayerID: "ai", Kind: "trade"}}, Relations: []visibility.DiplomacyRelationProjection{{TargetPlayerID: "other", Treaty: "peace"}, {TargetPlayerID: "third", Treaty: "peace"}}},
+		Research:     &visibility.ResearchProjection{Available: []string{"ADVANCE_B", "ADVANCE_A"}, Advances: []string{"ADVANCE_SYNTHETIC_ROOT"}},
+		LegalActions: []visibility.ActionProjection{{Command: engine.CommandProposeAgreement, EntityID: "ai", TargetID: "third", Payload: json.RawMessage(`{"proposal_id":"client-union-ai-third","target_player_id":"third","kind":"union"}`)}},
+		Diplomacy:    &visibility.DiplomacyProjection{Proposals: []visibility.DiplomacyProposalProjection{{ID: "p1", FromPlayerID: "other", ToPlayerID: "ai", Kind: "trade"}}, Relations: []visibility.DiplomacyRelationProjection{{TargetPlayerID: "other", Treaty: "peace"}, {TargetPlayerID: "third", Treaty: "peace"}}},
 	}
 	input, err := json.Marshal(projection)
 	if err != nil {
