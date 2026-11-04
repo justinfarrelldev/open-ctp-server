@@ -70,6 +70,25 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
  hook passing. Guarded integration preserves unrelated staged/working native-body/
  resource-route work, with separate index/worktree audit.
 
+## Exact concrete viewer snapshot memo (atomic publication)
+
+- [x] Only deterministic concrete Projector memoizes; public one-field struct/API
+ shape and generic callback projector behavior unchanged. First strict admission
+ remains, complete viewer+override+digest+actual canonical-byte key.
+- [x] FIFO4 entries/8MiB owned raw+output+override payload, errors uncached,
+ disabled/oversized ordinary fallback, owned returned buffers/cleared evictions.
+- [x] Five privacy/freshness/collision/error/bounds/concurrency/ownership tests,
+ including runtime substring-retention RED→strings.Clone fix (Go cache issue,
+ not original CTP2). No per-hit extra key allocation or world authority.
+- [x] Isolated690 consumer/freeze normal/668 actual consumer races and9 actual TEMP
+ SQL/CAS/rollback/receipt/privacy races PASS/no SKIP; vet/build/source review.
+ Freeze539→540 adds only new memo path, preserves roots/allowlist. CPU9800 repeated
+ projection48.80–51.87ms/~36MB/~825kalloc→0.284–0.319ms/9728B/1alloc; canonical bytes
+ already fetched, not auth/DB/network/changed-revision/native annual/whole turns.
+- [x] Normal unchanged `swag init` hook passes for independently buildable commit;
+ guarded integration preserves mixed native DTO/neighborhood/routing work in
+ visibility.go and unrelated staged entries, with reverse-patch audit.
+
 ## Remaining complete performance objective
 
 - [ ] Routing/planning/neighbor, shared economy/production/source quotes, immutable

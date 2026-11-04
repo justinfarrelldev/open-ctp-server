@@ -2674,7 +2674,7 @@ func NewProjector(playerID ...string) Projector {
 	}
 	return Projector{PlayerID: playerID[0]}
 }
-func (p Projector) ProjectSnapshot(viewer events.Viewer, canonical []byte) ([]byte, error) {
+func (p Projector) projectSnapshotUncached(viewer events.Viewer, canonical []byte) ([]byte, error) {
 	state, err := engine.DecodeCanonicalStateJSON(canonical)
 	if err != nil {
 		return nil, err

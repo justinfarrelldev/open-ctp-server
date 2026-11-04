@@ -2026,6 +2026,10 @@
       "sha256": "16beb9e0ddbc9397313167cd55af6f9a8d7e2adf3bc50e7002801e2f48e835da"
     },
     {
+      "path": "internal/gameplay/visibility/snapshot_memo.go",
+      "sha256": "90d7a4257a8975d04b24ab6190d21db56e9e82bda6eaf65e4145639440e57b86"
+    },
+    {
       "path": "internal/gameplay/visibility/topology.go",
       "sha256": "f5643c27d53aa6655c05940252e8d728f37d269268c4a7817ec4ab5fdef67a59"
     },
@@ -2039,7 +2043,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "67b1e04e1ef21f2fa942bb9aec0a5d33c254f259b0e6760c96b0b1a43945d4bb"
+      "sha256": "99362d9dbd0411d655e1d2ce1b18eecd002f1bbb8880c5b47c8d2ab6baf45e56"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",
