@@ -147,6 +147,13 @@ const snapshotForResyncQuery = `SELECT revision, last_event_sequence, canonical_
 FROM world_turn_states
 WHERE game_id = $1 AND state_schema_version = 1`
 
+// CASE avoids fetching/transferring the canonical world on duplicate wakeups.
+// Revision, not event cursor, identifies the immutable delivered snapshot.
+const snapshotAfterRevisionQuery = `SELECT revision, last_event_sequence,
+CASE WHEN revision <> $2 THEN canonical_state_json ELSE NULL END AS canonical_state_json
+FROM world_turn_states
+WHERE game_id = $1 AND state_schema_version = 1`
+
 // Resume returns strictly increasing durable events after cursor. An expired cursor
 // is replaced by exactly one viewer-projected resync with the current revision.
 func (s *Store) Resume(ctx context.Context, viewer Viewer, cursor int64, projector Projector) ([]SSEEvent, error) {
@@ -197,6 +204,21 @@ func (s *Store) Resume(ctx context.Context, viewer Viewer, cursor int64, project
 	return result, nil
 }
 
+// Active checks transfer only the terminal envelope, not the world. Preserve
+// non-object roots and case-aliased legacy envelopes so their decoder errors
+// or ended values are not silently erased into known-none. Root keys only are
+// inspected; no expansion of the large world's values is required.
+const terminalMetadataQuery = `SELECT CASE
+WHEN jsonb_typeof(canonical_state_json) = 'object'
+THEN CASE WHEN EXISTS (
+ SELECT 1 FROM jsonb_object_keys(canonical_state_json) AS fields(key)
+ WHERE lower(key) = 'terminal' AND key <> 'terminal'
+) THEN canonical_state_json
+ELSE jsonb_build_object('terminal', canonical_state_json -> 'terminal') END
+ELSE canonical_state_json END AS terminal_metadata
+FROM world_turn_states
+WHERE game_id = $1 AND state_schema_version = 1`
+
 const terminalStateQuery = `SELECT last_event_sequence, canonical_state_json
 FROM world_turn_states
 WHERE game_id = $1 AND state_schema_version = 1`
@@ -206,6 +228,19 @@ func (s *Store) Terminal(ctx context.Context, viewer Viewer, projector Projector
 	if s == nil || s.db == nil {
 		return SSEEvent{}, false, errors.New("gameplay event store requires a database")
 	}
+	var metadata []byte
+	if err := s.db.QueryRowxContext(ctx, terminalMetadataQuery, viewer.GameID).Scan(&metadata); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return SSEEvent{}, false, nil
+		}
+		return SSEEvent{}, false, fmt.Errorf("reading gameplay terminal state: %w", err)
+	}
+	ended, err := terminalStateEnded(metadata)
+	if err != nil || !ended {
+		return SSEEvent{}, false, err
+	}
+	// Metadata is only a work hint. Re-read and check the actual complete state
+	// before projecting; it alone supplies the event cursor and authorized DTO.
 	var sequence int64
 	var canonicalState []byte
 	if err := s.db.QueryRowxContext(ctx, terminalStateQuery, viewer.GameID).Scan(&sequence, &canonicalState); err != nil {
@@ -223,14 +258,30 @@ func (s *Store) Terminal(ctx context.Context, viewer Viewer, projector Projector
 }
 
 func (s *Store) resync(ctx context.Context, viewer Viewer, projector Projector) ([]SSEEvent, error) {
+	items, _, err := s.resyncRevision(ctx, viewer, projector, nil)
+	return items, err
+}
+
+// previous is connection-local and viewer-local. Never reuse one viewer's
+// authorization or snapshot for another; reconnects always perform a full read.
+func (s *Store) resyncRevision(ctx context.Context, viewer Viewer, projector Projector, previous *int64) ([]SSEEvent, int64, error) {
 	var revision, cursor int64
 	var canonicalState []byte
-	if err := s.db.QueryRowxContext(ctx, snapshotForResyncQuery, viewer.GameID).Scan(&revision, &cursor, &canonicalState); err != nil {
-		return nil, fmt.Errorf("reading gameplay state for resync: %w", err)
+	query := snapshotForResyncQuery
+	args := []any{viewer.GameID}
+	if previous != nil {
+		query = snapshotAfterRevisionQuery
+		args = append(args, *previous)
+	}
+	if err := s.db.QueryRowxContext(ctx, query, args...).Scan(&revision, &cursor, &canonicalState); err != nil {
+		return nil, 0, fmt.Errorf("reading gameplay state for resync: %w", err)
+	}
+	if previous != nil && revision == *previous {
+		return nil, revision, nil
 	}
 	projection, err := projector.ProjectSnapshot(viewer, canonicalState)
 	if err != nil {
-		return nil, fmt.Errorf("projecting gameplay state for resync: %w", err)
+		return nil, 0, fmt.Errorf("projecting gameplay state for resync: %w", err)
 	}
 	data, err := json.Marshal(struct {
 		CurrentRevision int64           `json:"current_revision"`
@@ -238,9 +289,9 @@ func (s *Store) resync(ctx context.Context, viewer Viewer, projector Projector) 
 		Snapshot        json.RawMessage `json:"snapshot"`
 	}{CurrentRevision: revision, EventCursor: cursor, Snapshot: projection})
 	if err != nil {
-		return nil, fmt.Errorf("encoding gameplay resync: %w", err)
+		return nil, 0, fmt.Errorf("encoding gameplay resync: %w", err)
 	}
-	return []SSEEvent{{ID: cursor, Name: "resync", Data: data}}, nil
+	return []SSEEvent{{ID: cursor, Name: "resync", Data: data}}, revision, nil
 }
 
 // ParseLastEventID accepts only an empty string or a base-10 nonnegative sequence.

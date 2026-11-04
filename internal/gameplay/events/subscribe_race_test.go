@@ -44,7 +44,7 @@ func TestStreamSubscribesBeforeInitialDurableRead(t *testing.T) {
 	mock.ExpectQuery("SELECT id, account_id FROM game_players").WithArgs(int64(9), 4).WillReturnRows(sqlmock.NewRows([]string{"id", "account_id"}).AddRow(42, 4))
 	mock.ExpectQuery("SELECT min\\(sequence\\)").WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"min"}).AddRow(1))
 	mock.ExpectQuery(regexp.QuoteMeta(snapshotForResyncQuery)).WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"revision", "last_event_sequence", "canonical_state_json"}).AddRow(1, 1, `{}`))
-	mock.ExpectQuery(regexp.QuoteMeta(terminalStateQuery)).WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"last_event_sequence", "canonical_state_json"}).AddRow(1, `{"terminal":{"ended":false}}`))
+	mock.ExpectQuery(regexp.QuoteMeta(terminalMetadataQuery)).WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"terminal_metadata"}).AddRow(`{"terminal":{"ended":false}}`))
 	mock.ExpectQuery("SELECT min\\(sequence\\)").WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"min"}).AddRow(1))
 	mock.ExpectQuery(regexp.QuoteMeta(eventsAfterCursorQuery)).WithArgs(int64(9), int64(1)).WillReturnRows(sqlmock.NewRows([]string{"game_id", "sequence", "revision", "ordinal", "event_type", "payload_json"}).AddRow(9, 2, 2, 0, "unit_moved", `{}`))
 	writer := streamRecorder{httptest.NewRecorder()}

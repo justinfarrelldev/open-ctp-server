@@ -147,6 +147,25 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
  routing/native work and audit exact reverse patches; results recorded in root
  evidence. Contract docs/movement-pruning-preparation.md.
 
+## Revision-aware stream/terminal reads (atomic publication)
+
+- [x] Runtime RED duplicate revision wakes emit/project3vs2 and active terminal
+ reads full world. Connection-local/viewer-local last delivered revision, exact
+ CASE query skips unchanged world; changed revision/same cursor remains full.
+ Initial/current/reconnect, authorization, subscribe-before-read and durable legacy
+ resume/outbox recovery unchanged; no cross-viewer/connection reuse.
+- [x] Terminal envelope hint only; non-object/case-alias fallback preserves errors.
+ True hint requires authoritative complete reread/check/project/cursor; missing,
+ late false, cancellation/read/projection errors retain no partial delivery.
+- [x] Strict memory SQL exact shapes/schema/NULL/missing-row parity; actual TEMP
+ PostgreSQL9800-cell transfer fixture, HTTP duplicate-wake/privacy and all error/
+ legacy cases.703 consumer/freeze normal/681 actual consumer races/9 actual TEMP
+ SQL CAS/replay/privacy races PASS/no SKIP; vet/build/source review pass. Freeze542
+ existing hashes only; no scope/root/allowlist changes. No whole-turn/AI claim.
+- [x] Independently buildable closure committed through unchanged normal hook.
+ Guarded publication must preserve unrelated native/routing/staged work; results
+ recorded in root evidence. Contract docs/revision-aware-stream-reads.md.
+
 ## Remaining complete performance objective
 
 - [ ] Routing/planning/neighbor, shared economy/production/source quotes, immutable

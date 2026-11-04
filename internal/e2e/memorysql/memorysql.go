@@ -282,6 +282,26 @@ func (c *conn) query(query string, args []driver.NamedValue) (driver.Rows, error
 			return &rows{columns: []string{"revision", "last_event_sequence", "canonical_state_json"}}, nil
 		}
 		return &rows{columns: []string{"revision", "last_event_sequence", "canonical_state_json"}, values: [][]driver.Value{{turn[10], turn[11], turn[12]}}}, nil
+	case "select revision, last_event_sequence, case when revision <> $2 then canonical_state_json else null end as canonical_state_json from world_turn_states where game_id = $1 and state_schema_version = 1":
+		turn, ok := c.store.turns[intArg(args, 0)]
+		if !ok || intArgFromValue(turn[9]) != 1 {
+			return &rows{columns: []string{"revision", "last_event_sequence", "canonical_state_json"}}, nil
+		}
+		var canonical driver.Value
+		if intArgFromValue(turn[10]) != intArg(args, 1) {
+			canonical = turn[12]
+		}
+		return &rows{columns: []string{"revision", "last_event_sequence", "canonical_state_json"}, values: [][]driver.Value{{turn[10], turn[11], canonical}}}, nil
+	case "select case when jsonb_typeof(canonical_state_json) = 'object' then case when exists ( select 1 from jsonb_object_keys(canonical_state_json) as fields(key) where lower(key) = 'terminal' and key <> 'terminal' ) then canonical_state_json else jsonb_build_object('terminal', canonical_state_json -> 'terminal') end else canonical_state_json end as terminal_metadata from world_turn_states where game_id = $1 and state_schema_version = 1":
+		turn, ok := c.store.turns[intArg(args, 0)]
+		if !ok || intArgFromValue(turn[9]) != 1 {
+			return &rows{columns: []string{"terminal_metadata"}}, nil
+		}
+		metadata, err := terminalMetadata(turn[12])
+		if err != nil {
+			return nil, err
+		}
+		return &rows{columns: []string{"terminal_metadata"}, values: [][]driver.Value{{metadata}}}, nil
 	case "select last_event_sequence, canonical_state_json from world_turn_states where game_id = $1 and state_schema_version = 1":
 		turn, ok := c.store.turns[intArg(args, 0)]
 		if !ok || intArgFromValue(turn[9]) != 1 {
@@ -1021,6 +1041,33 @@ func (r *rows) Next(dest []driver.Value) error {
 	copy(dest, r.values[r.pos])
 	r.pos++
 	return nil
+}
+
+// Match the production terminal JSONB CASE, including its legacy root/alias
+// fallback. This strict test driver must not accept unrelated SQL patterns.
+func terminalMetadata(value driver.Value) (driver.Value, error) {
+	if value == nil {
+		return nil, nil
+	}
+	var raw []byte
+	switch typed := value.(type) {
+	case string:
+		raw = []byte(typed)
+	case []byte:
+		raw = typed
+	default:
+		return nil, fmt.Errorf("invalid terminal canonical value %T", value)
+	}
+	var root map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &root); err != nil || root == nil {
+		return value, nil
+	}
+	for key := range root {
+		if strings.EqualFold(key, "terminal") && key != "terminal" {
+			return value, nil
+		}
+	}
+	return json.Marshal(map[string]json.RawMessage{"terminal": root["terminal"]})
 }
 
 func normalize(query string) string {

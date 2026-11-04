@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -276,6 +277,7 @@ func TestStoreTerminalReadsDurableStateThroughProjection(t *testing.T) {
 	}
 	defer db.Close()
 	stream := NewStore(sqlx.NewDb(db, "sqlmock"))
+	mock.ExpectQuery(regexp.QuoteMeta(terminalMetadataQuery)).WithArgs(int64(11)).WillReturnRows(sqlmock.NewRows([]string{"terminal_metadata"}).AddRow(`{"terminal":{"ended":true}}`))
 	mock.ExpectQuery("SELECT last_event_sequence, canonical_state_json").WithArgs(int64(11)).WillReturnRows(sqlmock.NewRows([]string{"last_event_sequence", "canonical_state_json"}).AddRow(int64(12), `{"terminal":{"ended":true,"winning_player_id":"hidden-opponent"}}`))
 	event, ended, err := stream.Terminal(context.Background(), Viewer{GameID: 11, PlayerID: 2}, ProjectorFuncs{Snapshot: func(_ Viewer, _ []byte) ([]byte, error) {
 		return []byte(`{"terminal_view":"complete"}`), nil

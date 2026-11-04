@@ -2,6 +2,7 @@ package events
 
 import (
 	"context"
+	"database/sql/driver"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -16,13 +17,22 @@ import (
 
 type snapshotRecorder struct {
 	*httptest.ResponseRecorder
-	flushes int
-	cancel  context.CancelFunc
+	flushes  int
+	cancel   context.CancelFunc
+	cancelAt int
+	onFlush  func(int)
 }
 
 func (w *snapshotRecorder) Flush() {
 	w.flushes++
-	if w.flushes == 4 {
+	if w.onFlush != nil {
+		w.onFlush(w.flushes)
+	}
+	cancelAt := w.cancelAt
+	if cancelAt == 0 {
+		cancelAt = 4
+	}
+	if w.flushes == cancelAt {
 		w.cancel()
 	}
 }
@@ -57,13 +67,27 @@ func TestSnapshotStreamReadsCurrentOnSubscribeAndWakeWithoutCanonicalLeak(t *tes
 	now := time.Now()
 	mock.ExpectQuery(`SELECT \* FROM sessions`).WithArgs(int64(22)).WillReturnRows(sqlmock.NewRows([]string{"id", "account_id", "created_at", "expires_at"}).AddRow(22, 4, now, now.Add(time.Hour)))
 	mock.ExpectQuery("SELECT id, account_id FROM game_players").WithArgs(int64(9), 4).WillReturnRows(sqlmock.NewRows([]string{"id", "account_id"}).AddRow(42, 4))
-	for revision := 1; revision <= 2; revision++ {
-		mock.ExpectQuery(regexp.QuoteMeta(snapshotForResyncQuery)).WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"revision", "last_event_sequence", "canonical_state_json"}).AddRow(revision, revision*10, `{"terminal":{"ended":false},"secret":"hidden-enemy"}`))
-		mock.ExpectQuery(regexp.QuoteMeta(terminalStateQuery)).WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"last_event_sequence", "canonical_state_json"}).AddRow(revision*10, `{"terminal":{"ended":false}}`))
+	for index, revision := range []int{1, 1, 2} {
+		query := snapshotForResyncQuery
+		args := []driver.Value{int64(9)}
+		if index > 0 {
+			query = snapshotAfterRevisionQuery
+			args = append(args, int64(1))
+		}
+		var raw any = `{"terminal":{"ended":false},"secret":"hidden-enemy"}`
+		if index == 1 {
+			raw = nil
+		} // Duplicate wake: no canonical world or projection.
+		mock.ExpectQuery(regexp.QuoteMeta(query)).WithArgs(args...).WillReturnRows(sqlmock.NewRows([]string{"revision", "last_event_sequence", "canonical_state_json"}).AddRow(revision, revision*10, raw))
+		mock.ExpectQuery(regexp.QuoteMeta(terminalMetadataQuery)).WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"terminal_metadata"}).AddRow(`{"terminal":{"ended":false}}`))
 	}
 	req := httptest.NewRequest(http.MethodGet, "/game/9/events?session_id=22", nil).WithContext(ctx)
 	req.Header.Set("X-Gameplay-Stream", "snapshots-v1")
-	writer := &snapshotRecorder{ResponseRecorder: httptest.NewRecorder(), cancel: cancel}
+	writer := &snapshotRecorder{ResponseRecorder: httptest.NewRecorder(), cancel: cancel, cancelAt: 5, onFlush: func(count int) {
+		if count == 4 {
+			broker.Publish(9)
+		}
+	}}
 	handler.ServeHTTP(writer, req)
 	body := writer.Body.String()
 	if writer.Code != 200 || projections != 2 || strings.Count(body, "event: resync") != 2 || !strings.Contains(body, `"event_cursor":20`) || !strings.Contains(body, `"current_revision":2`) || strings.Contains(body, "hidden-enemy") {

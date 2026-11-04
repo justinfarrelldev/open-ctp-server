@@ -1459,11 +1459,11 @@
     },
     {
       "path": "internal/gameplay/events/events.go",
-      "sha256": "a14bd9c9eb5bd7bd17c0ac69eb9ccc55197d02a470bc47bddd2d7ada9548a249"
+      "sha256": "522e31bff05e309309861f2d1cc237db57db7b5d674cb0b71af1eb9b06bf9d0c"
     },
     {
       "path": "internal/gameplay/events/http.go",
-      "sha256": "c5526db2e21de1c2f51d18ae53db9d91c63f75eb435af8bb6882b3e50abf1e69"
+      "sha256": "60b79b2d49c0b30c352b345814d76b7be314e674c1a3b858dbe4d1c1006c1fee"
     },
     {
       "path": "internal/gameplay/http/http.go",

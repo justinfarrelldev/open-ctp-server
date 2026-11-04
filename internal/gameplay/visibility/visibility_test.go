@@ -1042,6 +1042,7 @@ func TestSSEResyncAndTerminalUseViewerProjection(t *testing.T) {
 	if err := json.Unmarshal(resync.Snapshot, &snapshot); err != nil || resync.CurrentRevision != snapshot.Revision || snapshot.Revision != state.Revision {
 		t.Fatalf("terminal resync snapshot = %#v, projection = %#v, err = %v", resync, snapshot, err)
 	}
+	mock.ExpectQuery("SELECT CASE").WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"terminal_metadata"}).AddRow(`{"terminal":{"ended":true}}`))
 	mock.ExpectQuery("SELECT last_event_sequence, canonical_state_json").WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"last_event_sequence", "canonical_state_json"}).AddRow(8, canonical))
 	terminal, ended, err := stream.Terminal(context.Background(), viewer, projector)
 	if err != nil || !ended || bytes.Contains(terminal.Data, []byte("HIDDEN_UNIT_TOKEN")) {

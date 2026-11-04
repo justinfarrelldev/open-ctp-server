@@ -91,9 +91,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Gameplay-Read-Mode", mode)
 	started := time.Now()
 	var items []SSEEvent
+	var lastSnapshotRevision int64
 	timing := "initial_read"
 	if current || snapshots {
-		items, err = h.store.resync(r.Context(), viewer, h.projector)
+		items, lastSnapshotRevision, err = h.store.resyncRevision(r.Context(), viewer, h.projector, nil)
 		timing = "snapshot"
 	} else {
 		items, err = h.store.Resume(r.Context(), viewer, cursor, h.projector)
@@ -133,7 +134,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			var wrote bool
 			if snapshots {
 				var latest []SSEEvent
-				latest, err = h.store.resync(r.Context(), viewer, h.projector)
+				latest, lastSnapshotRevision, err = h.store.resyncRevision(r.Context(), viewer, h.projector, &lastSnapshotRevision)
 				if err != nil {
 					return
 				}
@@ -277,17 +278,22 @@ func (b *Broker) subscriberCount(gameID int64) int {
 // terminalFromState remains deliberately separate so terminal payloads are
 // projected exactly like snapshots rather than exposing canonical terminal data.
 func terminalFromState(viewer Viewer, canonicalState []byte, projector Projector) (SSEEvent, bool, error) {
+	ended, err := terminalStateEnded(canonicalState)
+	if err != nil || !ended {
+		return SSEEvent{}, false, err
+	}
+	event, err := TerminalEvent(viewer, canonicalState, projector)
+	return event, true, err
+}
+
+func terminalStateEnded(raw []byte) (bool, error) {
 	var state struct {
 		Terminal struct {
 			Ended bool `json:"ended"`
 		} `json:"terminal"`
 	}
-	if err := json.Unmarshal(canonicalState, &state); err != nil {
-		return SSEEvent{}, false, err
+	if err := json.Unmarshal(raw, &state); err != nil {
+		return false, err
 	}
-	if !state.Terminal.Ended {
-		return SSEEvent{}, false, nil
-	}
-	event, err := TerminalEvent(viewer, canonicalState, projector)
-	return event, true, err
+	return state.Terminal.Ended, nil
 }

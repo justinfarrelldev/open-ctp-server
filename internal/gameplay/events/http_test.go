@@ -47,6 +47,7 @@ func TestHandlerWritesProjectedTerminalOnce(t *testing.T) {
 	mock.ExpectQuery("SELECT id, account_id FROM game_players").WithArgs(int64(9), 4).WillReturnRows(sqlmock.NewRows([]string{"id", "account_id"}).AddRow(int64(42), int64(4)))
 	mock.ExpectQuery("SELECT min\\(sequence\\)").WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"min"}).AddRow(nil))
 	mock.ExpectQuery("SELECT game_id, sequence, revision, ordinal, event_type, payload_json").WithArgs(int64(9), int64(0)).WillReturnRows(sqlmock.NewRows([]string{"game_id", "sequence", "revision", "ordinal", "event_type", "payload_json"}))
+	mock.ExpectQuery(regexp.QuoteMeta(terminalMetadataQuery)).WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"terminal_metadata"}).AddRow(`{"terminal":{"ended":true}}`))
 	mock.ExpectQuery("SELECT last_event_sequence, canonical_state_json").WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"last_event_sequence", "canonical_state_json"}).AddRow(int64(7), `{"terminal":{"ended":true,"winning_player_id":"hidden-opponent"}}`))
 
 	req := httptest.NewRequest(http.MethodGet, "/game/9/events?session_id=22", nil)
@@ -81,7 +82,7 @@ func TestHandlerWritesOnlyProjectedSSEBytes(t *testing.T) {
 	mock.ExpectQuery("SELECT id, account_id FROM game_players").WithArgs(int64(9), 4).WillReturnRows(sqlmock.NewRows([]string{"id", "account_id"}).AddRow(int64(42), int64(4)))
 	mock.ExpectQuery("SELECT min\\(sequence\\)").WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"min"}).AddRow(int64(1)))
 	mock.ExpectQuery(regexp.QuoteMeta(snapshotForResyncQuery)).WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"revision", "last_event_sequence", "canonical_state_json"}).AddRow(int64(1), int64(1), `{"terminal":{"ended":false}}`))
-	mock.ExpectQuery("SELECT last_event_sequence, canonical_state_json").WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"last_event_sequence", "canonical_state_json"}).AddRow(int64(1), `{"terminal":{"ended":false}}`))
+	mock.ExpectQuery(regexp.QuoteMeta(terminalMetadataQuery)).WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"terminal_metadata"}).AddRow(`{"terminal":{"ended":false}}`))
 
 	req := httptest.NewRequest(http.MethodGet, "/game/9/events?session_id=22", nil)
 	writer := streamRecorder{httptest.NewRecorder()}
@@ -204,7 +205,7 @@ func TestHandlerWritesCurrentProjectedResync(t *testing.T) {
 	mock.ExpectQuery(`SELECT \* FROM sessions`).WithArgs(int64(22)).WillReturnRows(sqlmock.NewRows([]string{"id", "account_id", "created_at", "expires_at"}).AddRow(int64(22), 4, now, now.Add(time.Hour)))
 	mock.ExpectQuery("SELECT id, account_id FROM game_players").WithArgs(int64(9), 4).WillReturnRows(sqlmock.NewRows([]string{"id", "account_id"}).AddRow(int64(42), int64(4)))
 	mock.ExpectQuery(regexp.QuoteMeta(snapshotForResyncQuery)).WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"revision", "last_event_sequence", "canonical_state_json"}).AddRow(int64(3), int64(3), `{"terminal":{"ended":false}}`))
-	mock.ExpectQuery("SELECT last_event_sequence, canonical_state_json").WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"last_event_sequence", "canonical_state_json"}).AddRow(int64(3), `{"terminal":{"ended":false}}`))
+	mock.ExpectQuery(regexp.QuoteMeta(terminalMetadataQuery)).WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"terminal_metadata"}).AddRow(`{"terminal":{"ended":false}}`))
 
 	request := httptest.NewRequest(http.MethodGet, "/game/9/events?session_id=22", nil)
 	request.Header.Set("X-Gameplay-Resync", "current")
