@@ -108,6 +108,25 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
  hook passing; guarded integration preserves unrelated native sessions/dispatch/
  state/validator/schema work in mixed engine.go via exact reverse-patch audit.
 
+## Exact city-influence dependency boundary (atomic publication)
+
+- [x] All known command families use owned exact city/radius + tile geometry,
+ ownership/retained-claim + optional topology dependencies for the outer pinned
+ influence sweep. Unknown families/legacy pins retain the old full sweep.
+- [x] Genuine geometry/topology/claim snapshot runtime REDs and actual queue/terrain
+ cancellation sparse-map REDs→GREEN; no mutable borrowed geometry or label trust.
+ Internal native city events and unconditional movement-order pruning unchanged.
+- [x] Isolated1100 engine tests/1831 named normal,92 relevant/130 named actual
+ races,690 consumers/freeze normal/668 consumer races/9 actual TEMP-SQL CAS,
+ rollback, restart, replay, receipt, privacy races PASS/no SKIP; vet/build/source
+ review pass. Same two known fullgame failures, diplomatic row2 GREEN. No waiver.
+- [x] Freeze540→541 declares only dependency helper; existing engine hash updated.
+ CPU-only9800 boundary benefits with explicit extra transient key memory, not
+ whole turns. Contract docs/city-influence-dependency-boundary.md.
+- [x] Independently buildable workflow committed through the unchanged normal
+ pre-commit hook. Guarded integration must preserve mixed native engine/staged
+ freeze work and audit exact reverse patches; results recorded in root evidence.
+
 ## Remaining complete performance objective
 
 - [ ] Routing/planning/neighbor, shared economy/production/source quotes, immutable

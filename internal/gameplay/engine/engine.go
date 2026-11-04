@@ -779,6 +779,16 @@ func prepareApply(state State, command Command, pin RulesPin, sources Sources) (
 // applyValidatedMutation is the sole mechanics dispatch phase. Callers must use
 // prepareApply first; policy replay uses this phase rather than mutating state directly.
 func applyValidatedMutation(state *State, command Command, runtime *rules.RuntimeRules, sources Sources) (string, json.RawMessage, *CombatResult, error) {
+	influenceWork, _ := CommandCityInfluenceWork(command.Type)
+	// Legacy pins only perform a cheap dangling-claim sweep. Keep that path
+	// rather than allocating full map dependency snapshots without a flood-fill.
+	if runtime == nil || runtime.CityTerritory == nil {
+		influenceWork = CityInfluenceConservativeWorld
+	}
+	var influenceBefore cityInfluenceDependencies
+	if influenceWork == CityInfluenceDependencyChecked && command.Type != CommandNoop {
+		influenceBefore = captureCityInfluenceDependencies(*state, runtime)
+	}
 	// Every entry reinstalls denial AFTER a trial clone may have omitted the
 	// transient field, before any source frame/history/outcome callback runs.
 	state.NativeSourcePreflight = state.NativeSourcePreflight || nativeSourceTurnSelected(runtime) && sources.nativePreflight
@@ -863,7 +873,9 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 				}
 			}
 		}
-		refreshCityInfluence(state, runtime)
+		if influenceWork == CityInfluenceConservativeWorld || !influenceBefore.unchanged(*state, runtime) {
+			refreshCityInfluence(state, runtime)
+		}
 		pruneMovementOrders(state)
 		recordAIOrdinaryBody(state, command, eventType, eventPayload)
 	}

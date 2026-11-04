@@ -878,6 +878,10 @@
       "sha256": "ab2ae31792a80967ebf873c4280efb24dcfe40d13b728f40d3f4d3979279639f"
     },
     {
+      "path": "internal/gameplay/engine/command_influence_work.go",
+      "sha256": "b84b25fb2b2c8bffbf90f143de961772203b2bc40d3ca70c3af7eae269a985b6"
+    },
+    {
       "path": "internal/gameplay/engine/decode_cache.go",
       "sha256": "36b5c78601ce9e5d906e768932a195b149ba7a196412d42a043a248dd0758c6e"
     },
@@ -951,7 +955,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "f02dc08dd8c7419681d16152a0aec69e7eaa7f6b7d1ee6803a817997774317d3"
+      "sha256": "2fb4ad126ecde9c905d40ce4781e39481f1b6692701f258bc6e4fd5fecfb7eec"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
