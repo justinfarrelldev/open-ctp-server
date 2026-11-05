@@ -1339,7 +1339,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_transit.go",
-      "sha256": "bf8adb69b8a4b74a409605ebfc73eeabd5a0ed45bb6f56548152bfb26436b0c2"
+      "sha256": "6142e46a6ed3747301c6348c29e9cfd3903dc3bf461a78fec3b567bfc61c6012"
     },
     {
       "path": "internal/gameplay/engine/native_unit_fuel.go",

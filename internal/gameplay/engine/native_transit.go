@@ -138,8 +138,15 @@ func validateNativeTransitStateJSON(raw []byte) error {
 	}
 	for _, unit := range units {
 		d := json.NewDecoder(bytes.NewReader(unit))
-		if _, err := d.Token(); err != nil {
+		token, err := d.Token()
+		if err != nil {
 			return err
+		}
+		// This guard inspects optional object fields only. Arrays can yield a
+		// numeric/bool token where a key was assumed, causing a type-assertion
+		// panic. The unchanged typed Unit decoder/invariants reject nonobjects.
+		if token != json.Delim('{') {
+			continue
 		}
 		seen := false
 		for d.More() {
