@@ -158,6 +158,36 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
   SQL2.16s/freeze670 pass. Atomic normal-hook publication preserves unrelated
   staged/working native profiles/source callbacks/mechanics/receipts.
 
+## Proven native-key absence admission (in progress)
+
+- [x] Read every original raw guard and current typed-state decoder. Ordinary
+  legacy unit-shape failures require typed decode success before any omission;
+  typed failures must rerun original raw guards to preserve exact first errors.
+- [x] Actual full canonical legacy work-state allocation RED605→605 then GREEN
+  189race versus609 old; independent complete old decoder/errors/owned-state
+  oracle over legacy/native/duplicates/malformed/unit/pollution/hash cases.
+- [x] One-sided ASCII/escape-free object/no-protected-token proof, dynamic root
+  fields and explicit audited children. Values/nested matches conservatively
+  fallback. Typed success is mandatory; any type/syntax failure reruns unchanged
+  raw-first admission preserving error order. Owned clone/ValidateState stay.
+  AST literal inventory + audited raw-guard body hashes + no-custom-Unit/State
+  shape assertions require renewed proof review on guard/shape changes.
+- [x] Fuzzing found REAL pre-existing SERVER-JSON-001 array-unit token panic;
+  separate atomic7f78e045 fixes/documents it (Go-only, not CTP2). Isolated closure
+  advanced to that parent preserving every WIP artifact byte-for-byte. Transit
+  audit updated to fixed body. Postfix full-decoder differential fuzz passes;
+  no native/legacy malformed unit admitted or assertion bypassed.
+- [x] Full1153top/2083named engine normal +522top/961named AI normal/noSKIP;
+  316top/540named relevant engine races,893consumer and112top/207named entire
+  service races(actualTEMP SQL) pass.521top/960named AI races pass; one full2050-
+  round case still45s timeout, governor21.81s under original45s/55s. No shortened
+  history/assertions/budgets. Full-decode CPU/retention/fallback scope documented.
+- [x] Guard fingerprints/dependency/typed-shape audits and source self-review,
+  freeze555/vet/build pass. Working twelve-guard/new exact-HP audits/corpus races
+  18.35s, real callback1.12s/all8HTTP-cell SQL2.09s/freeze671 pass; do not publish
+  their newer profiles wholesale. Atomic unchanged-hook publication preserves
+  unrelated mixed working/staged engine bodies and scope/count differences.
+
 ## Gateway observation-boundary reuse (atomic publication)
 
 - [x] Record pre-command fog after canonical admission, before every actual command;

@@ -1635,6 +1635,14 @@ func DecodeCanonicalStateJSON(data []byte) (State, error) {
 }
 
 func decodeCanonicalStateJSON(data []byte) (State, error) {
+	if canonicalSourceKeysAbsent(data) {
+		var state State
+		if err := json.Unmarshal(data, &state); err == nil {
+			return canonicalClone(state)
+		}
+		// Successful typed decoding is part of the proof. Malformed shapes must
+		// still follow the original raw-first error path, never a new error.
+	}
 	if err := validateCanonicalSourceJSONForDecode(data); err != nil {
 		return State{}, err
 	}

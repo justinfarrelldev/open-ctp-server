@@ -32,6 +32,10 @@ Private controller root/checksum read preparation reuses only exact pure raw byt
 with owned outputs and every current context/bound/digest/strict-target/domain check
 retained. See [read contract and limits](../docs/controller-private-read-preparation.md).
 This is not a replay/source/work-CAS grant or complete whole-turn acceptance.
+A one-sided native-key absence proof can avoid redundant raw guard scans only
+following successful complete typed decoding; uncertain/error/protected inputs
+retain original guards/error order. See [proof/audit](../docs/native-key-absence-admission.md).
+Typed/state/owned-clone and second post-verifier validation remain mandatory.
 
 ## Audit scope and findings
 

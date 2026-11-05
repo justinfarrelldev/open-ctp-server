@@ -862,6 +862,10 @@
       "sha256": "7d8b09e8103faf59e6036bac39184e0b99c29f29e904f3f93ef6fdf56ea0fe7c"
     },
     {
+      "path": "internal/gameplay/engine/canonical_source_absence.go",
+      "sha256": "cda31aac2dbca3958407f1b64555d4e44db9a04e49981feefbf624839685e68b"
+    },
+    {
       "path": "internal/gameplay/engine/canonical_source_json.go",
       "sha256": "c5b31d68c5531d346083cc9e64efc8c526afbcfe34f5a90598a04a78255e53b8"
     },
@@ -967,7 +971,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "fcb2e572b21a4aa38bde4390bc03b24763416451e884f98c0d0e86d956c1c967"
+      "sha256": "4d450b65363340060f0bb5cd107a6c50fbef97cffcebaa52ca9ea0114390b3b6"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
