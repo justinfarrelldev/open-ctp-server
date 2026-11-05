@@ -1,5 +1,11 @@
 # Request-scoped gameplay processing
 
+## Typed effect normalization
+
+Only effect-ID normalization uses typed stdlib sorting instead of reflective
+sorting. Preserve complete original permutations/admission and all whole-turn
+gates. See [proof and retained long-history failure](../docs/typed-effect-normalization.md).
+
 Added at the user's request; temporarily precedes remaining AI parity work.
 
 ## Current priority: remaining server recommendations

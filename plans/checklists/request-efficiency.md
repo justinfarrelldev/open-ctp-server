@@ -1,5 +1,16 @@
 # Request-efficiency checklist
 
+## Typed effect normalization (bounded publication)
+
+- [x] Original reflection-sort runtime RED3 allocations, typed stdlib GREEN0;
+  full original equal-key permutation oracle, race x3 and20,146 differential fuzz
+  inputs. All validators, callbacks, ownership/source/work-CAS boundaries retained.
+- [x] Canonical/decode/owned/combat races31.294s, complete consumer unit races,
+  vet/build/freeze and normal-hook scoped atomic publication. Full engine normal
+  retains existing nuclear factory failures; full2050 history STILL45s race fail.
+  Rejected exclusive-fresh-decoder prototype completely backed out, no weakened
+  assertions. `docs/typed-effect-normalization.md`; no whole-turn/full-AI claim.
+
 Implementation order and complete objective: [request-efficiency](../request-efficiency.md).
 Only verified scope is checked. Independent verification is excluded by the user;
 self-review, tests, commits and whole-AI parity acceptance are not excluded.

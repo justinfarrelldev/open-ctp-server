@@ -2,12 +2,14 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -1927,7 +1929,7 @@ func normalizeState(state *State) error {
 }
 
 func normalizeEffects(effects []Effect) {
-	sort.Slice(effects, func(i, j int) bool { return effects[i].ID < effects[j].ID })
+	slices.SortFunc(effects, func(a, b Effect) int { return cmp.Compare(a.ID, b.ID) })
 }
 func validateRulesPin(pin RulesPin) error {
 	if strings.TrimSpace(pin.Version) == "" || len(pin.ContentHash) != sha256.Size*2 {
