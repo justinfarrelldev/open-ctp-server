@@ -1863,7 +1863,7 @@
     },
     {
       "path": "internal/gameplay/rules/unit_classification.go",
-      "sha256": "7cd6e68695c2e4c3f5efdd62fc87281b3a317d3e58e8b49ad488a0b032423ba0"
+      "sha256": "585cf4ffc0980e407c7c148090cb34f2a62a3b908c8b8087ddb8bb84a80acba6"
     },
     {
       "path": "internal/gameplay/rules/unit_mobility.go",

@@ -7,6 +7,34 @@ import (
 
 const OriginalUnitClassVersion = "ctp2-2003-unit-class-v1"
 
+// Corrects ArmyData::Fight's over-broad zero-melee shortcut without conflating
+// the combat constructor's tactical NONCOMBAT kind with civilian eligibility.
+const CellNoncombatPolicyVersion = "ctp2-cell-noncombat-policy-v1"
+
+// CellNoncombatOverrun uses already-pinned imported traits, not a role/name
+// guess from a mutable unit. Known lifecycle/military exclusions remain effective
+// even without a source-class profile. Only absence of any such evidence preserves
+// bare-legacy handling; an unsupported class never falls into legacy guesses.
+func (unit RuntimeUnitDefinition) CellNoncombatOverrun() (eligible, known bool) {
+	if unit.Attack > 0 || unit.Ranged > 0 || unit.TransportCapacity > 0 {
+		return false, true
+	}
+	for _, effect := range unit.Effects {
+		if effect.Kind == "is_trader" || effect.Kind == "has_pop_and_can_build" {
+			return false, true
+		}
+	}
+	if unit.OriginalClass == nil {
+		// Without explicit civilian/specialist evidence, known base defense is
+		// not permission to turn a modified zero-stat legacy unit into an overrun.
+		return false, unit.Defense > 0
+	}
+	if unit.OriginalClass.Version != OriginalUnitClassVersion {
+		return false, true
+	}
+	return unit.OriginalClass.Civilian || unit.IsSpecialForces && unit.Role == "UNIT_CATEGORY_SPECIAL", true
+}
+
 // RuntimeUnitClass preserves public static source flags that cannot be inferred
 // from a lossy movement domain, role label or absence of a gameplay effect.
 // A missing legacy profile is unavailable, not a default original class.
