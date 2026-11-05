@@ -2079,7 +2079,7 @@
     },
     {
       "path": "internal/gameplay/visibility/request_update.go",
-      "sha256": "06a081b7184730360ca2f906bd5c9c6e4567d496f1551090a5f7dd4c447d01f1"
+      "sha256": "d05b6cb0f98611ed99887b463e119d807f89123593b06bd56f98c495e2b7504c"
     },
     {
       "path": "internal/gameplay/visibility/settlement_site.go",

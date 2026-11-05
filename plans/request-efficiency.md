@@ -41,6 +41,12 @@ complete nested fields/custom codecs and guarded engine exceptions remain.
 See [snapshot proof and explicit remaining history failure](../docs/diplomatic-snapshot-copy.md).
 This is neither replay/work authority nor whole-turn/full-AI race acceptance.
 
+Retained movement targets/member/origin bindings are future intent, not current
+fog dependencies. Exact-boundary reuse can ignore only those order records while
+all physical/source/phase changes and validation remain. See
+[retained-order proof, SQL coverage and memory/timing limits](../docs/retained-order-observation-reuse.md).
+This does not close broader changed-viewer/cell or whole-turn acceptance.
+
 ## Audit scope and findings
 
 Audit actual call graphs, not apparent HTTP verb or command purpose. The shared

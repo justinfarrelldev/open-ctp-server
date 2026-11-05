@@ -188,6 +188,16 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
   their newer profiles wholesale. Atomic unchanged-hook publication preserves
   unrelated mixed working/staged engine bodies and scope/count differences.
 
+## Retained-order observation dependency (atomic publication)
+
+- [x] Actual exhausted set/cancel-order runtime RED against full fog maintenance.
+- [x] Audit sight/terrain/city-inspection and validation dependencies; ignore only
+  retained intent in the exact comparison, never physical/source/phase changes.
+- [x] Full state/projection/privacy/restart/ownership differential; invalid orders
+  still reject; unchanged river/current visibility and hidden memories retained.
+- [x] Bounded normal/race/actual SQL/source review/vet/build/freeze and unchanged
+  hook atomic publication without disturbing mixed native/combat work.
+
 ## Owned diplomatic snapshot copying (atomic publication)
 
 - [x] Actual long-history profile identifies repeated Snapshot JSON round trips;

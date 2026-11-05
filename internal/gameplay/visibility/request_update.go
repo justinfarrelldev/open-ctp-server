@@ -15,7 +15,7 @@ import (
 // source callbacks may have changed the world. Exact comparison of ALL other state
 // (including fog, rules, units, nations, native roots and turn/resolver state)
 // decides reuse at EVERY boundary. New State/City fields automatically participate.
-// Only already-proven nonobservational queue/receipt metadata may differ; rename
+// Only already-proven nonobservational queue/receipt/retained-intent metadata may differ; rename
 // additionally patches visible names. Projection is never reused. This is derived
 // work reuse, never command authorization or a validation waiver.
 func UpdateAfterCommand(before, after engine.State, kind string) (engine.State, error) {
@@ -45,6 +45,12 @@ func unchangedLocalObservationInputs(before, after engine.State, kind string) bo
 	left.Revision = right.Revision
 	left.EventSequence = right.EventSequence
 	left.Audit = right.Audit
+	// Retained journeys are future intent, not current tile/city observations.
+	// Issuing them may ALSO wake or move units: the complete Units/Phase/source
+	// comparison still rejects those changes. Full projection reads fresh orders
+	// independently, and UpdateAfterCommand still validates all order invariants.
+	left.MovementOrders = nil
+	right.MovementOrders = nil
 	left.Cities = nil
 	right.Cities = nil
 	if !reflect.DeepEqual(left, right) {
