@@ -60,6 +60,12 @@ order, all actor/source/work-CAS checks and separate economic scopes remain.
 See [controller rule preparation and limits](../docs/controller-rule-preparation.md).
 This is not all-provider, planning or whole-turn acceptance.
 
+Exact stdlib RawMessage copying can retain Marshal's already-owned validated
+output instead of validating/appending identical bytes a second time. Untrusted
+input still passes the same Marshal, nested/other codecs and all state/authority
+admissions remain. See [source proof and limits](../docs/owned-raw-json-output.md).
+This does not close whole-turn/full-AI history acceptance.
+
 ## Audit scope and findings
 
 Audit actual call graphs, not apparent HTTP verb or command purpose. The shared

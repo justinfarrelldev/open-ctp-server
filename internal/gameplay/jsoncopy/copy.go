@@ -70,6 +70,7 @@ var jsonMarshaler = reflect.TypeOf((*json.Marshaler)(nil)).Elem()
 var jsonUnmarshaler = reflect.TypeOf((*json.Unmarshaler)(nil)).Elem()
 var textMarshaler = reflect.TypeOf((*encoding.TextMarshaler)(nil)).Elem()
 var textUnmarshaler = reflect.TypeOf((*encoding.TextUnmarshaler)(nil)).Elem()
+var rawMessageType = reflect.TypeOf(json.RawMessage{})
 
 func hasEncoder(typ reflect.Type) bool {
 	return typ.Implements(jsonMarshaler) || reflect.PointerTo(typ).Implements(jsonMarshaler) || typ.Implements(textMarshaler) || reflect.PointerTo(typ).Implements(textMarshaler)
@@ -94,6 +95,13 @@ func CodecCopy(value reflect.Value) (reflect.Value, error) {
 	raw, err := json.Marshal(input)
 	if err != nil {
 		return reflect.Value{}, err
+	}
+	if value.Type() == rawMessageType {
+		// Marshal already owns and validates this exact stdlib RawMessage output,
+		// including compaction/HTML escaping and nil -> literal null. Its decoder
+		// would only validate and append the same bytes again. Keep those owned
+		// bytes, NOT the untrusted input; no other custom codec is bypassed.
+		return reflect.ValueOf(json.RawMessage(raw)), nil
 	}
 	next := reflect.New(value.Type())
 	if err := json.Unmarshal(raw, next.Interface()); err != nil {

@@ -188,6 +188,15 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
   their newer profiles wholesale. Atomic unchanged-hook publication preserves
   unrelated mixed working/staged engine bodies and scope/count differences.
 
+## Owned raw-JSON codec output (atomic publication)
+
+- [x] Runtime RED against complete stdlib RawMessage round trip; preserve nil/null,
+  malformed/trailing/escaping/UTF8/number lexemes and independently owned bytes.
+- [x] Reuse only json.Marshal's owned, validated exact RawMessage output, not a
+  guessed byte clone or cached state/source/admission result; other codecs unchanged.
+- [x] Full original codec/engine state and queue/private-control regressions,
+  bounded normal/race/actual SQL/history/vet/build/freeze/unchanged-hook publication.
+
 ## Same-snapshot controller rule preparation (atomic publication)
 
 - [x] Runtime RED for repeated owned static-rule construction after full viewer

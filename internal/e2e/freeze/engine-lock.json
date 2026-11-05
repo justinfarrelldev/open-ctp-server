@@ -1515,7 +1515,7 @@
     },
     {
       "path": "internal/gameplay/jsoncopy/copy.go",
-      "sha256": "fb02a19e91fb055abea07678b58220b4a74624b543c2ce6b705cfd041501b15f"
+      "sha256": "82da8a6cf0aff9a34e40ed062521f14690f8dfe10edacaee76313eae8559f0e3"
     },
     {
       "path": "internal/gameplay/rules/army_member_order.go",
