@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/jsoncopy"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"math"
 	"sort"
@@ -117,6 +118,12 @@ type PersistentDiplomacy struct {
 }
 
 func (m PersistentDiplomacy) Snapshot() PersistentDiplomaticState {
+	if out, err := jsoncopy.Copy(m.state); err == nil {
+		return out
+	}
+	// Preserve the original codec's zero/partial result for unsupported or
+	// invalid future values; this API historically returns no error. Domain
+	// validation remains separate and is never memoized by a snapshot copy.
 	raw, _ := json.Marshal(m.state)
 	var out PersistentDiplomaticState
 	_ = json.Unmarshal(raw, &out)

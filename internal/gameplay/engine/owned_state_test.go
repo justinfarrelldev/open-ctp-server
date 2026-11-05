@@ -27,6 +27,8 @@ func legacyStateClone(state State) (State, error) {
 // Nested-clone/normal-entry laundering tests guard that lifetime constraint.
 // New omissions still require an audit.
 func TestExecutionCopyCoversTheCompleteStateSchema(t *testing.T) {
+	jsonMarshalerType := reflect.TypeOf((*json.Marshaler)(nil)).Elem()
+	jsonUnmarshalerType := reflect.TypeOf((*json.Unmarshaler)(nil)).Elem()
 	seen := make(map[reflect.Type]bool)
 	var inspect func(reflect.Type)
 	inspect = func(typ reflect.Type) {

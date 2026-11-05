@@ -195,7 +195,7 @@
     },
     {
       "path": "internal/gameplay/ai/diplomatic_runtime_v2.go",
-      "sha256": "2fe1d461e13121da8cfc7dd9c7e54808f28582b192256c9d26643e75ef914531"
+      "sha256": "0a52355e1e37e840f8bacd76af94e7650fab02120a14a603613b64403ddca85a"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_runtime_v2_plan.go",
@@ -1383,7 +1383,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "da57e6a17c5ae7fac81b5fa8fd14b6e262bc47600dc1ec3243c9e5f70115fdd0"
+      "sha256": "737ecf3758444e64f01b3c11ec90ca69bc9d333ad451113bdeb8c20a1dbf8b5b"
     },
     {
       "path": "internal/gameplay/engine/policy_state.go",
@@ -1504,6 +1504,10 @@
     {
       "path": "internal/gameplay/http/http.go",
       "sha256": "f892df9931b0d24a8300b79d3e7342f376686e22aaead38a8cefedcef87b0cf2"
+    },
+    {
+      "path": "internal/gameplay/jsoncopy/copy.go",
+      "sha256": "fb02a19e91fb055abea07678b58220b4a74624b543c2ce6b705cfd041501b15f"
     },
     {
       "path": "internal/gameplay/rules/army_member_order.go",

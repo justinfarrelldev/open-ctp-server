@@ -36,6 +36,10 @@ A one-sided native-key absence proof can avoid redundant raw guard scans only
 following successful complete typed decoding; uncertain/error/protected inputs
 retain original guards/error order. See [proof/audit](../docs/native-key-absence-admission.md).
 Typed/state/owned-clone and second post-verifier validation remain mandatory.
+Diplomatic snapshots now share one owned JSON-semantic copier with execution;
+complete nested fields/custom codecs and guarded engine exceptions remain.
+See [snapshot proof and explicit remaining history failure](../docs/diplomatic-snapshot-copy.md).
+This is neither replay/work authority nor whole-turn/full-AI race acceptance.
 
 ## Audit scope and findings
 

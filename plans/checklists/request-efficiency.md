@@ -188,6 +188,22 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
   their newer profiles wholesale. Atomic unchanged-hook publication preserves
   unrelated mixed working/staged engine bodies and scope/count differences.
 
+## Owned diplomatic snapshot copying (atomic publication)
+
+- [x] Actual long-history profile identifies repeated Snapshot JSON round trips;
+  inspect complete state/peer/strategy/source and existing engine owned copier.
+  Preserve every field including newer working native pacts; no replay approval.
+- [x] Runtime snapshot RED and frozen original full-output/ownership/invalid codec
+  oracle. Reuse one maintainable JSON-semantic copier rather than duplicate logic.
+- [x] Shared bounded-type-plan copier preserves omission/UTF-8/maps/RawMessage/
+  time/custom codec/nil-empty/large-int/error semantics and complete deep ownership;
+  engine guarded type exceptions and mandatory admissions remain unchanged.
+- [x] Complete bounded inventory normal/race/actual SQL/error/privacy review,
+  freeze/vet/build/unchanged-hook publication preserving unrelated staged/work WIP.
+  The unchanged full2050-round diplomacy race was rerun and STILL times out at45s;
+  this failure remains OPEN in the parent full-AI/performance acceptance, not a pass.
+  See [proof, exact exhaustive race sharding and limits](../../docs/diplomatic-snapshot-copy.md).
+
 ## Gateway observation-boundary reuse (atomic publication)
 
 - [x] Record pre-command fog after canonical admission, before every actual command;
