@@ -107,7 +107,7 @@
     },
     {
       "path": "internal/gameplay/ai/controller_component.go",
-      "sha256": "a838ded46f6d8d0b406222961b6cf6a24314e0d19dd566ed324eb8dc15196229"
+      "sha256": "aa52e0ef96192ed7e1af1690448e4eb569f7f78d2992037a55835c1646fb270c"
     },
     {
       "path": "internal/gameplay/ai/controller_input.go",
@@ -147,11 +147,15 @@
     },
     {
       "path": "internal/gameplay/ai/diplomatic_checkpoint_v2.go",
-      "sha256": "ac7a8085f908f31c42d674619613bf131d5c66b46d1a7d965323b256d5737e34"
+      "sha256": "45847469b818fd40000d15f4d19faf50ef74a315a44c92805158db3e5558c033"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_checkpoint_v3.go",
       "sha256": "f8f3288ec6b2f2d3840bddcb15aecf613dfd1dfe020edde861d48ebb1cd8de15"
+    },
+    {
+      "path": "internal/gameplay/ai/diplomatic_decode_preparation.go",
+      "sha256": "f4971e5a9e2e215368adefd480a19b8a59332486935b44b6b8f46385de4af637"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_observation.go",

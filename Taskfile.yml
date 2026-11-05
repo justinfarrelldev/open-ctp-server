@@ -9,6 +9,10 @@ tasks:
       - echo Starting dev server...
       - air
 
+  run-direct:
+    cmds:
+      - export OPEN_CTP_RULES_MODE=retail && export OPEN_CTP_RETAIL_GAMEDATA=/home/justi/Projects/ctp-client/ctp2/ctp2_data/default/gamedata && go run .
+
   build:
     cmds:
       - task protos

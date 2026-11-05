@@ -188,6 +188,18 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
   their newer profiles wholesale. Atomic unchanged-hook publication preserves
   unrelated mixed working/staged engine bodies and scope/count differences.
 
+## Pure diplomatic checkpoint decode preparation (atomic publication)
+
+- [x] Runtime allocation RED and frozen complete original representation/error
+  oracle; current replay/actor/work-CAS/source permission must never be cached.
+- [x] Exact owned keys, immutable decoded graph and detached outputs; bounded
+  raw-key plus conservative typed-heap accounting, FIFO and safe fallbacks.
+- [x] Current context/bounds/actor/turn/source/replay negatives, generic hostile
+  target invariance, complete schema ownership and concurrent eviction acceptance.
+- [x] Full bounded normal/race/actual SQL/history/self-review/vet/build/freeze,
+  unchanged-hook atomic publication preserving all mixed work; include the user's
+  exact Taskfile run-direct addition after safe dry-run validation.
+
 ## Retained-order observation dependency (atomic publication)
 
 - [x] Actual exhausted set/cancel-order runtime RED against full fog maintenance.

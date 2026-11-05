@@ -300,8 +300,8 @@ func persistentDiplomaticRecordFromRoot(ctx context.Context, in ControllerInput,
 	if !present {
 		return nil, nil
 	}
-	var record persistentDiplomaticCheckpoint
-	if err := decodeCanonicalControllerEnvelope(ctx, raw, maxPersistentDiplomaticCheckpointBytes, &record); err != nil {
+	record, err := preparedPersistentDiplomaticRecord(ctx, raw, maxPersistentDiplomaticCheckpointBytes)
+	if err != nil {
 		return nil, err
 	}
 	if _, err := replayPersistentCheckpoint(ctx, in, nil, record); err != nil {

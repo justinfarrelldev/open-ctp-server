@@ -47,6 +47,12 @@ all physical/source/phase changes and validation remain. See
 [retained-order proof, SQL coverage and memory/timing limits](../docs/retained-order-observation-reuse.md).
 This does not close broader changed-viewer/cell or whole-turn acceptance.
 
+Fixed-target diplomatic checkpoint representation decoding now has its own bounded
+owned preparation, not a generic custom-target or replay/actor/work-CAS/source
+approval cache. All current envelope/context/bounds and ordinary domain checks
+remain. See [proof, cold cost and full-history limitation](../docs/diplomatic-checkpoint-decoding.md).
+The user's Taskfile run-direct addition is retained verbatim and dry-run validated.
+
 ## Audit scope and findings
 
 Audit actual call graphs, not apparent HTTP verb or command purpose. The shared

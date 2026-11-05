@@ -86,17 +86,21 @@ func prepareControllerRootWork(input ControllerInput, root map[string]json.RawMe
 // decodeCanonicalControllerEnvelope owns and bounds the bytes before domain
 // graph validation. Base64 preserves exact component bytes through JSONB while
 // unrelated root fields keep their original number lexemes.
-func decodeCanonicalControllerEnvelope(ctx context.Context, raw []byte, maxBytes int, target any) error {
+func controllerEnvelopeData(ctx context.Context, raw []byte, maxBytes int) ([]byte, error) {
 	if ctx == nil {
-		return fmt.Errorf("controller component requires context")
+		return nil, fmt.Errorf("controller component requires context")
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
 	if maxBytes < 1 || maxBytes > engine.MaxAIWorkBytes || len(raw) == 0 || len(raw) > 2*maxBytes+512 {
-		return fmt.Errorf("controller component envelope exceeds bound")
+		return nil, fmt.Errorf("controller component envelope exceeds bound")
 	}
-	data, err := preparedControllerEnvelopeData(raw, maxBytes)
+	return preparedControllerEnvelopeData(raw, maxBytes)
+}
+
+func decodeCanonicalControllerEnvelope(ctx context.Context, raw []byte, maxBytes int, target any) error {
+	data, err := controllerEnvelopeData(ctx, raw, maxBytes)
 	if err != nil {
 		return err
 	}
