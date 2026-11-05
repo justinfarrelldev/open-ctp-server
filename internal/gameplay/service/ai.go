@@ -87,18 +87,14 @@ func controllerInputFromSnapshot(ctx context.Context, state engine.State, gameID
 	if state.Terminal.Ended {
 		return ai.ControllerInput{}, ai.ErrTerminal
 	}
-	projection, err := visibility.ProjectContext(ctx, state, playerID)
+	projection, controllerRules, err := visibility.ProjectContextWithControllerRules(ctx, state, playerID)
 	if err != nil {
 		return ai.ControllerInput{}, err
 	}
 	input := ai.ControllerInput{Projection: projection, GameID: gameID, EventSequence: state.EventSequence, RulesHash: state.Rules.ContentHash}
 	if raw := bytes.TrimSpace(state.Rules.Definitions); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
-		runtime, err := rules.CompileRuntime(state.Rules.Definitions, state.Rules.ContentHash)
-		if err != nil {
-			return ai.ControllerInput{}, err
-		}
-		input.NativeSourceEventsVersion = runtime.NativeSourceEventsVersion
-		if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && state.NativeSourceTurn != nil && state.NativeSourceTurn.Events != nil {
+		input.NativeSourceEventsVersion = controllerRules.SourceEventsVersion()
+		if input.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && state.NativeSourceTurn != nil && state.NativeSourceTurn.Events != nil {
 			frontier := state.NativeSourceTurn.Events
 			if frontier.Current != nil && frontier.SelectedActor == playerID && frontier.Pause != engine.NativeSourcePauseAwaitOutcome {
 				ref, err := engine.CurrentNativeSourceCallbackReference(state, playerID, frontier.Current.Callback)
@@ -108,12 +104,9 @@ func controllerInputFromSnapshot(ctx context.Context, state engine.State, gameID
 				input.SourceCallback = &ref
 			}
 		}
-		if runtime.NativeController != nil {
-			input.NativeProfile = runtime.NativeController.Version
-			input.NativeProgram, err = runtime.NativeController.Program()
-			if err != nil {
-				return ai.ControllerInput{}, err
-			}
+		input.NativeProfile, input.NativeProgram, err = controllerRules.NativeProgram()
+		if err != nil {
+			return ai.ControllerInput{}, err
 		}
 	}
 	if state.AIControl != nil {

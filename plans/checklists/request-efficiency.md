@@ -188,6 +188,16 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
   their newer profiles wholesale. Atomic unchanged-hook publication preserves
   unrelated mixed working/staged engine bodies and scope/count differences.
 
+## Same-snapshot controller rule preparation (atomic publication)
+
+- [x] Runtime RED for repeated owned static-rule construction after full viewer
+  projection; frozen complete original controller input/error/ownership oracle.
+- [x] Reuse only projection's same-snapshot immutable rule preparation, expose no
+  borrowed mutable graph/canonical state to AI; preserve source/frontier/program
+  error order and leave separate mutable/economic scopes conservative.
+- [x] Actual native/legacy metadata, current pin/hash/state/cancel/privacy/source
+  negatives and bounded normal/race/SQL/freeze/vet/build/unchanged-hook publication.
+
 ## Pure diplomatic checkpoint decode preparation (atomic publication)
 
 - [x] Runtime allocation RED and frozen complete original representation/error

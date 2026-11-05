@@ -53,6 +53,13 @@ approval cache. All current envelope/context/bounds and ordinary domain checks
 remain. See [proof, cold cost and full-history limitation](../docs/diplomatic-checkpoint-decoding.md).
 The user's Taskfile run-direct addition is retained verbatim and dry-run validated.
 
+Controller input now reuses the full projection's SAME-snapshot owned static rule
+preparation through a private-graph view and an owned exact pin key. Changed pins
+across context callbacks retain current strict parsing; frontier/program error
+order, all actor/source/work-CAS checks and separate economic scopes remain.
+See [controller rule preparation and limits](../docs/controller-rule-preparation.md).
+This is not all-provider, planning or whole-turn acceptance.
+
 ## Audit scope and findings
 
 Audit actual call graphs, not apparent HTTP verb or command purpose. The shared

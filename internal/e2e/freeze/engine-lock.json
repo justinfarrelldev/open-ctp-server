@@ -1003,7 +1003,11 @@
     },
     {
       "path": "internal/gameplay/engine/inspection.go",
-      "sha256": "c43a4f59fe5e4407ca81c5fabf23c7c954b12b07d3f4e129c2b56667043a0630"
+      "sha256": "90984e2f675c70ebe4e3e0ef188557426494611c2bb2b5ba96b37985201eff2f"
+    },
+    {
+      "path": "internal/gameplay/engine/inspection_controller_rules.go",
+      "sha256": "4bbffce413f773ac0cc2344ada10036a15254fe0fb41f10617ec2d18050863a5"
     },
     {
       "path": "internal/gameplay/engine/legacy_city_goods_preparation.go",
@@ -1871,7 +1875,7 @@
     },
     {
       "path": "internal/gameplay/service/ai.go",
-      "sha256": "2ae3fba2a9f7189220d671dd57e1ddfca9e9821b085ba84ff66663f1e35a9a95"
+      "sha256": "44230a84b566231b153cfe134ed256d106305aba3737776caf9aeb56bf06a5c6"
     },
     {
       "path": "internal/gameplay/service/ai_actor_history.go",
@@ -2111,7 +2115,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "dfa2bab59b239b987d03f0c6a84b1bd3dd708b0ca456298f2dc6621edba06803"
+      "sha256": "b645657ea670028b1f3d087fa3d9611aee1e9186e89b5bba1e41b7c176778ead"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

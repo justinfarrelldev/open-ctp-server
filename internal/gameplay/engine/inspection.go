@@ -28,6 +28,7 @@ type Inspector struct {
 	nativeEconomy            *NativeEconomicInspector
 	state                    State
 	runtime                  *rules.RuntimeRules
+	controllerPin            *RulesPin // owned exact preparation key, optional controller scope only
 	inspectionTilesMu        sync.RWMutex
 	inspectionTiles          map[string]int
 	coordinatesMu            sync.RWMutex
@@ -46,11 +47,28 @@ func NewInspector(state State) (*Inspector, error) {
 // NewInspectorContext prepares one immutable canonical-side inspection index.
 // Reuse it for a whole bounded search; never rebuild it for each candidate.
 func NewInspectorContext(ctx context.Context, state State) (*Inspector, error) {
+	return newInspectorContext(ctx, state, false)
+}
+
+// NewInspectorContextWithControllerRules additionally owns the exact static pin
+// used during construction. Context callbacks may mutate borrowed pin bytes;
+// controller metadata must verify that key before reusing any prepared graph.
+func NewInspectorContextWithControllerRules(ctx context.Context, state State) (*Inspector, error) {
+	return newInspectorContext(ctx, state, true)
+}
+
+func newInspectorContext(ctx context.Context, state State, captureControllerPin bool) (*Inspector, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("inspection preparation requires context")
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	var controllerPin *RulesPin
+	if captureControllerPin {
+		pin := state.Rules
+		pin.Definitions = append([]byte(nil), state.Rules.Definitions...)
+		controllerPin = &pin
 	}
 	runtime, err := runtimeRulesForState(state)
 	if err != nil {
@@ -73,7 +91,7 @@ func NewInspectorContext(ctx context.Context, state State) (*Inspector, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return &Inspector{state: state, runtime: runtime, cities: cities}, nil
+	return &Inspector{state: state, runtime: runtime, cities: cities, controllerPin: controllerPin}, nil
 }
 
 // Nonspatial quotes must not index every map cell. Prepare immutable neighbor

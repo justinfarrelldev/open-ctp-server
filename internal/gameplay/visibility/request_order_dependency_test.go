@@ -21,7 +21,7 @@ import (
 // Update's complete current call graph is separately reviewed/documented: sight,
 // terrain/yields/city art/river/native display, never future journey intent.
 func TestRetainedOrderObservationReviewedSelectorInventory(t *testing.T) {
-	want := []string{"engine/engine.go:cloneStateForNormalization", "engine/engine.go:normalizeState", "engine/movement_pruning_preparation.go:prepareMovementOrderValidator", "engine/retained_movement.go:applyMovementOrder", "engine/retained_movement.go:cancelMovementForUnit", "engine/retained_movement.go:advanceMovementOrders", "engine/retained_movement.go:pruneMovementOrders", "engine/retained_movement.go:validateMovementOrders", "visibility/request_update.go:unchangedLocalObservationInputs", "visibility/visibility.go:ProjectContext", "visibility/visibility.go:legalActions"}
+	want := []string{"engine/engine.go:cloneStateForNormalization", "engine/engine.go:normalizeState", "engine/movement_pruning_preparation.go:prepareMovementOrderValidator", "engine/retained_movement.go:applyMovementOrder", "engine/retained_movement.go:cancelMovementForUnit", "engine/retained_movement.go:advanceMovementOrders", "engine/retained_movement.go:pruneMovementOrders", "engine/retained_movement.go:validateMovementOrders", "visibility/request_update.go:unchangedLocalObservationInputs", "visibility/visibility.go:projectContextPrepared", "visibility/visibility.go:legalActions"}
 	sort.Strings(want)
 	seen := map[string]bool{}
 	fset := token.NewFileSet()

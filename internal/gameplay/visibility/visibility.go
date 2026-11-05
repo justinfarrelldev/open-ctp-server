@@ -379,6 +379,26 @@ func Project(state engine.State, playerID string) (Projection, error) {
 // loops. Legacy helpers such as sight remain synchronous; this is not a claim
 // that every projection suboperation is preemptible.
 func ProjectContext(ctx context.Context, state engine.State, playerID string) (Projection, error) {
+	return projectContextPrepared(ctx, state, playerID, nil)
+}
+
+// ProjectContextWithControllerRules preserves the full viewer projection, then
+// shares only exact-pin verified, read-only static rule preparation with the
+// authority adapter. No canonical state/borrowed mutable runtime enters the AI.
+func ProjectContextWithControllerRules(ctx context.Context, state engine.State, playerID string) (Projection, engine.ControllerRulesView, error) {
+	var inspector *engine.Inspector
+	projection, err := projectContextPrepared(ctx, state, playerID, &inspector)
+	if err != nil {
+		return Projection{}, engine.ControllerRulesView{}, err
+	}
+	metadata, err := inspector.ControllerRules()
+	if err != nil {
+		return Projection{}, engine.ControllerRulesView{}, err
+	}
+	return projection, metadata, nil
+}
+
+func projectContextPrepared(ctx context.Context, state engine.State, playerID string, controllerInspector **engine.Inspector) (Projection, error) {
 	if ctx == nil {
 		return Projection{}, errors.New("projection requires context")
 	}
@@ -395,7 +415,12 @@ func ProjectContext(ctx context.Context, state engine.State, playerID string) (P
 	if err != nil {
 		return Projection{}, err
 	}
-	inspector, err := engine.NewInspectorContext(ctx, state)
+	var inspector *engine.Inspector
+	if controllerInspector != nil {
+		inspector, err = engine.NewInspectorContextWithControllerRules(ctx, state)
+	} else {
+		inspector, err = engine.NewInspectorContext(ctx, state)
+	}
 	if err != nil {
 		return Projection{}, err
 	}
@@ -625,6 +650,9 @@ func ProjectContext(ctx context.Context, state engine.State, playerID string) (P
 	result.Contract = contractProjection(result)
 	if err := ctx.Err(); err != nil {
 		return Projection{}, err
+	}
+	if controllerInspector != nil {
+		*controllerInspector = inspector
 	}
 	return result, nil
 }
