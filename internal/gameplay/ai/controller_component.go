@@ -35,23 +35,18 @@ func controllerWorkRoot(ctx context.Context, input ControllerInput) (map[string]
 	if input.Version != engine.AIControllerVersion {
 		return nil, fmt.Errorf("unsupported controller checkpoint version")
 	}
-	schema, _ := json.Marshal(engine.AIControllerVersion)
 	if input.Work == nil {
+		schema, _ := json.Marshal(engine.AIControllerVersion)
 		return map[string]json.RawMessage{"schema": schema}, nil
 	}
 	work := input.Work
 	if work.PlayerID != input.Projection.ViewerPlayerID || work.Turn > input.Projection.Turn {
 		return nil, fmt.Errorf("foreign/future controller checkpoint work")
 	}
-	checked, err := engine.NewAIPlayerWork(work.PlayerID, work.Turn, work.Sequence, work.Data)
-	if err != nil || checked.ContentHash != work.ContentHash {
+	if err := engine.ValidateAIPlayerWork(*work); err != nil {
 		return nil, fmt.Errorf("invalid controller work bytes/digest")
 	}
-	var root map[string]json.RawMessage
-	if err := json.Unmarshal(work.Data, &root); err != nil {
-		return nil, err
-	}
-	return root, nil
+	return preparedControllerRoot(work.Data)
 }
 func prepareControllerComponentWork(input ControllerInput, root map[string]json.RawMessage, key string, data []byte, hash string) (*engine.AIWorkTransition, error) {
 	sum := sha256.Sum256(data)
@@ -101,22 +96,15 @@ func decodeCanonicalControllerEnvelope(ctx context.Context, raw []byte, maxBytes
 	if maxBytes < 1 || maxBytes > engine.MaxAIWorkBytes || len(raw) == 0 || len(raw) > 2*maxBytes+512 {
 		return fmt.Errorf("controller component envelope exceeds bound")
 	}
-	var envelope controllerComponentEnvelope
-	if err := decodeStrictControllerJSON(raw, &envelope); err != nil {
+	data, err := preparedControllerEnvelopeData(raw, maxBytes)
+	if err != nil {
 		return err
 	}
-	if len(envelope.Data) == 0 || len(envelope.Data) > maxBytes || !controllerHashValid(envelope.SHA256) {
-		return fmt.Errorf("invalid controller component bytes/digest")
-	}
-	sum := sha256.Sum256(envelope.Data)
-	if hex.EncodeToString(sum[:]) != envelope.SHA256 {
-		return fmt.Errorf("controller component digest mismatch")
-	}
-	if err := decodeStrictControllerJSON(envelope.Data, target); err != nil {
+	if err := decodeStrictControllerJSON(data, target); err != nil {
 		return err
 	}
 	canonical, err := json.Marshal(target)
-	if err != nil || !bytes.Equal(canonical, envelope.Data) {
+	if err != nil || !bytes.Equal(canonical, data) {
 		return fmt.Errorf("noncanonical controller component")
 	}
 	return ctx.Err()

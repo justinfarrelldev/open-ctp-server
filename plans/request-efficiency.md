@@ -28,6 +28,10 @@ Five audited read-only state validators now reuse one lazy owned rules graph per
 validation, never across callbacks; standalone admission and all predicates stay.
 See [validation-local proof](../docs/validation-local-rules-preparation.md).
 Other native/source quote preparation and full-turn acceptance remain separate.
+Private controller root/checksum read preparation reuses only exact pure raw bytes,
+with owned outputs and every current context/bound/digest/strict-target/domain check
+retained. See [read contract and limits](../docs/controller-private-read-preparation.md).
+This is not a replay/source/work-CAS grant or complete whole-turn acceptance.
 
 ## Audit scope and findings
 

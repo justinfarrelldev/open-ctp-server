@@ -127,6 +127,37 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
   all8HTTP-cell TEMP SQL2.13s/freeze669 pass. Guarded normal-hook atomic publication
   preserves exact unrelated staged/working bodies and source profiles.
 
+## Controller private read preparation (in progress)
+
+- [x] Read actual root/component decode call graphs and remaining full-history
+  profile. Separate pure raw parsing/checksum from all current identity/digest/
+  bounds/context/domain/replay/source/work-CAS checks; no cached graph approval.
+- [x] Runtime REDs root13 versus owned clone and verified envelope14 versus one
+  owned byte copy. Fair root reference escapes its returned map exactly like the
+  real function (otherwise compiler stack allocation understates the reference).
+  Frozen full root/envelope oracles retain exact errors/current target/bounds/
+  cancellation/unknown number/byte/ownership behavior; three repeated races pass.
+- [x] Exact owned-key shared FIFO4/8MiB root+decoded envelope payload, ≤512cached
+  root keys, detached map/byte outputs, no errors or oversized retention. Unknown
+  root fields/number lexemes remain raw; same-input separate domains, concurrent
+  duplicates/eviction/FIFO/byte accounting/target mutation isolation tested.
+  Target strict decode/canonicality/replay approval ALWAYS remains ordinary work.
+- [x] Read-only full actor/turn/sequence/canonical/digest API removes only unused
+  constructor Data copy; current root identity/version/turn/digest checks and
+  nil/pre/post context guards remain. Exact original full-protocol comparisons,
+  alternate target/unknown fields/mid-target cancellation/malformed bytes pass.
+  Full2050-round race still45s timeout; no assertion/history/budget shortened.
+- [x] Full1148top/2060named engine normal and522top/961named AI normal;
+  311top/517named relevant engine races,893consumer and112top/207named entire
+  service races(actualTEMP SQL), noSKIP.521top/960named AI races pass including
+  governor23.01s; one full2050-round history STILL45s timeout. No weakened or
+  shortened histories/assertions/restarts/budgets and no full-AI race claim.
+- [x] Thorough pure/ownership/privacy/authority self-review, paired hot complete
+  read measurements and explicit8MiB cold/retention costs; freeze554/vet/build.
+  Mixed current AI/callback races1.12s, readonly engine1.05s, all8HTTP-cell TEMP
+  SQL2.16s/freeze670 pass. Atomic normal-hook publication preserves unrelated
+  staged/working native profiles/source callbacks/mechanics/receipts.
+
 ## Gateway observation-boundary reuse (atomic publication)
 
 - [x] Record pre-command fog after canonical admission, before every actual command;

@@ -97,6 +97,14 @@ func validateAIWorkBody(work AIPlayerWork) error {
 	}
 	return validateAIWorkData(work.Data)
 }
+
+// ValidateAIPlayerWork checks actor/turn/sequence, canonical bytes and their
+// digest without constructing a discarded owned Data copy. It does not approve
+// current-world membership, controller graphs, work CAS or any source factory.
+func ValidateAIPlayerWork(work AIPlayerWork) error {
+	return validateAIPlayerWork(work)
+}
+
 func validateAIPlayerWork(work AIPlayerWork) error {
 	if err := validateAIWorkBody(work); err != nil {
 		return err
