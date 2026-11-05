@@ -1455,7 +1455,7 @@
     },
     {
       "path": "internal/gameplay/engine/source_actor_city_roster.go",
-      "sha256": "52dd310a2184adfcaef428777df177696374b13e27d9329f93b8f35f6d397890"
+      "sha256": "c3df2afdc83123902ce2398e20aa47f0582c27338281b5ab01b1f137a1a61754"
     },
     {
       "path": "internal/gameplay/engine/source_cell_environment.go",
@@ -1527,7 +1527,7 @@
     },
     {
       "path": "internal/gameplay/rules/cache.go",
-      "sha256": "340de69dd9fcadb992aec7648c23636895fe1a6c9da11f8494472c4b7a57aa2d"
+      "sha256": "f5be831eae9152dfdfc8d40cd149bb568e3846110081362932d43bd30eb3d408"
     },
     {
       "path": "internal/gameplay/rules/calendar.go",

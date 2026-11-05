@@ -188,6 +188,23 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
   their newer profiles wholesale. Atomic unchanged-hook publication preserves
   unrelated mixed working/staged engine bodies and scope/count differences.
 
+## Exact-pin scalar pipeline metadata (atomic publication)
+
+- [x] Runtime RED: original2998alloc/actual2998alloc source city-roster read;
+  scalar-only GREEN1alloc. Complete original result/error/current ownership oracle
+  and all genuine roster mutation/append/sort checks pass, focused races×3.
+- [x] Scalar-only exact validated-cache read; no graph escape, extra data cache,
+  actor/roster/factory/CAS approval caching or validation removal. Whole rules
+  normal+races pass; cached nil/absence/pin/fullbytes/bounds/disabled/eviction/
+  concurrent ownership tests pass. Native simultaneous Hut full unchanged SQL
+  history race now passes37.85s inside original45s, not a universal latency claim.
+- [x] Cold/invalid/oversize/disabled/nil/concurrent/cache-ownership and compiler
+  AST-boundary tests; full original roster/progression oracle; all24 authentic
+  country/Hut/happiness/readiness/explore/settlement×mode SQL races pass. Exact
+  long-turn country rerun33.04s after45s attempt; aggregate script reporting
+  deadline not credited. Review/docs/vet/build/freeze and native Git publication.
+  All existing source actors/factories, full world/RNG/restart assertions retained.
+
 ## Single-pass controller pin field decoding (atomic publication)
 
 - [x] Runtime RED163old/163actual against frozen original guard+decoder; current

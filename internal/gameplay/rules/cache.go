@@ -104,6 +104,39 @@ func (c *rulesCache[T]) get(input []byte, pin string, load func() (T, error)) (T
 	return c.clone(entry.value), nil
 }
 
+// EconomicPipelineVersion reads ONLY static immutable metadata from an EXACT
+// fully validated compile-cache entry. No runtime graph or callback escapes;
+// actor/world/roster/source/factory admission remains the caller's fresh job.
+// Cold, disabled and oversized reads retain the ordinary compiler/error path.
+func EconomicPipelineVersion(definitions []byte, contentHash string) (string, error) {
+	if version, exists := cachedEconomicPipelineVersion(compiledRulesCache, definitions, contentHash); exists {
+		return version, nil
+	}
+	runtime, err := CompileRuntime(definitions, contentHash)
+	if err != nil {
+		return "", err
+	}
+	if runtime.NativeEconomy == nil {
+		return "", nil
+	}
+	return runtime.NativeEconomy.PipelineVersion, nil
+}
+
+func cachedEconomicPipelineVersion(cache *rulesCache[RuntimeRules], definitions []byte, contentHash string) (string, bool) {
+	if cache.maxEntries < 1 || len(definitions) > cache.maxBytes {
+		return "", false
+	}
+	namespace := rulesCacheNamespace{pin: contentHash, nilInput: definitions == nil}
+	cache.mu.RLock()
+	entry, exists := cache.entries[namespace][string(definitions)]
+	version := ""
+	if exists && entry.value.NativeEconomy != nil {
+		version = entry.value.NativeEconomy.PipelineVersion
+	}
+	cache.mu.RUnlock()
+	return version, exists
+}
+
 // cloneRuntime includes every nested field, including fields added in future.
 // A JSON round trip is both substantially slower and incorrect for json:"-"
 // fields such as Movement.PolicyConfigured. RuntimeRules is a closed, acyclic,

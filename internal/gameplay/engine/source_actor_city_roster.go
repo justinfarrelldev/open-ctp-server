@@ -17,11 +17,14 @@ func SourceActorCityRoster(state State, actor string) ([]string, error) {
 	if p.Version != rules.NativeEconomyVersionV2 || p.OwnerID != actor || p.NationID != nation.ID || p.RulesHash != state.Rules.ContentHash {
 		return nil, ErrNativeEconomyUnavailable
 	}
-	runtime, err := runtimeRulesForState(state)
+	if !hasRuntimeDefinitions(state.Rules.Definitions) {
+		return nil, ErrNativeEconomyUnavailable
+	}
+	version, err := rules.EconomicPipelineVersion(state.Rules.Definitions, state.Rules.ContentHash)
 	if err != nil {
 		return nil, err
 	}
-	if !nativePipeline(runtime) {
+	if version != rules.NativeEconomicPipelineV1 {
 		return nil, ErrNativeEconomyUnavailable
 	}
 	return nativePipelineCityOrder(state, actor)

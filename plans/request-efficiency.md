@@ -72,6 +72,12 @@ original raw-first first-error fallback; unknown codec/field shapes remain on th
 original path. See [controller pin decoding](../docs/controller-pin-decoding.md).
 This does not close the45s full diplomacy/native-Hut histories or factory failures.
 
+A source city-roster read can consume only the economic pipeline selector from
+an exact validated compiler-cache entry, rather than cloning the entire runtime
+for that scalar. Fresh actor/nation/pin/current-cohort admission and owned output
+remain mandatory. No graph escape or extra approval cache. See
+[scalar pipeline metadata](../docs/scalar-pipeline-rule-metadata.md).
+
 ## Audit scope and findings
 
 Audit actual call graphs, not apparent HTTP verb or command purpose. The shared
