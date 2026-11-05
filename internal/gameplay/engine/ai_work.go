@@ -236,6 +236,10 @@ func attachAIWork(next *State, command Command) {
 // Only new optional history fields gain strict admission. Existing controller
 // fields retain prior decoding semantics; absent legacy bytes remain omitted.
 func (c *AIControlState) UnmarshalJSON(raw []byte) error {
+	if out, ok := decodeAIControlFields(raw); ok {
+		*c = out
+		return nil
+	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	token, err := d.Token()
 	if err != nil || token != json.Delim('{') {

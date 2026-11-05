@@ -188,6 +188,24 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
   their newer profiles wholesale. Atomic unchanged-hook publication preserves
   unrelated mixed working/staged engine bodies and scope/count differences.
 
+## Single-pass controller pin field decoding (atomic publication)
+
+- [x] Runtime RED163old/163actual against frozen original guard+decoder; current
+ 45s actual diplomacy profile identifies repeated pin/player decoding.
+- [x] Decode only closed, ordinary typed fields once, retaining exact protected
+  duplicate/null/Unicode rules and original first-error fallback. No authority
+  cached; unknown codecs/field shapes fall back. No borrowed callback boundaries.
+- [x] Complete output/error/ownership/fuzz/shape proofs; race163old/152actual;
+  original206–231us/105KB to112–187us/83.5KB kernel, not whole-turn evidence.
+- [x] Final bounded representation regressions, source review/docs and normal
+  Git commit; failed/empty/timeout invocations recorded honestly, not as passing
+  parent acceptance. Final proof races×3, fuzz15516/5s,675freeze/vet/build pass;
+  current AI548normal/547selectedrace and all23other native mode histories pass.
+  Scope559committed/567staged/675working remains distinct.
+- [ ] Parent gates remain: full2050-round45s diplomacy race, bounded native
+  simultaneous Hut SQL history, and8original-work/locked-factory failures. Old
+  decoder baseline reproduces all8factory failures; no weakening is permitted.
+
 ## Owned raw-JSON codec output (atomic publication)
 
 - [x] Runtime RED against complete stdlib RawMessage round trip; preserve nil/null,

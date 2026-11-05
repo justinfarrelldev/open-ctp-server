@@ -66,6 +66,12 @@ input still passes the same Marshal, nested/other codecs and all state/authority
 admissions remain. See [source proof and limits](../docs/owned-raw-json-output.md).
 This does not close whole-turn/full-AI history acceptance.
 
+The closed ordinary `AIControlState` field path can avoid a repeated full player
+work decode. Preserve exact raw protected-key guards, receiver ownership and the
+original raw-first first-error fallback; unknown codec/field shapes remain on the
+original path. See [controller pin decoding](../docs/controller-pin-decoding.md).
+This does not close the45s full diplomacy/native-Hut histories or factory failures.
+
 ## Audit scope and findings
 
 Audit actual call graphs, not apparent HTTP verb or command purpose. The shared

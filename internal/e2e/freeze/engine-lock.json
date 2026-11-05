@@ -810,6 +810,10 @@
       "sha256": "7725bdb41688934858d2b336037864e264139b7d884e48866ccef6e0fb322281"
     },
     {
+      "path": "internal/gameplay/engine/ai_control_decode.go",
+      "sha256": "aacd9819c60fb3bf41b94925e2824d22c907ff42767d23a2945df1f3a6a31f38"
+    },
+    {
       "path": "internal/gameplay/engine/ai_founding.go",
       "sha256": "864ed518ca4f68fcd33327b759198219f4a16faa3fd9fd31f0335b43ed852b62"
     },
@@ -851,7 +855,7 @@
     },
     {
       "path": "internal/gameplay/engine/ai_work.go",
-      "sha256": "a93ea667099e72cfdeda7674a06537256ad1b55b1cf59a5863bf6672584948e1"
+      "sha256": "d7034dce0a3c869fa73ef2f15d10fed339f34445e67ba980e8084c3d7dbbe97d"
     },
     {
       "path": "internal/gameplay/engine/ai_work_admission_cache.go",
