@@ -963,7 +963,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "5f7016d3040f6cf90c73f62111f823098b573ef9d4002909776319d1228da074"
+      "sha256": "fcb2e572b21a4aa38bde4390bc03b24763416451e884f98c0d0e86d956c1c967"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -1343,7 +1343,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_unit_health.go",
-      "sha256": "e986a1e950d947f2046a55bbb2fe4c2f357e08fe7af75711055b6421adae1164"
+      "sha256": "acb2a1ea176640a22410b58022896ea24692fe07a3bc8b63a1a181bcfa35c1a8"
     },
     {
       "path": "internal/gameplay/engine/native_unit_kill.go",
@@ -1355,7 +1355,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_unit_movement.go",
-      "sha256": "2646a065bd7932f2655376f95b8d9bdcab7a69ae5ad0b4530c35994cdba1ea02"
+      "sha256": "879b3c2a42599f0ca005a99861e55352573707a59059b6a03afb18c26b62d2c1"
     },
     {
       "path": "internal/gameplay/engine/native_unit_movement_json.go",
@@ -1407,11 +1407,11 @@
     },
     {
       "path": "internal/gameplay/engine/research_offers.go",
-      "sha256": "e2a4a2fb49876b5e4a27d79b1b85c95139b6643e83409dda5026eaa87351f03c"
+      "sha256": "a0b219f258528b62da2183890b9097895d0a3891895236884666c46238299a9e"
     },
     {
       "path": "internal/gameplay/engine/research_stops.go",
-      "sha256": "e58305076ba6522c55612a4e887827daa49b8a2d293e9a4b40f930d5ffcecb06"
+      "sha256": "d8f10ad47063d6775c323250b3a65272897693cce90ad3f983870544f77322cf"
     },
     {
       "path": "internal/gameplay/engine/retail_random_source.go",
@@ -1452,6 +1452,10 @@
     {
       "path": "internal/gameplay/engine/starting_advances.go",
       "sha256": "658f1bd848f0e26fdf504cfb56d98ea324c910daeab026923ca2fbf306160efa"
+    },
+    {
+      "path": "internal/gameplay/engine/state_validation_rules.go",
+      "sha256": "3ce28b99ba1c19d95824522d8c2ee5aa266b1855ee5798180c84d87f0cc8a624"
     },
     {
       "path": "internal/gameplay/engine/topology.go",

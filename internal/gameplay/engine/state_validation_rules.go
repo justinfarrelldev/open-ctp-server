@@ -1,0 +1,64 @@
+package engine
+
+import (
+	"bytes"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+// One ValidateState invocation, one pinned input, no callbacks or mutation. This
+// graph is an owned CompileRuntime result shared ONLY by audited read-only
+// validators. It never escapes into State, a factory, a cache or an Inspector.
+// Each new validation (especially after a verifier callback) starts from scratch.
+// Standalone validators pass nil and retain their old admission behavior.
+type stateValidationRules struct {
+	pin     RulesPin
+	loaded  bool
+	runtime rules.RuntimeRules
+	err     error
+}
+
+func validationRuntime(state State, prepared *stateValidationRules, required bool) (*rules.RuntimeRules, error) {
+	if !required && !hasRuntimeDefinitions(state.Rules.Definitions) {
+		return nil, nil
+	}
+	if prepared != nil && (state.Rules.Version != prepared.pin.Version || state.Rules.ContentHash != prepared.pin.ContentHash || !bytes.Equal(state.Rules.Definitions, prepared.pin.Definitions)) {
+		return validationRuntime(state, nil, required)
+	}
+	if prepared == nil {
+		runtime, err := rules.CompileRuntime(state.Rules.Definitions, state.Rules.ContentHash)
+		if err != nil {
+			return nil, err
+		}
+		return &runtime, nil
+	}
+	if !prepared.loaded {
+		prepared.runtime, prepared.err = rules.CompileRuntime(prepared.pin.Definitions, prepared.pin.ContentHash)
+		prepared.loaded = true
+	}
+	if prepared.err != nil {
+		return nil, prepared.err
+	}
+	return &prepared.runtime, nil
+}
+
+func validateNativeTradePoolStatePrepared(state State, prepared *stateValidationRules) error {
+	runtime, err := validationRuntime(state, prepared, false)
+	if err != nil {
+		return err
+	}
+	return validateNativeTradePool(state, runtime)
+}
+func validateNativeUnitMovementStatePrepared(state State, prepared *stateValidationRules) error {
+	runtime, err := validationRuntime(state, prepared, false)
+	if err != nil {
+		return err
+	}
+	return validateNativeUnitMovementWithRuntime(state, runtime)
+}
+func validateNativeUnitHealthStatePrepared(state State, prepared *stateValidationRules) error {
+	runtime, err := validationRuntime(state, prepared, false)
+	if err != nil {
+		return err
+	}
+	return validateNativeUnitHealthWithRuntime(state, runtime)
+}

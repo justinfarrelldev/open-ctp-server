@@ -156,6 +156,10 @@ func InitializeResearchStops(state State) (State, error) {
 	return next, nil
 }
 func validateResearchStops(state State) error {
+	return validateResearchStopsPrepared(state, nil)
+}
+
+func validateResearchStopsPrepared(state State, prepared *stateValidationRules) error {
 	present := state.ResearchStopsVersion != ""
 	for _, relation := range state.Diplomacy {
 		present = present || len(relation.ResearchStops) > 0
@@ -169,10 +173,11 @@ func validateResearchStops(state State) error {
 	if state.ResearchStopsVersion != rules.OriginalResearchStopsVersion {
 		return fmt.Errorf("research stops require pinned initialized native history")
 	}
-	r, err := rules.CompileRuntime(state.Rules.Definitions, state.Rules.ContentHash)
+	compiled, err := validationRuntime(state, prepared, true)
 	if err != nil {
 		return err
 	}
+	r := *compiled
 	if r.ResearchStopsVersion != rules.OriginalResearchStopsVersion {
 		return fmt.Errorf("research stops require pinned initialized native history")
 	}

@@ -185,6 +185,10 @@ func validateNativeUnitMovementState(state State) error {
 	if err != nil {
 		return err
 	}
+	return validateNativeUnitMovementWithRuntime(state, runtime)
+}
+
+func validateNativeUnitMovementWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	selected := runtime != nil && runtime.NativeUnitMovementVersion == NativeUnitMovementVersion
 	for _, unit := range state.Units {
 		if !selected {

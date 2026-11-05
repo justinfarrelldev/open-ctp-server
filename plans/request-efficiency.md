@@ -24,6 +24,10 @@ Private canonical work-byte admission and already-validated typed control-envelo
 preparation are bounded pure processing optimizations, never source/work-CAS or
 actor/hash/world authority. See [proof and limits](../docs/private-ai-work-preparation.md).
 The full diplomacy history and all9800 whole-turn acceptance still remain open.
+Five audited read-only state validators now reuse one lazy owned rules graph per
+validation, never across callbacks; standalone admission and all predicates stay.
+See [validation-local proof](../docs/validation-local-rules-preparation.md).
+Other native/source quote preparation and full-turn acceptance remain separate.
 
 ## Audit scope and findings
 

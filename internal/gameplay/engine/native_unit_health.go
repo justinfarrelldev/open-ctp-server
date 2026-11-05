@@ -148,11 +148,15 @@ func initializeNativeUnitHealthAtBirth(state *State, unit *Unit) error {
 	return nil
 }
 func validateNativeUnitHealthState(state State) error {
-	selected := false
 	runtime, err := runtimeRulesForState(state)
 	if err != nil {
 		return err
 	}
+	return validateNativeUnitHealthWithRuntime(state, runtime)
+}
+
+func validateNativeUnitHealthWithRuntime(state State, runtime *rules.RuntimeRules) error {
+	selected := false
 	if runtime != nil {
 		selected = runtime.NativeUnitHealthVersion == NativeUnitHealthVersion
 	}

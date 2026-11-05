@@ -119,6 +119,10 @@ func cloneNativeResearchOffers(cache *NativeResearchOfferCache) *NativeResearchO
 	return &copy
 }
 func validateNativeResearchOffers(state State) error {
+	return validateNativeResearchOffersPrepared(state, nil)
+}
+
+func validateNativeResearchOffersPrepared(state State, prepared *stateValidationRules) error {
 	found := false
 	for _, nation := range state.Nations {
 		found = found || nation.ResearchOffers != nil
@@ -126,10 +130,11 @@ func validateNativeResearchOffers(state State) error {
 	if !found {
 		return nil
 	}
-	runtime, err := rules.CompileRuntime(state.Rules.Definitions, state.Rules.ContentHash)
+	compiled, err := validationRuntime(state, prepared, true)
 	if err != nil {
 		return err
 	}
+	runtime := *compiled
 	order, err := rules.OriginalResearchAdvanceOrder(runtime)
 	if err != nil {
 		return err

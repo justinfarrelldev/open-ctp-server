@@ -104,6 +104,29 @@ self-review, tests, commits and whole-AI parity acceptance are not excluded.
   work/evidence/owned races6.19s, all8HTTP-cell SQL cases2.16s and freeze668 pass.
   Atomic unchanged-hook publication preserves all unrelated staged/working work.
 
+## Validation-local owned static rules (in progress)
+
+- [x] Profile original full2050-round history: repeated static runtime cloning in
+  trade/movement/health/research-stop/research-offer validation. Read five validator
+  bodies/callees and retain every validation/error order; no cross-callback cache.
+- [x] Frozen complete original validation oracle; actual constructor allocation
+  RED139normal/141race→44race versus23alloc one runtime. Lazy owned per-call graph
+  for five audited validators, not every other native provider. Compatible/strict
+  empty pins and current version/hash/bytes match; no authority stored in State.
+- [x] Exact positive/negative/first-error/input-byte and readonly graph comparisons,
+  independent contexts, changed pins and real borrowed-verifier pin mutation
+  rejection preserve all second admission/body/RNG/event rollback guarantees.
+- [x] Full1147top/2059named engine normal +517top/956named AI normal;310top/516named
+  relevant engine races,893consumer and112top/207named entire service races actual
+  TEMP SQL/noSKIP.516top/955named AI races pass; one entire2050-round history still
+  times out45s, not waived. Unchanged governor23.49s under original45s/55s bounds.
+- [x] Thorough read-only/ownership/source review, freeze553/vet/build pass. Mixed
+  root ALREADY had broader shared runtime/variadic validators (not assumed absent);
+  preserve that wiring and seed research preparation from its existing graph.
+  Existing root1500alloc gate/new differential races13.38s, real callback1.12s,
+  all8HTTP-cell TEMP SQL2.13s/freeze669 pass. Guarded normal-hook atomic publication
+  preserves exact unrelated staged/working bodies and source profiles.
+
 ## Gateway observation-boundary reuse (atomic publication)
 
 - [x] Record pre-command fog after canonical admission, before every actual command;

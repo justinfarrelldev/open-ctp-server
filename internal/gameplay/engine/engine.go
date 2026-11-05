@@ -1216,19 +1216,20 @@ func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) error {
 }
 
 func ValidateState(state State) error {
+	prepared := stateValidationRules{pin: state.Rules}
 	if err := validateNativeWorldGoodValues(state); err != nil {
 		return err
 	}
 	if err := validateNativeCellObjects(state); err != nil {
 		return err
 	}
-	if err := validateNativeTradePoolState(state); err != nil {
+	if err := validateNativeTradePoolStatePrepared(state, &prepared); err != nil {
 		return err
 	}
-	if err := validateNativeUnitMovementState(state); err != nil {
+	if err := validateNativeUnitMovementStatePrepared(state, &prepared); err != nil {
 		return err
 	}
-	if err := validateNativeUnitHealthState(state); err != nil {
+	if err := validateNativeUnitHealthStatePrepared(state, &prepared); err != nil {
 		return err
 	}
 	if err := validateNativeSourceTurn(state, nil); err != nil {
@@ -1459,10 +1460,10 @@ func ValidateState(state State) error {
 	if err := validateNativePlayerIndices(state); err != nil {
 		return err
 	}
-	if err := validateResearchStops(state); err != nil {
+	if err := validateResearchStopsPrepared(state, &prepared); err != nil {
 		return err
 	}
-	if err := validateNativeResearchOffers(state); err != nil {
+	if err := validateNativeResearchOffersPrepared(state, &prepared); err != nil {
 		return err
 	}
 	if err := validateRetailRandomState(state); err != nil {
