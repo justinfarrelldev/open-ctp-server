@@ -1763,7 +1763,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_program.go",
-      "sha256": "92ae3876a2215de972222ce3f6ad84504df2d29cc8939031b0ca43714ff6f760"
+      "sha256": "05d8417b2664c7452077a18e27bf88391e2fed181b6d7c51e50d549b8229f449"
     },
     {
       "path": "internal/gameplay/rules/original_ai_references.go",
@@ -1771,7 +1771,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_retained_strategy.go",
-      "sha256": "efd13fcad727c424f305382bfb8f147f8ae8962a9cb954a75f7c4c353fba8581"
+      "sha256": "03397cce226d8290a46f1420411ef02e5734d82e6e2c58a24278bf76947c32e4"
     },
     {
       "path": "internal/gameplay/rules/original_ai_schema.go",

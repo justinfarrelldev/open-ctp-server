@@ -52,6 +52,24 @@ type OriginalAIIndexedRecord struct {
 	Record  RetailRawRecord
 }
 
+// recordIdentity reads only owned immutable identity metadata. It preserves the
+// same record AND ordinal-presence guards as Record without copying fields that
+// an identity-only caller never reads. No mutable catalog graph escapes.
+func (p *OriginalAIProgram) recordIdentity(kind, id string) (string, bool) {
+	if p == nil {
+		return "", false
+	}
+	key := strings.ToLower(id)
+	record, known := p.records[kind][key]
+	if !known {
+		return "", false
+	}
+	if _, indexed := p.ordinals[kind][key]; !indexed {
+		return "", false
+	}
+	return record.ID, true
+}
+
 func (p *OriginalAIProgram) Record(kind, id string) (OriginalAIIndexedRecord, bool) {
 	if p == nil {
 		return OriginalAIIndexedRecord{}, false

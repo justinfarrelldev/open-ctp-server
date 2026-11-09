@@ -69,12 +69,15 @@ func DecodeRetainedStrategy(raw []byte) (OriginalAIRetainedStrategy, error) {
 	return state, nil
 }
 func (p *OriginalAIProgram) NewRetainedStrategy(base string) (OriginalAIRetainedStrategy, error) {
-	record, known := p.Record("Strategy", base)
+	id, known := p.recordIdentity("Strategy", base)
 	if !known {
 		return OriginalAIRetainedStrategy{}, fmt.Errorf("retained source base unavailable")
 	}
-	state := OriginalAIRetainedStrategy{Version: OriginalAIRetainedStrategyVersion, CatalogHash: p.ContentHash(), Base: record.Record.ID, Overlays: []string{}}
-	if _, err := p.Strategy(state.Base, nil); err != nil {
+	state := OriginalAIRetainedStrategy{Version: OriginalAIRetainedStrategyVersion, CatalogHash: p.ContentHash(), Base: id, Overlays: []string{}}
+	// Strategy(base, nil) can fail only while resolving this exact inheritance
+	// chain; its subsequent field copy/merge cannot fail and is discarded here.
+	// Keep the defensive missing-parent/cycle checks without materializing it.
+	if _, err := p.chain("Strategy", state.Base); err != nil {
 		return OriginalAIRetainedStrategy{}, err
 	}
 	return state, nil
