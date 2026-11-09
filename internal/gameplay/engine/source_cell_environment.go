@@ -67,7 +67,10 @@ func validateSourceCellEnvironment(state State, tile Tile) error {
 }
 
 func sourceCurrentPermissionImprovements(state State, runtime *rules.RuntimeRules, prepared *rules.PreparedNativeConnectivity, tile Tile, cleared bool) ([]string, error) {
-	if runtime != nil && runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion {
+	if runtime == nil {
+		return nil, ErrNativeEconomyUnavailable
+	}
+	if runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion {
 		objects, err := nativeCellDBObjectsPrepared(state, runtime, tile)
 		if err != nil {
 			return nil, err
@@ -106,6 +109,9 @@ func sourceCurrentPermissionImprovements(state State, runtime *rules.RuntimeRule
 		}
 		return ids, nil
 	}
+	if prepared == nil {
+		return nil, ErrNativeEconomyUnavailable
+	}
 	base, known := prepared.Cell(tile.Terrain, nil)
 	if !known {
 		return nil, ErrNativeEconomyUnavailable
@@ -125,9 +131,26 @@ func sourceCurrentPermissionImprovements(state State, runtime *rules.RuntimeRule
 		if cleared && candidate.CanalTunnel {
 			continue
 		}
-		_, applicable, err := nativeCurrentOverlayEffect(runtime, overlay, tile.Terrain)
-		if err != nil {
-			return nil, err
+		applicable := false
+		if runtime.NativePublicWorks == nil {
+			if nativeSourceTurnSelected(runtime) || runtime.NativeCellObjectsVersion != "" ||
+				runtime.NativeEconomy != nil || runtime.NativeSourceEventsVersion != "" ||
+				runtime.NativeUnitHealthVersion != "" {
+				return nil, ErrNativePublicWorksEffectUnknown
+			}
+			// This explicit legacy connectivity profile constructs ordinary
+			// overlays from its pinned definitions, not native PW effect rows.
+			definition, known := runtime.TerrainImprovement(overlay.ImprovementID)
+			if !known {
+				return nil, ErrNativePublicWorksEffectUnknown
+			}
+			applicable = len(definition.AllowedTerrains) == 0 || containsString(definition.AllowedTerrains, tile.Terrain)
+		} else {
+			var err error
+			_, applicable, err = nativeCurrentOverlayEffect(runtime, overlay, tile.Terrain)
+			if err != nil {
+				return nil, err
+			}
 		}
 		if applicable {
 			ids = append(ids, overlay.ImprovementID)
