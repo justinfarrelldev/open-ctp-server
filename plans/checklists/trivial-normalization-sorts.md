@@ -5,4 +5,4 @@
 - [x] Frozen original normalizer differential over nil/empty/singleton/ties/mixed/nested/full cohorts; retained army/source roster order untouched.
 - [ ] Normal/race measurements and actual unchanged2050-history gate; component savings are not whole-turn/SQL acceptance.
 - [x] Bounded consumers/AI/SQL/ownership/cancel/replay/rollback/rules regressions; freeze/vet/build and review.
-- [ ] Atomic normal-hook publication preserving all unrelated index/working changes; broader performance and AI goal remain open.
+- [x] Atomic normal-hook publication preserving all unrelated index/working changes; broader performance and AI goal remain open.
