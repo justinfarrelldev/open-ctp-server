@@ -30,33 +30,41 @@ func TestDiplomaticDecodedEvidenceCodecAssumptionsRemainReviewed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	found := false
+	// Renewed review: eight exact canonical boolean encodings assign ONLY the
+	// three fields; no callbacks/global state. The strict fallback body retains
+	// its ORIGINAL pin, and is now independently guarded against later edits.
+	reviewed := map[string]string{"UnmarshalJSON": "c6243a26f48be211021ef3f44e6e0273db101b81414ced5e3a3a32a64433a97d", "decodeStrictDiplomaticEventEvidence": "147078289129d2c999d0fb8b21196a78ca1b6869d14b3bccd388a15fd576a96c"}
+	found := map[string]bool{}
 	for _, decl := range f.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Recv == nil {
+		if !ok {
 			continue
 		}
-		var receiver bytes.Buffer
-		if err := printer.Fprint(&receiver, fset, fn.Recv.List[0].Type); err != nil {
-			t.Fatal(err)
-		}
-		if receiver.String() != "*DiplomaticEventEvidence" {
+		if fn.Recv != nil {
+			var receiver bytes.Buffer
+			if err := printer.Fprint(&receiver, fset, fn.Recv.List[0].Type); err != nil {
+				t.Fatal(err)
+			}
+			if receiver.String() != "*DiplomaticEventEvidence" {
+				continue
+			}
+			if fn.Name.Name != "UnmarshalJSON" {
+				t.Fatal("new evidence method requires review", fn.Name.Name)
+			}
+		} else if fn.Name.Name != "decodeStrictDiplomaticEventEvidence" {
 			continue
-		}
-		if fn.Name.Name != "UnmarshalJSON" {
-			t.Fatal("new evidence method requires review", fn.Name.Name)
 		}
 		var body bytes.Buffer
 		if err := printer.Fprint(&body, fset, fn.Body); err != nil {
 			t.Fatal(err)
 		}
-		if fmt.Sprintf("%x", sha256.Sum256(body.Bytes())) != "147078289129d2c999d0fb8b21196a78ca1b6869d14b3bccd388a15fd576a96c" {
-			t.Fatal("evidence raw codec changed; renew pure-decode proof")
+		if fmt.Sprintf("%x", sha256.Sum256(body.Bytes())) != reviewed[fn.Name.Name] {
+			t.Fatal("evidence raw codec changed; renew pure-decode proof", fn.Name.Name)
 		}
-		found = true
+		found[fn.Name.Name] = true
 	}
-	if !found {
-		t.Fatal("reviewed evidence decoder missing")
+	if len(found) != len(reviewed) {
+		t.Fatal("reviewed evidence decoder/fallback missing")
 	}
 	for _, typ := range []reflect.Type{reflect.TypeOf(map[string]int{}), reflect.TypeOf((*any)(nil)).Elem(), reflect.TypeOf(make(chan int)), reflect.TypeOf(func() {})} {
 		if diplomaticWeightPlan(typ).allowed {
@@ -65,22 +73,25 @@ func TestDiplomaticDecodedEvidenceCodecAssumptionsRemainReviewed(t *testing.T) {
 	}
 	// Complete canonical records carrying actual nonnil pair evidence must still
 	// copy the real closed codec, not erase nullable knownness on cache hits.
-	record := diplomaticDecodeFixture()
-	record.State.Peers[0].LastNegotiations[0].Response.Evidence = &engine.DiplomaticEventEvidence{War: true, Peace: false, Trade: true}
-	raw := diplomaticDecodeEnvelope(t, record)
-	memo := newDiplomaticDecodedMemo(4, diplomaticDecodedLimit)
-	want, err := originalDiplomaticRecordDecode(context.Background(), raw, maxPersistentDiplomaticCheckpointBytes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for n := 0; n < 2; n++ {
-		got, err := memo.decode(context.Background(), raw, maxPersistentDiplomaticCheckpointBytes)
-		if err != nil || !reflect.DeepEqual(got, want) {
-			t.Fatal("pair evidence decode/copy changed", err)
+	for bits := 0; bits < 8; bits++ {
+		record := diplomaticDecodeFixture()
+		record.State.Peers[0].LastNegotiations[0].Response.Evidence = &engine.DiplomaticEventEvidence{War: bits&4 != 0, Peace: bits&2 != 0, Trade: bits&1 != 0}
+		raw := diplomaticDecodeEnvelope(t, record)
+		memo := newDiplomaticDecodedMemo(4, diplomaticDecodedLimit)
+		want, err := originalDiplomaticRecordDecode(context.Background(), raw, maxPersistentDiplomaticCheckpointBytes)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if len(memo.entries) != 1 {
-		t.Fatal("reviewed evidence fixture not eligible for pure parse memo")
+		for n := 0; n < 3; n++ {
+			got, err := memo.decode(context.Background(), raw, maxPersistentDiplomaticCheckpointBytes)
+			if err != nil || !reflect.DeepEqual(got, want) {
+				t.Fatal("pair evidence decode/copy changed", bits, err)
+			}
+			got.State.Peers[0].LastNegotiations[0].Response.Evidence.War = !got.State.Peers[0].LastNegotiations[0].Response.Evidence.War
+		}
+		if len(memo.entries) != 1 {
+			t.Fatal("reviewed evidence fixture not eligible for pure parse memo")
+		}
 	}
 }
 

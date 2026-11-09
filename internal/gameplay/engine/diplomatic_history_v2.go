@@ -182,6 +182,41 @@ func ValidateAIDiplomaticObservationV2(f AIDiplomaticObservation, actor string, 
 }
 
 func (e *DiplomaticEventEvidence) UnmarshalJSON(raw []byte) error {
+	// encoding/json emits exactly one of these eight encodings for this fixed
+	// three-boolean model. Keep the actual codec, but avoid token/map work for
+	// its canonical typed-copy input. Every other byte sequence retains the
+	// unchanged strict decoder below, including errors and partial-state rules.
+	switch string(raw) {
+	case `{"war":false,"peace":false,"trade":false}`:
+		*e = DiplomaticEventEvidence{}
+		return nil
+	case `{"war":false,"peace":false,"trade":true}`:
+		*e = DiplomaticEventEvidence{Trade: true}
+		return nil
+	case `{"war":false,"peace":true,"trade":false}`:
+		*e = DiplomaticEventEvidence{Peace: true}
+		return nil
+	case `{"war":false,"peace":true,"trade":true}`:
+		*e = DiplomaticEventEvidence{Peace: true, Trade: true}
+		return nil
+	case `{"war":true,"peace":false,"trade":false}`:
+		*e = DiplomaticEventEvidence{War: true}
+		return nil
+	case `{"war":true,"peace":false,"trade":true}`:
+		*e = DiplomaticEventEvidence{War: true, Trade: true}
+		return nil
+	case `{"war":true,"peace":true,"trade":false}`:
+		*e = DiplomaticEventEvidence{War: true, Peace: true}
+		return nil
+	case `{"war":true,"peace":true,"trade":true}`:
+		*e = DiplomaticEventEvidence{War: true, Peace: true, Trade: true}
+		return nil
+	}
+	return decodeStrictDiplomaticEventEvidence(e, raw)
+}
+
+// Keep arbitrary raw-input admission separate from exact canonical recognition.
+func decodeStrictDiplomaticEventEvidence(e *DiplomaticEventEvidence, raw []byte) error {
 	d := json.NewDecoder(bytes.NewReader(raw))
 	token, err := d.Token()
 	if err != nil || token != json.Delim('{') {
