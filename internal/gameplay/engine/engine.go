@@ -1833,33 +1833,33 @@ func normalizeState(state *State) error {
 		return err
 	}
 	if state.AIControl != nil {
-		sort.Slice(state.AIControl.Players, func(i, j int) bool { return state.AIControl.Players[i].PlayerID < state.AIControl.Players[j].PlayerID })
+		sortNontrivialStateSlice(state.AIControl.Players, func(i, j int) bool { return state.AIControl.Players[i].PlayerID < state.AIControl.Players[j].PlayerID })
 	}
-	sort.Slice(state.Overlays, func(i, j int) bool { return state.Overlays[i].ID < state.Overlays[j].ID })
-	sort.Slice(state.Tiles, func(i, j int) bool { return state.Tiles[i].ID < state.Tiles[j].ID })
-	sort.Slice(state.Units, func(i, j int) bool { return state.Units[i].ID < state.Units[j].ID })
-	sort.Slice(state.Cities, func(i, j int) bool { return state.Cities[i].ID < state.Cities[j].ID })
-	sort.Slice(state.Armies, func(i, j int) bool { return state.Armies[i].ID < state.Armies[j].ID })
-	sort.Slice(state.MovementOrders, func(i, j int) bool { return state.MovementOrders[i].UnitID < state.MovementOrders[j].UnitID })
+	sortNontrivialStateSlice(state.Overlays, func(i, j int) bool { return state.Overlays[i].ID < state.Overlays[j].ID })
+	sortNontrivialStateSlice(state.Tiles, func(i, j int) bool { return state.Tiles[i].ID < state.Tiles[j].ID })
+	sortNontrivialStateSlice(state.Units, func(i, j int) bool { return state.Units[i].ID < state.Units[j].ID })
+	sortNontrivialStateSlice(state.Cities, func(i, j int) bool { return state.Cities[i].ID < state.Cities[j].ID })
+	sortNontrivialStateSlice(state.Armies, func(i, j int) bool { return state.Armies[i].ID < state.Armies[j].ID })
+	sortNontrivialStateSlice(state.MovementOrders, func(i, j int) bool { return state.MovementOrders[i].UnitID < state.MovementOrders[j].UnitID })
 	for index := range state.MovementOrders {
 		sort.Strings(state.MovementOrders[index].UnitIDs)
 	}
-	sort.Slice(state.Nations, func(i, j int) bool { return state.Nations[i].ID < state.Nations[j].ID })
-	sort.Slice(state.Wonders, func(i, j int) bool { return state.Wonders[i].ID < state.Wonders[j].ID })
-	sort.Slice(state.Diplomacy, func(i, j int) bool { return state.Diplomacy[i].ID < state.Diplomacy[j].ID })
-	sort.Slice(state.TradeRoutes, func(i, j int) bool { return state.TradeRoutes[i].ID < state.TradeRoutes[j].ID })
-	sort.Slice(state.Proposals, func(i, j int) bool { return state.Proposals[i].ID < state.Proposals[j].ID })
-	sort.Slice(state.Players, func(i, j int) bool { return state.Players[i].ID < state.Players[j].ID })
-	sort.Slice(state.Fog, func(i, j int) bool {
+	sortNontrivialStateSlice(state.Nations, func(i, j int) bool { return state.Nations[i].ID < state.Nations[j].ID })
+	sortNontrivialStateSlice(state.Wonders, func(i, j int) bool { return state.Wonders[i].ID < state.Wonders[j].ID })
+	sortNontrivialStateSlice(state.Diplomacy, func(i, j int) bool { return state.Diplomacy[i].ID < state.Diplomacy[j].ID })
+	sortNontrivialStateSlice(state.TradeRoutes, func(i, j int) bool { return state.TradeRoutes[i].ID < state.TradeRoutes[j].ID })
+	sortNontrivialStateSlice(state.Proposals, func(i, j int) bool { return state.Proposals[i].ID < state.Proposals[j].ID })
+	sortNontrivialStateSlice(state.Players, func(i, j int) bool { return state.Players[i].ID < state.Players[j].ID })
+	sortNontrivialStateSlice(state.Fog, func(i, j int) bool {
 		if state.Fog[i].PlayerID == state.Fog[j].PlayerID {
 			return state.Fog[i].TileID < state.Fog[j].TileID
 		}
 		return state.Fog[i].PlayerID < state.Fog[j].PlayerID
 	})
-	sort.Slice(state.RNG, func(i, j int) bool { return state.RNG[i].Domain < state.RNG[j].Domain })
-	sort.Slice(state.Deadlines, func(i, j int) bool { return state.Deadlines[i].ID < state.Deadlines[j].ID })
+	sortNontrivialStateSlice(state.RNG, func(i, j int) bool { return state.RNG[i].Domain < state.RNG[j].Domain })
+	sortNontrivialStateSlice(state.Deadlines, func(i, j int) bool { return state.Deadlines[i].ID < state.Deadlines[j].ID })
 	sort.Strings(state.Policy.EarlyEnds)
-	sort.Slice(state.Policy.Queue, func(i, j int) bool {
+	sortNontrivialStateSlice(state.Policy.Queue, func(i, j int) bool {
 		left, right := state.Policy.Queue[i], state.Policy.Queue[j]
 		if left.ReceiptSequence != right.ReceiptSequence {
 			return left.ReceiptSequence < right.ReceiptSequence
@@ -1880,7 +1880,7 @@ func normalizeState(state *State) error {
 			state.Policy.Wars[index].A, state.Policy.Wars[index].B = state.Policy.Wars[index].B, state.Policy.Wars[index].A
 		}
 	}
-	sort.Slice(state.Policy.Wars, func(i, j int) bool {
+	sortNontrivialStateSlice(state.Policy.Wars, func(i, j int) bool {
 		if state.Policy.Wars[i].A != state.Policy.Wars[j].A {
 			return state.Policy.Wars[i].A < state.Policy.Wars[j].A
 		}
@@ -1916,7 +1916,7 @@ func normalizeState(state *State) error {
 			normalizeEffects(state.Nations[i].CityReports[report].Effects)
 			sort.Strings(state.Nations[i].CityReports[report].Buildings)
 		}
-		sort.Slice(state.Nations[i].CityReports, func(left, right int) bool {
+		sortNontrivialStateSlice(state.Nations[i].CityReports, func(left, right int) bool {
 			return state.Nations[i].CityReports[left].CityID < state.Nations[i].CityReports[right].CityID
 		})
 	}

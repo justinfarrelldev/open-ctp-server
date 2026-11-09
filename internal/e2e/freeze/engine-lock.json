@@ -979,7 +979,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "48665b0e0ebf5040d70174209da749ef1e3b5f908339598a5c093a85b6c94753"
+      "sha256": "ae730bfb92ca9b3864839325bd4d3ffc8fb389afc868d82b57c4ef22bb85ee4b"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -1384,6 +1384,10 @@
     {
       "path": "internal/gameplay/engine/native_unit_reset.go",
       "sha256": "fe52dacdc50bbe7f517f09f1bad957a47c77bbcf2a099c7dee8fbe874f6bd605"
+    },
+    {
+      "path": "internal/gameplay/engine/normalization_sort.go",
+      "sha256": "8bd49ac71f2d1b32a64d53e8313f926e2d8d289c7e45638b3c02bc7a4012375d"
     },
     {
       "path": "internal/gameplay/engine/original_order_budget.go",
