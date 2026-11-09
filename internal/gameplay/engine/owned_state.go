@@ -32,11 +32,20 @@ func cloneOwnedState(state State) (State, error) {
 // Only these raw guard-only envelopes have typed field-copy exceptions. Nested
 // codecs/UTF8/omission/deep ownership remain. New custom encoders automatically
 // disable exceptions. This does not alter untrusted canonical JSON admission.
-var ownedStateCopier = jsoncopy.New([]reflect.Type{
-	reflect.TypeOf(Tile{}), reflect.TypeOf(TurnPolicyCommand{}),
-	reflect.TypeOf(AIControlState{}), reflect.TypeOf((*AIControlState)(nil)),
-}, copyOwnedStateLeaf)
 var ownedRulesPinType = reflect.TypeOf(RulesPin{})
+var ownedStateCopier = newOwnedStateCopier()
+
+func newOwnedStateCopier() *jsoncopy.Copier {
+	copier, err := jsoncopy.NewTyped([]reflect.Type{
+		reflect.TypeOf(Tile{}), reflect.TypeOf(TurnPolicyCommand{}),
+		reflect.TypeOf(AIControlState{}), reflect.TypeOf((*AIControlState)(nil)),
+	}, map[reflect.Type]jsoncopy.Transform{ownedRulesPinType: copyOwnedStateLeaf})
+	// Only fixed programmer-owned type metadata can fail here, never request data.
+	if err != nil {
+		panic(err)
+	}
+	return copier
+}
 
 func copyOwnedStateLeaf(value reflect.Value) (reflect.Value, bool, error) {
 	if value.Type() != ownedRulesPinType {

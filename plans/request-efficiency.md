@@ -1,5 +1,14 @@
 # Request-scoped gameplay processing
 
+## JSON scalar-field copy preparation
+
+Use fixed type-only scalar repair plans and exact structured-model transform
+dispatch to remove repeated reflection/callback work while retaining actual JSON
+codecs, ownership, validation and second-verifier boundaries. No gameplay values
+or admission decisions are cached. Kernel speed/unchanged allocations do not
+close the still-failing2050history45s race or9800whole-turn gates.
+[Evidence](../docs/json-scalar-copy-preparation.md).
+
 ## Typed effect normalization
 
 Only effect-ID normalization uses typed stdlib sorting instead of reflective

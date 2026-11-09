@@ -1,5 +1,20 @@
 # Request-efficiency checklist
 
+## JSON scalar-field copy preparation (bounded component)
+
+- [x] Runtime RED for unprepared scalar leaves/universal model dispatch, exact
+  original recursive/stdlib output/error/ownership oracles and804,965fuzz inputs.
+  Valid UTF8/finite fields reuse the existing struct copy; codecs/omission/negative
+  zero/custom transforms remain. Owned RulesPin alone uses exact typed dispatch.
+- [x] Same-wrapper128row normal38.1–39.4→13.6–14.0us, race400–423→158–163us;
+ 6alloc/13,688B unchanged.548AI normal and547exact inventory races pass, actual
+  TEMP SQL configured; unchanged2050history STILL45s race fail. No whole-AI-race,
+  whole-request/native/default/9800whole-turn or allocation-reduction claim.
+- [x] Shared copier/owned/canonical/work/queued/combat/consumer races, actual
+  battle/archive SQL, vet/build/freeze and normal-hook scoped atomic publication
+  retain all current actor/source/work-CAS/locked factories and second validation.
+  `docs/json-scalar-copy-preparation.md`; unrelated staged/working scopes preserved.
+
 ## Typed effect normalization (bounded publication)
 
 - [x] Original reflection-sort runtime RED3 allocations, typed stdlib GREEN0;

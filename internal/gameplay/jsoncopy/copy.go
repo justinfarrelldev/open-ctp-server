@@ -6,6 +6,7 @@ package jsoncopy
 import (
 	"encoding"
 	"encoding/json"
+	"fmt"
 	"math"
 	"reflect"
 	"strings"
@@ -20,8 +21,9 @@ type Transform func(reflect.Value) (reflect.Value, bool, error)
 // Copier owns an immutable type-only policy and is safe for concurrent readers.
 // Inputs must remain immutable during copying, as with encoding/json itself.
 type Copier struct {
-	fieldsOnly map[reflect.Type]bool
-	transform  Transform
+	fieldsOnly      map[reflect.Type]bool
+	transform       Transform
+	typedTransforms map[reflect.Type]Transform
 }
 
 // New owns its type-only policy. FieldsOnly is ONLY for audited guard-only
@@ -38,6 +40,22 @@ func New(fieldsOnly []reflect.Type, transform Transform) *Copier {
 		}
 	}
 	return c
+}
+
+// NewTyped binds pure transforms to exact structured model types. It owns the
+// type/function map; no gameplay values or admission decisions are retained.
+// Scalar/collection transforms retain the general New constructor instead.
+func NewTyped(fieldsOnly []reflect.Type, transforms map[reflect.Type]Transform) (*Copier, error) {
+	owned := make(map[reflect.Type]Transform, len(transforms))
+	for typ, fn := range transforms {
+		if typ == nil || fn == nil || (typ.Kind() != reflect.Struct && (typ.Kind() != reflect.Pointer || typ.Elem().Kind() != reflect.Struct)) {
+			return nil, fmt.Errorf("typed copy transform requires exact structured model type")
+		}
+		owned[typ] = fn
+	}
+	c := New(fieldsOnly, nil)
+	c.typedTransforms = owned
+	return c, nil
 }
 
 var ordinary = New(nil, nil)
@@ -111,6 +129,7 @@ func CodecCopy(value reflect.Value) (reflect.Value, error) {
 }
 
 type field struct {
+	scalar        bool
 	index         int
 	omit, ignored bool
 }
@@ -173,7 +192,8 @@ func structPlan(typ reflect.Type) plan {
 				continue
 			}
 		}
-		result.fields = append(result.fields, field{index: index, ignored: ignored, omit: strings.Contains(","+tag+",", ",omitempty,")})
+		scalar := !ignored && !hasCodec(f.Type) && (f.Type.Kind() == reflect.String || f.Type.Kind() == reflect.Float32 || f.Type.Kind() == reflect.Float64)
+		result.fields = append(result.fields, field{scalar: scalar, index: index, ignored: ignored, omit: strings.Contains(","+tag+",", ",omitempty,")})
 	}
 	actual, _ := plans.LoadOrStore(typ, result)
 	return actual.(plan)
@@ -193,8 +213,12 @@ func (c *Copier) copyInto(dst, src reflect.Value, depth int) error {
 	if depth > 64 {
 		return c.codecInto(dst, src)
 	}
-	if c.transform != nil {
-		value, handled, err := c.transform(src)
+	transform := c.transform
+	if c.typedTransforms != nil {
+		transform = c.typedTransforms[typ]
+	}
+	if transform != nil {
+		value, handled, err := transform(src)
 		if err != nil {
 			return err
 		}
@@ -215,12 +239,23 @@ func (c *Copier) copyInto(dst, src reflect.Value, depth int) error {
 		dst.Set(src)
 		for _, f := range p.fields {
 			original := src.Field(f.index)
-			target := dst.Field(f.index)
 			if f.ignored || f.omit && empty(original) {
-				target.Set(reflect.Zero(original.Type()))
+				dst.Field(f.index).Set(reflect.Zero(original.Type()))
 				continue
 			}
-			if err := c.copyInto(target, original, depth+1); err != nil {
+			// The whole struct is already copied. Ordinary valid scalar leaves
+			// need neither a destination Field nor recursive type/codec dispatch.
+			// A model transform or actual codec still takes the unchanged path.
+			if f.scalar && c.transform == nil {
+				if original.Kind() == reflect.String {
+					if utf8.ValidString(original.String()) {
+						continue
+					}
+				} else if value := original.Float(); !math.IsNaN(value) && !math.IsInf(value, 0) {
+					continue
+				}
+			}
+			if err := c.copyInto(dst.Field(f.index), original, depth+1); err != nil {
 				return err
 			}
 		}
