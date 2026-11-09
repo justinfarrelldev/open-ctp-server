@@ -280,6 +280,10 @@ func (c *Copier) copyInto(dst, src reflect.Value, depth int) error {
 			return nil
 		}
 		next := reflect.MakeSlice(typ, src.Len(), src.Len())
+		if typ.Elem().Kind() == reflect.Struct && c.tryBulkScalarStructSlice(next, src) {
+			dst.Set(next)
+			return nil
+		}
 		switch typ.Elem().Kind() {
 		case reflect.Bool, reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64, reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 			reflect.Copy(next, src)

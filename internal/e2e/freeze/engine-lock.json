@@ -1523,11 +1523,15 @@
     },
     {
       "path": "internal/gameplay/jsoncopy/copy.go",
-      "sha256": "c7de326c62bc1478bb02281d7ed01d7cd0c6dc6b80bf4703d516a853f5e9a587"
+      "sha256": "70e13e2c51e51803f0321f846be21931d837d4fdf62721129674c4184a825fc9"
     },
     {
       "path": "internal/gameplay/jsoncopy/integral_array.go",
       "sha256": "9aed0b25fef8b94795385e151a5428e662b91043b69e36a628ba9cdc5017b7b1"
+    },
+    {
+      "path": "internal/gameplay/jsoncopy/scalar_struct_slice.go",
+      "sha256": "27f616e23e88f16c1b6a50daef0f789a3d30bb004bd81c81df6b26cf6e6cd0f3"
     },
     {
       "path": "internal/gameplay/rules/army_member_order.go",
