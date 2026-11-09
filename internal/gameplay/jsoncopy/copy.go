@@ -293,6 +293,9 @@ func (c *Copier) copyInto(dst, src reflect.Value, depth int) error {
 		dst.Set(next)
 		return nil
 	case reflect.Array:
+		if c.tryBulkIntegralArray(dst, src) {
+			return nil
+		}
 		for n := 0; n < src.Len(); n++ {
 			if err := c.copyInto(dst.Index(n), src.Index(n), depth+1); err != nil {
 				return err

@@ -1519,7 +1519,11 @@
     },
     {
       "path": "internal/gameplay/jsoncopy/copy.go",
-      "sha256": "29a0bd9b5194c4afed491397c4e8852d806c9a8390007dfc51558e5083ded262"
+      "sha256": "c7de326c62bc1478bb02281d7ed01d7cd0c6dc6b80bf4703d516a853f5e9a587"
+    },
+    {
+      "path": "internal/gameplay/jsoncopy/integral_array.go",
+      "sha256": "9aed0b25fef8b94795385e151a5428e662b91043b69e36a628ba9cdc5017b7b1"
     },
     {
       "path": "internal/gameplay/rules/army_member_order.go",
