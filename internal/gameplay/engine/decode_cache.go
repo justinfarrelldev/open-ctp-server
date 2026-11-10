@@ -2,17 +2,16 @@ package engine
 
 import "sync"
 
-// AI projection and command admission often read the same committed row. Cache
-// only exact, fully validated input bytes, not a game/revision guess. A same-
-// revision edit or corrupt pin must never borrow a previously decoded authority.
-// Capacity bounds retained raw inputs AND entry count; each decoded graph is
-// bounded by its input state. Cache contents never cross a viewer/API boundary.
+// Exact validated bytes select a private typed representation, not a game or
+// revision authority. The decoder's parsed graph and its normalized owned copy
+// are already distinct: retain the former, return the latter. Every warm read
+// still validates, copies and normalizes that retained graph before use.
 var decodedStates = newDecodedStateCache(8, 8<<20)
 
 type decodedStateCache struct {
 	mu         sync.RWMutex
-	misses     sync.Mutex // a cold world must not stall cached worlds
-	entries    map[string]State
+	misses     sync.Mutex        // a cold world must not stall cached worlds
+	entries    map[string]*State // immutable private parsed graphs, never returned
 	order      []string
 	bytes      int
 	maxEntries int
@@ -20,44 +19,49 @@ type decodedStateCache struct {
 }
 
 func newDecodedStateCache(maxEntries, maxBytes int) *decodedStateCache {
-	return &decodedStateCache{entries: make(map[string]State), maxEntries: maxEntries, maxBytes: maxBytes}
+	return &decodedStateCache{entries: make(map[string]*State), maxEntries: maxEntries, maxBytes: maxBytes}
 }
+
 func (c *decodedStateCache) decode(raw []byte) (State, error) {
 	if len(raw) > c.maxBytes || c.maxEntries < 1 {
 		return decodeCanonicalStateJSON(raw)
 	}
 	c.mu.RLock()
-	state, ok := c.entries[string(raw)] // allocation-free full-byte map lookup
+	retained := c.entries[string(raw)]
 	c.mu.RUnlock()
-	if ok {
-		return cloneOwnedState(state)
+	if retained != nil {
+		return cloneOwnedState(*retained)
 	}
 	c.misses.Lock()
 	defer c.misses.Unlock()
 	c.mu.RLock()
-	state, ok = c.entries[string(raw)]
+	retained = c.entries[string(raw)]
 	c.mu.RUnlock()
-	if !ok {
-		var err error
-		state, err = decodeCanonicalStateJSON(raw)
-		if err != nil {
-			return State{}, err
-		}
-		c.mu.Lock()
-		for len(c.entries) >= c.maxEntries || c.bytes+len(raw) > c.maxBytes {
-			oldest := c.order[0]
-			delete(c.entries, oldest)
-			c.order[0] = "" // do not retain evicted private inputs in the FIFO backing array
-			c.order = c.order[1:]
-			c.bytes -= len(oldest)
-		}
-		key := string(raw) // immutable owned input, retained only on a validated miss
-		c.entries[key] = state
-		c.order = append(c.order, key)
-		c.bytes += len(raw)
-		c.mu.Unlock()
+	if retained != nil {
+		return cloneOwnedState(*retained)
 	}
-	// The cached graph never escapes, even on its first decode. This also retains
-	// all invariant checks for warm callers; no mutable state is shared with cache.
-	return cloneOwnedState(state)
+	parsed, err := parseCanonicalStateJSON(raw)
+	if err != nil {
+		return State{}, err
+	}
+	owned, err := cloneOwnedState(parsed)
+	if err != nil {
+		return State{}, err
+	}
+	// Full raw/typed admission and normalization succeeded. The parsed graph has
+	// never escaped; the copier owns ALL mutable children in the returned world.
+	c.mu.Lock()
+	for len(c.entries) >= c.maxEntries || c.bytes+len(raw) > c.maxBytes {
+		oldest := c.order[0]
+		delete(c.entries, oldest)
+		c.order[0] = ""
+		c.order = c.order[1:]
+		c.bytes -= len(oldest)
+	}
+	key := string(raw) // immutable owned input, only after successful admission
+	c.entries[key] = &parsed
+	c.order = append(c.order, key)
+	c.bytes += len(raw)
+	c.mu.Unlock()
+	return owned, nil
 }

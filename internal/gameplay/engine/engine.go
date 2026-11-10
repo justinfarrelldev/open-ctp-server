@@ -1637,10 +1637,21 @@ func DecodeCanonicalStateJSON(data []byte) (State, error) {
 }
 
 func decodeCanonicalStateJSON(data []byte) (State, error) {
+	state, err := parseCanonicalStateJSON(data)
+	if err != nil {
+		return State{}, err
+	}
+	return canonicalClone(state)
+}
+
+// parseCanonicalStateJSON supplies a private typed representation, NOT an
+// admitted state. Complete cloneOwnedState validation/ownership/normalization
+// must succeed before returning a world or retaining this graph in a cache.
+func parseCanonicalStateJSON(data []byte) (State, error) {
 	if canonicalSourceKeysAbsent(data) {
 		var state State
 		if err := json.Unmarshal(data, &state); err == nil {
-			return canonicalClone(state)
+			return state, nil
 		}
 		// Successful typed decoding is part of the proof. Malformed shapes must
 		// still follow the original raw-first error path, never a new error.
@@ -1652,10 +1663,7 @@ func decodeCanonicalStateJSON(data []byte) (State, error) {
 	if err := json.Unmarshal(data, &state); err != nil {
 		return State{}, fmt.Errorf("decode canonical state: %w", err)
 	}
-	// Fresh decoder-owned state: guarded canonicalClone validates BEFORE
-	// copying/normalizing, with no borrowed mutation or external callback here.
-	// Do NOT remove the second admission at Apply's verifier callback boundary.
-	return canonicalClone(state)
+	return state, nil
 }
 
 func CanonicalEventsJSON(events []Event) ([]byte, error) {
