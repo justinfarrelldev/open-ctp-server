@@ -17,6 +17,19 @@ callback-bearing row can never enter this path. Its current transform mutation
 and permanent earlier-codec mutation regressions still pass. Future field or
 codec additions automatically disable eligibility.
 
+## Published-test dependency correction
+
+A later HEAD-only full vet found the published actual-model test referenced
+`engine.BattleParticipant`, whose combat declaration is still unpublished. Earlier
+working-tree tests/builds do not prove that published test dependency closure.
+The published generic test now covers actual `engine.Deadline` rows (28) and the
+unchanged seven `RNGDomainState` rows. The actual 28-participant ownership test and
+benchmark are preserved in the working combat companion
+`scalar_struct_slice_combat_models_test.go` for coherent combat publication, not
+removed, skipped or replaced with a fictional combat type. This is a Go test
+publication defect, not an original CTP2 bug. Historical participant benchmarks
+below describe the working combat cohort, not standalone published combat support.
+
 ## Evidence
 
 - Runtime RED for the new work predicate; GREEN; review found omitted-negative-zero

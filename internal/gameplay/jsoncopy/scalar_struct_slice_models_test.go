@@ -33,7 +33,7 @@ func verifyActualScalarModel[T any](t *testing.T, rows []T) {
 }
 
 func TestScalarStructSliceActualModelOwnership(t *testing.T) {
-	rows := make([]engine.BattleParticipant, 28)
+	rows := make([]engine.Deadline, 28)
 	for i := range rows {
 		fillScalarModel(reflect.ValueOf(&rows[i]).Elem(), i)
 	}
@@ -64,8 +64,8 @@ func fillScalarModel(v reflect.Value, n int) {
 
 var actualScalarModelSink any
 
-func BenchmarkScalarStructSliceActualBattleParticipants(b *testing.B) {
-	rows := make([]engine.BattleParticipant, 28)
+func BenchmarkScalarStructSliceActualDeadlines(b *testing.B) {
+	rows := make([]engine.Deadline, 28)
 	for n := range rows {
 		fillScalarModel(reflect.ValueOf(&rows[n]).Elem(), n)
 	}
