@@ -1,5 +1,15 @@
 # Request-scoped gameplay processing
 
+## Controller digest spelling predicate
+
+Replace the allocating lowercase-plus-hex decoder with the exactly equivalent
+bounded ASCII predicate. Keep actual checksum/CAS/source/factory/current-context
+validation and error chronology unchanged. Frozen old oracle, exhaustive bytes,
+fuzz, races and allocation RED->GREEN verify this representation-only change;
+the unchanged2050-history45s race still fails and full9800/native/default gates
+remain open. [Checklist](checklists/controller-hash-predicate.md),
+[proof and scope](../docs/controller-hash-predicate.md).
+
 ## Canonical controller-envelope representation
 
 Recognize only the fixed unescaped emitted two-field ASCII/strict-base64 shape
