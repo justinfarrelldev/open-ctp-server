@@ -184,6 +184,18 @@ func referenceFields(root reflect.Type) map[reflect.Type][]int {
 	return result
 }
 
+// Struct copying has already preserved nil fields exactly. Do not allocate or
+// reflectively write them again. Nested structs and unknown future kinds stay
+// on the existing recursive path; this is not JSON/codec or authority caching.
+func rulesReferenceNeedsCopy(value reflect.Value) bool {
+	switch value.Kind() {
+	case reflect.Pointer, reflect.Slice, reflect.Map:
+		return !value.IsNil()
+	default:
+		return true
+	}
+}
+
 func cloneRulesValue(value reflect.Value) reflect.Value {
 	switch value.Kind() {
 	case reflect.Pointer:
@@ -213,7 +225,10 @@ func cloneRulesValue(value reflect.Value) reflect.Value {
 			for i := 0; i < value.Len() && len(fields) != 0; i++ {
 				source, target := value.Index(i), next.Index(i)
 				for _, index := range fields {
-					target.Field(index).Set(cloneRulesValue(source.Field(index)))
+					field := source.Field(index)
+					if rulesReferenceNeedsCopy(field) {
+						target.Field(index).Set(cloneRulesValue(field))
+					}
 				}
 			}
 			return next
@@ -244,13 +259,23 @@ func cloneRulesValue(value reflect.Value) reflect.Value {
 		return next
 	case reflect.Struct:
 		fields := rulesCloneFields[value.Type()]
-		if len(fields) == 0 {
-			return value
-		}
-		next := reflect.New(value.Type()).Elem()
-		next.Set(value)
+		var next reflect.Value
 		for _, index := range fields {
-			next.Field(index).Set(cloneRulesValue(value.Field(index)))
+			field := value.Field(index)
+			if !rulesReferenceNeedsCopy(field) {
+				continue
+			}
+			if !next.IsValid() {
+				next = reflect.New(value.Type()).Elem()
+				next.Set(value)
+			}
+			next.Field(index).Set(cloneRulesValue(field))
+		}
+		if !next.IsValid() {
+			// No mutable references need repair. The caller copies this value
+			// just as it already copies scalar-only structs. A nil slice/map/
+			// pointer owns no backing storage; nonnil empty values still do.
+			return value
 		}
 		return next
 	case reflect.String, reflect.Bool, reflect.Int, reflect.Int32, reflect.Int64, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Float64:

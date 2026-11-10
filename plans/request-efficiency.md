@@ -1,5 +1,18 @@
 # Request-scoped gameplay processing
 
+## Rules nil-reference copy preservation
+
+Skip only nil mutable references already preserved by bulk struct copying;
+allocate standalone struct temporaries only when actual nonnil storage needs
+repair. Preserve nil versus empty and exact Go scalar bits, including invalid
+UTF8/nonfinite values; no JSON, source permission or factory admission shortcut.
+Frozen original/full-model ownership oracles, concurrency, fuzz, causal allocation
+RED/GREEN and same-catalog benchmarks precede unchanged-history/native/full-turn
+acceptance. Tight isolated2050-race passes do not establish stable whole-history
+or9,800-request/default/Driver acceptance.
+[Checklist](checklists/rules-nil-reference-copy.md),
+[proof and remaining gates](../docs/rules-nil-reference-copy.md).
+
 ## Typed research-offer ownership copying
 
 A profiled repeated guard-codec cost can use exact typed ownership copying only
