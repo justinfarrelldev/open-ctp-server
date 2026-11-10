@@ -1,5 +1,16 @@
 # Request-scoped gameplay processing
 
+## Typed research-offer ownership copying
+
+A profiled repeated guard-codec cost can use exact typed ownership copying only
+when every original native research-cache typed constraint holds. Invalid/UTF8/
+unknown/future-model cases retain the actual codec/error path. Fresh raw/state/
+source/research/CAS/factory/second validation remains. Frozen JSON oracle,
+maximum-slot case/type shards, metadata/AST purity guards, concurrency/callback
+order, fuzz and allocation RED->GREEN precede whole-history gates; unchanged
+2050race still45sFAIL. [Checklist](checklists/research-offer-copy.md),
+[proof and limits](../docs/research-offer-copy.md).
+
 ## Controller digest spelling predicate
 
 Replace the allocating lowercase-plus-hex decoder with the exactly equivalent

@@ -1403,7 +1403,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "8dfa38418e243e5f7ab6b5238a5a792164a6fd6d4e05e011166def5c9f774b07"
+      "sha256": "53fef0723fb5a482442a0fd3474ca40010f62172ec027aafc92bf296a8f67902"
     },
     {
       "path": "internal/gameplay/engine/policy_state.go",
@@ -1432,6 +1432,10 @@
     {
       "path": "internal/gameplay/engine/research_goals.go",
       "sha256": "d51ca1c3433473d00bd7e396c33c6d4e2740cd93792d7fb9419bb851b9ea66a3"
+    },
+    {
+      "path": "internal/gameplay/engine/research_offer_copy.go",
+      "sha256": "c59109d463fdbc4f75d742c0943df93627726c1e113d20a6bd5fd1092062ff79"
     },
     {
       "path": "internal/gameplay/engine/research_offers.go",

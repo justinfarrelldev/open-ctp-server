@@ -39,7 +39,11 @@ func newOwnedStateCopier() *jsoncopy.Copier {
 	copier, err := jsoncopy.NewTyped([]reflect.Type{
 		reflect.TypeOf(Tile{}), reflect.TypeOf(TurnPolicyCommand{}),
 		reflect.TypeOf(AIControlState{}), reflect.TypeOf((*AIControlState)(nil)),
-	}, map[reflect.Type]jsoncopy.Transform{ownedRulesPinType: copyOwnedStateLeaf})
+	}, map[reflect.Type]jsoncopy.Transform{
+		ownedRulesPinType:                  copyOwnedStateLeaf,
+		ownedResearchOfferCacheType:        copyOwnedResearchOfferCache,
+		ownedResearchOfferCachePointerType: copyOwnedResearchOfferCache,
+	})
 	// Only fixed programmer-owned type metadata can fail here, never request data.
 	if err != nil {
 		panic(err)
