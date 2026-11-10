@@ -42,5 +42,13 @@ limit after BOTH length-only and word-ASCII changes; latest profile45.15s wall/
 35.69s CPU attributes.20s direct cumulative to this predicate (.81s previously),
 with different host load/total work reached, NOT a measured whole-test speedup. No deadline/history/assertion/safety waiver or full AI/
 performance/combat acceptance is claimed. Profile/logs/benchmarks are retained under
-`.git/verification/source-key-length`; broader gates and coherent publication must
-be completed and recorded before the bounded checklist is closed.
+`.git/verification/source-key-length`. Bounded code published atomically with the
+unchanged normal hook in `68489d8dda25478b28cde3075532cf3e19cb870c`:55engine/126named
+race,548AInormal/bothDSNs/no skips,244visibility/831namedrace,combat127/247named,
+delivery19/73,receipt19/26,freeze717/vet/build and postpublicationfocusedrace pass.
+Candidate HEAD-only source was also built and focused-tested using Git-blob Go
+overlay, not another repo/worktree; Go1.23 vet's original-file config bug was handled
+by applying the SAME overlay paths to vet.cfg, preserving every normal analyzer.
+3149 unrelated staged entries/3690 working hashes were preserved. Freeze562HEAD,
+570index and717working are separate audited scopes. Full history/9800/native AI/
+combat/default/full-game gates remain OPEN; component publication does not close them.
