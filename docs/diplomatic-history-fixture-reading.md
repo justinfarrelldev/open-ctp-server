@@ -15,4 +15,6 @@ There is no binary search, history truncation, shortened game, reduced iteration
 
 Atomic normal-hook publication: `98d04f1b97e7d72f2b83a77995fa3223795c4e30` (five test/docs paths, ZERO production changes), preserving3,178 unrelated staged entries and3,807 working hashes. Candidate565-production Git-blob closure, full real standard vet/build, new focused races and the actual multi-turn consumer pass. The published candidate's separate unchanged2,050-case45s TIMEOUT remains an open required gate; working-tree passes do not repair or waive it.
 
+**Subsequent runtime result:** follow-up `debb58cdaba90893dacb66bcd67b571f5840e49a` [validation-local RNG policy reuse](validation-rng-rule-reuse.md) passes the unchanged published-candidate2,050-negotiation race44.29/43.51/43.94s under the original45s/55s limits. The earlier fixture/cache-only timeouts remain historical failures, not waived; this narrow case is not whole9800/default/full-game acceptance.
+
 Evidence: `.git/verification/history159/`. No CTP2 source bug, production behavior or flaw count changed. Whole native/default/Driver/full-game performance and the complete AI/six-issue checklist remain open.
