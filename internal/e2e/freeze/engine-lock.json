@@ -871,7 +871,7 @@
     },
     {
       "path": "internal/gameplay/engine/canonical_source_absence.go",
-      "sha256": "cda31aac2dbca3958407f1b64555d4e44db9a04e49981feefbf624839685e68b"
+      "sha256": "a344f0e7a60c2eb6405191841099a24731d0037f3d94d536f7dff127e504d087"
     },
     {
       "path": "internal/gameplay/engine/canonical_source_json.go",

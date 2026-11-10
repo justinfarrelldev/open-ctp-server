@@ -1,6 +1,9 @@
 package engine
 
-import "bytes"
+import (
+	"bytes"
+	"encoding/binary"
+)
 
 // These child keys are the complete dependencies of the audited raw guards.
 // Root dependencies are derived from the live guard table, not duplicated here.
@@ -26,6 +29,21 @@ var canonicalSourceAbsenceKeys = func() [][]byte {
 	return keys
 }()
 
+// Derived once from the complete same guard/child inventory above. The plan
+// contains only immutable protected identifiers, never world values or approval.
+// EqualFold rejects different lengths anyway; avoid those unrelated comparisons.
+var canonicalSourceKeysByLength = func() map[int][][]byte {
+	plan := make(map[int][][]byte)
+	for _, key := range canonicalSourceAbsenceKeys {
+		plan[len(key)] = append(plan[len(key)], key)
+	}
+	return plan
+}()
+
+func canonicalSourceKeyCandidates(length int) [][]byte {
+	return canonicalSourceKeysByLength[length]
+}
+
 // A one-sided absence proof, NOT a JSON parser or state admission. Only an
 // escape-free ASCII object with no protected quoted token anywhere qualifies.
 // Values/nested unknown keys may conservatively force fallback too. Unicode,
@@ -36,8 +54,20 @@ func canonicalSourceKeysAbsent(raw []byte) bool {
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return false
 	}
-	for _, b := range raw {
-		if b == '\\' || b >= 0x80 {
+	if bytes.IndexByte(raw, '\\') >= 0 {
+		return false
+	}
+	// Standard bounded unaligned reads, not unsafe aliasing: inspect the high
+	// bit of eight bytes together, then the remainder. All non-ASCII bytes
+	// (valid Unicode OR malformed UTF-8) still force the original raw guards.
+	index := 0
+	for ; len(raw)-index >= 8; index += 8 {
+		if binary.LittleEndian.Uint64(raw[index:index+8])&0x8080808080808080 != 0 {
+			return false
+		}
+	}
+	for ; index < len(raw); index++ {
+		if raw[index] >= 0x80 {
 			return false
 		}
 	}
@@ -52,7 +82,7 @@ func canonicalSourceKeysAbsent(raw []byte) bool {
 			return false
 		}
 		token := raw[index : index+end]
-		for _, key := range canonicalSourceAbsenceKeys {
+		for _, key := range canonicalSourceKeyCandidates(len(token)) {
 			if bytes.EqualFold(token, key) {
 				return false
 			}

@@ -1,5 +1,19 @@
 # Request-scoped gameplay processing
 
+## Protected source-key length preparation
+
+Current unchanged2050-history race profile attributes0.81s direct cumulative CPU
+(plus race instrumentation) to the one-sided absence scan. Prepare immutable
+protected-key candidates by exact byte length, derived from the SAME complete live
+raw-guard dependency table/child inventory; inspect ASCII high bits with bounded
+standard eight-byte reads plus checked tail/backslash detection (no unsafe aliasing).
+Preserve every ASCII/escape/Unicode/
+malformed/token/case behavior and successful complete typed-decode prerequisite;
+no gameplay values, actor/world/source/work/factory approvals or callback guards
+are cached/skipped. Frozen prechange oracle/work budget, fuzz/concurrency and
+microbenchmarks precede renewed unchanged whole-history/wholeturn gates. Component
+speedup does not close them. [Checklist](checklists/source-key-length-preparation.md).
+
 ## JSON scalar-field copy preparation
 
 Use fixed type-only scalar repair plans and exact structured-model transform
