@@ -171,7 +171,8 @@ func (s persistentActualHistory) DiplomaticObservationHistoryV2(ctx context.Cont
 		return DiplomaticHistoryPage{}, err
 	}
 	page := DiplomaticHistoryPage{Schema: DiplomaticHistoryPageVersion2, GameID: gameID, PlayerID: actor, RulesHash: s.input.RulesHash, CatalogHash: s.input.CatalogHash, ThroughSequence: through, From: from, Next: DiplomaticHistoryCursor{Sequence: through, ActorOrdinal: -1}, Complete: true}
-	for _, event := range s.events {
+	for index := range s.events {
+		event := &s.events[index]
 		if event.Sequence > through || event.Sequence < from.Sequence || event.Sequence == from.Sequence && from.ActorOrdinal == -1 || event.AIObservations == nil {
 			continue
 		}

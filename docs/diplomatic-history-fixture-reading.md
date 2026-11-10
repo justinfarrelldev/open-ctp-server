@@ -1,0 +1,16 @@
+# Complete-journal fixture reading without whole Event copies
+
+This is a **test-harness improvement**, not a server runtime optimization or AI parity completion.
+
+The unchanged `TestPersistentDiplomacyActualLongNegotiationHistoryIsNotLifetimeMemory` performs all2,050 actual negotiations, ordinary Apply calls, source checkpoint/planner work, canonical restarts and the final >4,096-event journal assertions. Its test-only `persistentActualHistory` reader still scans the ENTIRE retained journal on every request. Only its range loop changed: read `&events[index]` rather than copy the complete Event (including unrelated payload/observation/time headers) before testing its sequence.
+
+There is no binary search, history truncation, shortened game, reduced iteration count, cursor/limit change, removed assertion, deadline increase, admission change or race suppression. The production history/SQL gateway and all production files are unchanged. The provider's source observations still copy each selected fact before assigning its local actor ordinal; it does not mutate the original event or observation. The input is immutable during the synchronous scan, as before.
+
+## Verification
+
+- Structural performance RED identifies the old whole-Event value-copy loop. GREEN requires the original complete retained-journal scan remain present without a value range variable.
+- A frozen original reader is compared over34,848 ordered/reversed/duplicate-gap/nil-observation, actor, through-sequence, cursor/ordinal and limit combinations, including original unsupported-input outcomes. Exact page fields, order, ordinals, cursor/completeness, cancellation and unchanged serialized journal are checked. This is not a looser acceptance source.
+- Same4,101-event complete-scan benchmark: normal original16.0–17.8µs versus indexed-row2.85–2.88µs; race original120–136µs versus30.9–43.3µs, both576B/2allocs. These are fixture-loop measurements only.
+- Working-tree unchanged whole-test race profile baseline44.93s PASS. After the fixture change:44.34s with profile and two further unchanged working-tree passes (see retained logs), under the ORIGINAL45s internal/55s wall limits. The separate565-production-file published candidate still TIMEOUTS at45s; it does not include the mixed native/decoder WIP. This failure is retained and the long-history gate remains OPEN. The working-tree margin is also small. No general runtime speedup, safe production deadline margin or whole9,800-cell/request/turn acceptance is inferred. Prior timeouts remain recorded, not waived.
+
+Evidence: `.git/verification/history159/`. No CTP2 source bug, production behavior or flaw count changed. Whole native/default/Driver/full-game performance and the complete AI/six-issue checklist remain open.
