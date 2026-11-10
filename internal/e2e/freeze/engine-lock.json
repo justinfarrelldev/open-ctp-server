@@ -102,6 +102,10 @@
       "sha256": "2ac3ab03465c2b03949bcf4805cc68639d73d3f304da2c9a7a282dbbd546ecb9"
     },
     {
+      "path": "internal/gameplay/ai/canonical_controller_envelope.go",
+      "sha256": "9c728b829db6a25719b0c8956fc21fd5316f565f222379ab01146093ff10850f"
+    },
+    {
       "path": "internal/gameplay/ai/city_history.go",
       "sha256": "03642bb8bbf6a0d367e03f1e1d3cd98f5cfacdfe10dc402e2c9fdd5674d25f21"
     },
@@ -115,7 +119,7 @@
     },
     {
       "path": "internal/gameplay/ai/controller_read_preparation.go",
-      "sha256": "2f25cc3d3716b75af8f671c311d913b459e798de31dda00bacbd4c5ecfce9ee9"
+      "sha256": "f995009d8b7734f5a73fe33aa12517449a596bceeb2e408d0d01c98561595925"
     },
     {
       "path": "internal/gameplay/ai/controller_work_batch.go",

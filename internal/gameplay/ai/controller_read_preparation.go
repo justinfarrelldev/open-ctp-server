@@ -112,9 +112,11 @@ func (c *controllerReadPreparation) envelope(raw []byte, maxBytes int) ([]byte, 
 		}
 		return append([]byte(nil), value.data...), nil
 	}
-	var envelope controllerComponentEnvelope
-	if err := decodeStrictControllerJSON(raw, &envelope); err != nil {
-		return nil, err
+	envelope, known := canonicalControllerEnvelope(raw)
+	if !known {
+		if err := decodeStrictControllerJSON(raw, &envelope); err != nil {
+			return nil, err
+		}
 	}
 	if len(envelope.Data) == 0 || len(envelope.Data) > maxBytes || !controllerHashValid(envelope.SHA256) {
 		return nil, fmt.Errorf("invalid controller component bytes/digest")

@@ -1,5 +1,17 @@
 # Request-scoped gameplay processing
 
+## Canonical controller-envelope representation
+
+Recognize only the fixed unescaped emitted two-field ASCII/strict-base64 shape
+on cold private-envelope reads. Future model/codec changes or uncertain bytes use
+the unchanged strict decoder/error order. Current context/digest/limits/FIFO,
+owned copies and all actor/work/source/factory/replay admissions remain. Frozen
+independent decoder, exhaustive byte mutations/padding/ownership/concurrency,
+fuzz and allocation RED->GREEN precede renewed whole-history gates. Components
+do not close the still-failing45s2050-history race or9800/full-game acceptance.
+[Checklist](checklists/canonical-controller-envelope.md),
+[proof and limits](../docs/canonical-controller-envelope.md).
+
 ## Protected source-key length preparation
 
 Current unchanged2050-history race profile attributes0.81s direct cumulative CPU
