@@ -47,3 +47,10 @@ then its third isolated repeat timed out45s (UNcredited). All use the original
 is still unstable; whole sparse/dense9,800 requests/turns/all modes/native/default/
 Driver/full-game and the full AI/six-issue goal remain open. No client, source
 assets, live games, schema or deployment changes; no subagents.
+
+Normal-hook atomic publication `0059022a` verified565 production Git blobs and
+all real standard vet/build plus19 related published-model race tests. It kept
+3169 unrelated staged entries and3780 working-file hashes unchanged, with separate
+HEAD/index/working manifests565/573/729. Post-publication encoding races and
+working freeze pass. No pre-commit hook was changed or bypassed. The third history
+timeout remains uncredited and no whole-performance or full-goal gate was closed.
