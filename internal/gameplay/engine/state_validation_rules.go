@@ -41,6 +41,19 @@ func validationRuntime(state State, prepared *stateValidationRules, required boo
 	return &prepared.runtime, nil
 }
 
+// Reuse only this pure validation invocation's successfully compiled static
+// graph. Never load rules earlier here: legacy/malformed standalone decoding
+// and the root's original first-error ordering remain unchanged. This retains
+// no actor/world/source/work-CAS/factory decision across validation boundaries.
+func validateRetailRandomStatePrepared(state State, prepared *stateValidationRules) error {
+	if prepared == nil || !prepared.loaded || prepared.err != nil ||
+		state.Rules.Version != prepared.pin.Version || state.Rules.ContentHash != prepared.pin.ContentHash ||
+		!bytes.Equal(state.Rules.Definitions, prepared.pin.Definitions) || prepared.runtime.ContentHash != state.Rules.ContentHash {
+		return validateRetailRandomState(state)
+	}
+	return validateRetailRandomState(state, &prepared.runtime)
+}
+
 func validateNativeTradePoolStatePrepared(state State, prepared *stateValidationRules) error {
 	runtime, err := validationRuntime(state, prepared, false)
 	if err != nil {

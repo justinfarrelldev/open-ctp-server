@@ -4,13 +4,19 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/justinfarrelldev/open-ctp-server/internal/ctp2rng"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-func validateRetailRandomState(state State) error {
+func validateRetailRandomState(state State, admitted ...*rules.RuntimeRules) error {
 	var pin struct {
 		RandomPolicy string `json:"random_policy"`
 	}
-	if len(state.Rules.Definitions) > 0 {
+	// Only the private root validator supplies this graph: it has compiled the
+	// SAME actual pin and owns the result. No extra full JSON scan is needed.
+	// Standalone/legacy calls still perform the original decoding and guards.
+	if len(admitted) > 0 && admitted[0] != nil {
+		pin.RandomPolicy = admitted[0].RandomPolicy
+	} else if len(state.Rules.Definitions) > 0 {
 		if err := json.Unmarshal(state.Rules.Definitions, &pin); err != nil {
 			return err
 		}

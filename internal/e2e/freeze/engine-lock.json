@@ -987,7 +987,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "f229633b2923f7b0d67b503ea3983838d8c3043b1a54bdf78827a29eefb8f86b"
+      "sha256": "05ebcd213b25da9242851f862d6133fd0768dac01ab1c3246cffc428f1a019b6"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -1451,7 +1451,7 @@
     },
     {
       "path": "internal/gameplay/engine/retail_random_source.go",
-      "sha256": "3ad1cd37b15b811c34894e4b03503c050de5cfad2f349527c8e670f966546f52"
+      "sha256": "fcdc8aa0e9d13bd51742bfee46155a0314eaa8c3f99e3a174c0852ce43ab5bdf"
     },
     {
       "path": "internal/gameplay/engine/retained_movement.go",
@@ -1491,7 +1491,7 @@
     },
     {
       "path": "internal/gameplay/engine/state_validation_rules.go",
-      "sha256": "3ce28b99ba1c19d95824522d8c2ee5aa266b1855ee5798180c84d87f0cc8a624"
+      "sha256": "9c6585e15712cc449828b7d56b36826cedd12eb58ec3b3f5ef4facd6f5fbd403"
     },
     {
       "path": "internal/gameplay/engine/topology.go",

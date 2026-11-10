@@ -1468,7 +1468,7 @@ func ValidateState(state State) error {
 	if err := validateNativeResearchOffersPrepared(state, &prepared); err != nil {
 		return err
 	}
-	if err := validateRetailRandomState(state); err != nil {
+	if err := validateRetailRandomStatePrepared(state, &prepared); err != nil {
 		return err
 	}
 	if state.Terminal.Ended != (state.Terminal.Reason != "" && state.Terminal.WinningPlayerID != "") {
