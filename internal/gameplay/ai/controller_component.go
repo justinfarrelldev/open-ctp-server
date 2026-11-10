@@ -53,7 +53,7 @@ func prepareControllerComponentWork(input ControllerInput, root map[string]json.
 	if root == nil || key == "" || key == "schema" || len(data) == 0 || !controllerHashValid(hash) || hex.EncodeToString(sum[:]) != hash {
 		return nil, fmt.Errorf("invalid prepared controller component bytes/key/digest")
 	}
-	encoded, err := json.Marshal(controllerComponentEnvelope{Data: data, SHA256: hash})
+	encoded, err := marshalControllerEnvelope(controllerComponentEnvelope{Data: data, SHA256: hash})
 	if err != nil {
 		return nil, err
 	}

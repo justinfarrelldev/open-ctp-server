@@ -1,5 +1,16 @@
 # Request-scoped gameplay processing
 
+## Exact controller envelope encoding
+
+Use one owned buffer only for the existing no-codec two-field/base64/lowerhex
+model. Keep actual checksum/current context/root/work-CAS/source/factory checks
+and second validation intact. Nil/uncertain/oversize/future models retain the
+original encoder. Allocation RED/GREEN, exact stdJSON/caller oracles, full bounds,
+concurrency, fuzz and genuine source consumers precede whole-turn acceptance;
+two tight2050-race passes followed by45s timeout do not establish stable parity.
+[Checklist](checklists/controller-envelope-encoding.md),
+[proof and open gates](../docs/controller-envelope-encoding.md).
+
 ## Rules nil-reference copy preservation
 
 Skip only nil mutable references already preserved by bulk struct copying;

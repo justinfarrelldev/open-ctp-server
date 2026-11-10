@@ -111,7 +111,11 @@
     },
     {
       "path": "internal/gameplay/ai/controller_component.go",
-      "sha256": "a9e251fa6fef2a497207a7bb11dcd16e3422eeaac385161bb60b3e8b7c179509"
+      "sha256": "46cd98b4819e12e3806ca24637cb713ceafff437b91564b1586a6b4dc5d5e6ca"
+    },
+    {
+      "path": "internal/gameplay/ai/controller_envelope_encoding.go",
+      "sha256": "922b1fc34f5b6c14142f0b82eb9f55d7ece880cd50f6cdaacfba77a0eb5fef4d"
     },
     {
       "path": "internal/gameplay/ai/controller_input.go",
