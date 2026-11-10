@@ -48,3 +48,10 @@ also timed out45s (uncredited). The immediately preceding code likewise passed
 proved** by these close timings. No deadline/history/assertion/admission
 was shortened or relaxed. Whole sparse/dense9,800 requests/turns/all modes/native
 Driver/default/full-game and the full AI/six-issue goal remain open.
+
+Normal-hook atomic publication `6052e95b` verified the same564 production Git
+blobs with all standard vet/build and focused rules races; it preserved3166
+unrelated staged entries and3774 working-file hashes. HEAD/index/working manifests
+remain distinct at564/572/728. Post-publication ownership races and working freeze
+pass. No hook was modified or bypassed; no native dependency/Driver/default or
+whole-history gate was checked off by publishing this bounded copy change.
