@@ -77,9 +77,17 @@ func canEnterMovementTile(state State, runtime *rules.RuntimeRules, actorID stri
 // Shared located-tile mechanics: indexes supply the same current facts.
 // CanAccessMovementTerrain above retains the original city/treaty restriction.
 func movementTerrainEnterable(state State, runtime *rules.RuntimeRules, actorID string, movers []*Unit, domains []string, to Tile, terrain string) bool {
-	if !CanAccessMovementTerrain(state, runtime, actorID, to) || !domainCanEnter(runtime, domains, terrain) {
+	if !CanAccessMovementTerrain(state, runtime, actorID, to) {
 		return false
 	}
+	if runtime.NativeConnectivity != nil {
+		allowed, err := sourceMovementTerrainEnterable(state, runtime, actorID, movers, to)
+		return err == nil && allowed
+	}
+	if !domainCanEnter(runtime, domains, terrain) {
+		return false
+	}
+	// Domain eligibility is per member, not equality of domain labels.
 	for _, member := range movers {
 		if !domainCanEnter(runtime, []string{member.Domain}, terrain) {
 			return false

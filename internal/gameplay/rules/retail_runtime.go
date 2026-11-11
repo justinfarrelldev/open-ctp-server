@@ -442,6 +442,7 @@ func retailWonderRuntimeEffects(wonder RetailWonder, buildingEffects map[string]
 		field string
 		kind  string
 	}{
+		{"AllBoatsDeepWater", "all_boats_deep_water"},
 		{"CloseEmbassies", "close_embassies"},
 		{"EliminateNukes", "eliminate_nukes"},
 		{"EmbassiesEverywhereEvenAtWar", "embassies_everywhere"},

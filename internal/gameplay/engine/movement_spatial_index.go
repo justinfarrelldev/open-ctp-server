@@ -6,6 +6,8 @@ import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 // viewer detection filter; this index never imports undisclosed live occupants.
 // Integer handles avoid another large Tile copy per map entry.
 type movementSpatialIndex struct {
+	sourceCells *SourceMovementCellReader
+	sourceError error
 	legacy      bool
 	actor       string
 	tiles       []Tile
@@ -23,6 +25,7 @@ func prepareMovementSpatialIndex(state State, actor string, runtime *rules.Runti
 
 func prepareMovementSpatialIndexWithGeometry(state State, actor string, runtime *rules.RuntimeRules, geometry *movementRouteGeometry) *movementSpatialIndex {
 	index := &movementSpatialIndex{legacy: geometry.ambiguous, actor: actor, tiles: state.Tiles, byID: geometry.byID, coordinates: geometry.coordinates, enemies: map[string]bool{}, occupants: map[string]int{}, cityOwners: map[string]string{}, zoc: map[string]bool{}}
+	index.sourceCells, index.sourceError = PrepareSourceMovementCells(state, runtime, actor)
 	for _, city := range state.Cities {
 		if _, exists := index.cityOwners[city.TileID]; !exists {
 			index.cityOwners[city.TileID] = city.OwnerID
@@ -78,7 +81,19 @@ func (i *movementSpatialIndex) canEnter(state State, runtime *rules.RuntimeRules
 	if n, known := i.byID[to.ID]; known {
 		terrain = effectiveTerrainAtTile(state, state.Tiles[n])
 	}
-	if !movementTerrainEnterable(state, runtime, actor, movers, domains, to, terrain) || i.enemies[to.ID] {
+	if runtime != nil && runtime.NativeConnectivity != nil {
+		if i.sourceError != nil || !CanAccessMovementTerrain(state, runtime, actor, to) || i.enemies[to.ID] {
+			return false
+		}
+		facts, err := i.sourceCells.Cell(to)
+		if err != nil {
+			return false
+		}
+		allowed, err := sourceMovementMasksAllow(runtime, movers, facts)
+		if err != nil || !allowed {
+			return false
+		}
+	} else if !movementTerrainEnterable(state, runtime, actor, movers, domains, to, terrain) || i.enemies[to.ID] {
 		return false
 	}
 	if runtime.Movement.RetailMovementVersion != 1 {

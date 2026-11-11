@@ -55,10 +55,11 @@ type TileOverlayProjection struct {
 }
 
 type TilePlanning struct {
-	Cost       int      `json:"cost"`
-	Domains    []string `json:"domains"`
-	Accessible bool     `json:"accessible"`
-	EnemyZOC   bool     `json:"enemy_zoc"`
+	SourceMovement *rules.SourceMovementCell `json:"source_movement,omitempty"`
+	Cost           int                       `json:"cost"`
+	Domains        []string                  `json:"domains"`
+	Accessible     bool                      `json:"accessible"`
+	EnemyZOC       bool                      `json:"enemy_zoc"`
 }
 
 // UnitFuelProjection exposes actual current remaining/capacity only to the
@@ -2606,6 +2607,10 @@ func planningTiles(state engine.State, playerID string, visible map[string]bool,
 	if !runtime.Movement.Configured {
 		return result, nil
 	}
+	sourceCells, err := engine.PrepareSourceMovementCells(state, &runtime, playerID)
+	if err != nil {
+		return nil, err
+	}
 	for _, tile := range state.Tiles {
 		if !visible[tile.ID] {
 			continue
@@ -2618,10 +2623,15 @@ func planningTiles(state engine.State, playerID string, visible map[string]bool,
 		if cost == nil {
 			return nil, errors.New("visible movement cost is unavailable")
 		}
+		sourceMovement, err := sourceCells.Cell(tile)
+		if err != nil {
+			return nil, err
+		}
 		result[tile.ID] = &TilePlanning{
-			Cost:       *cost,
-			Domains:    append([]string(nil), terrain.Domains...),
-			Accessible: engine.CanAccessMovementTerrain(state, &runtime, playerID, tile),
+			SourceMovement: sourceMovement,
+			Cost:           *cost,
+			Domains:        append([]string(nil), terrain.Domains...),
+			Accessible:     engine.CanAccessMovementTerrain(state, &runtime, playerID, tile),
 		}
 	}
 	if !runtime.Movement.ZOCStopsPath {

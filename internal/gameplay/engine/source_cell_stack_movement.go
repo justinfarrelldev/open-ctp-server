@@ -127,7 +127,7 @@ func (c *sourceCellStackMovement) cell(state State, ids []string, tile Tile) (bo
 		movements = append(movements, movement)
 	}
 	canEnter := func(movement rules.NativeMovementMask, common bool) (bool, error) {
-		if movement&cell.Movement != 0 || movement&rules.NativeMoveAir != 0 && (!common || cell.Movement&rules.NativeMoveSpace == 0) {
+		if rules.SourceMovementMaskCanEnter(movement, rules.SourceMovementCell{Movement: cell.Movement}, common) {
 			return true, nil
 		}
 		// These source branches require independently known current permission;
@@ -143,13 +143,14 @@ func (c *sourceCellStackMovement) cell(state State, ids []string, tile Tile) (bo
 			road = len(ids) > 0
 		}
 		if movement&rules.NativeMoveLand != 0 && road {
-			return true, nil
+			return rules.SourceMovementMaskCanEnter(movement, rules.SourceMovementCell{Movement: cell.Movement, Road: road}, common), nil
 		}
 		if movement&rules.NativeMoveTrade != 0 && unknownTrade {
 			return false, ErrNativeEconomyUnavailable
 		}
 		if movement&rules.NativeMoveShallowWater != 0 && movement&rules.NativeMoveSea == 0 && cell.Movement&rules.NativeMoveSea != 0 {
-			return sourceAllBoatsDeepWater(state, runtime, first.OwnerID)
+			boats, err := sourceAllBoatsDeepWater(state, runtime, first.OwnerID)
+			return rules.SourceMovementMaskCanEnter(movement, rules.SourceMovementCell{Movement: cell.Movement, AllBoatsDeepWater: boats}, common), err
 		}
 		return false, nil
 	}
@@ -166,16 +167,31 @@ func (c *sourceCellStackMovement) cell(state State, ids []string, tile Tile) (bo
 }
 
 func sourceAllBoatsDeepWater(state State, runtime *rules.RuntimeRules, owner string) (bool, error) {
-	nation := nationForID(&state, nationForPlayer(state, owner))
-	if nation == nil {
-		return false, ErrNativeEconomyUnavailable
-	}
 	for _, wonder := range state.Wonders {
 		if wonder.OwnerID != owner || wonder.Destroyed {
 			continue
 		}
-		if runtime.NativeEconomy == nil {
+		nation := nationForID(&state, nationForPlayer(state, owner))
+		if nation == nil {
 			return false, ErrNativeEconomyUnavailable
+		}
+		if runtime.NativeEconomy == nil {
+			asset, known := runtime.ProductionDefinition(wonder.ID)
+			if !known || asset.Kind != ProductionWonder {
+				return false, ErrNativeEconomyUnavailable
+			}
+			obsolete, err := nativeSourceWonderObsolete(state, asset.ObsoleteBy)
+			if err != nil {
+				return false, err
+			}
+			if !obsolete {
+				for _, effect := range asset.Effects {
+					if effect.Kind == "all_boats_deep_water" {
+						return true, nil
+					}
+				}
+			}
+			continue
 		}
 		found := false
 		for _, asset := range runtime.NativeEconomy.Wonders {
@@ -183,9 +199,9 @@ func sourceAllBoatsDeepWater(state State, runtime *rules.RuntimeRules, owner str
 				continue
 			}
 			found = true
-			obsolete := false
-			for _, advance := range asset.ObsoleteBy {
-				obsolete = obsolete || containsString(nation.Advances, advance)
+			obsolete, err := nativeSourceWonderObsolete(state, asset.ObsoleteBy)
+			if err != nil {
+				return false, err
 			}
 			if obsolete {
 				break

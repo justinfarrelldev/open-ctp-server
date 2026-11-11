@@ -96,6 +96,10 @@ func NewMovementPlanner(projection Projection) *MovementPlanner {
 		if tile.Planning != nil {
 			v := *tile.Planning
 			v.Domains = append([]string(nil), v.Domains...)
+			if v.SourceMovement != nil {
+				facts := *v.SourceMovement
+				v.SourceMovement = &facts
+			}
 			copied.Planning = &v
 		}
 		owned.Tiles[i] = copied
@@ -124,11 +128,19 @@ func NewMovementPlanner(projection Projection) *MovementPlanner {
 	}
 	if projection.Rules != nil {
 		owned.Rules = &RulesProjection{}
+		if projection.Rules.NativeConnectivity != nil {
+			owned.Rules.NativeConnectivity = &rules.RuntimeNativeConnectivity{Version: projection.Rules.NativeConnectivity.Version}
+		}
 		if projection.Rules.Movement != nil {
 			owned.Rules.Movement = &rules.RuntimeMovement{RetailMovementVersion: projection.Rules.Movement.RetailMovementVersion}
 		}
 		for _, definition := range projection.Rules.Units {
-			owned.Rules.Units = append(owned.Rules.Units, rules.RuntimeUnitDefinition{ID: definition.ID, Movement: definition.Movement})
+			var mobility *rules.RuntimeUnitMobility
+			if definition.Mobility != nil {
+				v := *definition.Mobility
+				mobility = &v
+			}
+			owned.Rules.Units = append(owned.Rules.Units, rules.RuntimeUnitDefinition{ID: definition.ID, Movement: definition.Movement, Mobility: mobility})
 		}
 	}
 	if projection.World != nil {
@@ -175,7 +187,11 @@ func (p *MovementPlanner) graph(ctx context.Context, domain string) (*movementGr
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if tile.Stale || tile.Planning == nil || tile.Planning.Cost < 1 || !projectedDomainAllows(tile.Planning.Domains, domain) {
+		eligibleTerrain := tile.Planning != nil && projectedDomainAllows(tile.Planning.Domains, domain)
+		if p.projection.Rules != nil && p.projection.Rules.NativeConnectivity != nil {
+			eligibleTerrain = tile.Planning != nil && tile.Planning.SourceMovement != nil
+		}
+		if tile.Stale || tile.Planning == nil || tile.Planning.Cost < 1 || !eligibleTerrain {
 			continue
 		}
 		eligible[tile.ID] = tile
@@ -275,13 +291,24 @@ func (p *MovementPlanner) mover(ctx context.Context, unit UnitProjection, graph 
 		}
 	}
 	mover.minimum = [2]int{int(^uint(0) >> 1), int(^uint(0) >> 1)}
+	sourceSelected := p.projection.Rules != nil && p.projection.Rules.NativeConnectivity != nil
+	var sourceMasks []rules.NativeMovementMask
+	sourceKnown := false
+	if sourceSelected {
+		sourceMasks, sourceKnown = projectedSourceMovementMasks(p.projection, members)
+	}
 	for i, tile := range graph.tiles {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		canEnter := true
-		for _, member := range members {
-			canEnter = canEnter && projectedDomainAllows(tile.Planning.Domains, member.Domain)
+		if sourceSelected {
+			facts := tile.Planning.SourceMovement
+			canEnter = facts != nil && (facts.OwnCity || sourceKnown && rules.SourceMovementMasksCanEnter(sourceMasks, *facts))
+		} else {
+			for _, member := range members {
+				canEnter = canEnter && projectedDomainAllows(tile.Planning.Domains, member.Domain)
+			}
 		}
 		if mover.corrected {
 			canEnter = canEnter && !blockedMember && stackCounts[tile.ID]+len(members) <= 12 && (!cantCapture || !foreignCity[tile.ID])

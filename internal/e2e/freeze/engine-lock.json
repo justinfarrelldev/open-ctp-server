@@ -1043,7 +1043,7 @@
     },
     {
       "path": "internal/gameplay/engine/movement_policy.go",
-      "sha256": "538766544d7fa6d7f6112deb71b69ad327a90a2a514a5e949e7fe36531318433"
+      "sha256": "5eaddabf83a9f4d82266cf180040b601a4d607a7026c64783d58e54d74c36a44"
     },
     {
       "path": "internal/gameplay/engine/movement_pruning_preparation.go",
@@ -1067,7 +1067,7 @@
     },
     {
       "path": "internal/gameplay/engine/movement_spatial_index.go",
-      "sha256": "d5291b951b013c327098796597ef1d24b3e0dcdaf153601362c00a3dc739dfed"
+      "sha256": "7ef8d6d6c09fd06641f2b8d042589f5e6d49cf7c3ff7b26a394f218b885d161e"
     },
     {
       "path": "internal/gameplay/engine/native_army_order.go",
@@ -1479,7 +1479,15 @@
     },
     {
       "path": "internal/gameplay/engine/source_cell_stack_movement.go",
-      "sha256": "749749cf57d78426f248ee15c87cacf4978f06b27e1e7bb5bf0414ac132c2027"
+      "sha256": "ebaa282ebe6ec1ff73179bb6063b2dc4986755daa0615eb8b1b026c62ff66d64"
+    },
+    {
+      "path": "internal/gameplay/engine/source_movement_permission.go",
+      "sha256": "a05bda297247833aed2a345e74b26b02fe99fe4d4fd39e2b1c0fb68252e672e8"
+    },
+    {
+      "path": "internal/gameplay/engine/source_wonder_obsolete.go",
+      "sha256": "cc541160a995925de7b4e68df9bdaa35ab684e1ea8c2b4362df64b8f0dc7344a"
     },
     {
       "path": "internal/gameplay/engine/special.go",
@@ -1608,6 +1616,10 @@
     {
       "path": "internal/gameplay/rules/management_timing.go",
       "sha256": "da1ac5f2a8e09b5c0a8280e41cedba4339656662e1616dc1dd62ff10a502a4ba"
+    },
+    {
+      "path": "internal/gameplay/rules/movement_permission.go",
+      "sha256": "666a9abdd1067c60e6fbb83962d4e05736b359660986991f2019eeb14250a558"
     },
     {
       "path": "internal/gameplay/rules/native_action_context.go",
@@ -1855,7 +1867,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "1941fd36790acb0bd97d2a3aa0b784e765dfd4e7d86ce11ea99b90c22a77bedf"
+      "sha256": "1e869a058b5da5996d367ca3844732a29a9943cacb242c42dfa589a09305c652"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -2067,7 +2079,7 @@
     },
     {
       "path": "internal/gameplay/visibility/movement.go",
-      "sha256": "07efd7b98b3ff19cd718bebf8a238ad2ff439a7cb4e523f5d29e4f0eab5fa93f"
+      "sha256": "44c89dcd84b2c9331cde19b6762509455bcf7c2e35052f18c84b023de077f676"
     },
     {
       "path": "internal/gameplay/visibility/movement_future_route.go",
@@ -2079,7 +2091,7 @@
     },
     {
       "path": "internal/gameplay/visibility/movement_planner.go",
-      "sha256": "fdf34b470344eb4c4a052c3b62bf5464e3dff05a635543394fec74d9742a05fb"
+      "sha256": "2711eeea10bf0b9d78f03465d7b1b12561aecfaa941e487c016481e28a2993d5"
     },
     {
       "path": "internal/gameplay/visibility/native_building_sales.go",
@@ -2143,7 +2155,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "b645657ea670028b1f3d087fa3d9611aee1e9186e89b5bba1e41b7c176778ead"
+      "sha256": "49a6834f27dddef9b1104389b9f36d58769b4235def4e7707384670908a57aab"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",
