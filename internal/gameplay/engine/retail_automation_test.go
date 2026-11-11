@@ -25,6 +25,9 @@ func TestReleasedCatalogExecutesGovernorAndNomadRewards(t *testing.T) {
 	for index := range state.Tiles {
 		state.Tiles[index].Terrain = "TERRAIN_PLAINS"
 	}
+	// The selected source movement policy requires a real imported unit type;
+	// an untyped journey helper is not permission to enter source terrain.
+	state.Units[0].TypeID = "UNIT_SETTLER"
 	state.Units[0].Movement = runtime.Starter.Movement
 	state.Units[0].MaxMovement = runtime.Starter.Movement
 	state.Cities = append(state.Cities, City{ID: "home", OwnerID: "player-a", TileID: "t0", Population: 3})
