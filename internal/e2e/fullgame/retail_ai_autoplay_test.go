@@ -34,10 +34,13 @@ func TestRetailRuntimeScoreVictoryCanReachTerminalFinalTurn(t *testing.T) {
 			{ID: "ai-2", NationID: "nation-ai-2", Lifecycle: engine.PlayerActive, Controller: engine.ControllerAI},
 		},
 		Nations: []engine.Nation{{ID: "nation-ai-1"}, {ID: "nation-ai-2"}},
-		Tiles:   []engine.Tile{{ID: "tile-1", Terrain: "TERRAIN_PLAINS", Open: true}, {ID: "tile-2", Terrain: "TERRAIN_PLAINS", Open: true}},
+		Tiles: []engine.Tile{
+			{ID: "tile-1", Terrain: "TERRAIN_PLAINS", Open: true, OwnerID: "ai-1", InfluenceCityID: "city-1"},
+			{ID: "tile-2", X: 1, Terrain: "TERRAIN_PLAINS", Open: true, OwnerID: "ai-2", InfluenceCityID: "city-2"},
+		},
 		Cities: []engine.City{
-			{ID: "city-1", OwnerID: "ai-1", TileID: "tile-1", Effects: []engine.Effect{{ID: "score-1", Kind: engine.EffectVictory, Value: 2}}},
-			{ID: "city-2", OwnerID: "ai-2", TileID: "tile-2", Effects: []engine.Effect{{ID: "score-2", Kind: engine.EffectVictory, Value: 1}}},
+			{ID: "city-1", OwnerID: "ai-1", TileID: "tile-1", Population: 1, Effects: []engine.Effect{{ID: "score-1", Kind: engine.EffectVictory, Value: 2}}},
+			{ID: "city-2", OwnerID: "ai-2", TileID: "tile-2", Population: 1, Effects: []engine.Effect{{ID: "score-2", Kind: engine.EffectVictory, Value: 1}}},
 		},
 		RNG: []engine.RNGDomainState{{Domain: engine.RNGDomainCombat, State: 1}, {Domain: engine.RNGDomainSpecialAction, State: 2}, {Domain: engine.RNGDomainAI, State: 3}, {Domain: engine.RNGDomainRiot, State: 4}},
 	}
