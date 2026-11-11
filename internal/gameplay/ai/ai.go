@@ -1869,9 +1869,29 @@ func (d *Driver) Drive(ctx context.Context, gameID int64, playerID string, revis
 
 	result := Result{Revision: revision}
 	for action := 0; action < d.budget; action++ {
-		projection, err := d.projectionModel(ctx, gameID, playerID)
-		if err != nil {
-			return Result{}, err
+		var projection visibility.Projection
+		if source, ok := d.projections.(ControllerInputSource); ok {
+			// One actual snapshot, not separate public/private reads that could
+			// disagree after a concurrent commit or double the projection work.
+			input, err := source.ControllerInput(ctx, gameID, playerID)
+			if err != nil {
+				return Result{}, err
+			}
+			if input.NativeProfile != "" || input.Projection.OwnNativeParticipant != nil {
+				// Policy selection is NOT engine admission: the ordinary gateway
+				// still checks original work CAS and its locked source factory.
+				return d.driveNativeParticipant(ctx, gameID, playerID, input)
+			}
+			projection = input.Projection
+		} else {
+			var err error
+			projection, err = d.projectionModel(ctx, gameID, playerID)
+			if err != nil {
+				return Result{}, err
+			}
+			if projection.OwnNativeParticipant != nil {
+				return Result{}, fmt.Errorf("native driver requires actor-private controller input")
+			}
 		}
 		if projection.Revision != 0 {
 			result.Revision = projection.Revision
@@ -1895,6 +1915,7 @@ func (d *Driver) Drive(ctx context.Context, gameID int64, playerID string, revis
 		}
 		var history []ExplorationStep
 		if d.history != nil {
+			var err error
 			history, err = d.history.ExplorationHistory(ctx, gameID, playerID)
 			if err != nil {
 				return Result{}, err

@@ -3,6 +3,7 @@ package ai
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"reflect"
 
@@ -19,6 +20,42 @@ type NativeParticipantStep struct {
 	Work         *engine.AIWorkTransition
 	BlockedPhase engine.NativeParticipantPhase
 	completed    []engine.NativeParticipantPhase
+}
+
+// One real source-selected body per drive. A native country callback is not an
+// ordinary legacy action followed by PASS; its actual source dispatcher owns the
+// next callback/phase. Inputs and proposals grant no engine/work/factory authority.
+func (d *Driver) driveNativeParticipant(ctx context.Context, gameID int64, actor string, in ControllerInput) (Result, error) {
+	if in.GameID != gameID || in.Projection.ViewerPlayerID != actor || in.NativeProfile != rules.NativeParticipantLifecycleVersion || in.NativeProgram == nil {
+		return Result{}, fmt.Errorf("native driver controller input is unavailable or rebound")
+	}
+	step, err := PlanNativeParticipant(ctx, in, in.NativeProgram)
+	if err != nil {
+		return Result{}, err
+	}
+	result := Result{Revision: in.Projection.Revision}
+	if step.Command == nil {
+		// Unknown/unfinished or pending work is NOT overall source completion.
+		// No synthetic no-op work, heuristic fallback or closeout is submitted.
+		return result, nil
+	}
+	if step.Work == nil || step.CommandID == "" {
+		return Result{}, fmt.Errorf("native driver proposal lacks original work transition")
+	}
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
+	request := Submission{GameID: gameID, ActorPlayerID: actor, ExpectedRevision: in.Projection.Revision, CommandID: step.CommandID, IdempotencyKey: step.CommandID, Type: step.Command.Type, Payload: append(json.RawMessage(nil), step.Command.Payload...), AI: step.Work}
+	submitted, err := d.gateway.Submit(ctx, request)
+	if err != nil {
+		return Result{}, err
+	}
+	d.observeSubmission(request)
+	result.Commands, result.Revision, result.Replayed = 1, submitted.Revision, submitted.Replayed
+	if submitted.Terminal {
+		return result, ErrTerminal
+	}
+	return result, nil
 }
 
 func nativeParticipantPolicy(ctx context.Context, in ControllerInput, program *rules.OriginalAIProgram) (earlyCadencePolicy, error) {

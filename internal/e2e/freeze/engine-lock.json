@@ -83,7 +83,7 @@
     },
     {
       "path": "internal/gameplay/ai/ai.go",
-      "sha256": "c221421241d128e20d8bc2b45310cba05447cd4a0bf22f6e258e757336f9f58f"
+      "sha256": "87730490330d2b15075356306b895c5de086c4e116590e1f84908565d4fe3dd9"
     },
     {
       "path": "internal/gameplay/ai/analysis_forces.go",
@@ -299,7 +299,7 @@
     },
     {
       "path": "internal/gameplay/ai/native_controller.go",
-      "sha256": "35edd4a75c654db9da0a9743b5d76299d6499fb37a8674554e0ea22ad0a71dfb"
+      "sha256": "d9b064711d5a426c8a4878ead30b1b7daf0ee7fb1776edc893f8bf8c4c9bd6d6"
     },
     {
       "path": "internal/gameplay/ai/native_diplomatic_genesis.go",

@@ -130,9 +130,20 @@ func TestNativeParticipantProgressActualTEMPPostgresCASRollbackRestartAndReceipt
 	if _, err := db.Exec(`ALTER TABLE pg_temp.gameplay_event_outbox DROP CONSTRAINT reject_native`); err != nil {
 		t.Fatal(err)
 	}
-	result, err := svc.ExecuteAICommand(context.Background(), "account-7", request)
+	// The production Driver must consume the actor-private native input and
+	// submit the actual country proposal with its original work CAS. It must
+	// NOT choose a heuristic science command then automatically close the year.
+	gateway := NewAIGateway(svc)
+	var autonomous []ai.Submission
+	driver := ai.NewDriver(gateway, gateway, ai.Config{ActionBudget: 1, CloseoutAfterAction: true, Observe: func(s ai.Submission) { autonomous = append(autonomous, s) }})
+	driven, err := driver.Drive(context.Background(), 771, "account-7", 0)
+	if err != nil || driven.Commands != 1 || driven.Revision != 1 || len(autonomous) != 1 || autonomous[0].AI == nil || autonomous[0].Type != request.Type || autonomous[0].CommandID != request.CommandID || !bytes.Equal(autonomous[0].Payload, request.Payload) {
+		t.Fatal("actual native Driver/source/CAS/factory/body failed", driven, err, autonomous)
+	}
+	// A separately reconstructed authority must replay that SAME command.
+	result, err := New(store.New(db), sources).ExecuteAICommand(context.Background(), "account-7", request)
 	if err != nil || result.Revision != 1 {
-		t.Fatal("actual source body/cursor/work failed", result, err)
+		t.Fatal("actual source Driver receipt replay failed", result, err)
 	}
 	loaded, err = store.New(db).ReadAggregate(771)
 	if err != nil {
