@@ -7,7 +7,7 @@ route previews, and remaining requirements. No subagents or acceptance weakening
 - [x] Reproduce unchanged48-turn conquest failure on current65808cb7 worktree.
 - [x] Reproduce native nuclear acceptance failure at actual contact setup: missing original work CAS/locked source factory.
 - [x] Fix and pass TestTaskFiveExecutionSemanticsRemainGreen (current clean/clean/restart equality passes; pinned public-executor hashes remain separately OPEN).
-- [ ] Fix and pass TestPublicExecutorCompletesMinimalScenarioThroughProductionRuntime, including clean/restart artifact equality. Exact classic-compatibility candidate now passes the original pin normally and under race; full mixed-worktree combat outcome integration remains OPEN (do not restore the old army-pointer defect).
+- [x] Fix and pass TestPublicExecutorCompletesMinimalScenarioThroughProductionRuntime, including clean/restart artifact equality. Classic policy drift is repaired; the separately proved army-pointer defect is excluded. Row-one exact artifacts are renewed only for the reviewed false-retreat→real-victory correction, with identical submitted command history, unchanged scenario budget/seed and unchanged row two. See [lifetime review](../../docs/combat-army-identity.md).
 - [x] Preserve TestPublicExecutorCompletesRowTwoThroughProductionRuntime (current unchanged assertion passes).
 - [ ] Fix authentic native nuclear resolver ordinary-trial acceptance.
 - [ ] Fix authentic protected and approach-crash outcomes (two cases).
@@ -16,7 +16,7 @@ route previews, and remaining requirements. No subagents or acceptance weakening
 - [ ] Fix authentic nuclear journal launch/outcome/owner-only acceptance.
 - [ ] Fix authentic missing-end-callback whole-trial rollback acceptance.
 - [ ] Fix actual PostgreSQL diplomatic map gateway/intelligence/no-private-refresh acceptance.
-- [ ] Source/lifetime/authority review; complete exact bounded normal/race/regression gates, unchanged budgets/hashes/assertions/admission and atomic normal-hook publication.
+- [ ] Source/lifetime/authority review; complete exact bounded normal/race/regression gates, unchanged budgets/admission/semantic assertions, exact artifact checks (only the documented army-lifetime faulty oracle is retired), and atomic normal-hook publication.
 
 Evidence: `.git/verification/failing-acceptance-priority/`. A fixture or planner
 metadata declaration is not original source/factory authority. Never credit skips,
@@ -33,8 +33,10 @@ ordinary player-geometry bug exclusion while resolving that migration.
 Latest bounded implementation: [classic pin compatibility](../../docs/classic-pin-compatibility.md).
 The exact 569-file candidate passes all three original fullgame gates with the
 original hashes, plus individual races, complete runtime package suites, exact
-reader inventory/freeze and standard vet. Mixed WIP still requires the separately
-proved combat army-compaction correction and native authority integration.
+reader inventory/freeze and standard vet. The army-compaction correction now has attacker/defender runtime RED→GREEN and
+both narrow-candidate and full mixed-worktree clean/restart artifact acceptance;
+its precise semantic artifact renewal is documented separately. Native authority
+integration remains OPEN.
 
 Historical pre-compatibility verification (2026-11-10):
 - `current-conquest.log`: the three selected fullgame tests run together; only

@@ -8,8 +8,10 @@ repairs both old-policy drifts without changing expected hashes: human route
 secondary ties and classic AI union ID/receipt keys. Its exact candidate passes
 all three original fullgame gates normally and under race instrumentation.
 The remaining mixed-worktree delta is a separately corrected combat pointer
-lifetime defect, not an unexplained route/hash mismatch. It remains a separate
-required integration review; it must not be undone to manufacture an old outcome.
+lifetime defect, not an unexplained route/hash mismatch. Its separate [lifetime review](combat-army-identity.md) proves the false-retreat
+oracle and documents the exact single-event correction. The renewed exact hashes
+pass both narrow-candidate and full mixed-worktree acceptance; the bug is not
+restored to manufacture an old outcome.
 
 ## Execution defect
 

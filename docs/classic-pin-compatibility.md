@@ -54,7 +54,8 @@ This does not certify all uncommitted integration work. In the complete mixed
 worktree, a separately corrected combat army-pointer lifetime defect changes the
 actual combat outcome from the historical erroneous `retreated` to
 `attacker_won`. A dedicated regression reproduces that defect against the old
-combat body. That safety correction must be reviewed/published with its real
-outcome implications, not undone or hidden in this compatibility patch. Native
+combat body. That safety correction is separately reviewed in `combat-army-identity.md`,
+including its sole-event artifact consequence; it is not undone or hidden in
+this compatibility patch. Native
 nuclear/map fixtures still require authentic work-CAS/factory/lifecycle history;
 no authority bypass is introduced here.

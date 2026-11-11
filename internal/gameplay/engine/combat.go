@@ -68,6 +68,15 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 	if !canArmyFight(*state, attackerUnits, defenderUnits) || barbarianAttackBlocked(*state, attackers.OwnerID, defenders.OwnerID) {
 		return nil, nil, errors.New("combat target is unavailable")
 	}
+	// Army slice compaction during removal invalidates borrowed army pointers.
+	// Retain identities/member IDs before any callback/removal, then re-read
+	// surviving armies when applying the actual outcome.
+	attackerID, defenderID := attackers.ID, defenders.ID
+	attackerMemberIDs := append([]string(nil), attackers.UnitIDs...)
+	defenderMemberIDs := append([]string(nil), defenders.UnitIDs...)
+	// Match combatArmyUnits' existing deterministic legacy traversal.
+	sort.Strings(attackerMemberIDs)
+	sort.Strings(defenderMemberIDs)
 	recordDiplomaticHotAttack(state, attackers.OwnerID, defenders.OwnerID)
 	setWarState(state, attackers.OwnerID, defenders.OwnerID, true)
 	for _, unit := range attackerUnits {
@@ -77,7 +86,7 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 		markUnitFought(unit, runtime)
 	}
 
-	result := &CombatResult{AttackerArmyID: attackers.ID, DefenderArmyID: defenders.ID}
+	result := &CombatResult{AttackerArmyID: attackerID, DefenderArmyID: defenderID}
 	// The fixed CTP2-derived sequence is attacker ranged, defender ranged,
 	// attacker melee, defender melee, with IDs ordering each line. No rejected
 	// command reaches this point, so it cannot advance combat RNG.
@@ -108,8 +117,9 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 		}
 		attackerUnits = livingCombatUnits(attackerUnits)
 	}
-	for _, unit := range combatArmyUnits(*state, *attackers) {
-		if unitCurrentHealth(*unit) <= 0 {
+	for _, id := range attackerMemberIDs {
+		unit, exists := unitByID(*state, id)
+		if exists && unitCurrentHealth(*unit) <= 0 {
 			if hasEffect(unit.Effects, EffectDeathEffectsHappy) {
 				recordUnitLossForPeaceMovement(state, *unit)
 			}
@@ -117,8 +127,9 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 			result.AttackerCasualties++
 		}
 	}
-	for _, unit := range combatArmyUnits(*state, *defenders) {
-		if unitCurrentHealth(*unit) <= 0 {
+	for _, id := range defenderMemberIDs {
+		unit, exists := unitByID(*state, id)
+		if exists && unitCurrentHealth(*unit) <= 0 {
 			if hasEffect(unit.Effects, EffectDeathEffectsHappy) {
 				recordUnitLossForPeaceMovement(state, *unit)
 			}
@@ -126,28 +137,29 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 			result.DefenderCasualties++
 		}
 	}
-	for _, unit := range combatArmyUnits(*state, *attackers) {
-		if unitCurrentHealth(*unit) > 0 && hasEffect(unit.Effects, EffectSingleUse) {
+	for _, id := range attackerMemberIDs {
+		unit, exists := unitByID(*state, id)
+		if exists && unitCurrentHealth(*unit) > 0 && hasEffect(unit.Effects, EffectSingleUse) {
 			removeUnitAndCargo(state, unit.ID)
 			result.AttackerCasualties++
 		}
 	}
-	if _, ok := armyByID(state, attackers.ID); !ok {
+	if _, ok := armyByID(state, attackerID); !ok {
 		result.Outcome = CombatOutcomeDefenderHeld
-		result.EnslavedPopulation = applyVictoryEnslavement(state, defenders.ID)
-		promoteArmyVeterans(state, defenders.ID)
-	} else if _, ok := armyByID(state, defenders.ID); !ok {
+		result.EnslavedPopulation = applyVictoryEnslavement(state, defenderID)
+		promoteArmyVeterans(state, defenderID)
+	} else if _, ok := armyByID(state, defenderID); !ok {
 		result.Outcome = CombatOutcomeAttackerWon
-		result.EnslavedPopulation = applyVictoryEnslavement(state, attackers.ID)
-		if armyCanCaptureTargetCity(*state, *attackers, targetTileID) {
-			moveArmyToTile(state, attackers.ID, targetTileID)
+		result.EnslavedPopulation = applyVictoryEnslavement(state, attackerID)
+		if surviving, exists := armyByID(state, attackerID); exists && armyCanCaptureTargetCity(*state, *surviving, targetTileID) {
+			moveArmyToTile(state, attackerID, targetTileID)
 			captured, err := captureCityAt(state, command.ActorPlayerID, targetTileID, runtime)
 			if err != nil {
 				return nil, nil, err
 			}
 			result.CapturedCityID = captured
 		}
-		promoteArmyVeterans(state, attackers.ID)
+		promoteArmyVeterans(state, attackerID)
 	} else {
 		result.Outcome = CombatOutcomeRetreated
 	}

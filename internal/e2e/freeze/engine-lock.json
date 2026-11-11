@@ -907,7 +907,7 @@
     },
     {
       "path": "internal/gameplay/engine/combat.go",
-      "sha256": "ab2ae31792a80967ebf873c4280efb24dcfe40d13b728f40d3f4d3979279639f"
+      "sha256": "89f6f96d517ec3e99d36d8164b62e4acf4d6ee506a6ebee7446fb3bb4ba6256b"
     },
     {
       "path": "internal/gameplay/engine/command_influence_work.go",
