@@ -1334,6 +1334,10 @@
       "sha256": "08fc5715ef7d4885efb48fe7893892bf27156d70ea8ecb4f0ee3cc6702971df0"
     },
     {
+      "path": "internal/gameplay/engine/native_source_science.go",
+      "sha256": "da793dfd8a379d52e0ebdb3cffa4f7d4376859607fab02d6f8788e1cce9b8893"
+    },
+    {
       "path": "internal/gameplay/engine/native_source_turn.go",
       "sha256": "7b69d86a70db7fd2c14ef55f4a50587cfedabf2068aedfdae7480e0bf85006ac"
     },
