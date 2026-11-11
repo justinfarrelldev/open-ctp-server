@@ -1,6 +1,6 @@
 # Immediate failing acceptance — updated goal
 
-Goal `970e89ca-99d0-49f1-ba72-2269aa42a618`. This is the FIRST priority;
+Goal `afc1eaa6-9671-47c4-9983-a4033f78b986`. This is the FIRST priority;
 then full AI/native lifecycle, performance/combat, five other reported issues,
 route previews, and remaining requirements. No subagents or acceptance weakening.
 
@@ -22,6 +22,13 @@ Evidence: `.git/verification/failing-acceptance-priority/`. A fixture or planner
 metadata declaration is not original source/factory authority. Never credit skips,
 setup failures/timeouts, an isolated kernel, or intentionally unavailable behavior
 as a formerly failing acceptance pass.
+
+Execution repair and historical artifact investigation:
+[scoped evidence and remaining gate](../../docs/failing-ai-conquest-acceptance.md).
+The visited-position fix is scripted-human policy, not retail AI completion.
+Historical `0bcb549c` still reproduces the pinned artifacts; the first public
+route divergence precedes the approach fix. Preserve the original pin and the
+ordinary player-geometry bug exclusion while resolving that migration.
 
 Current verification (2026-11-10):
 - `current-conquest.log`: the three selected fullgame tests run together; only

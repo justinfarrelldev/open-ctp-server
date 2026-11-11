@@ -62,6 +62,72 @@ func TestFrontierExplorerUsesStableVisibleCoordinateTieBreak(t *testing.T) {
 	}
 }
 
+func conquestApproachProjection() visibility.Projection {
+	return visibility.Projection{
+		Tiles: []visibility.TileProjection{
+			{ID: "origin", X: 0, Y: 0, Planning: &visibility.TilePlanning{Cost: 1, Domains: []string{"land"}, Accessible: true}},
+			{ID: "east", X: 1, Y: 0, Planning: &visibility.TilePlanning{Cost: 1, Domains: []string{"land"}, Accessible: true, EnemyZOC: true}},
+			{ID: "enemy-tile", X: 2, Y: 0, Planning: &visibility.TilePlanning{Cost: 1, Domains: []string{"land"}, Accessible: true}},
+		},
+		Units: []visibility.UnitProjection{
+			{ID: "scout", OwnerID: "account-1", TileID: "origin", Domain: "land", Movement: 2},
+			{ID: "enemy", OwnerID: "account-2", TileID: "enemy-tile"},
+		},
+	}
+}
+
+func TestConquestExplorerRevisitsKnownAttackPositionInsteadOfLosingObservedEnemy(t *testing.T) {
+	projection := conquestApproachProjection()
+	initial, err := json.Marshal(projection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	projection.Units[0].TileID, projection.Units[0].Movement = "east", 1
+	after, err := json.Marshal(projection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport := &explorationTransport{projections: [][]byte{initial, after}}
+	explorer := FixedFrontierExplorer(2)
+	explorer.Visited["origin"], explorer.Visited["east"] = true, true
+	discovery, err := explorer.Explore(context.Background(), transport, "scout")
+	if err != nil || discovery.EnemyUnitID != "enemy" || len(transport.moves) != 1 || transport.moves[0][0] != "east" {
+		t.Fatal("novelty filter lost an observed executable opponent", discovery, transport.moves, err)
+	}
+}
+
+func TestConquestApproachDoesNotInventMovementOrTargets(t *testing.T) {
+	cases := map[string]func(*visibility.Projection){
+		"no attack budget":  func(p *visibility.Projection) { p.Units[0].Movement = 1 },
+		"expensive step":    func(p *visibility.Projection) { p.Tiles[1].Planning.Cost = 2 },
+		"stale approach":    func(p *visibility.Projection) { p.Tiles[1].Stale = true },
+		"blocked approach":  func(p *visibility.Projection) { p.Tiles[1].Planning.Accessible = false },
+		"wrong domain":      func(p *visibility.Projection) { p.Tiles[1].Planning.Domains = []string{"sea"} },
+		"own unit":          func(p *visibility.Projection) { p.Units[1].OwnerID = p.Units[0].OwnerID },
+		"unknown owner":     func(p *visibility.Projection) { p.Units[1].OwnerID = "" },
+		"unobserved target": func(p *visibility.Projection) { p.Tiles = p.Tiles[:2] },
+	}
+	for name, perturb := range cases {
+		t.Run(name, func(t *testing.T) {
+			projection := conquestApproachProjection()
+			perturb(&projection)
+			raw, err := json.Marshal(projection)
+			if err != nil {
+				t.Fatal(err)
+			}
+			transport := &explorationTransport{projections: [][]byte{raw}}
+			explorer := FixedFrontierExplorer(2)
+			for _, tile := range projection.Tiles {
+				explorer.Visited[tile.ID] = true
+			}
+			_, err = explorer.Explore(context.Background(), transport, "scout")
+			if !errors.Is(err, ErrNoVisibleFrontier) || len(transport.moves) != 0 {
+				t.Fatal("unavailable approach submitted movement", transport.moves, err)
+			}
+		})
+	}
+}
+
 func TestFrontierExplorerFailsClosedWithoutVisibleLegalFrontier(t *testing.T) {
 	projection := visibility.Projection{Tiles: []visibility.TileProjection{{ID: "origin", X: 0, Y: 0, Terrain: "plains", Planning: &visibility.TilePlanning{Cost: 1, Domains: []string{"land"}, Accessible: true}}}, Units: []visibility.UnitProjection{{ID: "scout", OwnerID: "account-1", TileID: "origin", Domain: "land", Movement: 2}}}
 	encoded, err := json.Marshal(projection)
@@ -110,4 +176,3 @@ func TestCityDirectedFrontierUsesReachableVisibleStep(t *testing.T) {
 		t.Fatalf("city-directed frontier = %#v, ok=%v", path, ok)
 	}
 }
-

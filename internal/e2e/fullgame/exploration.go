@@ -6,6 +6,7 @@ import (
 	"errors"
 	"sort"
 
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
@@ -57,7 +58,10 @@ func (explorer FrontierExplorer) Explore(ctx context.Context, transport Explorat
 		if enemy, ok := visibleEnemy(decoded, mover); ok {
 			return ExplorationDiscovery{EnemyUnitID: enemy.ID, EnemyTileID: enemy.TileID, Moves: action, Projection: projection}, nil
 		}
-		_, path, ok := nextReachableFrontier(decoded, mover, visited, unitID)
+		path, ok := observedEnemyAttackPosition(decoded, mover)
+		if !ok {
+			_, path, ok = nextReachableFrontier(decoded, mover, visited, unitID)
+		}
 		if !ok {
 			return ExplorationDiscovery{}, ErrNoVisibleFrontier
 		}
@@ -91,6 +95,44 @@ func visibleEnemy(projection visibility.Projection, mover visibility.UnitProject
 		}
 	}
 	return visibility.UnitProjection{}, false
+}
+
+// Exploration novelty must not forbid revisiting an already known firing
+// position when a currently observed opponent is one legal step away. Use only
+// public current tiles/actions and retain enough movement for the actual attack.
+func observedEnemyAttackPosition(projection visibility.Projection, mover visibility.UnitProjection) ([]string, bool) {
+	version := 0
+	if projection.Rules != nil && projection.Rules.Movement != nil {
+		version = projection.Rules.Movement.RetailMovementVersion
+	}
+	candidates := append([]visibility.TileProjection(nil), projection.Tiles...)
+	sort.Slice(candidates, func(i, j int) bool {
+		if candidates[i].Y != candidates[j].Y {
+			return candidates[i].Y < candidates[j].Y
+		}
+		if candidates[i].X != candidates[j].X {
+			return candidates[i].X < candidates[j].X
+		}
+		return candidates[i].ID < candidates[j].ID
+	})
+	for _, tile := range candidates {
+		if tile.Stale || tile.Planning == nil || !tile.Planning.Accessible || !adjacentUnitTile(projection.Tiles, mover.TileID, tile.ID) {
+			continue
+		}
+		if mover.Movement <= engine.UnitStepCost(version, mover.Domain, tile.Planning.Cost) || !projectedMoveStepLegal(projection, mover.ID, tile.ID) {
+			continue
+		}
+		for _, enemy := range projection.Units {
+			if enemy.OwnerID == "" || enemy.OwnerID == mover.OwnerID || !adjacentUnitTile(projection.Tiles, tile.ID, enemy.TileID) {
+				continue
+			}
+			path, err := visibility.Plan(projection, mover.ID, tile.ID)
+			if err == nil && len(path) == 1 {
+				return path, true
+			}
+		}
+	}
+	return nil, false
 }
 
 func adjacentUnitTile(tiles []visibility.TileProjection, leftID, rightID string) bool {
