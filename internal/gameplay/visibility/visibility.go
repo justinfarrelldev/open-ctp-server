@@ -977,7 +977,7 @@ func legalActions(ctx context.Context, state engine.State, projection Projection
 		actions = append(actions, researchActions(projection, playerID)...)
 		actions = append(actions, researchGoalActions(state, playerID, inspector)...)
 		actions = append(actions, governmentActions(projection, playerID)...)
-		actions = append(actions, diplomacyActions(projection, playerID)...)
+		actions = append(actions, diplomacyActions(state, projection, playerID)...)
 		actions = append(actions, tradeRouteActions(state, projection, playerID)...)
 		actions = append(actions, specialistActions(projection, playerID)...)
 		actions = append(actions, preparedProductionActions(projection, playerID, inspector)...)
@@ -1351,7 +1351,7 @@ func governmentActions(projection Projection, playerID string) []ActionProjectio
 	return actions
 }
 
-func diplomacyActions(projection Projection, playerID string) []ActionProjection {
+func diplomacyActions(state engine.State, projection Projection, playerID string) []ActionProjection {
 	contacted := map[string]bool{}
 	if projection.Diplomacy != nil {
 		for _, relation := range projection.Diplomacy.Relations {
@@ -1419,7 +1419,7 @@ func diplomacyActions(projection Projection, playerID string) []ActionProjection
 		if relation.Treaty == "union" || pending["union\x00"+playerID+"\x00"+relation.TargetPlayerID] {
 			continue
 		}
-		proposalID := "client-union-" + playerID + "-" + relation.TargetPlayerID
+		proposalID := legacyUnionProposalPrefix(state, projection, playerID) + playerID + "-" + relation.TargetPlayerID
 		actions = append(actions, action(engine.CommandProposeAgreement, "propose-agreement", playerID, relation.TargetPlayerID, map[string]string{"proposal_id": proposalID, "target_player_id": relation.TargetPlayerID, "kind": "union"}, []string{"proposal_id", "target_player_id", "kind"}))
 	}
 	return actions

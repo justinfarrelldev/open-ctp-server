@@ -9,7 +9,7 @@ package engine
 // on EVERY step; no old visibility, permission, budget or body outcome is cached.
 func (p *preparedMovementRoute) minimumDirectPrefix() (Tile, bool) {
 	s, order, runtime := p.state, p.order, p.runtime
-	if p.spatial.legacy {
+	if p.spatial.legacy || p.group.pretty && runtime.Movement.RetailMovementVersion == 0 {
 		return Tile{}, false
 	}
 	if s.Topology != nil && (s.Topology.WrapX() || s.Topology.WrapY()) {
@@ -115,7 +115,7 @@ func (p *preparedMovementRoute) canWaitOnPath(path []string) bool {
 		if !known || !p.group.possible(p.state, p.runtime, cost) {
 			return false
 		}
-		primary := p.state.routeCost(from, to, cost, p.group.armyMax, p.group.allAir, p.group.pretty)
+		primary := p.state.routeCostForVersion(p.runtime.Movement.RetailMovementVersion, from, to, cost, p.group.armyMax, p.group.allAir, p.group.pretty)
 		if primary < 1 || total > int(^uint(0)>>1)-primary {
 			return false
 		}

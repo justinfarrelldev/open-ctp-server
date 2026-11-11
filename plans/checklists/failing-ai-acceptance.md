@@ -7,7 +7,7 @@ route previews, and remaining requirements. No subagents or acceptance weakening
 - [x] Reproduce unchanged48-turn conquest failure on current65808cb7 worktree.
 - [x] Reproduce native nuclear acceptance failure at actual contact setup: missing original work CAS/locked source factory.
 - [x] Fix and pass TestTaskFiveExecutionSemanticsRemainGreen (current clean/clean/restart equality passes; pinned public-executor hashes remain separately OPEN).
-- [ ] Fix and pass TestPublicExecutorCompletesMinimalScenarioThroughProductionRuntime, including clean/restart artifact equality.
+- [ ] Fix and pass TestPublicExecutorCompletesMinimalScenarioThroughProductionRuntime, including clean/restart artifact equality. Exact classic-compatibility candidate now passes the original pin normally and under race; full mixed-worktree combat outcome integration remains OPEN (do not restore the old army-pointer defect).
 - [x] Preserve TestPublicExecutorCompletesRowTwoThroughProductionRuntime (current unchanged assertion passes).
 - [ ] Fix authentic native nuclear resolver ordinary-trial acceptance.
 - [ ] Fix authentic protected and approach-crash outcomes (two cases).
@@ -30,7 +30,13 @@ Historical `0bcb549c` still reproduces the pinned artifacts; the first public
 route divergence precedes the approach fix. Preserve the original pin and the
 ordinary player-geometry bug exclusion while resolving that migration.
 
-Current verification (2026-11-10):
+Latest bounded implementation: [classic pin compatibility](../../docs/classic-pin-compatibility.md).
+The exact 569-file candidate passes all three original fullgame gates with the
+original hashes, plus individual races, complete runtime package suites, exact
+reader inventory/freeze and standard vet. Mixed WIP still requires the separately
+proved combat army-compaction correction and native authority integration.
+
+Historical pre-compatibility verification (2026-11-10):
 - `current-conquest.log`: the three selected fullgame tests run together; only
   the minimal public executor fails, on state hash `accaa2b3…` versus pinned
   `84da04f4…`. Execution/restart equality and row two pass. Do not repin hashes.

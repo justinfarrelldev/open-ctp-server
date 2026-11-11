@@ -34,6 +34,27 @@ func MovementRoutePreference(from, to Tile, pretty bool) int {
 	return axes
 }
 
+// MovementRouteCostForVersion preserves classic (version0/omitted) pinned
+// routing. The square-grid geometry correction belongs to the explicitly
+// selected retail movement policy, not old classic saves or acceptance worlds.
+// This is a route-selection cost only; it never discounts movement expenditure.
+func MovementRouteCostForVersion(version int, from, to Tile, terrainCost, armyMax int, allAir, pretty bool) int {
+	cost := MovementRouteCost(from, to, terrainCost, armyMax, allAir, pretty)
+	if version == 0 && pretty && (from.X == to.X || from.X < to.X && from.Y-1 == to.Y || from.X > to.X && from.Y+1 == to.Y) {
+		return cost / 100 * 95
+	}
+	return cost
+}
+
+// MovementRoutePreferenceForVersion prevents classic pins from acquiring the
+// new secondary human route tie. AI remains orientation-neutral in both policies.
+func MovementRoutePreferenceForVersion(version int, from, to Tile, pretty bool) int {
+	if version == 0 {
+		return 0
+	}
+	return MovementRoutePreference(from, to, pretty)
+}
+
 // MovementRouteEstimate adapts normalized distance to the server's bounded,
 // eight-neighbor coordinate grid. minimum is a viewer-known lower bound, not a
 // query of hidden terrain (the released nearby-cost heuristic reads the world).

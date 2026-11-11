@@ -9,8 +9,8 @@ import (
 
 // referenceMovement independently scans/sorts target-specific search, without
 // the production index/heap or cost/preference helpers. AI ties stay compatible;
-// human ties follow the explicitly corrected square-coordinate policy (no skew
-// discount, coordinate backtracking only as a secondary equal-cost tie).
+// human ties follow the selected policy: classic pins have no secondary tie,
+// while retail uses corrected square-coordinate backtracking preferences.
 // This is a server navigation oracle, NOT a full retail-AI reference harness.
 func referenceMovement(projection Projection, unitID, targetTileID string, pretty bool) ([]string, error) {
 	var mover UnitProjection
@@ -116,7 +116,7 @@ func referenceMovement(projection Projection, unitID, targetTileID string, prett
 			}
 			cost := max(1, entry) * 100
 			preference := current.preference
-			if pretty {
+			if pretty && corrected {
 				preference += abs(dx) + abs(dy)
 			}
 			if !corrected {

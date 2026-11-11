@@ -656,7 +656,13 @@ func diplomacyCandidates(projection visibility.Projection, playerID string) []Ca
 		if json.Unmarshal(action.Payload, &payload) != nil || payload.Kind != "union" || payload.ProposalID == "" || payload.TargetPlayerID != action.TargetID || !unionTargets[payload.TargetPlayerID] {
 			continue
 		}
-		candidates = append(candidates, Candidate{Type: engine.CommandProposeAgreement, EntityID: action.EntityID, TargetID: action.TargetID, Score: 430, Payload: append(json.RawMessage(nil), action.Payload...)})
+		entity, target := action.EntityID, action.TargetID
+		if payload.ProposalID == "ai-union-"+playerID+"-"+payload.TargetPlayerID && (projection.Rules == nil || projection.Rules.DiplomaticCommandsVersion == "" && (projection.Rules.Movement == nil || projection.Rules.Movement.RetailMovementVersion == 0)) {
+			// Preserve classic ranking/receipt keys, but never synthesize a body
+			// or bypass the actual legal action required above.
+			entity, target = payload.TargetPlayerID, "union"
+		}
+		candidates = append(candidates, Candidate{Type: engine.CommandProposeAgreement, EntityID: entity, TargetID: target, Score: 430, Payload: append(json.RawMessage(nil), action.Payload...)})
 		delete(unionTargets, payload.TargetPlayerID)
 	}
 	return candidates

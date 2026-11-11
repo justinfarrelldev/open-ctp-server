@@ -315,7 +315,7 @@ func (p *MovementPlanner) mover(ctx context.Context, unit UnitProjection, graph 
 		}
 		mover.allowed[i] = tile.Planning.Accessible && !occupied[tile.ID] && canEnter
 		for policy := range mover.minimum {
-			mover.minimum[policy] = min(mover.minimum[policy], engine.MovementRouteCost(engine.Tile{}, engine.Tile{}, tile.Planning.Cost, mover.armyMax, mover.allAir, policy == 1))
+			mover.minimum[policy] = min(mover.minimum[policy], engine.MovementRouteCostForVersion(p.movementVersion(), engine.Tile{}, engine.Tile{}, tile.Planning.Cost, mover.armyMax, mover.allAir, policy == 1))
 		}
 	}
 	for policy := range mover.minimum {
@@ -338,6 +338,13 @@ func (p *MovementPlanner) delta(from, to TileProjection) (int, int) {
 		return p.geometry.Delta(from.X, from.Y, to.X, to.Y)
 	}
 	return to.X - from.X, to.Y - from.Y
+}
+
+func (p *MovementPlanner) movementVersion() int {
+	if p.projection.Rules != nil && p.projection.Rules.Movement != nil {
+		return p.projection.Rules.Movement.RetailMovementVersion
+	}
+	return 0
 }
 
 func (p *MovementPlanner) plan(unitID, targetTileID string, pretty bool) ([]string, error) {
@@ -439,7 +446,7 @@ func (p *MovementPlanner) search(ctx context.Context, unitID, targetTileID strin
 				continue
 			}
 			dx, dy := p.delta(from, to)
-			cost := engine.MovementRouteCost(engine.Tile{}, engine.Tile{X: dx, Y: dy}, to.Planning.Cost, mover.armyMax, mover.allAir, pretty)
+			cost := engine.MovementRouteCostForVersion(p.movementVersion(), engine.Tile{}, engine.Tile{X: dx, Y: dy}, to.Planning.Cost, mover.armyMax, mover.allAir, pretty)
 			if !mover.corrected {
 				cost = to.Planning.Cost * 100
 			}
@@ -447,7 +454,7 @@ func (p *MovementPlanner) search(ctx context.Context, unitID, targetTileID strin
 				return nil, errors.New("future route cost overflow")
 			}
 			spent := current.spent + cost
-			preference := current.preference + engine.MovementRoutePreference(engine.Tile{}, engine.Tile{X: dx, Y: dy}, pretty)
+			preference := current.preference + engine.MovementRoutePreferenceForVersion(p.movementVersion(), engine.Tile{}, engine.Tile{X: dx, Y: dy}, pretty)
 			if mover.stamps[neighbor] == mover.generation && (mover.best[neighbor] < spent || mover.best[neighbor] == spent && mover.bestPreference[neighbor] <= preference) {
 				continue
 			}

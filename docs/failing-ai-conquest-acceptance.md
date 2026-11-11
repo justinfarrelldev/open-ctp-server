@@ -1,5 +1,16 @@
 # Conquest acceptance: execution repair and remaining artifact gate
 
+## Latest compatibility boundary
+
+The investigation below describes the pre-compatibility mixed worktree.
+[Classic pin compatibility](classic-pin-compatibility.md) now identifies and
+repairs both old-policy drifts without changing expected hashes: human route
+secondary ties and classic AI union ID/receipt keys. Its exact candidate passes
+all three original fullgame gates normally and under race instrumentation.
+The remaining mixed-worktree delta is a separately corrected combat pointer
+lifetime defect, not an unexplained route/hash mismatch. It remains a separate
+required integration review; it must not be undone to manufacture an old outcome.
+
 ## Execution defect
 
 The public scripted human explorer treated its visited-tile novelty preference
@@ -7,7 +18,7 @@ as an absolute prohibition. It could observe an opponent two cells away while
 refusing to revisit the legal, already visited adjacent attack position. The
 original regression returns `no visible legal frontier` without moving.
 
-The repair first considers a one-step approach to a currently projected foreign
+For the explicitly selected retail movement policy, the repair first considers a one-step approach to a currently projected foreign
 unit, using only projected coordinates, legal movement and the viewer planner.
 It retains enough nominal movement for combat, does not submit combat itself,
 and does not inspect canonical state or invent a foreign army. Existing stable

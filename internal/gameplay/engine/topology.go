@@ -34,6 +34,9 @@ func (s State) routeEstimate(from, to Tile, minimum int) int {
 	return max(absInt(dx), absInt(dy)) * minimum
 }
 func (s State) routeCost(from, to Tile, cost, armyMax int, allAir, pretty bool) int {
+	return s.routeCostForVersion(1, from, to, cost, armyMax, allAir, pretty)
+}
+func (s State) routeCostForVersion(version int, from, to Tile, cost, armyMax int, allAir, pretty bool) int {
 	dx, dy := s.TileDelta(from, to)
-	return MovementRouteCost(Tile{}, Tile{X: dx, Y: dy}, cost, armyMax, allAir, pretty)
+	return MovementRouteCostForVersion(version, Tile{}, Tile{X: dx, Y: dy}, cost, armyMax, allAir, pretty)
 }

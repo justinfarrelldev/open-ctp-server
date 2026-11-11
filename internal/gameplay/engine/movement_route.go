@@ -81,7 +81,7 @@ func (p *preparedMovementRoute) search() (Tile, bool) {
 		first := state.Tiles[spatial.byID[tile.ID]]
 		if cost, ok := terrainCostAtTile(state, runtime, first); ok {
 			costs[tile.ID] = cost
-			minimum = min(minimum, MovementRouteCost(Tile{}, Tile{}, cost, armyMax, allAir, pretty))
+			minimum = min(minimum, MovementRouteCostForVersion(runtime.Movement.RetailMovementVersion, Tile{}, Tile{}, cost, armyMax, allAir, pretty))
 		}
 	}
 	if minimum == int(^uint(0)>>1) {
@@ -155,13 +155,13 @@ func (p *preparedMovementRoute) search() (Tile, bool) {
 				continue
 			}
 			possible := p.group.possible(state, runtime, cost)
-			cost = state.routeCost(from, to, cost, armyMax, allAir, pretty)
+			cost = state.routeCostForVersion(runtime.Movement.RetailMovementVersion, from, to, cost, armyMax, allAir, pretty)
 			if !possible || current.cost > int(^uint(0)>>1)-cost {
 				continue
 			}
 			total := current.cost + cost
 			dx, dy := state.TileDelta(from, to)
-			preference := current.preference + MovementRoutePreference(Tile{}, Tile{X: dx, Y: dy}, pretty)
+			preference := current.preference + MovementRoutePreferenceForVersion(runtime.Movement.RetailMovementVersion, Tile{}, Tile{X: dx, Y: dy}, pretty)
 			if old, seen := best[id]; seen && (old < total || old == total && bestPreference[id] <= preference) {
 				continue
 			}

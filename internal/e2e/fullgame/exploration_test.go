@@ -6,6 +6,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
@@ -64,6 +65,7 @@ func TestFrontierExplorerUsesStableVisibleCoordinateTieBreak(t *testing.T) {
 
 func conquestApproachProjection() visibility.Projection {
 	return visibility.Projection{
+		Rules: &visibility.RulesProjection{Movement: &rules.RuntimeMovement{RetailMovementVersion: 1}},
 		Tiles: []visibility.TileProjection{
 			{ID: "origin", X: 0, Y: 0, Planning: &visibility.TilePlanning{Cost: 1, Domains: []string{"land"}, Accessible: true}},
 			{ID: "east", X: 1, Y: 0, Planning: &visibility.TilePlanning{Cost: 1, Domains: []string{"land"}, Accessible: true, EnemyZOC: true}},
@@ -98,6 +100,7 @@ func TestConquestExplorerRevisitsKnownAttackPositionInsteadOfLosingObservedEnemy
 
 func TestConquestApproachDoesNotInventMovementOrTargets(t *testing.T) {
 	cases := map[string]func(*visibility.Projection){
+		"classic policy":    func(p *visibility.Projection) { p.Rules = nil },
 		"no attack budget":  func(p *visibility.Projection) { p.Units[0].Movement = 1 },
 		"expensive step":    func(p *visibility.Projection) { p.Tiles[1].Planning.Cost = 2 },
 		"stale approach":    func(p *visibility.Projection) { p.Tiles[1].Stale = true },

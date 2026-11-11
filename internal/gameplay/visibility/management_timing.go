@@ -16,7 +16,7 @@ func managementActions(state engine.State, p Projection, actor string, inspector
 	actions := researchActions(p, actor)
 	actions = append(actions, researchGoalActions(state, actor, inspector)...)
 	actions = append(actions, governmentActions(p, actor)...)
-	actions = append(actions, diplomacyActions(p, actor)...)
+	actions = append(actions, diplomacyActions(state, p, actor)...)
 	actions = append(actions, specialistActions(p, actor)...)
 	actions = append(actions, preparedProductionActions(p, actor, inspector)...)
 	actions = append(actions, publicWorksTerrainActions(p, actor)...)

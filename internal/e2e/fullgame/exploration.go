@@ -105,6 +105,12 @@ func observedEnemyAttackPosition(projection visibility.Projection, mover visibil
 	if projection.Rules != nil && projection.Rules.Movement != nil {
 		version = projection.Rules.Movement.RetailMovementVersion
 	}
+	// Classic scripted worlds retain their original novelty-only policy and
+	// pinned public command history. New tactical approaches belong to the
+	// explicitly selected retail movement policy, like its route geometry.
+	if version != 1 {
+		return nil, false
+	}
 	candidates := append([]visibility.TileProjection(nil), projection.Tiles...)
 	sort.Slice(candidates, func(i, j int) bool {
 		if candidates[i].Y != candidates[j].Y {
