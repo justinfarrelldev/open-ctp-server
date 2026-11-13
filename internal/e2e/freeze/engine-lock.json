@@ -263,7 +263,7 @@
     },
     {
       "path": "internal/gameplay/ai/goal_memory.go",
-      "sha256": "e760b485a9522c331905c6e1b295f5009df52f1c1897fb0c24b620cd3575d3b2"
+      "sha256": "60cb56f286d1065c81e68fa5a75b8d0ed1cf23fc16af2dd6e576c593dfe6475a"
     },
     {
       "path": "internal/gameplay/ai/goal_roster.go",
@@ -339,11 +339,11 @@
     },
     {
       "path": "internal/gameplay/ai/original_goal_strength.go",
-      "sha256": "7ebd513eef50344cec853e8267093b2e54b28e9ad212ca16493af5d86b26f55f"
+      "sha256": "4140c004e24dd19411b8afca1bff208406bcf5233f2b367445788114a45dd1c2"
     },
     {
       "path": "internal/gameplay/ai/original_goals.go",
-      "sha256": "9aff2afd3f576d4092bd040723b2f28467d081f0f5a950e81ec1377177cf2a9d"
+      "sha256": "2b94f765484e717f57b0b673aa4452710f488d3b2ca96293eef2f34af604f609"
     },
     {
       "path": "internal/gameplay/ai/original_governor_build.go",
@@ -715,7 +715,7 @@
     },
     {
       "path": "internal/gameplay/ai/scheduler_runtime.go",
-      "sha256": "aa436549e6554a9508093a8ca0dc1906349a060594ab1e577c6e9cb0c74bfea9"
+      "sha256": "4402c27d7a2916865dcbef050ac87a0dffaac4aa8fb67aec17ceadbe0065abd6"
     },
     {
       "path": "internal/gameplay/ai/scheduler_runtime_bid.go",
@@ -1540,6 +1540,14 @@
     {
       "path": "internal/gameplay/events/http.go",
       "sha256": "60b79b2d49c0b30c352b345814d76b7be314e674c1a3b858dbe4d1c1006c1fee"
+    },
+    {
+      "path": "internal/gameplay/goalpolicy/goals.go",
+      "sha256": "853f48399f96ebf66123a3be769d9b730e83d0323337f7db0a76a4e63db3b259"
+    },
+    {
+      "path": "internal/gameplay/goalpolicy/strength.go",
+      "sha256": "585b00a61ea042a92a140141aa0d3ebbb345551d2c63335321091dd1a9e512aa"
     },
     {
       "path": "internal/gameplay/http/http.go",

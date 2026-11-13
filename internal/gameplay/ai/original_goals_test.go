@@ -6,9 +6,25 @@ import (
 	"testing"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/goalpolicy"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
+
+func TestOriginalGoalCompilerIsSharedWithoutProjectionOrEngineDependency(t *testing.T) {
+	program, public := originalGoalBindingFixture(t)
+	policies, err := goalpolicy.CompileOriginalGoalPolicies(context.Background(), program, goalpolicy.OrderPin{ContentHash: public.ContentHash, OrderSchemaVersion: public.OrderSchemaVersion, OrderSourceSHA256: public.OrderSourceSHA256, Orders: public.Orders})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, known := policies.Goal("GOAL_PATROL")
+	if _, err := goal.StrengthPolicy(nil); err == nil {
+		t.Fatal("shared force policy defaulted absent current strategy")
+	}
+	if !known || goal.PriorityWeights(700).Threat != 100 || goal.PriorityWeights(700).DistanceHome != -50 || policies.RulesHash() != public.ContentHash {
+		t.Fatal("shared goal closure lost source fields/pin")
+	}
+}
 
 func originalGoalBindingFixture(t *testing.T) (*rules.OriginalAIProgram, visibility.RulesProjection) {
 	t.Helper()

@@ -45,7 +45,7 @@ func TestSettlementRuntimePolicyBindsRealNonzeroSourceTerms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(policy.active) != 1 || policy.active[0].Priority != 500 || policy.distance != -50 || policy.settlement.MinimumDistance != 2 || policy.goals.goals[0].weights.DistanceEnemy != 15 || policy.goals.goals[0].weights.ChokePoint != 100 {
+	if len(policy.active) != 1 || policy.active[0].Priority != 500 || policy.distance != -50 || policy.settlement.MinimumDistance != 2 || policy.goals.Goals()[0].PriorityWeights(0).DistanceEnemy != 15 || policy.goals.Goals()[0].PriorityWeights(0).ChokePoint != 100 {
 		t.Fatal("source fields lost", policy)
 	}
 }

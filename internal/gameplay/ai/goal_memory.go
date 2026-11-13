@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
@@ -57,11 +56,7 @@ func goalMemoryPolicy(policies *OriginalGoalPolicies, id string) (OriginalGoalPo
 	if policies == nil {
 		return OriginalGoalPolicy{}, false
 	}
-	index, known := policies.byID[strings.ToLower(id)]
-	if !known {
-		return OriginalGoalPolicy{}, false
-	}
-	return policies.goals[index], true
+	return policies.Goal(id)
 }
 func validateGoalTarget(target GoalTargetReference, definition OriginalGoalPolicy, grid retail.AnalysisGridConfig) error {
 	if !target.PositionKnown || target.X < 0 || target.Y < 0 || target.X >= grid.Width || target.Y >= grid.Height || target.CityID != "" || target.ArmyID != "" || target.UnitID != "" {

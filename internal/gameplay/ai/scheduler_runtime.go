@@ -327,7 +327,7 @@ func beginSettlementScheduler(ctx context.Context, in ControllerInput, p *Settle
 			return nil, false, err
 		}
 		allocation.Goals = append(allocation.Goals, retail.AllocationGoal{ID: instance.ID, TypeID: definition.ID, TypeOrder: definition.Ordinal, Sequence: instance.Sequence, Priority: priority, RequiredClass: definition.RequiredClass, Needed: needed.Strength, Incremental: definition.Incremental})
-		r.Targets = append(r.Targets, SchedulerRuntimeTarget{GoalID: instance.ID, TileID: site.ID, Score: site, Estimated: definition.weights.DistanceEnemy != 0})
+		r.Targets = append(r.Targets, SchedulerRuntimeTarget{GoalID: instance.ID, TileID: site.ID, Score: site, Estimated: definition.PriorityWeights(0).DistanceEnemy != 0})
 		for _, agent := range own.Agents {
 			work++
 			if work > retail.MaxAnalysisGridWork {

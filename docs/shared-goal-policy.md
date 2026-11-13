@@ -1,0 +1,7 @@
+# Shared immutable original goal policy
+
+`internal/gameplay/goalpolicy` owns the source Goal/Order/force-policy compiler. It depends only on immutable rules and retail kernels—not engine state, visibility projections, controller memory, callbacks or mutation admissions. Its OrderPin binds exact content hash, order schema/source hash and order records.
+
+AI adapters preserve `OriginalGoalPolicy`/`OriginalGoalPolicies` and their existing public methods. The policy remains a local AI type for its existing OrderTest methods; conversion delegates static policy methods to the shared implementation. Memory/scheduler consumers use owned Goal lookups and the existing PriorityWeights getter instead of package-private compiler fields. Snapshot slices/order masks and optional force blocks remain owned; no constructor permits arbitrary gameplay restore or execution authorization.
+
+This is a dependency-neutral extraction, not a new policy or second compiler. Source ordinals, target/class/order masks, priority coefficients, optional force matching, garrison constants, checked ranges, identity hashes and absent-data failures remain unchanged. Existing goal/strength/settlement/order tests and configured AI normal/race tests verify those contracts. Native source consumers still need their own genuine fact/history/authority producers; importing the compiler does not certify scheduler execution or AI parity.
