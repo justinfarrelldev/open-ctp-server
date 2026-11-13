@@ -318,6 +318,10 @@
       "sha256": "784e71ad3f02e8af9a56cc04c70e82033efd8b6b5d1e7fea35cf42e77d9d75cf"
     },
     {
+      "path": "internal/gameplay/ai/native_source_arsenal.go",
+      "sha256": "2f006a663175a7daa6cf9972eff45fb344d6b4503d66c19aebbf106c03bb13c4"
+    },
+    {
       "path": "internal/gameplay/ai/native_strategic_city_metrics.go",
       "sha256": "85da1d381642ebf82bc4cec4bdc6d89bec5f42c98f5755bf9099f9b8228ddffc"
     },
