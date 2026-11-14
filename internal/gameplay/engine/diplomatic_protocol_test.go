@@ -33,7 +33,12 @@ func diplomaticProtocolFixture(t *testing.T) (State, *rules.OriginalAIProgram) {
 }
 func diplomaticProtocolConfiguredFixture(t *testing.T, configure func(*rules.RuntimeRules)) (State, *rules.OriginalAIProgram) {
 	t.Helper()
-	s := runtimeStartedState(t)
+	return diplomaticProtocolStateFixture(t, runtimeStartedState(t), configure)
+}
+
+// The blueprint selects IDs/controllers before any native identity is born.
+func diplomaticProtocolStateFixture(t *testing.T, s State, configure func(*rules.RuntimeRules)) (State, *rules.OriginalAIProgram) {
+	t.Helper()
 	p := diplomaticProtocolProgram(t)
 	r, err := rules.CompileRuntime(s.Rules.Definitions, s.Rules.ContentHash)
 	if err != nil {

@@ -17,6 +17,14 @@ import (
 // establish full native-controller acceptance.
 func applyNativeResolverBodyFixture(t *testing.T, state State, actor, kind, body string) State {
 	t.Helper()
+	next, _ := applyNativeResolverBodyEventsFixture(t, state, actor, kind, body)
+	return next
+}
+
+// Actual emitted body events are also used by the SQL projection acceptance.
+// This stays test-only and below admission; it grants no source factory/work.
+func applyNativeResolverBodyEventsFixture(t *testing.T, state State, actor, kind, body string) (State, []Event) {
+	t.Helper()
 	command := fixtureCommand()
 	command.ActorPlayerID, command.Type, command.Payload = actor, kind, json.RawMessage(body)
 	sources := fixtureSources()
@@ -33,10 +41,11 @@ func applyNativeResolverBodyFixture(t *testing.T, state State, actor, kind, body
 	if err != nil {
 		t.Fatal(err)
 	}
+	var events []Event
 	if immediateManagement(runtime, command) {
-		next, _, _, err = applyManagementCommand(next, command, runtime, sources)
+		next, events, _, err = applyManagementCommand(next, command, runtime, sources)
 	} else if kind == CommandRoundComplete {
-		next, _, _, err = applyPolicyCommand(next, command, runtime, sources)
+		next, events, _, err = applyPolicyCommand(next, command, runtime, sources)
 	} else if kind == CommandSetWar {
 		var event string
 		var payload json.RawMessage
@@ -46,7 +55,7 @@ func applyNativeResolverBodyFixture(t *testing.T, state State, actor, kind, body
 			err = scheduleNativeDiplomaticNuclearIntents(&next, actor, runtime, sources)
 		}
 		if err == nil {
-			next, _, _, err = finalizeApply(next, command, event, payload, combat, sources)
+			next, events, _, err = finalizeApply(next, command, event, payload, combat, sources)
 		}
 	} else {
 		t.Fatal("unsupported resolver fixture body", kind)
@@ -62,7 +71,7 @@ func applyNativeResolverBodyFixture(t *testing.T, state State, actor, kind, body
 	if err != nil {
 		t.Fatal(err)
 	}
-	return next
+	return next, events
 }
 
 func followNativeResolverDestroyFixture(t *testing.T, s State) State {
