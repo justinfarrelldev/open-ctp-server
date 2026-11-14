@@ -24,7 +24,7 @@ func (d *DiplomaticDirection) UnmarshalJSON(raw []byte) error {
 }
 func (p *DiplomaticPact) UnmarshalJSON(raw []byte) error {
 	var v DiplomaticPact
-	if err := decodeDiplomaticNullableObject(raw, map[string]any{"a": &v.A, "b": &v.B, "kind": &v.Kind, "from_player_id": &v.FromPlayerID, "to_player_id": &v.ToPlayerID, "generation": &v.Generation, "started_turn": &v.StartedTurn, "ended_turn": &v.EndedTurn}, nil, map[string]bool{"ended_turn": true}); err != nil {
+	if err := decodeDiplomaticNullableObject(raw, map[string]any{"a": &v.A, "b": &v.B, "kind": &v.Kind, "from_player_id": &v.FromPlayerID, "to_player_id": &v.ToPlayerID, "generation": &v.Generation, "started_turn": &v.StartedTurn, "ended_turn": &v.EndedTurn}, map[string]any{"pollution_target": &v.PollutionTarget}, map[string]bool{"ended_turn": true}); err != nil {
 		return err
 	}
 	*p = v
@@ -45,16 +45,13 @@ func cloneNativeNegotiationState(previous, next *DiplomaticProtocolState) {
 	}
 	next.Pacts = append([]DiplomaticPact{}, previous.Pacts...)
 	for n := range next.Pacts {
-		if previous.Pacts[n].EndedTurn != nil {
-			x := *previous.Pacts[n].EndedTurn
-			next.Pacts[n].EndedTurn = &x
-		}
+		next.Pacts[n] = next.Pacts[n].Clone()
 	}
 }
 func validateNativeNegotiations(s State) error {
 	p := s.DiplomaticProtocol
 	maxPolitical := rules.OriginalMaxPlayers - 1
-	if len(p.Directions) > maxPolitical*(maxPolitical-1) || len(p.Pacts) > maxPolitical*(maxPolitical-1)/2*5 {
+	if len(p.Directions) > maxPolitical*(maxPolitical-1) || len(p.Pacts) > maxPolitical*(maxPolitical-1)/2*7 {
 		return fmt.Errorf("native bounded diplomatic slots exceeded")
 	}
 	indices := map[string]int{}
@@ -88,7 +85,7 @@ func validateNativeNegotiations(s State) error {
 		if err != nil || v.ID != id || v.ProtocolGeneration != d.Generation || v.FromPlayerID != d.FromPlayerID || v.ToPlayerID != d.ToPlayerID || v.CreatedTurn < 1 || v.CreatedTurn > s.Phase.Turn {
 			return fmt.Errorf("native negotiation birth/direction/generation rebound")
 		}
-		if err := validateNativeDiplomaticTerm(s, DiplomaticTerm{Kind: v.Kind, AdvanceID: v.AdvanceID}); err != nil {
+		if err := validateNativeDiplomaticTerm(s, v.FirstTerm()); err != nil {
 			return err
 		}
 		if v.Counter != nil {
@@ -159,6 +156,9 @@ func validateNativeNegotiations(s State) error {
 		d := nativeDirection(p, pact.FromPlayerID, pact.ToPlayerID, false)
 		if !validNativePactKind(pact.Kind) || pact.A >= pact.B || pact.A != a || pact.B != b || pacts[key] || d == nil || pact.Generation == 0 || pact.Generation > d.Generation || pact.StartedTurn < 1 || pact.StartedTurn > s.Phase.Turn || pact.EndedTurn != nil && (*pact.EndedTurn < pact.StartedTurn || *pact.EndedTurn > s.Phase.Turn) {
 			return fmt.Errorf("invalid actual native pact slot")
+		}
+		if err := validateNativePactPollutionTarget(pact, fullNativeTermsSelected(s)); err != nil {
+			return err
 		}
 		pacts[key] = true
 	}

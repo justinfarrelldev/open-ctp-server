@@ -6,6 +6,9 @@ func MovementUnitVisible(state State, playerID string, visible map[string]bool, 
 	if unit.OwnerID == playerID {
 		return true
 	}
+	if nativeMapUnitDisclosed(state, playerID, unit) {
+		return true
+	}
 	if !visible[unit.TileID] {
 		return false
 	}

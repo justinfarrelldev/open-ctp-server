@@ -169,8 +169,11 @@ func respondNativeThreat(s *State, c Command) (string, json.RawMessage, error) {
 		return "", nil, fmt.Errorf("native owner active threat capacity exhausted")
 	}
 	if payload.Accept {
-		first := DiplomaticTerm{Kind: n.Proposal.Kind, AdvanceID: n.Proposal.AdvanceID}
+		first := n.Proposal.FirstTerm()
 		if err := validateNativeDiplomaticTerm(*s, first); err != nil {
+			return "", nil, err
+		}
+		if err := preflightNativeDiplomaticTermEffects(*s, n.Proposal, []DiplomaticTerm{first}); err != nil {
 			return "", nil, err
 		}
 		if err := enactNativeDiplomaticTerm(s, n.Proposal, first); err != nil {

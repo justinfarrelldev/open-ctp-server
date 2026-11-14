@@ -1125,6 +1125,7 @@ func createArmy(state *State, actorID string, payload armyCreatePayload, runtime
 		return err
 	}
 	for _, member := range members {
+		invalidateNativeNuclearUnit(state, member.ID)
 		if member.ArmyID != "" {
 			leaveUnitArmy(state, member.ID)
 			if state.NativePhysicalOrderError != nil {
@@ -1159,6 +1160,8 @@ func joinArmy(state *State, actorID string, payload armyUnitPayload) error {
 	if !ok || first.TileID != unit.TileID {
 		return ErrObstructed
 	}
+	invalidateNativeNuclearArmy(state, army.ID)
+	invalidateNativeNuclearUnit(state, unit.ID)
 	if unit.ArmyID != "" {
 		leaveUnitArmy(state, unit.ID)
 		if state.NativePhysicalOrderError != nil {
@@ -1185,6 +1188,8 @@ func leaveUnitArmy(state *State, unitID string) {
 	if !ok || unit.ArmyID == "" {
 		return
 	}
+	invalidateNativeNuclearUnit(state, unit.ID)
+	invalidateNativeNuclearArmy(state, unit.ArmyID)
 	before := *unit
 	beforeArmies := nativeLifecycleGroupBefore(state, before)
 	army, ok := armyByID(state, unit.ArmyID)
@@ -1224,6 +1229,7 @@ func leaveArmy(state *State, actorID string, payload armyUnitPayload) error {
 	}
 	if native {
 		return createNativeSingletonArmy(state, unit.ID, "ungroup")
+
 	}
 	return nil
 }

@@ -15,6 +15,8 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	NativeDiplomaticTermsVersion      string                                `json:"native_diplomatic_terms_version,omitempty"`
+	NativeMapSharingVersion           string                                `json:"native_map_sharing_version,omitempty"`
 	DiplomaticCommandsVersion         string                                `json:"diplomatic_commands_version,omitempty"`
 	NativeGoods                       *RuntimeNativeGoods                   `json:"native_goods,omitempty"`
 	NativeUnitResetVersion            string                                `json:"native_unit_reset_version,omitempty"`
@@ -649,6 +651,12 @@ func CompileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 }
 
 func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error) {
+	if err := validateNativeDiplomaticTermsJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativeMapSharingJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validateNativeGoodsJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -884,6 +892,12 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if err := validateNativeDiplomaticTerms(runtime); err != nil {
+		return err
+	}
+	if err := validateNativeMapSharing(runtime); err != nil {
+		return err
+	}
 	if err := validateNativeUnitResetRuntime(runtime); err != nil {
 		return err
 	}

@@ -15,6 +15,7 @@ import (
 // Policies reference the ACTUAL immutable canonical identity; identity digests
 // bind records and do not authenticate caller assertions or requested chance.
 type DiplomaticProtocolState struct {
+	Commitments *NativeDiplomaticCommitments  `json:"commitments,omitempty"`
 	Version     string                        `json:"version"`
 	GameID      int64                         `json:"game_id"`
 	RulesHash   string                        `json:"rules_hash"`
@@ -24,13 +25,14 @@ type DiplomaticProtocolState struct {
 	Policies    []DiplomaticParticipantPolicy `json:"policies"`
 }
 type DiplomaticParticipantPolicy struct {
-	PolicyPhase         *NativeDiplomaticPolicyPhase `json:"policy_phase,omitempty"`
-	PlayerID            string                       `json:"player_id"`
-	NationID            string                       `json:"nation_id"`
-	NativeIdentityHash  string                       `json:"native_identity_hash"`
-	Lawful              *bool                        `json:"lawful"`
-	ThreatFollowThrough *float64                     `json:"threat_follow_through"`
-	HasLaunchedNukes    *bool                        `json:"has_launched_nukes"`
+	NuclearAttempts     []NativeDiplomaticNuclearAttempt `json:"nuclear_attempts,omitempty"`
+	PolicyPhase         *NativeDiplomaticPolicyPhase     `json:"policy_phase,omitempty"`
+	PlayerID            string                           `json:"player_id"`
+	NationID            string                           `json:"nation_id"`
+	NativeIdentityHash  string                           `json:"native_identity_hash"`
+	Lawful              *bool                            `json:"lawful"`
+	ThreatFollowThrough *float64                         `json:"threat_follow_through"`
+	HasLaunchedNukes    *bool                            `json:"has_launched_nukes"`
 }
 
 func (p *DiplomaticProtocolState) UnmarshalJSON(raw []byte) error {
@@ -38,7 +40,7 @@ func (p *DiplomaticProtocolState) UnmarshalJSON(raw []byte) error {
 		return fmt.Errorf("diplomatic protocol exceeds bound")
 	}
 	var v DiplomaticProtocolState
-	if err := decodeDiplomaticRequiredObject(raw, map[string]any{"version": &v.Version, "game_id": &v.GameID, "rules_hash": &v.RulesHash, "catalog_hash": &v.CatalogHash, "policies": &v.Policies, "directions": &v.Directions, "pacts": &v.Pacts}); err != nil {
+	if err := decodeDiplomaticObject(raw, map[string]any{"version": &v.Version, "game_id": &v.GameID, "rules_hash": &v.RulesHash, "catalog_hash": &v.CatalogHash, "policies": &v.Policies, "directions": &v.Directions, "pacts": &v.Pacts}, map[string]any{"commitments": &v.Commitments}); err != nil {
 		return err
 	}
 	*p = v
@@ -46,7 +48,7 @@ func (p *DiplomaticProtocolState) UnmarshalJSON(raw []byte) error {
 }
 func (p *DiplomaticParticipantPolicy) UnmarshalJSON(raw []byte) error {
 	var v DiplomaticParticipantPolicy
-	if err := decodeDiplomaticObject(raw, map[string]any{"player_id": &v.PlayerID, "nation_id": &v.NationID, "native_identity_hash": &v.NativeIdentityHash, "lawful": &v.Lawful, "threat_follow_through": &v.ThreatFollowThrough, "has_launched_nukes": &v.HasLaunchedNukes}, map[string]any{"policy_phase": &v.PolicyPhase}); err != nil {
+	if err := decodeDiplomaticObject(raw, map[string]any{"player_id": &v.PlayerID, "nation_id": &v.NationID, "native_identity_hash": &v.NativeIdentityHash, "lawful": &v.Lawful, "threat_follow_through": &v.ThreatFollowThrough, "has_launched_nukes": &v.HasLaunchedNukes}, map[string]any{"policy_phase": &v.PolicyPhase, "nuclear_attempts": &v.NuclearAttempts}); err != nil {
 		return err
 	}
 	*p = v
@@ -165,6 +167,9 @@ func InitializeDiplomaticProtocol(s State, p *rules.OriginalAIProgram) (State, e
 		return State{}, err
 	}
 	protocol := &DiplomaticProtocolState{Version: rules.OriginalDiplomaticCommandsVersion, RulesHash: s.Rules.ContentHash, CatalogHash: p.ContentHash(), Policies: []DiplomaticParticipantPolicy{}, Directions: []DiplomaticDirection{}, Pacts: []DiplomaticPact{}}
+	if r.NativeDiplomaticTermsVersion == rules.NativeDiplomaticTermsVersion {
+		protocol.Commitments = &NativeDiplomaticCommitments{Version: rules.NativeDiplomaticTermsVersion, Rows: []NativeDiplomaticCommitment{}}
+	}
 	indices := map[int]bool{}
 	for _, actor := range s.Players {
 		identity, err := nativeIdentityFor(s, actor.ID, r)
@@ -225,6 +230,9 @@ func validateDiplomaticProtocol(s State) error {
 			return fmt.Errorf("invalid/missing native participant policy")
 		}
 		seen[own.PlayerID] = true
+		if err := validateNativeNuclearAttempts(s, own); err != nil {
+			return err
+		}
 		if err := validateNativeDiplomaticPolicyPhase(s, own.PlayerID, own.PolicyPhase); err != nil {
 			return err
 		}
@@ -255,6 +263,9 @@ func validateDiplomaticProtocol(s State) error {
 			return fmt.Errorf("native diplomatic protocol lost actual participant policy")
 		}
 	}
+	if err := validateNativeCommitments(s, r); err != nil {
+		return err
+	}
 	return validateNativeNegotiations(s)
 }
 func cloneDiplomaticProtocol(p *DiplomaticProtocolState) *DiplomaticProtocolState {
@@ -262,8 +273,13 @@ func cloneDiplomaticProtocol(p *DiplomaticProtocolState) *DiplomaticProtocolStat
 		return nil
 	}
 	next := *p
+	next.Commitments = cloneNativeCommitments(p.Commitments)
 	next.Policies = append([]DiplomaticParticipantPolicy{}, p.Policies...)
 	for n := range next.Policies {
+		next.Policies[n].NuclearAttempts = nil
+		for _, attempt := range p.Policies[n].NuclearAttempts {
+			next.Policies[n].NuclearAttempts = append(next.Policies[n].NuclearAttempts, cloneNativeNuclearAttempt(attempt))
+		}
 		next.Policies[n].PolicyPhase = cloneNativeDiplomaticPolicyPhase(p.Policies[n].PolicyPhase)
 		if p.Policies[n].Lawful != nil {
 			v := *p.Policies[n].Lawful

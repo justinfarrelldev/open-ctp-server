@@ -23,12 +23,13 @@ type NativeDiplomaticDirectionMemory struct {
 	Birth            DiplomaticHistoryCursor        `json:"birth"`
 }
 type NativeDiplomaticState struct {
-	Callbacks     NativeDiplomaticCallbackSource               `json:"callbacks"`
-	FollowThrough []NativeDiplomaticFollowThroughMemory        `json:"follow_through"`
-	Genesis       engine.OwnNativeDiplomaticGenesisObservation `json:"genesis"`
-	Core          PersistentDiplomaticState                    `json:"core"`
-	Directions    []NativeDiplomaticDirectionMemory            `json:"directions"`
-	Pacts         []engine.DiplomaticPact                      `json:"pacts"`
+	HasLaunchedNukes bool                                         `json:"has_launched_nukes,omitempty"`
+	Callbacks        NativeDiplomaticCallbackSource               `json:"callbacks"`
+	FollowThrough    []NativeDiplomaticFollowThroughMemory        `json:"follow_through"`
+	Genesis          engine.OwnNativeDiplomaticGenesisObservation `json:"genesis"`
+	Core             PersistentDiplomaticState                    `json:"core"`
+	Directions       []NativeDiplomaticDirectionMemory            `json:"directions"`
+	Pacts            []engine.DiplomaticPact                      `json:"pacts"`
 }
 type nativeDiplomaticDelta struct {
 	Page       *DiplomaticHistoryPage     `json:"page"`
@@ -131,7 +132,7 @@ func applyNativeNegotiationFact(ctx context.Context, s *NativeDiplomaticState, e
 			return fmt.Errorf("native response borrowed missing/another generation")
 		}
 		old := d.Latest.Proposal
-		if old.ID != f.ProposalID || old.FromPlayerID != f.FromPlayerID || old.ToPlayerID != f.ToPlayerID || old.CreatedTurn != f.CreatedTurn || old.Kind != f.Term || old.AdvanceID != f.AdvanceID {
+		if old.ID != f.ProposalID || old.FromPlayerID != f.FromPlayerID || old.ToPlayerID != f.ToPlayerID || old.CreatedTurn != f.CreatedTurn || old.Kind != f.Term || old.AdvanceID != f.AdvanceID || !reflect.DeepEqual(old.FirstTerm(), e.First) {
 			return fmt.Errorf("native response changed original birth/parties/FIRST")
 		}
 		valid := false
@@ -162,9 +163,9 @@ func applyNativeNegotiationFact(ctx context.Context, s *NativeDiplomaticState, e
 			}
 		}
 	}
-	proposal := engine.DiplomaticProposal{ID: f.ProposalID, FromPlayerID: f.FromPlayerID, ToPlayerID: f.ToPlayerID, Kind: f.Term, AdvanceID: f.AdvanceID, CreatedTurn: f.CreatedTurn, ProtocolGeneration: e.Generation, Threat: e.Threat}
+	proposal := engine.DiplomaticProposal{ID: f.ProposalID, FromPlayerID: f.FromPlayerID, ToPlayerID: f.ToPlayerID, Kind: f.Term, AdvanceID: f.AdvanceID, CreatedTurn: f.CreatedTurn, ProtocolGeneration: e.Generation, Threat: e.Threat, Argument: e.First.Clone().Argument}
 	if e.Second != nil {
-		proposal.Counter = &engine.DiplomaticCounter{Second: *e.Second, CreatedTurn: *e.CounterCreatedTurn}
+		proposal.Counter = &engine.DiplomaticCounter{Second: e.Second.Clone(), CreatedTurn: *e.CounterCreatedTurn}
 	}
 	n := engine.DiplomaticNegotiation{Proposal: proposal, Stage: e.Stage, ResolvedTurn: e.ResolvedTurn}
 	if e.ResolvedTurn != nil || e.Stage == "receiver-rejected" {
@@ -252,7 +253,10 @@ func replaceNativePairPacts(s *NativeDiplomaticState, f engine.AIDiplomaticObser
 			kept = append(kept, p)
 		}
 	}
-	s.Pacts = append(kept, pacts...)
+	s.Pacts = kept
+	for _, p := range pacts {
+		s.Pacts = append(s.Pacts, p.Clone())
+	}
 	id := f.FromPlayerID
 	if id == s.Core.Identity.PlayerID {
 		id = f.ToPlayerID
@@ -262,6 +266,8 @@ func replaceNativePairPacts(s *NativeDiplomaticState, f engine.AIDiplomaticObser
 		return err
 	}
 	peer.Trade = false
+	facts := nativePactFacts(pacts, s.Core.Identity.PlayerID, peer.PlayerID)
+	peer.NativePacts = &facts
 	peer.History.PeaceActive = false
 	for _, p := range pacts {
 		if p.EndedTurn != nil {
@@ -322,6 +328,10 @@ func replayNativeDiplomacy(ctx context.Context, in ControllerInput, p *rules.Ori
 				if err := applyNativeNegotiationFact(ctx, &s, entry); err != nil {
 					return NativeDiplomacy{}, err
 				}
+			} else if f.Native.NuclearOutcome != nil || f.Native.NuclearLaunch != nil {
+				if err := foldNativeNuclearJournal(&s, f); err != nil {
+					return NativeDiplomacy{}, err
+				}
 			} else if f.Native.FollowThrough != nil {
 				if err := foldNativeOwnFollowThrough(&s, f); err != nil {
 					return NativeDiplomacy{}, err
@@ -352,6 +362,9 @@ func replayNativeDiplomacy(ctx context.Context, in ControllerInput, p *rules.Ori
 				return NativeDiplomacy{}, err
 			}
 			if f.Kind == "war" || f.Kind == "peace" {
+				if f.Kind == "war" {
+					endNativeMemoryPactsForWar(&s, f.FromPlayerID, f.ToPlayerID, f.Turn)
+				}
 				id := f.FromPlayerID
 				if id == core.Identity.PlayerID {
 					id = f.ToPlayerID
@@ -360,6 +373,8 @@ func replayNativeDiplomacy(ctx context.Context, in ControllerInput, p *rules.Ori
 				if err != nil {
 					return NativeDiplomacy{}, err
 				}
+				facts := nativePactFacts(s.Pacts, core.Identity.PlayerID, id)
+				peer.NativePacts = &facts
 				peer.Trade = f.Evidence.Trade
 				peer.History.PeaceActive = f.Evidence.Peace
 			}
@@ -400,7 +415,7 @@ func AdvanceNativeDiplomaticAttributesAndRegard(ctx context.Context, in Controll
 }
 func advanceNativeDiplomaticAttributes(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, m NativeDiplomacy, b *DiplomaticAttributesBoundary) (NativeDiplomacy, error) {
 	s := m.Snapshot()
-	core, err := advanceDiplomaticCoreAttributes(ctx, in, p, PersistentDiplomacy{state: s.Core}, b)
+	core, err := advanceDiplomaticCoreAttributes(ctx, in, p, PersistentDiplomacy{state: s.Core}, b, s.Callbacks)
 	if err != nil {
 		return NativeDiplomacy{}, err
 	}

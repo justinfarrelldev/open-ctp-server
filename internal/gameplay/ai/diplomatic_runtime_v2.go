@@ -36,6 +36,7 @@ func sortDiplomaticMotivations(in []DiplomaticMotivation) ([]DiplomaticMotivatio
 }
 
 type PersistentDiplomaticPeer struct {
+	NativePacts      *NativeDiplomaticPactFacts     `json:"native_pacts,omitempty"`
 	PlayerID         string                         `json:"player_id"`
 	Contact          bool                           `json:"contact"`
 	WarInitiator     string                         `json:"war_initiator"`
@@ -208,6 +209,9 @@ func persistentPeer(s *PersistentDiplomaticState, id string) (*PersistentDiploma
 	for n := range peer.Regard.Public {
 		peer.Regard.Public[n] = 500
 	}
+	if s.Version == NativeDiplomacyVersion {
+		peer.NativePacts = &NativeDiplomaticPactFacts{}
+	}
 	s.Peers = append(s.Peers, peer)
 	return &s.Peers[len(s.Peers)-1], nil
 }
@@ -221,7 +225,13 @@ func recomputePersistentPeer(ctx context.Context, source DiplomaticSourceSnapsho
 		d := policy.Decays[n]
 		decays[n] = &d
 	}
-	base := retail.BaseDiplomaticRegard(retail.DiplomaticTreaties{Peace: peer.History.PeaceActive, TradePact: peer.Trade})
+	treaties := retail.DiplomaticTreaties{Peace: peer.History.PeaceActive, TradePact: peer.Trade}
+	if f := peer.NativePacts; f != nil {
+		treaties.Alliance = f.Alliance
+		treaties.MilitaryPact = f.Military
+		treaties.ResearchPact = f.Research
+	}
+	base := retail.BaseDiplomaticRegard(treaties)
 	influences, view, err := recomputeSummarizedRegard(ctx, peer.Influences, retail.DiplomaticRegardRecompute{Round: int64(turn), Decay: decay, Base: base, Decays: decays})
 	if err != nil {
 		return err
@@ -261,7 +271,7 @@ func addPersistentInfluence(ctx context.Context, source DiplomaticSourceSnapshot
 // A real turn-start journal only marks this phase due. The current owned
 // Selection-boundary proof drives UpdateAttributes/cache before old-policy decay.
 // New strategy is deliberately unread here; queued motivations wait for proof.
-func advanceDiplomaticAttributesAndRegard(ctx context.Context, p *rules.OriginalAIProgram, s *PersistentDiplomaticState, turn int, quote DiplomaticIncursionQuote) error {
+func advanceDiplomaticAttributesAndRegard(ctx context.Context, p *rules.OriginalAIProgram, s *PersistentDiplomaticState, turn int, quote DiplomaticIncursionQuote, nativeSource ...NativeDiplomaticCallbackSource) error {
 	if s.NeedsStrategy || !s.AttributesPending || turn != s.Turn || s.CacheGeneration == math.MaxUint64 {
 		return fmt.Errorf("missing/repeated native diplomatic turn phase")
 	}
@@ -284,14 +294,28 @@ func advanceDiplomaticAttributesAndRegard(ctx context.Context, p *rules.Original
 			s.EnemyCountKnown = false
 		} else if peer.Regard.Effective <= 300 {
 			s.EnemyCount++
-		} else if peer.Regard.Effective >= 700 {
+		} else if peer.Regard.Effective >= 700 || peer.NativePacts.excludesIncursion() {
 			s.FriendCount++
 		}
 		policy, err := s.Source.state(peer.DiplomacyState)
 		if err != nil {
 			return err
 		}
-		if peer.TrustComplete && peer.History.PeaceActive && peer.Trust < 520 {
+
+		if peer.TrustComplete && peer.NativePacts.grantsPactTrust() {
+			if len(nativeSource) != 1 {
+				return fmt.Errorf("native pact trust source unavailable")
+			}
+			callback, err := nativeSource[0].state(peer.DiplomacyState)
+			if err != nil {
+				return err
+			}
+			peer.Trust, err = retail.ApplyDiplomaticTrustChange(peer.Trust, callback.HasPactTrustBonus)
+			if err != nil {
+				return err
+			}
+		}
+		if peer.TrustComplete && (peer.History.PeaceActive || peer.NativePacts != nil && peer.NativePacts.Ceasefire) && peer.Trust < 520 {
 			bonus := optionalDiplomaticValue(policy.NoWarTrustBonus)
 			peer.Trust, err = retail.ApplyDiplomaticTrustChange(peer.Trust, bonus)
 			if err != nil {
@@ -307,7 +331,7 @@ func advanceDiplomaticAttributesAndRegard(ctx context.Context, p *rules.Original
 			}
 		}
 
-		if !peer.History.WarActive {
+		if !peer.History.WarActive && !peer.NativePacts.excludesIncursion() {
 			// AI-064: current positive evidence is never suppressed by a stale stamp.
 			positive := false
 			for _, id := range quote.Positives {

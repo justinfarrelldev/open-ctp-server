@@ -20,13 +20,14 @@ type NativeDiplomaticRejectionCost struct {
 	Regard *int64 `json:"regard"`
 }
 type NativeDiplomaticCallbackPolicy struct {
-	Rejections    []NativeDiplomaticRejectionCost `json:"rejections"`
-	WarRegard     int64                           `json:"war_regard"`
-	WarTrust      int64                           `json:"war_trust"`
-	EmbargoRegard int64                           `json:"embargo_regard"`
-	EmbargoTrust  int64                           `json:"embargo_trust"`
-	NukeRegard    int64                           `json:"nuke_regard"`
-	NukeTrust     int64                           `json:"nuke_trust"`
+	HasPactTrustBonus int64                           `json:"has_pact_trust_bonus,omitempty"`
+	Rejections        []NativeDiplomaticRejectionCost `json:"rejections"`
+	WarRegard         int64                           `json:"war_regard"`
+	WarTrust          int64                           `json:"war_trust"`
+	EmbargoRegard     int64                           `json:"embargo_regard"`
+	EmbargoTrust      int64                           `json:"embargo_trust"`
+	NukeRegard        int64                           `json:"nuke_regard"`
+	NukeTrust         int64                           `json:"nuke_trust"`
 }
 type NativeDiplomaticCallbackSource struct {
 	Default NativeDiplomaticCallbackPolicy `json:"default"`
@@ -42,10 +43,26 @@ func nativeDiplomaticProposalTerm(id string) string {
 		return "ceasefire"
 	case "PROPOSAL_TREATY_TRADE_PACT":
 		return "trade"
+	case "PROPOSAL_TREATY_RESEARCH_PACT":
+		return "research-pact"
+	case "PROPOSAL_TREATY_POLLUTION_PACT":
+		return "pollution-pact"
 	case "PROPOSAL_TREATY_MILITARY_PACT":
 		return "military-pact"
 	case "PROPOSAL_TREATY_ALLIANCE":
 		return "alliance"
+	case "PROPOSAL_OFFER_MAP":
+		return "offer-map"
+	case "PROPOSAL_REQUEST_MAP":
+		return "request-map"
+	case "PROPOSAL_OFFER_GIVE_GOLD":
+		return "offer-give-gold"
+	case "PROPOSAL_REQUEST_GIVE_GOLD":
+		return "request-give-gold"
+	case "PROPOSAL_OFFER_GIVE_ADVANCE":
+		return "offer-give-advance"
+	case "PROPOSAL_REQUEST_GIVE_ADVANCE":
+		return "request-give-advance"
 	case "PROPOSAL_OFFER_STOP_RESEARCH":
 		return "offer-stop-research"
 	case "PROPOSAL_REQUEST_STOP_RESEARCH":
@@ -89,7 +106,7 @@ func compileNativeDiplomaticCallbacks(ctx context.Context, p *rules.OriginalAIPr
 		for _, field := range []struct {
 			key  string
 			dest *int64
-		}{{"PreemptiveAttackRegardCost", &item.dest.WarRegard}, {"PreemptiveAttackTrustCost", &item.dest.WarTrust}, {"EmbargoTradeRegardCost", &item.dest.EmbargoRegard}, {"FollowThroughTrustBonus", &item.dest.EmbargoTrust}, {"NukeCityRegardCost", &item.dest.NukeRegard}, {"UsedNukesTrustCost", &item.dest.NukeTrust}} {
+		}{{"HasPactTrustBonus", &item.dest.HasPactTrustBonus}, {"PreemptiveAttackRegardCost", &item.dest.WarRegard}, {"PreemptiveAttackTrustCost", &item.dest.WarTrust}, {"EmbargoTradeRegardCost", &item.dest.EmbargoRegard}, {"FollowThroughTrustBonus", &item.dest.EmbargoTrust}, {"NukeCityRegardCost", &item.dest.NukeRegard}, {"UsedNukesTrustCost", &item.dest.NukeTrust}} {
 			if raw, present := policy.Scalar(field.key); present {
 				value, err := strconv.ParseInt(raw, 10, 32)
 				if err != nil {

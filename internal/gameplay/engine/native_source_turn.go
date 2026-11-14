@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -160,9 +161,13 @@ func InitializeNativeSourceTurn(state *State) error {
 	}
 	candidate := *state
 	candidate.NativeSourceTurn = &NativeSourceTurnState{Version: rules.NativeTurnLifecycleVersion, RulesHash: state.Rules.ContentHash, Turn: state.Phase.Turn, Generation: 1, Stage: NativeSourceStagePlayerBegin, Actor: actor, EnteredRevision: state.Revision, EnteredSequence: state.EventSequence}
+	if err := initializeNativeMapIntelligence(&candidate, runtime); err != nil {
+		return err
+	}
 	if err := validateNativeSourceTurn(candidate, runtime); err != nil {
 		return err
 	}
+	state.NativeMapIntelligence = candidate.NativeMapIntelligence
 	state.NativeSourceTurn = candidate.NativeSourceTurn
 	return nil
 }
@@ -205,6 +210,15 @@ func ValidateNativeSourceExecutionFrame(state State, frame NativeSourceExecution
 // Engine-only actual callback entry. No caller phase/year is read, and exhausted
 // generations reject before the corresponding body/resources/IDs/RNG execute.
 func enterNativeSourceFrame(state *State, stage NativeSourceStage, actor string, prepared ...*rules.RuntimeRules) error {
+	return enterNativeSourceFrameContext(context.Background(), state, stage, actor, prepared...)
+}
+func enterNativeSourceFrameContext(ctx context.Context, state *State, stage NativeSourceStage, actor string, prepared ...*rules.RuntimeRules) error {
+	if ctx == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	var runtime *rules.RuntimeRules
 	if len(prepared) > 1 {
 		return fmt.Errorf("native source frame has multiple runtime contexts")
@@ -243,6 +257,15 @@ func enterNativeSourceFrame(state *State, stage NativeSourceStage, actor string,
 		return err
 	}
 	state.NativeSourceTurn = &next
+	if stage == NativeSourceStagePlayerBegin && runtime.NativeMapSharingVersion != "" {
+		frame, err := CurrentNativeSourceExecutionFrame(*state)
+		if err != nil {
+			return err
+		}
+		if err := BeginNativeMapUnitVision(ctx, state, frame); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

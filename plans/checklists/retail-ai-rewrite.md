@@ -2,8 +2,102 @@
 
 Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacement is not implemented.** Foundation evidence: [navigation results](../../docs/retail-ai-navigation-foundation.md).
 
+## Active execution order — finish, do not expand scope
+
+Current goal: `467222a0-33c2-4b67-8b53-68bbee33ba86`. The full AI checklist and
+all six reported issues remain required; only independent verification is excluded.
+The user's updated priority order supersedes the previous execution order:
+
+1. **Immediate: fix failing acceptance.** Preserve unchanged48-turn conquest
+   budgets/artifacts. Repair the shared six-resolver fixture and run its original
+   assertions, without presenting their former setup failures as six nuclear bugs.
+   Keep autonomous original-work-CAS/locked-factory integration as a separate
+   required gate; never weaken admission or claim body tests prove full native AI.
+   See [scope clarification](../../docs/nuclear-resolver-test-scope.md).
+2. Complete **full AI and native lifecycle** integration and acceptance.
+3. Close [performance](request-efficiency.md) and [combat](cell-combat.md) parents.
+4. Finish the **other five reported issues** and their coherent delivery. Coracle
+   ordinary selected-mask delivery is published65808cb7; shared native gates remain.
+5. Finish **route previews** and their remaining safety/execution/privacy gates.
+6. Finish **all remaining items**, including November9 economy/production work,
+   source flaw exclusions, final audits/tests and coherent atomic publication.
+
+Additive-yield candidate570 work is paused until the higher-priority acceptance
+failures are resolved. A dependency is justified only when it directly unblocks
+a named current-priority requirement; do not start unrelated work.
+
+No subagents, client implementation, historical-save repairs, auxiliary worktrees
+or side projects. Use existing tests/fixtures and normal hooks; add only tests/code
+needed to close these requirements. Checkbox counts are not completion percentages.
+
 ## Deferred by explicit user instruction (not implementation completion gates)
 - Independent original-binary traces, vendor authenticity certification and external retail parity verification are deferred, **not verified**. Do not check them as proven or block remaining implementation on Wine/reference setup. All non-independent implementation/test/privacy/replay/compatibility requirements remain in scope.
+
+## November 6 playtest additions (user-required)
+
+Detailed acceptance: [server playtest checklist](november-6-server-playtest.md).
+All six remain required alongside the existing AI/performance/combat gates.
+
+- [ ] Enforce Coracle/source movement masks across offers, paths, immediate and
+  retained movement, preserving applicable city/wonder exceptions.
+- [ ] Correct/version additive city-center yields; align actual production,
+  reports and forecasts, distinct wonder costs and old-pin compatibility.
+- [ ] Implement authoritative exact-army/group and applicable adjacent boarding,
+  with capacity allocation, atomic membership/costs/visibility and receipts.
+- [ ] Publish revision-bound public global pollution level/next-trigger/status,
+  distinguishing zero, disabled and unavailable without private-data leakage.
+- [ ] Publish viewer/candidate/revision/rules-bound read-only research forecasts
+  with exact switch-progress/rate semantics, stale protection and privacy.
+- [ ] Trace and correct proved rush-buy/hostile-movement scheduler ordering;
+  regress attacks before versus after legitimate owner-begin completion, without
+  imposing a blanket purchase ban or arbitrary production delay.
+
+## November 9 economy/production additions (user-required)
+
+Detailed acceptance: [economy/production checklist](november-9-economy-production.md).
+User later waived historical games/save support/migrations: NEW games only, no
+real-game mutations, client edits or silent immutable-pin rewriting. These three
+requirements are additional to all six November6 and full AI/performance/combat work.
+Two further server observation/preview requests are also required (no client edits).
+
+- [ ] Source-accurate versioned queue head/category/cancel/clear/repeated-edit/rush
+  progress semantics; exact75stock Warrior->Coracle retains75/6remaining at225cost,
+  rate25; future entries retain identity/progress; durable atomic/replay acceptance.
+  WORKING causal75->0 RED now75/6GREEN inactualengine/all4HTTP/TEMP SQL; explicit
+  list-versus-current-item/beginningstock sourcepolicy, actualnewlegacydefault
+  ownerclock, emptyqueue20stock/5PW andsignedoverflow/continuous-stalehead exclusions.
+  53engine/124named,88game/143named,330rules,548AInormal,244visibility/831named,
+  HTTP2/10namedcancel/rollback/exactreplay pass. Publication/actualAI Driver/full
+  default/nativeowner-year gates remainOPEN; [scoped checklist](production-queue-progress.md).
+- [ ] Coherent selected-government/fiscal human initialization on playable new-game
+  startup, including nonnative path; actual caps/effects/defaults, all modes/
+  controllers and first-turn/spending/accrual/receipt/reconnect/privacy evidence.
+- [ ] Source resource collection beyond additive city center on playable new-game
+  economy; actual radii/worker/slave/specialist/overlap/modifiers/goods/support/PW,
+  effective server city rates/prices/forecasts and execution/privacy agreement.
+  WORKING source terrain collection now selects actual worker/radius tables on
+  fresh retail startup without activating native economy/events. Real ordinary
+  founding, source full/partial ceil utilization, slaves/specialists/physical
+  overlap, forecasts/production and four-mode HTTP/TEMP SQL PW/accrual/replay
+  pass. Goods, complete modifiers/support/privacy/rollback, whole performance,
+  native/Driver and coherent publication remain open; [details](source-city-collection.md).
+
+- [ ] Queue-independent authoritative effective production/candidate forecasts:
+  actual adjusted prices, full-cost versus head-stock, stalled/unknown states,
+  revision/owner/rules/privacy and explicit server feature/client-binding contract.
+- [ ] Read-only viewer-safe revision/actor/group/destination-bound actual route
+  previews: complete/partial/blocked/unknown, valid movement-turn indicators,
+  masks/firstmove/cost/ZOC/transport/fuel/execution-equivalence and privacy; forecast
+  only, no permission grant or mere destination-line/feature-flag substitute.
+
+## Game241 attack investigation (additional user report)
+
+- [ ] Identify actual failed Warrior→Settler+Athens request and fix any reproduced
+  server defect without real-game/client writes or arbitrary combat-rule relaxation.
+  Retained404 has100movement and advertises attack; exactbody succeeds through
+  isolatedengine AND actualHTTP/TEMP SQL at405. Real241 remains404/MD5unchanged.
+  Exact error/gesture requested; no server rejection causally reproduced yet.
+  [Investigation checklist](game241-warrior-city-attack.md).
 
 ## Audit and tests
 - [x] Read current instructions/plans; verify baseline AI/visibility/freeze suites pass.
@@ -137,7 +231,7 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [x] Source-first missing-API RED/GREEN/refactor/review: native Ok_To_Rally singleton/water/land/same-continent knowledge and Goal_Too_Expensive strict >12 actual troops / >3*needed value, with existing needed-strength Known/Estimated provenance preserved. Prepared own current facts/observed connectivity are built once and reused across historical-order queries, with explicit missing/stale/partial-component semantics, owned concurrent outputs and no global continent/foreign-stat fallback. Sparse 1M-cell query/concurrency and actual13-troop/2-army expense tests pass; component-only benchmark matches small-map query cost. Full source gate/pass/controller integration remains open. [Evidence](../../docs/retail-ai-rally-eligibility.md).
 - [x] Source-first missing-API RED/GREEN/refactor/review: native NeededForGarrison typed predicate and optional allowed-departure cache proposal exclude AI-042 uninitialized non-ground/no-city writes. Actual double city/government defender bonus and compound-sum truncation, strict remaining count AND strength >= needed, known/unknown/estimated guards, no proposed update on irrelevant/blocked/unproven departures, wide count200−130 and overflow/cancellation/ownership cases pass. Actual own city/bonus/current/needed cache producers and ordinary movement/transaction/controller cadence remain open. [Evidence](../../docs/retail-ai-garrison-departure.md).
 - [x] Source-first missing-API RED/GREEN/refactor/review: actual own native TOP movement intersection/class/defender/base defense/current HP/current-city facts gate ordinary full-route fuel-safe goal movement before commands. Explicit game/actor/pin/revision/turn/city cache observations prevent stale/foreign/default garrison facts; required/unknown guards block, and nonmoves produce no deductions. Real compiled viewer/ordinary army prefix leaves actual reserve2/26 intact, rejects mechanics without proposal commit, rejects stale CAS, restores exact opaque proposal and blocks the last required garrison after restart, with no RNG. Full current/needed/bonus/cache production and controller lifecycle remain open. [Evidence](../../docs/retail-ai-owned-goal-movement.md).
-- [x] Source-first missing-API/field RED/GREEN/refactor/review: exact native building DefendersPercent double + original ordinal and current-government coefficient presence/version pins, strict kind/order/value/legacy/cache-ownership admission, ordered effective-building sum/dedup and owner-only actual city fact. Guarded ordinary movement now consumes actual projected building/government bonus and rejects contradictory caches; genuine consumption runtime RED fixed. Real ordinary movement/CAS/restart leaves actual required reserve using pinned WALL5/coefficient1 without substituted bonus. Fractional/order/zero/unknown/obsolete/destroyed/foreign-state and opt-in selected WALL15*COMMUNISM1.25=18.75 fixtures pass. Full current/needed/threat/slavery cache lifecycle/controller remains open. [Evidence](../../docs/retail-ai-native-city-defense.md).
+- [x] Source-first missing-API/field RED/GREEN/refactor/review: exact native building DefendersPercent double + original ordinal and current-government coefficient presence/version pins, strict kind/order/value/legacy/cache-ownership admission, ordered effective-building sum/dedup and owner-only actual city fact. Guarded ordinary movement now consumes actual projected building/government bonus and rejects contradictory caches; genuine consumption runtime RED fixed. Real ordinary movement/CAS/restart leaves actual required reserve using pinned WALL5/coefficient1 without substituted bonus. Fractional/order/zero/unknown/obsolete/destroyed/foreign-state and opt-in selected WALL15*COMMUNISM1.25=18.75 fixtures pass. Source follow-up fixed a Go-only getter error: economic building obsolescence does not remove a still-built physical defense bit. Runtime RED, shared combat/owner getter GREEN, physical-removal/owner/unknown checks and source literal correction retain the actual source set; no original-flaw increment. Full current/needed/threat/slavery cache lifecycle/controller remains open. [Evidence](../../docs/retail-ai-native-city-defense.md).
 - [x] Source-first missing-API RED/GREEN/refactor/review: actual own current city garrison reset/sums and needed max(all THREE active strategy counts, POP_SLAVE/2)/observer-threat*Defensive ratio, with original optional-presence policy binding and shared per-army native double compound truncation. Current orders/full positive-capacity transports are excluded without nullable cargo dereferences; missing bonus/strategy/threat remains unavailable, and outputs preserve actual/estimated provenance/cohort/revision. Real compiled projector -> produced current4/52/needed2 -> ordinary move -> fresh actual2/26 remainder/cache restart and remaining-reserve block passes, not substituted current/needed fixtures. Full production cache/event/reset/departure cadence and controller lifecycle remain open. [Evidence](../../docs/retail-ai-owned-garrisons.md).
 - [x] Source-first RED/GREEN/refactor/review: explicit immutable shared ordinary command/order/event binding for the native flat-party body excludes AI-043 duplicate500 charges and AI-044 record-zero fallback. Raw MAX_PARTY_COST presence/agreement gates new opt-in binding; one pinned Gold/Move source, native readiness and first-move clamp, human/AI equal ordinary costs, unknown/spent/fought/fuel rejection and unchanged legacy100 costs pass. Actual compiled viewer -> native pretest -> one ordinary500 payment/100MP -> canonical restart -> fresh NO_MOVEMENT with remaining500 plus stale-frame rejection passes with no RNG draws. Public owned binding/price/readiness advertisements and unsupported action-version runtime RED pass. Follow-up source ALL-top-level ExecuteOrder readiness (distinct from any-eligible TestOrderHere) is produced separately, enforced in actual grouped execution/UI and tested against ready diplomat/spent or unknown escort with actual-actor-only Move; command/UI/missing-field REDs fixed. Remaining native event bodies, cargo/fuel/variable fees, diplomatic/task/controller orchestration stay open. [Evidence](../../docs/retail-ai-shared-party-order.md).
 - [x] Source-first RED/GREEN/refactor/review: independent explicit native embassy/party command bindings preserve party-only v1 and unbound legacy behavior; typed shared embassy body excludes AI-045 missing callback debit with actual pinned Gold/Move, native ALL-member readiness, peace and ordinary relation/intelligence-rights authority. Human/AI payment/rejection/first-move/restart/no-RNG, viewer affordability/known-war/readiness and actual compiled preview -> ordinary free-gold/100MP embassy -> restart -> newly authorized embassy rights -> NO_MOVEMENT and stale-context rejection pass. Per-target immutable price lookup allocation runtime RED fixed without global cache. Remaining event bodies, full diplomacy/task/controller and cargo/fuel integration remain open. [Evidence](../../docs/retail-ai-shared-embassy-order.md).
@@ -178,7 +272,7 @@ Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacem
 - [x] Source-first missing-API/runtime RED/GREEN/refactor/review: pinned previous-strategy fiscal fields/presence/zero overlays, actual owner fiscal quote bound to actor/revision/turn/current stored pointers + EXACT raw native gov cap matching the shared ordinary effect clamp, native0..100 advertisements without legacy defaults/migration. Raw source absence is UNKNOWN (runtime RED); fractional33.3 not rounded-certified33. All101 integer fractions use source fraction round-trip, not lossy multiply certificate (Go-port RED fixed). Source PW-before-science ordinary proposal bridge respects independently known earlier callback/later unknown cap; actual PW58->accepted58 (AI-057 source fraction/truncation loss documented/excluded), science100->ordinary cap50->canonical restart/known done/no repeat/no RNG, zero PW overlay/missing/foreign/stale/current/cap/ordinary payload guards pass. AI-012 missing fiscal getter locals rejected, missing named zero payload never becomes0 (Go-port RED fixed), own-pointer/foreign economy privacy and legacy omission pass. Persistent early phase/government anarchy/script triggers/fractional ordinary economy/fresh forecasts/controller remain open. [Evidence](../../docs/retail-ai-owned-fiscal-rates.md).
 - [x] Source-first opt-in native PW STATIC catalog RED/GREEN/refactor/review: source-order/all-per-terrain effects and generic fallback, exact class masks, optional absolute MoveCost/explicit0, cost/delay0 defaults, prerequisite/obsolescence and full39-record selected closure; strict required/optional JSON, complete runtime terrain/advance/improvement references, real compiled-cache ownership and legacy omission pass full/rules-race/vet/freeze388. This does NOT fix legacy first-effect/delta execution or complete native road/ordinary construction/phase/endgame orchestration; those remain open. [Evidence](../../docs/retail-ai-native-public-works.md).
 - [x] Source-first opt-in native pipeline mechanics RED/GREEN/refactor/parent review: live one-index annual context; actual all-city first-pass/riot/resource/support/production/city/post-treasury chronology; canonical all-controller source city order; signed starvation/death/protection; cached peace/capital/current industrial/local pollution with AI-073 ownership/center-position correction; AI-067 bounded wages and AI-068 conserved real support/sales; immediate ordered city/conversion income and dead-city receipts prevent duplicate treasury. Real source-own monetary certificate/AI bridge remains distinct from unknown end-year cash. Manual ordinary sale has actual owner Inspector/closed HTTP/both-controller-four-mode management/actual selected projection/body path, no caller price. Full/race/vet/actual PG/freeze404 pass. Source player/world lifecycle, additional effects/ownership/infections, full governor/controller integration and whole-game/whole-turn acceptance remain OPEN. [Evidence](../../docs/retail-ai-economic-forecast.md).
-- [ ] Finish economic slider forecast/TestSliderSettings, build-sequence item execution, population/road/public-works/trade/endgame algorithms, viewer-fact producers and authoritative command orchestration; do not mark the whole governor complete from selectors/search alone. Empire assessment is implemented below; complete fresh economic forecasts/producers remain unfinished.
+- [ ] Finish economic slider forecast/TestSliderSettings, build-sequence item execution, population/road/public-works/trade/endgame algorithms, viewer-fact producers and authoritative command orchestration; do not mark the whole governor complete from selectors/search alone. Empire assessment is implemented below; complete fresh economic forecasts/producers remain unfinished. Uncommitted optional native route creation/contextual disband plus capture/existing-country revolt now have actual endpoint/cell/resource/freight/old-payer trader-death, source callback order and TEMP JSONB evidence; missing-history ownership fallback runtime RED fixed. Annual/retarget/other removals/new-country/source planner remain OPEN. Full579 selected/race gates still fail exactly the eight original-CAS/locked-factory cases. [Route progress](../../docs/retail-ai-native-route-lifecycle.md).
 - [x] RED/GREEN/refactor/review: exact build-sequence element dispatch, absent-versus-empty references and bounded defense fallback; population first-match/AND-window rules, integer-happiness/away-from-zero entertainer rounding and bounded food-worker radius interpolation. Source-failure requirements documented (AI-014).
 - [x] Source-first missing-API RED/GREEN/refactor: specialist category/benefit chronology, source budget/fraction rounding, direct science, retained-count accounting and absolute owned metric-specific forecast boundary. Preserve slaves/mandatory entertainers/minimum workers; explicit infeasible minima and nonproductive workers; cancellation/error/admission/conservation review tests. AI-014 deviations documented. Fresh full repository/selected-installation, affected race, vet and exact 149-file freeze gates pass; normal hook retained. Full forecast producers/commands remain unfinished.
 - [x] Missing-API RED/GREEN: source TestSliderSettings empire assessment from fresh supplied own-city forecasts; city-local food/happiness, franchise/readiness, source wage-ratio boundaries and checked arithmetic. Explicit AI-015 corrections for reversed deficit/insolvency, net-versus-gross affordability, zero income and unsafe stateful probes documented. Forecast producers/live integration remain unfinished.

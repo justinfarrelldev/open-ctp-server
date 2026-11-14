@@ -114,6 +114,9 @@ func validateDiplomaticCoreStructureFromBirth(ctx context.Context, in Controller
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		if s.Version != NativeDiplomacyVersion && peer.NativePacts != nil {
+			return fmt.Errorf("native pact facts on legacy diplomacy")
+		}
 		if s.LocalUnsupportedEffects && (peer.RegardComplete || peer.TrustComplete) {
 			return fmt.Errorf("unsupported local callback falsely recertified native totals")
 		}

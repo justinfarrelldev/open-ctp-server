@@ -27,25 +27,26 @@ const (
 )
 
 type TileProjection struct {
-	NativeConnectivity *rules.NativeConnectivityCell `json:"native_connectivity,omitempty"`
-	InfluenceCityID    *string                       `json:"influence_city_id,omitempty"`
-	ID                 string                        `json:"id"`
-	X                  int                           `json:"x"`
-	Y                  int                           `json:"y"`
-	Terrain            string                        `json:"terrain"`
-	River              *bool                         `json:"river,omitempty"`
-	RiverGeometry      *engine.RiverGeometry         `json:"river_geometry,omitempty"`
-	GoodID             *string                       `json:"good_id,omitempty"`
-	Ruin               *bool                         `json:"ruin,omitempty"`
-	OwnerID            *string                       `json:"owner_id,omitempty"`
-	Yields             *engine.TileYield             `json:"yields,omitempty"`
-	YieldContext       string                        `json:"yield_context,omitempty"`
-	MovementCost       *int                          `json:"movement_cost,omitempty"`
-	Pollution          int                           `json:"pollution,omitempty"`
-	Stale              bool                          `json:"stale"`
-	Observed           int                           `json:"observed_turn"`
-	Planning           *TilePlanning                 `json:"planning,omitempty"`
-	Overlays           []TileOverlayProjection       `json:"overlays,omitempty"`
+	MapOverlays        *engine.NativeMapOverlaySnapshot `json:"map_overlays,omitempty"`
+	NativeConnectivity *rules.NativeConnectivityCell    `json:"native_connectivity,omitempty"`
+	InfluenceCityID    *string                          `json:"influence_city_id,omitempty"`
+	ID                 string                           `json:"id"`
+	X                  int                              `json:"x"`
+	Y                  int                              `json:"y"`
+	Terrain            string                           `json:"terrain"`
+	River              *bool                            `json:"river,omitempty"`
+	RiverGeometry      *engine.RiverGeometry            `json:"river_geometry,omitempty"`
+	GoodID             *string                          `json:"good_id,omitempty"`
+	Ruin               *bool                            `json:"ruin,omitempty"`
+	OwnerID            *string                          `json:"owner_id,omitempty"`
+	Yields             *engine.TileYield                `json:"yields,omitempty"`
+	YieldContext       string                           `json:"yield_context,omitempty"`
+	MovementCost       *int                             `json:"movement_cost,omitempty"`
+	Pollution          int                              `json:"pollution,omitempty"`
+	Stale              bool                             `json:"stale"`
+	Observed           int                              `json:"observed_turn"`
+	Planning           *TilePlanning                    `json:"planning,omitempty"`
+	Overlays           []TileOverlayProjection          `json:"overlays,omitempty"`
 }
 
 type TileOverlayProjection struct {
@@ -70,52 +71,53 @@ type UnitFuelProjection struct {
 }
 
 type UnitProjection struct {
-	NativeMovement     *engine.NativeUnitMovement `json:"native_movement,omitempty"`
-	NativeHealth       *engine.NativeUnitHealth   `json:"native_health,omitempty"`
-	NativeTransit      *engine.NativeUnitTransit  `json:"native_transit,omitempty"`
-	ActionState        *engine.UnitActionState    `json:"action_state,omitempty"`
-	Fuel               *UnitFuelProjection        `json:"fuel,omitempty"`
-	ID                 string                     `json:"id"`
-	TypeID             string                     `json:"type_id,omitempty"`
-	OwnerID            string                     `json:"owner_id"`
-	TileID             string                     `json:"tile_id"`
-	TransportID        string                     `json:"transport_id,omitempty"`
-	ArmyID             string                     `json:"army_id,omitempty"`
-	Fortified          bool                       `json:"fortified"`
-	Asleep             bool                       `json:"asleep,omitempty"`
-	Veteran            bool                       `json:"veteran,omitempty"`
-	Domain             string                     `json:"domain,omitempty"`
-	Movement           int                        `json:"movement,omitempty"`
-	MaxMovement        int                        `json:"max_movement,omitempty"`
-	FirstMove          *bool                      `json:"first_move,omitempty"`
-	CargoCapacity      int                        `json:"cargo_capacity,omitempty"`
-	CargoDomains       []string                   `json:"cargo_domains,omitempty"`
-	CargoClasses       []string                   `json:"cargo_classes,omitempty"`
-	Size               string                     `json:"size,omitempty"`
-	Upkeep             int                        `json:"upkeep,omitempty"`
-	ShieldHunger       int                        `json:"shield_hunger,omitempty"`
-	FoodHunger         int                        `json:"food_hunger,omitempty"`
-	NeedsNoSupport     bool                       `json:"needs_no_support,omitempty"`
-	IsProfessional     bool                       `json:"is_professional,omitempty"`
-	IsSpecialForces    bool                       `json:"is_special_forces,omitempty"`
-	ZOC                bool                       `json:"zoc,omitempty"`
-	Attack             int                        `json:"attack,omitempty"`
-	Defense            int                        `json:"defense,omitempty"`
-	Ranged             int                        `json:"ranged,omitempty"`
-	BombardRange       int                        `json:"bombard_range,omitempty"`
-	BombRounds         int                        `json:"bomb_rounds,omitempty"`
-	ActiveDefenseRange int                        `json:"active_defense_range,omitempty"`
-	Strength           int                        `json:"strength,omitempty"`
-	Armor              int                        `json:"armor,omitempty"`
-	Firepower          int                        `json:"firepower,omitempty"`
-	Health             int                        `json:"health,omitempty"`
-	MaxHealth          int                        `json:"max_health,omitempty"`
-	VisibilityRange    int                        `json:"visibility_range,omitempty"`
-	InSpace            bool                       `json:"in_space,omitempty"`
-	ReentryTileID      string                     `json:"reentry_tile_id,omitempty"`
-	ReentryTurns       int                        `json:"reentry_turns,omitempty"`
-	SettleCityTypeID   string                     `json:"settle_city_type_id,omitempty"`
-	Effects            []engine.Effect            `json:"effects,omitempty"`
+	MapIntelligence    *engine.NativeMapUnitIntelligence `json:"map_intelligence,omitempty"`
+	NativeMovement     *engine.NativeUnitMovement        `json:"native_movement,omitempty"`
+	NativeHealth       *engine.NativeUnitHealth          `json:"native_health,omitempty"`
+	NativeTransit      *engine.NativeUnitTransit         `json:"native_transit,omitempty"`
+	ActionState        *engine.UnitActionState           `json:"action_state,omitempty"`
+	Fuel               *UnitFuelProjection               `json:"fuel,omitempty"`
+	ID                 string                            `json:"id"`
+	TypeID             string                            `json:"type_id,omitempty"`
+	OwnerID            string                            `json:"owner_id"`
+	TileID             string                            `json:"tile_id"`
+	TransportID        string                            `json:"transport_id,omitempty"`
+	ArmyID             string                            `json:"army_id,omitempty"`
+	Fortified          bool                              `json:"fortified"`
+	Asleep             bool                              `json:"asleep,omitempty"`
+	Veteran            bool                              `json:"veteran,omitempty"`
+	Domain             string                            `json:"domain,omitempty"`
+	Movement           int                               `json:"movement,omitempty"`
+	MaxMovement        int                               `json:"max_movement,omitempty"`
+	FirstMove          *bool                             `json:"first_move,omitempty"`
+	CargoCapacity      int                               `json:"cargo_capacity,omitempty"`
+	CargoDomains       []string                          `json:"cargo_domains,omitempty"`
+	CargoClasses       []string                          `json:"cargo_classes,omitempty"`
+	Size               string                            `json:"size,omitempty"`
+	Upkeep             int                               `json:"upkeep,omitempty"`
+	ShieldHunger       int                               `json:"shield_hunger,omitempty"`
+	FoodHunger         int                               `json:"food_hunger,omitempty"`
+	NeedsNoSupport     bool                              `json:"needs_no_support,omitempty"`
+	IsProfessional     bool                              `json:"is_professional,omitempty"`
+	IsSpecialForces    bool                              `json:"is_special_forces,omitempty"`
+	ZOC                bool                              `json:"zoc,omitempty"`
+	Attack             int                               `json:"attack,omitempty"`
+	Defense            int                               `json:"defense,omitempty"`
+	Ranged             int                               `json:"ranged,omitempty"`
+	BombardRange       int                               `json:"bombard_range,omitempty"`
+	BombRounds         int                               `json:"bomb_rounds,omitempty"`
+	ActiveDefenseRange int                               `json:"active_defense_range,omitempty"`
+	Strength           int                               `json:"strength,omitempty"`
+	Armor              int                               `json:"armor,omitempty"`
+	Firepower          int                               `json:"firepower,omitempty"`
+	Health             int                               `json:"health,omitempty"`
+	MaxHealth          int                               `json:"max_health,omitempty"`
+	VisibilityRange    int                               `json:"visibility_range,omitempty"`
+	InSpace            bool                              `json:"in_space,omitempty"`
+	ReentryTileID      string                            `json:"reentry_tile_id,omitempty"`
+	ReentryTurns       int                               `json:"reentry_turns,omitempty"`
+	SettleCityTypeID   string                            `json:"settle_city_type_id,omitempty"`
+	Effects            []engine.Effect                   `json:"effects,omitempty"`
 }
 
 type CityProjection struct {
@@ -218,6 +220,7 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
+	NativeMapSharingVersion           string                                      `json:"native_map_sharing_version,omitempty"`
 	DiplomaticActiveThreatCapacity    int                                         `json:"diplomatic_active_threat_capacity,omitempty"`
 	DiplomaticCommandsVersion         string                                      `json:"diplomatic_commands_version,omitempty"`
 	NativeStrategicCityMetricsVersion string                                      `json:"native_strategic_city_metrics_version,omitempty"`
@@ -544,7 +547,7 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 			continue
 		}
 		if observation, ok := memory[tile.ID]; ok {
-			projected := TileProjection{ID: tile.ID, X: tile.X, Y: tile.Y, Terrain: observation.Terrain, River: copyValue(observation.River), GoodID: copyValue(observation.GoodID), Ruin: copyValue(observation.Ruin), OwnerID: copyValue(observation.OwnerID), InfluenceCityID: copyValue(observation.InfluenceCityID), Stale: true, Observed: observation.Turn}
+			projected := TileProjection{ID: tile.ID, X: tile.X, Y: tile.Y, Terrain: observation.Terrain, River: copyValue(observation.River), GoodID: copyValue(observation.GoodID), Ruin: copyValue(observation.Ruin), OwnerID: copyValue(observation.OwnerID), InfluenceCityID: copyValue(observation.InfluenceCityID), MapOverlays: cloneMapOverlays(observation.MapOverlays), Stale: true, Observed: observation.Turn}
 			applyInspection(&projected, observation.Inspection)
 			result.Tiles = append(result.Tiles, projected)
 			if observation.CityID != "" {
@@ -557,6 +560,7 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 			return Projection{}, err
 		}
 	}
+	mapIntelligence := engine.NativeMapUnitIntelligenceForViewer(state, playerID)
 	for index, unit := range state.Units {
 		if index%256 == 0 {
 			if err := ctx.Err(); err != nil {
@@ -567,6 +571,10 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 			projected := UnitProjection{ID: unit.ID, TypeID: unit.TypeID, OwnerID: unit.OwnerID, TileID: unit.TileID, TransportID: unit.TransportID, ArmyID: unit.ArmyID, Fortified: unit.Fortified}
 			if unit.OwnerID != playerID {
 				projected.Effects = publicTargetEffects(unit.Effects)
+				if intel, ok := mapIntelligence[unit.ID]; ok {
+					copy := intel
+					projected.MapIntelligence = &copy
+				}
 			}
 			if unit.OwnerID == playerID {
 				projected.Domain, projected.Movement, projected.MaxMovement = unit.Domain, unit.Movement, unit.MaxMovement
@@ -846,6 +854,7 @@ func rulesProjection(state engine.State) *RulesProjection {
 		}
 	}
 	return &RulesProjection{
+		NativeMapSharingVersion:           runtime.NativeMapSharingVersion,
 		DiplomaticActiveThreatCapacity:    diplomaticActiveThreatCapacity(runtime.DiplomaticCommandsVersion),
 		DiplomaticCommandsVersion:         runtime.DiplomaticCommandsVersion,
 		NativeStrategicCityMetricsVersion: runtime.NativeStrategicCityMetricsVersion,
@@ -2849,4 +2858,13 @@ func diplomaticActiveThreatCapacity(version string) int {
 		return rules.OriginalDiplomaticActiveThreatCapacity
 	}
 	return 0
+}
+
+func cloneMapOverlays(v *engine.NativeMapOverlaySnapshot) *engine.NativeMapOverlaySnapshot {
+	if v == nil {
+		return nil
+	}
+	copy := *v
+	copy.Overlays = append([]engine.NativeMapOverlay{}, v.Overlays...)
+	return &copy
 }

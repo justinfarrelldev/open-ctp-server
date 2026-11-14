@@ -33,7 +33,7 @@ func observeDiplomaticIncursions(ctx context.Context, in ControllerInput, peers 
 	result := DiplomaticIncursionQuote{Version: diplomaticIncursionQuoteVersion, Identity: in.Identity(), Revision: in.Projection.Revision, Turn: in.Projection.Turn, Positives: []string{}, Unknown: []string{}}
 	contacts := map[string]bool{}
 	for _, peer := range peers {
-		if peer.Contact && !peer.History.WarActive {
+		if peer.Contact && !peer.History.WarActive && !peer.NativePacts.excludesIncursion() {
 			contacts[peer.PlayerID] = true
 		}
 	}
@@ -158,7 +158,7 @@ func advancePersistentDiplomaticAttributes(ctx context.Context, in ControllerInp
 	}
 	return advanceDiplomaticCoreAttributes(ctx, in, p, m, b)
 }
-func advanceDiplomaticCoreAttributes(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, m PersistentDiplomacy, b *DiplomaticAttributesBoundary) (PersistentDiplomacy, error) {
+func advanceDiplomaticCoreAttributes(ctx context.Context, in ControllerInput, p *rules.OriginalAIProgram, m PersistentDiplomacy, b *DiplomaticAttributesBoundary, nativeSource ...NativeDiplomaticCallbackSource) (PersistentDiplomacy, error) {
 	sequence := uint64(0)
 	hash := ""
 	if in.Work != nil {
@@ -183,7 +183,7 @@ func advanceDiplomaticCoreAttributes(ctx context.Context, in ControllerInput, p 
 	if err := validateDiplomaticIncursionQuote(in, s, copy.quote); err != nil {
 		return PersistentDiplomacy{}, err
 	}
-	if err := advanceDiplomaticAttributesAndRegard(ctx, p, &s, s.Turn, copy.quote); err != nil {
+	if err := advanceDiplomaticAttributesAndRegard(ctx, p, &s, s.Turn, copy.quote, nativeSource...); err != nil {
 		return PersistentDiplomacy{}, err
 	}
 	s.AttributesFrame = &DiplomaticAttributesFrame{Turn: in.Projection.Turn, Revision: in.Projection.Revision, Sequence: in.EventSequence}
@@ -197,7 +197,7 @@ func validateDiplomaticIncursionQuote(in ControllerInput, s PersistentDiplomatic
 	}
 	contacts := map[string]bool{}
 	for _, peer := range s.Peers {
-		if peer.Contact && !peer.History.WarActive {
+		if peer.Contact && !peer.History.WarActive && !peer.NativePacts.excludesIncursion() {
 			contacts[peer.PlayerID] = true
 		}
 	}

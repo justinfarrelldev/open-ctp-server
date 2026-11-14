@@ -501,9 +501,14 @@ func executeNativeNuclearAttackContext(ctx context.Context, state *State, actor 
 	consumeFirstMove(weapon)
 	setWarState(state, actor, city.OwnerID, true)
 	if cityProtectedFromNuclearAttack(*state, *city) {
+		if state.AIObservationTrace != nil && state.AIObservationTrace.nuclearExecution != nil {
+			state.AIObservationTrace.nuclearExecution.protected = true
+		}
 		removeUnitAndCargo(state, weapon.ID)
 		return EventNuclearAttackFailed, nil
 	}
+	recordNativeDiplomaticNuclearLaunch(state, actor)
+	recordNativeNuclearLaunchObservation(state, actor, city.OwnerID, "nuke-city", request.UnitID, request.TargetCityID)
 	detonateNukeAtCity(state, city.ID, weapon.ID, runtime)
 	removeUnitAndCargo(state, request.UnitID)
 	return EventNuclearAttack, nil

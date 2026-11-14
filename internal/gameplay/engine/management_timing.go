@@ -60,5 +60,8 @@ func applyManagementCommand(next State, command Command, runtime *rules.RuntimeR
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
+	if err := scheduleNativeDiplomaticNuclearIntents(&next, command.ActorPlayerID, runtime, sources); err != nil {
+		return State{}, nil, Result{}, err
+	}
 	return finalizeApply(next, command, event, payload, combat, sources)
 }

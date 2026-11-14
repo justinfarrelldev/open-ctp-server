@@ -821,6 +821,8 @@ func plantNuke(state *State, unit *Unit, city *City, actorNation *Nation, target
 			return EventNukeFailed, json.RawMessage(`{"disclosed":true}`), nil
 		}
 	}
+	recordNativeDiplomaticNuclearLaunch(state, unit.OwnerID)
+	recordNativeNuclearLaunchObservation(state, unit.OwnerID, city.OwnerID, "plant-nuke", unit.ID, city.ID)
 	cityID, cityTileID := city.ID, city.TileID
 	if city.Population >= 3 {
 		killed := city.Population * nukePopulationPercent(runtime) / 100

@@ -136,6 +136,7 @@ func BeginNativeDiplomaticPolicyPhase(ctx context.Context, s *State, actor strin
 	if err := validateNativeDiplomaticPolicyPhase(*s, actor, phase); err != nil {
 		return err
 	}
+	cancelNativeNuclearAttempts(s, func(a NativeDiplomaticNuclearAttempt) bool { return a.PlayerID == actor })
 	policy.PolicyPhase = phase
 	return nil
 }

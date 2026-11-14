@@ -49,6 +49,7 @@ type AIObservationBatch struct {
 // execution. Initial Apply cloning discards any caller-supplied trace. Internal
 // trial/round clones explicitly copy entries, sharing only immutable geometry.
 type aiObservationTrace struct {
+	nuclearExecution    *nativeNuclearExecution
 	nativeArmyCommandID string
 	nativeArmyMints     map[nativeArmyMintKey]uint64
 	physicalQueue       map[nativePhysicalQueueKey]*NativeQueuedPhysicalBinding
@@ -68,6 +69,7 @@ func copyAIObservationTrace(next *State, previous State) {
 		return
 	}
 	trace := *previous.AIObservationTrace
+	trace.nuclearExecution = nil
 	trace.diplomacy = cloneDiplomaticObservations(trace.diplomacy)
 	trace.nativeArmyMints = copyNativeArmyMints(trace.nativeArmyMints)
 	trace.physicalQueue = cloneNativePhysicalQueueBatch(trace.physicalQueue)
@@ -92,6 +94,11 @@ func observesAIOwner(state *State, owner string) bool {
 	return false
 }
 func recordAICityObservation(state *State, kind string, city City, previousPopulation int) {
+	// Lost is the shared actual death/ownership callback, including humans.
+	// Lifetime invalidation must precede observer filtering and same-ID reuse.
+	if kind == AICityLost {
+		invalidateNativeNuclearCity(state, city.ID)
+	}
 	if !observesAIOwner(state, city.OwnerID) {
 		return
 	}

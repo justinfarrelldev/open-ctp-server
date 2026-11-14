@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/justinfarrelldev/open-ctp-server/internal/ctp2rng"
@@ -17,6 +18,7 @@ type nativeFollowThroughPayload struct {
 	Threats         []NativeDiplomaticThreatReference `json:"threats"`
 }
 type NativeDiplomaticFollowThroughEvidence struct {
+	Nuclear         *NativeDiplomaticNuclearAttempt   `json:"nuclear,omitempty"`
 	PhaseGeneration uint64                            `json:"phase_generation"`
 	Threats         []NativeDiplomaticThreatReference `json:"threats"`
 	Removed         []string                          `json:"removed"`
@@ -27,7 +29,7 @@ type NativeDiplomaticFollowThroughEvidence struct {
 func (v *NativeDiplomaticFollowThroughEvidence) UnmarshalJSON(raw []byte) error {
 	type plain NativeDiplomaticFollowThroughEvidence
 	var x plain
-	if err := decodeNativeGenesisObject(raw, &x); err != nil {
+	if err := decodeDiplomaticObject(raw, map[string]any{"phase_generation": &x.PhaseGeneration, "threats": &x.Threats, "removed": &x.Removed, "war_declared": &x.WarDeclared, "embargo_set": &x.EmbargoSet}, map[string]any{"nuclear": &x.Nuclear}); err != nil {
 		return err
 	}
 	*v = NativeDiplomaticFollowThroughEvidence(x)
@@ -40,6 +42,9 @@ func nativeFollowThroughRoll(s *State, chance float64) (bool, error) {
 	return float64(s.RetailRNG.Next(100)) < chance*100, nil
 }
 func applyDiplomaticFollowThroughCommand(s *State, c Command) (string, json.RawMessage, error) {
+	return applyDiplomaticFollowThroughCommandContext(context.Background(), s, c)
+}
+func applyDiplomaticFollowThroughCommandContext(ctx context.Context, s *State, c Command) (string, json.RawMessage, error) {
 	runtime, err := runtimeRulesForState(*s)
 	if err != nil {
 		return "", nil, err
@@ -58,17 +63,20 @@ func applyDiplomaticFollowThroughCommand(s *State, c Command) (string, json.RawM
 	if err != nil {
 		return "", nil, err
 	}
-	// Until the corrected shared ordinary physical preflight/resolver dependency
-	// is available, never use legacy free nuclearAttack or a discarded execution
-	// as a permission/RNG probe. Reject the whole compound trial before any draw.
-	for _, ref := range payload.Threats {
-		if ref.Kind == "destroy-city" {
-			return "", nil, fmt.Errorf("native nuclear physical preflight unavailable")
-		}
+	physics, err := prepareNativeDestroyPhysics(ctx, *s, c.ActorPlayerID, payload.TargetPlayerID, payload.Threats)
+	if err != nil {
+		return "", nil, err
 	}
 	policy := nativeParticipantPolicy(s, c.ActorPlayerID)
 	if policy == nil || policy.Lawful == nil || policy.ThreatFollowThrough == nil {
 		return "", nil, fmt.Errorf("actual native own policy unavailable")
+	}
+	for _, ref := range payload.Threats {
+		if ref.Kind == "destroy-city" {
+			if err := validateNativeDestroyAttemptCapacity(policy, payload.TargetPlayerID, phase.Generation); err != nil {
+				return "", nil, err
+			}
+		}
 	}
 	d := nativeDirection(s.DiplomaticProtocol, c.ActorPlayerID, payload.TargetPlayerID, false)
 	eligibleKinds := make(map[string]bool, len(payload.Threats))
@@ -121,6 +129,24 @@ func applyDiplomaticFollowThroughCommand(s *State, c Command) (string, json.RawM
 		}
 		// Source always retires embargo, independently of chance; a war miss above
 		// retains its own threat. First actual end date is never rewritten.
+		id := active.ID
+		if err := retireNativeActiveThreat(d, id, s.Phase.Turn, threatFollowedThrough); err != nil {
+			return "", nil, err
+		}
+		result.Removed = append(result.Removed, id)
+	}
+	if active := oldestNativeActiveThreat(d, "destroy-city"); active != nil && eligibleKinds["destroy-city"] {
+		var ref NativeDiplomaticThreatReference
+		for _, r := range payload.Threats {
+			if r.Kind == "destroy-city" {
+				ref = r
+			}
+		}
+		attempt, err := applyNativeDestroyAttempt(ctx, s, c.ActorPlayerID, payload.TargetPlayerID, phase.Generation, ref, physics)
+		if err != nil {
+			return "", nil, err
+		}
+		result.Nuclear = &attempt
 		id := active.ID
 		if err := retireNativeActiveThreat(d, id, s.Phase.Turn, threatFollowedThrough); err != nil {
 			return "", nil, err

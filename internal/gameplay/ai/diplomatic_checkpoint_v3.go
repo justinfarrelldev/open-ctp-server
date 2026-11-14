@@ -33,8 +33,11 @@ func validateNativeDiplomaticStructure(ctx context.Context, in ControllerInput, 
 	if in.Projection.OwnDiplomaticGenesis == nil || !reflect.DeepEqual(s.Genesis, *in.Projection.OwnDiplomaticGenesis) {
 		return fmt.Errorf("native source birth changed/unavailable")
 	}
-	if s.Core.NativeIdentityHash == "" || len(s.Core.Pending) != 0 || s.Directions == nil || s.Pacts == nil || s.FollowThrough == nil || len(s.FollowThrough) > 31 || len(s.Directions) > 62 || len(s.Pacts) > 155 {
+	if s.Core.NativeIdentityHash == "" || len(s.Core.Pending) != 0 || s.Directions == nil || s.Pacts == nil || s.FollowThrough == nil || len(s.FollowThrough) > 31 || len(s.Directions) > 62 || len(s.Pacts) > 217 {
 		return fmt.Errorf("native summary missing actual identity/closed bounded direction/pact shape")
+	}
+	if err := validateNativePactFacts(s); err != nil {
+		return err
 	}
 	seen := map[string]bool{}
 	for _, d := range s.Directions {

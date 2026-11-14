@@ -12,6 +12,9 @@ import (
 )
 
 func nativeDiplomacyFixture(t *testing.T) (engine.State, *rules.OriginalAIProgram, ControllerInput) {
+	return nativeDiplomacyConfiguredFixture(t, nil)
+}
+func nativeDiplomacyConfiguredFixture(t *testing.T, configure func(*engine.State)) (engine.State, *rules.OriginalAIProgram, ControllerInput) {
 	t.Helper()
 	p := persistentDiplomacyProgram(t)
 	s, _ := observedResearchStopsFixture(t)
@@ -41,6 +44,9 @@ func nativeDiplomacyFixture(t *testing.T) (engine.State, *rules.OriginalAIProgra
 	for n := range s.Players {
 		index := n + 1
 		s.Players[n].NativeIndex = &index
+	}
+	if configure != nil {
+		configure(&s)
 	}
 	for n := range s.Nations {
 		s.Nations[n].CivilizationID = "CIV"

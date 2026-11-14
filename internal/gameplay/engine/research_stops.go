@@ -165,6 +165,9 @@ func validateResearchStopsPrepared(state State, prepared *stateValidationRules) 
 		present = present || len(relation.ResearchStops) > 0
 	}
 	for _, proposal := range state.Proposals {
+		if state.DiplomaticProtocol != nil && nativeAdvanceTerm(proposal.Kind) {
+			continue
+		}
 		present = present || isResearchStopKind(proposal.Kind) || proposal.AdvanceID != ""
 	}
 	if !present {
@@ -182,6 +185,9 @@ func validateResearchStopsPrepared(state State, prepared *stateValidationRules) 
 		return fmt.Errorf("research stops require pinned initialized native history")
 	}
 	for _, proposal := range state.Proposals {
+		if state.DiplomaticProtocol != nil && nativeAdvanceTerm(proposal.Kind) {
+			continue
+		}
 		if isResearchStopKind(proposal.Kind) && proposal.CreatedTurn > state.Phase.Turn {
 			return fmt.Errorf("research stop proposal date is future")
 		}

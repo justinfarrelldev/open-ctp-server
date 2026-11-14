@@ -14,6 +14,7 @@ var canonicalSourceJSONGuards = []struct {
 	fields   []string
 	validate func([]byte) error
 }{
+	{[]string{"native_map_intelligence"}, validateNativeMapIntelligenceJSON},
 	{[]string{"diplomatic_protocol"}, validateDiplomaticProtocolJSON},
 	{[]string{"native_good_values"}, validateNativeWorldGoodsJSON},
 	{[]string{"native_trade_routes", "units"}, validateNativeTradeStateJSON},
@@ -27,7 +28,7 @@ var canonicalSourceJSONGuards = []struct {
 }
 
 // Scan the state root ONCE, then give each unchanged guard only its relevant
-// envelopes. A large rules pin must not be reparsed by ten unrelated native
+// envelopes. A large rules pin must not be reparsed by eleven unrelated native
 // guards. Preserve original field order, duplicate envelopes, decoded key casing
 // and raw child bytes: a map/unmarshal/remarshal would lose last-field attacks.
 func validateCanonicalSourceJSONForDecode(raw []byte) error {

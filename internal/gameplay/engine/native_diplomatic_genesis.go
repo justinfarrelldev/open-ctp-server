@@ -238,6 +238,11 @@ func initializeBornNativeDiplomaticGenesis(s *State, actor string, runtime *rule
 	if err := initializeBornNativeDiplomaticProtocol(&trial, actor, runtime); err != nil {
 		return err
 	}
+	trial.NativeMapIntelligence = cloneNativeMapIntelligence(s.NativeMapIntelligence)
+	if err := initializeNativeMapRecipient(&trial, actor, runtime); err != nil {
+		return err
+	}
+	s.NativeMapIntelligence = trial.NativeMapIntelligence
 	s.NativeDiplomaticGenesis = copy
 	s.DiplomaticProtocol = trial.DiplomaticProtocol
 	return nil

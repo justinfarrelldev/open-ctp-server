@@ -29,6 +29,9 @@ func diplomaticProtocolProgram(t *testing.T) *rules.OriginalAIProgram {
 // Actual parent fresh identity helper consumes raw civilization mappings and
 // explicit setup genders. Full game/latent/read/locked-submit wiring is separate.
 func diplomaticProtocolFixture(t *testing.T) (State, *rules.OriginalAIProgram) {
+	return diplomaticProtocolConfiguredFixture(t, nil)
+}
+func diplomaticProtocolConfiguredFixture(t *testing.T, configure func(*rules.RuntimeRules)) (State, *rules.OriginalAIProgram) {
 	t.Helper()
 	s := runtimeStartedState(t)
 	p := diplomaticProtocolProgram(t)
@@ -46,6 +49,9 @@ func diplomaticProtocolFixture(t *testing.T) (State, *rules.OriginalAIProgram) {
 		t.Fatal(err)
 	}
 	r.RandomPolicy = ctp2rng.Version
+	if configure != nil {
+		configure(&r)
+	}
 	raw, hash, err := rules.CanonicalRuntimeDefinitions(r)
 	if err != nil {
 		t.Fatal(err)

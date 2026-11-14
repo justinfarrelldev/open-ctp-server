@@ -35,3 +35,29 @@ func TestDiplomaticV3ClosedActorAdmissionDoesNotLoosenV2(t *testing.T) {
 		t.Fatal("missing actual effect list became known empty")
 	}
 }
+
+func TestDiplomaticV3NuclearLaunchAdmissionIsOwnOnlyAndClosed(t *testing.T) {
+	f := engine.AIDiplomaticObservation{PlayerID: "own", Turn: 1, Kind: "native-protocol", FromPlayerID: "own", ToPlayerID: "peer", Native: &engine.AIDiplomaticProtocolObservation{Version: rules.OriginalDiplomaticCommandsVersion, NuclearLaunch: &engine.NativeDiplomaticNuclearLaunchEvidence{Kind: "nuke-city", UnitID: "weapon", CityID: "city"}}}
+	raw, _ := json.Marshal(f)
+	var object map[string]json.RawMessage
+	_ = json.Unmarshal(raw, &object)
+	delete(object, "ordinal")
+	raw, _ = json.Marshal(object)
+	if _, err := admitActorDiplomaticFactV3(raw, "own", 0, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admitActorDiplomaticFactV3(raw, "peer", 0, 1); err == nil {
+		t.Fatal("receiver got sender private history")
+	}
+	if _, err := admitActorDiplomaticFactV2(raw, "own", 0, 1); err == nil {
+		t.Fatal("V2 acquired new nuclear history")
+	}
+	f.Native.NuclearLaunch.Kind = "queued"
+	raw, _ = json.Marshal(f)
+	_ = json.Unmarshal(raw, &object)
+	delete(object, "ordinal")
+	raw, _ = json.Marshal(object)
+	if _, err := admitActorDiplomaticFactV3(raw, "own", 0, 1); err == nil {
+		t.Fatal("queued intent became actual launch")
+	}
+}

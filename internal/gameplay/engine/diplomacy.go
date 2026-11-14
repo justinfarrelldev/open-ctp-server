@@ -12,10 +12,11 @@ type contactPayload struct {
 }
 
 type proposeAgreementPayload struct {
-	AdvanceID      string `json:"advance_id,omitempty"`
-	ProposalID     string `json:"proposal_id"`
-	TargetPlayerID string `json:"target_player_id"`
-	Kind           string `json:"kind"`
+	Argument       *DiplomaticTermArgument `json:"argument,omitempty"`
+	AdvanceID      string                  `json:"advance_id,omitempty"`
+	ProposalID     string                  `json:"proposal_id"`
+	TargetPlayerID string                  `json:"target_player_id"`
+	Kind           string                  `json:"kind"`
 }
 
 type respondAgreementPayload struct {
@@ -83,7 +84,7 @@ func establishContact(state *State, actorID string, payload contactPayload) (str
 }
 
 func proposeAgreement(state *State, actorID string, payload proposeAgreementPayload) (string, json.RawMessage, error) {
-	if payload.ProposalID == "" || !validAgreementKind(payload.Kind) || !playersCanRelate(*state, actorID, payload.TargetPlayerID) {
+	if payload.Argument != nil || payload.ProposalID == "" || !validAgreementKind(payload.Kind) || !playersCanRelate(*state, actorID, payload.TargetPlayerID) {
 		return "", nil, errors.New("diplomacy proposal is invalid")
 	}
 	if isResearchStopKind(payload.Kind) || payload.AdvanceID != "" {

@@ -204,9 +204,10 @@ type RNGSource interface {
 }
 
 type Sources struct {
-	Clock Clock
-	IDs   IDSource
-	RNG   RNGSource
+	nativeNuclearQueue *NativeDiplomaticNuclearQueueReference
+	Clock              Clock
+	IDs                IDSource
+	RNG                RNGSource
 	// Canonical-side read-only authentication, installed by the locked gateway.
 	VerifyAIEvidence func(AIEvidenceRequest) error
 	// Installed/overridden by the same locked command gateway, after old-work CAS.
@@ -445,6 +446,7 @@ type DiplomaticRelation struct {
 }
 
 type DiplomaticProposal struct {
+	Argument           *DiplomaticTermArgument `json:"argument,omitempty"`
 	Threat             *DiplomaticThreatDetail `json:"threat,omitempty"`
 	ProtocolGeneration uint64                  `json:"protocol_generation,omitempty"`
 	Counter            *DiplomaticCounter      `json:"counter,omitempty"`
@@ -526,23 +528,24 @@ type TurnPolicyState struct {
 // FogObservation contains only facts observed by this player. Nil metadata means
 // unknown (including legacy saves), never a request to backfill hidden authority.
 type FogObservation struct {
-	InfluenceCityID *string         `json:"influence_city_id,omitempty"`
-	PlayerID        string          `json:"player_id"`
-	TileID          string          `json:"tile_id"`
-	Turn            int             `json:"turn"`
-	Terrain         string          `json:"terrain"`
-	River           *bool           `json:"river,omitempty"`
-	GoodID          *string         `json:"good_id,omitempty"`
-	Ruin            *bool           `json:"ruin,omitempty"`
-	OwnerID         *string         `json:"owner_id,omitempty"`
-	Inspection      *TileInspection `json:"inspection,omitempty"`
-	CityID          string          `json:"city_id,omitempty"`
-	CityOwnerID     string          `json:"city_owner_id,omitempty"`
-	CityName        string          `json:"city_name,omitempty"`
-	CityTypeID      string          `json:"city_type_id,omitempty"`
-	CityPopulation  *int            `json:"city_population,omitempty"`
-	CityArt         *CityArt        `json:"city_art,omitempty"`
-	CityEffects     []Effect        `json:"city_effects,omitempty"`
+	MapOverlays     *NativeMapOverlaySnapshot `json:"map_overlays,omitempty"`
+	InfluenceCityID *string                   `json:"influence_city_id,omitempty"`
+	PlayerID        string                    `json:"player_id"`
+	TileID          string                    `json:"tile_id"`
+	Turn            int                       `json:"turn"`
+	Terrain         string                    `json:"terrain"`
+	River           *bool                     `json:"river,omitempty"`
+	GoodID          *string                   `json:"good_id,omitempty"`
+	Ruin            *bool                     `json:"ruin,omitempty"`
+	OwnerID         *string                   `json:"owner_id,omitempty"`
+	Inspection      *TileInspection           `json:"inspection,omitempty"`
+	CityID          string                    `json:"city_id,omitempty"`
+	CityOwnerID     string                    `json:"city_owner_id,omitempty"`
+	CityName        string                    `json:"city_name,omitempty"`
+	CityTypeID      string                    `json:"city_type_id,omitempty"`
+	CityPopulation  *int                      `json:"city_population,omitempty"`
+	CityArt         *CityArt                  `json:"city_art,omitempty"`
+	CityEffects     []Effect                  `json:"city_effects,omitempty"`
 }
 
 type RNGDomainState struct {
@@ -585,7 +588,8 @@ type Audit struct {
 
 // State is the complete versioned dynamic authority. Storage bytes retain audit timestamps; gameplay hashes exclude them.
 type State struct {
-	NativeGoodValues *NativeWorldGoodValues `json:"native_good_values,omitempty"`
+	NativeGoodValues      *NativeWorldGoodValues      `json:"native_good_values,omitempty"`
+	NativeMapIntelligence *NativeMapIntelligenceState `json:"native_map_intelligence,omitempty"`
 	// Execution-only DENY guard: isolated mechanical probes are not source events.
 	NativeSourcePreflight    bool                          `json:"-"`
 	NativeTradeRoutes        *NativeTradeRouteState        `json:"native_trade_routes,omitempty"`
@@ -638,13 +642,14 @@ type State struct {
 }
 
 type Command struct {
-	AI             *AIWorkTransition `json:"ai,omitempty"`
-	SchemaVersion  int               `json:"schema_version"`
-	ID             string            `json:"id"`
-	ActorPlayerID  string            `json:"actor_player_id"`
-	IdempotencyKey string            `json:"idempotency_key,omitempty"`
-	Type           string            `json:"type"`
-	Payload        json.RawMessage   `json:"payload,omitempty"`
+	NativeDiplomaticIntent *NativeDiplomaticNuclearQueueReference `json:"native_diplomatic_intent,omitempty"`
+	AI                     *AIWorkTransition                      `json:"ai,omitempty"`
+	SchemaVersion          int                                    `json:"schema_version"`
+	ID                     string                                 `json:"id"`
+	ActorPlayerID          string                                 `json:"actor_player_id"`
+	IdempotencyKey         string                                 `json:"idempotency_key,omitempty"`
+	Type                   string                                 `json:"type"`
+	Payload                json.RawMessage                        `json:"payload,omitempty"`
 }
 
 type Event struct {
@@ -689,6 +694,9 @@ func ApplyContext(ctx context.Context, state State, command Command, pin RulesPi
 	if err := ctx.Err(); err != nil {
 		return State{}, nil, Result{}, err
 	}
+	if command.NativeDiplomaticIntent != nil {
+		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
+	}
 	if state.NativeSourcePreflight {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
@@ -728,6 +736,9 @@ func ApplyContext(ctx context.Context, state State, command Command, pin RulesPi
 	}
 	eventType, eventPayload, combatResult, err := applyValidatedMutation(&next, command, runtime, sources)
 	if err != nil {
+		return State{}, nil, Result{}, err
+	}
+	if err := scheduleNativeDiplomaticNuclearIntents(&next, command.ActorPlayerID, runtime, sources); err != nil {
 		return State{}, nil, Result{}, err
 	}
 	return finalizeApply(next, command, eventType, eventPayload, combatResult, sources)
@@ -808,7 +819,11 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 		if sources.nativeParticipantProgress != nil {
 			stage = NativeSourceStagePlayerBegin
 		}
-		if err := enterNativeSourceFrame(state, stage, command.ActorPlayerID, runtime); err != nil {
+		ctx := sources.context
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		if err := enterNativeSourceFrameContext(ctx, state, stage, command.ActorPlayerID, runtime); err != nil {
 			return "", nil, nil, err
 		}
 	}
@@ -838,7 +853,20 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 		eventType, err = applyMovementOrder(state, command, runtime)
 	case CommandSetGovernor:
 		eventType, err = setGovernor(state, command, runtime)
-	case CommandSetWar, CommandEstablishContact, CommandProposeAgreement, CommandRespondAgreement, CommandCounterAgreement, CommandThreatenAgreement, CommandRespondThreat, CommandSetEmbargo, CommandDiplomaticFollowThrough, CommandCancelResearchStop:
+	case CommandDiplomaticFollowThrough:
+		eventType, eventPayload, err = applyDiplomaticFollowThroughCommandContext(sources.context, state, command)
+	case CommandNuclearAttack:
+		if command.NativeDiplomaticIntent != nil {
+			eventType, err = executeQueuedNativeDiplomaticNuclear(sources.context, state, command, sources)
+		} else if runtime != nil && runtime.NativeNuclearAttack != nil {
+			var request NativeNuclearAttackRequest
+			if err = decodePayload(command.Payload, &request); err == nil {
+				eventType, err = executeNativeNuclearAttackContext(sources.context, state, command.ActorPlayerID, request, runtime)
+			}
+		} else {
+			eventType, err = applyUnitCommand(state, command, runtime)
+		}
+	case CommandSetWar, CommandEstablishContact, CommandProposeAgreement, CommandRespondAgreement, CommandCounterAgreement, CommandThreatenAgreement, CommandRespondThreat, CommandSetEmbargo, CommandCancelResearchStop:
 		eventType, eventPayload, err = applyDiplomacyCommand(state, command)
 	case CommandSetGovernment, CommandSetScienceRate, CommandSetPublicWorksRate, CommandSetSocialPolicy, CommandSetReadiness:
 		eventType, eventPayload, err = applyGovernmentCommand(state, command, runtime)
@@ -880,6 +908,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 		}
 		pruneMovementOrders(state)
 		recordAIOrdinaryBody(state, command, eventType, eventPayload)
+
 	}
 	if captureErr := finishAIPhysicalBody(state, physicalRecorder, eventType, err); captureErr != nil && err == nil {
 		return "", nil, nil, captureErr
@@ -934,7 +963,7 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 		if err := decodePayload(command.Payload, &request); err != nil {
 			return State{}, nil, Result{}, err
 		}
-		if err := PreflightNativeNuclearAttack(context.Background(), next, command.ActorPlayerID, request); err != nil {
+		if err := PreflightNativeNuclearAttack(sources.context, next, command.ActorPlayerID, request); err != nil {
 			return State{}, nil, Result{}, err
 		}
 		city, known := cityByID(next, request.TargetCityID)
@@ -992,6 +1021,9 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 		if err != nil {
 			return State{}, nil, Result{}, err
 		}
+		if err := scheduleNativeDiplomaticNuclearIntents(&next, command.ActorPlayerID, runtime, sources); err != nil {
+			return State{}, nil, Result{}, err
+		}
 		return finalizeApply(next, command, eventType, eventPayload, combatResult, sources)
 	}
 	var replayBaseline State
@@ -1022,8 +1054,21 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 			}
 			continue
 		}
-		trial, replayedEventType, replayedEventPayload, err := planningCommandTrial(next, replayed, runtime, sources)
+		replaySources := sources
+		if replayed.NativeDiplomaticIntent != nil {
+			replaySources.nativeNuclearQueue = replayed.NativeDiplomaticIntent
+		}
+		trial, replayedEventType, replayedEventPayload, err := planningCommandTrial(next, replayed, runtime, replaySources)
 		if err != nil {
+			if replayed.NativeDiplomaticIntent != nil {
+				if sources.context != nil && sources.context.Err() != nil {
+					return State{}, nil, Result{}, sources.context.Err()
+				}
+				if err := rejectNativeQueuedNuclear(&next, replayed); err != nil {
+					return State{}, nil, Result{}, err
+				}
+				continue
+			}
 			suppressed, suppressErr := planningOrderValidAtBaseline(replayBaseline, replayed, runtime, sources)
 			if suppressErr != nil {
 				return State{}, nil, Result{}, suppressErr
@@ -1125,7 +1170,7 @@ func preflightPlanningCommand(state State, command Command, runtime *rules.Runti
 			return err
 		}
 		state.Phase.ResolutionLocked = true
-		return PreflightNativeNuclearAttack(context.Background(), state, command.ActorPlayerID, request)
+		return PreflightNativeNuclearAttack(sources.context, state, command.ActorPlayerID, request)
 	}
 	state.Phase.ResolutionLocked = true
 	// Ordinary mechanical preflight is not an actual physical execution frame
@@ -1219,6 +1264,9 @@ func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) error {
 
 func ValidateState(state State) error {
 	prepared := stateValidationRules{pin: state.Rules}
+	if err := validateNativeMapIntelligence(state); err != nil {
+		return err
+	}
 	if err := validateNativeWorldGoodValues(state); err != nil {
 		return err
 	}
@@ -1698,6 +1746,7 @@ func cloneIntMap(input map[string]int) map[string]int {
 func cloneStateForNormalization(state State) State {
 	state.NativeGoodValues = cloneNativeWorldGoodValues(state.NativeGoodValues)
 	state.NativeTradeRoutes = cloneNativeTradeState(state.NativeTradeRoutes)
+	state.NativeMapIntelligence = cloneNativeMapIntelligence(state.NativeMapIntelligence)
 	state.NativeSourceTurn = cloneNativeSourceTurn(state.NativeSourceTurn)
 	state.NativeArmyRoster = cloneNativeArmyRoster(state.NativeArmyRoster)
 	state.NativeLifecycleJournal = cloneNativeLifecycleJournal(state.NativeLifecycleJournal)

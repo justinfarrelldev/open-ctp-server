@@ -1225,6 +1225,12 @@ func endOwnerGame(state *State, owner string) {
 }
 
 func setTerminal(state *State, winner, reason string) {
+	if state.NativeMapIntelligence != nil {
+		for n := range state.NativeMapIntelligence.Recipients {
+			invalidateNativeMapRecipient(state, state.NativeMapIntelligence.Recipients[n].PlayerID)
+		}
+	}
+	cancelNativeNuclearAttempts(state, func(NativeDiplomaticNuclearAttempt) bool { return true })
 	state.Terminal = TerminalState{Ended: true, Reason: reason, WinningPlayerID: winner}
 	state.Phase.ResolutionLocked = true
 	state.Deadlines = nil

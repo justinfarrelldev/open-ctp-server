@@ -3,16 +3,19 @@ package engine
 import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 
 type OwnNativeDiplomacyObservation struct {
-	PolicyPhase *NativeDiplomaticPolicyPhase   `json:"policy_phase,omitempty"`
-	Version     string                         `json:"version"`
-	PlayerID    string                         `json:"player_id"`
-	GameID      int64                          `json:"game_id"`
-	Revision    int64                          `json:"revision"`
-	Turn        int                            `json:"turn"`
-	RulesHash   string                         `json:"rules_hash"`
-	CatalogHash string                         `json:"catalog_hash"`
-	Directions  []OwnNativeDiplomaticDirection `json:"directions"`
-	Pacts       []DiplomaticPact               `json:"pacts"`
+	Commitments      []NativeDiplomaticCommitment      `json:"commitments,omitempty"`
+	DirectedAdvances []NativeDirectedAdvanceDisclosure `json:"directed_advances,omitempty"`
+	NuclearAttempts  []NativeDiplomaticNuclearAttempt  `json:"nuclear_attempts,omitempty"`
+	PolicyPhase      *NativeDiplomaticPolicyPhase      `json:"policy_phase,omitempty"`
+	Version          string                            `json:"version"`
+	PlayerID         string                            `json:"player_id"`
+	GameID           int64                             `json:"game_id"`
+	Revision         int64                             `json:"revision"`
+	Turn             int                               `json:"turn"`
+	RulesHash        string                            `json:"rules_hash"`
+	CatalogHash      string                            `json:"catalog_hash"`
+	Directions       []OwnNativeDiplomaticDirection    `json:"directions"`
+	Pacts            []DiplomaticPact                  `json:"pacts"`
 }
 type OwnNativeDiplomaticDirection struct {
 	FromPlayerID string                 `json:"from_player_id"`
@@ -42,9 +45,14 @@ func (i *Inspector) OwnNativeDiplomacy(owner string) *OwnNativeDiplomacyObservat
 	}
 	p := i.state.DiplomaticProtocol
 	result := &OwnNativeDiplomacyObservation{Version: p.Version, PlayerID: owner, GameID: p.GameID, Revision: i.state.Revision, Turn: i.state.Phase.Turn, RulesHash: p.RulesHash, CatalogHash: p.CatalogHash, Directions: []OwnNativeDiplomaticDirection{}, Pacts: []DiplomaticPact{}}
+	result.Commitments, _ = OwnNativeDiplomaticCommitments(i.state, owner)
+	result.DirectedAdvances = nativeDirectedAdvanceDisclosures(i.state, owner)
 	for _, policy := range p.Policies {
 		if policy.PlayerID == owner {
 			result.PolicyPhase = cloneNativeDiplomaticPolicyPhase(policy.PolicyPhase)
+			for _, attempt := range policy.NuclearAttempts {
+				result.NuclearAttempts = append(result.NuclearAttempts, cloneNativeNuclearAttempt(attempt))
+			}
 			break
 		}
 	}
@@ -65,12 +73,7 @@ func (i *Inspector) OwnNativeDiplomacy(owner string) *OwnNativeDiplomacyObservat
 	}
 	for _, pact := range p.Pacts {
 		if pact.A == owner || pact.B == owner {
-			copy := pact
-			if pact.EndedTurn != nil {
-				x := *pact.EndedTurn
-				copy.EndedTurn = &x
-			}
-			result.Pacts = append(result.Pacts, copy)
+			result.Pacts = append(result.Pacts, pact.Clone())
 		}
 	}
 	return result

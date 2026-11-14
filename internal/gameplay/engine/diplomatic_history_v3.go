@@ -10,10 +10,12 @@ import (
 const AIDiplomaticObservationVersion3 = "ctp2-ai-own-diplomatic-events-v3"
 
 type AIDiplomaticProtocolObservation struct {
-	FollowThrough *NativeDiplomaticFollowThroughEvidence `json:"follow_through,omitempty"`
-	Version       string                                 `json:"version"`
-	Negotiation   *NativeNegotiationEvidence             `json:"negotiation,omitempty"`
-	Embargo       *NativeEmbargoEvidence                 `json:"embargo,omitempty"`
+	NuclearOutcome *NativeDiplomaticNuclearAttempt        `json:"nuclear_outcome,omitempty"`
+	NuclearLaunch  *NativeDiplomaticNuclearLaunchEvidence `json:"nuclear_launch,omitempty"`
+	FollowThrough  *NativeDiplomaticFollowThroughEvidence `json:"follow_through,omitempty"`
+	Version        string                                 `json:"version"`
+	Negotiation    *NativeNegotiationEvidence             `json:"negotiation,omitempty"`
+	Embargo        *NativeEmbargoEvidence                 `json:"embargo,omitempty"`
 }
 type NativeNegotiationEvidence struct {
 	ActorPlayerID      string                  `json:"actor_player_id"`
@@ -37,7 +39,7 @@ type NativeEmbargoEvidence struct {
 
 func (v *AIDiplomaticProtocolObservation) UnmarshalJSON(raw []byte) error {
 	var value AIDiplomaticProtocolObservation
-	if err := decodeDiplomaticObject(raw, map[string]any{"version": &value.Version}, map[string]any{"negotiation": &value.Negotiation, "embargo": &value.Embargo, "follow_through": &value.FollowThrough}); err != nil {
+	if err := decodeDiplomaticObject(raw, map[string]any{"version": &value.Version}, map[string]any{"negotiation": &value.Negotiation, "embargo": &value.Embargo, "follow_through": &value.FollowThrough, "nuclear_outcome": &value.NuclearOutcome, "nuclear_launch": &value.NuclearLaunch}); err != nil {
 		return err
 	}
 	*v = value
@@ -84,12 +86,7 @@ func nativePairPacts(s State, a, b string) []DiplomaticPact {
 		if p.A != a || p.B != b {
 			continue
 		}
-		copy := p
-		if p.EndedTurn != nil {
-			x := *p.EndedTurn
-			copy.EndedTurn = &x
-		}
-		result = append(result, copy)
+		result = append(result, p.Clone())
 	}
 	return result
 }
@@ -98,7 +95,7 @@ func recordNativeNegotiationObservation(s *State, c Command, n DiplomaticNegotia
 		return
 	}
 	proposal := n.Proposal
-	evidence := &NativeNegotiationEvidence{ActorPlayerID: c.ActorPlayerID, Generation: proposal.ProtocolGeneration, Stage: n.Stage, First: DiplomaticTerm{Kind: proposal.Kind, AdvanceID: proposal.AdvanceID}, Enacted: []DiplomaticTerm{}, Pacts: nativePairPacts(*s, proposal.FromPlayerID, proposal.ToPlayerID), ResearchStops: []ResearchStopAgreement{}}
+	evidence := &NativeNegotiationEvidence{ActorPlayerID: c.ActorPlayerID, Generation: proposal.ProtocolGeneration, Stage: n.Stage, First: proposal.FirstTerm(), Enacted: []DiplomaticTerm{}, Pacts: nativePairPacts(*s, proposal.FromPlayerID, proposal.ToPlayerID), ResearchStops: []ResearchStopAgreement{}}
 	if proposal.Counter != nil {
 		second := proposal.Counter.Second
 		evidence.Second = &second
@@ -152,6 +149,9 @@ func ValidateAIDiplomaticObservationV3(f AIDiplomaticObservation, actor string, 
 	if f.PlayerID != actor || actor == "" || (actor != f.FromPlayerID && actor != f.ToPlayerID) || f.FromPlayerID == "" || f.ToPlayerID == "" || f.FromPlayerID == f.ToPlayerID || f.Turn < 1 || f.Turn > turn || f.Evidence != nil || f.Reason != "" || f.Native == nil || f.Native.Version != rules.OriginalDiplomaticCommandsVersion || nativeDiplomaticVariantCount(f.Native) != 1 {
 		return fmt.Errorf("foreign/unbound native protocol observation")
 	}
+	if f.Native.NuclearOutcome != nil || f.Native.NuclearLaunch != nil {
+		return validateNativeNuclearObservation(f, actor)
+	}
 	if e := f.Native.FollowThrough; e != nil {
 		if actor != f.FromPlayerID || f.ProposalID != "" || f.Term != "" || f.AdvanceID != "" || f.CreatedTurn != 0 || f.Accept || e.PhaseGeneration == 0 || e.Threats == nil || len(e.Threats) < 1 || len(e.Threats) > 3 || e.Removed == nil || len(e.Removed) > 3 {
 			return fmt.Errorf("foreign/invalid own follow-through effect evidence")
@@ -175,6 +175,26 @@ func ValidateAIDiplomaticObservationV3(f AIDiplomaticObservation, actor string, 
 			}
 			removed[id] = true
 		}
+		if (e.Nuclear != nil) != (kinds["destroy-city"] != "") {
+			return fmt.Errorf("destroy follow-through lacks exact typed nuclear decision")
+		}
+		if a := e.Nuclear; a != nil {
+			if err := validateNativeNuclearAttempt(*a, f.Turn); err != nil {
+				return err
+			}
+			if a.PlayerID != actor || a.TargetPlayerID != f.ToPlayerID || a.PhaseGeneration != e.PhaseGeneration || a.CreatedTurn != f.Turn || a.Status == "cancelled" || a.Status == "rejected" || a.Status == "launched" || a.Status == "fizzle" || a.Status == "crashed" {
+				return fmt.Errorf("pure nuclear intent fabricated physical outcome")
+			}
+			found := false
+			for _, ref := range e.Threats {
+				if ref.Kind == "destroy-city" {
+					found = ref == a.Threat
+				}
+			}
+			if !found {
+				return fmt.Errorf("nuclear intent borrowed another actual threat")
+			}
+		}
 		if kinds["trade-embargo"] != "" && !removed[kinds["trade-embargo"]] || kinds["destroy-city"] != "" && !removed[kinds["destroy-city"]] || e.WarDeclared && !removed[kinds["declare-war"]] || e.EmbargoSet && (!removed[kinds["trade-embargo"]] || e.WarDeclared) {
 			return fmt.Errorf("follow-through credited unbound effect")
 		}
@@ -187,10 +207,10 @@ func ValidateAIDiplomaticObservationV3(f AIDiplomaticObservation, actor string, 
 		return validateNativePactEvidence(f, e.Pacts)
 	}
 	e := f.Native.Negotiation
-	if e.Generation == 0 || f.ProposalID == "" || f.CreatedTurn < 1 || f.CreatedTurn > f.Turn || e.First.Kind != f.Term || e.First.AdvanceID != f.AdvanceID || !validNativeTermKind(e.First.Kind) || isResearchStopKind(e.First.Kind) != (e.First.AdvanceID != "") || e.Enacted == nil || e.Pacts == nil || e.ResearchStops == nil || len(e.Enacted) > 2 || len(e.ResearchStops) > 2 {
+	if e.Generation == 0 || f.ProposalID == "" || f.CreatedTurn < 1 || f.CreatedTurn > f.Turn || e.First.Kind != f.Term || e.First.AdvanceID != f.AdvanceID || ValidateNativeDiplomaticTermShape(e.First) != nil || e.Enacted == nil || e.Pacts == nil || e.ResearchStops == nil || len(e.Enacted) > 2 || len(e.ResearchStops) > 2 {
 		return fmt.Errorf("invalid actual native negotiation birth/terms")
 	}
-	if e.Second != nil && (!validNativeTermKind(e.Second.Kind) || isResearchStopKind(e.Second.Kind) != (e.Second.AdvanceID != "")) {
+	if e.Second != nil && ValidateNativeDiplomaticTermShape(*e.Second) != nil {
 		return fmt.Errorf("invalid typed native second term")
 	}
 	if (e.Second == nil) != (e.CounterCreatedTurn == nil) || e.CounterCreatedTurn != nil && (*e.CounterCreatedTurn < f.CreatedTurn || *e.CounterCreatedTurn > f.Turn) {
@@ -268,7 +288,7 @@ func validateNativeResearchStopEvidence(f AIDiplomaticObservation, stops []Resea
 	return nil
 }
 func validateNativePactEvidence(f AIDiplomaticObservation, pacts []DiplomaticPact) error {
-	if len(pacts) > 5 {
+	if len(pacts) > 7 {
 		return fmt.Errorf("native pair pact evidence exceeds closed set")
 	}
 	seen := map[string]bool{}
@@ -277,6 +297,9 @@ func validateNativePactEvidence(f AIDiplomaticObservation, pacts []DiplomaticPac
 		from, to := sortedPlayers(p.FromPlayerID, p.ToPlayerID)
 		if p.A != a || p.B != b || from != a || to != b || !validNativePactKind(p.Kind) || seen[p.Kind] || p.Generation == 0 || p.StartedTurn < 1 || p.StartedTurn > f.Turn || p.EndedTurn != nil && (*p.EndedTurn < p.StartedTurn || *p.EndedTurn > f.Turn) {
 			return fmt.Errorf("foreign/invalid native pact evidence")
+		}
+		if err := validateNativePactPollutionTarget(p, p.PollutionTarget != nil); err != nil {
+			return err
 		}
 		seen[p.Kind] = true
 	}
@@ -302,6 +325,12 @@ func recordDiplomaticWarBoundaryV3(s *State, from, to string, before, after bool
 
 func nativeDiplomaticVariantCount(n *AIDiplomaticProtocolObservation) int {
 	count := 0
+	if n.NuclearOutcome != nil {
+		count++
+	}
+	if n.NuclearLaunch != nil {
+		count++
+	}
 	if n.Negotiation != nil {
 		count++
 	}

@@ -188,6 +188,10 @@ func NativePhysicalUnitMutated(state *State, before Unit) error {
 	if nativeTraderPresent(*state, before.ID) {
 		return fmt.Errorf("actual trader is not an ordinary physical/GiveUnit mutation subject")
 	}
+	if before.OwnerID != after.OwnerID || before.TypeID != after.TypeID || before.InSpace != after.InSpace || before.TransportID != after.TransportID || before.ArmyID != after.ArmyID {
+		invalidateNativeNuclearUnit(state, before.ID)
+		invalidateNativeMapUnit(state, before.ID)
+	}
 	p := state.NativePhysicalOrder
 	if err := physicalCheckBefore(p, before); err != nil {
 		return err
@@ -288,6 +292,8 @@ func NativePhysicalUnitRemoving(state *State, id string) error {
 	if !known {
 		return fmt.Errorf("actual removed physical unit absent")
 	}
+	invalidateNativeNuclearUnit(state, id)
+	invalidateNativeMapUnit(state, id)
 	if u.CargoCapacity > 0 {
 		n, known := physicalCargoRow(state.NativePhysicalOrder, id)
 		if !known || len(state.NativePhysicalOrder.Cargo[n].UnitIDs) > 0 {
@@ -334,6 +340,8 @@ func nativePhysicalUnitDeparting(state *State, id string) (*nativePhysicalUnitDe
 	if err := unsupportNativeReadinessUnit(state, *u); err != nil {
 		return nil, err
 	}
+	invalidateNativeNuclearUnit(state, id)
+	invalidateNativeMapUnit(state, id)
 	recordAIPhysicalRemoval(state, *u)
 	departure := &nativePhysicalUnitDeparture{state: state, id: id, typeID: u.TypeID, owner: u.OwnerID, tile: u.TileID, transport: u.TransportID, army: u.ArmyID, capacity: u.CargoCapacity, inSpace: u.InSpace}
 	n, _ := physicalActorRow(p, u.OwnerID)

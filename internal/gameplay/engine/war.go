@@ -33,6 +33,11 @@ func applyWarStateCommand(state *State, command Command) (string, json.RawMessag
 }
 
 func setWarState(state *State, playerAID, playerBID string, atWar bool) {
+	if !atWar {
+		cancelNativeNuclearAttempts(state, func(a NativeDiplomaticNuclearAttempt) bool {
+			return a.PlayerID == playerAID && a.TargetPlayerID == playerBID || a.PlayerID == playerBID && a.TargetPlayerID == playerAID
+		})
+	}
 	left, right := playerAID, playerBID
 	if right < left {
 		left, right = right, left
