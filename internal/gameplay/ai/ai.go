@@ -385,18 +385,26 @@ func projectedScienceRateCandidates(projection visibility.Projection) []Candidat
 }
 
 func projectedAISciencePercent(projection visibility.Projection) int {
+	desired := 100
 	if projection.Rules != nil && projection.Rules.AI != nil {
 		for _, strategy := range projection.Rules.AI.Strategies {
-			if strategy.SciencePercent <= 0 {
-				continue
+			if strategy.SciencePercent > 0 {
+				desired = min(strategy.SciencePercent, 100)
+				break
 			}
-			if strategy.SciencePercent > 100 {
-				return 100
-			}
-			return strategy.SciencePercent
 		}
 	}
-	return 100
+	// OwnFiscalRates quotes the ordinary engine's actual clamp, including
+	// current government effects. A requested rate above an already achieved
+	// cap is legal but has no effect; repeatedly choosing it would consume the
+	// production worker's entire action budget. Missing cap stays unknown.
+	if projection.Diplomacy != nil && projection.Diplomacy.FiscalRates != nil {
+		cap := projection.Diplomacy.FiscalRates.MaxSciencePercent
+		if cap != nil && *cap >= 0 && *cap <= 100 {
+			desired = min(desired, *cap)
+		}
+	}
+	return desired
 }
 
 func projectedPublicWorksRateCandidates(projection visibility.Projection) []Candidate {

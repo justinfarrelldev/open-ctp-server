@@ -83,7 +83,7 @@
     },
     {
       "path": "internal/gameplay/ai/ai.go",
-      "sha256": "e06707422a36319d6cb71bf0b75112e2c870adaa922a435dc784b50a8187c8e4"
+      "sha256": "0ded9c8c1fdf758774b30c98c44c55d973b852996c427d6eea2042ee21be89dc"
     },
     {
       "path": "internal/gameplay/ai/analysis_forces.go",
