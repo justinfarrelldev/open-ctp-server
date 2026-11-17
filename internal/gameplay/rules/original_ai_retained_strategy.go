@@ -104,24 +104,26 @@ func (p *OriginalAIProgram) AdvanceRetainedStrategy(previous OriginalAIRetainedS
 	if len(overlays) > MaxRetainedStrategyRecords {
 		return zero, nil, fmt.Errorf("retained source overlay batch exceeds bound")
 	}
-	base, known := p.Record("Strategy", previous.Base)
-	if !known || base.Record.ID != previous.Base {
+	// Only canonical identity is read here. The actual composer below still
+	// resolves/owns every field; cloning full records for these checks is waste.
+	base, known := p.recordIdentity("Strategy", previous.Base)
+	if !known || base != previous.Base {
 		return zero, nil, fmt.Errorf("noncanonical/unavailable retained source base")
 	}
 	combined := make([]string, 0, len(previous.Overlays)+len(overlays))
 	for _, id := range previous.Overlays {
-		record, known := p.Record("Strategy", id)
-		if !known || record.Record.ID != id {
+		recordID, known := p.recordIdentity("Strategy", id)
+		if !known || recordID != id {
 			return zero, nil, fmt.Errorf("noncanonical/unavailable retained source overlay")
 		}
 		combined = append(combined, id)
 	}
 	for _, id := range overlays {
-		record, known := p.Record("Strategy", id)
+		recordID, known := p.recordIdentity("Strategy", id)
 		if !known {
 			return zero, nil, fmt.Errorf("unavailable next source overlay")
 		}
-		combined = append(combined, record.Record.ID)
+		combined = append(combined, recordID)
 	}
 	seen := make(map[string]bool, len(combined))
 	retained := make([]string, 0, len(combined))

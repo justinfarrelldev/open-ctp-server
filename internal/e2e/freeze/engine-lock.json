@@ -1863,7 +1863,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_retained_strategy.go",
-      "sha256": "03397cce226d8290a46f1420411ef02e5734d82e6e2c58a24278bf76947c32e4"
+      "sha256": "8943834ccdb6301a34579336d8866da7c271fe196da0e11879030cb0fbdb0464"
     },
     {
       "path": "internal/gameplay/rules/original_ai_schema.go",
