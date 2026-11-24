@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/governorpolicy"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
@@ -41,6 +42,21 @@ func governorBuildProgram(t *testing.T, missing bool, omitSequenceRules ...bool)
 
 // Governor::GetBuildListRecord, ComputeDesiredUnits, ComputeNextBuildItem and
 // GetMatchingSequence use source role order, optional presence and list order.
+func TestOriginalGovernorBuildCompilerAvailableToSharedNativeEngine(t *testing.T) {
+	program := governorBuildProgram(t, false)
+	active, err := program.Strategy("base", []string{"overlay"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy, err := governorpolicy.CompileOriginalGovernorBuildPolicy(context.Background(), program, active)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if policy.CatalogHash() != program.ContentHash() || policy.DemandPolicy().Roles[retail.RoleDefense].GarrisonPerCity != 7 {
+		t.Fatal("shared source compiler changed policy")
+	}
+}
+
 func TestOriginalGovernorBuildBindingPreservesRolesListsFlagsThresholdsAndOverlays(t *testing.T) {
 	ctx := context.Background()
 	program := governorBuildProgram(t, false)

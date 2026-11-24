@@ -359,7 +359,7 @@
     },
     {
       "path": "internal/gameplay/ai/original_governor_build.go",
-      "sha256": "89af9558a892cd680d25ddc9460a6b9910c6e3f1d572845ff078c5c3247cf4c0"
+      "sha256": "38032a707463d04643eb116034249a022eaea9862bed548b2a84db3554ab7e40"
     },
     {
       "path": "internal/gameplay/ai/original_personality.go",
@@ -1624,6 +1624,10 @@
     {
       "path": "internal/gameplay/goalpolicy/strength.go",
       "sha256": "585b00a61ea042a92a140141aa0d3ebbb345551d2c63335321091dd1a9e512aa"
+    },
+    {
+      "path": "internal/gameplay/governorpolicy/build.go",
+      "sha256": "60660d1a5cbabbc0db668de358f81e1c09e84ce801658b4893b02e4d7a7c147e"
     },
     {
       "path": "internal/gameplay/http/http.go",
