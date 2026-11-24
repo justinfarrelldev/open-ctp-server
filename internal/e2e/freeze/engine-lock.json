@@ -203,7 +203,7 @@
     },
     {
       "path": "internal/gameplay/ai/diplomatic_regard_summary.go",
-      "sha256": "8f93fceb5ebb031d45017bd24873cac3e3dca5dd0ea071536ec2dbbcc1e6c344"
+      "sha256": "87c11550f9ce6da652f33d2189bdc60f1a87b56ea2f307f95cf0b83936a9cc9e"
     },
     {
       "path": "internal/gameplay/ai/diplomatic_runtime.go",
@@ -563,7 +563,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/diplomatic_decision.go",
-      "sha256": "9a0f94b165fba64d4456736dde74ef9a1db0e51f2b09abb4b30fa71f2982262d"
+      "sha256": "bc8e8141fe065a5edb867bafa947fecce98d24933b0222cbe02e7c786d3e2144"
     },
     {
       "path": "internal/gameplay/ai/retail/diplomatic_effective_regard.go",
@@ -579,19 +579,19 @@
     },
     {
       "path": "internal/gameplay/ai/retail/diplomatic_regard.go",
-      "sha256": "cdf89df0ba0e75ce99e503308472017caead37dff46a67bf30be379556487ab8"
+      "sha256": "f7e287069e09833488169d9d881b9a843f7a327c8bae85671c4a948dc1ad841d"
     },
     {
       "path": "internal/gameplay/ai/retail/diplomatic_state.go",
-      "sha256": "7c9876c20e9db73d02010e793fe4198868737440e581f25b50820ac16391e356"
+      "sha256": "fcc9c8b0bbc79d9f580a82bee5537ab7fd5ee691ce0e3d5c96c0bfbcfdec5cc8"
     },
     {
       "path": "internal/gameplay/ai/retail/diplomatic_strength.go",
-      "sha256": "f43e7b2314d4411b556d10c043a4eaa8506bf5dfe7a8e8eb496c33205250c9cd"
+      "sha256": "480bd6140b3fbd94a67f260ad9a38bff9cfdaf274b94a34de77964567176a05c"
     },
     {
       "path": "internal/gameplay/ai/retail/diplomatic_war.go",
-      "sha256": "bfdf2b62b016f73de98d23eb7cc042f3975ccb1e9183cb6be8f58cd43e8b4c50"
+      "sha256": "7b1e9778aea0e09c58203d8f1955c6aac4a7d1741f9ff616c90f874b3bb1770f"
     },
     {
       "path": "internal/gameplay/ai/retail/empire_bounds.go",
@@ -828,6 +828,38 @@
     {
       "path": "internal/gameplay/combat/http.go",
       "sha256": "7725bdb41688934858d2b336037864e264139b7d884e48866ccef6e0fb322281"
+    },
+    {
+      "path": "internal/gameplay/diplomacy/codec.go",
+      "sha256": "ac02873ace9950826a76c239d173ac41431a2a1948d36c4b7ae0ec5ef55bbeaa"
+    },
+    {
+      "path": "internal/gameplay/diplomacy/diplomatic_decision.go",
+      "sha256": "f104dfc7fec649064f5d9a949957e22e94b32c9293c81eac9beaeff6e0b207e3"
+    },
+    {
+      "path": "internal/gameplay/diplomacy/diplomatic_state.go",
+      "sha256": "8889d4d4bfe59499dfc4abf49cbffc2d0513adc9e629d7cab1a8683966ea5060"
+    },
+    {
+      "path": "internal/gameplay/diplomacy/diplomatic_strength.go",
+      "sha256": "14cf9150e4c858cf006f6e59182e66a117f9f3843218aec7f324bd7b17a069be"
+    },
+    {
+      "path": "internal/gameplay/diplomacy/diplomatic_war.go",
+      "sha256": "068e0c847f41ee1aabdaefb52c5c2748c115f08d78e0c13dd7d67731fccb7323"
+    },
+    {
+      "path": "internal/gameplay/diplomacy/participant.go",
+      "sha256": "30f1bb62d6fe5b4bdf235c235525928b445ec87cce75701121c114f706f16280"
+    },
+    {
+      "path": "internal/gameplay/diplomacy/regard.go",
+      "sha256": "d7aad63a1cf83ffc4d71c46176681ba9a0fb306956833f057a596f2662aabacf"
+    },
+    {
+      "path": "internal/gameplay/diplomacy/regard_summary.go",
+      "sha256": "dd3e0cb49b4e0b262543ba34f1c32d2ce5acef309434d58193120d2e6ebf770a"
     },
     {
       "path": "internal/gameplay/engine/ai_control_decode.go",
