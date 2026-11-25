@@ -55,21 +55,25 @@ func populateNativeMapExchangeFacts(ctx context.Context, s State, actor string, 
 			facts.SendPriorities[term.source] = &value
 		}
 	}
-	// Each represented direction must be wholly accounted for: empty, the
-	// source's completed first end-embargo, or one plain incoming peace.
-	// None can hide a previous map result, counter, or compound effect.
-	if !nativeMapExchangeFirstHistory(s, actor, peer.PlayerID) {
-		return nil
-	}
-	m.TimedOut = diplomacy.DiplomaticKnown(false)
-	duration := int64(-1)
-	m.RequestDuration = &duration
 	if raw, present := policy.Scalar("WantMapTurns"); present {
-		value, err := strconv.ParseInt(raw, 10, 32)
+		value, err := strconv.ParseInt(raw, 10, 16) // GetNewProposalTimeout takes sint16.
 		if err != nil {
 			return fmt.Errorf("invalid pinned WantMapTurns: %w", err)
 		}
 		m.WantMapTurns = &value
+	}
+	prefix, known := nativeSourceOfferPrefix(s, actor, peer.PlayerID)
+	if !known || !nativeSourceIncomingHistoryKnown(s, actor, peer.PlayerID) {
+		return nil
+	}
+	clock, err := CurrentNativeSourceClock(s)
+	if err != nil {
+		return err
+	}
+	round := int64(clock.PlayerRound())
+	m.RequestDuration = nativeSourceMapRequestDuration(prefix, round)
+	if m.WantMapTurns != nil {
+		m.TimedOut = nativeSourceProposalTimedOut(prefix, nativeMapTerms, round, *m.WantMapTurns)
 	}
 	const peaceRecord = "PROPOSAL_TREATY_PEACE"
 	if facts.SendPriorities[peaceRecord] == nil && !facts.AtWar.Value && nativePeaceProposalRecordSupported(program) {
@@ -104,41 +108,10 @@ func nativeSourcePeacefulPublicRegard(s State, actor, peer string, total int64) 
 	return total
 }
 
-func nativeMapExchangeFirstHistory(s State, actor, peer string) bool {
-	if s.DiplomaticProtocol == nil {
-		return false
-	}
-	out := nativeDirection(s.DiplomaticProtocol, actor, peer, false)
-	in := nativeDirection(s.DiplomaticProtocol, peer, actor, false)
-	if out != nil && (out.Generation != 0 || out.Latest != nil || len(out.ActiveThreats) != 0 || len(out.Threats) != 0) {
-		if len(out.Threats) != 0 {
-			return false
-		}
-		row := nativeDiplomaticParticipantFor(&s, actor)
-		if row == nil || row.EndEmbargoOutcome == nil || row.EndEmbargoOutcome.SubjectID != peer || out.Latest == nil {
-			return false
-		}
-		// Use the actual latest plus the consumed source actor's result. The
-		// matcher proves the entire first direction and exact one-term shape.
-		outcome := nativeIssuedNegotiation(s, actor, peer, out.Latest.Proposal.ID)
-		if !nativeOfferAccepted(outcome, peer, row.EndEmbargoOutcome.FrameTurn) {
-			return false
-		}
-	}
-	if in == nil {
-		return true // initialized protocol is a sparse directional matrix
-	}
-	if len(in.ActiveThreats) != 0 || len(in.Threats) != 0 {
-		return false
-	}
-	if in.Generation == 0 {
-		return in.Latest == nil
-	}
-	if in.Generation != 1 || in.Latest == nil || in.Latest.Stage != diplomaticAccepted {
-		return false
-	}
-	p := in.Latest.Proposal
-	return p.Kind == "peace" && p.InitialSecond == nil && p.Argument == nil && p.Counter == nil && p.Threat == nil
+// Agreement duration is independent of the last negotiation outcome: a
+// rejection starts no agreement, and expiry of a unit grant ends no agreement.
+func nativeSourceMapRequestDuration(prefix []nativeSourceOfferReceipt, round int64) *int64 {
+	return nativeSourceAcceptedRecipeAge(prefix, "", nativeMapTerms, round)
 }
 
 // The actual MakePeace attempt uses its selected-player clock. An old pin or
@@ -154,10 +127,8 @@ func populateNativePeaceFacts(s State, row NativeDiplomaticParticipant, peer dip
 		trust := peer.Trust
 		p.Trust = &trust
 	}
-	// The same exhaustive first-direction proof excludes any earlier Peace
-	// send by us. An incoming Peace cannot match our own source timeout ring.
-	if facts.MapExchange != nil && facts.MapExchange.TimedOut == diplomacy.DiplomaticKnown(false) {
-		p.TimedOut = diplomacy.DiplomaticKnown(false)
+	if prefix, known := nativeSourceOfferPrefix(s, row.PlayerID, peer.PlayerID); known && nativeSourceIncomingHistoryKnown(s, row.PlayerID, peer.PlayerID) {
+		p.TimedOut = nativeSourceProposalTimedOut(prefix, nativePeaceTerms, round, 25)
 	}
 	facts.Peace = p
 	return nil

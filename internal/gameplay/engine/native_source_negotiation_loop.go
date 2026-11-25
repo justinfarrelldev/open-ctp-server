@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sort"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/diplomacy"
@@ -83,6 +84,7 @@ func cloneNativeNegotiations(n *NativeSourceNegotiations) *NativeSourceNegotiati
 			t.Cycles[i].ReactionResult = copyMapValue(t.Cycles[i].ReactionResult)
 			if offer := t.Cycles[i].Offer; offer != nil {
 				owned := *offer
+				owned.Terms = copyMapValue(offer.Terms)
 				owned.Continued = copyMapValue(offer.Continued)
 				if offer.Rejection != nil {
 					rejection := *offer.Rejection
@@ -241,8 +243,8 @@ func nativeNegotiationBirthVisits(s State, actor string, round int32, r *rules.R
 	return out, nil
 }
 
-// These facts are stable during the supported no-proposal traversal. A later
-// Begin retires this compartment before replacing its motivation producer.
+// Joined proposal effects do not change contact or greeting eligibility.
+// A later Begin retires the traversal before replacing its motivation producer.
 func nativeNegotiationVisitCohort(ctx context.Context, s State, row *NativeDiplomaticParticipant, round int32, r *rules.RuntimeRules) ([]NativeNegotiationVisit, error) {
 	if row.Greetings == nil {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
@@ -490,7 +492,9 @@ func (s *nativeSourceResolutionSession) runPositiveNegotiationsEvent() error {
 	*s.state = *trial.state
 	return nil
 }
-func (s *nativeSourceResolutionSession) runNegotiationMotivationEvent() error {
+
+// The dispatcher must arbitrate Reaction before calling this no-body path.
+func (s *nativeSourceResolutionSession) finishNativeNegotiationEvent() error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -501,23 +505,15 @@ func (s *nativeSourceResolutionSession) runNegotiationMotivationEvent() error {
 	if current == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := validateNativeNegotiationEvent(*s.state, *current, s.runtime); err != nil {
+	if err := validateNativeNegotiationEvent(*s.state, *current); err != nil {
 		return err
-	}
-	assessment, err := nativeNegotiationAssessment(s.ctx, *s.state, *current, s.runtime)
-	if err != nil {
-		return err
-	}
-	winner, complete := diplomacy.ChooseOriginalProposalCandidate(assessment)
-	if !complete || winner != nil && (current.Kind == NativeSourceEventReactionMotivation || !nativeSourceProposalTransportSupports(winner)) {
-		return fmt.Errorf("applicable source proposal recipe unavailable: %w", ErrNativeSourceTurnCallbacksUnavailable)
 	}
 	trial, err := s.cloneTrial()
 	if err != nil {
 		return err
 	}
 	callbacks := nativeNegotiationCallbacks(current.Kind, s.runtime)
-	for _, callback := range callbacks[1:] {
+	for _, callback := range callbacks[current.CallbackOrdinal+1:] {
 		if err := trial.ctx.Err(); err != nil {
 			return err
 		}
@@ -531,12 +527,7 @@ func (s *nativeSourceResolutionSession) runNegotiationMotivationEvent() error {
 	}
 	row := nativeDiplomaticParticipantFor(trial.state, s.actor)
 	n := row.Negotiations
-	var cycle *NativeNegotiationCycle
-	for i := range n.Traversal.Cycles {
-		if n.Traversal.Cycles[i].ReactionSerial == current.Serial || n.Traversal.Cycles[i].MotivationSerial == current.Serial {
-			cycle = &n.Traversal.Cycles[i]
-		}
-	}
+	cycle := n.cycleForEvent(*current)
 	if cycle == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -551,9 +542,8 @@ func (s *nativeSourceResolutionSession) runNegotiationMotivationEvent() error {
 			if err := trial.chooseNativeProposal(cycle.PeerID, cycle.Index+1); err != nil {
 				return err
 			}
-		} else if n.OutstandingProposals == 0 {
-			n.Traversal.Complete = true
-			trial.state.NativeSourceTurn.Director.Queue = append(trial.state.NativeSourceTurn.Director.Queue, NativeSourceBeginSchedulerAction{Actor: s.actor, Cause: ref})
+		} else {
+			trial.finishNativeNegotiationTraversal(n, ref)
 		}
 	}
 	if err := trial.finishCurrentSourceEvent(); err != nil {
@@ -569,21 +559,26 @@ func (s *nativeSourceResolutionSession) runNegotiationMotivationEvent() error {
 	return nil
 }
 
-func validateNativeNegotiationEvent(s State, event NativeSourceEvent, r *rules.RuntimeRules) error {
+func (s *nativeSourceResolutionSession) finishNativeNegotiationTraversal(n *NativeSourceNegotiations, cause NativeSourceCallbackReference) {
+	if n.OutstandingProposals == 0 {
+		n.Traversal.Complete = true
+		director := s.state.NativeSourceTurn.Director
+		director.Queue = append(director.Queue, NativeSourceBeginSchedulerAction{Actor: s.actor, Cause: cause})
+	}
+}
+
+func validateNativeNegotiationEvent(s State, event NativeSourceEvent) error {
 	row := nativeDiplomaticParticipantFor(&s, event.Actor)
-	if row == nil || row.Negotiations == nil || row.Negotiations.Traversal == nil || event.NegotiationIndex == nil {
+	n := nativeNegotiationsFor(s, event.Actor)
+	c := n.cycleForEvent(event)
+	if c == nil || n.OutstandingProposals < 1 || row.BeginCaches == nil || c.ReactionResult != nil || int(c.Index) > len(row.BeginCaches.Motivations) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	for _, c := range row.Negotiations.Traversal.Cycles {
-		if c.PeerID != event.SubjectID || c.Index != *event.NegotiationIndex {
-			continue
-		}
-		if event.Kind == NativeSourceEventReactionMotivation && c.ReactionSerial == event.Serial && c.ReactionResult == nil && (c.MotivationSerial == 0 || c.MotivationResult != nil) {
-			return nil
-		}
-		if event.Kind != NativeSourceEventReactionMotivation && c.MotivationSerial == event.Serial && c.MotivationResult == nil && int(c.Index) < len(row.BeginCaches.Motivations) && event.Kind == nativeMotivationEvent(row.BeginCaches.Motivations[c.Index].Kind) {
-			return nil
-		}
+	if event.Kind == NativeSourceEventReactionMotivation && c.ReactionSerial == event.Serial && ((int(c.Index) == len(row.BeginCaches.Motivations) && c.MotivationSerial == 0) || c.MotivationResult != nil && int(c.Index) < len(row.BeginCaches.Motivations)) {
+		return nil
+	}
+	if c.MotivationSerial == event.Serial && c.MotivationResult == nil && int(c.Index) < len(row.BeginCaches.Motivations) && event.Kind == nativeMotivationEvent(row.BeginCaches.Motivations[c.Index].Kind) {
+		return nil
 	}
 	return fmt.Errorf("negotiation event lost actual cycle")
 }
@@ -623,101 +618,127 @@ func validateNativeNegotiationTraversal(s State, row NativeDiplomaticParticipant
 			return fmt.Errorf("completed negotiation was not retired by the next Begin")
 		}
 	}
-	children := make([]NativeSourceEvent, 0)
-	live := make(map[uint64]bool, len(frontier.Queue)+1)
-	var lastTail uint64
-	read := func(e NativeSourceEvent) error {
-		live[e.Serial] = true
-		// Validate order relative to each negotiation TAIL, not a global
-		// serial sort: newer AfterCurrent work may still enter ahead of it.
-		if e.Serial < lastTail {
-			return fmt.Errorf("negotiation child overtook an older event")
-		}
-		if e.Actor == row.PlayerID {
-			if nativeNegotiationEvent(e.Kind) {
-				children = append(children, e)
-				lastTail = e.Serial
-			} else if nativeProposalLifecycleEvent(e.Kind) {
-				lastTail = e.Serial
-			}
-		}
-		return nil
-	}
-	if e := frontier.Current; e != nil {
-		if err := read(*e); err != nil {
-			return err
-		}
-	}
-	for _, e := range frontier.Queue {
-		if err := read(e); err != nil {
-			return err
-		}
+	live, firstLive, err := nativeNegotiationTailFrontier(frontier, row.PlayerID)
+	if err != nil {
+		return err
 	}
 	if live[n.Callback.EventSerial] || live[t.Motivation.EventSerial] {
 		return fmt.Errorf("negotiation producer is still live")
 	}
-	lastGeneration := n.Callback.FrameGeneration
-	pendingIndex := 0
-	next := map[string]uint32{}
-	eligible := make([]NativeNegotiationVisit, 0, len(visits))
-	for _, v := range visits {
+	if err := validateNativeNegotiationCycles(s, row, r, live, firstLive); err != nil {
+		return err
+	}
+	return validateNativeNegotiationRelease(s, n, live)
+}
+
+// A TAIL cannot overtake any older event still in the actual frontier.
+// AfterCurrent can place a newer serial between TAILs; do not sort the queue.
+func nativeNegotiationTailFrontier(frontier *NativeSourceEventFrontier, actor string) (map[uint64]bool, uint64, error) {
+	live := make(map[uint64]bool, len(frontier.Queue)+1)
+	firstLive, lastTail := frontier.NextSerial, uint64(0)
+	for _, e := range appendLiveProposalEvents(frontier) {
+		if e.Serial < lastTail {
+			return nil, 0, fmt.Errorf("negotiation child overtook an older event")
+		}
+		live[e.Serial] = true
+		firstLive = min(firstLive, e.Serial)
+		if e.Actor == actor && (nativeNegotiationEvent(e.Kind) || nativeProposalLifecycleEvent(e.Kind)) {
+			lastTail = e.Serial
+		}
+	}
+	return live, firstLive, nil
+}
+
+type nativeNegotiationTailBirth struct {
+	first, producer uint64
+}
+
+type nativeNegotiationAdvance struct {
+	peer       string
+	index      uint32
+	completion uint64
+}
+
+func validateNativeNegotiationCycles(s State, row NativeDiplomaticParticipant, r *rules.RuntimeRules, live map[uint64]bool, firstLive uint64) error {
+	n, caches := row.Negotiations, row.BeginCaches
+	t, frontier := n.Traversal, s.NativeSourceTurn.Events
+	eligible := make([]NativeNegotiationVisit, 0, len(t.Visits))
+	slots := map[string]int{}
+	for _, v := range t.Visits {
 		if v.Eligible {
 			eligible = append(eligible, v)
+			slots[v.PeerID] = v.NativeIndex
 		}
 	}
-	if len(t.Cycles) < len(eligible) || len(eligible) == 0 && len(t.Cycles) != 0 {
+	if len(t.Cycles) < len(eligible) {
 		return fmt.Errorf("negotiation history lost its initial cycle wave")
 	}
-	pending := int32(0)
-	pendingPeer := map[string]bool{}
-	terminalReject := ""
-	offered := false
+
 	seen := map[uint64]bool{}
-	lastSerial := n.Callback.EventSerial
-	expected := [rules.OriginalMaxPlayers]*uint32{}
+	pendingEvents := map[uint64]NativeSourceEvent{}
+	paired := map[uint64]uint64{}
+	var births []nativeNegotiationTailBirth
+	var advances []nativeNegotiationAdvance
+	var results []*NativeSourceCallbackReference
+	var pending int32
+	var waiting int
+	var unansweredShown, lastConsumedTail uint64
+	var expected [rules.OriginalMaxPlayers]*uint32
+	lastCycleSerial := n.Callback.EventSerial
 	for i, c := range t.Cycles {
-		// In the no-proposal loop each completed reaction adds the next
-		// cycle at TAIL. Each wave therefore retains the initial peer order.
-		visit := eligible[i%len(eligible)]
-		slot := visit.NativeIndex
-		if c.PeerID != visit.PeerID || c.Index != next[c.PeerID] || int(c.Index) > len(caches.Motivations) || pendingPeer[c.PeerID] || c.ReactionSerial <= lastSerial || seen[c.ReactionSerial] {
+		slot, ok := slots[c.PeerID]
+		end := int(c.Index) == len(caches.Motivations)
+		if !ok || int(c.Index) > len(caches.Motivations) || c.ReactionSerial <= lastCycleSerial || (i < len(eligible) && (c.PeerID != eligible[i].PeerID || c.Index != 0)) {
 			return fmt.Errorf("invalid negotiation cycle order/birth")
 		}
-		seen[c.ReactionSerial] = true
-		next[c.PeerID]++
-		if int(c.Index) < len(caches.Motivations) {
-			if c.MotivationSerial <= lastSerial || c.MotivationSerial+1 != c.ReactionSerial || seen[c.MotivationSerial] {
-				return fmt.Errorf("negotiation motivation lost actual tail")
+		first := c.ReactionSerial
+		if !end {
+			if c.MotivationSerial <= lastCycleSerial || c.MotivationSerial+1 != c.ReactionSerial {
+				return fmt.Errorf("negotiation motivation lost its paired Reaction")
 			}
-			seen[c.MotivationSerial] = true
-			expected[slot] = copyMapValue(&c.Index)
+			first = c.MotivationSerial
 		} else if c.MotivationSerial != 0 || c.MotivationResult != nil {
 			return fmt.Errorf("end iterator fabricated motivation")
 		}
-		lastSerial = c.ReactionSerial
-		check := func(ref *NativeSourceCallbackReference, serial uint64, kind NativeSourceEventKind) error {
-			if serial >= frontier.NextSerial {
-				return fmt.Errorf("negotiation child serial beyond frontier")
+		if i < len(eligible) {
+			births = append(births, nativeNegotiationTailBirth{first, n.Callback.EventSerial})
+		}
+		lastCycleSerial = c.ReactionSerial
+
+		worked := func(serial uint64, kind NativeSourceEventKind, consumed bool) error {
+			if serial <= n.Callback.EventSerial || serial >= frontier.NextSerial || seen[serial] || live[serial] == consumed || consumed && serial >= firstLive {
+				return fmt.Errorf("negotiation TAIL lost, duplicated, or out of order")
 			}
-			if ref == nil {
-				if pendingIndex == len(children) {
-					return fmt.Errorf("pending negotiation child missing")
-				}
-				e := children[pendingIndex]
-				if e.Serial != serial || e.Kind != kind || e.SubjectID != c.PeerID || e.NegotiationIndex == nil || *e.NegotiationIndex != c.Index || e.Turn != n.Callback.FrameTurn || e.PlayerRound != n.Callback.PlayerRound || e.MatchCycle != 0 {
-					return fmt.Errorf("negotiation children not in actual FIFO order")
-				}
-				pendingIndex++
-				return nil
+			seen[serial] = true
+			if consumed {
+				lastConsumedTail = max(lastConsumedTail, serial)
+			} else {
+				pendingEvents[serial] = NativeSourceEvent{Kind: kind, Actor: row.PlayerID, SubjectID: c.PeerID, NegotiationIndex: copyMapValue(&c.Index), Turn: n.Callback.FrameTurn, PlayerRound: n.Callback.PlayerRound}
 			}
-			callbacks := nativeNegotiationCallbacks(kind, r)
-			if pendingIndex != 0 || live[serial] || len(callbacks) == 0 || ref.Version != rules.NativeSourceEventsVersion || ref.FrameStage != NativeSourceStageCallback || ref.MatchCycle != 0 || ref.CallbackOrdinal != len(callbacks)-1 || ref.EventSerial != serial || ref.SubjectID != c.PeerID || ref.Callback != callbacks[len(callbacks)-1] || ref.EventKind != kind || ref.Actor != row.PlayerID || ref.EventActor != row.PlayerID || ref.ParticipantInvocation != n.Callback.ParticipantInvocation || ref.PlayerRound != n.Callback.PlayerRound || ref.FrameTurn != n.Callback.FrameTurn || ref.RulesHash != s.Rules.ContentHash || ref.ProgramHash != t.Motivation.ProgramHash || ref.NativeIdentityHash != row.NativeIdentityHash || ref.FrameGeneration <= lastGeneration || ref.FrameGeneration > s.NativeSourceTurn.Generation {
-				return fmt.Errorf("unbound negotiation result callback")
-			}
-			lastGeneration = ref.FrameGeneration
 			return nil
 		}
-		if c.MotivationSerial != 0 {
+		check := func(ref *NativeSourceCallbackReference, serial uint64, kind NativeSourceEventKind) error {
+			if err := worked(serial, kind, ref != nil); err != nil {
+				return err
+			}
+			if ref == nil {
+				return nil // the live event's full binding is checked by the frontier
+			}
+			callbacks := nativeNegotiationCallbacks(kind, r)
+			want := n.Callback
+			want.EventSerial, want.EventKind, want.SubjectID, want.FrameGeneration = serial, kind, c.PeerID, ref.FrameGeneration
+			if len(callbacks) == 0 {
+				return ErrNativeSourceFrameUnavailable
+			}
+			want.Callback, want.CallbackOrdinal = callbacks[len(callbacks)-1], len(callbacks)-1
+			if *ref != want {
+				return fmt.Errorf("unbound negotiation result callback")
+			}
+			results = append(results, ref)
+			return nil
+		}
+		if !end {
+			paired[c.ReactionSerial] = c.MotivationSerial
 			if err := check(c.MotivationResult, c.MotivationSerial, nativeMotivationEvent(caches.Motivations[c.Index].Kind)); err != nil {
 				return err
 			}
@@ -725,51 +746,136 @@ func validateNativeNegotiationTraversal(s State, row NativeDiplomaticParticipant
 		if err := check(c.ReactionResult, c.ReactionSerial, NativeSourceEventReactionMotivation); err != nil {
 			return err
 		}
-		if c.Offer != nil {
-			if offered || len(eligible) != 1 || c.MotivationResult == nil || caches.Motivations[c.Index].Kind != diplomacy.MotivationDesireGold || c.ReactionResult == nil {
+
+		completion := c.ReactionResult
+		rejected := false
+		if o := c.Offer; o != nil {
+			if end || c.MotivationResult == nil || c.ReactionResult == nil || !o.terms().valid() {
 				return fmt.Errorf("unsupported source offer cycle")
 			}
-			offered = true
-			if err := validateNativeNegotiationOffer(s, n, c, lastGeneration, live, r); err != nil {
+			motivation := caches.Motivations[c.Index].Kind
+			if o.terms() == nativeEndEmbargoTerms && motivation != diplomacy.MotivationDesireGold || o.terms() != nativeEndEmbargoTerms && motivation != diplomacy.MotivationDesireMakeFriend {
+				return fmt.Errorf("source offer differs from its producing motivation")
+			}
+			if err := validateNativeNegotiationOffer(s, n, c, c.ReactionResult.FrameGeneration, live, r); err != nil {
 				return err
 			}
-			if c.Offer.Continued != nil {
-				if row.EndEmbargoOutcome == nil || *row.EndEmbargoOutcome != *c.Offer.Continued {
-					return fmt.Errorf("consumed offer lost its retained timeout outcome")
-				}
-				if c.Offer.Rejection != nil {
-					if i != len(t.Cycles)-1 {
-						return fmt.Errorf("source rejection must not queue another motivation cycle")
-					}
-					terminalReject = c.PeerID
-				}
-				lastGeneration = c.Offer.Continued.FrameGeneration
-				lastSerial = c.Offer.ContinueSerial
-			} else {
-				lastSerial = c.Offer.ShownSerial
+			if err := validateNativeOfferCycleLineage(row, n, c); err != nil {
+				return err
 			}
+			if err := worked(o.ReadySerial, NativeSourceEventProposalReady, o.Ready); err != nil {
+				return err
+			}
+			if err := worked(o.ShownSerial, NativeSourceEventProposalShown, o.Shown); err != nil {
+				return err
+			}
+			paired[o.ShownSerial] = o.ReadySerial
+			births = append(births, nativeNegotiationTailBirth{o.ReadySerial, c.ReactionSerial})
+			reply := o.ShownSerial
+			if rejection := o.Rejection; rejection != nil {
+				if err := worked(rejection.ToggleSerial, NativeSourceEventToggleInitiative, rejection.Toggled); err != nil {
+					return err
+				}
+				if err := worked(rejection.RejectSerial, NativeSourceEventProposalRejected, rejection.Closed != nil); err != nil {
+					return err
+				}
+				paired[rejection.RejectSerial] = rejection.ToggleSerial
+				births = append(births, nativeNegotiationTailBirth{rejection.ToggleSerial, o.ShownSerial})
+				reply = rejection.RejectSerial
+				if rejection.Closed != nil {
+					results = append(results, rejection.Closed)
+				}
+				rejected = true
+			}
+			if o.ContinueSerial != 0 {
+				if err := worked(o.ContinueSerial, NativeSourceEventContinueDiplomacy, o.Continued != nil); err != nil {
+					return err
+				}
+				births = append(births, nativeNegotiationTailBirth{o.ContinueSerial, reply})
+			}
+			if o.Continued != nil {
+				results = append(results, o.Continued)
+			}
+			if c.awaitingSourceResponse() {
+				waiting++
+				unansweredShown = o.ShownSerial
+			}
+			completion = o.Continued
 		}
-		if c.ReactionResult == nil || (c.Offer != nil && c.Offer.Continued == nil) {
+		expected[slot] = nil
+		if completion == nil {
 			pending++
-			pendingPeer[c.PeerID] = true
-		} else if int(c.Index) < len(caches.Motivations) {
-			if int(c.Index+1) < len(caches.Motivations) {
-				v := c.Index + 1
-				expected[slot] = &v
-			} else {
-				expected[slot] = nil
+			if !end {
+				expected[slot] = copyMapValue(&c.Index)
+			}
+		} else if !end {
+			next := c.Index + 1
+			if int(next) < len(caches.Motivations) {
+				expected[slot] = &next
+			}
+			if !rejected {
+				advances = append(advances, nativeNegotiationAdvance{c.PeerID, next, completion.EventSerial})
 			}
 		}
 	}
-	for _, visit := range eligible {
-		if visit.PeerID != terminalReject && !pendingPeer[visit.PeerID] && next[visit.PeerID] != uint32(len(caches.Motivations)+1) {
-			return fmt.Errorf("peer completed without end reaction")
+
+	// Continue appends precisely one successor for each nonterminal peer in
+	// callback order, not slot order. A rejected peer contributes none.
+	sort.Slice(advances, func(i, j int) bool { return advances[i].completion < advances[j].completion })
+	successors := t.Cycles[len(eligible):]
+	if len(successors) != len(advances) {
+		return fmt.Errorf("negotiation history lost or invented a peer successor")
+	}
+	for i, c := range successors {
+		a := advances[i]
+		first := c.MotivationSerial
+		if first == 0 {
+			first = c.ReactionSerial
+		}
+		if a.peer != c.PeerID || a.index != c.Index || a.completion >= first {
+			return fmt.Errorf("negotiation successor is not the producer's actual TAIL")
+		}
+		births = append(births, nativeNegotiationTailBirth{first, a.completion})
+	}
+	sort.Slice(births, func(i, j int) bool { return births[i].first < births[j].first })
+	priorProducer := n.Callback.EventSerial
+	for _, b := range births {
+		if b.producer < priorProducer {
+			return fmt.Errorf("negotiation TAIL insertions are out of source call order")
+		}
+		priorProducer = b.producer
+	}
+	sort.Slice(results, func(i, j int) bool { return results[i].EventSerial < results[j].EventSerial })
+	lastGeneration := n.Callback.FrameGeneration
+	for _, ref := range results {
+		if ref.FrameGeneration <= lastGeneration || ref.FrameGeneration > s.NativeSourceTurn.Generation {
+			return fmt.Errorf("negotiation callbacks are out of source execution order")
+		}
+		lastGeneration = ref.FrameGeneration
+	}
+	var previous uint64
+	for _, e := range appendLiveProposalEvents(frontier) {
+		// These paired first callbacks do not enqueue children. In particular,
+		// Reaction must see the same proposal inputs as its paired Motivation.
+		if prior := paired[e.Serial]; prior != 0 && (live[prior] && previous != prior || !live[prior] && previous != 0) {
+			return fmt.Errorf("paired negotiation TAILs were split by another event")
+		}
+		previous = e.Serial
+		if want, ok := pendingEvents[e.Serial]; ok {
+			if e.Kind != want.Kind || e.Actor != want.Actor || e.SubjectID != want.SubjectID || e.NegotiationIndex == nil || *e.NegotiationIndex != *want.NegotiationIndex || e.Turn != want.Turn || e.PlayerRound != want.PlayerRound || e.MatchCycle != 0 {
+				return fmt.Errorf("pending negotiation child lost its exact event binding")
+			}
+		} else if e.Actor == row.PlayerID && (nativeNegotiationEvent(e.Kind) || nativeProposalLifecycleEvent(e.Kind)) {
+			return fmt.Errorf("negotiation frontier has an unbound child")
 		}
 	}
-	if pendingIndex != len(children) || pending != n.OutstandingProposals || t.Complete != (pending == 0) || !reflect.DeepEqual(caches.LastMotivation, expected) {
+	if waiting == 1 && lastConsumedTail != unansweredShown {
+		return fmt.Errorf("negotiation TAIL crossed an unanswered Shown callback")
+	}
+	if waiting > 1 || pending != n.OutstandingProposals || t.Complete != (pending == 0) || !reflect.DeepEqual(caches.LastMotivation, expected) {
 		return fmt.Errorf("negotiation outstanding/iterator conservation failed")
 	}
-	return validateNativeNegotiationRelease(s, n, live)
+	return nil
 }
 
 // A terminal traversal owns one Director action from queue through release.

@@ -11,7 +11,7 @@ import (
 func planNativeSourceProposalTask(ctx context.Context, in ControllerInput, task *engine.NativeSourceProposalTask) (NativeParticipantStep, error) {
 	step := NativeParticipantStep{SourceDisposition: engine.NativeParticipantPolicyUnavailable}
 	ref := in.SourceCallback
-	if task == nil || ref == nil || ref.Actor != in.Projection.ViewerPlayerID || ref.SubjectID != task.ReceiverID || task.Kind != "request-end-embargo" || task.ProposalID == "" || task.Reject && ref.Callback != engine.NativeSourceCallbackRejectProposal || !task.Reject && ref.Callback != engine.NativeSourceCallbackNewProposal {
+	if task == nil || ref == nil || ref.Actor != in.Projection.ViewerPlayerID || ref.SubjectID != task.ReceiverID || !task.SupportsOrderedTerms() || task.Generation == 0 || task.ProposalID == "" || task.Reject && ref.Callback != engine.NativeSourceCallbackRejectProposal || !task.Reject && ref.Callback != engine.NativeSourceCallbackNewProposal {
 		return step, nil
 	}
 	root, err := controllerWorkRoot(ctx, in)
@@ -28,7 +28,7 @@ func planNativeSourceProposalTask(ctx context.Context, in ControllerInput, task 
 		kind = engine.CommandRespondAgreement
 		payload, err = json.Marshal(map[string]any{"proposal_id": task.ProposalID, "accept": false})
 	} else {
-		payload, err = json.Marshal(map[string]string{"proposal_id": task.ProposalID, "target_player_id": task.ReceiverID, "kind": task.Kind})
+		payload, err = nativeSourceProposalPayload(*task)
 	}
 	if err != nil {
 		return step, err
@@ -37,4 +37,12 @@ func planNativeSourceProposalTask(ctx context.Context, in ControllerInput, task 
 	step.Command = &Candidate{Type: kind, Payload: payload}
 	step.SourceDisposition = engine.NativeParticipantPolicyProposeBody
 	return step, nil
+}
+
+func nativeSourceProposalPayload(task engine.NativeSourceProposalTask) (json.RawMessage, error) {
+	payload := map[string]any{"proposal_id": task.ProposalID, "target_player_id": task.ReceiverID, "kind": task.Kind}
+	if task.SecondKind != "" {
+		payload["initial_second"] = engine.DiplomaticTerm{Kind: task.SecondKind}
+	}
+	return json.Marshal(payload)
 }

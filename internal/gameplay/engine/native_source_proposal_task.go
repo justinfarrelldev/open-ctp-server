@@ -17,8 +17,10 @@ const (
 // NativeSourceProposalTask is owned planner data and confers no body authority.
 // The locked factory derives the same task again from its sealed callback.
 type NativeSourceProposalTask struct {
-	ProposalID, ReceiverID, Kind string
-	Reject                       bool
+	ProposalID, ReceiverID, Kind, SecondKind string
+	Generation                               uint64
+	Reject                                   bool
+	legacyEndEmbargo                         *nativeSourceOfferReceipt
 }
 
 func (request NativeParticipantProgressRequest) NativeSourceProposalTask(ctx context.Context) (*NativeSourceProposalTask, error) {
@@ -53,91 +55,124 @@ func OwnNativeSourceProposalTask(ctx context.Context, state State, actor string)
 	if event.Callback == NativeSourceCallbackRejectProposal {
 		return nativeSourceRejectTask(state, event, r)
 	}
-	return nativeSourceProposalForReaction(ctx, state, event, r)
+	return nativeSourceProposalTaskForEvent(ctx, state, event, r)
 }
 
-// Only end-embargo currently has joined ordinary outcome and notification
-// handling. Evaluating another candidate is not permission to issue it.
 func nativeSourceProposalTransportSupports(candidate *diplomacy.OriginalProposalCandidate) bool {
-	return candidate != nil && candidate.Kind == "request-end-embargo" && candidate.SecondKind == "" && candidate.Tone == "equal"
+	if candidate == nil {
+		return false
+	}
+	terms := nativeSourceOfferTerms{Kind: candidate.Kind, SecondKind: candidate.SecondKind}
+	return terms.valid() && (terms == nativePeaceTerms && candidate.Tone == "kind" || terms != nativePeaceTerms && candidate.Tone == "equal")
 }
 
-// This slice joins only a single visited human in ordinary sequential pace.
-// Re-run the PRE reads during Reaction and arbitrate in actual source order.
-// The saved milestone is not a candidate, decision, or body grant.
-func nativeSourceProposalForReaction(ctx context.Context, state State, event NativeSourceEvent, r *rules.RuntimeRules) (*NativeSourceProposalTask, error) {
+// SupportsOrderedTerms checks shape only; it does not confer body authority.
+func (task NativeSourceProposalTask) SupportsOrderedTerms() bool {
+	return (nativeSourceOfferTerms{Kind: task.Kind, SecondKind: task.SecondKind}).valid()
+}
+
+func (task *NativeSourceProposalTask) matchesCommand(c *Command) bool {
+	if task == nil || c == nil {
+		return false
+	}
+	if task.Reject {
+		var p respondAgreementPayload
+		return c.Type == CommandRespondAgreement && decodeDiplomaticRequiredObject(c.Payload, map[string]any{"proposal_id": &p.ProposalID, "accept": &p.Accept}) == nil && p.ProposalID == task.ProposalID && !p.Accept
+	}
+	var p proposeAgreementPayload
+	if c.Type != CommandProposeAgreement || decodeDiplomaticObject(c.Payload, map[string]any{"proposal_id": &p.ProposalID, "target_player_id": &p.TargetPlayerID, "kind": &p.Kind}, map[string]any{"initial_second": &p.InitialSecond}) != nil {
+		return false
+	}
+	terms := nativeSourceOfferTerms{Kind: task.Kind, SecondKind: task.SecondKind}
+	return p.ProposalID == task.ProposalID && p.TargetPlayerID == task.ReceiverID && terms.matches(DiplomaticProposal{Kind: p.Kind, InitialSecond: p.InitialSecond})
+}
+
+func nativeSourceArbitrateProposal(assessments ...diplomacy.OriginalProposalAssessment) (*diplomacy.OriginalProposalCandidate, error) {
+	winner, complete := diplomacy.ChooseOriginalProposalCandidate(assessments...)
+	if !complete || winner != nil && !nativeSourceProposalTransportSupports(winner) {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	return winner, nil
+}
+
+// ChooseNewProposal queues the motivation and Reaction together. No body runs
+// between them. Recompute PRE in that order rather than treating the earlier
+// milestone or an unsupported candidate as a transport decision.
+func nativeSourceProposalTaskForEvent(ctx context.Context, state State, event NativeSourceEvent, r *rules.RuntimeRules) (*NativeSourceProposalTask, error) {
+	if err := validateNativeNegotiationEvent(state, event); err != nil {
+		return nil, err
+	}
 	if event.Kind != NativeSourceEventReactionMotivation {
-		return nil, nil
+		assessment, err := nativeNegotiationAssessment(ctx, state, event, r)
+		if err != nil {
+			return nil, err
+		}
+		if _, complete := diplomacy.ChooseOriginalProposalCandidate(assessment); !complete {
+			return nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		return nil, nil // complete PRE, not yet a transport decision
 	}
 	row := nativeDiplomaticParticipantFor(&state, event.Actor)
-	if row == nil || row.Negotiations == nil || row.Negotiations.Traversal == nil {
-		return nil, ErrNativeSourceFrameUnavailable
-	}
-	var cycle *NativeNegotiationCycle
-	for i := range row.Negotiations.Traversal.Cycles {
-		c := &row.Negotiations.Traversal.Cycles[i]
-		if c.ReactionSerial == event.Serial {
-			cycle = c
-			break
+	cycle := row.Negotiations.cycleForEvent(event)
+	var assessment diplomacy.OriginalProposalAssessment
+	if cycle.MotivationResult != nil {
+		motivation := event
+		motivation.Kind = nativeMotivationEvent(row.BeginCaches.Motivations[cycle.Index].Kind)
+		var err error
+		assessment, err = nativeNegotiationAssessment(ctx, state, motivation, r)
+		if err != nil {
+			return nil, err
 		}
-	}
-	if cycle == nil {
-		return nil, ErrNativeSourceFrameUnavailable
-	}
-	if cycle.MotivationResult == nil || int(cycle.Index) >= len(row.BeginCaches.Motivations) {
-		return nil, nil
-	}
-	motivation := NativeSourceEvent{Actor: event.Actor, SubjectID: event.SubjectID, Kind: nativeMotivationEvent(row.BeginCaches.Motivations[cycle.Index].Kind), NegotiationIndex: event.NegotiationIndex}
-	assessment, err := nativeNegotiationAssessment(ctx, state, motivation, r)
-	if err != nil {
-		return nil, err
 	}
 	reaction, err := nativeNegotiationAssessment(ctx, state, event, r)
 	if err != nil {
 		return nil, err
 	}
-	winner, complete := diplomacy.ChooseOriginalProposalCandidate(assessment, reaction)
-	if complete && winner == nil {
-		return nil, nil
+	winner, err := nativeSourceArbitrateProposal(assessment, reaction)
+	if err != nil || winner == nil {
+		return nil, err
 	}
-	from, fromKnown := playerByIDValue(state, event.Actor)
-	to, toKnown := playerByIDValue(state, event.SubjectID)
-	_, pending := nativeProposalCycle(state, event.Actor)
-	if state.Phase.Mode != turns.ModeSequential || !complete || !nativeSourceProposalTransportSupports(winner) || pending != cycle || !nativeSourceFirstSinglePeerOffer(row.Negotiations.Traversal) || !fromKnown || !toKnown || from.Controller != ControllerAI || to.Controller != ControllerHuman || from.NativeIndex == nil || to.NativeIndex == nil || state.Phase.ResolutionLocked || !nativeHumanProposalNotificationsSupported(r) {
+	from, to, parties := nativeSourceOfferParties(state, event.Actor, event.SubjectID)
+	if state.Phase.Mode != turns.ModeSequential || !parties || state.Phase.ResolutionLocked || !nativeHumanProposalNotificationsSupported(r) {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if d := nativeDirection(state.DiplomaticProtocol, to.ID, from.ID, false); d == nil || d.Generation != 0 || d.Latest != nil || len(d.ActiveThreats) != 0 {
+	terms := nativeSourceOfferTerms{Kind: winner.Kind, SecondKind: winner.SecondKind}
+	prefix, known := nativeSourceOfferPrefix(state, from.ID, to.ID)
+	if !known || !nativeSourceIncomingHistoryKnown(state, from.ID, to.ID) || !nativeSourceNoThreatReject(state, from.ID, terms) {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if _, known, err := invariantEndEmbargoRegard(r); err != nil || !known {
+	if len(prefix) >= nativeSourceOffersPerDirectionLimit {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if terms == nativeMapTerms {
+		if r.NativeMapSharingVersion != rules.NativeMapSharingVersion || validateInitialCompoundState(state) != nil || nativeMapRecipient(&state, from.ID) == nil || nativeMapRecipient(&state, to.ID) == nil {
+			return nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
+	}
+	regardAge := nativeSourceAcceptedRecipeAge(prefix, to.ID, terms, int64(event.PlayerRound))
+	if regardAge == nil {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if _, known, err := invariantSourceOfferRegardAtAge(r, terms, *regardAge); err != nil || !known {
 		if err != nil {
 			return nil, err
 		}
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	id, err := NativeDiplomaticProposalID(*from.NativeIndex, *to.NativeIndex, 1)
+	generation := uint64(len(prefix)) + 1
+	id, err := NativeDiplomaticProposalID(*from.NativeIndex, *to.NativeIndex, generation)
 	if err != nil {
 		return nil, err
 	}
-	return &NativeSourceProposalTask{ProposalID: id, ReceiverID: to.ID, Kind: "request-end-embargo"}, nil
-}
-
-func nativeSourceFirstSinglePeerOffer(t *NativeNegotiationTraversal) bool {
-	eligible := 0
-	for _, visit := range t.Visits {
-		if visit.Eligible {
-			eligible++
+	task := &NativeSourceProposalTask{ProposalID: id, ReceiverID: to.ID, Kind: terms.Kind, SecondKind: terms.SecondKind, Generation: generation}
+	if len(row.SourceOfferHistory) == 0 && row.EndEmbargoOutcome != nil {
+		legacy, ok := nativeLegacyEndEmbargoReceipt(state, *row)
+		if !ok {
+			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
+		task.legacyEndEmbargo = &legacy
 	}
-	if eligible != 1 {
-		return false
-	}
-	for _, cycle := range t.Cycles {
-		if cycle.Offer != nil {
-			return false
-		}
-	}
-	return true
+	return task, nil
 }
 
 // The released SLIC PRE merely considers an advisory reject. It cannot execute

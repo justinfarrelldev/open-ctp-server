@@ -216,8 +216,17 @@ func validateNativeSourceDirector(state State, runtime *rules.RuntimeRules) erro
 			if !known || cause != a.Cause {
 				return fmt.Errorf("Director action lost actual negotiation cause")
 			}
-			if cause.EventKind == NativeSourceEventReactionMotivation && (row.BeginCaches == nil || int(row.Negotiations.Traversal.Cycles[len(row.Negotiations.Traversal.Cycles)-1].Index) != len(row.BeginCaches.Motivations)) {
-				return fmt.Errorf("Director lost terminal end iterator")
+			if cause.EventKind == NativeSourceEventReactionMotivation {
+				end := false
+				for _, c := range row.Negotiations.Traversal.Cycles {
+					if c.ReactionSerial == cause.EventSerial && c.PeerID == cause.SubjectID && row.BeginCaches != nil && int(c.Index) == len(row.BeginCaches.Motivations) {
+						end = true
+						break
+					}
+				}
+				if !end {
+					return fmt.Errorf("Director lost terminal end iterator")
+				}
 			}
 		} else if a.Cause.EventKind != NativeSourceEventStartNegotiations {
 			return fmt.Errorf("civilization-zero Director bypassed start negotiations")
@@ -240,14 +249,19 @@ func nativeCompletedNegotiationCause(n *NativeSourceNegotiations) (NativeSourceC
 	if !t.Complete {
 		return NativeSourceCallbackReference{}, false
 	}
-	last := t.Cycles[len(t.Cycles)-1]
-	if last.Offer != nil && last.Offer.Rejection != nil && last.Offer.Continued != nil {
-		return *last.Offer.Continued, true
+	var last NativeSourceCallbackReference
+	for _, c := range t.Cycles {
+		var terminal *NativeSourceCallbackReference
+		if c.Offer != nil && c.Offer.Rejection != nil {
+			terminal = c.Offer.Continued
+		} else if c.MotivationSerial == 0 {
+			terminal = c.ReactionResult
+		}
+		if terminal != nil && terminal.EventSerial > last.EventSerial {
+			last = *terminal
+		}
 	}
-	if last.MotivationSerial == 0 && last.ReactionResult != nil {
-		return *last.ReactionResult, true
-	}
-	return NativeSourceCallbackReference{}, false
+	return last, last.EventSerial != 0
 }
 
 // CtpAi checks the civilization DATABASE ordinal, not native player index or

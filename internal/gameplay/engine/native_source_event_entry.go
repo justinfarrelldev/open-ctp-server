@@ -158,7 +158,7 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 		}
 		callback = NativeSourceCallbackStartMovePhase
 	case NativeSourceEventFearMotivation, NativeSourceEventDesireMotivation, NativeSourceEventReactionMotivation:
-		if err := validateNativeNegotiationEvent(*state, event, runtime); err != nil {
+		if err := validateNativeNegotiationEvent(*state, event); err != nil {
 			return err
 		}
 		ordered := nativeNegotiationCallbacks(event.Kind, runtime)

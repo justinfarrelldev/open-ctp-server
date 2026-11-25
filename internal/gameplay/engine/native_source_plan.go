@@ -218,7 +218,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			return nil, err
 		}
 		frontier := state.NativeSourceTurn.Events
-		if frontier.SelectedActor != actor || frontier.Pause == NativeSourcePauseAwaitOutcome {
+		if frontier.SelectedActor != actor || frontier.Pause == NativeSourcePauseAwaitOutcome || NativeSourceProposalWaiting(*state, actor) {
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
 		if frontier.Current == nil {
@@ -264,7 +264,8 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 		}
 		current := state.NativeSourceTurn.Events.Current
 		if current.Kind == NativeSourceEventProposalRejected {
-			if _, err := nativeSourceRejectTask(*state, *current, runtime); err != nil {
+			task, err := nativeSourceRejectTask(*state, *current, runtime)
+			if err != nil {
 				return nil, err
 			}
 			for _, callback := range nativeSourceRejectCallbacks[current.CallbackOrdinal+1:] {
@@ -272,7 +273,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 					return nil, err
 				}
 			}
-			return session.requestSourceProposalBody(CommandRespondAgreement)
+			return session.requestSourceProposalBody(task)
 		}
 		if nativeProposalLifecycleEvent(current.Kind) {
 			if err := session.runNativeProposalLifecycleEvent(); err != nil {
@@ -281,17 +282,19 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			continue
 		}
 		if nativeNegotiationEvent(current.Kind) {
-			task, err := nativeSourceProposalForReaction(ctx, *state, *current, runtime)
+			task, err := nativeSourceProposalTaskForEvent(ctx, *state, *current, runtime)
 			if err != nil {
 				return nil, err
 			}
 			if task != nil {
-				if err := enterNativeSourceCallback(state, NativeSourceCallbackNewProposal); err != nil {
-					return nil, err
+				for _, callback := range nativeNegotiationCallbacks(current.Kind, runtime)[current.CallbackOrdinal+1:] {
+					if err := enterNativeSourceCallback(state, callback); err != nil {
+						return nil, err
+					}
 				}
-				return session.requestSourceProposalBody(CommandProposeAgreement)
+				return session.requestSourceProposalBody(task)
 			}
-			if err := session.runNegotiationMotivationEvent(); err != nil {
+			if err := session.finishNativeNegotiationEvent(); err != nil {
 				return nil, err
 			}
 			continue
@@ -775,14 +778,15 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 	}
 }
 
-func (s *nativeSourceResolutionSession) requestSourceProposalBody(kind string) (*NativeParticipantProgressAdmission, error) {
+func (s *nativeSourceResolutionSession) requestSourceProposalBody(task *NativeSourceProposalTask) (*NativeParticipantProgressAdmission, error) {
 	proposal, err := requestNativeSourcePolicy(*s.state, s.actor, s.command, s.runtime, s.sources, s.purpose)
 	if err != nil {
 		return nil, err
 	}
-	if proposal.proposal == nil || proposal.proposal.Type != kind {
+	if !task.matchesCommand(proposal.proposal) {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
+	proposal.sourceOffer = task
 	return proposal, nil
 }
 

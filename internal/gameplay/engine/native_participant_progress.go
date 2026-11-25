@@ -69,6 +69,7 @@ type nativeParticipantProgressOrigin struct {
 // source semantics; this builder alone proves only scope and phase structure.
 type NativeParticipantProgressAdmission struct {
 	analysis     *NativeParticipantMapAnalysis
+	sourceOffer  *NativeSourceProposalTask
 	disposition  NativeParticipantPolicyDisposition
 	proposal     *Command
 	origin       *nativeParticipantProgressOrigin

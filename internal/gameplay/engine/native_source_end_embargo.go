@@ -7,10 +7,9 @@ import (
 
 const nativeEndEmbargoRecord = "PROPOSAL_REQUEST_END_EMBARGO"
 
-// Bind the first send to the actual directional protocol and selected policy.
-// Foreigner::GetNewProposalTimeout is clear when there has never been an
-// outgoing generation. A nonempty history is not an empty or expired history;
-// later sends need the real source negotiation ring.
+// Foreigner::GetNewProposalTimeout uses the sender's most recent attempt of
+// this term, not the last arbitrary Latest. Only a complete directional prefix
+// can certify no attempt or an expired timeout.
 func populateNativeEndEmbargoFacts(s State, actor, receiver, policyID string, program *rules.OriginalAIProgram, facts *diplomacy.OriginalProposalAvailabilityFacts) error {
 	if !facts.ReceiverEmbargo.Known || !facts.ReceiverEmbargo.Value || facts.ReceiverEmbargo.Estimated || !facts.AtWar.Known || facts.AtWar.Value || facts.AtWar.Estimated {
 		return nil
@@ -21,18 +20,12 @@ func populateNativeEndEmbargoFacts(s State, actor, receiver, policyID string, pr
 	if _, err := nativeProtocolParty(s, receiver); err != nil {
 		return err
 	}
-	if d := nativeDirection(s.DiplomaticProtocol, actor, receiver, false); d == nil || (d.Generation == 0 && d.Latest == nil) {
-		facts.EndEmbargoTimeout = diplomacy.DiplomaticKnown(false)
-	} else if row := nativeDiplomaticParticipantFor(&s, actor); row != nil && row.EndEmbargoOutcome != nil && row.EndEmbargoOutcome.SubjectID == receiver && row.Negotiations != nil {
-		// Actual sender continue history, not the compatibility logical
-		// year of the proposal. Beyond the first 20-round window, repeated
-		// sends still need their own joined generation and timeout ring.
-		now, then := row.Negotiations.Callback.PlayerRound, row.EndEmbargoOutcome.PlayerRound
-		if now < then {
-			return ErrNativeSourceFrameUnavailable
-		}
-		if now-then <= 20 {
-			facts.EndEmbargoTimeout = diplomacy.DiplomaticKnown(true)
+	prefix, known := nativeSourceOfferPrefix(s, actor, receiver)
+	if known && nativeSourceIncomingHistoryKnown(s, actor, receiver) {
+		if len(prefix) == 0 {
+			facts.EndEmbargoTimeout = diplomacy.DiplomaticKnown(false)
+		} else if row := nativeDiplomaticParticipantFor(&s, actor); row != nil && row.Negotiations != nil {
+			facts.EndEmbargoTimeout = nativeSourceProposalTimedOut(prefix, nativeEndEmbargoTerms, int64(row.Negotiations.Callback.PlayerRound), 20)
 		}
 	}
 	proposal, ok := program.Record("DiplomacyProposal", nativeEndEmbargoRecord)
@@ -56,7 +49,10 @@ func populateNativeEndEmbargoFacts(s State, actor, receiver, policyID string, pr
 		return err
 	}
 	if priority != nil {
-		facts.SendPriorities = map[string]*int64{nativeEndEmbargoRecord: priority}
+		if facts.SendPriorities == nil {
+			facts.SendPriorities = make(map[string]*int64)
+		}
+		facts.SendPriorities[nativeEndEmbargoRecord] = priority
 	}
 	return nil
 }

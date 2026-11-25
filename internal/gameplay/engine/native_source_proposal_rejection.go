@@ -14,20 +14,35 @@ var nativeSourceRejectCallbacks = [...]NativeSourceCallbackKind{
 	NativeSourceCallbackRejectProposal,
 }
 
-// RejectResponseEvent.cpp: both threat recipes filter out an end-embargo
-// request before reading military/private facts. NoThreat(50) wins over the
-// released advisory SLIC reject(10). The caller runs the actual PRIMARY and
-// independently submits the sender's ordinary rejection under work CAS.
-func nativeSourceRejectTask(state State, e NativeSourceEvent, r *rules.RuntimeRules) (*NativeSourceProposalTask, error) {
-	if err := validateNativeProposalLifecycleEvent(state, e); err != nil {
-		return nil, err
+// RejectResponseEvent.cpp: city threats require request-city or withdrawal;
+// the allied invasion threat requires Peace and an actual sender alliance.
+// In their absence NoThreat(50) beats the released advisory SLIC reject(10).
+func nativeSourceNoThreatReject(state State, sender string, terms nativeSourceOfferTerms) bool {
+	if !terms.valid() || state.DiplomaticProtocol == nil {
+		return false
 	}
-	_, c := nativeProposalCycle(state, e.Actor)
-	o := c.Offer
-	if e.Kind != NativeSourceEventProposalRejected || !o.Shown || o.Rejection == nil || !o.Rejection.Toggled || o.Rejection.Closed != nil || o.ContinueSerial != 0 || !nativeHumanProposalNotificationsSupported(r) || !nativeReceiverRejected(nativeIssuedNegotiation(state, e.Actor, c.PeerID, o.ProposalID), c.PeerID) {
+	if terms == nativePeaceTerms {
+		for _, pact := range state.DiplomaticProtocol.Pacts {
+			if pact.Kind == "alliance" && pact.EndedTurn == nil && (pact.A == sender || pact.B == sender) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// Run the actual PRIMARY and independently submit ordinary rejection under CAS.
+func nativeSourceRejectTask(state State, e NativeSourceEvent, r *rules.RuntimeRules) (*NativeSourceProposalTask, error) {
+	_, c := nativeProposalLifecycleCycle(state, e)
+	if c == nil || e.Kind != NativeSourceEventProposalRejected {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	return &NativeSourceProposalTask{ProposalID: o.ProposalID, ReceiverID: c.PeerID, Kind: "request-end-embargo", Reject: true}, nil
+	o := c.Offer
+	if !o.Shown || o.Rejection == nil || !o.Rejection.Toggled || o.Rejection.Closed != nil || o.ContinueSerial != 0 || !nativeHumanProposalNotificationsSupported(r) || !nativeReceiverRejected(c.liveOffer(state, e.Actor), c.PeerID) || !nativeSourceNoThreatReject(state, e.Actor, o.terms()) {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	terms := o.terms()
+	return &NativeSourceProposalTask{ProposalID: o.ProposalID, ReceiverID: c.PeerID, Kind: terms.Kind, SecondKind: terms.SecondKind, Generation: o.generation(), Reject: true}, nil
 }
 
 func nativeReceiverRejected(n *DiplomaticNegotiation, receiver string) bool {
@@ -47,27 +62,34 @@ func finishNativeSourceRejectionBody(state *State, a *NativeParticipantProgressA
 	if err := decodeDiplomaticRequiredObject(scope.Command.Payload, map[string]any{"proposal_id": &payload.ProposalID, "accept": &payload.Accept}); err != nil || payload.Accept {
 		return ErrNativeSourceFrameUnavailable
 	}
+	task := a.sourceOffer
+	if task == nil || !task.Reject || task.ProposalID != payload.ProposalID {
+		return ErrNativeSourceFrameUnavailable
+	}
 	ref := *scope.SourceCallback
 	s := *sources.nativeSourceSession
 	s.state, s.processing = state, true
 	if err := ValidateNativeSourceCallbackReference(*state, ref, NativeSourceCallbackRejectProposal, s.actor); err != nil {
 		return err
 	}
-	n, c := nativeProposalCycle(*state, s.actor)
-	if c == nil || n.OutstandingProposals != 1 || c.PeerID != ref.SubjectID || c.Offer == nil || c.Offer.Rejection == nil || !c.Offer.Rejection.Toggled || c.Offer.Rejection.Closed != nil || c.Offer.Rejection.RejectSerial != ref.EventSerial || c.Offer.ProposalID != payload.ProposalID || !nativeSenderRejected(nativeIssuedNegotiation(*state, s.actor, c.PeerID, payload.ProposalID), s.actor, state.Phase.Turn) || !nativeDiplomaticEmbargo(*state, c.PeerID, s.actor) {
+	n, c := nativeProposalLifecycleCycle(*state, *state.NativeSourceTurn.Events.Current)
+	if c == nil || c.PeerID != task.ReceiverID || c.Offer.generation() != task.Generation || c.Offer.terms() != (nativeSourceOfferTerms{Kind: task.Kind, SecondKind: task.SecondKind}) || c.Offer.Rejection == nil || !c.Offer.Rejection.Toggled || c.Offer.Rejection.Closed != nil || c.Offer.ProposalID != payload.ProposalID || !nativeSenderRejected(c.liveOffer(*state, s.actor), s.actor, state.Phase.Turn) || !nativeOfferEffectMatches(*state, n, *c) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := logSourceEndEmbargoRejection(s.ctx, state, s.actor, c.PeerID, ref.PlayerRound, s.runtime); err != nil {
+	if err := logSourceOfferRejection(s.ctx, state, s.actor, c.PeerID, ref.PlayerRound, c.Offer.terms(), s.runtime); err != nil {
 		return err
 	}
 	c.Offer.Rejection.Closed = &ref
 	if err := s.enqueueNativeProposalContinuation(c); err != nil {
 		return err
 	}
-	return s.finishCurrentSourceEvent()
+	if err := s.finishCurrentSourceEvent(); err != nil {
+		return err
+	}
+	return s.drainNativeProposalNotifications()
 }
 
-func logSourceEndEmbargoRejection(ctx context.Context, state *State, sender, receiver string, round int32, r *rules.RuntimeRules) error {
+func logSourceOfferRejection(ctx context.Context, state *State, sender, receiver string, round int32, terms nativeSourceOfferTerms, r *rules.RuntimeRules) error {
 	row := nativeDiplomaticParticipantFor(state, sender)
 	if row == nil {
 		return ErrNativeDiplomaticParticipantUnavailable
@@ -84,20 +106,18 @@ func logSourceEndEmbargoRejection(ctx context.Context, state *State, sender, rec
 	if err != nil {
 		return err
 	}
-	for _, e := range policy.Elements("ProposalElement") {
-		if e.FirstValue("Proposal") != nativeEndEmbargoRecord {
-			continue
-		}
-		cost, err := strconv.ParseInt(e.FirstValue("ViolationRegardCost"), 10, 32)
-		if err != nil {
-			return err
-		}
-		// Diplomat::AddRejection uses the sender's own cost divided by
-		// three. At zero it still records the source's nonpositive event.
-		if delta := cost / 3; delta <= 0 {
-			row.Core, err = diplomacy.LogParticipantRegard(ctx, row.Core, receiver, diplomacy.RegardDiplomacy, int64(round), delta, -1, sourceOfferRegardExplanation(true, delta))
-		}
+	elem, ok := nativeSourceProposalElement(program, policy, nativeSourceOfferTermRecord(terms.Kind))
+	if !ok {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	cost, err := strconv.ParseInt(elem.FirstValue("ViolationRegardCost"), 10, 32)
+	if err != nil {
 		return err
 	}
-	return ErrNativeSourceTurnCallbacksUnavailable
+	// Diplomat::AddRejection uses the sender's own FIRST-term cost divided
+	// by three. At zero it still records the source's nonpositive event.
+	if delta := cost / 3; delta <= 0 {
+		row.Core, err = diplomacy.LogParticipantRegard(ctx, row.Core, receiver, diplomacy.RegardDiplomacy, int64(round), delta, -1, sourceOfferRegardExplanation(true, delta))
+	}
+	return err
 }

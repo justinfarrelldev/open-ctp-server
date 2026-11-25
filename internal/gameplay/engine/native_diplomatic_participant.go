@@ -22,6 +22,7 @@ type NativeDiplomaticParticipant struct {
 	Nuclear             *NativeSourceNuclearState         `json:"nuclear,omitempty"`
 	Negotiations        *NativeSourceNegotiations         `json:"negotiations,omitempty"`
 	EndEmbargoOutcome   *NativeSourceCallbackReference    `json:"end_embargo_outcome,omitempty"`
+	SourceOfferHistory  []nativeSourceOfferReceipt        `json:"source_offer_history,omitempty"`
 	WorldUnion          *NativeDiplomaticWorldUnion       `json:"world_union,omitempty"`
 	LastAgreementCheck  *NativeSourceCallbackReference    `json:"last_agreement_check,omitempty"`
 	Self                *NativeDiplomaticSelf             `json:"self,omitempty"`
@@ -103,6 +104,7 @@ func cloneNativeDiplomaticParticipant(row NativeDiplomaticParticipant) NativeDip
 	row.Piracy = cloneNativeDiplomaticPiracy(row.Piracy)
 	row.Negotiations = cloneNativeNegotiations(row.Negotiations)
 	row.EndEmbargoOutcome = copyMapValue(row.EndEmbargoOutcome)
+	row.SourceOfferHistory = append([]nativeSourceOfferReceipt(nil), row.SourceOfferHistory...)
 	row.BeginCaches = cloneNativeDiplomaticBeginCaches(row.BeginCaches)
 	row.PolicyCandidates = cloneNativeDiplomaticPolicyCandidates(row.PolicyCandidates)
 	row.Attributes = cloneNativeDiplomaticAttributeSummary(row.Attributes)
@@ -292,6 +294,9 @@ func validateNativeDiplomaticParticipants(s State, admitted ...*rules.RuntimeRul
 		cursor, err := nativeParticipantCursorFor(s, row.PlayerID, runtime)
 		if err != nil || cursor == nil || row.NativeIdentityHash != cursor.NativeIdentityHash || row.BirthTurn != cursor.Genesis.Turn || row.BirthRevision != cursor.Genesis.Revision || row.BirthSequence != cursor.Genesis.Sequence || row.Turn < row.BirthTurn || row.Turn > cursor.Turn || row.Invocation == 0 || row.Invocation > cursor.Invocation {
 			return ErrNativeDiplomaticParticipantUnavailable
+		}
+		if err := validateNativeSourceOfferHistory(s, row, cursor, runtime); err != nil {
+			return err
 		}
 		if err := validateNativeEndEmbargoOutcome(s, row, cursor, runtime); err != nil {
 			return err
