@@ -35,11 +35,11 @@ func TestCityCenterYieldSelectorRejectsAmbiguousNullFoldedAndRepeatedFields(t *t
 		`{"movement":{"city_center_yield_version":` + v + `,"city_center_yield_version":` + v + `}}`,
 		`{"movement":{"city_center_yield_version":` + v + `},"movement":{}}`,
 	} {
-		if err := validateCityCenterYieldJSON([]byte(raw)); err == nil {
+		if err := validateRuntimePolicyProfilesJSON([]byte(raw)); err == nil {
 			t.Fatal("uncertain city yield policy accepted", raw)
 		}
 	}
-	if err := validateCityCenterYieldJSON([]byte(`{"movement":{"city_center_yield_version":` + v + `}}`)); err != nil {
+	if err := validateRuntimePolicyProfilesJSON([]byte(`{"movement":{"city_center_yield_version":` + v + `}}`)); err != nil {
 		t.Fatal(err)
 	}
 }

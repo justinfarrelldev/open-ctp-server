@@ -27,10 +27,17 @@ func NewUnitActionState(runtime *rules.RuntimeRules) *UnitActionState {
 	return &UnitActionState{Version: rules.OriginalUnitActionStateVersion, UsedSpecial: &used, Fought: &fought}
 }
 func resetUnitActionStates(state *State, runtime *rules.RuntimeRules) {
+	resetUnitActionStatesForActor(state, runtime, "")
+}
+
+func resetUnitActionStatesForActor(state *State, runtime *rules.RuntimeRules, actor string) {
 	if !nativeActionTracking(runtime) {
 		return
 	}
 	for index := range state.Units {
+		if actor != "" && state.Units[index].OwnerID != actor {
+			continue
+		}
 		state.Units[index].ActionState = NewUnitActionState(runtime)
 	}
 }

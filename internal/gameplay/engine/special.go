@@ -1396,6 +1396,7 @@ func transferRevoltingCity(state *State, city *City) {
 	}
 	recordAICityObservation(state, AICityLost, *city, city.Population)
 	city.OwnerID = newOwner
+	city.PaidRush = nil
 	transferNativeCityEconomy(state, city, nil, false, oldOwner)
 	recordAICityObservation(state, AICityCaptured, *city, 0)
 	city.Governor = nil

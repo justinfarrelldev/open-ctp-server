@@ -331,6 +331,7 @@ type Unit struct {
 }
 
 type City struct {
+	PaidRush            *PaidRushPurchase       `json:"paid_rush,omitempty"`
 	NativeEconomy       *NativeCityEconomyState `json:"native_economy,omitempty"`
 	ID                  string                  `json:"id"`
 	TypeID              string                  `json:"type_id,omitempty"`
@@ -778,6 +779,9 @@ func prepareApply(state State, command Command, pin RulesPin, sources Sources) (
 		if err != nil {
 			return nil, err
 		}
+		if ownerProductionCadence(&compiled) && state.Phase.ModeVersion != turns.ContractVersion {
+			return nil, errors.New("owner production cadence requires the versioned turn clock")
+		}
 		if compiled.NativeArmyRosterVersion != "" && state.NativeArmyRoster == nil {
 			return nil, ErrNativeArmyRosterUnknown
 		}
@@ -1086,6 +1090,9 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 			resolvedDisconnectPayload = append(json.RawMessage(nil), replayedEventPayload...)
 		}
 	}
+	if err := applyOwnerProductionEnds(&next, resolverState, resolvedPolicy, runtime); err != nil {
+		return State{}, nil, Result{}, err
+	}
 	if resolved.Resolved && nativeSourceTurnSelected(runtime) {
 		// Actual physical replay used the old source year. Until the ordinary
 		// outcome/end/begin consumers are available, reject this entire trial;
@@ -1099,6 +1106,9 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 		if err := completePolicyRound(&next, runtime); err != nil {
 			return State{}, nil, Result{}, err
 		}
+	}
+	if err := applyOwnerProductionBegins(&next, resolverState, resolvedPolicy, runtime); err != nil {
+		return State{}, nil, Result{}, err
 	}
 	eventType := "command.queued"
 	eventPayload := canonicalPayload(command.Payload)
@@ -1239,7 +1249,9 @@ func completePolicyRound(state *State, runtime *rules.RuntimeRules) error {
 	if winner, reason := evaluateVictory(*state, runtime); winner != "" {
 		endGame(state, winner, reason)
 	}
-	advanceMovementOrders(state, runtime)
+	if !ownerProductionCadence(runtime) {
+		advanceMovementOrders(state, runtime)
+	}
 	return nil
 }
 
@@ -1263,6 +1275,9 @@ func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) error {
 }
 
 func ValidateState(state State) error {
+	if err := validateStatePaidRushPurchases(state); err != nil {
+		return err
+	}
 	prepared := stateValidationRules{pin: state.Rules}
 	if err := validateNativeMapIntelligence(state); err != nil {
 		return err
@@ -1696,6 +1711,9 @@ func decodeCanonicalStateJSON(data []byte) (State, error) {
 // admitted state. Complete cloneOwnedState validation/ownership/normalization
 // must succeed before returning a world or retaining this graph in a cache.
 func parseCanonicalStateJSON(data []byte) (State, error) {
+	if err := validateCityPaidRushJSON(data); err != nil {
+		return State{}, err
+	}
 	if canonicalSourceKeysAbsent(data) {
 		var state State
 		if err := json.Unmarshal(data, &state); err == nil {
@@ -1791,6 +1809,10 @@ func cloneStateForNormalization(state State) State {
 	}
 	state.Cities = append([]City(nil), state.Cities...)
 	for index := range state.Cities {
+		if purchase := state.Cities[index].PaidRush; purchase != nil {
+			copy := *purchase
+			state.Cities[index].PaidRush = &copy
+		}
 		state.Cities[index].NativeEconomy = cloneNativeCityEconomy(state.Cities[index].NativeEconomy)
 		if state.Cities[index].Governor != nil {
 			governor := *state.Cities[index].Governor

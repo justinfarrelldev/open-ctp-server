@@ -790,6 +790,7 @@ func captureCityAt(state *State, actorID, tileID string, runtimes ...*rules.Runt
 			removeCapturedCapitolBuildings(&state.Cities[i])
 			resetCapturedCityEffects(&state.Cities[i])
 			state.Cities[i].OwnerID = actorID
+			state.Cities[i].PaidRush = nil
 			transferNativeCityEconomy(state, &state.Cities[i], runtime, true, defeatedOwnerID)
 			recordAICityObservation(state, AICityCaptured, state.Cities[i], 0)
 			state.Cities[i].Governor = nil

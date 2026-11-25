@@ -354,6 +354,10 @@ A Medium-first/Small-second request fits a flexible-one-slot then Small-only-one
 
 The same defect affects ordinary group boarding (`CTP-TRANSPORT-001`). The versioned ordinary command now computes one complete matching before changing state and reuses it in the source's reverse loading order. If the group cannot all fit, it loads none. See [exact army boarding](docs/army-boarding.md).
 
+## CTP-PRODUCTION-001 — Paid work reports infinite wait at zero production
+
+`CityData::HowMuchLonger` (`CityData.cpp:3796–3833`) returns the infinite-wait sentinel for zero net production before checking the paid front. `EndTurn` and `BuyFront` still fund the full head before the next owner begin. The owner-cadence forecast reports that funded work as waiting for the next owner begin (unless production is blocked, e.g. by injunction), not as stalled forever. This does not change the separate AI flaw count.
+
 ## AI-039 — Refuel helpers assume unconditional foreign-city service
 
 **Source:** `ai/ctpai.cpp:RefuelAirplane` returns for ANY city under the army; `gs/gameobj/UnitData.cpp:CheckForRefuel` refills at any city inside an unconditional `if (1)`, without owner/agreement permission checks.

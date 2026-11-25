@@ -7,14 +7,14 @@ import (
 	"strings"
 )
 
-// Legacy pins may omit the selector, but an explicit selection must not be
-// shadowed by another movement object or discarded by record compilation.
-func validateCityCenterYieldJSON(raw []byte) error {
+// Legacy pins may omit selectors, but an explicit selection must not be
+// shadowed by a duplicate field or discarded by record compilation.
+func validateRuntimePolicyProfilesJSON(raw []byte) error {
 	d := json.NewDecoder(bytes.NewReader(raw))
 	if token, err := d.Token(); err != nil || token != json.Delim('{') {
 		return fmt.Errorf("city-center yields require rules object")
 	}
-	records, selected, alias := false, false, false
+	records, selected, alias, productionSelected := false, false, false, false
 	count := 0
 	for d.More() {
 		token, err := d.Token()
@@ -27,6 +27,13 @@ func validateCityCenterYieldJSON(raw []byte) error {
 			return err
 		}
 		records = records || key == "records"
+		if strings.EqualFold(key, "production_timing_version") {
+			var version string
+			if productionSelected || key != "production_timing_version" || json.Unmarshal(value, &version) != nil || version != OwnerProductionCadenceVersion {
+				return fmt.Errorf("ambiguous/unsupported production timing selection")
+			}
+			productionSelected = true
+		}
 		if strings.EqualFold(key, "movement") {
 			count++
 			alias = alias || key != "movement"
@@ -39,6 +46,9 @@ func validateCityCenterYieldJSON(raw []byte) error {
 	}
 	if _, err := d.Token(); err != nil {
 		return err
+	}
+	if productionSelected && records {
+		return fmt.Errorf("production timing selection requires runtime definitions")
 	}
 	if selected && (records || count != 1 || alias) {
 		return fmt.Errorf("ambiguous city-center yield root or discarded record selection")

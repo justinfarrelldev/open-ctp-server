@@ -1,8 +1,10 @@
 package engine
 
 import (
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+	"errors"
 	"math"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 func nationIsAI(state State, nationID string) bool {
@@ -120,17 +122,47 @@ func difficultyStrength(state State, nation Nation, kind string) float64 {
 }
 
 func difficultyProductionCost(state State, ownerID string, item ProductionItem, runtime *rules.RuntimeRules) int {
+	cost, err := checkedDifficultyProductionCost(state, ownerID, item, runtime)
+	if err != nil {
+		return math.MaxInt
+	}
+	return cost
+}
+
+// publicProductionPrice reports whether revealing a price could expose a
+// legacy relative difficulty calculation based on hidden opponent strength.
+func publicProductionPrice(state State, ownerID string, item ProductionItem, runtime *rules.RuntimeRules) bool {
+	if runtime == nil || item.Kind != ProductionUnit && item.Kind != ProductionBuilding {
+		return true
+	}
+	difficulty := runtime.DifficultyEffects()
+	if difficulty == nil || difficulty.ControllerPolicy == rules.ControllerNeutralDifficultyV1 || len(difficulty.Production) == 0 || !nationIsAI(state, nationForPlayer(state, ownerID)) {
+		return true
+	}
+	band := difficulty.Production[0]
+	return band.MinBehind == band.MaxBehind && band.MinBehind == band.MinAhead && band.MinBehind == band.MaxAhead
+}
+
+func checkedDifficultyProductionCost(state State, ownerID string, item ProductionItem, runtime *rules.RuntimeRules) (int, error) {
 	if runtime != nil && runtime.DifficultyEffects() != nil && runtime.DifficultyEffects().ControllerPolicy == rules.ControllerNeutralDifficultyV1 {
-		return item.Cost
+		return item.Cost, nil
 	}
 	if item.Kind != ProductionUnit && item.Kind != ProductionBuilding {
-		return item.Cost
+		return item.Cost, nil
 	}
 	nation := nationForID(&state, nationForPlayer(state, ownerID))
 	if nation == nil {
-		return item.Cost
+		return item.Cost, nil
 	}
-	return max(1, int(math.Ceil(float64(item.Cost)*difficultyAIMultiplier(state, *nation, runtime, "production"))))
+	multiplier := difficultyAIMultiplier(state, *nation, runtime, "production")
+	if multiplier == 1 {
+		return max(1, item.Cost), nil
+	}
+	cost := math.Ceil(float64(item.Cost) * multiplier)
+	if math.IsNaN(cost) || math.IsInf(cost, 0) || cost >= float64(math.MaxInt) || cost < float64(math.MinInt) {
+		return 0, errors.New("production cost is unrepresentable")
+	}
+	return max(1, int(cost)), nil
 }
 
 func stateDifficulty(state State) *rules.DifficultyEffects {

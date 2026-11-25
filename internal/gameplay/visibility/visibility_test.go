@@ -530,8 +530,7 @@ func TestProductionActionsSuppressAlreadyFundedRushBuy(t *testing.T) {
 
 func TestProductionActionsIncludeAffordableRushBuy(t *testing.T) {
 	projection := Projection{
-		Diplomacy: &DiplomacyProjection{Gold: 96},
-		Cities:    []CityProjection{{ID: "city-a", OwnerID: "a", StoredProduction: 40, Queue: []engine.ProductionItem{{ID: "IMPROVE_SYNTHETIC", Kind: engine.ProductionBuilding, Cost: 100}}}},
+		Cities: []CityProjection{{ID: "city-a", OwnerID: "a", RushBuyQuote: &engine.RushBuyQuote{Status: "available"}, Queue: []engine.ProductionItem{{ID: "IMPROVE_SYNTHETIC", Kind: engine.ProductionBuilding, Cost: 100}}}},
 	}
 	actions := productionActions(engine.State{}, projection, "a")
 	for _, action := range actions {

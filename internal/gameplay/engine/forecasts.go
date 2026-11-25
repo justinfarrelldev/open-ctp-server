@@ -82,7 +82,22 @@ func (i *Inspector) Production(cityID, actor string) *Forecast {
 			rate, _ = allocateProduction(rate, publicWorksPercentForNation(*nation))
 		}
 	}
-	return finishForecast(result, difficultyProductionCost(i.state, actor, item, i.runtime)-city.StoredProduction, rate)
+	if !publicProductionPrice(i.state, actor, item, i.runtime) {
+		return result
+	}
+	cost, err := checkedDifficultyProductionCost(i.state, actor, item, i.runtime)
+	if err != nil {
+		return result
+	}
+	if ownerProductionCadence(i.runtime) && (city.PaidRush != nil || city.StoredProduction >= cost) {
+		if hasEffect(city.Effects, EffectInjunction) {
+			return finishForecast(result, 1, 0)
+		}
+		turns := 1
+		result.Status, result.Assumption, result.Rate, result.Turns = "awaiting-owner-begin", "next-owner-begin", &rate, &turns
+		return result
+	}
+	return finishForecast(result, cost-city.StoredProduction, rate)
 }
 
 // Research evaluates only the owner's current city yields in an isolated

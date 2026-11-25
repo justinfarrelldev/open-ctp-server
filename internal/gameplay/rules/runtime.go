@@ -15,6 +15,7 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
+	ProductionTimingVersion           string                                `json:"production_timing_version,omitempty"`
 	NativeDiplomaticTermsVersion      string                                `json:"native_diplomatic_terms_version,omitempty"`
 	NativeMapSharingVersion           string                                `json:"native_map_sharing_version,omitempty"`
 	DiplomaticCommandsVersion         string                                `json:"diplomatic_commands_version,omitempty"`
@@ -687,9 +688,6 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 	if err := validateNativeUnitHealthJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
-	if err := validateCityCenterYieldJSON(definitions); err != nil {
-		return RuntimeRules{}, err
-	}
 	if err := validateNativeTurnConstantsJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -707,6 +705,9 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(definitions, &top); err != nil {
 		return RuntimeRules{}, errors.New("rules definitions are malformed")
+	}
+	if err := validateRuntimePolicyProfilesJSON(definitions); err != nil {
+		return RuntimeRules{}, err
 	}
 	if err := validateNativeEconomicInfectionJSON(definitions); err != nil {
 		return RuntimeRules{}, err
@@ -901,6 +902,14 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if runtime.ProductionTimingVersion != "" {
+		if runtime.ProductionTimingVersion != OwnerProductionCadenceVersion || runtime.ManagementTimingVersion != OriginalManagementTimingVersion {
+			return errors.New("owner production cadence requires supported current-phase management")
+		}
+		if runtime.NativeController != nil || runtime.NativeEconomy != nil || runtime.NativeUnitHealthVersion != "" || runtime.NativeSourceEventsVersion != "" {
+			return errors.New("legacy owner production cadence cannot substitute for native source callbacks")
+		}
+	}
 	if value := runtime.Constants.NonSpaceFuelCost; value != nil && (*value < 0 || int64(*value) > 1<<31-1) {
 		return errors.New("invalid non-space fuel cost")
 	}

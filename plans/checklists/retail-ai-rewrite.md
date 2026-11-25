@@ -60,9 +60,10 @@ All six remain required alongside the existing AI/performance/combat gates.
   with exact switch-progress/rate semantics, stale protection and privacy.
   Published on the normal snapshot; legacy hidden-strength-dependent AI prices
   stay unavailable. See [snapshot contract](../../docs/research-candidate-forecasts.md).
-- [ ] Trace and correct proved rush-buy/hostile-movement scheduler ordering;
+- [x] Trace and correct proved rush-buy/hostile-movement scheduler ordering;
   regress attacks before versus after legitimate owner-begin completion, without
   imposing a blanket purchase ban or arbitrary production delay.
+  See [owner production cadence](../../docs/owner-production-cadence.md).
 
 ## November 9 economy/production additions (user-required)
 

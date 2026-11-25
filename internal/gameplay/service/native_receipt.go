@@ -14,13 +14,14 @@ import (
 
 const NativeGameplayResultVersion = "ctp2-source-native-result-v1"
 const BoardingGameplayResultVersion = "ctp2-army-boarding-result-v1"
+const OwnerProductionGameplayResultVersion = "ctp2-owner-production-result-v1"
 
 func exactGameplayResultFormat(format string) bool {
-	return format == NativeGameplayResultVersion || format == BoardingGameplayResultVersion
+	return format == NativeGameplayResultVersion || format == BoardingGameplayResultVersion || format == OwnerProductionGameplayResultVersion
 }
 
 func resultFormatForCommand(state engine.State, request CommandRequest, priorQueue []engine.TurnPolicyCommand) (string, error) {
-	format, err := nativeResultFormatForState(state)
+	format, err := rulesResultFormatForState(state)
 	if err != nil || format != "" {
 		return format, err
 	}
@@ -57,15 +58,25 @@ type nativeStoredReceipt struct {
 	ResultBytes  string `json:"result_bytes"`
 }
 
-func nativeResultFormatForState(state engine.State) (string, error) {
+func rulesResultFormatForState(state engine.State) (string, error) {
 	if len(state.Rules.Definitions) == 0 {
 		return "", nil
 	}
 	var declared struct {
 		NativeController json.RawMessage `json:"native_controller"`
+		ProductionTiming json.RawMessage `json:"production_timing_version"`
 	}
 	if err := json.Unmarshal(state.Rules.Definitions, &declared); err != nil {
 		return "", err
+	}
+	if len(declared.ProductionTiming) != 0 {
+		version, err := rules.ProductionTimingVersion(state.Rules.Definitions, state.Rules.ContentHash)
+		if err != nil {
+			return "", err
+		}
+		if version == rules.OwnerProductionCadenceVersion {
+			return OwnerProductionGameplayResultVersion, nil
+		}
 	}
 	if len(declared.NativeController) == 0 {
 		return "", nil

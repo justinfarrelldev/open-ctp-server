@@ -154,12 +154,35 @@ func advanceYearEffects(state *State, runtime *rules.RuntimeRules) (err error) {
 	advanceTemporaryNationEffects(state)
 	advanceDiplomaticRegard(state)
 	advanceSpaceReentry(state)
-	resetUnitActionStates(state, runtime)
+	if !ownerProductionCadence(runtime) {
+		resetUnitActionStates(state, runtime)
+		if runtime == nil || runtime.Starter.Movement < 1 {
+			return nil
+		}
+		if err := resetLegacyTurnUnits(state, runtime, ""); err != nil {
+			return err
+		}
+	}
+	if err := advanceTreasury(state, runtime); err != nil {
+		return err
+	}
+	if err := advanceResearch(state, runtime); err != nil {
+		return err
+	}
+	recordDifficultyStrengths(state, runtime)
+	return nil
+}
+
+// An empty actor preserves all-player reset for legacy rules pins.
+func resetLegacyTurnUnits(state *State, runtime *rules.RuntimeRules, actor string) error {
 	if runtime == nil || runtime.Starter.Movement < 1 {
 		return nil
 	}
 	crashedUnits := make([]string, 0)
 	for index := range state.Units {
+		if actor != "" && state.Units[index].OwnerID != actor {
+			continue
+		}
 		if state.Units[index].InSpace {
 			continue
 		}
@@ -199,13 +222,6 @@ func advanceYearEffects(state *State, runtime *rules.RuntimeRules) (err error) {
 	for _, unitID := range crashedUnits {
 		removeUnitAndCargo(state, unitID)
 	}
-	if err := advanceTreasury(state, runtime); err != nil {
-		return err
-	}
-	if err := advanceResearch(state, runtime); err != nil {
-		return err
-	}
-	recordDifficultyStrengths(state, runtime)
 	return nil
 }
 

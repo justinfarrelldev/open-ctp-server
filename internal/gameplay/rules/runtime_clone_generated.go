@@ -1154,6 +1154,7 @@ var _ = func(v RuntimeRisk) {
 }
 var _ = func(v RuntimeRules) {
 	_ = struct {
+		ProductionTimingVersion           string
 		NativeDiplomaticTermsVersion      string
 		NativeMapSharingVersion           string
 		DiplomaticCommandsVersion         string

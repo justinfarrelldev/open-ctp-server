@@ -89,6 +89,8 @@ func retailRuntimePin(dataDir string, options ...string) (engine.RulesPin, error
 		return engine.RulesPin{}, err
 	}
 	runtime := rules.ProjectRetailRuntime(db)
+	runtime.ProductionTimingVersion = rules.OwnerProductionCadenceVersion
+	runtime.ManagementTimingVersion = rules.OriginalManagementTimingVersion
 	if err := configureRetailStartingAdvances(&runtime, options); err != nil {
 		return engine.RulesPin{}, err
 	}

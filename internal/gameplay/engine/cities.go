@@ -1233,6 +1233,9 @@ func cancelProduction(state *State, actor string, payload CancelProductionPayloa
 	if selected < 0 {
 		return errors.New("production item is not queued")
 	}
+	if selected == 0 && identified.PaidRush != nil {
+		return errors.New("paid production front cannot be removed")
+	}
 	identified.Queue = append(identified.Queue[:selected], identified.Queue[selected+1:]...)
 	// Existing supported policy: actual head removal has no refund. Future
 	// entry edits must never consume an unchanged head's production.
@@ -1252,9 +1255,23 @@ func rushBuyProduction(state *State, actor string, payload RushBuyPayload, runti
 	if nation == nil {
 		return errors.New("production item is not owned by actor")
 	}
-	item := city.Queue[0]
-	item.Cost = difficultyProductionCost(*state, actor, item, runtime)
-	if item.Kind == ProductionCapitalization || item.Kind == ProductionInfrastructure {
+	if city.PaidRush != nil {
+		return errors.New("production front is already paid")
+	}
+	identified := *city
+	var err error
+	if ownerProductionCadence(runtime) {
+		identified, err = identifiedQueue(*city)
+	}
+	if err != nil {
+		return err
+	}
+	item := identified.Queue[0]
+	item.Cost, err = checkedDifficultyProductionCost(*state, actor, item, runtime)
+	if err != nil {
+		return err
+	}
+	if item.Kind != ProductionUnit && item.Kind != ProductionBuilding && item.Kind != ProductionWonder {
 		return errors.New("production item cannot be rushed")
 	}
 	cost := rushBuyCost(*city, item, rushBuyTypeCoefficient(*state, actor, item, runtime))
@@ -1262,6 +1279,11 @@ func rushBuyProduction(state *State, actor string, payload RushBuyPayload, runti
 		return errors.New("insufficient gold for rush buy")
 	}
 	nation.Gold -= cost
+	if ownerProductionCadence(runtime) {
+		*city = identified
+		city.PaidRush = &PaidRushPurchase{Version: rules.OwnerProductionCadenceVersion, OwnerID: actor, EntryID: item.EntryID, ProductionID: item.ID, Kind: item.Kind, Gold: cost, ProductionCost: item.Cost, PaidTurn: state.Phase.Turn}
+		return nil
+	}
 	city.StoredProduction = item.Cost
 	return nil
 }
@@ -1387,18 +1409,14 @@ func recalculateRoundForCompletedTurn(state State, completedTurn int) (State, er
 		} else {
 			city.Goods = cityGoodsInRadius(next, city.TileID)
 		}
-		if err := fillGovernorQueue(&next, city, runtime); err != nil {
-			return State{}, err
-		}
-		if err := completeProduction(&next, city, runtime, annual); err != nil {
-			return State{}, err
+		if !ownerProductionCadence(runtime) {
+			if err := beginCityProduction(&next, cityID, runtime, annual); err != nil {
+				return State{}, err
+			}
 		}
 		city, ok = cityByID(next, cityID)
 		if !ok {
 			continue
-		}
-		if err := fillGovernorQueue(&next, city, runtime); err != nil {
-			return State{}, err
 		}
 		if runtime != nil && runtime.NativeEconomy != nil {
 			if err := advanceNativeCityEconomy(&next, city, runtime, annual); err != nil {
@@ -2792,7 +2810,10 @@ func completeProduction(state *State, city *City, runtime *rules.RuntimeRules, a
 	}
 	city.StoredProduction += production
 	item := city.Queue[0]
-	item.Cost = difficultyProductionCost(*state, city.OwnerID, item, runtime)
+	item.Cost, err = checkedDifficultyProductionCost(*state, city.OwnerID, item, runtime)
+	if err != nil {
+		return err
+	}
 	if item.Kind == ProductionCapitalization || item.Kind == ProductionInfrastructure {
 		completeAdvanceProduction(state, city, item, runtime)
 		return nil

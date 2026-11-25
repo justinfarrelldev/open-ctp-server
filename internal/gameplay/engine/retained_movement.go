@@ -135,6 +135,10 @@ func pruneMovementOrders(state *State) {
 // including for disconnected players. It never calls Apply or manufactures a
 // second transaction; the enclosing accepted command owns the whole transition.
 func advanceMovementOrders(state *State, runtime *rules.RuntimeRules) {
+	advanceMovementOrdersForActor(state, runtime, "")
+}
+
+func advanceMovementOrdersForActor(state *State, runtime *rules.RuntimeRules, actor string) {
 	if state.Terminal.Ended {
 		return
 	}
@@ -142,6 +146,10 @@ func advanceMovementOrders(state *State, runtime *rules.RuntimeRules) {
 	state.MovementOrders = nil
 	sort.Slice(orders, func(i, j int) bool { return orders[i].UnitID < orders[j].UnitID })
 	for _, order := range orders {
+		if actor != "" && order.PlayerID != actor {
+			state.MovementOrders = append(state.MovementOrders, order)
+			continue
+		}
 		if state.Terminal.Ended {
 			break
 		}

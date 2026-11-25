@@ -446,11 +446,25 @@ func (i *Inspector) RushBuy(cityID, actor string) *RushBuyQuote {
 	if len(city.Queue) == 0 {
 		return quote
 	}
+	if city.PaidRush != nil {
+		quote.Status = "paid"
+		return quote
+	}
 	item := city.Queue[0]
-	if item.Kind == ProductionCapitalization || item.Kind == ProductionInfrastructure {
+	if item.Kind != ProductionUnit && item.Kind != ProductionBuilding && item.Kind != ProductionWonder {
 		quote.Status = "not-rushable"
 		return quote
 	}
+	if !publicProductionPrice(i.state, actor, item, i.runtime) {
+		quote.Status = "unavailable"
+		return quote
+	}
+	price, err := checkedDifficultyProductionCost(i.state, actor, item, i.runtime)
+	if err != nil {
+		quote.Status = "unavailable"
+		return quote
+	}
+	item.Cost = price
 	cost := rushBuyCost(*city, item, rushBuyTypeCoefficient(i.state, actor, item, i.runtime))
 	if cost < 1 && city.StoredProduction < item.Cost {
 		// Execution rejects nonpositive prices for unfinished production, e.g.

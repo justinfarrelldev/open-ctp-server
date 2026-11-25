@@ -1672,9 +1672,11 @@ func preparedProductionActions(projection Projection, playerID string, inspector
 		}
 		actions = append(actions, action(engine.CommandEditProduction, "edit-production", city.ID, "", engine.EditProductionPayload{CityID: city.ID, Entries: entries}, []string{"city_id", "entries"}))
 		for index, queued := range city.Queue {
-			actions = append(actions, action(engine.CommandCancelProduction, "cancel-production", city.ID, queued.EntryID, map[string]string{"city_id": city.ID, "entry_id": queued.EntryID}, []string{"city_id", "entry_id"}))
-			rushCost := projectedRushBuyCost(projection, city, queued)
-			if index == 0 && rushCost > 0 && projection.Diplomacy != nil && projection.Diplomacy.Gold >= rushCost {
+			quote := city.RushBuyQuote
+			if index != 0 || quote == nil || quote.Status != "paid" {
+				actions = append(actions, action(engine.CommandCancelProduction, "cancel-production", city.ID, queued.EntryID, map[string]string{"city_id": city.ID, "entry_id": queued.EntryID}, []string{"city_id", "entry_id"}))
+			}
+			if index == 0 && quote != nil && quote.Status == "available" {
 				actions = append(actions, action(engine.CommandRushBuy, "rush-buy", city.ID, queued.ID, map[string]string{"city_id": city.ID}, []string{"city_id"}))
 			}
 		}
@@ -1686,51 +1688,6 @@ func preparedProductionActions(projection Projection, playerID string, inspector
 		}
 	}
 	return actions
-}
-
-func projectedRushBuyCost(projection Projection, city CityProjection, item engine.ProductionItem) int {
-	if item.Kind == engine.ProductionCapitalization || item.Kind == engine.ProductionInfrastructure {
-		return 0
-	}
-	remaining := item.Cost - city.StoredProduction
-	if remaining <= 0 {
-		return 0
-	}
-	if item.Cost < 1 {
-		return remaining
-	}
-	typeCoefficient := projectedRushBuyTypeCoefficient(projection, item)
-	percentRemaining := float64(remaining) / float64(item.Cost)
-	return int(typeCoefficient * (1 + percentRemaining) * float64(remaining))
-}
-
-func projectedRushBuyTypeCoefficient(projection Projection, item engine.ProductionItem) float64 {
-	if projection.Diplomacy == nil || projection.Rules == nil || projection.Diplomacy.GovernmentID == "" {
-		return 1
-	}
-	for _, government := range projection.Rules.Governments {
-		if government.ID != projection.Diplomacy.GovernmentID {
-			continue
-		}
-		switch item.Kind {
-		case engine.ProductionUnit:
-			return positiveProjectedRushBuyCoefficient(government.UnitRushModifier)
-		case engine.ProductionBuilding:
-			return positiveProjectedRushBuyCoefficient(government.BuildingRushModifier)
-		case engine.ProductionWonder:
-			return positiveProjectedRushBuyCoefficient(government.WonderRushModifier)
-		default:
-			return positiveProjectedRushBuyCoefficient(government.EndGameRushModifier)
-		}
-	}
-	return 1
-}
-
-func positiveProjectedRushBuyCoefficient(value float64) float64 {
-	if value <= 0 {
-		return 1
-	}
-	return value
 }
 
 func projectedCitySuggestion(projection Projection, playerID string) string {
