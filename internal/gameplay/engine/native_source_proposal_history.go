@@ -68,6 +68,10 @@ func nativeLegacyEndEmbargoReceipt(s State, row NativeDiplomaticParticipant) (na
 	if ref == nil || s.DiplomaticProtocol == nil {
 		return nativeSourceOfferReceipt{}, false
 	}
+	receiver, known := playerByIDValue(s, ref.SubjectID)
+	if !known || receiver.Controller != ControllerHuman {
+		return nativeSourceOfferReceipt{}, false // AI receipts always have explicit directional lineage.
+	}
 	d := nativeDirection(s.DiplomaticProtocol, row.PlayerID, ref.SubjectID, false)
 	if d == nil || d.Latest == nil {
 		return nativeSourceOfferReceipt{}, false
@@ -197,7 +201,7 @@ func validateNativeSourceOfferHistory(s State, row NativeDiplomaticParticipant, 
 		}
 		from, fromKnown := playerByIDValue(s, ref.Actor)
 		to, toKnown := playerByIDValue(s, ref.SubjectID)
-		if !fromKnown || !toKnown || from.NativeIndex == nil || to.NativeIndex == nil || from.Controller != ControllerAI || to.Controller != ControllerHuman || s.DiplomaticProtocol == nil {
+		if !fromKnown || !toKnown || from.NativeIndex == nil || to.NativeIndex == nil || from.Controller != ControllerAI || !nativeSourceRecipientSupportsTerms(to, o.Terms) || s.DiplomaticProtocol == nil {
 			return fmt.Errorf("invalid retired source offer parties")
 		}
 		id, err := NativeDiplomaticProposalID(*from.NativeIndex, *to.NativeIndex, o.Generation)

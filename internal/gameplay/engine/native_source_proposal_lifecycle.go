@@ -137,12 +137,16 @@ func nativeSourceOfferParties(s State, actor, receiver string) (Player, Player, 
 	}
 	from, fromErr := nativeProtocolParty(s, actor)
 	to, toErr := nativeProtocolParty(s, receiver)
-	return from, to, fromErr == nil && toErr == nil && from.Controller == ControllerAI && to.Controller == ControllerHuman
+	return from, to, fromErr == nil && toErr == nil && from.Controller == ControllerAI && (to.Controller == ControllerHuman || to.Controller == ControllerAI)
+}
+
+func nativeSourceRecipientSupportsTerms(receiver Player, terms nativeSourceOfferTerms) bool {
+	return receiver.Controller == ControllerHuman && terms.valid() || receiver.Controller == ControllerAI && terms == nativeEndEmbargoTerms
 }
 
 func nativeIssuedNegotiation(s State, actor, receiver, id string, generation uint64, terms nativeSourceOfferTerms) *DiplomaticNegotiation {
 	from, to, ok := nativeSourceOfferParties(s, actor, receiver)
-	if !ok {
+	if !ok || !nativeSourceRecipientSupportsTerms(to, terms) {
 		return nil
 	}
 	expected, err := NativeDiplomaticProposalID(*from.NativeIndex, *to.NativeIndex, generation)
@@ -188,7 +192,9 @@ func (c NativeNegotiationCycle) liveOffer(s State, actor string) *DiplomaticNego
 func validateNativeNegotiationOffer(s State, n *NativeSourceNegotiations, c NativeNegotiationCycle, generation uint64, live map[uint64]bool, r *rules.RuntimeRules) error {
 	o := c.Offer
 	p := s.NativeSourceTurn.Events
-	if o == nil || !nativeHumanProposalNotificationsSupported(r) || o.ReadySerial <= c.ReactionSerial || o.ShownSerial != o.ReadySerial+1 || o.ShownSerial >= p.NextSerial || o.Shown && !o.Ready {
+	receiver, known := playerByIDValue(s, c.PeerID)
+	if o == nil || !known || !nativeSourceRecipientSupportsTerms(receiver, o.terms()) || (receiver.Controller == ControllerAI && o.Generation == 0) ||
+		!nativeProposalNotificationsSupported(r) || o.ReadySerial <= c.ReactionSerial || o.ShownSerial != o.ReadySerial+1 || o.ShownSerial >= p.NextSerial || o.Shown && !o.Ready {
 		return fmt.Errorf("invalid source proposal notification history")
 	}
 	negotiation := c.liveOffer(s, n.Callback.Actor)
@@ -395,7 +401,7 @@ func NativeSourceProposalWaiting(s State, actor string) bool {
 	return c != nil
 }
 
-// The actual Shown callback opens the sole client response window. Queued
+// The actual Shown callback opens the sole receiver response window. Queued
 // work stays at the frontier; it is not evidence of initiative or visibility.
 func nativeSourceResponseCycle(s State, sender string) (*NativeSourceNegotiations, *NativeNegotiationCycle) {
 	h := s.NativeSourceTurn
@@ -426,19 +432,25 @@ func (c *NativeNegotiationCycle) awaitingSourceResponse() bool {
 	return c.ReactionResult != nil && o != nil && o.Ready && o.Shown && o.Rejection == nil && o.ContinueSerial == 0 && o.Continued == nil
 }
 
-// The only off-turn exception: the authenticated receiver of an exact, visible
-// source offer may answer it while the source sender's turn is suspended.
-// Ordinary service membership, revision/receipt checks and engine validation
-// remain independent of this narrow timing decision.
+func nativeSourceActiveProposalSender(s State) string {
+	if s.Terminal.Ended || s.NativeSourcePreflight || s.Phase.Mode != turns.ModeSequential || s.Phase.ResolutionLocked || s.NativeSourceTurn == nil || s.NativeSourceTurn.Events == nil || s.NativeSourceTurn.Stage != NativeSourceStageDispatch {
+		return ""
+	}
+	sender := s.NativeSourceTurn.Events.SelectedActor
+	if s.Phase.ActivePlayerIndex < 0 || s.Phase.ActivePlayerIndex >= len(s.Phase.ActivePlayerOrder) || s.Phase.ActivePlayerOrder[s.Phase.ActivePlayerIndex] != sender {
+		return ""
+	}
+	return sender
+}
+
+// The authenticated receiver of an exact, visible source offer can submit off
+// turn. This is timing only; an AI body also needs locked source admission.
 func AllowsNativeSourceProposalResponse(s State, actor, kind string, raw json.RawMessage) bool {
-	if kind != CommandRespondAgreement || s.Terminal.Ended || s.NativeSourcePreflight || s.Phase.Mode != turns.ModeSequential || s.Phase.ResolutionLocked || s.NativeSourceTurn == nil || s.NativeSourceTurn.Events == nil || s.NativeSourceTurn.Stage != NativeSourceStageDispatch {
+	sender := nativeSourceActiveProposalSender(s)
+	if kind != CommandRespondAgreement || sender == "" {
 		return false
 	}
-	p := s.NativeSourceTurn.Events
-	if s.Phase.ActivePlayerIndex < 0 || s.Phase.ActivePlayerIndex >= len(s.Phase.ActivePlayerOrder) || s.Phase.ActivePlayerOrder[s.Phase.ActivePlayerIndex] != p.SelectedActor {
-		return false
-	}
-	_, c := nativeSourceResponseCycle(s, p.SelectedActor)
+	_, c := nativeSourceResponseCycle(s, sender)
 	if c == nil || c.PeerID != actor {
 		return false
 	}
@@ -446,8 +458,8 @@ func AllowsNativeSourceProposalResponse(s State, actor, kind string, raw json.Ra
 	if err := decodeDiplomaticRequiredObject(raw, map[string]any{"proposal_id": &response.ProposalID, "accept": &response.Accept}); err != nil || response.ProposalID != c.Offer.ProposalID {
 		return false
 	}
-	return (c.Offer.terms() != nativeEndEmbargoTerms || nativeDiplomaticEmbargo(s, actor, p.SelectedActor)) &&
-		(response.Accept || nativeSourceNoThreatReject(s, p.SelectedActor, c.Offer.terms()))
+	return (c.Offer.terms() != nativeEndEmbargoTerms || nativeDiplomaticEmbargo(s, actor, sender)) &&
+		(response.Accept || nativeSourceNoThreatReject(s, sender, c.Offer.terms()))
 }
 
 func finishNativeSourceProposalBody(state *State, admitted *NativeParticipantProgressAdmission, eventType string, sources Sources) error {
@@ -616,7 +628,15 @@ func (s *nativeSourceResolutionSession) runNativeProposalLifecycleEvent() error 
 }
 
 func applyNativeSourceProposalResponse(ctx context.Context, state State, command Command, r *rules.RuntimeRules, sources Sources) (State, []Event, Result, error) {
-	if command.AI != nil || !AllowsNativeSourceProposalResponse(state, command.ActorPlayerID, command.Type, command.Payload) {
+	if !AllowsNativeSourceProposalResponse(state, command.ActorPlayerID, command.Type, command.Payload) {
+		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
+	}
+	receiver, _ := playerByIDValue(state, command.ActorPlayerID) // Already joined to the live offer.
+	if receiver.Controller == ControllerAI {
+		if err := admitNativeSourceAIProposalResponse(ctx, state, command, r, sources); err != nil {
+			return State{}, nil, Result{}, err
+		}
+	} else if command.AI != nil {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
 	sender := state.NativeSourceTurn.Events.SelectedActor
@@ -640,8 +660,8 @@ func applyNativeSourceProposalResponse(ctx context.Context, state State, command
 	} else if !nativeReceiverRejected(outcome, c.PeerID) || (c.Offer.terms() == nativeEndEmbargoTerms && !nativeDiplomaticEmbargo(state, c.PeerID, sender)) {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
-	// Enqueue the actual response callbacks at TAIL. A still-unshown peer
-	// notification can publish first; the receiver never runs an AI body.
+	// Enqueue the actual response callbacks on the sender's TAIL. The
+	// off-turn receiver body neither selects the actor nor runs a new Begin.
 	s := nativeSourceResolutionSession{state: &state, runtime: r, ctx: ctx, purpose: nativeParticipantExecute, actor: sender, processing: true}
 	if accepted {
 		err = s.enqueueNativeProposalContinuation(c)

@@ -110,6 +110,9 @@ func nativeParticipantPolicy(ctx context.Context, in ControllerInput, program *r
 // callbacks. Map/diplomatic/event/governor consumers cannot be silently skipped;
 // their unfinished boundary returns no command, Work or overall PASS.
 func PlanNativeParticipant(ctx context.Context, in ControllerInput, program *rules.OriginalAIProgram) (NativeParticipantStep, error) {
+	if in.NativeProposalResponseTask != nil {
+		return planNativeSourceProposalResponse(ctx, in, in.NativeProposalResponseTask)
+	}
 	var zero NativeParticipantStep
 	policy, err := nativeParticipantPolicy(ctx, in, program)
 	if err != nil {
@@ -208,6 +211,20 @@ func NewNativeParticipantProgressFactory(ctx context.Context, in ControllerInput
 		}
 		if request.GameID != in.GameID || request.RulesHash != in.RulesHash || request.CatalogHash != in.CatalogHash || request.Revision != in.Projection.Revision || request.Sequence != in.EventSequence || request.Turn != in.Projection.Turn || !reflect.DeepEqual(&request.Cursor, in.Projection.OwnNativeParticipant) || !reflect.DeepEqual(request.OldWork, in.Work) {
 			return nil, fmt.Errorf("native factory lost actual locked old observation/frontier")
+		}
+		if in.NativeProposalResponseTask != nil {
+			task, err := request.NativeSourceProposalResponseTask(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if !reflect.DeepEqual(task, in.NativeProposalResponseTask) {
+				return nil, fmt.Errorf("native receiver input differs from sealed Shown task")
+			}
+			step, err := planNativeSourceProposalResponse(ctx, in, task)
+			if err != nil {
+				return nil, err
+			}
+			return engine.NewNativeSourceProposalResponseAdmission(request, engine.NativeParticipantPolicyBody{Type: step.Command.Type, Payload: step.Command.Payload, CommandID: step.CommandID, Work: step.Work})
 		}
 		if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
 			if request.SourceCallback == nil || in.SourceCallback == nil || !reflect.DeepEqual(request.SourceCallback, in.SourceCallback) {

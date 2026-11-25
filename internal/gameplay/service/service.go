@@ -224,7 +224,9 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		}
 	}
 	if err := validateAuthority(state, actorID, controller, request.Type); err != nil {
-		if controller != engine.ControllerHuman || !engine.AllowsNativeSourceProposalResponse(state, actorID, request.Type, request.Payload) {
+		actor, known := statePlayer(state, actorID)
+		if !known || actor.Controller != controller || (request.AI != nil) != (controller == engine.ControllerAI) ||
+			!engine.AllowsNativeSourceProposalResponse(state, actorID, request.Type, request.Payload) {
 			return Result{}, err
 		}
 	}

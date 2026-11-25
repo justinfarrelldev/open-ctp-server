@@ -1,10 +1,38 @@
 package ai
 
 import (
+	"context"
+	"strings"
 	"testing"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
+
+func TestNativeSourceProposalResponseUsesRecipientWorkAndShownReceipt(t *testing.T) {
+	old, err := engine.NewAIPlayerWork("recipient", 1, 3, []byte(`{"schema":"`+engine.AIControllerVersion+`"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := ControllerInput{GameID: 1, RulesHash: strings.Repeat("a", 64), CatalogHash: strings.Repeat("b", 64), Version: engine.AIControllerVersion,
+		Projection: visibility.Projection{ViewerPlayerID: "recipient", Turn: 2}, Work: &old, NativeSourceEventsVersion: rules.NativeSourceEventsVersion}
+	task := &engine.NativeSourceProposalResponseTask{ReceiverID: "recipient", ProposalID: "dip:1:2:2", Generation: 2, ShownSerial: 8, Accept: false}
+	step, err := planNativeSourceProposalResponse(context.Background(), in, task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if step.Command == nil || step.Command.Type != engine.CommandRespondAgreement || string(step.Command.Payload) != `{"accept":false,"proposal_id":"dip:1:2:2"}` || step.CommandID != "native-proposal-response:dip:1:2:2:8" {
+		t.Fatalf("ordinary response differs from actual Shown outcome: %+v", step)
+	}
+	if step.Work == nil || step.Work.ExpectedHash != old.ContentHash || step.Work.ExpectedSequence != old.Sequence || step.Work.Next.PlayerID != "recipient" || step.Work.Next.Turn != 2 || step.Work.Next.Sequence != 4 {
+		t.Fatalf("response is not bound to original recipient work: %+v", step.Work)
+	}
+	in.Projection.ViewerPlayerID = "sender"
+	if _, err := planNativeSourceProposalResponse(context.Background(), in, task); err == nil {
+		t.Fatal("foreign planner obtained a body")
+	}
+}
 
 func TestNativeSourceProposalPayloadKeepsOrderedInitialMapTerms(t *testing.T) {
 	for _, c := range []struct {

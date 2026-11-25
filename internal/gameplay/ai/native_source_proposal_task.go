@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 func planNativeSourceProposalTask(ctx context.Context, in ControllerInput, task *engine.NativeSourceProposalTask) (NativeParticipantStep, error) {
@@ -35,6 +36,30 @@ func planNativeSourceProposalTask(ctx context.Context, in ControllerInput, task 
 	}
 	step.CommandID = fmt.Sprintf("native-proposal:%s:%d:%d", task.ProposalID, ref.ParticipantInvocation, ref.EventSerial)
 	step.Command = &Candidate{Type: kind, Payload: payload}
+	step.SourceDisposition = engine.NativeParticipantPolicyProposeBody
+	return step, nil
+}
+
+func planNativeSourceProposalResponse(ctx context.Context, in ControllerInput, task *engine.NativeSourceProposalResponseTask) (NativeParticipantStep, error) {
+	var step NativeParticipantStep
+	if in.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || in.SourceCallback != nil || task == nil ||
+		task.ReceiverID != in.Projection.ViewerPlayerID || task.ProposalID == "" || task.Generation == 0 || task.ShownSerial == 0 {
+		return step, engine.ErrNativeSourceFrameUnavailable
+	}
+	root, err := controllerWorkRoot(ctx, in)
+	if err != nil {
+		return step, err
+	}
+	step.Work, err = prepareControllerRootWork(in, root)
+	if err != nil {
+		return step, err
+	}
+	payload, err := json.Marshal(map[string]any{"proposal_id": task.ProposalID, "accept": task.Accept})
+	if err != nil {
+		return step, err
+	}
+	step.CommandID = task.CommandID()
+	step.Command = &Candidate{Type: engine.CommandRespondAgreement, Payload: payload}
 	step.SourceDisposition = engine.NativeParticipantPolicyProposeBody
 	return step, nil
 }

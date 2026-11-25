@@ -19,11 +19,12 @@ type ControllerInput struct {
 	// or callback/body authority. Engine execution recomputes it under CAS.
 	NativeEconomicSource EconomicForecastSource `json:"-"`
 	// Own pending task data from the same prepared source snapshot; no grant.
-	NativeMatchingTask      *engine.NativeSourceMatchingTask      `json:"-"`
-	NativeRefuelOpportunity *engine.NativeSourceRefuelOpportunity `json:"-"`
-	NativeProposalTask      *engine.NativeSourceProposalTask      `json:"-"`
-	NativeProposalWaiting   bool                                  `json:"-"`
-	diplomaticAdmission     *diplomaticSourceAdmission
+	NativeMatchingTask         *engine.NativeSourceMatchingTask         `json:"-"`
+	NativeRefuelOpportunity    *engine.NativeSourceRefuelOpportunity    `json:"-"`
+	NativeProposalTask         *engine.NativeSourceProposalTask         `json:"-"`
+	NativeProposalResponseTask *engine.NativeSourceProposalResponseTask `json:"-"`
+	NativeProposalWaiting      bool                                     `json:"-"`
+	diplomaticAdmission        *diplomaticSourceAdmission
 	// NativeProgram is owned static source only; it contains no live state or
 	// admission authority. Empty profile/program retains the legacy policy.
 	NativeSourceEventsVersion string                                `json:"-"`

@@ -170,7 +170,10 @@ func dueActiveAI(gameID int64, state engine.State, activeAI map[string]bool) []d
 		return nil
 	}
 	playerID := state.Phase.ActivePlayerOrder[state.Phase.ActivePlayerIndex]
-	if !activeAI[playerID] || engine.NativeSourceProposalWaiting(state, playerID) {
+	if engine.NativeSourceProposalWaiting(state, playerID) {
+		playerID = engine.NativeSourceAIProposalRecipient(state)
+	}
+	if !activeAI[playerID] {
 		return nil
 	}
 	return []dueAIPlayer{{GameID: gameID, Revision: state.Revision, PlayerID: playerID}}

@@ -133,10 +133,10 @@ func nativeSourceProposalTaskForEvent(ctx context.Context, state State, event Na
 		return nil, err
 	}
 	from, to, parties := nativeSourceOfferParties(state, event.Actor, event.SubjectID)
-	if state.Phase.Mode != turns.ModeSequential || !parties || state.Phase.ResolutionLocked || !nativeHumanProposalNotificationsSupported(r) {
+	terms := nativeSourceOfferTerms{Kind: winner.Kind, SecondKind: winner.SecondKind}
+	if state.Phase.Mode != turns.ModeSequential || !parties || !nativeSourceRecipientSupportsTerms(to, terms) || state.Phase.ResolutionLocked || !nativeProposalNotificationsSupported(r) {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	terms := nativeSourceOfferTerms{Kind: winner.Kind, SecondKind: winner.SecondKind}
 	prefix, known := nativeSourceOfferPrefix(state, from.ID, to.ID)
 	if !known || !nativeSourceIncomingHistoryKnown(state, from.ID, to.ID) || !nativeSourceNoThreatReject(state, from.ID, terms) {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
@@ -175,10 +175,10 @@ func nativeSourceProposalTaskForEvent(ctx context.Context, state State, event Na
 	return task, nil
 }
 
-// The released SLIC PRE merely considers an advisory reject. It cannot execute
-// a response for the headless human. Exclude additional or changed scripts.
-func nativeHumanProposalNotificationsSupported(r *rules.RuntimeRules) bool {
-	if !nativeSourceScriptsExcludeEvent(r, "ToggleInitiative") || !nativeSourceScriptsExcludeEvent(r, "NewProposalReady") || !nativeSourceScriptsExcludeEvent(r, "ContinueDiplomacy") || r.CombatModifierAbsence == nil {
+// Only the released advisory Reject(10) may participate in PRE. It does
+// not select a response for a human; AI policy must beat it or stay blocked.
+func nativeProposalNotificationsSupported(r *rules.RuntimeRules) bool {
+	if r == nil || !nativeSourceScriptsExcludeEvent(r, "ToggleInitiative") || !nativeSourceScriptsExcludeEvent(r, "NewProposalReady") || !nativeSourceScriptsExcludeEvent(r, "ContinueDiplomacy") || r.CombatModifierAbsence == nil {
 		return false
 	}
 	body := nativeSourceSLICTokens("ConsiderResponse(player[0].owner, player[1].owner, 10, 1, 1, 1, 1);")

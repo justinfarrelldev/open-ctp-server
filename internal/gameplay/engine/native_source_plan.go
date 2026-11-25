@@ -808,14 +808,21 @@ func requestNativeSourcePolicy(state State, actor string, command *Command, runt
 	if err != nil || cursor == nil {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	request := NativeParticipantProgressRequest{SourceCallback: &ref, Cursor: *cursor, GameID: state.AIControl.GameID, RulesHash: state.Rules.ContentHash, CatalogHash: state.AIControl.CatalogHash, Turn: state.Phase.Turn, Revision: state.Revision, Sequence: state.EventSequence}
+	return requestNativeParticipantBody(state, *cursor, &ref, command, sources, purpose)
+}
+
+func requestNativeParticipantBody(state State, cursor NativeParticipantCursor, ref *NativeSourceCallbackReference, command *Command, sources Sources, purpose nativeParticipantProgressPurpose) (*NativeParticipantProgressAdmission, error) {
+	if sources.PrepareNativeParticipantProgress == nil || state.AIControl == nil {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	request := NativeParticipantProgressRequest{SourceCallback: ref, Cursor: cursor, GameID: state.AIControl.GameID, RulesHash: state.Rules.ContentHash, CatalogHash: state.AIControl.CatalogHash, Turn: state.Phase.Turn, Revision: state.Revision, Sequence: state.EventSequence}
 	if command != nil {
 		request.Command = *command
 		if command.AI != nil {
 			request.ProposedWork = &command.AI.Next
 		}
 	}
-	if old, present := findAIPlayerWork(state.AIControl, actor); present {
+	if old, present := findAIPlayerWork(state.AIControl, cursor.PlayerID); present {
 		request.OldWork = &old
 	}
 	request = cloneNativeProgressRequest(request)

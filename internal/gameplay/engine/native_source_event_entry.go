@@ -53,7 +53,7 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 	callback := NativeSourceCallbackKind("")
 	switch event.Kind {
 	case NativeSourceEventProposalReady, NativeSourceEventProposalShown, NativeSourceEventContinueDiplomacy, NativeSourceEventToggleInitiative, NativeSourceEventProposalRejected:
-		if !nativeHumanProposalNotificationsSupported(runtime) {
+		if !nativeProposalNotificationsSupported(runtime) {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 		callback = NativeSourceCallbackKind(event.Kind)

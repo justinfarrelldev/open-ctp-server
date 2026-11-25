@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -75,12 +76,15 @@ func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID 
 	if state.Terminal.Ended {
 		return ai.ControllerInput{}, ai.ErrTerminal
 	}
+	// This response belongs to the published sender window, not a new turn
+	// for the recipient. Read the recipient's ordinary work from that state.
+	answeringSourceOffer := engine.NativeSourceAIProposalRecipient(state) == playerID
 	if raw := bytes.TrimSpace(state.Rules.Definitions); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
 		runtime, err := rules.CompileRuntime(raw, state.Rules.ContentHash)
 		if err != nil {
 			return ai.ControllerInput{}, err
 		}
-		if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && !answeringSourceOffer {
 			planned, _, err := engine.PrepareNativeParticipantSource(ctx, state, playerID, nativeParticipantSources(ctx, state, g.service.sources))
 			if err != nil {
 				return ai.ControllerInput{}, err
@@ -88,7 +92,11 @@ func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID 
 			state = planned
 		}
 	}
-	return controllerInputFromSnapshot(ctx, state, gameID, playerID)
+	input, err := controllerInputFromSnapshot(ctx, state, gameID, playerID)
+	if answeringSourceOffer && errors.Is(err, engine.ErrNativeSourceTurnCallbacksUnavailable) {
+		return ai.ControllerInput{}, engineRejection(err)
+	}
+	return input, err
 }
 
 // The caller supplies the already-read or locked canonical snapshot. This helper
@@ -187,6 +195,12 @@ func participantInputFromSnapshot(ctx context.Context, state engine.State, gameI
 	}
 	if input.SourceCallback != nil && (input.SourceCallback.Callback == engine.NativeSourceCallbackNewProposal || input.SourceCallback.Callback == engine.NativeSourceCallbackRejectProposal) {
 		input.NativeProposalTask, err = engine.OwnNativeSourceProposalTask(ctx, state, playerID)
+		if err != nil {
+			return ai.ControllerInput{}, err
+		}
+	}
+	if input.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && engine.NativeSourceAIProposalRecipient(state) == playerID {
+		input.NativeProposalResponseTask, err = engine.OwnNativeSourceProposalResponseTask(ctx, state, playerID)
 		if err != nil {
 			return ai.ControllerInput{}, err
 		}

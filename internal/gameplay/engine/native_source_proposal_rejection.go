@@ -38,7 +38,7 @@ func nativeSourceRejectTask(state State, e NativeSourceEvent, r *rules.RuntimeRu
 		return nil, ErrNativeSourceFrameUnavailable
 	}
 	o := c.Offer
-	if !o.Shown || o.Rejection == nil || !o.Rejection.Toggled || o.Rejection.Closed != nil || o.ContinueSerial != 0 || !nativeHumanProposalNotificationsSupported(r) || !nativeReceiverRejected(c.liveOffer(state, e.Actor), c.PeerID) || !nativeSourceNoThreatReject(state, e.Actor, o.terms()) {
+	if !o.Shown || o.Rejection == nil || !o.Rejection.Toggled || o.Rejection.Closed != nil || o.ContinueSerial != 0 || !nativeProposalNotificationsSupported(r) || !nativeReceiverRejected(c.liveOffer(state, e.Actor), c.PeerID) || !nativeSourceNoThreatReject(state, e.Actor, o.terms()) {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
 	terms := o.terms()

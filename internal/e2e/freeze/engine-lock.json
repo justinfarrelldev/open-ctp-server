@@ -123,7 +123,7 @@
     },
     {
       "path": "internal/gameplay/ai/controller_input.go",
-      "sha256": "1ebee4bf8d9a92ef4027f058817686e1d8ac6d76f1852d3874714182526f1921"
+      "sha256": "d946aef3bd8056e2d7e8af6b3675d12e144bf03d2afb467671c3830241341113"
     },
     {
       "path": "internal/gameplay/ai/controller_read_preparation.go",
@@ -315,7 +315,7 @@
     },
     {
       "path": "internal/gameplay/ai/native_controller.go",
-      "sha256": "5345e7121907ea6cda85de5db0aa4ed4a1c4293cc6450d1cb5f706b166f72ad9"
+      "sha256": "df02cd7112195ab5dfcb30e56cf96ed2ce6c7ffe0d703afc1df153e71fb029f5"
     },
     {
       "path": "internal/gameplay/ai/native_diplomatic_genesis.go",
@@ -355,7 +355,7 @@
     },
     {
       "path": "internal/gameplay/ai/native_source_proposal_task.go",
-      "sha256": "ed63feb48f37216eea4aa42d24a73bc5972488a004ef142cfd098393aac8c9b1"
+      "sha256": "2270856a53cd50cf5fe17f6baf193835bd3b71e8429f5fb2981fdefd60188095"
     },
     {
       "path": "internal/gameplay/ai/native_source_refuel.go",
@@ -2003,7 +2003,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_event_entry.go",
-      "sha256": "76be13dd6d57b2dcb29aa0eb022809310d83a3851d69f93a7a45ac01b7e1aaf9"
+      "sha256": "ffcaa3c5d693eda82cd0bd6b453890927d9c64e954a220b9c08b6f485d58a7c0"
     },
     {
       "path": "internal/gameplay/engine/native_source_events.go",
@@ -2215,7 +2215,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_plan.go",
-      "sha256": "13dfc5d665f0a787080655c6b8950ebe9dd54d5158bfe729639712f9df8f3ffd"
+      "sha256": "ebbb100270211b4e921417ca772349c9203a703cee0fe2e4429bc199e23f5768"
     },
     {
       "path": "internal/gameplay/engine/native_source_planning.go",
@@ -2251,11 +2251,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_proposal_history.go",
-      "sha256": "2e098b5be3694cd88e30b21ad408d2549d2c0f1c7df1785cc9dc83ff4d052420"
+      "sha256": "0ed2608f35b7ac8abdb66dffb76e6c5f874f6e5e2a980fad20c1b2effec41cb7"
     },
     {
       "path": "internal/gameplay/engine/native_source_proposal_lifecycle.go",
-      "sha256": "cb60a7a62fbad82804e6b32c32d4d736cfe9a019d4ecb2ef6c7d80d48e0777f8"
+      "sha256": "5dd6a78b4d6a0bbc39680f8153fbbefeb8c344a5a18c5384652b988bb4034a8a"
     },
     {
       "path": "internal/gameplay/engine/native_source_proposal_regard.go",
@@ -2263,11 +2263,15 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_proposal_rejection.go",
-      "sha256": "2d1f8e6de36ea3cc899f4a42678bb2ef948fa9382f211634cc4e058442bd1af6"
+      "sha256": "d6d1721acb8176029127929be11dff782cf3c39536e062fe892db157332fceab"
+    },
+    {
+      "path": "internal/gameplay/engine/native_source_proposal_response.go",
+      "sha256": "eefff43f630cece3286f56d58efe4a2ce67d486b0fe196356e285a1f30abd4c0"
     },
     {
       "path": "internal/gameplay/engine/native_source_proposal_task.go",
-      "sha256": "098f38c4ba5121f4b695e1f0b47f7c17df453ba5e2d4ae722c4a6bbf71e0d8b7"
+      "sha256": "e2075f1bc424b25a0f1ea0a40ee68838de4e098433e6320f6f8d9b9f50359575"
     },
     {
       "path": "internal/gameplay/engine/native_source_readiness.go",
@@ -3291,7 +3295,7 @@
     },
     {
       "path": "internal/gameplay/service/ai.go",
-      "sha256": "4f2f63d161fa54f4599703bc5593dd186c40b14313bfd3b47d99448b4e593e01"
+      "sha256": "49687961b8fae96409345ac79d687e5e370c33fcef12a8f1a2e6cd84c61789b8"
     },
     {
       "path": "internal/gameplay/service/ai_actor_history.go",
@@ -3331,7 +3335,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_worker.go",
-      "sha256": "d2ece5574e739cff6eee015db68e76bb14fc877cf3f5e390d7353aaca458911c"
+      "sha256": "1913f9b4851d77149a386579a4d17f00e20ef90802b876507239c407817f2af1"
     },
     {
       "path": "internal/gameplay/service/ai_worker_rejections.go",
@@ -3387,7 +3391,7 @@
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "dfa202ae7789062d1ac0d71b40458c806a1abc2612fb5e202a40de6e0c7ad4ff"
+      "sha256": "c823af8a1847532e4eb7431a23fff19b40bfa7e2f8f276828649ba52af5f703a"
     },
     {
       "path": "internal/gameplay/service/takeover.go",

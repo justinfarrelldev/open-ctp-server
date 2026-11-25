@@ -371,6 +371,10 @@ Two further server observation/preview requests are also required (no client edi
     foreign units and cities. Prove the `DoVision` search is closed before the
     birth; do not erase unaffected foreign visibility or admit unresolved contact.
 - [ ] Full diplomacy/personality/regard/proposal/threat/reaction behavior.
+  - [x] Join a published source-winning AI-to-AI End Embargo offer to the
+    recipient's own policy and ordinary response. Bind the locked body to the
+    directional generation, `Shown` serial and recipient work without selecting
+    a new actor. [Scope and test limits](native-source-ai-end-embargo.md).
   - [x] Transport the genuine Peace, ordered Map, and End Embargo winners to
     human peers. Keep directional generations, response windows, generation
     receipts, and independent per-peer continuation/rejection in source order.
