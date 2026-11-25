@@ -16,4 +16,4 @@ This audit is for the selected retail `source-v1` profile. Default games and gam
 
 In the final 9,800-cell run, a generated game founded a city, entered year two and accepted the next human HTTP command at revision 13 with 13 receipts. The 13 ordered canonical hashes matched both preceding combined runs. Under concurrent gate load the entire probe took 332.29 s; the year-two human command took 79.02 s. This proves functional progression and reproducibility, **not interactive responsiveness**.
 
-No live game, original installation, or client files were changed for acceptance. Game 241's historical client action remains a separate incident: [what the retained state does and does not show](game241-warrior-city-attack.md).
+No live game, original installation, or client files were changed for acceptance. The user waived identification of Game 241's historical client action; the reproduced server defect was fixed: [what the retained state does and does not show](game241-warrior-city-attack.md).

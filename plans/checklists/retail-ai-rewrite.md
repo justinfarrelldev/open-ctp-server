@@ -102,8 +102,9 @@ Two further server observation/preview requests are also required (no client edi
 
 ## Game241 attack investigation (additional user report)
 
-- [ ] Identify actual failed Warrior→Settler+Athens request and fix any reproduced
+- [x] Investigate the Warrior→Settler+Athens attack and fix any reproduced
   server defect without real-game/client writes or arbitrary combat-rule relaxation.
+  The user waived identification of the historical failed request.
   Retained revision 404 has 100 movement. The exact cell command succeeds offline
   and through isolated HTTP/TEMP SQL at 405. Reproduced and fixed a missing
   current advertisement for a legacy independent Warrior. The original client
