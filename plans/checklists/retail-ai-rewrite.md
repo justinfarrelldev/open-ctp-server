@@ -357,4 +357,8 @@ Two further server observation/preview requests are also required (no client edi
 - [ ] Opportunity/escort/transport/air/refuel/bombardment/special/space actions.
 - [ ] Versioned authoritative gateway integration, no-cheat bonuses policy and deterministic RNG parity.
 - [ ] Source-backed complete-game scenarios, server restart/replay/RNG equality and terminal cleanup. Independent retail trace comparison is deferred.
+  - [x] Run the native annual pre-deadline callbacks: real bounded barbarian
+    births with army registration and vision, pollution EndRound and its
+    subsequent Begin read, and the once-only calendar warning surviving reload.
+    [Annual world lifecycle checks](native-annual-world-year.md).
 - [ ] Final source audit, full test/race/vet/freeze/normal-hook validation, atomic commits and huge-map acceptance.

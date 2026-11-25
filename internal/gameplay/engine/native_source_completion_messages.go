@@ -58,6 +58,10 @@ func nativeSourceUnitCompletionMessagesClosed(r *rules.RuntimeRules) bool {
 }
 
 func nativeSourcePresentationMessagesClosed(r *rules.RuntimeRules, expected map[string][]string) bool {
+	return nativeSourcePresentationMessagesMatch(r, expected, false)
+}
+
+func nativeSourcePresentationMessagesMatch(r *rules.RuntimeRules, expected map[string][]string, requireAll bool) bool {
 	if r == nil || r.CombatModifierAbsence == nil || rules.ValidateCombatModifierAbsence(r.CombatModifierAbsence) != nil {
 		return false
 	}
@@ -109,5 +113,5 @@ func nativeSourcePresentationMessagesClosed(r *rules.RuntimeRules, expected map[
 			}
 		}
 	}
-	return true
+	return !requireAll || len(seen) == len(expected)
 }

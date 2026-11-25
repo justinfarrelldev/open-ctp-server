@@ -194,6 +194,9 @@ func endNativeSourceActor(ctx context.Context, state *State, before, after turns
 	if err := session.finishCurrentSourceEventAtTurn(after.Turn); err != nil {
 		return fmt.Errorf("source End completion at phase %d: %w", after.Turn, err)
 	}
+	if err := session.drainNativeAnnualBarbarianArmies(); err != nil {
+		return fmt.Errorf("source annual CreatedArmy: %w", err)
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}

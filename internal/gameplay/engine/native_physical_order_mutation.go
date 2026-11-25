@@ -185,7 +185,14 @@ func appendNativePhysicalUnit(state *State, id string, execution *nativeSourceRe
 		u.ActionState = NewUnitActionState(runtime)
 		u.UsedActiveDefense = false
 	}
-	initializeNativeUnitVisionAtBirth(state, u, runtime, execution)
+	annualBarbarian := nativeSourceAnnualBarbarianCtorBound(state, u, execution)
+	if annualBarbarian {
+		if err := execution.runNativeAnnualBarbarianVision(u); err != nil {
+			return err
+		}
+	} else {
+		initializeNativeUnitVisionAtBirth(state, u, runtime, execution)
+	}
 	if err := supportNativeReadinessUnit(state, *u); err != nil {
 		return err
 	}
@@ -208,10 +215,9 @@ func appendNativePhysicalUnit(state *State, id string, execution *nativeSourceRe
 			return err
 		}
 	}
-	// Only the actual pre-Begin CreatedArmy birth writer can preserve this
-	// pending new squad. Other/live appends remain UNKNOWN until their genuine
-	// event and membership/strength writers are joined; no roster repair.
-	if !nativeStartupArmyAgentRegistered(*state, u.OwnerID, u.ArmyID) && !nativeSourceUnitCtorBound(state, u, execution) {
+	// Preserve known work only for constructors that actually produce the
+	// corresponding CreatedArmy callback; never infer it from the roster.
+	if !annualBarbarian && !nativeStartupArmyAgentRegistered(*state, u.OwnerID, u.ArmyID) && !nativeSourceUnitCtorBound(state, u, execution) {
 		invalidateNativeSourceSquadKnowledge(state, u.OwnerID)
 	}
 	return nil

@@ -33,6 +33,8 @@ type nativeSourceResolutionSession struct {
 	cityCtorID        string                       // private actual CreateCity PRIMARY constructor scope
 	// Private execution ownership, never serialized or accepted as authority.
 	nuclearPollutionApplied map[uint64]bool
+
+	annualBarbarianCtorID string // private active StartNewYear unit placement
 }
 type nativeSourceEventInsertion uint8
 

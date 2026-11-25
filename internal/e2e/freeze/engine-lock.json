@@ -971,7 +971,7 @@
     },
     {
       "path": "internal/gameplay/engine/ai_observations.go",
-      "sha256": "08adafb16370c9e4bda426ab17fd7dc6c889b4cf1e07160d00ffae6ff8383b6a"
+      "sha256": "f6f78cda7741bca24e0cac6cc4bde9cd22ec122d1cefc9fb289a57444a924dd3"
     },
     {
       "path": "internal/gameplay/engine/ai_ordinary_bodies.go",
@@ -1019,7 +1019,7 @@
     },
     {
       "path": "internal/gameplay/engine/barbarians.go",
-      "sha256": "7d8b09e8103faf59e6036bac39184e0b99c29f29e904f3f93ef6fdf56ea0fe7c"
+      "sha256": "8e30732d1a722edda24d83e0a7cebc700dfba9a78199a7b096ac5bae242099e3"
     },
     {
       "path": "internal/gameplay/engine/boarding.go",
@@ -1723,7 +1723,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_physical_order_mutation.go",
-      "sha256": "461a593e91a20c24898cc5a78f07d14dbcb1447b38ff480870269a182acddf6e"
+      "sha256": "8ff7c8896aa6de0ce60aacc544032e3f1cd39ea20204a593c53a9c91b1e36165"
     },
     {
       "path": "internal/gameplay/engine/native_physical_queue.go",
@@ -1807,7 +1807,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_actor_end.go",
-      "sha256": "c5a5609a2f5a8135592b8b1d93743dde4c4214959f6377c8a755799c11a254e0"
+      "sha256": "06372bc873ee33024202e8e4bc819e12b904a09ca872835383d5e4681d5b8af9"
     },
     {
       "path": "internal/gameplay/engine/native_source_agent_death.go",
@@ -1834,12 +1834,20 @@
       "sha256": "d5a2fcb12b7e101078085f210c1f4840e8a8db2acd54850a3870f5c96418fef7"
     },
     {
+      "path": "internal/gameplay/engine/native_source_barbarian_army.go",
+      "sha256": "a405a7c8b6f1355a3ba57feb0f1dfd493aea08831aa5a922b8fc6dc74a087566"
+    },
+    {
       "path": "internal/gameplay/engine/native_source_barbarian_country.go",
       "sha256": "a01cc81c32ad783b39d83d48a9be67f287106ea61a7861cfcdce04875658fff2"
     },
     {
+      "path": "internal/gameplay/engine/native_source_barbarian_vision.go",
+      "sha256": "6f6e4615385c9d20e1c7eeac4bae3108eff836a4983cde5f893260a9ac50ac80"
+    },
+    {
       "path": "internal/gameplay/engine/native_source_barbarian_year.go",
-      "sha256": "3b4c39c1972c817031526a0eadef785288e241f531ecde0d203368421b9b5cda"
+      "sha256": "d5ff3ecac81f45a4cfdecd8f775248e3840a725c24432fadc40f7e0c6b5d384c"
     },
     {
       "path": "internal/gameplay/engine/native_source_begin_invocation.go",
@@ -1935,7 +1943,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_completion_messages.go",
-      "sha256": "da9234c70288df7cf3542fb2aff4c4fb0c55ca24bdc6774aebc10df669ef064b"
+      "sha256": "15bd6a7b1c8134a723713b671ca8624b6fca2f076dc4536af835db8f0e8eccec"
     },
     {
       "path": "internal/gameplay/engine/native_source_contacted_human_uncertainty.go",
@@ -1951,7 +1959,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_created_army.go",
-      "sha256": "b3bff8c304bd38e98904780da6d08cad4168106c99a7f1eae44ce4bd0b53787f"
+      "sha256": "f61ac1ba12e0b8a2d2d000ec3c6dd12175ed82fed7c8bbc0e6f303348e2025f3"
     },
     {
       "path": "internal/gameplay/engine/native_source_diplomatic_selection.go",
@@ -2295,7 +2303,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_session.go",
-      "sha256": "e8dc4b53bce159d72cffbc6b26b1b63544a0689f9488676273e6b2545dc791bd"
+      "sha256": "88d6e0f0d8e86f117b2ae6788fd2d5cf3ac94de964133eb6a589038890cacb90"
     },
     {
       "path": "internal/gameplay/engine/native_source_settle_policy.go",
@@ -2363,7 +2371,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_turn.go",
-      "sha256": "db1ebd53cd5284b3db857f06645efc9219d360654ebcdef8a908c4feb9b2532d"
+      "sha256": "3fb66831b43684c05032856e3ef0da97b09600bb419c57adaaef7feda7084aee"
     },
     {
       "path": "internal/gameplay/engine/native_source_unit_begin.go",
@@ -2395,7 +2403,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_year.go",
-      "sha256": "2b9d1bd106f8962885b055f48812fbaecce307eac87473a5c2d499b06c7914ce"
+      "sha256": "9409b7039cdf84391782438db02170fe91b7608546b67d3b97b2c3c815f18fa1"
+    },
+    {
+      "path": "internal/gameplay/engine/native_source_year_messages.go",
+      "sha256": "558acfa11b08dbaeeb245a5e3a7fce61db2df740e2bc1284780e2667b7a4ff04"
     },
     {
       "path": "internal/gameplay/engine/native_source_year_wrap.go",

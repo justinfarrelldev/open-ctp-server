@@ -34,6 +34,7 @@ type NativeSourceTurnState struct {
 	HostContext          *ownedNativeSourceHostContext  `json:"host_context,omitempty"`
 	FortifyTriggersEmpty *bool                          `json:"fortify_triggers_empty,omitempty"`
 	YearlyTriggersEmpty  *bool                          `json:"yearly_triggers_empty,omitempty"`
+	YearWarning          *NativeSourceCallbackReference `json:"year_warning,omitempty"`
 	StopPlayer           *int32                         `json:"stop_player,omitempty"`
 	Director             *NativeSourceDirectorState     `json:"director,omitempty"`
 	Wormhole             *NativeSourceWormholeState     `json:"wormhole,omitempty"`
@@ -67,6 +68,7 @@ func cloneNativeSourceTurn(p *NativeSourceTurnState) *NativeSourceTurnState {
 	copy.HostContext = copyMapValue(p.HostContext)
 	copy.StopPlayer = copyMapValue(p.StopPlayer)
 	copy.YearlyTriggersEmpty = copyMapValue(p.YearlyTriggersEmpty)
+	copy.YearWarning = copyMapValue(p.YearWarning)
 	copy.FortifyTriggersEmpty = copyMapValue(p.FortifyTriggersEmpty)
 	if p.Wormhole != nil {
 		world := *p.Wormhole
@@ -167,7 +169,10 @@ func validateNativeSourceTurn(state State, runtime *rules.RuntimeRules) error {
 	if err := validateNativeSourceWormhole(state, runtime); err != nil {
 		return err
 	}
-	return validateNativeSourceEvents(state, runtime)
+	if err := validateNativeSourceEvents(state, runtime); err != nil {
+		return err
+	}
+	return validateNativeSourceYearWarning(state, runtime)
 }
 func InitializeNativeSourceTurn(state *State) error {
 	return InitializeNativeSourceTurnWithOptions(context.Background(), state, NativeSourceTurnOptions{})

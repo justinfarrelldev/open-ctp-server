@@ -1,0 +1,90 @@
+package engine
+
+import (
+	"math"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+const nativeYearWarningText = "ID_END_OF_GAME_TIME_IS_RUNNING_OUT"
+
+func nativeYearAtSourceRound(calendar rules.RuntimeCalendar, round int32) (int64, bool) {
+	if round < 0 || calendar.EpochTurn > math.MaxInt-int(round) {
+		return 0, false
+	}
+	return calendar.YearAtTurn(calendar.EpochTurn + int(round))
+}
+
+// RunNewYearMessages298 runs after EndRound, but before the neutral Begin is
+// queued. GetCurrentYear reads neutral's retained, not incoming, round.
+func (s *nativeSourceResolutionSession) runNativeSourceYearMessages(ref NativeSourceCallbackReference) error {
+	year, known := nativeYearAtSourceRound(s.runtime.Calendar, ref.PlayerRound)
+	bounds := s.runtime.NativeTurnConstants.NewYear
+	if !known || year >= int64(bounds.EndYear) {
+		// Score::GetTotalScore and Player::GameOver are not joined here. The
+		// legacy city-yield victory evaluator is not a substitute for either.
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if year < int64(bounds.EarlyWarningYear) || s.state.NativeSourceTurn.YearWarning != nil {
+		return nil
+	}
+	if !nativeSourcePresentationMessagesMatch(s.runtime, map[string][]string{
+		"73endofgametimeisrunningout": nativeSourceSLICTokens(`Text(ID_END_OF_GAME_TIME_IS_RUNNING_OUT);Show();MessageType("CIVILIZATION");`),
+	}, true) {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	// SlicObject::Execute423 suppresses non-request robot messages in retail.
+	// Headless uses owner notifications instead of client message windows.
+	for _, p := range s.state.Players {
+		if p.Lifecycle == PlayerActive && p.Controller == ControllerHuman {
+			appendNotification(s.state, Notification{ID: "game-time-warning:" + p.ID, PlayerID: p.ID, Kind: "game.time_running_out", Turn: ref.FrameTurn, ContentID: nativeYearWarningText})
+		}
+	}
+	s.state.NativeSourceTurn.YearWarning = &ref
+	return nil
+}
+
+// The once flag outlives presentation retention. Only old states that have
+// not executed a due warning may omit it; do not reconstruct one on reload.
+func validateNativeSourceYearWarning(state State, runtime *rules.RuntimeRules) error {
+	warning := state.NativeSourceTurn.YearWarning
+	if state.Pollution == nil || state.Pollution.Native == nil || state.Pollution.Native.SourceEnd == nil || runtime.NativeTurnConstants == nil || runtime.NativeTurnConstants.NewYear == nil {
+		if warning != nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		return nil
+	}
+	end := *state.Pollution.Native.SourceEnd
+	bounds := runtime.NativeTurnConstants.NewYear
+	year, known := nativeYearAtSourceRound(runtime.Calendar, end.PlayerRound)
+	if !known || year < int64(bounds.EarlyWarningYear) {
+		if warning != nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		return nil
+	}
+	if warning == nil || year >= int64(bounds.EndYear) || warning.FrameTurn > end.FrameTurn {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if warning.FrameTurn == end.FrameTurn {
+		if *warning != end {
+			return ErrNativeSourceFrameUnavailable
+		}
+	} else if warning.FrameGeneration >= end.FrameGeneration || warning.EventSerial >= end.EventSerial {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err := validateNativeSourceYearHistory(state, *warning, runtime); err != nil {
+		return err
+	}
+	warnYear, known := nativeYearAtSourceRound(runtime.Calendar, warning.PlayerRound)
+	if !known || warnYear < int64(bounds.EarlyWarningYear) || warnYear >= int64(bounds.EndYear) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if warning.PlayerRound > 0 {
+		previous, known := nativeYearAtSourceRound(runtime.Calendar, warning.PlayerRound-1)
+		if !known || previous >= int64(bounds.EarlyWarningYear) {
+			return ErrNativeSourceFrameUnavailable
+		}
+	}
+	return nil
+}

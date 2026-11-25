@@ -1,5 +1,7 @@
 package engine
 
+import "maps"
+
 // Private observation facts are durably coupled to accepted ordinary command
 // events, never to an independent mutable AI store. Legacy games emit none.
 const AIObservationVersion = "ctp2-2003-ai-own-city-events-v1"
@@ -62,6 +64,8 @@ type aiObservationTrace struct {
 	cities              []AICityObservation
 	production          []AIProductionObservation
 	rejections          []AIRejectionObservation
+
+	annualBarbarianBirths map[uint64]nativeAnnualBarbarianArmyBirth
 }
 
 func copyAIObservationTrace(next *State, previous State) {
@@ -72,6 +76,7 @@ func copyAIObservationTrace(next *State, previous State) {
 	trace.nuclearExecution = nil
 	trace.diplomacy = cloneDiplomaticObservations(trace.diplomacy)
 	trace.nativeArmyMints = copyNativeArmyMints(trace.nativeArmyMints)
+	trace.annualBarbarianBirths = maps.Clone(trace.annualBarbarianBirths)
 	trace.physicalQueue = cloneNativePhysicalQueueBatch(trace.physicalQueue)
 	trace.lifecycle = cloneNativeLifecycleObservations(trace.lifecycle)
 	trace.cities = cloneAICityObservations(trace.cities)

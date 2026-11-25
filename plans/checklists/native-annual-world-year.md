@@ -1,0 +1,16 @@
+# Native annual world lifecycle
+
+Scope: `40d8844f` with the annual barbarian birth prerequisite; no new birth paths or whole-game activation claims.
+
+- [x] Read the released `StartNextPlayer` / `StartNewYear`, `Pollution::EndRound`, `RunNewYearMessages`, `Score` and warning message definitions.
+- [x] Prove enabled pollution history and callback order on a focused annual fixture with retained player levels and nonzero score state. `EndRound` accumulates 7, yielding `[54 47 40 40 35]` at the warning, without changing the trigger counter. `WorldBegin` runs with the neutral Begin queued and reads 61 without shifting history.
+- [x] Emit one `game.time_running_out` owner notification for each live human using the selected round and the pinned retail message body. Retain the source callback independently of bounded presentation history; reload, eviction, and malformed/missing history are covered. The missing/modified message and score deadline reject without publishing history, RNG draws or terminal data.
+- [x] Review the changed source seams and run focused annual, prerequisite, and legacy regressions.
+
+## Source order and exclusions
+
+- `gs/utility/newturncount.cpp:151–230,246–285`: select neutral slot 0, update derived A* costs, run barbarian BeginYear, iterate the legacy yearly SLIC list, run `Pollution::EndRound`, then run `RunNewYearMessages`. Only after that is neutral Begin enqueued and world `Pollution::BeginTurn` called. The calendar uses the selected player's retained round via `DifficultyDB::GetYearFromTurn`, not the incoming Begin argument. The old empty legacy trigger-list guard remains; modded positive yearly triggers are not admitted.
+- `newturncount.cpp:298–382`, retail `script.slc:899`, and `gs/slic/slicobject.cpp:407–430`: the warning latch is set once, and the message is presentation-only. Retail non-request message delivery skips robots; the headless semantic notification does not implement local GUI preferences, last-shown tracking, or DirectPlay packets.
+- The end-year branch stays closed: `Score.cpp:109–124,137–394` computes weighted source categories, and `newturncount.cpp:315–354` picks by source-slot order using strict `>` before invoking `Player::GameOver`. The Go legacy city-yield score, tie behavior and `FinalTurn` must not stand in for this source graph. No score writer, fallback winner or fix for the source's hard-coded slot-1 winner fallback was added.
+- `Pollution.cpp:427–438,466–499` uses overlapping `memcpy` and an off-by-one regression (skips index 0, reads beyond the five entries). Existing overlap-safe shift and bounded regression are preserved. The existing correction for a false-imminent no-disaster forecast (`CTP-POLLUTION-001`) is unchanged. Full positive forecasts/disasters and combined enabled-pollution plus annual birth remain out of scope; the actor-end preflight rejects nonempty forecasts and WorldBegin currently admits only older BuyFront tails. No birth mechanics or tail admission were changed.
+- Optional `TestNativeWorld*` tests given the checked-in released installation fail during `gw.txt` import (`invalid ordered warming coefficient`): the file uses Apolyton's newer field/block format. Reproduced on the isolated prerequisite tree before this increment. The new enabled-world fixture runs without that environment or a GPU/UI.

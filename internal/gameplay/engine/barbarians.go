@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"math"
 	"sort"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -90,11 +91,14 @@ func barbarianTileIndex(state State) map[[2]int]Tile {
 // Source: barbarians.cpp::AddBarbarians. The last turn is exclusive; the random
 // count is 1..max-1, not 1..max. Neighbor attempts are without replacement.
 func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.RuntimeRules) (bool, error) {
+	return addBarbariansAtRound(state, centerID, fromHut, state.Phase.Turn-1, runtime, nil)
+}
+
+func addBarbariansAtRound(state *State, centerID string, fromHut bool, round int, runtime *rules.RuntimeRules, annual *nativeSourceResolutionSession) (bool, error) {
 	if runtime == nil || runtime.Risk == nil || state.Barbarians == nil || state.RetailRNG == nil {
 		return false, nil
 	}
 	risk := runtime.Risk
-	round := state.Phase.Turn - 1 // engine turn 1 is CTP2 round 0
 	if round < risk.FirstTurn || round >= risk.LastTurn {
 		return false, nil
 	}
@@ -103,7 +107,10 @@ func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.R
 		maximum = risk.MaxHutBarbarians
 	}
 	if maximum <= 1 {
-		return false, nil
+		return false, nil // Never reproduce the source's invalid Next(maximum-1) bound.
+	}
+	if annual != nil && (state.RetailRNG.Calls > math.MaxUint64-2 || risk.RankMin < 1 || risk.RankMax < 0) {
+		return false, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	definition, ok := chooseBarbarianUnit(state, runtime)
 	if !ok {
@@ -119,6 +126,14 @@ func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.R
 	_, actorExisted := playerByIDValue(*state, state.Barbarians.PlayerID)
 	var tried [8]bool
 	for attempts := 0; attempts < 8 && count < wanted; attempts++ {
+		if annual != nil {
+			if err := annual.ctx.Err(); err != nil {
+				return false, err
+			}
+			if state.RetailRNG.Calls == math.MaxUint64 {
+				return false, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		}
 		which := nextBarbarianRoll(state, 8)
 		for tried[which] {
 			which = (which + 1) % 8
@@ -144,11 +159,20 @@ func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.R
 		if blocked {
 			continue
 		}
-		if err := ensureBarbarianActor(state, runtime); err != nil {
-			return false, err
+		if annual == nil {
+			if err := ensureBarbarianActor(state, runtime); err != nil {
+				return false, err
+			}
+		} else if !actorExisted || state.Barbarians.SpawnSequence == math.MaxUint64 {
+			return false, ErrNativeSourceTurnCallbacksUnavailable
 		}
 		state.Barbarians.SpawnSequence++
 		id := fmt.Sprintf("barbarian-unit-%d", state.Barbarians.SpawnSequence)
+		if annual != nil {
+			if _, duplicate := unitByID(*state, id); duplicate {
+				return false, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		}
 		unit := Unit{ID: id, OwnerID: state.Barbarians.PlayerID, TileID: tile.ID, ArmyID: "army:" + id}
 		if runtime.NativeArmyRosterVersion != "" {
 			unit.ArmyID = ""
@@ -157,7 +181,12 @@ func addBarbarians(state *State, centerID string, fromHut bool, runtime *rules.R
 		unit.FirstMove = NewFirstMove(runtime)
 		unit.ActionState = NewUnitActionState(runtime)
 		state.Units = append(state.Units, unit)
-		noteNativePhysicalMutation(state, NativePhysicalUnitAppended(state, unit.ID, "barbarian-unit:"+unit.ID))
+		seed := "barbarian-unit:" + unit.ID
+		if annual == nil {
+			noteNativePhysicalMutation(state, NativePhysicalUnitAppended(state, unit.ID, seed))
+		} else if err := annual.appendNativeAnnualBarbarian(unit.ID, seed); err != nil {
+			return false, err
+		}
 		if runtime.NativeArmyRosterVersion == "" {
 			army := Army{ID: unit.ArmyID, OwnerID: unit.OwnerID, UnitIDs: []string{id}}
 			if state.NativePhysicalOrder != nil {

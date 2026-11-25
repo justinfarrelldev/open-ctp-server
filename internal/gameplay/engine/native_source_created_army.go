@@ -1,11 +1,30 @@
 package engine
 
 import (
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"slices"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 )
 
 func nativePendingCreatedArmy(state State, actor, armyID string) bool {
+	h := state.NativeSourceTurn
+	if h == nil || h.Events == nil {
+		return false
+	}
+	if state.AIObservationTrace != nil && len(state.AIObservationTrace.annualBarbarianBirths) != 0 {
+		if current := h.Events.Current; current != nil && current.Actor == actor && current.SubjectID == armyID && nativeAnnualBarbarianCreatedArmy(state, *current) {
+			return true
+		}
+		for _, e := range h.Events.Queue {
+			if e.Actor == actor && e.SubjectID == armyID && nativeAnnualBarbarianCreatedArmy(state, e) {
+				return true
+			}
+		}
+	}
+	return nativePendingCityCreatedArmy(state, actor, armyID, 0)
+}
+
+func nativePendingCityCreatedArmy(state State, actor, armyID string, serial uint64) bool {
 	h := state.NativeSourceTurn
 	if h == nil || h.Events == nil {
 		return false
@@ -15,14 +34,14 @@ func nativePendingCreatedArmy(state State, actor, armyID string) bool {
 			continue
 		}
 		b := city.NativeEconomy.TurnState.UnitBuild
-		if b == nil || b.ArmyID != armyID || b.UnitID == "" || b.CreatedArmySerial == 0 {
+		if b == nil || b.ArmyID != armyID || b.UnitID == "" || b.CreatedArmySerial == 0 || (serial != 0 && serial != b.CreatedArmySerial) {
 			continue
 		}
 		if e := h.Events.Current; e != nil {
 			if e.Kind == NativeSourceEventCreatedArmy && e.Actor == actor && e.SubjectID == armyID && e.Serial == b.CreatedArmySerial {
 				return true
 			}
-			if e.Kind == NativeSourceEventCreateUnit && e.Actor == actor && e.Serial == b.CreateSerial {
+			if serial == 0 && e.Kind == NativeSourceEventCreateUnit && e.Actor == actor && e.Serial == b.CreateSerial {
 				return true
 			}
 		}
@@ -35,7 +54,7 @@ func nativePendingCreatedArmy(state State, actor, armyID string) bool {
 	return false
 }
 func nativeSourceCreatedArmyInputs(state State, e NativeSourceEvent) error {
-	if e.Kind != NativeSourceEventCreatedArmy || !nativePendingCreatedArmy(state, e.Actor, e.SubjectID) {
+	if e.Kind != NativeSourceEventCreatedArmy || e.Serial == 0 || (!nativeAnnualBarbarianCreatedArmy(state, e) && !nativePendingCityCreatedArmy(state, e.Actor, e.SubjectID, e.Serial)) {
 		return ErrNativeSourceFrameUnavailable
 	}
 	army, known := armyByID(&state, e.SubjectID)
@@ -81,14 +100,18 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreatedArmy() error {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}
-	player, _ := playerByIDValue(*trial.state, s.actor)
+	player, known := playerByIDValue(*trial.state, s.actor)
 	cursor, err := nativeParticipantCursorFor(*trial.state, s.actor, trial.runtime)
-	if err != nil {
-		return err
+	scheduler := trial.state.NativeSourceTurn.Scheduler
+	if err != nil || cursor == nil || !known || scheduler == nil || player.NativeIndex == nil || *player.NativeIndex < 0 || *player.NativeIndex >= len(scheduler.Slots) {
+		return ErrNativeSourceFrameUnavailable
 	}
-	work := trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
+	work := scheduler.Slots[*player.NativeIndex].Work
 	if work == nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if nativeAnnualBarbarianCreatedArmy(*trial.state, e) {
+		delete(trial.state.AIObservationTrace.annualBarbarianBirths, e.Serial)
 	}
 	work.NewSquads = append(work.NewSquads, retail.AllocationSquad{ID: army.ID, Agents: []retail.AllocationAgent{{ID: army.ID, Executable: true}}})
 	copyRef := ref

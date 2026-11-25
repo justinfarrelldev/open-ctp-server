@@ -44,21 +44,11 @@ func (s *nativeSourceResolutionSession) startNativeSourceYearInTrial(ref NativeS
 	if header.YearlyTriggersEmpty == nil || !*header.YearlyTriggersEmpty || s.runtime.NativeTurnConstants == nil || s.runtime.NativeTurnConstants.NewYear == nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	calendar := s.runtime.Calendar
-	year, known := calendar.YearAtTurn(int(ref.PlayerRound) + calendar.EpochTurn)
-	bounds := s.runtime.NativeTurnConstants.NewYear
-	if !known || year >= int64(bounds.EarlyWarningYear) || year >= int64(bounds.EndYear) {
-		return ErrNativeSourceTurnCallbacksUnavailable
-	}
 	// A_star_heuristic::Update113 refreshes only derived movement-cost grids.
 	// Server path searches prepare fresh costs from current world dependencies;
 	// no native heuristic grid is persisted, reused or exposed as world authority.
-	// TurnCount::GetRound delegates to NewTurnCount::GetCurrentRound288,
-	// the SELECTED neutral player's retained round before its Begin increment.
-	// Pre-first is a real early return; post-first misses consume exactly one
-	// shared draw. Spawn HITs remain unavailable, never fabricated empty sites.
-	rng, err := nativeSourceBarbarianYearMiss(ref.PlayerRound, *s.state.RetailRNG, s.runtime.Risk)
-	if err != nil {
+	// GetRound is selected neutral0's retained round before its Begin increment.
+	if err := s.runNativeSourceBarbarianYear(ref); err != nil {
 		return err
 	}
 	// RunYearlyTriggers iterates the genuinely retained empty legacy list,
@@ -66,8 +56,7 @@ func (s *nativeSourceResolutionSession) startNativeSourceYearInTrial(ref NativeS
 	if err := s.endNativeSourceWorldRound(ref); err != nil {
 		return err
 	}
-	s.state.RetailRNG = &rng
-	return nil
+	return s.runNativeSourceYearMessages(ref)
 }
 
 func (s *nativeSourceResolutionSession) endNativeSourceWorldRound(ref NativeSourceCallbackReference) error {
@@ -110,7 +99,14 @@ func (s *nativeSourceResolutionSession) endNativeSourceWorldRound(ref NativeSour
 }
 
 func validateNativeSourceWorldEndHistory(state State, ref NativeSourceCallbackReference, runtime *rules.RuntimeRules) error {
-	if runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil || state.Pollution == nil || state.Pollution.Native == nil {
+	if state.Pollution == nil || state.Pollution.Native == nil || ref.FrameTurn != state.Pollution.Native.EndTurn {
+		return ErrNativeSourceFrameUnavailable
+	}
+	return validateNativeSourceYearHistory(state, ref, runtime)
+}
+
+func validateNativeSourceYearHistory(state State, ref NativeSourceCallbackReference, runtime *rules.RuntimeRules) error {
+	if runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	player, known := playerByIDValue(state, ref.Actor)
@@ -123,7 +119,7 @@ func validateNativeSourceWorldEndHistory(state State, ref NativeSourceCallbackRe
 	if err != nil {
 		return err
 	}
-	if !eventKnown || eventPlayer.NativeIndex == nil || *eventPlayer.NativeIndex <= 0 || ref.SubjectID != "" || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || ref.ProgramHash != program.ContentHash() || ref.NativeIdentityHash != cursor.NativeIdentityHash || ref.FrameTurn != state.Pollution.Native.EndTurn || ref.FrameTurn < 1 || ref.FrameTurn > state.Phase.Turn || ref.PlayerRound < 0 || int64(ref.PlayerRound)+1 != int64(ref.FrameTurn) || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation || ref.FrameStage != NativeSourceStageCallback || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.EventKind != NativeSourceEventEndTurn || ref.Callback != NativeSourceCallbackStartNewYear || ref.CallbackOrdinal != 3 || ref.MatchCycle != 0 || ref.ParticipantInvocation > cursor.Invocation {
+	if !eventKnown || eventPlayer.NativeIndex == nil || *eventPlayer.NativeIndex <= 0 || ref.SubjectID != "" || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || ref.ProgramHash != program.ContentHash() || ref.NativeIdentityHash != cursor.NativeIdentityHash || ref.FrameTurn < 1 || ref.FrameTurn > state.Phase.Turn || ref.PlayerRound < 0 || int64(ref.PlayerRound)+1 != int64(ref.FrameTurn) || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation || ref.FrameStage != NativeSourceStageCallback || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.EventKind != NativeSourceEventEndTurn || ref.Callback != NativeSourceCallbackStartNewYear || ref.CallbackOrdinal != 3 || ref.MatchCycle != 0 || ref.ParticipantInvocation > cursor.Invocation {
 		return ErrNativeSourceFrameUnavailable
 	}
 	return nil
