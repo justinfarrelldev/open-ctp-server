@@ -74,6 +74,10 @@ func nativeSourceUnrankedMatchInputs(state State, actor string, runtime *rules.R
 				if err := validateNativeSourceExploreDecision(state, actor, goal, runtime); err != nil {
 					return err
 				}
+			} else if goal.Evaluation != nil && goal.Evaluation.Hut != nil {
+				if err := validateNativeSourceHutDecision(goal, nil, newNativeSchedulerReferenceValidator(state, actor, runtime)); err != nil {
+					return err
+				}
 			} else if goal.Evaluation != nil && goal.Evaluation.City != nil {
 				if err := validateNativeSourceCityEvaluation(state, actor, goal, runtime); err != nil {
 					return err
@@ -256,7 +260,8 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 	slot := &trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
 	moved := nativeSourceMovedCycles(s.actor, slot.Work, ref)
 	clearOnly := nativeSourceClearOnlyCycles(*trial.state, s.actor, slot.Work, ref)
-	written := nativeSourceHumanMatchingCurrent(*trial.state, s.actor, slot.Work, ref) || nativeSourceRetainedFoundingCurrent(*trial.state, s.actor, slot.Work, ref)
+	empty := slot.Work.Matching != nil && slot.Work.Matching.NoMatch && slot.Work.Matching.Callback == ref
+	written := batchOwnsRound(slot.Work, ref) || empty || nativeSourceHumanMatchingCurrent(*trial.state, s.actor, slot.Work, ref) || nativeSourceRetainedFoundingCurrent(*trial.state, s.actor, slot.Work, ref)
 	for _, goal := range slot.Goals {
 		// A ranked target is not an empty allocation. Its positive producer
 		// must route through actual bids/commit/task execution, never disappear

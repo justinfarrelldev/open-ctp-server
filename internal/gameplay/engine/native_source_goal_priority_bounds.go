@@ -35,6 +35,9 @@ func nativeSourcePriorityFloor(goal NativeSourceGoal) (int64, bool) {
 	if e.SettlementDecision != nil {
 		return e.SettlementDecision.Priority, true
 	}
+	if e.Hut != nil {
+		return e.Hut.Priority, true
+	}
 	if e.Explore != nil {
 		return e.Explore.Priority, true
 	}

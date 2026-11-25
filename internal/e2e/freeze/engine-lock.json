@@ -363,7 +363,7 @@
     },
     {
       "path": "internal/gameplay/ai/native_source_matching_task.go",
-      "sha256": "fb5bcef247c114c448f401aaae614745db33db4729bdfb9c0bb1a0e8b10bf64b"
+      "sha256": "e2cd460b05a107e587a4a40efc5dc95522deb1287d3b1c68096ea49352ff7b70"
     },
     {
       "path": "internal/gameplay/ai/native_source_proposal_task.go",
@@ -827,11 +827,11 @@
     },
     {
       "path": "internal/gameplay/ai/scheduler_runtime.go",
-      "sha256": "4402c27d7a2916865dcbef050ac87a0dffaac4aa8fb67aec17ceadbe0065abd6"
+      "sha256": "f51abf7d0a5cc692a6473122a9e5f3d58ea42034b703ff1f05a28bb08743a50d"
     },
     {
       "path": "internal/gameplay/ai/scheduler_runtime_bid.go",
-      "sha256": "9780dc42ae1b9ab2ef930dae957fe2cee2b022fd31a3f0ab5fb833f3039a7a6b"
+      "sha256": "eea89bb5509368d8f261b7bf9a8f3a7e41a267fdc3d81b59a8673b6b68fd8183"
     },
     {
       "path": "internal/gameplay/ai/scheduler_runtime_command.go",
@@ -851,11 +851,23 @@
     },
     {
       "path": "internal/gameplay/ai/scheduler_runtime_validation.go",
-      "sha256": "842a20d21fa7a642eb5cd3cb0cbaf90d2511037c96ebff392ef87cf7da3e939a"
+      "sha256": "8f68a56279216717605e50747e4ea4c9c1632db8b27f1b51eff2ad7ee786c049"
     },
     {
       "path": "internal/gameplay/ai/scheduler_tasks.go",
-      "sha256": "75c70e9e6c06077727e7a4f2d8a7ca3095cadae52a77bebf3a666e109e2b57f3"
+      "sha256": "d86c762a208e7f8a00ebdc4693ca639c569ea837d7169c7c3187d4bd94994a08"
+    },
+    {
+      "path": "internal/gameplay/ai/scheduler_transport_plan.go",
+      "sha256": "513c1a842e5efaaeac9eabe146b6e28212dbdc5c0c02eb6441e5d20aa55f8e29"
+    },
+    {
+      "path": "internal/gameplay/ai/scheduler_transport_task.go",
+      "sha256": "78ecdc047f479378309d8563216dc2f4c524fa4279d5945f1c58eef38a3c7e90"
+    },
+    {
+      "path": "internal/gameplay/ai/scheduler_transport_validation.go",
+      "sha256": "e3df75876777c4c0c1107ae51825904d0fe53c1b5533733458f283aa40136ed8"
     },
     {
       "path": "internal/gameplay/ai/settlement_checkpoint.go",
@@ -1051,7 +1063,7 @@
     },
     {
       "path": "internal/gameplay/engine/boarding.go",
-      "sha256": "1c546f25d5446fd97ea91e3f77783c56bc1321d7ac8322238f8d6a7fdb83621a"
+      "sha256": "a5829050ebf8af5fca9040cabaaffb230562c09cb53f3e0ebe7151bc3bafd317"
     },
     {
       "path": "internal/gameplay/engine/boarding_frame.go",
@@ -1139,7 +1151,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "bdbcc19a2fe13c64acc2ad6dd38bfb9f4ddd212d934d4bb9af156fde7c13b0ec"
+      "sha256": "6d179fb7191397494dad6d8028d63f3632fdb839e160d6eb7b7ad4a97fced30c"
     },
     {
       "path": "internal/gameplay/engine/city_center_yield.go",
@@ -1283,7 +1295,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "9337b919f1985ae8c539be309c7e24aa6d220d049dc649218974224c63faf0a9"
+      "sha256": "8de78bfba9b182f12ca2fdd3fc07c70bbc812be4967effaff364a087f69ae993"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -1759,7 +1771,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_participant_progress.go",
-      "sha256": "fb653e4491e3e02192a8e3b3cca20b2d747043c90536b5beb058fb5441a86a3d"
+      "sha256": "10facd4b772832449d18937b5254a883525de455779cc38fe73220dfbb5576cc"
     },
     {
       "path": "internal/gameplay/engine/native_physical_order.go",
@@ -1855,7 +1867,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_agent_death.go",
-      "sha256": "d0315c75c0e002c2e5ebeda79084ed05c8a4abce111a23e0bea662995bdc4548"
+      "sha256": "bf7d5605c23494296169daaa99a757f4c66cfeac08e9f42bbdcfae0d9c4a1a7e"
     },
     {
       "path": "internal/gameplay/engine/native_source_agreements.go",
@@ -1871,7 +1883,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_army_agent_birth.go",
-      "sha256": "3d9bd171bfeec34dc04d3e8fe0facb1f3e430162cdaa53df9219a7ecfa3dd07f"
+      "sha256": "9bbb63e52cdcd1070dfae0f1e89198f94f35f6c7ae8cd183aaa86014d2666839"
     },
     {
       "path": "internal/gameplay/engine/native_source_army_begin.go",
@@ -1931,7 +1943,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_cargo_opportunity.go",
-      "sha256": "4bbd6e8e74a1bbbd94987ee702ed37cddb62e5dcb530dd7cff490e933f521d4e"
+      "sha256": "8f1a49e411231817f5625a21f0f9a742655fc48393d88961d3e6af3ff1909dd7"
     },
     {
       "path": "internal/gameplay/engine/native_source_cell_combat.go",
@@ -1959,11 +1971,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_city_founding_continuation.go",
-      "sha256": "9dbcce9b4b3a0d182e3ccb6880ba009abc6f4ff9625cd9d88b1899f717ac7804"
+      "sha256": "889110491c59375f7d8f493ba9c725ed9e9b14fe89c2da15d48cf6bab2d3cb37"
     },
     {
       "path": "internal/gameplay/engine/native_source_city_goal_bid.go",
-      "sha256": "64acadd7215357f86398fedd20aceae8d487d5ca5e317fe737cbcb5b80a83d04"
+      "sha256": "abb91a10c28052f03d7584efefab7b4929375e0fcd323c875060e9af6b52e9c6"
     },
     {
       "path": "internal/gameplay/engine/native_source_city_goal_evaluation.go",
@@ -1996,6 +2008,10 @@
     {
       "path": "internal/gameplay/engine/native_source_city_value.go",
       "sha256": "e118b9b529f549dbd27ea919df8a783f6784f5008390e77421a60440f50ae432"
+    },
+    {
+      "path": "internal/gameplay/engine/native_source_coastal_task.go",
+      "sha256": "11f7aa25698b6ffed62eee208d54d5bc006f77fe51ad06116297edaea8d9adf1"
     },
     {
       "path": "internal/gameplay/engine/native_source_combat_agent_death.go",
@@ -2075,7 +2091,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_decision.go",
-      "sha256": "f62397d6ef357a137f6670069851c29f8553e59ace8b9bd5f69c1349583c7c2c"
+      "sha256": "5845700e380e7dda491c89b80d954d041cab8be218359c6d60f1a18e68c1eab2"
     },
     {
       "path": "internal/gameplay/engine/native_source_explore_targets.go",
@@ -2123,11 +2139,15 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_goal_priority_bounds.go",
-      "sha256": "fb1e201198c5dd5e5029e25f8df21dfb5d7f8487edc61552b08e02060b65ddcb"
+      "sha256": "ab8d5c7647fbb4e43f1d8af2b5704c8165e2aad19c1d2e38bf7391ce5f2d271d"
     },
     {
       "path": "internal/gameplay/engine/native_source_goal_removal.go",
       "sha256": "6124112ed9fbb62d4a541c695c8d95583214329d431d3e7d7b2b07a0529b9420"
+    },
+    {
+      "path": "internal/gameplay/engine/native_source_goody_hut.go",
+      "sha256": "c2e9245a472147fc33777525252bcb0c3ca8d25ab0025dfee249644baafdd66d"
     },
     {
       "path": "internal/gameplay/engine/native_source_governor_finish.go",
@@ -2191,27 +2211,27 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_match_cycles.go",
-      "sha256": "828f8ca98e96c28851ec96fa40becd9e0585455b3cc8ed3c731159d4ddd3e3cb"
+      "sha256": "852be2e4d5715a0474bf19aa5178b957d09665f4a41912d0a4892aac21898b70"
     },
     {
       "path": "internal/gameplay/engine/native_source_match_sort.go",
-      "sha256": "35e2c3e99a43dc9dca42fb96443872a0cc9218a8f483df294bb077437ea5a70c"
+      "sha256": "dd22fb72c3bcc7c408becfd51a86c36801ac4c97ae3e7c34f7765cd0bdb92d2f"
     },
     {
       "path": "internal/gameplay/engine/native_source_matched_clear.go",
-      "sha256": "26657b92e1aa0dd38c75b27dccc5f61f09a453827d2788635f42c62424386c55"
+      "sha256": "57851e368a057750a3eed046067e7907da735f6062543459a686ecfb45592459"
     },
     {
       "path": "internal/gameplay/engine/native_source_matched_founding.go",
-      "sha256": "5087f3bb2a00dab34b5c71ddc7847f3aaed080c9c5bc028dc164757b1e045178"
+      "sha256": "4f0310a63476c86fe558ac5038a2b9810a963f4aac972f5d19db69423cefce0d"
     },
     {
       "path": "internal/gameplay/engine/native_source_matched_move.go",
-      "sha256": "d0de788f335c8c2b8f333455455c2ba4b10278bf6a8445cd1d72a5d7a1b8c061"
+      "sha256": "9e7fca8a7a4291129429dd9e5efdd6745f2c3fdf0d78641eb9841663be6fbc09"
     },
     {
       "path": "internal/gameplay/engine/native_source_matched_move_tail.go",
-      "sha256": "2dca1501dff2a57077a8f67cb28ca89741e3b2f21957b33e08f1b460120c305e"
+      "sha256": "81d181c1aedc9fc5472eb2deaab9b18aaca9069e99179eb1241b376e876e8273"
     },
     {
       "path": "internal/gameplay/engine/native_source_matched_ruin_army.go",
@@ -2219,7 +2239,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_completion.go",
-      "sha256": "505c914045316d792837b1a5c0bbe601fb580e29b0efbc4011bb04be3fe56886"
+      "sha256": "8ebc5f75a303d956e41e66c332c030e926850c39d11f1f1a206a08ccbc5bb51f"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_finish.go",
@@ -2227,7 +2247,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_history.go",
-      "sha256": "6fca618f719df9ae539a7b2936c6cf0099b92185efec4d538e15656444f9c850"
+      "sha256": "c2265c093357a5fbd03e77c92a29bff3b4bac6f08914af86265d4194e67a5d55"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_human.go",
@@ -2235,11 +2255,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_no_action.go",
-      "sha256": "5173cdcc68e1d7e841881b0b5ded7dd8a22c0c48daaa2ff223f2766c85c114be"
+      "sha256": "411a5303287ca69409d3ffc8308a95d39c21c05c0e9c373e271208c077afb772"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_pass.go",
-      "sha256": "052355630ce64ac675d398966f443a317dd046386451babfc2ea3d04b79cfe69"
+      "sha256": "f877d5a20d80f08a464c9f8bd838c72c67609813b55e3612fc408e89c3fa5cfa"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_ruin_followup.go",
@@ -2264,6 +2284,10 @@
     {
       "path": "internal/gameplay/engine/native_source_motivations.go",
       "sha256": "76a6c6405d4dedead12cb8d495d7b811aef4c0dc314094a34d2ccd54a3607bb5"
+    },
+    {
+      "path": "internal/gameplay/engine/native_source_move_batch.go",
+      "sha256": "c0f0c75c50da56a1d40722916803a609a1b8a55ec446b3884a71b74f7047c6ea"
     },
     {
       "path": "internal/gameplay/engine/native_source_movement_contact.go",
@@ -2314,6 +2338,10 @@
       "sha256": "d5fa6a49ae859c05a6da274e8de470dc10f9311e0ad5040cedbc55d8be5f236c"
     },
     {
+      "path": "internal/gameplay/engine/native_source_paired_match.go",
+      "sha256": "319061558ef2ddd030c8eeb15571509fb0856f14787897278e9201e19f61213e"
+    },
+    {
       "path": "internal/gameplay/engine/native_source_peace_movement.go",
       "sha256": "b4601e44f225b40a00ee7cd37059ce160df9b2c1facbcff11ec662d3bf920dae"
     },
@@ -2323,7 +2351,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_plan.go",
-      "sha256": "bbef9f71aec10e8efa902a7626fbb739c0005ca2a55b835104db9db73dc66a64"
+      "sha256": "90d19b7bdcb0b5b70d67b05f1e90e304caad22ca631ea3d65e7c300b944dd3c5"
     },
     {
       "path": "internal/gameplay/engine/native_source_planning.go",
@@ -2386,6 +2414,10 @@
       "sha256": "51fff9b24f82e9739874a37cdf2b685dd8c2306639fc00bb0173137d2923148b"
     },
     {
+      "path": "internal/gameplay/engine/native_source_rally_task.go",
+      "sha256": "566c651ab1ac36ae9c992b9d221a44d9c5f2560f269f18bdc53b910d4b67a239"
+    },
+    {
       "path": "internal/gameplay/engine/native_source_readiness.go",
       "sha256": "a8f63f7fc4a9713b0f7da0f745a28ffd9077ec0436d89bdfff3d206e9294cee0"
     },
@@ -2399,7 +2431,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_retained_move.go",
-      "sha256": "d14b4c74bb4136860be309ee3f15527d2fb2992624f6f29bfe0d69dd2dda032a"
+      "sha256": "cddfa1bcaf668556183e4167db891807d7007ad9e66a27da4848e64680f58444"
     },
     {
       "path": "internal/gameplay/engine/native_source_revolt.go",
@@ -2419,7 +2451,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "703b62e0916a089c19d1f2f1c3617c7563a99af14603dd5a8391dc2486132360"
+      "sha256": "7ebde35e96e1e3825bedeca14651e84e056c52aff49ad1bb1a883e1305e28922"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",
@@ -2447,7 +2479,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_session.go",
-      "sha256": "2862d66134f802a551fd6186bde8025af6458f6c8e1a7948d911e9f55c7d5016"
+      "sha256": "88ca5d36d647775b63c426a24176e9c8d78df9d256b920fe562973c7ffdbd8b3"
     },
     {
       "path": "internal/gameplay/engine/native_source_settle_policy.go",
@@ -2475,7 +2507,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_settlement_route.go",
-      "sha256": "1ec0caed3095e279354f2cff2fad12aca513bcbb1ca6caa93cd0b3530b6d2716"
+      "sha256": "352e40992553285ffbd3cc3c9c57e8051921f3fe04d27041c57836dabcc2a15c"
     },
     {
       "path": "internal/gameplay/engine/native_source_sliders.go",
@@ -2483,7 +2515,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_squad_changes.go",
-      "sha256": "9ca1511668c332bc8ae41524fa96fcb08a8624ed1f6d0b360baf621ec4d898f0"
+      "sha256": "07b4cc4cef9dab2aa05fa45566db2f3e834dc8530d45cfd5de52dfbd59f7faed"
     },
     {
       "path": "internal/gameplay/engine/native_source_squad_entry.go",
@@ -2495,7 +2527,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_strategic_opportunity.go",
-      "sha256": "4c13cd23ba371877c102529702efc99b74c449ba9cdeeef45a34a6097d4cad68"
+      "sha256": "fabba883e6a854d88274d61558f37ef49e4658cec7475b7287486047d01f328c"
     },
     {
       "path": "internal/gameplay/engine/native_source_strategic_selection.go",
@@ -2548,6 +2580,10 @@
     {
       "path": "internal/gameplay/engine/native_source_unit_vision.go",
       "sha256": "cf73d4f5d7732b60f63f78c9040e9176fff8c942b3f729624892652cf805693b"
+    },
+    {
+      "path": "internal/gameplay/engine/native_source_unmatched.go",
+      "sha256": "dc2b2200d8acc9a3c6a767b721f2eb932fd53d515ffa79801a33285a61b7cbd8"
     },
     {
       "path": "internal/gameplay/engine/native_source_wonder_influence.go",

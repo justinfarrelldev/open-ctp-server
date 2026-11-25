@@ -13,12 +13,14 @@ type schedulerBidUnit struct {
 	settler  bool
 }
 type settlementSchedulerBids struct {
-	policy *SettlementRuntimePolicy
-	route  *OwnedGoalMovementPlanner
-	tester *OwnedOrderTester
-	grid   retail.AnalysisGridConfig
-	points map[string][2]int
-	units  map[string]schedulerBidUnit
+	policy    *SettlementRuntimePolicy
+	route     *OwnedGoalMovementPlanner
+	tester    *OwnedOrderTester
+	grid      retail.AnalysisGridConfig
+	points    map[string][2]int
+	units     map[string]schedulerBidUnit
+	input     ControllerInput
+	transport *schedulerTransportPlanner
 }
 
 func prepareSettlementSchedulerBids(ctx context.Context, in ControllerInput, p *SettlementRuntimePolicy, route *OwnedGoalMovementPlanner, tester *OwnedOrderTester) (*settlementSchedulerBids, error) {
@@ -28,7 +30,7 @@ func prepareSettlementSchedulerBids(ctx context.Context, in ControllerInput, p *
 	if p == nil || route == nil || tester == nil {
 		return nil, fmt.Errorf("settlement bid requires prepared native policy/route/tester")
 	}
-	f := &settlementSchedulerBids{policy: p, route: route, tester: tester, grid: rGrid(in), points: make(map[string][2]int, len(in.Projection.Tiles)), units: make(map[string]schedulerBidUnit)}
+	f := &settlementSchedulerBids{input: in, policy: p, route: route, tester: tester, grid: rGrid(in), points: make(map[string][2]int, len(in.Projection.Tiles)), units: make(map[string]schedulerBidUnit)}
 	for _, tile := range in.Projection.Tiles {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -102,14 +104,17 @@ func (f *settlementSchedulerBids) bid(ctx context.Context, g OriginalGoalPolicy,
 		return retail.BadUtility, false, nil
 	}
 	if move.Status == retail.TaskFailed {
-		return retail.BadUtility, true, nil
+		eligible, err := f.canBidForCoastalTransport(ctx, g, a.Agent.ID, site.ID, move)
+		if err != nil || !eligible {
+			return retail.BadUtility, err == nil, err
+		}
 	}
 	origin, known := f.points[a.TileID]
 	if !known {
 		return retail.BadUtility, false, nil
 	}
-	// A real complete ordinary ground route is positive entry/connectivity proof;
-	// failed/unknown paths never invent a transport or consult hidden geography.
+	// A complete ground route or an observed feasible transport tender may bid;
+	// neither qualifies hidden geography or issues a movement body.
 	weights := retail.BidWeights{DistanceModifier: f.policy.distance, Obsolete: g.ObsoleteArmyBonus, Trespassing: g.TrespassingArmyBonus}
 	if weights.Obsolete != 0 || weights.Trespassing != 0 {
 		return retail.BadUtility, false, nil

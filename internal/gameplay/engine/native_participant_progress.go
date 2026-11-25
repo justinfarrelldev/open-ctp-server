@@ -76,6 +76,10 @@ type NativeParticipantProgressAdmission struct {
 	completed            []NativeParticipantPhase
 	bodyPhase            NativeParticipantPhase
 	callbackBody         bool
+	batchTask            *NativeSourceMatchingTask
+	batchFrom            string
+	matchedSupport       bool
+	coastalMission       *NativeSourceCoastalMission
 	strategicOpportunity *NativeStrategicOpportunity
 	bombardOffer         *nativeSourceBombardOffer
 	refuelOffer          *nativeSourceRefuelOffer // exact distinct final opportunity, never a matched goal
@@ -297,6 +301,13 @@ func finishNativeParticipantBody(state *State, admitted *NativeParticipantProgre
 			}
 		}
 		if scope.SourceCallback != nil && scope.SourceCallback.Callback == NativeSourceCallbackMatchResources {
+			if admitted.batchTask != nil {
+				rt, err := runtimeRulesForState(*state)
+				if err != nil {
+					return err
+				}
+				return finishNativeSourceBatchMove(state, admitted, eventType, rt)
+			}
 			if admitted.strategicOpportunity != nil {
 				return finishStrategicOpportunity(state, admitted, eventType, sources)
 			}
@@ -316,6 +327,9 @@ func finishNativeParticipantBody(state *State, admitted *NativeParticipantProgre
 					return finishNativeSourceRefuelMoveBody(*state, admitted, runtime)
 				}
 				return finishNativeSourceMatchedMoveBody(*state, admitted)
+			}
+			if eventType == eventNativeFoundingTaskQueued && scope.Command.Type == CommandFoundCity && nativeSourceQueuedFounding(*state, scope.Command) {
+				return nil
 			}
 			return finishNativeSourceMatchedFoundingBody(*state, admitted, eventType)
 		}

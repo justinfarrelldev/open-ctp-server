@@ -24,19 +24,21 @@ type SchedulerRuntimeTarget struct {
 	Estimated bool                    `json:"estimated"`
 }
 type SchedulerRuntime struct {
-	Version         string                    `json:"version"`
-	Identity        ControllerIdentity        `json:"identity"`
-	PolicyHash      string                    `json:"policy_hash"`
-	Generation      uint64                    `json:"generation"`
-	CreatedRevision int64                     `json:"created_revision"`
-	CreatedTurn     int                       `json:"created_turn"`
-	Goals           GoalMemory                `json:"goals"`
-	Targets         []SchedulerRuntimeTarget  `json:"targets"`
-	Cohorts         []OwnedRallyPassSlot      `json:"cohorts"`
-	Schedule        retail.ScheduleCheckpoint `json:"schedule"`
-	Centers         []SchedulerForeignCenter  `json:"centers"`
-	Demand          *StrategicDemandCache     `json:"demand,omitempty"`
-	Body            *SchedulerTaskBody        `json:"body,omitempty"`
+	Version         string                      `json:"version"`
+	Identity        ControllerIdentity          `json:"identity"`
+	PolicyHash      string                      `json:"policy_hash"`
+	Generation      uint64                      `json:"generation"`
+	CreatedRevision int64                       `json:"created_revision"`
+	CreatedTurn     int                         `json:"created_turn"`
+	Goals           GoalMemory                  `json:"goals"`
+	Targets         []SchedulerRuntimeTarget    `json:"targets"`
+	Cohorts         []OwnedRallyPassSlot        `json:"cohorts"`
+	Schedule        retail.ScheduleCheckpoint   `json:"schedule"`
+	Centers         []SchedulerForeignCenter    `json:"centers"`
+	Demand          *StrategicDemandCache       `json:"demand,omitempty"`
+	Body            *SchedulerTaskBody          `json:"body,omitempty"`
+	Transport       *SchedulerTransportCrossing `json:"transport,omitempty"`
+	TransportAction *SchedulerTransportAction   `json:"transport_action,omitempty"`
 }
 type SettlementSchedulerDecision struct {
 	CommandID                                   string
@@ -44,6 +46,7 @@ type SettlementSchedulerDecision struct {
 	Runtime                                     *SchedulerRuntime
 	Command                                     *Candidate
 	Known, Finished, HistoryRequired, Estimated bool
+	AwaitingTransportRefresh                    bool
 }
 
 func schedulerRuntimeSchedule(ctx context.Context, r SchedulerRuntime) (*retail.Schedule, error) {
@@ -123,6 +126,9 @@ func validateSchedulerRuntime(ctx context.Context, in ControllerInput, p *Settle
 			return err
 		}
 	}
+	if err := validateSchedulerCoastalTransport(ctx, in, r); err != nil {
+		return err
+	}
 	if r.Demand != nil {
 		if err := validateStrategicDemandInput(ctx, *r.Demand, in); err != nil {
 			return err
@@ -144,6 +150,16 @@ func schedulerRuntimeFromRoot(ctx context.Context, in ControllerInput, p *Settle
 	}
 	if err := validateControllerComponentTurn(in, r.CreatedTurn); err != nil {
 		return nil, err
+	}
+	if r.TransportAction != nil {
+		if err := validateControllerComponentTurn(in, r.TransportAction.Turn); err != nil {
+			return nil, err
+		}
+	}
+	if r.Transport != nil {
+		if err := validateControllerComponentTurn(in, r.Transport.Reservation.CreatedTurn); err != nil {
+			return nil, err
+		}
 	}
 	return &r, nil
 }
@@ -424,7 +440,8 @@ func StepSettlementScheduler(ctx context.Context, in ControllerInput, p *Settlem
 				return SettlementSchedulerDecision{}, err
 			}
 			if !known {
-				return SettlementSchedulerDecision{Runtime: r}, nil
+				awaiting := r.TransportAction != nil && schedulerTransportPending(*r)
+				return SettlementSchedulerDecision{Runtime: r, Known: awaiting, AwaitingTransportRefresh: awaiting}, nil
 			}
 			if command != nil {
 				return SettlementSchedulerDecision{Runtime: r, Command: command, Known: true}, nil

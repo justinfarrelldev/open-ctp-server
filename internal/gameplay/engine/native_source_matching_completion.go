@@ -63,7 +63,10 @@ func nativeSourceFoundingPass(state State, actor string, work *NativeSourceSched
 // The physical founding task was validated at its own callback. Join that exact
 // goal identity, never another settlement target inferred from current census.
 func nativeSourceFoundedGoal(ctx context.Context, state State, actor string, work *NativeSourceSchedulerWork, r *rules.RuntimeRules) (*NativeSourceMatchingPass, string, error) {
-	pass := nativeSourceFoundingPass(state, actor, work)
+	return nativeSourceGoalForFoundingPass(ctx, state, actor, work, nativeSourceFoundingPass(state, actor, work), r)
+}
+
+func nativeSourceGoalForFoundingPass(ctx context.Context, state State, actor string, work *NativeSourceSchedulerWork, pass *NativeSourceMatchingPass, r *rules.RuntimeRules) (*NativeSourceMatchingPass, string, error) {
 	if pass == nil {
 		return nil, "", ErrNativeSourceFrameUnavailable
 	}
@@ -72,6 +75,16 @@ func nativeSourceFoundedGoal(ctx context.Context, state State, actor string, wor
 		return nil, "", err
 	}
 	cp := schedule.Checkpoint()
+	if pass.Paired != nil {
+		if err := validateNativeSourcePairedMatch(state, actor, work, pass, cp); err != nil {
+			return nil, "", err
+		}
+		first, err := retail.DecodeSchedule(ctx, pass.Paired.FirstCheckpoint, pass.Paired.FirstDigest, cp.Identity)
+		if err != nil {
+			return nil, "", err
+		}
+		return pass, first.Checkpoint().Pending.GoalID, nil
+	}
 	if err := validateNativeSourceMatchedFoundingRecord(state, actor, pass, cp); err != nil {
 		return nil, "", err
 	}
@@ -81,7 +94,7 @@ func nativeSourceFoundedGoal(ctx context.Context, state State, actor string, wor
 	return pass, cp.Allocation.Committed[0].GoalID, nil
 }
 
-func nativeSourceCompletionPolicy(ctx context.Context, state State, actor, goalID string, r *rules.RuntimeRules) (bool, error) {
+func nativeSourceCompletionPolicy(ctx context.Context, state State, actor, goalID string, founding *NativeSourceMatchingPass, r *rules.RuntimeRules) (bool, error) {
 	player, known := playerByIDValue(state, actor)
 	if !known || player.Controller != ControllerAI || player.NativeIndex == nil {
 		return false, ErrNativeSourceFrameUnavailable
@@ -107,12 +120,7 @@ func nativeSourceCompletionPolicy(ctx context.Context, state State, actor, goalI
 	// Current Get_Invalid may legitimately retire this settlement target on a
 	// later Begin. Resolve ONLY the same validated physical founding's pinned
 	// historical goal type; never reconstruct a goal from today's city census.
-	work := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
-	founding, foundedID, err := nativeSourceFoundedGoal(ctx, state, actor, work, r)
-	if err != nil {
-		return false, err
-	}
-	if foundedID != goalID {
+	if founding == nil || founding.Callback.Actor != actor {
 		return false, ErrNativeSourceFrameUnavailable
 	}
 	schedule, err := nativeSourceMatchingSchedule(ctx, state, actor, founding, r)
@@ -235,7 +243,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceRetainedFounding(ref 
 	if err != nil {
 		return false, err
 	}
-	remove, err := nativeSourceCompletionPolicy(s.ctx, *s.state, s.actor, goalID, s.runtime)
+	remove, err := nativeSourceCompletionPolicy(s.ctx, *s.state, s.actor, goalID, founding, s.runtime)
 	if err != nil {
 		return false, err
 	}
@@ -264,6 +272,25 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceRetainedFounding(ref 
 	return false, nil
 }
 
+func historicalFoundingPass(work *NativeSourceSchedulerWork, end NativeSourceCallbackReference, digest string) *NativeSourceMatchingPass {
+	for _, pass := range work.MatchingHistory {
+		if pass == nil || pass.Founding == nil || pass.Digest != digest || pass.Callback.Actor != end.Actor {
+			continue
+		}
+		f := pass.Founding
+		if !f.ClearConsumed || !f.OrderConsumed {
+			return nil
+		}
+		for _, d := range work.AgentDeaths {
+			ref := d.Callback
+			if d.ArmyID == f.ArmyID && d.UnitID == f.Payload.UnitID && ref.SubjectID == d.UnitID && ref.Actor == end.Actor && ref.Callback == NativeSourceCallbackKillFounder && ref.ParticipantInvocation == pass.Callback.ParticipantInvocation && ref.PlayerRound == pass.Callback.PlayerRound && ref.FrameGeneration > pass.Callback.FrameGeneration && ref.FrameGeneration < end.FrameGeneration {
+				return pass
+			}
+		}
+	}
+	return nil
+}
+
 func nativeSourceRetainedCycleReferences(before, after NativeSourceCallbackReference) bool {
 	expected := before
 	expected.EventSerial = after.EventSerial
@@ -289,14 +316,18 @@ func validateNativeSourceMatchingCompletion(state State, actor string, w *Native
 	if !found || previous == nil || previous.Digest != proof.PreviousDigest || !nativeSourceRetainedCycleReferences(previous.Callback, p.Callback) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	founding, goalID, err := nativeSourceFoundedGoal(context.Background(), state, actor, w, r)
+	// Events.Founding names the latest world transaction and can already
+	// belong to another country. Check saved work against its actual kill
+	// callback, not the presently selected country's mutable event frontier.
+	original := historicalFoundingPass(w, p.Callback, proof.FoundingDigest)
+	founding, goalID, err := nativeSourceGoalForFoundingPass(context.Background(), state, actor, w, original, r)
 	if err != nil {
 		return err
 	}
 	if proof.FoundingDigest != founding.Digest || proof.GoalID != goalID || founding.Callback.FrameGeneration >= p.Callback.FrameGeneration {
 		return ErrNativeSourceFrameUnavailable
 	}
-	remove, err := nativeSourceCompletionPolicy(context.Background(), state, actor, goalID, r)
+	remove, err := nativeSourceCompletionPolicy(context.Background(), state, actor, goalID, founding, r)
 	if err != nil {
 		return err
 	}

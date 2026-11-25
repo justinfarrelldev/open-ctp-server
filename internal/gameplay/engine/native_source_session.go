@@ -30,6 +30,7 @@ type nativeSourceResolutionSession struct {
 	bombardOrder      nativeSourceBombardOrder     // private accepted final opportunity
 	strategicComplete bool                         // selected detachment already took its final action
 	refuelMove        nativeSourceRefuelMove       // private accepted final opportunity
+	pairedFounding    string                       // first accepted intent owned by the closing move session
 	matchedBody       *nativeSourceMatchedBody     // private admitted source-task continuation
 	initialCityID     string                       // private fresh game constructor scope, never serialized
 	unitCtorID        string                       // private active CreateUnit constructor scope, never serialized

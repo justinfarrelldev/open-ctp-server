@@ -84,11 +84,11 @@ func strategicOpportunityAtCallback(s State, ref NativeSourceCallbackReference, 
 		return nil, ErrNativeSourceFrameUnavailable
 	}
 	slot := s.NativeSourceTurn.Scheduler.Slots[*p.NativeIndex]
-	if slot.Work == nil || slot.Work.Matching != nil || slot.Work.CommittedAgents != 0 || len(slot.Work.Matches) != 0 || len(slot.NewGoals) != 0 {
+	if slot.Work == nil || slot.Work.Coastal != nil || slot.Work.Matching != nil || slot.Work.CommittedAgents != 0 || len(slot.Work.Matches) != 0 || len(slot.NewGoals) != 0 {
 		return nil, nil
 	}
 	for _, goal := range slot.Goals {
-		if !nativeSourceUnrankedGoal(goal) {
+		if nativeSourceFieldGoal(goal) || !nativeSourceUnrankedGoal(goal) {
 			return nil, nil
 		}
 	}
@@ -291,6 +291,16 @@ func validateStrategicOpportunity(s State, c Command, r *rules.RuntimeRules, sou
 	ref := *a.origin.scope.SourceCallback
 	if err := ValidateNativeSourceCallbackReference(s, ref, NativeSourceCallbackMatchResources, c.ActorPlayerID); err != nil {
 		return err
+	}
+	if a.matchedSupport {
+		task, err := OwnNativeSourceMatchingTask(s, ref.Actor)
+		if err != nil {
+			return err
+		}
+		if !nativeSourceSupportProposalMatches(a, task, ref) || *task.SupportAction != *a.strategicOpportunity {
+			return ErrNativeSourceFrameUnavailable
+		}
+		return task.SupportAction.lockedDestination(s, ref.Actor)
 	}
 	o, err := strategicOpportunityAtCallback(s, ref, r)
 	if err != nil {

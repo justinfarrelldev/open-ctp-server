@@ -96,9 +96,12 @@ func (s *nativeSourceResolutionSession) runNativeSourceClearOnlyTaskInTrial() (b
 		return false, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	unit, known := unitByID(*s.state, army.UnitIDs[0])
-	if !known || unit.TileID != city.TileID || unit.TransportID != "" || unit.InSpace {
+	if !known || unit.TransportID != "" || unit.InSpace {
 		return false, ErrNativeSourceTurnCallbacksUnavailable
 	}
+	if unit.TileID != city.TileID {
+		return false, nil
+	} // remote garrisons take a normal matched move
 	if !nativeSourceScriptsExcludeEvent(s.runtime, "ClearOrders") {
 		return false, ErrNativeSourceTurnCallbacksUnavailable
 	}

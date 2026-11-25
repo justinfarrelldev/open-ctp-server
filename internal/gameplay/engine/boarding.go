@@ -335,6 +335,9 @@ func applyBoarding(ctx context.Context, state *State, actor string, p BoardingRe
 			return err
 		}
 		carrier, _ := unitByID(*state, assignment.carrier)
+		// CtpAi_TransportLoaded clears the actual carrier army's old orders.
+		// A retained MovementOrder includes every group member, not just its lead.
+		cancelMovementForUnit(state, carrier.ID)
 		carrier.Asleep = false
 		if carrier.ArmyID != "" {
 			for n := range state.Units {

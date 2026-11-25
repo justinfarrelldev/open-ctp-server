@@ -208,6 +208,22 @@ func advanceSchedulerTask(ctx context.Context, in ControllerInput, p *Settlement
 		}
 		return out
 	}
+	if schedulerTransportPending(*r) && (r.TransportAction != nil || task.CanExecute && task.Satisfied) {
+		spent := r.TransportAction != nil
+		command, status, waiting, err := advanceSchedulerCoastalTransport(ctx, in, r, frame)
+		if err != nil || waiting {
+			return nil, nil, false, err
+		}
+		if spent || command != nil {
+			for _, id := range b.AgentIDs {
+				b.Attempted = appendSchedulerAttempt(b.Attempted, id)
+			}
+		}
+		if command != nil {
+			return command, nil, true, nil
+		}
+		return nil, outcome(status), true, nil
+	}
 	own := frame.own
 	if b.SettlerID != "" {
 		if in.Projection.Revision <= b.IssuedRevision {
@@ -394,7 +410,11 @@ func advanceSchedulerTask(ctx context.Context, in ControllerInput, p *Settlement
 		return nil, nil, false, nil
 	}
 	if move.Command == nil {
-		return nil, outcome(move.Status), true, nil
+		resolved := outcome(move.Status)
+		if err := recruitSchedulerCoastalTransport(ctx, in, r, frame, g, agentID, move, resolved); err != nil {
+			return nil, nil, false, err
+		}
+		return nil, resolved, true, nil
 	}
 	b.Attempted = appendSchedulerAttempt(b.Attempted, agentID)
 	b.Move = &SchedulerTaskMove{Revision: in.Projection.Revision, AgentID: agentID, PrefixTileID: move.Command.TargetID, UnitIDs: append([]string(nil), cohort.UnitIDs...)}

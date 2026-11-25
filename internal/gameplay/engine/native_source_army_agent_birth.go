@@ -200,6 +200,37 @@ func validateNativeSourceArmyAgents(state State, actor string, work *NativeSourc
 		}
 	}
 	strengths := map[string]retail.Strength{}
+	// A failed contribution can still refresh a cached strength. No subsequent
+	// empty allocation is allowed to erase the actual writer. Replay histories
+	// in order only when such a retired writer exists.
+	retiredCache := false
+	for _, old := range work.MatchingHistory {
+		if old == nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		retiredCache = retiredCache || old.NoMatch || old.Batch != nil
+	}
+	if retiredCache {
+		for _, old := range work.MatchingHistory {
+			var allocation retail.Allocation
+			if old.Human {
+				cp, err := decodeNativeSourceHumanMatching(context.Background(), old, nativeSourceMatchingIdentity(state, actor, old.Callback))
+				if err != nil {
+					return err
+				}
+				allocation = cp.Allocation
+			} else {
+				sched, err := nativeSourceMatchingSchedule(context.Background(), state, actor, old, runtime)
+				if err != nil {
+					return err
+				}
+				allocation = sched.Checkpoint().Allocation
+			}
+			for _, write := range allocation.StrengthWrites {
+				strengths[write.AgentID] = write.After
+			}
+		}
+	}
 	executable := map[string]bool{}
 	if work.Matching != nil {
 		var input retail.AllocationInput
@@ -228,11 +259,11 @@ func validateNativeSourceArmyAgents(state State, actor string, work *NativeSourc
 		// A later human Match consumes the cache from its already replayed
 		// Sort input. An agent not bid on this round has no StrengthWrite;
 		// the lack of a write does not reset its prior cache to birth zero.
-		retainedHuman := work.Matching.Human && work.HumanSort != nil && work.HumanSort.Callback.FrameGeneration < work.Matching.Callback.FrameGeneration
+		inherited := nativeSourceMatchingInheritedStrength(work)
 		for _, squad := range input.Squads {
 			for _, agent := range squad.Agents {
 				executable[agent.ID] = agent.Executable
-				if retainedHuman {
+				if inherited {
 					strengths[agent.ID] = agent.Strength
 				}
 			}
@@ -325,4 +356,17 @@ func validateNativeSourceArmyAgents(state State, actor string, work *NativeSourc
 		}
 	}
 	return nil
+}
+
+// A waiting Begin sort does not retroactively change the source of the prior
+// Match's cache. Its consumed Sort may now be the last historical link.
+func nativeSourceMatchingInheritedStrength(w *NativeSourceSchedulerWork) bool {
+	if !w.Matching.Human {
+		return w.Sort != nil && w.Sort.Callback.FrameGeneration < w.Matching.Callback.FrameGeneration
+	}
+	sorted := w.HumanSort
+	if sorted != nil && sorted.Callback.FrameGeneration > w.Matching.Callback.FrameGeneration && len(w.HumanSortHistory) > 0 {
+		sorted = w.HumanSortHistory[len(w.HumanSortHistory)-1]
+	}
+	return sorted != nil && sorted.Callback.FrameGeneration < w.Matching.Callback.FrameGeneration
 }

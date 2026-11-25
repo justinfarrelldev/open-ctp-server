@@ -191,7 +191,11 @@ func installNativeSourceMatchingNoActionResult(work *NativeSourceSchedulerWork, 
 	}
 	work.Matching.Checkpoint, work.Matching.Digest = raw, digest
 	work.Matching.NoActionTail = witness
-	work.Matches = cp.Allocation.Plans
+	if work.Matching.Batch != nil {
+		priority := int64(cp.Allocation.HighestUndercommitted)
+		work.MaxUndercommitted = &priority
+	}
+	work.Matches = nativeSourceKnownPlans(cp.Allocation.Plans)
 	work.CommittedAgents = int32(len(cp.Allocation.Committed))
 	return nil
 }

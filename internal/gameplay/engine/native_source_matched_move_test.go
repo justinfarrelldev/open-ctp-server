@@ -149,3 +149,19 @@ func checkNativeMovedCycleWithExecutableCommitment(t *testing.T, pending *retail
 		t.Fatalf("terminal checkpoint hid a later executable commitment: %v", err)
 	}
 }
+
+func TestNativeIncrementalTaskMayMoveBeforeFullySatisfied(t *testing.T) {
+	task := retail.ExecutionTask{Incremental: true, CanExecute: true, AgentIDs: []string{"defender"}}
+	if !nativeSourceTaskCanAct(&task) {
+		t.Fatal("incremental defender denied")
+	}
+	task.Incremental = false
+	if nativeSourceTaskCanAct(&task) {
+		t.Fatal("unsatisfied nonincremental goal moved")
+	}
+	task.Satisfied = true
+	task.Complete = true
+	if nativeSourceTaskCanAct(&task) {
+		t.Fatal("completed goal moved")
+	}
+}

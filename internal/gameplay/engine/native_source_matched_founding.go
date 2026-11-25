@@ -66,7 +66,11 @@ func nativeSourceMatchedFoundingAdmission(state State, command Command, r *rules
 	if err := decodePayload(command.Payload, &p); err != nil {
 		return false, err
 	}
-	if task == nil || !task.Satisfied || !task.CanExecute || len(task.AgentIDs) != 1 {
+	selected, err := OwnNativeSourceMatchingTask(state, command.ActorPlayerID)
+	if err != nil {
+		return false, err
+	}
+	if selected == nil || selected.OrderID != "ORDER_SETTLE" || selected.SupportAction != nil || selected.UnitID != p.UnitID || task == nil || task.Complete || !task.Satisfied || !task.CanExecute || len(task.AgentIDs) != 1 {
 		return false, ErrNativeSourceFrameUnavailable
 	}
 	army, known := armyByID(&state, task.AgentIDs[0])
@@ -137,6 +141,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedFoundingTask() err
 		return err
 	}
 	w := trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
+	pendingQueue := len(trial.state.NativeSourceTurn.Events.Queue)
 	serial := trial.state.NativeSourceTurn.Events.NextSerial
 	// ArmyData::PerformOrderHere8354–8457 first inserts the mapped order, then
 	// ClearOrders AFTER_CURRENT. Therefore Clear executes first. No fake path,
@@ -150,21 +155,23 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedFoundingTask() err
 	// returns IN_PROGRESS while the child orders have not run. Exec quota is not
 	// invented: the released m_exec_goal_count has no writer in this source body.
 	beforeResolve := schedule.Checkpoint()
-	schedule, witness, err := resolveNativeSourceMatchingNoActionTail(s.ctx, schedule, retail.ExecutionOutcome{TaskID: task.ID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: task.AgentIDs[0], Executable: false}}}, ref)
+	terminal, witness, err := resolveNativeSourceMatchingNoActionTail(s.ctx, schedule, retail.ExecutionOutcome{TaskID: task.ID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: task.AgentIDs[0], Executable: false}}}, ref)
 	if err != nil {
-		return err
+		slot := &trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+		if err := trial.stageNativeSourcePairedMatch(ref, slot.Work, slot.Goals, schedule, pendingQueue); err != nil {
+			return err
+		}
+		if err := check(); err != nil {
+			return err
+		}
+		*s.state = *trial.state
+		return nil
 	}
 	w = trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
-	if err := installNativeSourceMatchingNoActionResult(w, beforeResolve, schedule, witness); err != nil {
+	if err := installNativeSourceMatchingNoActionResult(w, beforeResolve, terminal, witness); err != nil {
 		return err
 	}
-	for i := range w.Squads {
-		for j := range w.Squads[i].Agents {
-			if w.Squads[i].Agents[j].ID == task.AgentIDs[0] {
-				w.Squads[i].Agents[j].Executable = false
-			}
-		}
-	}
+	markNativeSourceSquadExecuted(w, task.AgentIDs[0])
 	cycles, err := nativeSourceMatchingCycles(s.runtime)
 	if err != nil {
 		return err
@@ -193,7 +200,10 @@ func validateNativeSourceMatchedFoundingRecord(state State, actor string, pass *
 		}
 		return nil
 	}
-	if !physicalBodyToken(p.TaskID) || !physicalBodyToken(p.CommandID) || !physicalBodyToken(p.ArmyID) || !physicalBodyToken(p.Payload.UnitID) || p.Payload.CityID != "native-city-"+p.TaskID || p.ClearSerial != p.OrderSerial+1 || p.OrderSerial <= pass.Callback.EventSerial || p.ClearSerial >= state.NativeSourceTurn.Events.NextSerial || p.ClearConsumed != (p.ClearCallback != nil) || p.OrderConsumed != (p.OrderCallback != nil) || p.OrderConsumed && !p.ClearConsumed || cp.Pending != nil || !cp.Done || cp.LastReceipt == nil {
+	if err := validateNativeSourceMatchedFoundingOrders(state, actor, pass); err != nil {
+		return err
+	}
+	if cp.Pending != nil || !cp.Done || cp.LastReceipt == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if pass.NoActionTail != nil {
@@ -205,6 +215,17 @@ func validateNativeSourceMatchedFoundingRecord(state State, actor string, pass *
 			return ErrNativeSourceFrameUnavailable
 		}
 	} else if cp.Serial != 1 || cp.LastReceipt.TaskID != p.TaskID || len(cp.Allocation.Committed) != 1 || cp.Allocation.Committed[0].AgentID != p.ArmyID {
+		return ErrNativeSourceFrameUnavailable
+	}
+	return nil
+}
+
+func validateNativeSourceMatchedFoundingOrders(state State, actor string, pass *NativeSourceMatchingPass) error {
+	p := pass.Founding
+	if p == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if !physicalBodyToken(p.TaskID) || !physicalBodyToken(p.CommandID) || !physicalBodyToken(p.ArmyID) || !physicalBodyToken(p.Payload.UnitID) || p.Payload.CityID != "native-city-"+p.TaskID || p.ClearSerial != p.OrderSerial+1 || p.OrderSerial <= pass.Callback.EventSerial || p.ClearSerial >= state.NativeSourceTurn.Events.NextSerial || p.ClearConsumed != (p.ClearCallback != nil) || p.OrderConsumed != (p.OrderCallback != nil) || p.OrderConsumed && !p.ClearConsumed {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if name, err := normalizedCityName(p.Payload.Name); err != nil || name != p.Payload.Name {
@@ -262,13 +283,16 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedOrder() error {
 	if err != nil {
 		return err
 	}
-	if !s.processing || trial.state.NativeSourceTurn.Events.Current == nil || s.matchedBody == nil {
+	if !s.processing || trial.state.NativeSourceTurn.Events.Current == nil || s.matchedFoundingCommandID() == "" {
 		return ErrNativeSourceFrameUnavailable
 	}
 	e := *trial.state.NativeSourceTurn.Events.Current
 	p, err := nativeSourceMatchedOrderBinding(*trial.state, e)
 	if err != nil {
 		return err
+	}
+	if p.CommandID != s.matchedFoundingCommandID() {
+		return ErrNativeSourceFrameUnavailable
 	}
 	a, known := armyByID(trial.state, p.ArmyID)
 	if !known || !nativeArmyOrdersKnownEmpty(*a) || a.NativeBegin == nil {
@@ -309,7 +333,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedOrder() error {
 }
 
 func queueNativeSourceMatchedSettle(s *nativeSourceResolutionSession, p *NativeSourceMatchedFounding) error {
-	if !s.processing || s.matchedBody == nil || s.command == nil || s.command.ID != p.CommandID || s.command.Type != CommandFoundCity || s.state.NativeSourceTurn.Events.Current == nil || s.state.NativeSourceTurn.Events.Current.Kind != NativeSourceEventSettleOrder {
+	if !s.processing || s.matchedFoundingCommandID() != p.CommandID || s.state.NativeSourceTurn.Events.Current == nil || s.state.NativeSourceTurn.Events.Current.Kind != NativeSourceEventSettleOrder {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if old := s.state.NativeSourceTurn.Events.Founding; old != nil && !old.Killed {
@@ -326,7 +350,7 @@ func queueNativeSourceMatchedSettle(s *nativeSourceResolutionSession, p *NativeS
 	if !nativeSourceScriptsExcludeEvent(s.runtime, "Settle") || !nativeSourceScriptsExcludeEvent(s.runtime, "CreateCity") || !nativeSourceScriptsExcludeEvent(s.runtime, "KillUnit") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	s.state.NativeSourceTurn.Events.Founding = &NativeSourceFounding{Actor: s.actor, RulesHash: s.state.Rules.ContentHash, CommandID: s.command.ID, Generation: s.state.NativeSourceTurn.Generation, Turn: s.state.Phase.Turn, PlayerRound: *cursor.SourceRound, Payload: p.Payload, FounderTypeID: unit.TypeID, ArmyID: unit.ArmyID, TileID: unit.TileID, SettleSerial: s.state.NativeSourceTurn.Events.NextSerial}
+	s.state.NativeSourceTurn.Events.Founding = &NativeSourceFounding{Actor: s.actor, RulesHash: s.state.Rules.ContentHash, CommandID: p.CommandID, Generation: s.state.NativeSourceTurn.Generation, Turn: s.state.Phase.Turn, PlayerRound: *cursor.SourceRound, Payload: p.Payload, FounderTypeID: unit.TypeID, ArmyID: unit.ArmyID, TileID: unit.TileID, SettleSerial: s.state.NativeSourceTurn.Events.NextSerial}
 	return s.insert(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventSettle, Actor: s.actor, SubjectID: unit.ArmyID})
 }
 

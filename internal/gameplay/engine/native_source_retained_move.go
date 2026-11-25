@@ -37,6 +37,19 @@ func nativeSourceRetainedMoveCommitment(ctx context.Context, state State, actor 
 	}
 	return w.Matching, cp, nil
 }
+// A retained cycle may have consumed a founder while preserving a different
+// army's completed movement. Follow the same founder death/command lineage.
+func completedArmyWriter(work *NativeSourceSchedulerWork, pass *NativeSourceMatchingPass) *NativeSourceMatchingPass {
+	if pass == nil || pass.Completion == nil {
+		return pass
+	}
+	writer := historicalFoundingPass(work, pass.Callback, pass.Completion.FoundingDigest)
+	if writer == nil || writer.Paired == nil || writer.Move == nil || !writer.Move.Complete {
+		return nil
+	}
+	return writer
+}
+
 func nativeSourceCompletedTaskArmy(pass *NativeSourceMatchingPass) (string, uint64, bool) {
 	if pass == nil {
 		return "", 0, false

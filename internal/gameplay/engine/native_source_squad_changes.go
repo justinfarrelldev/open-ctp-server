@@ -142,7 +142,7 @@ func (s *nativeSourceResolutionSession) processNativeSourceSquads(ref NativeSour
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}
-	if (len(work.Matches) != 0 || work.CommittedAgents != 0) && !nativeSourceMatchingFounded(*s.state, s.actor, work) && !nativeSourceClearOnlyCycles(*s.state, s.actor, work, ref) && !moved && !nativeSourceHumanSortedWaiting(*s.state, s.actor, work, ref) && !nativeSourceSortedWaiting(*s.state, s.actor, work, ref) && !nativeSourceHumanMatchingCycles(*s.state, s.actor, work, ref) {
+	if (len(work.Matches) != 0 || work.CommittedAgents != 0) && !batchOwnsRound(work, ref) && !(ref.Callback == NativeSourceCallbackBeginScheduler && work.Matching != nil && work.Matching.Batch != nil) && !(work.Matching != nil && work.Matching.NoMatch && work.CommittedAgents == 0) && !nativeSourceMatchingFounded(*s.state, s.actor, work) && !nativeSourceClearOnlyCycles(*s.state, s.actor, work, ref) && !moved && !nativeSourceHumanSortedWaiting(*s.state, s.actor, work, ref) && !nativeSourceSortedWaiting(*s.state, s.actor, work, ref) && !nativeSourceHumanMatchingCycles(*s.state, s.actor, work, ref) {
 		var err error
 		if player.Controller == ControllerHuman && work.Matching != nil && work.Matching.Human {
 			_, err = nativeSourceRetainedHumanBegin(s.ctx, *s.state, s.actor, work, ref, s.runtime)
@@ -157,6 +157,10 @@ func (s *nativeSourceResolutionSession) processNativeSourceSquads(ref NativeSour
 		if !nativeSourceUnrankedGoal(goal) {
 			if goal.Evaluation != nil && goal.Evaluation.Explore != nil {
 				if err := validateNativeSourceExploreDecision(*s.state, s.actor, goal, s.runtime); err != nil {
+					return err
+				}
+			} else if goal.Evaluation != nil && goal.Evaluation.Hut != nil {
+				if err := validateNativeSourceHutDecision(goal, nil, newNativeSchedulerReferenceValidator(*s.state, s.actor, s.runtime)); err != nil {
 					return err
 				}
 			} else if goal.Evaluation != nil && goal.Evaluation.City != nil {

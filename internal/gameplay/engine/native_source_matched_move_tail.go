@@ -62,7 +62,7 @@ func (s *nativeSourceResolutionSession) replayNativeSourceMovedCycle(slot *Nativ
 
 func resolveNativeSourceMatchedMoveTail(ctx context.Context, pending *retail.Schedule, ref NativeSourceCallbackReference, goals []NativeSourceGoal, nextPass uint64) (*retail.Schedule, *NativeSourceMatchingNoActionTail, error) {
 	task := pending.Checkpoint().Pending
-	if task == nil || !task.Satisfied || len(task.AgentIDs) != 1 {
+	if !nativeSourceTaskCanAct(task) || len(task.AgentIDs) != 1 {
 		return nil, nil, ErrNativeSourceFrameUnavailable
 	}
 	terminal, witness, err := resolveNativeSourceMatchingNoActionTail(ctx, pending, retail.ExecutionOutcome{TaskID: task.ID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: task.AgentIDs[0], Executable: false}}}, ref)

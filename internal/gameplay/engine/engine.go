@@ -945,7 +945,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 			return "", nil, nil, err
 		}
 	}
-	if isStrategicOpportunitySubmission(&command) {
+	if isStrategicOpportunitySubmission(&command) || sources.nativeParticipantProgress != nil && sources.nativeParticipantProgress.matchedSupport {
 		if err := validateStrategicOpportunity(*state, command, runtime, sources); err != nil {
 			return "", nil, nil, err
 		}
@@ -974,7 +974,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 	switch command.Type {
 	case CommandMoveUnit:
 		if sources.nativeParticipantProgress != nil && sources.nativeParticipantProgress.callbackBody {
-			if sources.nativeParticipantProgress.strategicOpportunity != nil {
+			if sources.nativeParticipantProgress.batchTask != nil || sources.nativeParticipantProgress.strategicOpportunity != nil {
 				eventType, err = applyUnitCommandContext(sources.context, state, command, runtime)
 			} else if sources.nativeParticipantProgress.refuelOffer != nil {
 				err = applyNativeSourceRefuelMove(state, command, runtime, sources)
@@ -1088,6 +1088,15 @@ func finalizeApply(next State, command Command, eventType string, eventPayload j
 	if err := finishNativeSourceSlidersContinuation(&next, sources); err != nil {
 		return State{}, nil, Result{}, err
 	}
+
+	var pairedFounding Command
+	if eventType == EventUnitMoved {
+		var err error
+		pairedFounding, err = nativeSourcePairedFoundingOutcome(next, sources.nativeParticipantProgress)
+		if err != nil {
+			return State{}, nil, Result{}, err
+		}
+	}
 	attachAIWork(&next, command)
 	next.Revision++
 	next.EventSequence++
@@ -1097,13 +1106,19 @@ func finalizeApply(next State, command Command, eventType string, eventPayload j
 			return State{}, nil, Result{}, err
 		}
 	}
+
+	events := make([]Event, 0, 1)
+	if pairedFounding.ID != "" {
+		events = append(events, Event{SchemaVersion: EventSchemaV1, ID: sources.IDs.Next(), Sequence: next.EventSequence, Ordinal: 0, Type: "city.founded", ActorPlayerID: pairedFounding.ActorPlayerID, CommandID: pairedFounding.ID, Payload: pairedFounding.Payload, AuditAt: next.Audit.UpdatedAt})
+		next.EventSequence++
+	}
 	batch := takeAIObservationBatch(&next)
 	if sources.retainActorEvents {
 		if err := publishNativeActorEvents(sources.context, &next, batch); err != nil {
 			return State{}, nil, Result{}, err
 		}
 	}
-	event := Event{AIObservations: batch, SchemaVersion: EventSchemaV1, ID: sources.IDs.Next(), Sequence: next.EventSequence, Ordinal: 0, Type: eventType, ActorPlayerID: command.ActorPlayerID, CommandID: command.ID, Payload: eventPayload, AuditAt: next.Audit.UpdatedAt}
+	event := Event{AIObservations: batch, SchemaVersion: EventSchemaV1, ID: sources.IDs.Next(), Sequence: next.EventSequence, Ordinal: len(events), Type: eventType, ActorPlayerID: command.ActorPlayerID, CommandID: command.ID, Payload: eventPayload, AuditAt: next.Audit.UpdatedAt}
 	if err := CheckInvariants(next); err != nil {
 		return State{}, nil, Result{}, err
 	}
@@ -1112,7 +1127,7 @@ func finalizeApply(next State, command Command, eventType string, eventPayload j
 			return State{}, nil, Result{}, err
 		}
 	}
-	return next, []Event{event}, Result{Revision: next.Revision, EventSequence: next.EventSequence, CommandID: command.ID, Combat: combatResult}, nil
+	return next, append(events, event), Result{Revision: next.Revision, EventSequence: next.EventSequence, CommandID: command.ID, Combat: combatResult}, nil
 }
 
 func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules, sources Sources) (State, []Event, Result, error) {

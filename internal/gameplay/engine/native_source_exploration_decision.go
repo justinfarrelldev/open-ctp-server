@@ -361,6 +361,9 @@ func nativeSourceDecisionNeeded(goal NativeSourceGoal) *retail.Strength {
 	if goal.Evaluation.Explore != nil {
 		return &goal.Evaluation.Explore.NeededWitness
 	}
+	if goal.Evaluation.Hut != nil {
+		return &goal.Evaluation.Hut.NeededWitness
+	}
 	return goal.Evaluation.Needed
 }
 

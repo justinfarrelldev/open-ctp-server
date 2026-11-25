@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"slices"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/goalpolicy"
@@ -43,6 +44,24 @@ func cloneNativeSourceMatchSort(p *NativeSourceMatchSort) *NativeSourceMatchSort
 // history. It cannot admit BeginScheduler, reset execution or perform an order.
 func nativeSourceRetainedCityCommitment(ctx context.Context, state State, actor string, w *NativeSourceSchedulerWork, r *rules.RuntimeRules) (*NativeSourceMatchingPass, retail.ScheduleCheckpoint, error) {
 	var zero retail.ScheduleCheckpoint
+	if w != nil && w.Matching != nil && w.Matching.Completion != nil {
+		writer := completedArmyWriter(w, w.Matching)
+		if writer == nil || len(w.Squads) != 1 || len(w.Squads[0].Agents) != 1 || w.Squads[0].Agents[0].ID != writer.Move.ArmyID || w.Squads[0].Agents[0].Dead {
+			return nil, zero, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		unit, ok := unitByID(state, writer.Move.UnitID)
+		if !ok || unit.OwnerID != actor || unit.ArmyID != writer.Move.ArmyID || unit.TileID != writer.Move.ToTileID {
+			return nil, zero, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if err := validateNativeSourceMatchingCompletion(state, actor, w, w.Matching, r); err != nil {
+			return nil, zero, err
+		}
+		last, err := nativeSourceMatchingSchedule(ctx, state, actor, w.Matching, r)
+		if err != nil {
+			return nil, zero, err
+		}
+		return w.Matching, last.Checkpoint(), nil
+	}
 	if w != nil && w.Matching != nil && w.Matching.Move != nil {
 		return nativeSourceRetainedMoveCommitment(ctx, state, actor, w, r)
 	}
@@ -151,6 +170,8 @@ func (s *nativeSourceResolutionSession) sortNativeSourceRetainedCity(ref NativeS
 			var err error
 			if g.Evaluation.Explore != nil {
 				bid, fresh, err = nativeSourceExploreBid(s.ctx, *s.state, s.actor, g, squad, d, strategy, s.runtime)
+			} else if g.Evaluation.Hut != nil {
+				bid, fresh, err = nativeSourceHutBid(s.ctx, *s.state, s.actor, g, squad, d, strategy, s.runtime)
 			} else if g.Evaluation.Settlement != nil {
 				bid, fresh, err = nativeSourceSettlementBid(s.ctx, *s.state, s.actor, g, squad, d, strategy, s.runtime)
 			} else {
@@ -182,7 +203,7 @@ func (s *nativeSourceResolutionSession) sortNativeSourceRetainedCity(ref NativeS
 		return err
 	}
 	w.Sort = &NativeSourceMatchSort{Callback: ref, PreviousDigest: w.Matching.Digest, Checkpoint: raw, Digest: digest}
-	w.Matches = cp.Allocation.Plans
+	w.Matches = nativeSourceKnownPlans(cp.Allocation.Plans)
 	w.CommittedAgents = 0 // actual Sort_Matches rollback, not constructor0
 	for id := range w.PrunedCounts {
 		w.PrunedCounts[id] = 0
@@ -237,7 +258,7 @@ func nativeSourceSortSchedule(ctx context.Context, state State, actor string, w 
 			previous = old
 		}
 	}
-	previousArmy, completedGeneration, completed := nativeSourceCompletedTaskArmy(previous)
+	previousArmy, completedGeneration, completed := nativeSourceCompletedTaskArmy(completedArmyWriter(w, previous))
 	if !completed || p.Callback.FrameGeneration <= completedGeneration {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
@@ -301,12 +322,23 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceSortedMatch(ref Nativ
 		return false, err
 	}
 	before := schedule.Checkpoint()
-	if before.Identity != nativeSourceMatchingIdentity(*s.state, s.actor, ref) || !reflect.DeepEqual(before.Input.Squads, w.Squads) || !reflect.DeepEqual(before.Allocation.Plans, w.Matches) {
+	if before.Identity != nativeSourceMatchingIdentity(*s.state, s.actor, ref) || !reflect.DeepEqual(before.Input.Squads, w.Squads) || !reflect.DeepEqual(nativeSourceKnownPlans(before.Allocation.Plans), w.Matches) {
 		return false, ErrNativeSourceFrameUnavailable
 	}
 	schedule, task, err := schedule.Next(s.ctx)
 	if err != nil {
 		return false, err
+	}
+	if task == nil && nativeSourceNoMatchResult(schedule.Checkpoint()) {
+		raw, digest, err := retail.EncodeSchedule(schedule)
+		if err != nil {
+			return false, err
+		}
+		// Sort already published its pruned counts and its (empty) plan list.
+		if err := installNativeSourceSortedPass(w, &NativeSourceMatchingPass{NoMatch: true, Callback: ref, Checkpoint: raw, Digest: digest}); err != nil {
+			return false, err
+		}
+		return false, installNativeSourceMatchingNoActionResult(w, before, schedule, nil)
 	}
 	if task == nil || !task.CanExecute || len(task.AgentIDs) != 1 {
 		return false, ErrNativeSourceTurnCallbacksUnavailable
@@ -361,15 +393,10 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceSortedMatch(ref Nativ
 	if err != nil {
 		return false, err
 	}
-	_, _, completed := nativeSourceCompletedTaskArmy(w.Matching)
-	if !completed || len(w.MatchingHistory) >= maxNativeSourceGoals {
-		return false, ErrNativeSourceFrameUnavailable
+	if err := installNativeSourceSortedPass(w, &NativeSourceMatchingPass{Callback: ref, Checkpoint: raw, Digest: digest}); err != nil {
+		return false, err
 	}
-	// Actual Sort_Matches already rolled back this pass's goal agents. Keep
-	// its completed effect/task writer rather than overwrite it with this year.
-	w.MatchingHistory = append(w.MatchingHistory, cloneNativeSourceMatchingPass(w.Matching))
-	w.Matching = &NativeSourceMatchingPass{Callback: ref, Checkpoint: raw, Digest: digest}
-	w.Matches = cp.Allocation.Plans
+	w.Matches = nativeSourceKnownPlans(cp.Allocation.Plans)
 	w.CommittedAgents = int32(len(cp.Allocation.Committed))
 	for _, write := range cp.Allocation.StrengthWrites {
 		for i := range w.Squads {
@@ -384,6 +411,23 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceSortedMatch(ref Nativ
 			}
 		}
 	}
+	goals := s.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Goals
+	if nativeSourceMoveBatchEligible(cp, goals) {
+		w.Matching.Batch = &NativeSourceMoveBatch{First: slices.Clone(raw), Digest: digest}
+		return s.prepareMoveBatch(w, goals, ref)
+	}
 	s.clearOnlyPrepared = task.ID
 	return true, nil
+}
+
+// Sort consumed the prior order commitments; retain the actual physical writer
+// even if the new traversal ends without an offer.
+func installNativeSourceSortedPass(w *NativeSourceSchedulerWork, p *NativeSourceMatchingPass) error {
+	_, _, completed := nativeSourceCompletedTaskArmy(completedArmyWriter(w, w.Matching))
+	if !completed || p.Callback.FrameGeneration <= w.Matching.Callback.FrameGeneration || len(w.MatchingHistory) >= maxNativeSourceGoals {
+		return ErrNativeSourceFrameUnavailable
+	}
+	w.MatchingHistory = append(w.MatchingHistory, cloneNativeSourceMatchingPass(w.Matching))
+	w.Matching = p
+	return nil
 }

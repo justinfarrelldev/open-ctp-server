@@ -19,6 +19,7 @@ import (
 // is joined, but constructor strength0 is NOT positive-force matching or plan
 // execution authority; those consumers require their actual source writers.
 type NativeSourceSchedulerWork struct {
+	Coastal           *NativeSourceCoastalMission    `json:"coastal,omitempty"`
 	HumanSortHistory  []*NativeSourceHumanSort       `json:"human_sort_history,omitempty"`
 	HumanSort         *NativeSourceHumanSort         `json:"human_sort,omitempty"`
 	GoalRemovals      []NativeSourceGoalRemoval      `json:"goal_removals,omitempty"`
@@ -51,6 +52,7 @@ func (p *nativeSourceGoalCounts) UnmarshalJSON(raw []byte) error {
 type NativeSourceGoalEvaluation struct {
 	CityDecision       *NativeSourceCityDecision         `json:"city_decision,omitempty"`
 	SettlementDecision *NativeSourceSettlementDecision   `json:"settlement_decision,omitempty"`
+	Hut                *NativeSourceHutDecision          `json:"hut,omitempty"`
 	Explore            *NativeSourceExploreDecision      `json:"explore,omitempty"`
 	City               *NativeSourceCityEvaluation       `json:"city,omitempty"`
 	PriorityBounds     *NativeSourcePriorityBounds       `json:"priority_bounds,omitempty"`
@@ -98,6 +100,7 @@ func cloneNativeSourceSchedulerWork(p *NativeSourceSchedulerWork) *NativeSourceS
 		return nil
 	}
 	next := *p
+	next.Coastal = cloneNativeSourceCoastalMission(p.Coastal)
 	next.GoalRemovals = slices.Clone(p.GoalRemovals)
 	next.Matching = cloneNativeSourceMatchingPass(p.Matching)
 	next.Sort = cloneNativeSourceMatchSort(p.Sort)
@@ -154,6 +157,7 @@ func cloneNativeSourceGoalEvaluation(p *NativeSourceGoalEvaluation) *NativeSourc
 	next.CityDecision = copyMapValue(p.CityDecision)
 	next.SettlementDecision = copyMapValue(p.SettlementDecision)
 	next.Explore = cloneNativeSourceExploreDecision(p.Explore)
+	next.Hut = cloneNativeSourceHutDecision(p.Hut)
 	next.PriorityBounds = copyMapValue(p.PriorityBounds)
 	next.Settlement = cloneNativeSourceSettlementEvaluation(p.Settlement)
 	next.City = cloneNativeSourceCityEvaluation(p.City)
@@ -231,7 +235,7 @@ func invalidateNativeSourceSquadKnowledge(state *State, actor string) {
 
 func nativeSourceUnrankedGoal(goal NativeSourceGoal) bool {
 	e := goal.Evaluation
-	return e != nil && e.Explore == nil && e.RawPriority == nil && e.Needed == nil && (e.Unavailable == "unobserved-target" || (e.Unavailable == "unjoined-city-map" && goal.TargetCityID != ""))
+	return e != nil && e.Explore == nil && e.Hut == nil && e.RawPriority == nil && e.Needed == nil && (nativeSourceFieldGoal(goal) || e.Unavailable == "unobserved-target" || (e.Unavailable == "unjoined-city-map" && goal.TargetCityID != ""))
 }
 
 func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules) error {
@@ -260,6 +264,12 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 					if err := validateNativeSourceSettlementDecision(state, goal, runtime); err != nil {
 						return err
 					}
+					if e.Hut != nil {
+						if err := validateNativeSourceHutDecision(goal, &preparation, refs); err != nil {
+							return err
+						}
+						continue
+					}
 					if e.Explore != nil {
 						if err := validateNativeSourceExploreDecisionWithRefs(goal, &preparation, refs); err != nil {
 							return err
@@ -280,7 +290,7 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 					}
 					definition, known := program.Record("Goal", goal.TypeID)
 					_, cityKnown := nativeOwnerCityGoalDefinition(program, goal.TypeID)
-					validTarget := (e.Unavailable == "unobserved-target" && len(definition.Record.Values("TargetType")) == 1 && definition.Record.Values("TargetType")[0] == "Unexplored") || (e.Unavailable == "unjoined-city-map" && cityKnown && goal.TargetCityID != "")
+					validTarget := nativeSourceFieldGoal(goal) || (e.Unavailable == "unobserved-target" && len(definition.Record.Values("TargetType")) == 1 && definition.Record.Values("TargetType")[0] == "Unexplored") || (e.Unavailable == "unjoined-city-map" && cityKnown && goal.TargetCityID != "")
 					if !known || !validTarget || !nativeSourceUnrankedGoal(goal) || e.Callback.PlayerRound < goal.Created.PlayerRound || e.Callback.EventSerial <= goal.Created.EventSerial || actor == "" {
 						return fmt.Errorf("unsupported source goal evaluation")
 					}
@@ -301,6 +311,7 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 		if err := validateNativeSourceMatchingWork(state, actor, w, runtime); err != nil {
 			return err
 		}
+		expectedUndercommitted := int64(retail.BadUtility)
 		pruned := map[string]int32{}
 		var prunedRaw []byte
 		if w.HumanSort != nil && w.LastGoalChanges != nil && w.HumanSort.Callback == *w.LastGoalChanges {
@@ -316,6 +327,9 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 			var cp retail.ScheduleCheckpoint
 			if err := json.Unmarshal(prunedRaw, &cp); err != nil {
 				return err
+			}
+			if w.Matching != nil && w.Matching.Batch != nil && w.LastGoalChanges != nil && w.LastGoalChanges.FrameGeneration <= w.Matching.Callback.FrameGeneration {
+				expectedUndercommitted = int64(cp.Allocation.HighestUndercommitted)
 			}
 			for _, id := range cp.Allocation.PrunedGoalIDs {
 				for _, g := range cp.Input.Goals {
@@ -336,7 +350,7 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 			return err
 		}
 		if w.LastGoalChanges != nil {
-			if actor == "" || w.MaxUndercommitted == nil || *w.MaxUndercommitted != int64(retail.BadUtility) {
+			if actor == "" || w.MaxUndercommitted == nil || *w.MaxUndercommitted != expectedUndercommitted {
 				return fmt.Errorf("source needed-strength reset lost")
 			}
 			if err := refs.validate(*w.LastGoalChanges); err != nil {
@@ -351,7 +365,7 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 					if err := validateNativeSourceExploreDecisionWithRefs(goal, &preparation, refs); err != nil {
 						return err
 					}
-					if actor == "" || w.LastGoalChanges == nil || e.Callback != *w.LastGoalChanges || (!nativeSourceUnrankedGoal(goal) && e.Settlement == nil && e.City == nil && e.Explore == nil) || (e.Unavailable == "unjoined-city-map" && !nativeSourceCityEvaluationPrecedesCurrentAgents(e.Callback, w)) {
+					if actor == "" || w.LastGoalChanges == nil || e.Callback != *w.LastGoalChanges || (!nativeSourceUnrankedGoal(goal) && e.Settlement == nil && e.City == nil && e.Explore == nil && e.Hut == nil) || (e.Unavailable == "unjoined-city-map" && !nativeSourceCityEvaluationPrecedesCurrentAgents(e.Callback, w)) {
 						return fmt.Errorf("unsupported source goal evaluation")
 					}
 					if err := refs.validate(e.Callback); err != nil {
@@ -437,6 +451,29 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 		}
 	}
 	slot := &trial.state.NativeSourceTurn.Scheduler.Slots[index]
+	// A completed field batch is re-priced next round, after the real reset.
+	if w := slot.Work; w.Matching != nil && w.Matching.Batch != nil {
+		sch, err := nativeSourceMatchingSchedule(s.ctx, *trial.state, s.actor, w.Matching, s.runtime)
+		if err != nil {
+			return err
+		}
+		if !sch.Checkpoint().Done || len(w.MatchingHistory) >= maxNativeSourceGoals {
+			return ErrNativeSourceFrameUnavailable
+		}
+		w.MatchingHistory = append(w.MatchingHistory, cloneNativeSourceMatchingPass(w.Matching))
+		w.Matching = nil
+		w.Matches = []retail.AllocationPlan{}
+		w.CommittedAgents = 0
+		w.Sort = nil
+	}
+	// An exhausted traversal can retain bid plans and cached strength writes,
+	// but no outstanding order or commitment. Begin re-evaluates every bid;
+	// discard the spent plan list, not the agents' updated strength.
+	if w := slot.Work; w.Matching != nil && w.Matching.NoMatch && w.CommittedAgents == 0 {
+		if err := retireNativeSourceNoMatch(s.ctx, *trial.state, s.actor, w, s.runtime); err != nil {
+			return err
+		}
+	}
 	goals := append(append([]NativeSourceGoal{}, slot.Goals...), slot.NewGoals...)
 	kept := []NativeSourceGoal{}
 	cursor, err := nativeParticipantCursorFor(*trial.state, s.actor, s.runtime)
@@ -495,6 +532,26 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 				continue
 			}
 			goal.Evaluation = evaluation
+			kept = append(kept, goal)
+			continue
+		}
+		if known && definition.Targets == retail.GoalTargetGoodyHut {
+			evaluation, invalid, err := trial.evaluateNativeSourceHutGoal(ref, goal, definition, strategy)
+			if err != nil {
+				return err
+			}
+			if invalid {
+				if err := trial.removeNativeSourceInvalidGoal(ref, slot.Work, goal); err != nil {
+					return err
+				}
+				continue
+			}
+			goal.Evaluation = evaluation
+			kept = append(kept, goal)
+			continue
+		}
+		if known && goal.TypeID == "GOAL_CHOKEPOINT" && definition.RallyFirst && definition.Targets == retail.GoalTargetChokePoint {
+			goal.Evaluation = &NativeSourceGoalEvaluation{Callback: ref, Unavailable: fieldRallyDecision}
 			kept = append(kept, goal)
 			continue
 		}

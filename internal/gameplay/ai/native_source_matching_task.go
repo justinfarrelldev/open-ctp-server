@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -49,7 +48,12 @@ func planNativeSourceMatchingTask(ctx context.Context, in ControllerInput, progr
 	}
 	kind := engine.CommandFoundCity
 	var payload json.RawMessage
-	if task.OrderID == "ORDER_MOVE" {
+	if task.SupportAction != nil {
+		if !(task.GoalTypeID == "GOAL_CHOKEPOINT" && task.OrderID == "ORDER_MOVE" && task.SupportAction.Kind == engine.CommandMoveUnit || task.GoalTypeID == "GOAL_SETTLE_LAND" && task.OrderID == "ORDER_SETTLE") || task.SupportAction.UnitID != task.UnitID {
+			return step, nil
+		}
+		kind, payload = task.SupportAction.Kind, task.SupportAction.Payload()
+	} else if task.OrderID == "ORDER_MOVE" {
 		if task.NextTileID == "" {
 			return step, nil
 		}
@@ -70,7 +74,7 @@ func planNativeSourceMatchingTask(ctx context.Context, in ControllerInput, progr
 	}
 	step.Command = &Candidate{Type: kind, Payload: payload}
 	step.Work = work
-	step.CommandID = fmt.Sprintf("native-task:%s:%d:%d", task.TaskID, in.SourceCallback.EventSerial, in.SourceCallback.FrameGeneration)
+	step.CommandID = engine.NativeSourceMatchingCommandID(task.TaskID, *in.SourceCallback)
 	step.SourceDisposition = engine.NativeParticipantPolicyProposeBody
 	return step, nil
 }

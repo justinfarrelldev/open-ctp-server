@@ -306,6 +306,9 @@ func applyCityCommandContext(ctx context.Context, state *State, command Command,
 				if err := applyNativeSourceMatchedFounding(state, command, runtime, *sources); err != nil {
 					return "", err
 				}
+				if nativeSourceQueuedFounding(*state, command) {
+					return eventNativeFoundingTaskQueued, nil
+				}
 				return "city.founded", annotateActualAIFounding(state, command, payload, runtime, first)
 			}
 		}

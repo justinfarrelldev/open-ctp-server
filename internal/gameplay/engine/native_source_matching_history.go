@@ -10,10 +10,16 @@ import (
 // current commitments or authorize another task. The caller owns an actual new
 // MatchResources callback and independently validates both source records.
 func nativeSourceMatchingRetired(work *NativeSourceSchedulerWork) bool {
-	if work == nil || work.Matching == nil || len(work.Matches) != 0 || work.CommittedAgents != 0 {
+	if work == nil || work.Matching == nil || work.CommittedAgents != 0 {
 		return false
 	}
 	p := work.Matching
+	if p.NoMatch {
+		return true
+	} // checked by validateNativeSourceMatchingWork
+	if len(work.Matches) != 0 {
+		return false
+	}
 	if p.Completion != nil {
 		// DATA classification only. The sole production caller validates the
 		// complete prior source/physical/checkpoint chain before archival.
@@ -92,8 +98,23 @@ func validateNativeSourceMatchingHistory(state State, actor string, work *Native
 		if !cp.Done || cp.Pending != nil {
 			return ErrNativeSourceFrameUnavailable
 		}
-		if p.Completion != nil {
+		if p.Batch != nil {
+			if err := validateNativeSourceMoveBatch(state, work, p, cp); err != nil {
+				return err
+			}
+		} else if p.NoMatch {
+			if err := validateNativeNoMatch(p, cp); err != nil {
+				return err
+			}
+		} else if p.Completion != nil {
 			if err := validateNativeSourceMatchingCompletion(state, actor, work, p, r); err != nil {
+				return err
+			}
+		} else if p.Paired != nil {
+			if p.Move == nil || !p.Move.Complete || p.Founding == nil || !p.Founding.OrderConsumed {
+				return ErrNativeSourceFrameUnavailable
+			}
+			if err := validateNativeSourcePairedMatch(state, actor, work, p, cp); err != nil {
 				return err
 			}
 		} else if p.Move != nil {

@@ -36,6 +36,18 @@ func nativeSourceSettlementRoute(ctx context.Context, route *preparedMovementRou
 	if !nativeObservedFoundingSite(route.state, route.visible, route.order.PlayerID, target) {
 		return Tile{}, false, nil
 	}
+	return nativeSourceObservedGoalRoute(ctx, route, target)
+}
+
+// A distant objective must have a complete currently observed route, not a
+// frontier prefix toward an unknown endpoint. Return just the affordable step.
+func nativeSourceObservedGoalRoute(ctx context.Context, route *preparedMovementRoute, target Tile) (Tile, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return Tile{}, false, err
+	}
+	if route == nil || target.ID == "" || !route.visible[target.ID] || target.X != route.order.TargetX || target.Y != route.order.TargetY || len(route.group.movers) != 1 {
+		return Tile{}, false, nil
+	}
 	candidate := *route
 	candidate.avoidForeignTerritory = true
 	step, ok := candidate.search()

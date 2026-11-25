@@ -100,6 +100,12 @@ func applyNativeSourceMatchedMove(state *State, command Command, r *rules.Runtim
 	bound := *sources.nativeSourceSession
 	bound.state, bound.runtime, bound.sources = state, r, sources
 	bound.matchedMove = &nativeSourceMatchedMoveBody{ref: *sources.nativeParticipantProgress.origin.scope.SourceCallback, taskID: task.TaskID, unitID: task.UnitID, toTileID: task.NextTileID}
+	if p, w := nativeSourceCurrentPairedMatch(*state, bound.actor); p != nil && nativeSourcePairedPendingAt(w, bound.matchedMove.ref) {
+		if err := validateNativeSourceMatchingWork(*state, bound.actor, w, r); err != nil {
+			return err
+		}
+		bound.pairedFounding = p.Founding.CommandID
+	}
 	admitted, err := bound.runInline()
 	if err != nil {
 		return err
@@ -135,7 +141,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
 		return err
 	}
 	task := schedule.Checkpoint().Pending
-	if task == nil || task.ID != s.matchedMove.taskID || !task.CanExecute || !task.Satisfied || len(task.AgentIDs) != 1 {
+	if task == nil || task.ID != s.matchedMove.taskID || !nativeSourceTaskCanAct(task) || len(task.AgentIDs) != 1 {
 		return ErrNativeSourceFrameUnavailable
 	}
 	unit, alive := unitByID(*trial.state, s.matchedMove.unitID)
@@ -162,16 +168,13 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
 	if err := nativeSourceCheckMovedExplorationGoal(*trial.state, s.actor, slot.Goals, schedule.Checkpoint(), s.matchedMove.toTileID); err != nil {
 		return err
 	}
+	if w.Matching.Paired != nil && (s.pairedFounding != w.Matching.Founding.CommandID || witness != nil || !schedule.Checkpoint().Done) {
+		return ErrNativeSourceFrameUnavailable
+	}
 	if err := installNativeSourceMatchingNoActionResult(w, beforeResolve, schedule, witness); err != nil {
 		return err
 	}
-	for i := range w.Squads {
-		for j := range w.Squads[i].Agents {
-			if w.Squads[i].Agents[j].ID == unit.ArmyID {
-				w.Squads[i].Agents[j].Executable = false
-			}
-		}
-	}
+	markNativeSourceSquadExecuted(w, unit.ArmyID)
 	if err = trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventMoveOrder, Actor: s.actor, SubjectID: unit.ArmyID}); err != nil {
 		return err
 	}
@@ -340,7 +343,7 @@ func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *Nati
 		return err
 	}
 	task := before.Checkpoint().Pending
-	if (pass.RuinFollowup == nil && (before.Checkpoint().Serial != 1 || before.Checkpoint().LastReceipt != nil)) || task == nil || task.ID != p.TaskID || !task.CanExecute || !task.Satisfied || len(task.AgentIDs) != 1 || task.AgentIDs[0] != p.ArmyID {
+	if (pass.RuinFollowup == nil && pass.Paired == nil && (before.Checkpoint().Serial != 1 || before.Checkpoint().LastReceipt != nil)) || task == nil || task.ID != p.TaskID || !nativeSourceTaskCanAct(task) || len(task.AgentIDs) != 1 || task.AgentIDs[0] != p.ArmyID {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if pass.NoActionTail != nil {
@@ -351,7 +354,7 @@ func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *Nati
 			return err
 		}
 	} else {
-		if cp.LastReceipt.TaskID != p.TaskID || (pass.RuinFollowup == nil && (len(cp.Allocation.Committed) != 1 || cp.Allocation.Committed[0].AgentID != p.ArmyID)) {
+		if cp.LastReceipt.TaskID != p.TaskID || (pass.RuinFollowup == nil && pass.Paired == nil && (len(cp.Allocation.Committed) != 1 || cp.Allocation.Committed[0].AgentID != p.ArmyID)) {
 			return ErrNativeSourceFrameUnavailable
 		}
 		expected, err := before.Resolve(context.Background(), retail.ExecutionOutcome{TaskID: p.TaskID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: p.ArmyID, Executable: false}}})
@@ -396,7 +399,7 @@ func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *Nati
 // Classify a later callback, not its outcome. MatchResources must still replay
 // the retained traversal; the existence of a completed move is not exhaustion.
 func nativeSourceMovedCycles(actor string, w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference) bool {
-	if w == nil || w.Matching == nil || w.Matching.Move == nil || !w.Matching.Move.Complete || len(w.Matching.Move.Steps) != 4 || ref.Actor != actor || (ref.Callback != NativeSourceCallbackProcessSquadChanges && ref.Callback != NativeSourceCallbackMatchResources) {
+	if w == nil || w.Matching == nil || w.Matching.Move == nil || w.Matching.Paired != nil || !w.Matching.Move.Complete || len(w.Matching.Move.Steps) != 4 || ref.Actor != actor || (ref.Callback != NativeSourceCallbackProcessSquadChanges && ref.Callback != NativeSourceCallbackMatchResources) {
 		return false
 	}
 	base := w.Matching.Callback
@@ -416,9 +419,15 @@ func finishNativeSourceMatchedMoveBody(state State, a *NativeParticipantProgress
 	if current := state.NativeSourceTurn.Events.Current; current != nil && current.Callback == NativeSourceCallbackMatchResources {
 		return finishNativeSourceMoveAtRuinFollowup(state, a.origin.scope)
 	}
-	p, err := nativeSourceMoveRecord(&state, a.origin.scope.Cursor.PlayerID)
-	if err != nil {
-		return err
+	var p *NativeSourceMatchedMove
+	if paired := nativeSourcePairedMovePass(state, a.origin.scope); paired != nil {
+		p = paired.Move
+	} else {
+		var err error
+		p, err = nativeSourceMoveRecord(&state, a.origin.scope.Cursor.PlayerID)
+		if err != nil {
+			return err
+		}
 	}
 	if !p.Complete || p.CommandID != a.origin.scope.Command.ID || len(state.NativeSourceTurn.Events.Queue) != 0 {
 		return ErrNativeSourceFrameUnavailable

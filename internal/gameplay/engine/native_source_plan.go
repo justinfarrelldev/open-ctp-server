@@ -211,6 +211,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 	session.processing = true
 	defer func() { session.processing = false }()
 	ctx, state, actor, command, runtime, sources, purpose := session.ctx, session.state, session.actor, session.command, session.runtime, session.sources, session.purpose
+	var pairedPhysical nativeSourcePairedPhysical
 
 	if state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return nil, ErrNativeSourceFrameUnavailable
@@ -371,6 +372,11 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				return nil, err
 			}
 		case NativeSourceCallbackClearOrders, NativeSourceCallbackSettleOrder:
+			if current.Callback == NativeSourceCallbackClearOrders && session.pairedFounding != "" {
+				if err := pairedPhysical.beginFounding(session); err != nil {
+					return nil, err
+				}
+			}
 			if session.clearOnlyTask != "" {
 				if err := session.runNativeSourceMatchedClear(); err != nil {
 					return nil, err
@@ -391,11 +397,45 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				if err := session.runNativeSourceMatchedFoundingTask(); err != nil {
 					return nil, err
 				}
+				if nativeSourceQueuedFounding(*state, *session.command) {
+					return nil, nil
+				}
 				continue
 			}
 			positive, err := session.prepareNativeSourceMatchingPass()
 			if err != nil {
 				return nil, err
+			}
+			if !positive {
+				ref, err := CurrentNativeSourceCallbackReference(*state, actor, NativeSourceCallbackMatchResources)
+				if err != nil {
+					return nil, err
+				}
+				player, _ := playerByIDValue(*state, actor)
+				w := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
+				task, mission, err := nativeSourceCoastalOffer(session.ctx, *state, actor, w, ref, runtime)
+				if err != nil {
+					return nil, err
+				}
+				if task == nil {
+					task, err = nativeSourceRallyOffer(session.ctx, *state, actor, w, ref, runtime)
+					if err != nil {
+						return nil, err
+					}
+				}
+				if task != nil {
+					admitted, err := requestNativeSourcePolicy(*state, actor, command, runtime, sources, purpose)
+					if err != nil {
+						return nil, err
+					}
+					if !nativeSourceSupportProposalMatches(admitted, task, ref) {
+						return nil, ErrNativeSourceFrameUnavailable
+					}
+					admitted.matchedSupport = true
+					admitted.coastalMission = mission
+					admitted.strategicOpportunity = task.SupportAction
+					return admitted, nil
+				}
 			}
 			if positive {
 				if session.matchedMove != nil {
@@ -416,6 +456,22 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 					return nil, ErrNativeSourceTurnCallbacksUnavailable
 				}
 				if admitted.proposal != nil && admitted.proposal.Type == CommandMoveUnit {
+					player, _ := playerByIDValue(*state, actor)
+					slot := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+					if slot.Work.Matching.Batch != nil {
+						task, err := OwnNativeSourceMatchingTask(*state, actor)
+						if err != nil {
+							return nil, err
+						}
+						ref := admitted.origin.scope.SourceCallback
+						var payload moveUnitPayload
+						if ref == nil || task == nil || admitted.proposal.ID != NativeSourceMatchingCommandID(task.TaskID, *ref) || decodePayload(admitted.proposal.Payload, &payload) != nil || payload.UnitID != task.UnitID || len(payload.Path) != 1 || payload.Path[0] != task.NextTileID || payload.TargetX != nil || payload.TargetY != nil {
+							return nil, ErrNativeSourceFrameUnavailable
+						}
+						u, _ := unitByID(*state, task.UnitID)
+						admitted.batchTask, admitted.batchFrom = task, u.TileID
+						return admitted, nil
+					}
 					if err := session.checkNativeSourceMatchedMoveOffer(admitted.proposal); err != nil {
 						return nil, err
 					}
@@ -551,6 +607,11 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runNativeSourceFoundingEvent(); err != nil {
 				return nil, err
 			}
+			if current.Callback == NativeSourceCallbackKillFounder && session.pairedFounding != "" {
+				if err := pairedPhysical.finishFounding(session); err != nil {
+					return nil, err
+				}
+			}
 		case NativeSourceCallbackCreateBuilding:
 			if err := session.runNativeSourceCreateBuilding(); err != nil {
 				return nil, err
@@ -644,7 +705,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			drainAIRead := purpose == nativeParticipantReadPlan && known && player.Controller == ControllerAI
 			drainProposedSourceEnd := command != nil && command.AI != nil && command.Type == CommandPass
 			drainHumanInput := command != nil && command.AI == nil && known && player.Controller == ControllerHuman
-			drainProposedOpportunity := known && player.Controller == ControllerAI && (isNativeSourceRefuelSubmission(command) || isNativeSourceBombardSubmission(command) || isStrategicOpportunitySubmission(command))
+			drainProposedOpportunity := known && player.Controller == ControllerAI && (isNativeSourceRefuelSubmission(command) || isNativeSourceBombardSubmission(command) || isStrategicOpportunitySubmission(command) || isNativeSourceMatchingSubmission(command))
 			if drainAIRead || drainProposedSourceEnd || drainHumanInput || drainProposedOpportunity {
 				continue
 			}

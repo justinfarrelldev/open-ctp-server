@@ -137,7 +137,7 @@ func nativeSourceFounderAgentRetirement(s *nativeSourceResolutionSession) (func(
 			if err := validateNativeSourceMatchingWork(*s.state, s.actor, w, s.runtime); err != nil {
 				return nil, err
 			}
-		} else if s.matchedBody == nil || w.Matching == nil || w.Matching.Founding == nil || w.Matching.Founding.CommandID != p.CommandID || w.Matching.Founding.ArmyID != p.ArmyID || w.Matching.Founding.Payload != p.Payload || !w.Matching.Founding.OrderConsumed {
+		} else if s.matchedFoundingCommandID() != p.CommandID || w.Matching == nil || w.Matching.Founding == nil || w.Matching.Founding.CommandID != p.CommandID || w.Matching.Founding.ArmyID != p.ArmyID || w.Matching.Founding.Payload != p.Payload || !w.Matching.Founding.OrderConsumed {
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}

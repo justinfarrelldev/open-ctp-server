@@ -96,6 +96,9 @@ func ValidateSettlementSchedulerDraft(ctx context.Context, before, after Control
 	if err := validateSettlementSchedulerExternalResources(ctx, after, *next); err != nil {
 		return err
 	}
+	if err := normalizeSchedulerCoastalTransportBirth(old, next, after); err != nil {
+		return err
+	}
 	if old == nil {
 		if next.Generation != 1 || next.CreatedTurn != after.Projection.Turn || next.CreatedRevision != after.Projection.Revision {
 			return fmt.Errorf("scheduler first birth was backdated")
@@ -116,6 +119,8 @@ func ValidateSettlementSchedulerDraft(ctx context.Context, before, after Control
 	newBirth.Schedule = retail.ScheduleCheckpoint{}
 	oldBirth.Body = nil
 	newBirth.Body = nil
+	oldBirth.Transport, newBirth.Transport = nil, nil
+	oldBirth.TransportAction, newBirth.TransportAction = nil, nil
 	if !reflect.DeepEqual(oldBirth, newBirth) {
 		return fmt.Errorf("scheduler immutable goal/cohort/observation birth rebound")
 	}

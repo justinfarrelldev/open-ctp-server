@@ -10,7 +10,7 @@ const nativeUnloadSquadBirthVersion = "ctp2-opportunity-unload-squad-v1"
 // Only the singleton army is retired here, never its member. Leave the dead agent
 // in its processed squad until the ordinary Process_Squad_Changes pass.
 func retireIdleSingletonAgent(w *NativeSourceSchedulerWork, army, unit string, ref NativeSourceCallbackReference) error {
-	if w == nil || w.Matching != nil || w.CommittedAgents != 0 || len(w.Matches) != 0 {
+	if w == nil || (w.Matching != nil && !w.Matching.NoMatch) || w.CommittedAgents != 0 || len(w.Matches) != 0 {
 		return ErrNativeSourceFrameUnavailable
 	}
 	for i := range w.Squads {
@@ -54,6 +54,7 @@ func applyStrategicCargoOpportunity(s *State, c Command, r *rules.RuntimeRules, 
 	}
 	switch o.Kind {
 	case CommandEmbark:
+		work.Coastal = cloneNativeSourceCoastalMission(a.coastalMission)
 		if _, alive := armyByID(s, armyID); alive || armyID == "" {
 			return "", ErrNativeSourceFrameUnavailable
 		}
@@ -61,6 +62,7 @@ func applyStrategicCargoOpportunity(s *State, c Command, r *rules.RuntimeRules, 
 			return "", err
 		}
 	case CommandDisembark:
+		work.Coastal = nil
 		u, _ := unitByID(*s, o.UnitID)
 		army, exists := armyByID(s, u.ArmyID)
 		if armyID != "" || !exists || !nativeSingletonMember(*u, army) || army.NativeOrders != nil || s.AIObservationTrace == nil || s.AIObservationTrace.nativeArmyMints[nativeArmyMintKey{u.ID, "unit-independent"}] != 1 {

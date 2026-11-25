@@ -34,6 +34,10 @@ func TestNativeSettlementRouteRequiresCompleteObservedAffordablePath(t *testing.
 	if !nativeObservedFoundingSite(state, seen, "own", state.Tiles[2]) {
 		t.Fatal("undetected foreign center blocked settlement")
 	}
+	// A garrison or hut approach is not founding: spacing cannot reject it.
+	if step, known, err := nativeSourceObservedGoalRoute(context.Background(), route(seen), state.Tiles[2]); err != nil || !known || step.ID != "step" {
+		t.Fatalf("non-settlement route near city: %q, %v, %v", step.ID, known, err)
+	}
 	delete(seen, "foreign-city-tile")
 	state.Tiles[1].OwnerID, state.Tiles[1].Open = "foreign", true
 	seen["z-detour"] = true

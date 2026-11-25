@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/goalpolicy"
@@ -17,6 +18,9 @@ import (
 // hash nor its pending task admits a physical body. The original engine request,
 // locked factory and old-work CAS remain necessary at every command boundary.
 type NativeSourceMatchingPass struct {
+	Batch           *NativeSourceMoveBatch            `json:"move_batch,omitempty"`
+	NoMatch         bool                              `json:"no_match,omitempty"`
+	Paired          *NativeSourcePairedMatch          `json:"paired,omitempty"`
 	RuinFollowup    *NativeSourceRuinFollowup         `json:"ruin_followup,omitempty"`
 	Completion      *NativeSourceMatchingCompletion   `json:"completion,omitempty"`
 	NoActionTail    *NativeSourceMatchingNoActionTail `json:"no_action_tail,omitempty"`
@@ -46,6 +50,8 @@ func cloneNativeSourceMatchingPass(p *NativeSourceMatchingPass) *NativeSourceMat
 		return nil
 	}
 	next := *p
+	next.Batch = cloneNativeSourceMoveBatch(p.Batch)
+	next.Paired = cloneNativeSourcePairedMatch(p.Paired)
 	next.RuinFollowup = cloneNativeSourceRuinFollowup(p.RuinFollowup)
 	next.Completion = cloneNativeSourceMatchingCompletion(p.Completion)
 	next.NoActionTail = cloneNativeSourceMatchingNoActionTail(p.NoActionTail)
@@ -68,7 +74,7 @@ func nativeSourceMatchingIdentity(state State, actor string, ref NativeSourceCal
 	return retail.ScheduleIdentity{GameID: state.AIControl.GameID, PlayerID: actor, Turn: int64(ref.FrameTurn), RulesVersion: state.Rules.Version, RulesHash: state.Rules.ContentHash, AIHash: state.AIControl.CatalogHash, Pass: ref.EventSerial}
 }
 func validateNativeSourceMatchingReference(state State, actor string, p *NativeSourceMatchingPass, r *rules.RuntimeRules) error {
-	if p == nil || state.AIControl == nil {
+	if p == nil || state.AIControl == nil || p.Human && p.Paired != nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if p.NoActionTail != nil {
@@ -105,6 +111,9 @@ func nativeSourceGoalAllocationID(goal NativeSourceGoal) string {
 // precede them only when a conservative bound proves they cannot sort ahead of
 // it. In particular unseen exploration cannot silently disappear from a tie.
 func nativeSourceUnknownGoalBelow(goal NativeSourceGoal, ceiling retail.Utility, definition goalpolicy.OriginalGoalPolicy, strategy *rules.OriginalAIEffectiveRecord, width, height int) (bool, error) {
+	if nativeSourceFieldGoal(goal) {
+		return true, nil
+	} // field reinforcement uses only resources left after ordinary matching
 	if !nativeSourceUnrankedGoal(goal) || definition.Targets != retail.GoalTargetUnexplored {
 		return false, nil
 	}
@@ -266,9 +275,20 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 	}
 	player, _ := playerByIDValue(*s.state, s.actor)
 	slot := s.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+	if w := slot.Work; w != nil && w.Coastal != nil {
+		m := w.Coastal
+		schedule, err := replayNativeSourceCoastalTender(s.ctx, m, nativeSourceMatchingIdentity(*s.state, s.actor, m.Callback))
+		if err != nil {
+			return false, err
+		}
+		t := schedule.Checkpoint().Pending
+		if !coastalAssignmentLive(*s.state, s.actor, *m, slot.Goals, t.GoalID, t.AgentIDs[1]) {
+			w.Coastal = nil
+		}
+	}
 	ranked := false
 	for _, g := range slot.Goals {
-		ranked = ranked || g.Evaluation != nil && (g.Evaluation.Settlement != nil || g.Evaluation.City != nil || g.Evaluation.Explore != nil)
+		ranked = ranked || g.Evaluation != nil && (g.Evaluation.Settlement != nil || g.Evaluation.City != nil || g.Evaluation.Explore != nil || g.Evaluation.Hut != nil)
 	}
 	pendingHumanSort := nativeSourceHumanSortPending(slot.Work)
 	if (!ranked && !pendingHumanSort) || (nativeSourceMatchingFounded(*s.state, s.actor, slot.Work) && slot.Work.TotalAgents == 0 && slot.Work.CommittedAgents == 0 && len(slot.Work.Squads) == 0 && len(slot.Work.NewSquads) == 0 && len(slot.Work.Matches) == 0) {
@@ -284,6 +304,9 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 	if err = ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
 		return false, err
 	}
+	if batchOwnsRound(slot.Work, ref) {
+		return s.prepareMoveBatch(slot.Work, slot.Goals, ref)
+	}
 	if pendingHumanSort {
 		// The last prior plan can disappear during Get_Invalid. The Sort is
 		// still consumed by the exact cycle-zero Match, not skipped as empty.
@@ -295,7 +318,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 	if nativeSourceSortedWaiting(*s.state, s.actor, slot.Work, ref) {
 		return s.prepareNativeSourceSortedMatch(ref)
 	}
-	if nativeSourceRuinPendingAt(slot.Work, ref) {
+	if nativeSourceRuinPendingAt(slot.Work, ref) || nativeSourcePairedPendingAt(slot.Work, ref) {
 		return true, nil
 	}
 	if nativeSourceMovedCycles(s.actor, slot.Work, ref) {
@@ -310,13 +333,26 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 	if slot.Work != nil && ref.MatchCycle > 0 && nativeSourceMatchingFounded(*s.state, s.actor, slot.Work) {
 		return s.prepareNativeSourceRetainedFounding(ref)
 	}
-	if slot.Work == nil || (slot.Work.Matching != nil && !nativeSourceMatchingRetired(slot.Work)) || len(slot.Work.Matches) != 0 || slot.Work.CommittedAgents != 0 || len(slot.Work.NewSquads) != 0 || ref.MatchCycle != 0 {
+	previousEmpty := slot.Work != nil && slot.Work.Matching != nil && slot.Work.Matching.NoMatch
+	if previousEmpty && slot.Work.Matching.Callback == ref {
+		return false, nil
+	}
+	if slot.Work == nil || (slot.Work.Matching != nil && !nativeSourceMatchingRetired(slot.Work)) || (!previousEmpty && len(slot.Work.Matches) != 0) || slot.Work.CommittedAgents != 0 || len(slot.Work.NewSquads) != 0 || (ref.MatchCycle != 0 && !previousEmpty) {
 		return false, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	// The outer handler already owns both roots before any borrowed call.
 	trial := s
 	slot = trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
-	if slot.Work.Matching != nil {
+	if previousEmpty {
+		// The empty traversal issued no task or external reference. Replace
+		// its quota snapshot instead of growing durable history every cycle.
+		if err := retireNativeSourceNoMatch(s.ctx, *trial.state, s.actor, slot.Work, s.runtime); err != nil {
+			return false, err
+		}
+		for id := range slot.Work.PrunedCounts {
+			slot.Work.PrunedCounts[id] = 0
+		}
+	} else if slot.Work.Matching != nil {
 		if err := archiveNativeSourceMatching(slot.Work, ref); err != nil {
 			return false, err
 		}
@@ -374,7 +410,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 			continue // prove exclusion against the ACTUAL selected plan below
 		}
 		priorityFloor, priorityKnown := nativeSourcePriorityFloor(g)
-		if g.Evaluation == nil || (g.Evaluation.Settlement == nil && g.Evaluation.City == nil && g.Evaluation.Explore == nil) || nativeSourceDecisionNeeded(g) == nil || !priorityKnown || priorityFloor < int64(retail.BadUtility) {
+		if g.Evaluation == nil || (g.Evaluation.Settlement == nil && g.Evaluation.City == nil && g.Evaluation.Explore == nil && g.Evaluation.Hut == nil) || nativeSourceDecisionNeeded(g) == nil || !priorityKnown || priorityFloor < int64(retail.BadUtility) {
 			return false, ErrNativeSourceTurnCallbacksUnavailable
 		}
 		if g.Evaluation.PriorityBounds != nil && g.Evaluation.SettlementDecision == nil && g.Evaluation.CityDecision == nil {
@@ -389,6 +425,8 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 			var fresh retail.AllocationStrength
 			if g.Evaluation.Explore != nil {
 				bid, fresh, err = nativeSourceExploreBid(trial.ctx, *trial.state, s.actor, g, squad, definition, strategy, trial.runtime)
+			} else if g.Evaluation.Hut != nil {
+				bid, fresh, err = nativeSourceHutBid(trial.ctx, *trial.state, s.actor, g, squad, definition, strategy, trial.runtime)
 			} else if g.Evaluation.City != nil {
 				bid, fresh, err = nativeSourceCityBid(trial.ctx, *trial.state, s.actor, g, squad, definition, strategy, trial.runtime)
 			} else {
@@ -450,6 +488,14 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 	if err != nil {
 		return false, err
 	}
+	if task == nil && nativeSourceNoMatchResult(schedule.Checkpoint()) {
+		raw, digest, err := retail.EncodeSchedule(schedule)
+		if err != nil {
+			return false, err
+		}
+		slot.Work.Matching = &NativeSourceMatchingPass{NoMatch: true, Callback: ref, Checkpoint: raw, Digest: digest}
+		return false, publishNativeSourceAllocation(slot.Work, input, schedule.Checkpoint().Allocation)
+	}
 	if task == nil || !task.CanExecute || len(task.AgentIDs) != 1 {
 		return false, ErrNativeSourceTurnCallbacksUnavailable
 	}
@@ -489,6 +535,10 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 	if err := publishNativeSourceAllocation(work, input, cp.Allocation); err != nil {
 		return false, err
 	}
+	if selectionBounds == nil && nativeSourceMoveBatchEligible(cp, slot.Goals) {
+		work.Matching.Batch = &NativeSourceMoveBatch{First: slices.Clone(raw), Digest: digest}
+		return s.prepareMoveBatch(work, slot.Goals, ref)
+	}
 	for _, g := range slot.Goals {
 		if nativeSourceGoalAllocationID(g) == task.GoalID && g.Evaluation != nil && g.Evaluation.City != nil {
 			s.clearOnlyPrepared = task.ID
@@ -498,6 +548,9 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 }
 
 func validateNativeSourceMatchingWork(state State, actor string, work *NativeSourceSchedulerWork, r *rules.RuntimeRules) error {
+	if err := validateNativeSourceCoastalMission(state, actor, work, r); err != nil {
+		return err
+	}
 	if err := validateNativeSourceMatchingHistory(state, actor, work, r); err != nil {
 		return err
 	}
@@ -512,7 +565,7 @@ func validateNativeSourceMatchingWork(state State, actor string, work *NativeSou
 		if p.ClearOnly != nil {
 			count++
 		}
-		if count > 1 {
+		if count > 1 && !(count == 2 && p.Paired != nil && p.Founding != nil && p.Move != nil) {
 			return fmt.Errorf("source matching has competing task writers")
 		}
 	}
@@ -605,8 +658,20 @@ func validateNativeSourceMatchingWork(state State, actor string, work *NativeSou
 			committed++
 		}
 	}
-	if work.Matching.Completion != nil {
+	if work.Matching.Batch != nil {
+		if err := validateNativeSourceMoveBatch(state, work, work.Matching, cp); err != nil {
+			return err
+		}
+	} else if work.Matching.NoMatch {
+		if err := validateNativeNoMatch(work.Matching, cp); err != nil {
+			return err
+		}
+	} else if work.Matching.Completion != nil {
 		if err := validateNativeSourceMatchingCompletion(state, actor, work, work.Matching, r); err != nil {
+			return err
+		}
+	} else if work.Matching.Paired != nil {
+		if err := validateNativeSourcePairedMatch(state, actor, work, work.Matching, cp); err != nil {
 			return err
 		}
 	} else if work.Matching.Move != nil {
@@ -622,7 +687,7 @@ func validateNativeSourceMatchingWork(state State, actor string, work *NativeSou
 			return err
 		}
 	}
-	if !reflect.DeepEqual(work.Matches, plans) || int(work.CommittedAgents) != committed || (cp.Pending == nil && work.Matching.Completion == nil && work.Matching.Founding == nil && work.Matching.ClearOnly == nil && work.Matching.Move == nil) {
+	if !reflect.DeepEqual(work.Matches, plans) || int(work.CommittedAgents) != committed || (cp.Pending == nil && work.Matching.Batch == nil && !work.Matching.NoMatch && work.Matching.Completion == nil && work.Matching.Founding == nil && work.Matching.ClearOnly == nil && work.Matching.Move == nil) {
 		return fmt.Errorf("source match/commit/task data differs from actual pass")
 	}
 	return nil
@@ -631,8 +696,30 @@ func validateNativeSourceMatchingWork(state State, actor string, work *NativeSou
 // A bounded OWN pending task from the sealed engine request, not an executable
 // capability and never a way for a caller to choose another callback or subject.
 type NativeSourceMatchingTask struct {
+	SupportAction                                                     *NativeStrategicOpportunity
 	TaskID, GoalID, GoalTypeID, OrderID, UnitID, CityName, NextTileID string
 	ApproachSettlement                                                bool
+}
+
+// CTPGoal::Execute_Task enters the ordinary order loop for either sufficient
+// strength or an explicitly incremental goal. Completion precedes both tests.
+func nativeSourceTaskCanAct(task *retail.ExecutionTask) bool {
+	return task != nil && !task.Complete && task.CanExecute && (task.Satisfied || task.Incremental)
+}
+
+const nativeMatchingCommandPrefix = "native-task:"
+
+// NativeSourceMatchingCommandID binds the factory's ordinary intent to the
+// exact source task, including each task in a single suspended callback.
+
+func NativeSourceMatchingCommandID(taskID string, ref NativeSourceCallbackReference) string {
+	return fmt.Sprintf("%s%s:%d:%d", nativeMatchingCommandPrefix, taskID, ref.EventSerial, ref.FrameGeneration)
+}
+
+// Only replay the pure prefix. The actual factory/body/CAS path still checks
+// the complete selected command, including task, actor, unit and destination.
+func isNativeSourceMatchingSubmission(c *Command) bool {
+	return c != nil && c.AI != nil && c.IdempotencyKey == c.ID && strings.HasPrefix(c.ID, nativeMatchingCommandPrefix) && (c.Type == CommandMoveUnit || c.Type == CommandFoundCity || c.Type == CommandEmbark || c.Type == CommandDisembark)
 }
 
 func (request NativeParticipantProgressRequest) NativeSourceMatchingTask() (*NativeSourceMatchingTask, error) {
@@ -664,6 +751,14 @@ func OwnNativeSourceMatchingTask(state State, actor string) (*NativeSourceMatchi
 	}
 	player, _ := playerByIDValue(state, actor)
 	work := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
+	if work != nil && (work.Coastal != nil || work.Matching != nil && work.Matching.NoMatch) {
+		if t, _, err := nativeSourceCoastalOffer(context.Background(), state, actor, work, ref, r); err != nil || t != nil {
+			return t, err
+		}
+	}
+	if t, err := nativeSourceRallyOffer(context.Background(), state, actor, work, ref, r); err != nil || t != nil {
+		return t, err
+	}
 	if work == nil || work.Matching == nil || work.Matching.Callback != ref {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
@@ -672,7 +767,11 @@ func OwnNativeSourceMatchingTask(state State, actor string) (*NativeSourceMatchi
 		return nil, err
 	}
 	task := schedule.Checkpoint().Pending
-	if task == nil || !task.Satisfied || !task.CanExecute || len(task.AgentIDs) != 1 {
+	if work.Matching.Batch != nil {
+		_, result, err := nativeSourceBatchTask(context.Background(), state, actor, state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Goals, task, r)
+		return result, err
+	}
+	if !nativeSourceTaskCanAct(task) || len(task.AgentIDs) != 1 {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	army, known := armyByID(&state, task.AgentIDs[0])
@@ -681,8 +780,12 @@ func OwnNativeSourceMatchingTask(state State, actor string) (*NativeSourceMatchi
 	}
 	for _, goal := range state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Goals {
 		if nativeSourceGoalAllocationID(goal) == task.GoalID && goal.Evaluation != nil {
-			if goal.Evaluation.Explore != nil {
-				step, known, err := nativeSourceExploreStep(context.Background(), state, actor, goal, army.ID, r)
+			if goal.Evaluation.Explore != nil || goal.Evaluation.Hut != nil {
+				stepFor := nativeSourceExploreStep
+				if goal.Evaluation.Hut != nil {
+					stepFor = nativeSourceHutStep
+				}
+				step, known, err := stepFor(context.Background(), state, actor, goal, army.ID, r)
 				if err != nil {
 					return nil, err
 				}
@@ -690,6 +793,25 @@ func OwnNativeSourceMatchingTask(state State, actor string) (*NativeSourceMatchi
 					return nil, ErrNativeSourceTurnCallbacksUnavailable
 				}
 				return &NativeSourceMatchingTask{TaskID: task.ID, GoalID: task.GoalID, GoalTypeID: goal.TypeID, OrderID: "ORDER_MOVE", UnitID: army.UnitIDs[0], NextTileID: step.ID}, nil
+			}
+			if goal.Evaluation.City != nil {
+				unit, alive := unitByID(state, army.UnitIDs[0])
+				city, known := cityByID(state, goal.TargetCityID)
+				if !alive || !known || city.OwnerID != actor {
+					return nil, ErrNativeSourceFrameUnavailable
+				}
+				target, known := tileByID(state, city.TileID)
+				if !known {
+					return nil, ErrNativeSourceFrameUnavailable
+				}
+				step, ready, err := nativeSourceObservedArmyApproach(context.Background(), state, *army, *unit, target, r)
+				if err != nil {
+					return nil, err
+				}
+				if !ready {
+					return nil, ErrNativeSourceTurnCallbacksUnavailable
+				}
+				return &NativeSourceMatchingTask{TaskID: task.ID, GoalID: task.GoalID, GoalTypeID: goal.TypeID, OrderID: "ORDER_MOVE", UnitID: unit.ID, NextTileID: step.ID}, nil
 			}
 			if goal.Evaluation.Settlement != nil {
 				return nativeSourceSettlementTask(context.Background(), state, actor, goal, *army, task.ID, r)

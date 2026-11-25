@@ -12,6 +12,9 @@ func finishNativeSourceFoundingContinuation(state *State, command Command, sourc
 	if sources.nativeParticipantProgress != nil && sources.nativeParticipantProgress.origin != nil {
 		ref := sources.nativeParticipantProgress.origin.scope.SourceCallback
 		if ref != nil && ref.Callback == NativeSourceCallbackMatchResources {
+			if nativeSourceQueuedFounding(*state, command) {
+				return nil
+			}
 			return finishNativeSourceMatchedFoundingBody(*state, sources.nativeParticipantProgress, "city.founded")
 		}
 	}
