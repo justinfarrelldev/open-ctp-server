@@ -542,6 +542,14 @@ Thus a wallet of500 passes BOTH individual affordability checks, but a successfu
 
 **Status:** Opt-in immutable shared mechanics/startup dependency implemented and tested, including literal science161 instead of human97, production101 instead of AI51, exact integers above2^53, neutral8000/500 grant exclusion, identical actual startup unit rosters and actual chance/cap/restart draw chronology. Unsupported versions and overflowing new-profile research-price ranges reject (the latter is Go-port hardening, not blamed on original source). Full versioned controller/profile activation is still pending and the live heuristic is unchanged. [Evidence](docs/retail-ai-controller-privileges.md). Independent binary/vendor verification remains deferred/unverified.
 
+**Selected native follow-up:** New `source-v1` games explicitly pin
+[`ctp2-native-no-cheat-difficulty-v1`](docs/native-no-cheat-difficulty.md).
+This requires the existing neutral economy and ordinary physical records,
+retains source world-score thresholds and excludes both controller-specific
+capital offsets. The audit also records the original unsafe and duplicate
+human startup slot selection. These are scoped mechanics changes; old pins and
+outstanding controller/authority acceptance stay unchanged.
+
 ## AI-060 — Trade-pact motivation guard is impossible
 
 **Source:** `ai/diplomacy/nproposalevent.cpp:TradePact_NewProposalEvent` (approximately782–860). It returns if motivation is not MAKE_FRIEND **OR** not GOLD. The distinct enum values cannot both equal one motivation, so every call returns before the trade-pact proposal body. The later trade-share division also lacks a positive-total guard.

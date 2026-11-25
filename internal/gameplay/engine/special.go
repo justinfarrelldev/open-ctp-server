@@ -333,8 +333,7 @@ func stopSpyByDefenders(state *State, unit *Unit, city *City, commandType string
 		if chance > 100 {
 			chance = 100
 		}
-		next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		roll := specialActionRoll(state, sources)
 		if int(roll%100) < chance {
 			removeUnitAndCargo(state, unit.ID)
 			return spyDefenseFailureEvent(commandType), json.RawMessage(`{"disclosed":true,"stopped_by_spies":true}`), true
@@ -656,8 +655,7 @@ func undergroundRailway(state *State, unit *Unit, city *City, actorNation *Natio
 	chance := unitCitySpecialActionChance(*city, *unit, EffectSpecialUndergroundRailway)
 	setCityWatchful(city)
 	if chance < 100 {
-		next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		roll := specialActionRoll(state, sources)
 		if int(roll%100) >= chance {
 			maybeResolveSpecialDeath(state, unit.ID, EffectSpecialUndergroundRailway, sources)
 			return EventUndergroundRailwayFailed, json.RawMessage(`{"disclosed":true}`), nil
@@ -818,8 +816,7 @@ func assassinateRuler(state *State, unit *Unit, city *City, targetNation *Nation
 	chance := unitCitySpecialActionChance(*city, *unit, EffectSpecialAssassinateRuler)
 	setCityWatchful(city)
 	if chance < 100 {
-		next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		roll := specialActionRoll(state, sources)
 		if int(roll%100) >= chance {
 			maybeResolveSpecialDeath(state, unit.ID, EffectSpecialAssassinateRuler, sources)
 			return EventRulerAssassinationFailed, json.RawMessage(`{"disclosed":true}`), nil
@@ -892,8 +889,7 @@ func plantNuke(state *State, unit *Unit, city *City, actorNation *Nation, target
 	chance := unitCitySpecialActionChance(*city, *unit, EffectSpecialPlantNuke)
 	setCityWatchful(city)
 	if chance < 100 {
-		next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		roll := specialActionRoll(state, sources)
 		if int(roll%100) >= chance {
 			maybeResolveSpecialDeath(state, unit.ID, EffectSpecialPlantNuke, sources)
 			return EventNukeFailed, json.RawMessage(`{"disclosed":true}`), nil
@@ -1097,8 +1093,7 @@ func resolveNukeKilledTiles(state *State, cityTileID string, runtime *rules.Runt
 	if len(neighbors) == 0 {
 		return
 	}
-	next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-	setRNG(state, RNGDomainSpecialAction, next)
+	roll := specialActionRoll(state, sources)
 	start := int(roll % uint64(len(neighbors)))
 	killed := 0
 	for offset := 0; offset < len(neighbors) && killed < count; offset++ {
@@ -1164,8 +1159,7 @@ func resolvePlantNukeEscape(state *State, unit *Unit, sources Sources) {
 		return
 	}
 	if escapeChance < 100 {
-		next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		roll := specialActionRoll(state, sources)
 		if int(roll%100) >= escapeChance {
 			return
 		}
@@ -1223,8 +1217,7 @@ func investigateCity(state *State, unit *Unit, city *City, actorNation *Nation, 
 	}
 	chance := unitCitySpecialActionChance(*city, *unit, EffectSpecialInvestigateCity)
 	if chance < 100 {
-		next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		roll := specialActionRoll(state, sources)
 		if int(roll%100) >= chance {
 			setCityWatchful(city)
 			maybeResolveSpecialDeath(state, unit.ID, EffectSpecialInvestigateCity, sources)
@@ -1262,8 +1255,7 @@ func createFranchise(state *State, unit *Unit, city *City, sources Sources, runt
 	chance := unitCitySpecialActionChance(*city, *unit, EffectSpecialCreateFranchise)
 	setCityWatchful(city)
 	if chance < 100 {
-		next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		roll := specialActionRoll(state, sources)
 		if int(roll%100) >= chance {
 			maybeResolveSpecialDeath(state, unit.ID, EffectSpecialCreateFranchise, sources)
 			return EventFranchiseFailed, json.RawMessage(`{"disclosed":true}`), nil
@@ -1330,8 +1322,7 @@ func slaveRaid(state *State, unit *Unit, city *City, commandType string, sources
 	chance := unitCitySpecialActionChance(*city, *unit, requiredEffect)
 	setCityWatchful(city)
 	if chance < 100 {
-		next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		roll := specialActionRoll(state, sources)
 		if int(roll%100) >= chance {
 			maybeResolveSpecialDeath(state, unit.ID, requiredEffect, sources)
 			return EventSlaveRaidFailed, json.RawMessage(`{"disclosed":true}`), nil
@@ -1370,8 +1361,7 @@ func cityTerror(state *State, unit *Unit, city *City, commandType string, source
 	chance := unitCitySpecialActionChance(*city, *unit, requiredEffect)
 	setCityWatchful(city)
 	if chance < 100 {
-		next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		roll := specialActionRoll(state, sources)
 		if int(roll%100) >= chance {
 			maybeResolveSpecialDeath(state, unit.ID, requiredEffect, sources)
 			return EventTerrorFailed, json.RawMessage(`{"disclosed":true}`), nil
@@ -1392,12 +1382,10 @@ func protectedByCityEffect(state *State, city *City, effectKind string, sources 
 		return false
 	}
 	if protection >= 100 {
-		next, _ := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		specialActionRoll(state, sources)
 		return true
 	}
-	next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-	setRNG(state, RNGDomainSpecialAction, next)
+	roll := specialActionRoll(state, sources)
 	return int(roll%100) < protection
 }
 
@@ -1413,8 +1401,7 @@ func convertCity(state *State, unit *Unit, city *City, sources Sources, runtime 
 	}
 	protection := effectValue(cityEffects(*state, *city), EffectPreventConversion)
 	if protection > 0 {
-		next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		roll := specialActionRoll(state, sources)
 		if int(roll%100) < protection {
 			return EventCityConversionFailed, json.RawMessage(`{"disclosed":true}`), nil
 		}
@@ -1422,8 +1409,7 @@ func convertCity(state *State, unit *Unit, city *City, sources Sources, runtime 
 	chance := unitCitySpecialActionChance(*city, *unit, EffectSpecialConvertCity)
 	setCityWatchful(city)
 	if chance < 100 {
-		next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		roll := specialActionRoll(state, sources)
 		if int(roll%100) >= chance {
 			maybeResolveSpecialDeath(state, unit.ID, EffectSpecialConvertCity, sources)
 			return EventCityConversionFailed, json.RawMessage(`{"disclosed":true}`), nil
@@ -1654,8 +1640,7 @@ func inciteRevolution(state *State, unit *Unit, city *City, sources Sources, run
 	chance := unitCitySpecialActionChance(*city, *unit, EffectSpecialInciteRevolution)
 	setCityWatchful(city)
 	if chance < 100 {
-		next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		roll := specialActionRoll(state, sources)
 		if int(roll%100) >= chance {
 			maybeResolveSpecialDeath(state, unit.ID, EffectSpecialInciteRevolution, sources)
 			return EventRevolutionFailed, json.RawMessage(`{"disclosed":true}`), nil
@@ -1689,8 +1674,7 @@ func applyUnhappinessAttack(state *State, unit *Unit, city *City, sources Source
 	chance := unitCitySpecialActionChance(*city, *unit, EffectSpecialCauseUnhappiness)
 	setCityWatchful(city)
 	if chance < 100 {
-		next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-		setRNG(state, RNGDomainSpecialAction, next)
+		roll := specialActionRoll(state, sources)
 		if int(roll%100) >= chance {
 			return failureEvent, json.RawMessage(`{"disclosed":true}`), nil
 		}
@@ -1711,8 +1695,7 @@ func stoppedBySpiesEverywhere(state *State, unit *Unit, city *City, sources Sour
 	if !HasActiveWonderEffect(*state, city.OwnerID, EffectSpiesEverywhere) {
 		return false
 	}
-	next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-	setRNG(state, RNGDomainSpecialAction, next)
+	roll := specialActionRoll(state, sources)
 	if int(roll%100) >= 50 {
 		return false
 	}
@@ -1762,19 +1745,16 @@ func stealTechnology(state *State, unit *Unit, city *City, actor, target *Nation
 	if stoppedBySpiesEverywhere(state, unit, city, sources) {
 		return EventTechnologyFailed, json.RawMessage(`{"disclosed":true}`), nil
 	}
-	next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-	setRNG(state, RNGDomainSpecialAction, next)
+	roll := specialActionRoll(state, sources)
 	if int(roll%100) >= chance {
-		next, capture := sources.RNG.Next(RNGDomainSpecialAction, next)
-		setRNG(state, RNGDomainSpecialAction, next)
+		capture := specialActionRoll(state, sources)
 		if int(capture%100) < effectValue(unit.Effects, EffectSpecialCapture) {
 			removeUnitAndCargo(state, unit.ID)
 			return EventTechnologyCapture, json.RawMessage(`{"disclosed":true}`), nil
 		}
 		return EventTechnologyFailed, json.RawMessage(`{"disclosed":true}`), nil
 	}
-	next, choice := sources.RNG.Next(RNGDomainSpecialAction, next)
-	setRNG(state, RNGDomainSpecialAction, next)
+	choice := specialActionRoll(state, sources)
 	id := eligible[int(choice%uint64(len(eligible)))]
 	if nativeAdvanceKnowledgeSelected(runtime) {
 		advance, known := runtime.Advance(id)
@@ -2022,8 +2002,7 @@ func maybeResolveSpecialDeath(state *State, unitID, actionKind string, sources S
 	if chance <= 0 {
 		return
 	}
-	next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
-	setRNG(state, RNGDomainSpecialAction, next)
+	roll := specialActionRoll(state, sources)
 	if int(roll%100) < chance {
 		removeUnitAndCargo(state, unitID)
 	}

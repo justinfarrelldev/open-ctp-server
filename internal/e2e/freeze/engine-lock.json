@@ -43,11 +43,11 @@
     },
     {
       "path": "internal/game/native_runtime_profile.go",
-      "sha256": "71f7bc663b2449e3e34459c470d538af32bfd7ffc1e185a28cc9760dd29d33ee"
+      "sha256": "0d513cd64935300c1076b7c8fa8be6f02aae69493fcc06c24126b1076b78397a"
     },
     {
       "path": "internal/game/native_startup.go",
-      "sha256": "229dd49b8d71f10b5af9a99ef225ad3dc7c901a3249533674c5259095299ddf2"
+      "sha256": "61ff61dbd5e388e6fec609c594e7e79e39533dd1c626b00692ef04f68f2ca726"
     },
     {
       "path": "internal/game/native_startup_transaction.go",
@@ -67,11 +67,11 @@
     },
     {
       "path": "internal/game/retail_starting_conditions.go",
-      "sha256": "58a04cd4ba8c2f63cbe273c9053a545126f9ae9d6ffa8b734ac4cfaba081fdbb"
+      "sha256": "51d97775b8715edc8fd43cc2d5a05bcc02658b4d7e67bb85adee4b80e30827aa"
     },
     {
       "path": "internal/game/start_gameplay.go",
-      "sha256": "1f8d723c1dcae6f2976f4e51bc3f297011f548007bcf5e86257991b59709424b"
+      "sha256": "6cbc1abb407f3e9c7b56905ce73984d82c0bdb24320d5c0ca864787a2ec8e22f"
     },
     {
       "path": "internal/game/starting_advances.go",
@@ -1267,7 +1267,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "6bc08c49b8988a688b2fa726d5fed7914833c46400a5114d7545dcd53597b1fb"
+      "sha256": "bc275eac173670b75a4b790db9cb83dc0fea2882990026d29fa934d9ea3c044c"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -1579,7 +1579,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_pipeline_capital.go",
-      "sha256": "b4fbb8e48f9f54879c3327c4691b03e26e3473fa4ce18762e0fccf4729f7f4ba"
+      "sha256": "77c6386b8f3145b3db08622e40a2bab35c3067b58c4d4e10d650be208a9e6ede"
     },
     {
       "path": "internal/gameplay/engine/native_economy_pipeline_capture.go",
@@ -2703,7 +2703,7 @@
     },
     {
       "path": "internal/gameplay/engine/retail_random_source.go",
-      "sha256": "fcdc8aa0e9d13bd51742bfee46155a0314eaa8c3f99e3a174c0852ce43ab5bdf"
+      "sha256": "498221d2744d9a56533dee407fa27760c5d32b43bbd54c43ea827808f0e84fb1"
     },
     {
       "path": "internal/gameplay/engine/retained_movement.go",
@@ -2751,7 +2751,7 @@
     },
     {
       "path": "internal/gameplay/engine/special.go",
-      "sha256": "b1880c48026dcf78fc62a29f471bdefa97db7e54bad7e877ae097e74cb080e42"
+      "sha256": "867a827e2abb7dcb89033a641faa07309dc3ab7d72bab2cca1284a3eb423201d"
     },
     {
       "path": "internal/gameplay/engine/starting_advances.go",
@@ -2984,6 +2984,10 @@
     {
       "path": "internal/gameplay/rules/native_controller.go",
       "sha256": "9ace7736d147d18e68bfd49086b8924a246fb92098048be9e8ffe6d6e89f634d"
+    },
+    {
+      "path": "internal/gameplay/rules/native_difficulty_policy.go",
+      "sha256": "ff05a867ef1152383f7b93ced38f712c24d1684c29dab823da23b8b22b6a612a"
     },
     {
       "path": "internal/gameplay/rules/native_economy.go",
@@ -3291,7 +3295,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "cf4138d77c623c1bf069b484f4096d41f7bb25fb03c15f25b927d61b37f45133"
+      "sha256": "c11c3025e807268a66788b6bb6a48d1eaceff0745de080db7c6aaeb017e81792"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -3299,15 +3303,15 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "94e8269b1dd72a50d5e6e00a19de9d4380dbb2be7b33b50008a2cdcd98905fc1"
+      "sha256": "647d9c3ec5848c4693db4a5fe292d4137e7c339f87e52219b714e41be1978905"
     },
     {
       "path": "internal/gameplay/rules/runtime_clone_generated.go",
-      "sha256": "7d6a5b932aa49e5e0f54f0dca60277df2f7e4702926f2cba1653ccee434d7220"
+      "sha256": "089884b67071c2999f1c22ed75aace9833aa95040ae411c09b694140dae1bc2b"
     },
     {
       "path": "internal/gameplay/rules/runtime_policy_profiles_json.go",
-      "sha256": "43e246274d50cf57770dd095e18b8c7a59758a7382ec9379d1718970b3474c4f"
+      "sha256": "7e54c74f50d2d313376bdfed69e99a8dde1c6cc508d33ea597f6e5d6b26759fc"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",

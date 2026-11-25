@@ -5,6 +5,18 @@ import (
 	"testing"
 )
 
+func TestRetailGatewayRejectsParallelDomainAdvance(t *testing.T) {
+	before := []RNGDomainState{{Domain: RNGDomainSpecialAction, State: 2}, {Domain: RNGDomainCombat, State: 1}}
+	after := []RNGDomainState{before[1], before[0]}
+	if !sameLegacyRandomDomains(before, after) {
+		t.Fatal("normalization changed the domain set")
+	}
+	after[0].State++
+	if sameLegacyRandomDomains(before, after) {
+		t.Fatal("parallel legacy draw would commit beside selected original RNG")
+	}
+}
+
 func TestRetailRiotAndBarbarianRollsShareOriginalGenerator(t *testing.T) {
 	state := runtimeStartedState(t)
 	rng := ctp2rng.New(123)
@@ -57,9 +69,19 @@ func TestNativeCombatAndSpecialActionsAdvanceTheSameSavedStream(t *testing.T) {
 	state := runtimeStartedState(t)
 	rng := ctp2rng.New(123)
 	state.RetailRNG = &rng
-	sources := sourcesForState(&state, fixtureSources())
-	_, combat := sources.RNG.Next(RNGDomainCombat, 1)
-	_, special := sources.RNG.Next(RNGDomainSpecialAction, 2)
+	sources := fixtureSources()
+	combat := combatRoll(&state, sources)
+	// A nested accepted body owns a fresh root; the injected legacy provider
+	// must not point at, or advance, the abandoned root's generator.
+	child, err := copyNativeSourceCallbackState(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	special := specialActionRoll(&child, sources)
+	if state.RetailRNG.Calls != 1 || child.RetailRNG.Calls != 2 {
+		t.Fatal("the special draw did not belong to the current root")
+	}
+	state = child
 	if combat != 543254104 || special != 552583698 || nextBarbarianRoll(&state, 10000) != 4876 {
 		t.Fatal("native actions still use independent per-domain generators")
 	}

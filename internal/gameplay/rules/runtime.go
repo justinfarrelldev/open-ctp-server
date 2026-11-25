@@ -101,6 +101,7 @@ type RuntimeRules struct {
 	Movement                             RuntimeMovement                       `json:"movement"`
 	Ages                                 []RuntimeAgeDefinition                `json:"ages,omitempty"`
 	StartAgeID                           string                                `json:"start_age_id,omitempty"`
+	NativeDifficultyPolicy               *RuntimeNativeDifficultyPolicy        `json:"native_difficulty_policy,omitempty"`
 	StartingAdvances                     *RuntimeStartingAdvances              `json:"starting_advances,omitempty"`
 	CityNaming                           *RuntimeCityNaming                    `json:"city_naming,omitempty"`
 	CityTerritory                        *RuntimeCityTerritory                 `json:"city_territory,omitempty"`
@@ -493,6 +494,21 @@ type RuntimeStarter struct {
 	Size              string                 `json:"size,omitempty"`
 	VisibilityRange   int                    `json:"visibility_range,omitempty"`
 	Effects           []RuntimeStarterEffect `json:"effects"`
+}
+
+func runtimeStarterFromUnit(unit RuntimeUnitDefinition) RuntimeStarter {
+	return RuntimeStarter{
+		TypeID: unit.ID, Domain: unit.Domain, Movement: unit.Movement,
+		Attack: unit.Attack, Defense: unit.Defense, Ranged: unit.Ranged,
+		Strength: unit.Strength, Armor: unit.Armor, Firepower: unit.Firepower,
+		Health: unit.Health, MaxFuel: unit.MaxFuel, ZOC: unit.ZOC,
+		TransportCapacity: unit.TransportCapacity,
+		CargoDomains:      append([]string(nil), unit.CargoDomains...),
+		CargoClasses:      append([]string(nil), unit.CargoClasses...),
+		Size:              unit.Size,
+		VisibilityRange:   unit.VisibilityRange,
+		Effects:           append([]RuntimeStarterEffect(nil), unit.Effects...),
+	}
 }
 
 type RuntimeStarterEffect struct {
@@ -954,11 +970,14 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 		}
 	}
 	if runtime.Starter.Domain == "" || runtime.Starter.Movement < 1 || runtime.Starter.Health < 1 {
+		if runtime.NativeDifficultyPolicy != nil {
+			return RuntimeRules{}, errors.New("native no-cheat difficulty requires explicit shared starter")
+		}
 		starter, ok := runtime.Unit("UNIT_SETTLER")
 		if !ok {
 			return RuntimeRules{}, errors.New("runtime definitions require a starter unit")
 		}
-		runtime.Starter = RuntimeStarter{TypeID: starter.ID, Domain: starter.Domain, Movement: starter.Movement, Attack: starter.Attack, Defense: starter.Defense, Ranged: starter.Ranged, Strength: starter.Strength, Armor: starter.Armor, Firepower: starter.Firepower, Health: starter.Health, MaxFuel: starter.MaxFuel, ZOC: starter.ZOC, TransportCapacity: starter.TransportCapacity, CargoDomains: append([]string(nil), starter.CargoDomains...), CargoClasses: append([]string(nil), starter.CargoClasses...), Size: starter.Size, VisibilityRange: starter.VisibilityRange, Effects: append([]RuntimeStarterEffect(nil), starter.Effects...)}
+		runtime.Starter = runtimeStarterFromUnit(starter)
 	}
 	if err := validateRuntimeProjection(runtime); err != nil {
 		return RuntimeRules{}, err
@@ -1167,6 +1186,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 		return err
 	}
 	if err := ValidateStartingAdvances(runtime); err != nil {
+		return err
+	}
+	if err := validateNativeDifficultyPolicy(runtime); err != nil {
 		return err
 	}
 	if err := ValidateCityNaming(runtime.CityNaming); err != nil {

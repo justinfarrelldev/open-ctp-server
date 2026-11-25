@@ -266,7 +266,11 @@ func (i *NativeEconomicInspector) nativeEmpireDistance(city City, nation Nation,
 		if difficulty == nil {
 			return 0, ErrNativeEconomyUnavailable
 		}
-		cost = math.Min(float64(city.NativeEconomy.Capital.Cost)+difficulty.DistanceFromCapitol, g["MaxEmpireDistance"])
+		cost = float64(city.NativeEconomy.Capital.Cost)
+		if i.runtime.NativeDifficultyPolicy == nil {
+			cost += difficulty.DistanceFromCapitol
+		}
+		cost = math.Min(cost, g["MaxEmpireDistance"])
 	}
 	distance := math.Max(0, cost-g["MinEmpireDistance"])
 	penalty := -g["EmpireDistanceScale"] * distance

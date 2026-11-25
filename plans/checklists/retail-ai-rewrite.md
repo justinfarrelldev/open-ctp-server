@@ -447,7 +447,13 @@ Two further server observation/preview requests are also required (no client edi
   - [x] Join the idle singleton's adjacent nonlethal field bombardment to the
     final matching callback, ordinary combat writer and original-work CAS.
     [Scope](native-source-opportunity-bombardment.md).
-- [ ] Versioned authoritative gateway integration, no-cheat bonuses policy and deterministic RNG parity.
+- [x] Versioned authoritative gateway integration, no-cheat bonuses policy and deterministic RNG parity.
+  The selected profile binds startup, physical stats and ongoing difficulty costs to
+  a controller-neutral policy. Ordinary, AI and deadline commands share the locked
+  gateway. Combat and special actions draw from their current transactional root;
+  save/reload preserves the source generator, and publication rejects either an
+  invalid continuation or an auxiliary domain advance. [Policy and source audit](../../docs/native-no-cheat-difficulty.md).
+  This is gateway-level replay determinism, not whole-game outcome parity.
   - [x] Verify all successful commands descend from their locked canonical
     CTP2 RNG stream, rather than accepting a structurally valid arbitrary RNG
     replacement. Preserve legacy generators and controller-neutral costs.

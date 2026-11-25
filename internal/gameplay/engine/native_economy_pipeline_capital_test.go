@@ -2,6 +2,9 @@ package engine
 
 import (
 	"context"
+	"math"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"testing"
 )
 
@@ -78,4 +81,48 @@ func TestNativePipelineCapitalActualWeightedCostAndRetainedReadonly(t *testing.T
 	if err != nil || result.Happiness != 74.7 {
 		t.Fatalf("readonly probe replaced capital path cache: %+v %v", result, err)
 	}
+}
+
+func TestNativeNoCheatEmpireDistanceUsesGovernmentBoundsNotControllerOffsets(t *testing.T) {
+	state, runtime := nativePipelineState(t)
+	capital := &state.Cities[0]
+	capital.Effects = []Effect{{Kind: EffectCapitol}}
+	city := *capital
+	city.ID = "other"
+	city.Effects = nil
+	city.NativeEconomy = &NativeCityEconomyState{Capital: &NativeCapitalCostState{
+		Version: NativeCapitalCostVersion, OwnerID: city.OwnerID, CityID: city.ID,
+		RulesHash: state.Rules.ContentHash, Turn: state.Phase.Turn, Cost: 450,
+	}}
+	d := runtime.DifficultyEffects()
+	d.DistanceFromCapitol = 40
+	d.AIDistanceFromCapitol = -440
+	g := map[string]float64{"EmpireDistanceScale": .01, "MinEmpireDistance": 50, "MaxEmpireDistance": 480}
+	inspector := NativeEconomicInspector{state: state, runtime: runtime, effects: map[string]nativeEconomicEffects{}}
+	for _, selected := range []bool{false, true} {
+		want := -4.3
+		if selected {
+			runtime.NativeDifficultyPolicy = &rules.RuntimeNativeDifficultyPolicy{Version: rules.NativeNoCheatDifficultyVersion, MaxSameTiles: 4}
+			want = -4
+		}
+		for _, controller := range []string{ControllerHuman, ControllerAI} {
+			inspector.state.Players[0].Controller = controller
+			got, err := inspector.nativeEmpireDistance(city, state.Nations[0], g, nativeEconomicEffects{})
+			if err != nil || math.Abs(got-want) > 1e-9 {
+				t.Fatalf("selected=%t %s: distance penalty %v, want %v (%v)", selected, controller, got, want, err)
+			}
+		}
+	}
+	for cost, want := range map[int]float64{20: 0, 700: -4.3} {
+		city.NativeEconomy.Capital.Cost = cost
+		got, err := inspector.nativeEmpireDistance(city, state.Nations[0], g, nativeEconomicEffects{})
+		if err != nil || math.Abs(got-want) > 1e-9 {
+			t.Fatalf("selected government floor/cap failed at cost %d: %v, want %v (%v)", cost, got, want, err)
+		}
+	}
+	city.NativeEconomy.Capital = nil
+	if _, err := inspector.nativeEmpireDistance(city, state.Nations[0], g, nativeEconomicEffects{}); err == nil {
+		t.Fatal("selected policy must not synthesize missing capital path history")
+	}
+
 }

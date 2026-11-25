@@ -29,6 +29,10 @@ func initialNativeGameplayState(ctx context.Context, state engine.State, snapsho
 	if snapshot.GameID < 1 || options.NeutralPlayerID == "" || !strings.HasPrefix(options.NeutralPlayerID, "account-") || runtime.NativeController == nil || runtime.NativeController.Version != rules.NativeParticipantLifecycleVersion || runtime.NativePhysicalOrderVersion != rules.NativePhysicalOrderVersion || runtime.CityNaming == nil || state.RetailRNG == nil {
 		return engine.State{}, fmt.Errorf("native startup requires actual game/managed neutral/source lifecycle/physical/civilization/RNG setup")
 	}
+	counts, err := nativeStartingUnitCounts(snapshot, runtime, players)
+	if err != nil {
+		return engine.State{}, err
+	}
 	// Select the ordinary research-stop protocol at genuine world birth;
 	// native startup bypasses the legacy initializer that normally sets it.
 	// This declares the actual empty new-game relation baseline, not a load-time
@@ -135,7 +139,6 @@ func initialNativeGameplayState(ctx context.Context, state engine.State, snapsho
 	if err != nil {
 		return engine.State{}, err
 	}
-	counts := retailStartingUnitCounts(snapshot, runtime, players)
 	starterDefinition, known := runtime.Unit(runtime.Starter.TypeID)
 	if !known {
 		return engine.State{}, fmt.Errorf("native starter definition is unavailable")

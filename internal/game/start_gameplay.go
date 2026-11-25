@@ -59,6 +59,9 @@ func serverRuntimePinForSetupRules(setupRules string) (engine.RulesPin, error) {
 	if strings.EqualFold(os.Getenv(retailRulesModeEnv), "retail") {
 		return retailRuntimePin(os.Getenv(retailGameDataEnv), options...)
 	}
+	if os.Getenv(nativeProductionProfileEnv) != "" {
+		return engine.RulesPin{}, fmt.Errorf("%s requires %s=retail", nativeProductionProfileEnv, retailRulesModeEnv)
+	}
 	selected := make([]string, 0)
 	for _, option := range options {
 		if isRetailSetupOption(option) {

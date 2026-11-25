@@ -1055,6 +1055,12 @@ func runtimeOwnRuntimeNativeController(v RuntimeNativeController) RuntimeNativeC
 	return out
 }
 
+var _ = func(v RuntimeNativeDifficultyPolicy) {
+	_ = struct {
+		Version      string
+		MaxSameTiles int
+	}(v)
+}
 var _ = func(v RuntimeNativeEconomy) {
 	_ = struct {
 		Revolt              *NativeRevoltConstants
@@ -1578,6 +1584,7 @@ var _ = func(v RuntimeRules) {
 		Movement                             RuntimeMovement
 		Ages                                 []RuntimeAgeDefinition
 		StartAgeID                           string
+		NativeDifficultyPolicy               *RuntimeNativeDifficultyPolicy
 		StartingAdvances                     *RuntimeStartingAdvances
 		CityNaming                           *RuntimeCityNaming
 		CityTerritory                        *RuntimeCityTerritory
@@ -1631,6 +1638,7 @@ func cloneRuntimeRulesOwned(v RuntimeRules) RuntimeRules {
 	out.Starter = runtimeOwnRuntimeStarter(v.Starter)
 	out.Movement = runtimeOwnRuntimeMovement(v.Movement)
 	out.Ages = runtimeOwnBulkSlice(v.Ages)
+	out.NativeDifficultyPolicy = runtimeOwnPointer(v.NativeDifficultyPolicy, func(v RuntimeNativeDifficultyPolicy) RuntimeNativeDifficultyPolicy { return v })
 	out.StartingAdvances = runtimeOwnPointer(v.StartingAdvances, runtimeOwnRuntimeStartingAdvances)
 	out.CityNaming = runtimeOwnPointer(v.CityNaming, runtimeOwnRuntimeCityNaming)
 	out.CityTerritory = runtimeOwnPointer(v.CityTerritory, runtimeOwnRuntimeCityTerritory)

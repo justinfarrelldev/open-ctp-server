@@ -15,6 +15,8 @@ func validateRuntimePolicyProfilesJSON(raw []byte) error {
 		return fmt.Errorf("city-center yields require rules object")
 	}
 	records, selected, alias, productionSelected, queueSelected := false, false, false, false, false
+	nativeDifficultySelected, recordsAlias, startingAdvancesAmbiguous := false, false, false
+	var startingAdvances json.RawMessage
 	count := 0
 	for d.More() {
 		token, err := d.Token()
@@ -27,6 +29,18 @@ func validateRuntimePolicyProfilesJSON(raw []byte) error {
 			return err
 		}
 		records = records || key == "records"
+		recordsAlias = recordsAlias || strings.EqualFold(key, "records")
+		if strings.EqualFold(key, "starting_advances") {
+			startingAdvancesAmbiguous = startingAdvancesAmbiguous || key != "starting_advances" || startingAdvances != nil
+			startingAdvances = value
+		}
+		if strings.EqualFold(key, "native_difficulty_policy") {
+			var profile RuntimeNativeDifficultyPolicy
+			if nativeDifficultySelected || key != "native_difficulty_policy" || json.Unmarshal(value, &profile) != nil {
+				return fmt.Errorf("ambiguous/unsupported native difficulty policy selection")
+			}
+			nativeDifficultySelected = true
+		}
 		if strings.EqualFold(key, "production_timing_version") {
 			var version string
 			if productionSelected || key != "production_timing_version" || json.Unmarshal(value, &version) != nil || version != OwnerProductionCadenceVersion {
@@ -53,6 +67,14 @@ func validateRuntimePolicyProfilesJSON(raw []byte) error {
 	}
 	if _, err := d.Token(); err != nil {
 		return err
+	}
+	if nativeDifficultySelected {
+		if recordsAlias || startingAdvancesAmbiguous {
+			return fmt.Errorf("native difficulty policy selection requires unambiguous runtime definitions")
+		}
+		if err := validateNativeDifficultyStartingAdvancesJSON(startingAdvances); err != nil {
+			return err
+		}
 	}
 	if (productionSelected || queueSelected) && records {
 		return fmt.Errorf("production policy selection requires runtime definitions")

@@ -720,6 +720,9 @@ func ApplyContext(ctx context.Context, state State, command Command, pin RulesPi
 		return State{}, nil, Result{}, errors.New("command changed original CTP2 RNG availability")
 	}
 	if hasRetailStream {
+		if !sameLegacyRandomDomains(state.RNG, next.RNG) {
+			return State{}, nil, Result{}, errors.New("retail command changed a legacy RNG domain")
+		}
 		if err := ctp2rng.VerifyContinuation(ctx, before, *next.RetailRNG); err != nil {
 			return State{}, nil, Result{}, fmt.Errorf("publishing gameplay RNG: %w", err)
 		}
@@ -870,7 +873,6 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 	// Every entry reinstalls denial AFTER a trial clone may have omitted the
 	// transient field, before any source frame/history/outcome callback runs.
 	state.NativeSourcePreflight = state.NativeSourcePreflight || nativeSourceTurnSelected(runtime) && sources.nativePreflight
-	sources = sourcesForState(state, sources)
 	if sources.nativeSourceSession != nil && !sources.nativePreflight && !state.NativeSourcePreflight {
 		bound := *sources.nativeSourceSession
 		bound.state = state

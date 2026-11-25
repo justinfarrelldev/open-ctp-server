@@ -1,6 +1,6 @@
 # Opt-in native source controller
 
-On the server, select `OPEN_CTP_RULES_MODE=retail`, set `OPEN_CTP_RETAIL_GAMEDATA` to a supported original-schema installation's `gamedata`, and set `OPEN_CTP_NATIVE_PROFILE=source-v1`. The startup loader reads its sibling `aidata`, validates the catalog and its rules references, and pins the exact canonical bytes and digest. An unknown profile selector fails startup. This does not change existing games or the default profile.
+On the server, select `OPEN_CTP_RULES_MODE=retail`, set `OPEN_CTP_RETAIL_GAMEDATA` to a supported original-schema installation's `gamedata`, and set `OPEN_CTP_NATIVE_PROFILE=source-v1`. The startup loader reads its sibling `aidata`, validates the catalog and its rules references, and pins the exact canonical bytes and digest. An unknown profile selector fails startup; a native selection requires retail mode. New `source-v1` games also pin the [native no-cheat difficulty policy](native-no-cheat-difficulty.md). This does not change existing games or the default profile.
 
 The controller plans from an owned observer projection and a private source callback frame. On submit, the server checks the original work CAS and recomputes the body and next work from the locked authoritative state. A proposal, catalog hash, or completed read-only FIFO is not authority to mutate the game. Receipt replay returns the stored bytes instead of rerunning the callbacks.
 

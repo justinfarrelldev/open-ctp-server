@@ -3,6 +3,7 @@ package engine
 import (
 	"encoding/json"
 	"errors"
+
 	"github.com/justinfarrelldev/open-ctp-server/internal/ctp2rng"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
@@ -30,24 +31,34 @@ func validateRetailRandomState(state State, admitted ...*rules.RuntimeRules) err
 	return state.RetailRNG.Validate()
 }
 
-// All native gameplay random calls share the original serialized generator.
-// Domain counters and injected RNG providers remain untouched for legacy pins.
-// Hold State, not its RNG pointer: transactional helpers may replace the state.
-type retailRandomSource struct {
-	state    *State
-	fallback RNGSource
-}
-
-func (r retailRandomSource) Next(domain string, current uint64) (uint64, uint64) {
-	if r.state.RetailRNG != nil {
-		return current, r.state.RetailRNG.Raw()
+// Both sets have passed the state's uniqueness/bound checks (at most four
+// entries). Canonical normalization may sort the result.
+func sameLegacyRandomDomains(before, after []RNGDomainState) bool {
+	if len(before) != len(after) {
+		return false
 	}
-	return r.fallback.Next(domain, current)
+	for _, entry := range before {
+		found := false
+		for _, next := range after {
+			if entry == next {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
 }
 
-func sourcesForState(state *State, sources Sources) Sources {
+// Read and advance the actual body owner. Never capture a parent root in
+// Sources: nested trial bodies can replace it before the next draw.
+func specialActionRoll(state *State, sources Sources) uint64 {
 	if state.RetailRNG != nil {
-		sources.RNG = retailRandomSource{state: state, fallback: sources.RNG}
+		return state.RetailRNG.Raw()
 	}
-	return sources
+	next, roll := sources.RNG.Next(RNGDomainSpecialAction, rngValue(*state, RNGDomainSpecialAction))
+	setRNG(state, RNGDomainSpecialAction, next)
+	return roll
 }

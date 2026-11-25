@@ -34,7 +34,11 @@ func nativeProductionRuntimePin(directory string, options []string) (engine.Rule
 		return engine.RulesPin{}, err
 	}
 	for i := range runtime.StartingAdvances.Difficulties {
-		runtime.StartingAdvances.Difficulties[i].Effects.ControllerPolicy = rules.ControllerNeutralDifficultyV1
+		difficulty := &runtime.StartingAdvances.Difficulties[i]
+		if difficulty.Effects == nil {
+			return engine.RulesPin{}, fmt.Errorf("native profile requires gameplay DiffDB record %q", difficulty.ID)
+		}
+		difficulty.Effects.ControllerPolicy = rules.ControllerNeutralDifficultyV1
 	}
 	if db.Constants.AdvanceChoicesMin == nil {
 		return engine.RulesPin{}, fmt.Errorf("native profile requires source research offer minimum")
@@ -113,6 +117,10 @@ func nativeProductionRuntimePin(directory string, options []string) (engine.Rule
 	runtime.NativeEconomy.GoldStatsVersion = rules.NativeGoldStatsVersion
 	runtime.NativeEconomy.SocialPolicyVersion = rules.NativeSocialPolicyVersion
 	constants, err := read("Const.txt")
+	if err != nil {
+		return engine.RulesPin{}, err
+	}
+	runtime.NativeDifficultyPolicy, err = rules.CompileNativeDifficultyPolicy(constants)
 	if err != nil {
 		return engine.RulesPin{}, err
 	}
