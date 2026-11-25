@@ -367,6 +367,9 @@ Two further server observation/preview requests are also required (no client edi
     retail profile. A generated AI city completed its funded ordinary Granary
     through `BuildFront → CreateBuilding → ZeroProduction` on a retained year.
     [Probe and bounds](native-runtime-funded-building.md).
+  - [x] Admit ordinary city-funded unit completion with geographically separated
+    foreign units and cities. Prove the `DoVision` search is closed before the
+    birth; do not erase unaffected foreign visibility or admit unresolved contact.
 - [ ] Full diplomacy/personality/regard/proposal/threat/reaction behavior.
   - [x] Transport the genuine Peace, ordered Map, and End Embargo winners to
     human peers. Keep directional generations, response windows, generation

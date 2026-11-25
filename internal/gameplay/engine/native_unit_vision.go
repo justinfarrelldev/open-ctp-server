@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -73,6 +74,57 @@ func (v *NativeUnitVision) begin(viewer uint, radar, standard bool) {
 	v.Radar &^= bit
 }
 
+// A funded birth can use the owner-only DoVision result even with foreign
+// players present, provided the search cannot reach their units or cities and
+// there are no installations or global vision modifiers.
+func nativeSourceFundedUnitVisionClosed(s State, actor, tileID string, r *rules.RuntimeRules) bool {
+	if r == nil || tileID == "" || len(s.Wonders) != 0 || len(s.Overlays) != 0 {
+		return false
+	}
+	for _, tile := range s.Tiles {
+		if tile.NativeEnvironment != nil && tile.NativeEnvironment.Categories != nil && tile.NativeEnvironment.Categories.Installation {
+			return false
+		}
+	}
+	hasForeign := false
+	for _, unit := range s.Units {
+		hasForeign = hasForeign || unit.OwnerID != actor && physicalOnMap(unit)
+	}
+	for _, city := range s.Cities {
+		hasForeign = hasForeign || city.OwnerID != actor
+	}
+	if !hasForeign {
+		return true
+	}
+	grid, catalog := s.Topology, r.NativeUnitVision
+	if grid == nil || grid.Validate() != nil || grid.Width > math.MaxInt16 || grid.Height > math.MaxInt16 || catalog == nil || rules.ValidateNativeUnitVision(catalog) != nil || math.Trunc(catalog.MaxRadius) != catalog.MaxRadius {
+		return false
+	}
+	valid := func(tile Tile) bool { return tile.X >= 0 && tile.Y >= 0 && tile.X < grid.Width && tile.Y < grid.Height }
+	origin, known := tileByID(s, tileID)
+	if !known || !valid(origin) {
+		return false
+	}
+	separated := func(id string, radius float64) bool {
+		tile, known := tileByID(s, id)
+		return known && valid(tile) && nativeInitialVisionDefinitelySeparated(*grid, origin.X, origin.Y, tile.X, tile.Y, radius)
+	}
+	for _, unit := range s.Units {
+		if unit.OwnerID == actor || !physicalOnMap(unit) {
+			continue
+		}
+		if _, known := catalog.Unit(unit.TypeID); !known || !separated(unit.TileID, catalog.MaxRadius) {
+			return false
+		}
+	}
+	for _, city := range s.Cities {
+		if city.OwnerID != actor && !separated(city.TileID, catalog.MaxRadius) {
+			return false
+		}
+	}
+	return true
+}
+
 // Fresh UnitData ctor followed by the closed DoVision branch: no foreign
 // unit/city can enter the search, and the global wonder tracker is empty.
 // Live births or actual foreign discovery need their real writers, not census
@@ -82,22 +134,22 @@ func initializeNativeUnitVisionAtBirth(s *State, u *Unit, r *rules.RuntimeRules,
 		return
 	}
 	u.NativeVision = nil
-	if initializeNativeForeignUnitDiscovery(s, u, r) {
-		return
-	}
-	closed := s.Revision == 0 && s.EventSequence == 0 && s.Phase.Turn == 1 && s.NativeSourceTurn != nil && s.NativeSourceTurn.Generation == 1 && s.NativeSourceTurn.Stage == NativeSourceStagePlayerBegin && len(s.Wonders) == 0 && len(s.Overlays) == 0 && u.TransportID == "" && !u.InSpace && u.TileID != ""
-	if len(execution) == 1 && nativeSourceUnitCtorBound(s, u, execution[0]) && len(s.Wonders) == 0 && len(s.Overlays) == 0 && u.TransportID == "" && !u.InSpace && u.TileID != "" {
-		closed = true
-	}
-	for i := range s.Units {
-		if s.Units[i].OwnerID != u.OwnerID {
-			closed = false
-			s.Units[i].NativeVision = nil
+	closed := len(execution) == 1 && nativeSourceUnitCtorBound(s, u, execution[0]) && physicalOnMap(*u) && nativeSourceFundedUnitVisionClosed(*s, u.OwnerID, u.TileID, r)
+	if !closed {
+		if initializeNativeForeignUnitDiscovery(s, u, r) {
+			return
 		}
-	}
-	for _, c := range s.Cities {
-		if c.OwnerID != u.OwnerID {
-			closed = false
+		closed = s.Revision == 0 && s.EventSequence == 0 && s.Phase.Turn == 1 && s.NativeSourceTurn != nil && s.NativeSourceTurn.Generation == 1 && s.NativeSourceTurn.Stage == NativeSourceStagePlayerBegin && len(s.Wonders) == 0 && len(s.Overlays) == 0 && physicalOnMap(*u)
+		for i := range s.Units {
+			if s.Units[i].OwnerID != u.OwnerID {
+				closed = false
+				s.Units[i].NativeVision = nil
+			}
+		}
+		for _, c := range s.Cities {
+			if c.OwnerID != u.OwnerID {
+				closed = false
+			}
 		}
 	}
 	if !closed {

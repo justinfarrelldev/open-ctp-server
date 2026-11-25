@@ -133,15 +133,8 @@ func nativeSourceFundedUnitInputs(state State, event NativeSourceEvent, r *rules
 	if stackCount(state, c.TileID) >= maxArmySize {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	for _, u := range state.Units {
-		if u.OwnerID != event.Actor {
-			return ErrNativeSourceTurnCallbacksUnavailable
-		}
-	}
-	for _, city := range state.Cities {
-		if city.OwnerID != event.Actor {
-			return ErrNativeSourceTurnCallbacksUnavailable
-		}
+	if !nativeSourceFundedUnitVisionClosed(state, event.Actor, c.TileID, r) {
+		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	return nil
 }
