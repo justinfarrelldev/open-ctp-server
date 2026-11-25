@@ -26,6 +26,7 @@ type NativeSourceBatchWork struct {
 	Hash     string `json:"hash"`
 }
 type NativeSourceMoveOffer struct {
+	BlockedTo        string `json:"blocked_to,omitempty"`
 	ExpectedWorkHash string `json:"expected_work_hash,omitempty"`
 	DeferredGoal     string `json:"deferred_goal,omitempty"`
 	WorkHash         string `json:"work_hash,omitempty"`
@@ -290,13 +291,13 @@ func (s *nativeSourceResolutionSession) prepareMoveBatch(w *NativeSourceSchedule
 	}
 }
 func finishNativeSourceBatchMove(s *State, a *NativeParticipantProgressAdmission, event string, r *rules.RuntimeRules) error {
-	if a.origin == nil || a.origin.scope.SourceCallback == nil || event != EventUnitMoved {
+	if a.origin == nil || a.origin.scope.SourceCallback == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	ref := *a.origin.scope.SourceCallback
 	task := a.batchTask
 	u, ok := unitByID(*s, task.UnitID)
-	if !ok || u.OwnerID != ref.Actor || u.TileID != task.NextTileID {
+	if !ok || u.OwnerID != ref.Actor {
 		return ErrNativeSourceFrameUnavailable
 	}
 	player, _ := playerByIDValue(*s, ref.Actor)
@@ -309,26 +310,26 @@ func finishNativeSourceBatchMove(s *State, a *NativeParticipantProgressAdmission
 	if p.Batch == nil || p.Callback != ref {
 		return ErrNativeSourceFrameUnavailable
 	}
+	o, err := nativeSourceBatchBodyOffer(a, *u, event, p.Batch.WorkBase != nil)
+	if err != nil {
+		return err
+	}
+	return reconcileNativeSourceBatchBody(s, w, sch, o)
+}
+
+func reconcileNativeSourceBatchBody(s *State, w *NativeSourceSchedulerWork, sch *retail.Schedule, o NativeSourceMoveOffer) error {
+	p := w.Matching
 	before := sch.Checkpoint()
-	o := NativeSourceMoveOffer{TaskID: task.TaskID, ArmyID: u.ArmyID, UnitID: u.ID, From: a.batchFrom, To: u.TileID, CommandID: a.origin.scope.Command.ID}
-	if p.Batch.WorkBase != nil {
-		transition := a.origin.scope.Command.AI
-		if transition == nil {
-			return ErrNativeSourceFrameUnavailable
-		}
-		o.ExpectedWorkHash = transition.ExpectedHash
-		o.WorkHash = transition.Next.ContentHash
-	}
-	if o.From == o.To || o.CommandID != NativeSourceMatchingCommandID(task.TaskID, ref) {
-		return ErrNativeSourceFrameUnavailable
-	}
-	sch, _, err = resolveNativeSourceBatchOffer(context.Background(), sch, p.Batch.Offers, o)
+	sch, _, err := resolveNativeSourceBatchOffer(context.Background(), sch, p.Batch.Offers, o)
 	if err != nil {
 		return err
 	}
 	p.Batch.Offers = append(p.Batch.Offers, o)
 	if err := installNativeSourceMatchingNoActionResult(w, before, sch, nil); err != nil {
 		return err
+	}
+	if o.BlockedTo != "" {
+		return nil
 	}
 	markNativeSourceSquadExecuted(w, o.ArmyID)
 	army, ok := armyByID(s, o.ArmyID)

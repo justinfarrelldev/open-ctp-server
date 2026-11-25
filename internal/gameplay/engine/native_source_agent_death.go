@@ -207,6 +207,11 @@ func removeNativeSourceDeadSquadsData(w *NativeSourceSchedulerWork, ref NativeSo
 			}
 			for _, plan := range w.Matches {
 				if plan.SquadID == squad.ID {
+					// The owner checkpoint has already replayed. These bids never
+					// committed an agent, so only their plan rows are removed.
+					if d.Callback.Callback == NativeSourceCallbackCombatKill && w.Matching != nil && w.Matching.NoMatch && w.CommittedAgents == 0 {
+						break
+					}
 					if w.Matching == nil || w.Matching.Founding == nil || w.Matching.Founding.ArmyID != squad.ID || w.CommittedAgents < 1 {
 						return ErrNativeSourceFrameUnavailable
 					}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
@@ -87,7 +88,22 @@ func nativeCellCombatBodyInputs(state State, target *preparedArmyCombatTarget, r
 	if r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 		return nil
 	}
-	if target == nil || target.attackers == nil || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
+	if target == nil || target.attackers == nil {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	actor, known := playerByIDValue(state, target.attackers.OwnerID)
+	if !known || actor.Controller != ControllerHuman {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	return nativeFieldCombatBodyInputs(state, target, r)
+}
+
+func nativeFieldCombatTypeEligible(d rules.RuntimeUnitDefinition) bool {
+	return d.MaxFuel == 0 && d.TransportCapacity == 0 && !slices.ContainsFunc(d.Effects, func(e rules.RuntimeStarterEffect) bool { return e.Kind == EffectSingleUse })
+}
+
+func nativeFieldCombatBodyInputs(state State, target *preparedArmyCombatTarget, r *rules.RuntimeRules) error {
+	if state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	if _, city := cityByTile(state, target.tileID); city {
@@ -106,7 +122,7 @@ func nativeCellCombatBodyInputs(state State, target *preparedArmyCombatTarget, r
 	}
 	actor, known := playerByIDValue(state, target.attackers.OwnerID)
 	foe, other := playerByIDValue(state, target.defenderOwner)
-	if !known || !other || actor.Controller != ControllerHuman || actor.NativeIndex == nil || foe.NativeIndex == nil {
+	if !known || !other || actor.NativeIndex == nil || foe.NativeIndex == nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	if *actor.NativeIndex != 0 && *foe.NativeIndex != 0 {
@@ -117,7 +133,7 @@ func nativeCellCombatBodyInputs(state State, target *preparedArmyCombatTarget, r
 	for _, side := range [][]*Unit{target.attackerUnits, target.defenderUnits} {
 		for _, u := range side {
 			d, known := r.Unit(u.TypeID)
-			if !known || d.MaxFuel != 0 || d.TransportCapacity != 0 || hasEffect(u.Effects, EffectSingleUse) {
+			if !known || !nativeFieldCombatTypeEligible(d) || hasEffect(u.Effects, EffectSingleUse) {
 				return ErrNativeSourceTurnCallbacksUnavailable
 			}
 		}
@@ -486,6 +502,13 @@ func (s *nativeSourceResolutionSession) runNativeCombatEvent() error {
 	finish := true
 	switch event.Callback {
 	case NativeSourceCallbackBattle:
+		if trial.strategicComplete {
+			army, alive := armyByID(trial.state, record.ArmyID)
+			if !alive || army.NativeBegin == nil || army.NativeBegin.ExecutedThisTurn {
+				return ErrNativeSourceFrameUnavailable
+			}
+			army.NativeBegin.ExecutedThisTurn = true
+		}
 		private.body, err = beginCellCombatExecution(trial.state, private.command, private.payload, trial.sources, trial.runtime)
 		if err != nil {
 			return err

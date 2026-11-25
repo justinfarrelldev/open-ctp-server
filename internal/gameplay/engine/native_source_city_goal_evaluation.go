@@ -15,6 +15,7 @@ import (
 // authority. Own city flags are current; map values retain their earlier real
 // callback (including any explicitly estimated observer-relative maxima).
 type NativeSourceCityEvaluation struct {
+	Center *nativeSourceCityCenter `json:"center,omitempty"`
 	// Independent of Facts.ChokePoint: both source truth completions remain
 	// possible until authorized observation proves one, even for a complete goal.
 	ChokePointUnknown bool                             `json:"choke_point_unknown,omitempty"`
@@ -42,6 +43,7 @@ func cloneNativeSourceCityEvaluation(p *NativeSourceCityEvaluation) *NativeSourc
 		return nil
 	}
 	out := *p
+	out.Center = copyMapValue(p.Center)
 	out.Strategy.Overlays = slices.Clone(p.Strategy.Overlays)
 	return &out
 }
@@ -105,7 +107,7 @@ func nativeSourceCityPriorityRange(weights retail.PriorityWeights, facts NativeS
 func nativeSourceCityEvaluationRange(ctx context.Context, in NativeSourceCityEvaluation, d goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) (NativeSourcePriorityBounds, retail.Strength, error) {
 	var zero retail.Strength
 	var bounds NativeSourcePriorityBounds
-	if in.Facts.Settlement || in.Facts.SettlementValue != 0 || in.Facts.Unexplored || in.Facts.TargetWater || !in.Facts.CanUseSea || in.Facts.HomeSquaredDistance != 0 || in.Facts.EnemySquaredDistance != 0 || in.Facts.NoEligibleForeigner || in.Facts.ThreatenBonus != 0 || d.Targets & ^(retail.GoalTargetCity|retail.GoalTargetImprovement|retail.GoalTargetBorder) != 0 {
+	if in.Facts.Settlement || in.Facts.SettlementValue != 0 || in.Facts.Unexplored || in.Facts.TargetWater || !in.Facts.CanUseSea || in.Facts.HomeSquaredDistance != in.Facts.EnemySquaredDistance || (in.Facts.HomeSquaredDistance != 0 && (in.Center == nil || !in.Estimated)) || in.Facts.NoEligibleForeigner || in.Facts.ThreatenBonus != 0 || d.Targets & ^(retail.GoalTargetCity|retail.GoalTargetImprovement|retail.GoalTargetBorder) != 0 {
 		return bounds, zero, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	for _, kind := range d.ThreatenTypes {
@@ -135,9 +137,6 @@ func nativeSourceCityEvaluationRange(ctx context.Context, in NativeSourceCityEva
 			continue
 		}
 		weights := d.PriorityWeights(retail.Utility(element.Priority))
-		if weights.DistanceHome != 0 || weights.DistanceEnemy != 0 {
-			return bounds, zero, ErrNativeSourceTurnCallbacksUnavailable
-		}
 		bounds, err := nativeSourceCityPriorityRange(weights, in.Facts, in.ChokePointUnknown)
 		if err != nil {
 			return bounds, zero, err
@@ -159,8 +158,7 @@ func nativeSourceCityEvaluationRange(ctx context.Context, in NativeSourceCityEva
 	return bounds, zero, ErrNativeSourceTurnCallbacksUnavailable
 }
 
-// Join one source-owned city only when retained source bounds independently
-// place its SELF empire center at the target. CTPGoal::Compute_Raw_Priority
+// Price owned cities relative to the retained SELF empire center. CTPGoal::Compute_Raw_Priority
 // uses that same center for home and SELF enemy distance, regardless of current
 // unit positions; no current-roster envelope can repair absent historical bounds.
 func (s *nativeSourceResolutionSession) observeNativeSourceCityEvaluation(ref NativeSourceCallbackReference, goal NativeSourceGoal, d goalpolicy.OriginalGoalPolicy) (*NativeSourceGoalEvaluation, error) {
@@ -173,7 +171,7 @@ func (s *nativeSourceResolutionSession) observeNativeSourceCityEvaluation(ref Na
 	if err != nil {
 		return nil, err
 	}
-	if len(ids) != 1 || ids[0] != goal.TargetCityID {
+	if !slices.Contains(ids, goal.TargetCityID) {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	city, exists := cityByID(*s.state, goal.TargetCityID)
@@ -198,8 +196,13 @@ func (s *nativeSourceResolutionSession) observeNativeSourceCityEvaluation(ref Na
 		return nil, err
 	}
 	x, y, known := area.Center()
-	if !known || x != goal.X || y != goal.Y {
+	if !known {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	center := nativeSourceCityCenter{X: x, Y: y}
+	distance, err := nativeSourceCityCenterDistance(*s.state, goal, center)
+	if err != nil {
+		return nil, err
 	}
 	units, err := SourceActorUnitRoster(*s.state, s.actor)
 	if err != nil {
@@ -229,7 +232,8 @@ func (s *nativeSourceResolutionSession) observeNativeSourceCityEvaluation(ref Na
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	analysis := cursor.MapAnalysis
-	if analysis.SingletonRankCityID != city.ID || analysis.Callback.PlayerRound != ref.PlayerRound || analysis.Callback.ParticipantInvocation != ref.ParticipantInvocation || analysis.Callback.FrameGeneration >= ref.FrameGeneration || analysis.Maxima.ValueIncomplete {
+	_, mapped := nativeSourceProductionRanks(cursor, city.ID)
+	if !mapped || analysis.Callback.PlayerRound != ref.PlayerRound || analysis.Callback.ParticipantInvocation != ref.ParticipantInvocation || analysis.Callback.FrameGeneration >= ref.FrameGeneration || analysis.Maxima.ValueIncomplete {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	var cell *NativeObservedAnalysisCell
@@ -272,6 +276,12 @@ func (s *nativeSourceResolutionSession) observeNativeSourceCityEvaluation(ref Na
 	}
 	v, m := cell.Values, analysis.Maxima
 	in := &NativeSourceCityEvaluation{ChokePointUnknown: chokeUnknown, MapCallback: analysis.Callback, Strategy: cursor.CurrentStrategy, Gold: int64(n.Gold), Converted: city.ConvertedToPlayerID != "", Franchised: cityFranchiseOwnerID(*city) != "", Estimated: analysis.Incomplete || v.Estimated || m.Estimated, Facts: NativeSourcePriorityFacts{CanUseSea: true, Threat: int32(v.Threat), MaxThreat: int32(m.Threat), EnemyValue: float64(v.EnemyValue), MaxEnemyValue: float64(m.EnemyValue), AlliedValue: float64(v.AlliedValue), MaxAlliedValue: float64(m.AlliedValue), Power: float64(v.Power), MaxPower: float64(m.Power), ChokePoint: choke}}
+	if distance != 0 {
+		in.Center = &center
+		in.Facts.HomeSquaredDistance = distance
+		in.Facts.EnemySquaredDistance = distance
+		in.Estimated = true
+	}
 	in.Facts.Complete, err = nativeSourceCityGoalComplete(s.ctx, *in, d)
 	if err != nil {
 		return nil, err
@@ -311,6 +321,12 @@ func validateNativeSourceCityEvaluationWithRefs(goal NativeSourceGoal, refs *nat
 	}
 	if err := refs.validate(e.Callback); err != nil {
 		return err
+	}
+	if center := e.City.Center; center != nil {
+		d, err := nativeSourceCityCenterDistance(state, goal, *center)
+		if err != nil || d == 0 || d != e.City.Facts.HomeSquaredDistance {
+			return ErrNativeSourceFrameUnavailable
+		}
 	}
 	m := e.City.MapCallback
 	if m.Version != rules.NativeSourceEventsVersion || m.EventKind != NativeSourceEventBeginTurn || m.CallbackOrdinal != 5 || m.FrameStage != NativeSourceStageCallback || m.FrameTurn != e.Callback.FrameTurn || m.FrameGeneration == 0 || m.MatchCycle != 0 || m.SubjectID != "" || m.Callback != NativeSourceCallbackMapAnalysis || m.Actor != actor || m.EventActor != actor || m.RulesHash != state.Rules.ContentHash || m.NativeIdentityHash != e.Callback.NativeIdentityHash || m.ProgramHash != e.Callback.ProgramHash || m.PlayerRound != e.Callback.PlayerRound || m.ParticipantInvocation != e.Callback.ParticipantInvocation || m.FrameGeneration >= e.Callback.FrameGeneration || m.EventSerial == 0 || m.EventSerial >= e.Callback.EventSerial {

@@ -99,7 +99,7 @@ func nativeSourceSettlementPosition(state State, goal NativeSourceGoal) (Tile, b
 
 func nativeSourceSettlementApproach(ctx context.Context, state State, unit Unit, army Army, target Tile, runtime *rules.RuntimeRules) (Tile, bool, error) {
 	order := MovementOrder{PlayerID: unit.OwnerID, UnitID: unit.ID, ArmyID: army.ID, UnitIDs: []string{unit.ID}, TileID: unit.TileID, TargetX: target.X, TargetY: target.Y}
-	route, known := prepareMovementRoute(state, order, runtime, nil)
+	route, known := prepareObservedArmyRoute(state, order, runtime)
 	if !known {
 		return Tile{}, false, nil
 	}

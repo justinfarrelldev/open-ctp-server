@@ -956,6 +956,15 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 	if err := preflightNativeTransitBody(state, command, runtime); err != nil {
 		return "", nil, nil, err
 	}
+	if a := sources.nativeParticipantProgress; a != nil && a.batchTask != nil {
+		blocked, err := nativeSourceBatchStepBlocked(*state, command, a)
+		if err != nil {
+			return "", nil, nil, err
+		}
+		if blocked {
+			return eventNativeBatchMoveFailed, canonicalPayload(command.Payload), nil, nil
+		}
+	}
 	physicalRecorder := beginAIPhysicalBody(state, command, runtime)
 	eventType := "command.accepted"
 	eventPayload := canonicalPayload(command.Payload)

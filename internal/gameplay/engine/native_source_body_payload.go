@@ -94,6 +94,15 @@ func NormalizeNativeSourceBodyPayload(kind string, raw json.RawMessage) (json.Ra
 			return nil, fmt.Errorf("invalid strategic opportunity body")
 		}
 		return json.Marshal(map[string]string{"unit_id": unit, key: target})
+	case CommandCombat:
+		var p combatPayload
+		if err := decodePhysicalOrderObject(raw, map[string]any{"attacker_army_id": &p.AttackerArmyID, "target_tile_id": &p.TargetTileID, "combat_version": &p.Version}); err != nil {
+			return nil, err
+		}
+		if p.Version != CellCombatVersion || !physicalBodyToken(p.AttackerArmyID) || !physicalBodyToken(p.TargetTileID) {
+			return nil, fmt.Errorf("invalid source field combat body")
+		}
+		return sortedSourceBody(p)
 	case CommandBombard:
 		p, err := decodeNativeSourceBombardBody(raw)
 		if err != nil {

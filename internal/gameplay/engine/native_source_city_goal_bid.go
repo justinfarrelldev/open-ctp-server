@@ -115,7 +115,7 @@ func nativeSourceZeroStepMoveOrder(o rules.RuntimeOrderDefinition) bool {
 
 func nativeSourceObservedArmyApproach(ctx context.Context, state State, army Army, unit Unit, target Tile, r *rules.RuntimeRules) (Tile, bool, error) {
 	order := MovementOrder{PlayerID: unit.OwnerID, UnitID: unit.ID, ArmyID: army.ID, UnitIDs: []string{unit.ID}, TileID: unit.TileID, TargetX: target.X, TargetY: target.Y}
-	route, ok := prepareMovementRoute(state, order, r, nil)
+	route, ok := prepareObservedArmyRoute(state, order, r)
 	if !ok {
 		return Tile{}, false, nil
 	}

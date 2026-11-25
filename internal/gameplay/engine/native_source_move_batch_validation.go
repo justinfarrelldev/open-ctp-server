@@ -77,21 +77,34 @@ func validateNativeSourceMoveBatch(state State, w *NativeSourceSchedulerWork, p 
 		bound := live && army.OwnerID == p.Callback.Actor && slices.Equal(army.UnitIDs, []string{o.UnitID})
 		if !bound {
 			bound = slices.ContainsFunc(w.AgentDeaths, func(d NativeSourceAgentDeath) bool {
-				return d.UnitID == o.UnitID && d.ArmyID == o.ArmyID && d.Callback.Actor == p.Callback.Actor && d.Callback.FrameGeneration > p.Callback.FrameGeneration
+				// CombatKill runs on the attacker, even for a defender's
+				// army. Bind its retained birth to this batch owner's identity.
+				ownerBound := d.Callback.Actor == p.Callback.Actor
+				if d.Callback.Callback == NativeSourceCallbackCombatKill {
+					ownerBound = d.Birth.NativeIdentityHash == p.Callback.NativeIdentityHash
+				}
+				return ownerBound && d.UnitID == o.UnitID && d.ArmyID == o.ArmyID && d.Callback.FrameGeneration > p.Callback.FrameGeneration
 			})
 		}
 		from, exists := tileByID(state, o.From)
 		if !bound || !exists {
 			return ErrNativeSourceFrameUnavailable
 		}
-		ok := o.To != ""
+		destination := o.To
+		if o.BlockedTo != "" {
+			if destination != "" || o.DeferredGoal != "" {
+				return ErrNativeSourceFrameUnavailable
+			}
+			destination = o.BlockedTo
+		}
+		ok := destination != ""
 		if ok {
-			to, exists := tileByID(state, o.To)
+			to, exists := tileByID(state, destination)
 			if !exists || !state.adjacent(from, to) {
 				return ErrNativeSourceFrameUnavailable
 			}
 		}
-		if !physicalBodyToken(o.UnitID) || !physicalBodyToken(o.From) || ok && (o.From == o.To || !physicalBodyToken(o.To) || o.CommandID != NativeSourceMatchingCommandID(o.TaskID, p.Callback)) || !ok && o.CommandID != "" {
+		if !physicalBodyToken(o.UnitID) || !physicalBodyToken(o.From) || ok && (o.From == destination || !physicalBodyToken(destination) || o.CommandID != NativeSourceMatchingCommandID(o.TaskID, p.Callback)) || !ok && o.CommandID != "" {
 			return ErrNativeSourceFrameUnavailable
 		}
 		s, _, err = resolveNativeSourceBatchOffer(ctx, s, b.Offers[:i], o)
@@ -129,7 +142,7 @@ func validateNativeSourceBatchWork(state State, w *NativeSourceSchedulerWork, p 
 		return ErrNativeSourceFrameUnavailable
 	}
 	for _, offer := range b.Offers {
-		if offer.To == "" {
+		if offer.To == "" && offer.BlockedTo == "" {
 			if offer.ExpectedWorkHash != "" || offer.WorkHash != "" {
 				return ErrNativeSourceFrameUnavailable
 			}
@@ -142,14 +155,29 @@ func validateNativeSourceBatchWork(state State, w *NativeSourceSchedulerWork, p 
 		head.Hash = offer.WorkHash
 	}
 	if w.Matching == p && (cp.Pending != nil || state.NativeSourceTurn != nil && state.NativeSourceTurn.Generation == p.Callback.FrameGeneration) {
-		for _, o := range b.Offers {
-			if o.To == "" {
+		// A released army can receive a later task. Check its latest body
+		// against the world and earlier attempts against the later origin.
+		origins := map[string]string{}
+		for i := len(b.Offers) - 1; i >= 0; i-- {
+			o := b.Offers[i]
+			if o.To == "" && o.BlockedTo == "" {
 				continue
 			}
-			unit, ok := unitByID(state, o.UnitID)
-			if !ok || unit.OwnerID != p.Callback.Actor || unit.ArmyID != o.ArmyID || unit.TileID != o.To {
-				return ErrNativeSourceFrameUnavailable
+			location := o.To
+			if o.BlockedTo != "" {
+				location = o.From
 			}
+			if from, later := origins[o.UnitID]; later {
+				if location != from {
+					return ErrNativeSourceFrameUnavailable
+				}
+			} else {
+				unit, ok := unitByID(state, o.UnitID)
+				if !ok || unit.OwnerID != p.Callback.Actor || unit.ArmyID != o.ArmyID || unit.TileID != location {
+					return ErrNativeSourceFrameUnavailable
+				}
+			}
+			origins[o.UnitID] = o.From
 		}
 		if state.NativeSourceTurn == nil || state.NativeSourceTurn.Generation != p.Callback.FrameGeneration || head != *nativeSourceBatchWork(state, p.Callback.Actor) {
 			return ErrNativeSourceFrameUnavailable

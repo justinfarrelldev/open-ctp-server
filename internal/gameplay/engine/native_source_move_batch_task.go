@@ -108,3 +108,48 @@ func nativeSourceBatchProposalMatches(cmd *Command, task *NativeSourceMatchingTa
 	var p moveUnitPayload
 	return decodePhysicalOrderObject(cmd.Payload, map[string]any{"unit_id": &p.UnitID, "path": &p.Path}) == nil && p.UnitID == task.UnitID && slices.Equal(p.Path, []string{task.NextTileID})
 }
+
+const eventNativeBatchMoveFailed = "unit.move_failed"
+
+// World occupancy may reject the already admitted step. It must not enter the
+// observer's route search, nor start an ordinary body or reveal the blocker.
+func nativeSourceBatchStepBlocked(state State, cmd Command, a *NativeParticipantProgressAdmission) (bool, error) {
+	if state.NativeSourcePreflight || !a.callbackBody || a.origin == nil || a.origin.purpose != nativeParticipantExecute || !nativeSourceBatchProposalMatches(&cmd, a.batchTask, a.origin.scope.SourceCallback) {
+		return false, ErrNativeSourceFrameUnavailable
+	}
+	if err := activeActor(state, cmd.ActorPlayerID); err != nil {
+		return false, err
+	}
+	u, ok := unitByID(state, a.batchTask.UnitID)
+	if !ok || u.OwnerID != cmd.ActorPlayerID || u.TileID != a.batchFrom {
+		return false, ErrNativeSourceFrameUnavailable
+	}
+	tile := a.batchTask.NextTileID
+	city, present := cityByTile(state, tile)
+	return (present && city.OwnerID != cmd.ActorPlayerID) || occupiedByEnemy(state, cmd.ActorPlayerID, tile), nil
+}
+
+func nativeSourceBatchBodyOffer(a *NativeParticipantProgressAdmission, u Unit, event string, trackWork bool) (NativeSourceMoveOffer, error) {
+	task := a.batchTask
+	cmd := a.origin.scope.Command
+	o := NativeSourceMoveOffer{TaskID: task.TaskID, ArmyID: u.ArmyID, UnitID: u.ID, From: a.batchFrom, CommandID: cmd.ID}
+	if !nativeSourceBatchProposalMatches(&cmd, task, a.origin.scope.SourceCallback) || o.From == task.NextTileID {
+		return o, ErrNativeSourceFrameUnavailable
+	}
+	switch {
+	case event == eventNativeBatchMoveFailed && u.TileID == o.From:
+		o.BlockedTo = task.NextTileID
+	case event == EventUnitMoved && u.TileID == task.NextTileID:
+		o.To = u.TileID
+	default:
+		return o, ErrNativeSourceFrameUnavailable
+	}
+	if trackWork {
+		if cmd.AI == nil {
+			return o, ErrNativeSourceFrameUnavailable
+		}
+		o.ExpectedWorkHash = cmd.AI.ExpectedHash
+		o.WorkHash = cmd.AI.Next.ContentHash
+	}
+	return o, nil
+}

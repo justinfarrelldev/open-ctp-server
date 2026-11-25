@@ -107,6 +107,16 @@ func (s *nativeSourceResolutionSession) checkMiscTargets() (bool, error) {
 	if err := handler.appendSourcePositionGoals(ref, inputs); err != nil {
 		return false, err
 	}
+	nextSequence := candidate.NativeSourceTurn.Scheduler.NextGoalSequence
+	attack, _ := program.Record("Goal", nativeFieldAttackGoal)
+	if err := handler.refreshNativeFieldObjective(ref, elements, attack); err != nil {
+		return false, err
+	}
+	if candidate.NativeSourceTurn.Scheduler.NextGoalSequence != nextSequence {
+		if err := validateNativeSourceSchedulerState(candidate, s.runtime); err != nil {
+			return false, err
+		}
+	}
 	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackBeginSales); err != nil {
 		return false, err
 	}

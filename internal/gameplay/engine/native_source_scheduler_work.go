@@ -499,6 +499,9 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 			}
 			city, exists := cityByID(*trial.state, goal.TargetCityID)
 			if !exists || city.OwnerID != s.actor {
+				if err := trial.removeNativeSourceInvalidGoal(ref, slot.Work, goal); err != nil {
+					return err
+				}
 				continue
 			} // actual Get_Invalid city/owner branch
 			if len(slot.Work.Squads) != 0 || len(slot.Work.NewSquads) != 0 || slot.Work.TotalAgents != 0 || slot.Work.CommittedAgents != 0 {

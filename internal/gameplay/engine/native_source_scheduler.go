@@ -24,12 +24,14 @@ type NativeSourceSchedulerState struct {
 	Slots            []NativeSourceSchedulerSlot `json:"slots"`
 }
 type NativeSourceSchedulerSlot struct {
+	FieldObjective     *NativeSourceGoal                     `json:"field_objective,omitempty"`
 	InitialSquadBirths *NativeSourceInitialSquadBirthArchive `json:"initial_squad_births,omitempty"`
 	Work               *NativeSourceSchedulerWork            `json:"work,omitempty"`
 	Goals              []NativeSourceGoal                    `json:"goals"`
 	NewGoals           []NativeSourceGoal                    `json:"new_goals"`
 }
 type NativeSourceGoal struct {
+	TargetArmyID        string                        `json:"target_army_id,omitempty"`
 	SettlementValue     *float64                      `json:"settlement_value,omitempty"`
 	SettlementEstimated bool                          `json:"settlement_estimated,omitempty"`
 	TargetCityID        string                        `json:"target_city_id,omitempty"`
@@ -78,6 +80,7 @@ func (p *NativeSourceGoal) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func cloneNativeSourceSchedulerSlot(p NativeSourceSchedulerSlot) NativeSourceSchedulerSlot {
+	p.FieldObjective = copyMapValue(p.FieldObjective)
 	p.Goals = slices.Clone(p.Goals)
 	p.NewGoals = slices.Clone(p.NewGoals)
 	for i := range p.Goals {
@@ -186,7 +189,11 @@ func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
 		if slot.Goals == nil || slot.NewGoals == nil {
 			return fmt.Errorf("unknown native scheduler goal class")
 		}
-		for groupIndex, group := range [][]NativeSourceGoal{slot.Goals, slot.NewGoals} {
+		groups := [][]NativeSourceGoal{slot.Goals, slot.NewGoals}
+		if slot.FieldObjective != nil {
+			groups = append(groups, []NativeSourceGoal{*slot.FieldObjective})
+		}
+		for groupIndex, group := range groups {
 			previous := uint64(0)
 			for _, goal := range group {
 				if groupIndex == 1 && goal.Sequence <= previous {
@@ -227,6 +234,12 @@ func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
 					return fmt.Errorf("position goal has city origin")
 				}
 				definition, known := nativePositionGoalDefinition(program, goal.TypeID, ref.Callback)
+				if groupIndex == 2 {
+					definition, known = program.Record("Goal", goal.TypeID)
+					known = known && nativeFieldAttackDefinition(definition) && physicalBodyToken(goal.TargetArmyID) && goal.Evaluation == nil && goal.SettlementValue == nil && goal.TargetCityID == "" && ref.Callback == NativeSourceCallbackMiscTargets
+				} else if goal.TargetArmyID != "" {
+					return ErrNativeSourceFrameUnavailable
+				}
 				if !known || definition.Ordinal != goal.TypeIndex {
 					return fmt.Errorf("native source goal lost pinned target definition")
 				}

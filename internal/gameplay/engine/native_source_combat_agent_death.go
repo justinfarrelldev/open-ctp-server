@@ -39,8 +39,8 @@ func (s *nativeSourceResolutionSession) prepareNativeCombatAgentRetirement(unit 
 	if w == nil {
 		return nil, nil
 	}
-	if len(w.Matches) != 0 || w.CommittedAgents != 0 {
-		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	if err := s.validateCombatRetirementWork(owner, w, ref); err != nil {
+		return nil, err
 	}
 	cursor, err := nativeParticipantCursorFor(*s.state, unit.OwnerID, s.runtime)
 	if err != nil || cursor == nil || cursor.SourceRound == nil {
@@ -98,4 +98,24 @@ func (s *nativeSourceResolutionSession) prepareNativeCombatAgentRetirement(unit 
 		s.state.NativeSourceTurn.Scheduler.Slots[index].Work = w
 		return nil
 	}, nil
+}
+
+// Retained bids are not commitments. Only the casualty owner's replayed
+// allocation can prove that traversal exhausted them without executing a task.
+func (s *nativeSourceResolutionSession) validateCombatRetirementWork(owner Player, w *NativeSourceSchedulerWork, kill NativeSourceCallbackReference) error {
+	if w.CommittedAgents != 0 {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	p := w.Matching
+	if p != nil && p.NoMatch {
+		if owner.Controller != ControllerAI || p.Human || p.Batch != nil || p.Callback.FrameGeneration >= kill.FrameGeneration || p.Callback.EventSerial >= kill.EventSerial || w.Sort != nil && w.Sort.Callback.FrameGeneration > p.Callback.FrameGeneration {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if len(w.Matches) != 0 && owner.ID == s.actor && (!s.strategicComplete || s.command == nil || s.command.ID != NativeStrategicOpportunityCommandID(p.Callback)) {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+	} else if len(w.Matches) != 0 || p != nil && !p.Human && !nativeSourceMatchingRetired(w) {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	return validateNativeSourceMatchingWork(*s.state, owner.ID, w, s.runtime)
 }

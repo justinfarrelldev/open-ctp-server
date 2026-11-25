@@ -48,7 +48,7 @@ func TestGovernorMakeRoomMovesAffordableWholeArmyOrWaits(t *testing.T) {
 			case "undetected city":
 				s.Cities = append(s.Cities, City{ID: "foreign", OwnerID: "player-b", TileID: "t1", NativeEconomy: &NativeCityEconomyState{}})
 				a := s.Armies[0]
-				p, _ := prepareGovernorRoomRoute(s, MovementOrder{UnitID: a.UnitIDs[0], PlayerID: "player-a", UnitIDs: a.UnitIDs}, r)
+				p, _ := prepareObservedArmyRoute(s, MovementOrder{UnitID: a.UnitIDs[0], PlayerID: "player-a", UnitIDs: a.UnitIDs}, r)
 				to, found, err := governorRoomDestination(context.Background(), p, s.Tiles[0])
 				if err != nil || !found || to.ID != "t1" {
 					t.Fatal("governor inspected an undetected city", to.ID, err)

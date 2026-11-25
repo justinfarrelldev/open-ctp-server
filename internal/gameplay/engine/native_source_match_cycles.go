@@ -341,7 +341,14 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 				return false, err
 			}
 			if o != nil {
-				return true, nil
+				if trial.combat == nil {
+					return true, nil
+				}
+				if err := trial.queueNativeFieldCombat(ref, *o); err != nil {
+					return false, err
+				}
+			} else if trial.combat != nil {
+				return false, ErrNativeSourceFrameUnavailable
 			}
 		}
 		if err := trial.finishSourceMatchingActions(ref, bombardChecked); err != nil {

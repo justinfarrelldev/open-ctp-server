@@ -23,6 +23,11 @@ func TestNativeFieldBattleAdmissionIgnoresDistantCities(t *testing.T) {
 	if err := nativeCellCombatBodyInputs(state, target, rt); err != nil {
 		t.Fatalf("unrelated capital blocked a field battle: %v", err)
 	}
+	state.Players[0].Controller = ControllerAI
+	if err := nativeCellCombatBodyInputs(state, target, rt); err == nil {
+		t.Fatal("AI entered the human physical combat body")
+	}
+	state.Players[0].Controller = ControllerHuman
 	state.Cities[0].TileID = "field"
 	if err := nativeCellCombatBodyInputs(state, target, rt); err == nil {
 		t.Fatal("field-battle entry accepted an unjoined city capture")

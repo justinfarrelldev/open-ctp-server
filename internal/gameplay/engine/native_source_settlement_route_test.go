@@ -76,6 +76,16 @@ func TestNativeSettlementTaskRechecksAfterApproach(t *testing.T) {
 	if err != nil || move.OrderID != "ORDER_MOVE" || move.NextTileID != "site" || !move.ApproachSettlement {
 		t.Fatalf("approach %+v %v", move, err)
 	}
+	// Garrison and rally approaches share the observed one-step planner. A
+	// foreign city absent from detection must not change its choice.
+	r.Movement.RetailMovementVersion = 1
+	state.Cities = []City{{ID: "undetected", OwnerID: "foreign", TileID: "site", NativeEconomy: &NativeCityEconomyState{}}}
+	step, ok, err := nativeSourceObservedArmyApproach(context.Background(), state, army, *unit, state.Tiles[1], r)
+	if err != nil || !ok || step.ID != "site" {
+		t.Fatal("hidden city vetoed observer approach", step.ID, ok, err)
+	}
+	state.Cities = nil
+	r.Movement.RetailMovementVersion = 0
 	unit.TileID = "site"
 	found, err := task()
 	if err != nil || found.OrderID != "ORDER_SETTLE" || found.CityName == "" || found.GoalID != move.GoalID {

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -28,6 +29,8 @@ func isStrategicOpportunitySubmission(c *Command) bool {
 func (o NativeStrategicOpportunity) Payload() json.RawMessage {
 	p := map[string]any{"unit_id": o.UnitID}
 	switch o.Kind {
+	case CommandCombat:
+		p = map[string]any{"combat_version": CellCombatVersion, "attacker_army_id": o.Target, "target_tile_id": o.TileID}
 	case CommandEmbark:
 		p["boarding_version"] = ArmyBoardingVersion
 		p["passenger_unit_ids"] = []string{o.UnitID}
@@ -84,12 +87,35 @@ func strategicOpportunityAtCallback(s State, ref NativeSourceCallbackReference, 
 		return nil, ErrNativeSourceFrameUnavailable
 	}
 	slot := s.NativeSourceTurn.Scheduler.Slots[*p.NativeIndex]
-	if slot.Work == nil || slot.Work.Coastal != nil || slot.Work.Matching != nil || slot.Work.CommittedAgents != 0 || len(slot.Work.Matches) != 0 || len(slot.NewGoals) != 0 {
+	if slot.Work == nil || slot.Work.Coastal != nil || slot.Work.CommittedAgents != 0 || len(slot.NewGoals) != 0 {
+		return nil, nil
+	}
+	fieldOnly := slot.Work.Matching != nil
+	// A completed NoMatch may retain noncontributing plans. Only its own
+	// final callback, never a live auction or previous pass, is idle.
+	if pass := slot.Work.Matching; pass != nil {
+		if !pass.NoMatch || pass.Callback != ref {
+			return nil, nil
+		}
+	} else if len(slot.Work.Matches) != 0 {
 		return nil, nil
 	}
 	for _, goal := range slot.Goals {
-		if nativeSourceFieldGoal(goal) || !nativeSourceUnrankedGoal(goal) {
+		if nativeSourceFieldGoal(goal) {
+			fieldOnly = true
+		} else if !nativeSourceUnrankedGoal(goal) && slot.Work.Matching == nil {
 			return nil, nil
+		}
+	}
+	if fieldOnly {
+		if slot.FieldObjective == nil {
+			return nil, nil
+		}
+		if t, _, err := nativeSourceCoastalOffer(context.Background(), s, p.ID, slot.Work, ref, r); t != nil || err != nil {
+			return nil, err
+		}
+		if t, err := nativeSourceRallyOffer(context.Background(), s, p.ID, slot.Work, ref, r); t != nil || err != nil {
+			return nil, err
 		}
 	}
 	ids, err := SourceActorUnitRoster(s, p.ID)
@@ -117,8 +143,15 @@ func strategicOpportunityAtCallback(s State, ref NativeSourceCallbackReference, 
 		}
 		if u.TransportID == "" {
 			a, ok := armyByID(&s, u.ArmyID)
-			if !ok || !nativeSingletonMember(*u, a) || !nativeArmyOrdersKnownEmpty(*a) || a.NativeBegin == nil || a.NativeBegin.InSpace || a.NativeBegin.Pirating || a.NativeBegin.ExecutedThisTurn {
+			if !ok || !nativeArmyOrdersKnownEmpty(*a) || a.NativeBegin == nil || a.NativeBegin.InSpace || a.NativeBegin.Pirating {
 				return nil, nil
+			}
+			if !nativeSingletonMember(*u, a) || a.NativeBegin.ExecutedThisTurn {
+				if slot.FieldObjective == nil {
+					return nil, nil
+				}
+				fieldOnly = true
+				continue
 			}
 		}
 		own = append(own, *u)
@@ -128,7 +161,16 @@ func strategicOpportunityAtCallback(s State, ref NativeSourceCallbackReference, 
 			return nil, nil
 		}
 	}
-	o := observedStrategicOpportunity(s, p.ID, own)
+	var o *NativeStrategicOpportunity
+	if g := slot.FieldObjective; g != nil {
+		o, err = nativeFieldApproachAtCallback(s, ref, own, slot, r)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if o == nil && !fieldOnly {
+		o = observedStrategicOpportunity(s, p.ID, own)
+	}
 	if o == nil {
 		return nil, nil
 	}
@@ -338,12 +380,22 @@ func (request NativeParticipantProgressRequest) NativeStrategicOpportunity() (*N
 }
 
 func finishStrategicOpportunity(s *State, a *NativeParticipantProgressAdmission, event string, sources Sources) error {
-	if sources.nativeSourceSession == nil || a.origin == nil || a.origin.scope.SourceCallback == nil || !a.strategicOpportunity.applied(*s, event) {
+	if sources.nativeSourceSession == nil || a.origin == nil || a.origin.scope.SourceCallback == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	ref := *a.origin.scope.SourceCallback
 	bound := *sources.nativeSourceSession
 	bound.state, bound.sources = s, sources
+	if a.strategicOpportunity.Kind == CommandCombat {
+		c := s.NativeSourceTurn.Events.Combat
+		if event != EventCombatResolved || a.proposal == nil || c == nil || c.Stage != "complete" || c.CommandID != a.proposal.ID || c.Generation != ref.FrameGeneration || c.Actor != ref.Actor || c.ArmyID != a.strategicOpportunity.Target || c.TileID != a.strategicOpportunity.TileID {
+			return ErrNativeSourceFrameUnavailable
+		}
+		return finishNativeSourceOpportunityCloseout(*s, bound.actor, ref, bound.runtime)
+	}
+	if !a.strategicOpportunity.applied(*s, event) {
+		return ErrNativeSourceFrameUnavailable
+	}
 	if err := ValidateNativeSourceCallbackReference(*s, ref, NativeSourceCallbackMatchResources, bound.actor); err != nil {
 		return err
 	}

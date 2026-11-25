@@ -61,6 +61,9 @@ func validateNativeSourceDirectorEnd(state State, runtime *rules.RuntimeRules) e
 				count++
 			}
 		}
+		if c := h.Events.Combat; c != nil && c.Actor == a.Actor && c.Generation == r.FrameGeneration && c.CommandID == NativeStrategicOpportunityCommandID(r) {
+			count += nativeCombatPendingCount(c)
+		}
 		if count != h.Director.GameActions.Count {
 			return fmt.Errorf("Director wait lost actual pending army GEVs")
 		}

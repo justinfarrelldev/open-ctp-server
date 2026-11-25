@@ -21,3 +21,8 @@ Reloading the retained Ghandi year-three human frontier at revision 27 in TEMP P
 - [x] Basic tests cover mixed selection, partial force rollback, deferred demand, stale work, physical mismatches and wrong-body rejection. Disposable mechanics evidence exercised an actual settler move followed by a guard move; this is not an integrated source-game replay.
 
 Limits: heterogeneous **armies in a force** are supported; each physical mover and registered scheduler squad must still be a singleton. No arbitrary grouping, queued-child interleaving, combat, global transport or hidden-route oracle. A child outside its writer's supported shape can defer again. The existing history cap applies; no long-running load or service soak was performed.
+
+### Locked mixed-batch step obstruction
+- [x] Reproduce a concealed occupant blocking an already selected ordinary move.
+- [x] Publish the failed attempt through work CAS and release only its scheduler task.
+- [x] Verify a second squad moves and the checkpoint resumes without a fabricated move.

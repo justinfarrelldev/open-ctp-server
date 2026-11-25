@@ -490,6 +490,9 @@ func applyCellCombat(state *State, command Command, p combatPayload, sources Sou
 		if ctx == nil {
 			return nil, nil, ErrNativeSourceFrameUnavailable
 		}
+		if a := sources.nativeParticipantProgress; a != nil && a.strategicOpportunity != nil {
+			return runNativeSourceFieldCombat(state, command, p, sources, runtime)
+		}
 		return runNativeSourceCellCombat(ctx, state, command, p, sources, runtime)
 	}
 	execution, err := beginCellCombatExecution(state, command, p, sources, runtime)

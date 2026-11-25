@@ -61,7 +61,7 @@ func governorMoveCrowdedArmy(ctx context.Context, s *State, c City, roster []str
 	}
 	sort.SliceStable(armies, func(i, j int) bool { return len(armies[i].UnitIDs) < len(armies[j].UnitIDs) })
 	for _, a := range armies {
-		p, ok := prepareGovernorRoomRoute(*s, MovementOrder{UnitID: a.UnitIDs[0], PlayerID: c.OwnerID, UnitIDs: a.UnitIDs}, r)
+		p, ok := prepareObservedArmyRoute(*s, MovementOrder{UnitID: a.UnitIDs[0], PlayerID: c.OwnerID, UnitIDs: a.UnitIDs}, r)
 		if !ok {
 			return ErrNativeSourceFrameUnavailable
 		}
@@ -97,22 +97,6 @@ func governorMoveCrowdedArmy(ctx context.Context, s *State, c City, roster []str
 		return nil
 	}
 	return nil
-}
-
-func prepareGovernorRoomRoute(s State, order MovementOrder, r *rules.RuntimeRules) (*preparedMovementRoute, bool) {
-	visible := MovementSight(s, order.PlayerID, false)
-	known := s
-	known.Cities = nil
-	for _, c := range s.Cities {
-		if observedPhysicalCity(s, order.PlayerID, visible, c) {
-			known.Cities = append(known.Cities, c)
-		}
-	}
-	p, ok := prepareMovementRoute(known, order, r, nil)
-	if ok {
-		p.visible = visible
-	}
-	return p, ok
 }
 
 // Choose from the owner's visible, peaceful neighbors without consulting
