@@ -939,7 +939,11 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "b18bf2cdf3f6aa5d503c5ec59d2ce810b8e0e048837d495146a8cb18dd4e73a1"
+      "sha256": "a05d1a0da6d8e3cec678f2ee7a525667205297ce17b499babd478f83cb77a6d7"
+    },
+    {
+      "path": "internal/gameplay/engine/city_center_yield.go",
+      "sha256": "c12ebfb6e0dbbea2c8780651d683fd07a1df3819a869dec7cffd141bc8c93467"
     },
     {
       "path": "internal/gameplay/engine/city_names.go",
@@ -1674,6 +1678,10 @@
       "sha256": "cf6b4035ad1cb7a46ecdfd2d2699e89ba78f3b602d9cc32b95b30120f662e998"
     },
     {
+      "path": "internal/gameplay/rules/city_center_yield_json.go",
+      "sha256": "48b66e93ae36a7462814057a87e0950906a8d321bbc414cbf5505e57c5edfb0f"
+    },
+    {
       "path": "internal/gameplay/rules/city_defense.go",
       "sha256": "015b18deeb7d018b5f20dd402a6c3a70ebb7fa21915d3098e6bb4eb4d3d385c2"
     },
@@ -1983,7 +1991,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
-      "sha256": "982b44d37c06055f4a2792bf75abee90e9ef6cd7587256a9784dfe2f862a892e"
+      "sha256": "7b2a0d951c1282731cd63595239ca6e466ed6be6cf32730a2210fced0576a3ac"
     },
     {
       "path": "internal/gameplay/rules/rules.go",
@@ -1991,11 +1999,11 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "210135efb7d5426c3360fbb908d85c1d005b13f66bb8083223d7460bb07e3bd5"
+      "sha256": "493abb07e09ec92f9dcbb16379744840060e58420ff8c43f0c55d32654442888"
     },
     {
       "path": "internal/gameplay/rules/runtime_clone_generated.go",
-      "sha256": "bfcccaece3b965dcb2f6602c9c89dc56dcee1ece9cb3c7f5c7d5b4a7e689a7a1"
+      "sha256": "15569a7847b784ea82c9b881670d9cc15cd38d52a269bdc8b1d083b859f508df"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",

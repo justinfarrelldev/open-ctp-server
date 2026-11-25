@@ -297,7 +297,12 @@ type RuntimeGovernmentDefinition struct {
 	MaxSciencePercent         *int                          `json:"max_science_percent,omitempty"`
 }
 
+// AdditiveCityCenterYieldVersion selects released base+city+river cell yields.
+// Omission retains immutable legacy pin behavior.
+const AdditiveCityCenterYieldVersion = "ctp2-additive-city-center-v1"
+
 type RuntimeMovement struct {
+	CityCenterYieldVersion string `json:"city_center_yield_version,omitempty"`
 	SettlementScoreVersion string `json:"settlement_score_version,omitempty"`
 	// RetailMovementVersion 1 enables released foreign-terrain and first-move rules.
 	// Zero preserves immutable legacy pins.
@@ -682,6 +687,9 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 	if err := validateNativeUnitHealthJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
+	if err := validateCityCenterYieldJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validateNativeTurnConstantsJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
@@ -997,6 +1005,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 	}
 	if runtime.RandomPolicy != "" && runtime.RandomPolicy != ctp2rng.Version {
 		return errors.New("unsupported runtime random policy")
+	}
+	if runtime.Movement.CityCenterYieldVersion != "" && runtime.Movement.CityCenterYieldVersion != AdditiveCityCenterYieldVersion {
+		return errors.New("unsupported city-center yield version")
 	}
 	if runtime.Movement.RetailMovementVersion < 0 || runtime.Movement.RetailMovementVersion > 1 {
 		return errors.New("unsupported retail movement version")

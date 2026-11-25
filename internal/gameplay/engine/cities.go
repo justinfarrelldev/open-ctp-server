@@ -3863,6 +3863,9 @@ func cityTileYieldWithRuntime(state State, tileID string, runtime *rules.Runtime
 	return cityTileYieldAtTile(state, tile, runtime)
 }
 func cityTileYieldAtTile(state State, tile Tile, runtime *rules.RuntimeRules) (Yield, error) {
+	if runtime != nil && runtime.Movement.CityCenterYieldVersion != "" {
+		return additiveTerrainTileYield(state, tile, runtime, true)
+	}
 	if runtime == nil {
 		return terrainYieldAtTile(state, tile, nil)
 	}
@@ -3887,6 +3890,9 @@ func terrainYieldWithRuntime(state State, tileID string, runtime *rules.RuntimeR
 	return terrainYieldAtTile(state, tile, runtime)
 }
 func terrainYieldAtTile(state State, tile Tile, runtime *rules.RuntimeRules) (Yield, error) {
+	if runtime != nil && runtime.Movement.CityCenterYieldVersion != "" {
+		return additiveTerrainTileYield(state, tile, runtime, false)
+	}
 	terrainID := effectiveTerrainAtTile(state, tile)
 	if runtime != nil {
 		if terrain, ok := runtime.Movement.Terrain(terrainID); ok && (terrain.Food != 0 || terrain.Production != 0 || terrain.Gold != 0) {

@@ -43,8 +43,9 @@ All six remain required alongside the existing AI/performance/combat gates.
   `65808cb7`; reverified the mask oracle, viewer planner, ordinary/retained
   engine paths, and Coracle/Longship PostgreSQL movement in all four modes.
   Full native AI lifecycle and the shared playtest gates remain separate.
-- [ ] Correct/version additive city-center yields; align actual production,
+- [x] Correct/version additive city-center yields; align actual production,
   reports and forecasts, distinct wonder costs and old-pin compatibility.
+  See [additive city-center yields](../../docs/additive-city-center-yields.md).
 - [x] Implement authoritative exact-army/group and applicable adjacent boarding,
   with capacity allocation, atomic membership/costs/visibility and receipts.
   See [exact army boarding](../../docs/army-boarding.md) for the wire contract and

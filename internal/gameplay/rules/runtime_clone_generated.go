@@ -744,6 +744,7 @@ var _ = func(v RuntimeGovernmentFiscal) {
 }
 var _ = func(v RuntimeMovement) {
 	_ = struct {
+		CityCenterYieldVersion string
 		SettlementScoreVersion string
 		RetailMovementVersion  int
 		Configured             bool
