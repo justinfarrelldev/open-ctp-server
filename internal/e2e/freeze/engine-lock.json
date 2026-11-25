@@ -2275,7 +2275,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_proposal_lifecycle.go",
-      "sha256": "5dd6a78b4d6a0bbc39680f8153fbbefeb8c344a5a18c5384652b988bb4034a8a"
+      "sha256": "4951936ada55964a09c0015776d40066e0b60dc78a5d314735bd3e2bba25f1ef"
     },
     {
       "path": "internal/gameplay/engine/native_source_proposal_regard.go",
@@ -2287,7 +2287,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_proposal_response.go",
-      "sha256": "eefff43f630cece3286f56d58efe4a2ce67d486b0fe196356e285a1f30abd4c0"
+      "sha256": "9e81b067c33a41d09080c589bf6fcb1b24cdf7521d50984b7be95e7bc40e77d2"
     },
     {
       "path": "internal/gameplay/engine/native_source_proposal_task.go",

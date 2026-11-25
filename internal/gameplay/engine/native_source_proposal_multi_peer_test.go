@@ -96,7 +96,7 @@ HandleEvent(Reject) 'Default_ThreatResponseEvent' pre { ConsiderResponse(player[
 	}
 	r := &rules.RuntimeRules{NativeFairMotivationsVersion: rules.NativeFairMotivationsVersion, CombatModifierAbsence: absences}
 	s := State{
-		Players:            []Player{{ID: ai, Controller: ControllerAI, Lifecycle: PlayerActive, NativeIndex: &one}, {ID: a, Controller: ControllerHuman, Lifecycle: PlayerActive, NativeIndex: &two}, {ID: b, Controller: ControllerHuman, Lifecycle: PlayerActive, NativeIndex: &three}},
+		Players:            []Player{{ID: ai, Controller: ControllerAI, Lifecycle: PlayerActive, NativeIndex: &one}, {ID: a, Controller: ControllerAI, Lifecycle: PlayerActive, NativeIndex: &two}, {ID: b, Controller: ControllerAI, Lifecycle: PlayerActive, NativeIndex: &three}},
 		DiplomaticProtocol: &DiplomaticProtocolState{Policies: []DiplomaticParticipantPolicy{{PlayerID: ai}, {PlayerID: a}, {PlayerID: b}}, Pacts: []DiplomaticPact{{Kind: "peace", FromPlayerID: ai, ToPlayerID: b, Generation: 1, StartedTurn: 2}}},
 		NativeDiplomacy:    &NativeDiplomacyState{CatalogHash: "catalog"},
 		NativeSourceTurn:   &NativeSourceTurnState{Generation: 50, Stage: NativeSourceStageDispatch, Events: &NativeSourceEventFrontier{NextSerial: 15, SelectedActor: ai}},

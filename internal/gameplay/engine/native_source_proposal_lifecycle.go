@@ -141,7 +141,7 @@ func nativeSourceOfferParties(s State, actor, receiver string) (Player, Player, 
 }
 
 func nativeSourceRecipientSupportsTerms(receiver Player, terms nativeSourceOfferTerms) bool {
-	return receiver.Controller == ControllerHuman && terms.valid() || receiver.Controller == ControllerAI && terms == nativeEndEmbargoTerms
+	return receiver.Controller == ControllerHuman && terms.valid() || receiver.Controller == ControllerAI && (terms == nativeEndEmbargoTerms || terms == nativePeaceTerms)
 }
 
 func nativeIssuedNegotiation(s State, actor, receiver, id string, generation uint64, terms nativeSourceOfferTerms) *DiplomaticNegotiation {

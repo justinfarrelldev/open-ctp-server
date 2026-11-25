@@ -27,17 +27,17 @@ func NativeSourceAIProposalRecipient(s State) string {
 	return ""
 }
 
-func nativeSourceAIProposalWindow(s State) (string, *NativeNegotiationCycle) {
-	sender := nativeSourceActiveProposalSender(s)
-	if sender != "" {
-		_, c := nativeSourceResponseCycle(s, sender)
-		if c != nil && c.Offer.Generation != 0 && c.Offer.terms() == nativeEndEmbargoTerms {
+func nativeSourceAIProposalWindow(s State) (*NativeSourceNegotiations, *NativeNegotiationCycle) {
+	if sender := nativeSourceActiveProposalSender(s); sender != "" {
+		n, c := nativeSourceResponseCycle(s, sender)
+		// The live ordinary offer already checks the recipient's supported terms.
+		if c != nil && c.Offer.Generation != 0 && n.Callback.Actor == sender {
 			if p, ok := playerByIDValue(s, c.PeerID); ok && p.Controller == ControllerAI {
-				return sender, c
+				return n, c
 			}
 		}
 	}
-	return "", nil
+	return nil, nil
 }
 
 func OwnNativeSourceProposalResponseTask(ctx context.Context, s State, actor string) (*NativeSourceProposalResponseTask, error) {
@@ -55,7 +55,7 @@ func OwnNativeSourceProposalResponseTask(ctx context.Context, s State, actor str
 }
 
 func nativeSourceProposalResponseTask(s State, actor string, r *rules.RuntimeRules) (*NativeSourceProposalResponseTask, error) {
-	sender, c := nativeSourceAIProposalWindow(s)
+	n, c := nativeSourceAIProposalWindow(s)
 	if c == nil || c.PeerID != actor || r == nil || r.NativeController == nil ||
 		r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || r.NativeDiplomaticTermsVersion != rules.NativeDiplomaticTermsVersion ||
 		!nativeProposalNotificationsSupported(r) {
@@ -65,7 +65,16 @@ func nativeSourceProposalResponseTask(s State, actor string, r *rules.RuntimeRul
 	if err != nil {
 		return nil, err
 	}
-	accept, known := nativeSourceEndEmbargoReply(s, sender, actor, program)
+	sender := n.Callback.Actor
+	var accept, known bool
+	switch c.Offer.terms() {
+	case nativeEndEmbargoTerms:
+		accept, known = nativeSourceEndEmbargoReply(s, sender, actor, program)
+	case nativePeaceTerms:
+		// Shown belongs to the sender's retained traversal: NewTurnCount
+		// has not switched to the off-turn recipient or the logical year.
+		accept, known = nativeSourcePeaceReply(s, sender, actor, n.Callback.PlayerRound, program)
+	}
 	if !known {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
@@ -89,28 +98,35 @@ func nativeSourceEndEmbargoReply(s State, sender, receiver string, program *rule
 	}
 	// Neither existing gift nor treaty PRE applies to a bare request. Check
 	// the real catalog as these handlers classify FIRST and NONE by Category.
-	first, firstOK := program.Record("DiplomacyProposal", nativeEndEmbargoRecord)
-	second, secondOK := program.Record("DiplomacyProposal", "PROPOSAL_NONE")
-	if !firstOK || !secondOK || len(first.Record.FieldsByKey("Category")) != 1 || first.Record.FirstValue("Category") != "Request" ||
-		second.Record.FirstValue("Type") != "NONE" || len(second.Record.FieldsByKey("Category")) != 0 {
+	first, ok := program.Record("DiplomacyProposal", nativeEndEmbargoRecord)
+	if !ok || len(first.Record.FieldsByKey("Category")) != 1 || first.Record.FirstValue("Category") != "Request" {
 		return false, false
 	}
-	policy, err := program.Diplomacy(peer.PolicyID)
-	if err != nil {
-		return false, false
-	}
-	elem, ok := nativeSourceProposalElement(program, policy, nativeEndEmbargoRecord)
-	if !ok {
-		return false, false
-	}
-	// Response.priority is signed16. The C++ getters leave the destination
-	// untouched for an absent field: missing is not known zero.
-	a, aErr := strconv.ParseInt(elem.FirstValue("AcceptPriority"), 10, 16)
-	b, bErr := strconv.ParseInt(elem.FirstValue("RejectPriority"), 10, 16)
-	if aErr != nil || bErr != nil {
+	a, b, known := nativeSourceProposalResponsePriorities(program, peer.PolicyID, nativeEndEmbargoRecord)
+	if !known {
 		return false, false
 	}
 	return nativeSourceEndEmbargoResponseWinner(a, b)
+}
+
+func nativeSourceProposalResponsePriorities(program *rules.OriginalAIProgram, policyID, record string) (accept, reject int64, known bool) {
+	second, ok := program.Record("DiplomacyProposal", "PROPOSAL_NONE")
+	if !ok || second.Record.FirstValue("Type") != "NONE" || len(second.Record.FieldsByKey("Category")) != 0 {
+		return 0, 0, false
+	}
+	policy, err := program.Diplomacy(policyID)
+	if err != nil {
+		return 0, 0, false
+	}
+	elem, ok := nativeSourceProposalElement(program, policy, record)
+	if !ok {
+		return 0, 0, false
+	}
+	// Response.priority is signed16. The C++ getters leave the destination
+	// untouched for an absent field: missing is not known zero.
+	accept, aErr := strconv.ParseInt(elem.FirstValue("AcceptPriority"), 10, 16)
+	reject, rErr := strconv.ParseInt(elem.FirstValue("RejectPriority"), 10, 16)
+	return accept, reject, aErr == nil && rErr == nil
 }
 
 func nativeSourceEndEmbargoResponseWinner(accept, reject int64) (bool, bool) {
@@ -129,6 +145,68 @@ func nativeSourceEndEmbargoResponseWinner(accept, reject int64) (bool, bool) {
 		priority, yes = 50, true
 	}
 	return yes, priority > 10
+}
+
+func nativeSourcePeaceReply(s State, sender, receiver string, round int32, program *rules.OriginalAIProgram) (accept, known bool) {
+	if round < 1 || playersAtWar(s, sender, receiver) || NativeDiplomaticPactActive(s, sender, receiver, "peace") || !nativePeaceProposalRecordSupported(program) {
+		return false, false
+	}
+	row := nativeDiplomaticParticipantFor(&s, receiver)
+	if row == nil {
+		return false, false
+	}
+	peer := diplomacy.ParticipantPeerFor(&row.Core, sender)
+	if peer == nil {
+		return false, false
+	}
+	a, b, known := nativeSourceProposalResponsePriorities(program, peer.PolicyID, "PROPOSAL_TREATY_PEACE")
+	if !known {
+		return false, false
+	}
+	// PeaceTreaty_ProposalResponseEvent rejects COLDWAR in the personality/
+	// never-war branch and requires NEUTRAL otherwise. With no active war or
+	// Peace, both guards reduce to effective regard strictly above COLDWAR
+	// (Diplomat::ComputeEffectiveRegard); no personality/war-age guess needed.
+	var regard, trust, noWarDesire diplomacy.DiplomaticDecision
+	if peer.RegardComplete {
+		regard = diplomacy.DiplomaticKnown(peer.Regard.Effective > diplomacy.DiplomaticColdwarRegard)
+	}
+	if peer.TrustComplete {
+		trust = diplomacy.DiplomaticKnown(peer.Trust >= diplomacy.DiplomaticColdwarRegard)
+	}
+	if peer.WarDesire.Known && !peer.WarDesire.Estimated {
+		noWarDesire = diplomacy.DiplomaticNot(peer.WarDesire)
+	}
+	hotwar := nativeSourceLastHotwarAttackAge(s, *row, sender)
+	coldwar := nativeSourceLastColdwarAttackAge(s, *row, sender, round)
+	eligible := diplomacy.DiplomaticAnd(regard, trust, noWarDesire,
+		diplomacy.DiplomaticNumber(hotwar, func(age int64) bool { return age > 10 }, false),
+		diplomacy.DiplomaticNumber(coldwar, func(age int64) bool { return age > 5 }, false))
+	intoReceiver := diplomacy.DiplomaticNumber(peer.LastIncursion, func(stamp int64) bool { return stamp == int64(round) }, false)
+	withdraws, withdrawalKnown := nativeSourceOwnWithdrawal(s, sender, receiver)
+	counter := diplomacy.DiplomaticAnd(intoReceiver, diplomacy.DiplomaticDecision{Value: withdraws, Known: withdrawalKnown})
+	return nativeSourcePeaceResponseWinner(a, b, eligible, counter)
+}
+
+func nativeSourcePeaceResponseWinner(accept, reject int64, eligible, counter diplomacy.DiplomaticDecision) (bool, bool) {
+	// eventcb.txt: SLIC Reject(10), Peace specialist, generic Reject, then
+	// generic Accept(50 iff accept > 0). The bare treaty is not a gift, and
+	// ProposalAnalysis::AcceptTreatyCondition leaves Peace at PROPOSAL_MAX;
+	// without a gift, DefaultTreatyResponse proposes nothing. Bare Peace is
+	// affordable. Earlier proposals win ties via Foreigner::ConsiderResponse.
+	genericPriority, genericAccept := max(int64(10), reject), false
+	if accept > 0 && 50 > genericPriority {
+		genericPriority, genericAccept = 50, true
+	}
+	// The specialist precedes both generic handlers. At equal priority it
+	// can change a Reject to Accept or a generic Accept to a withdrawal counter.
+	if accept <= 10 || accept < genericPriority || eligible.Known && !eligible.Value {
+		return genericAccept, genericPriority > 10 // The advisory SLIC alone cannot authorize a response.
+	}
+	if counter.Known && !counter.Value && (genericAccept || eligible.Known && eligible.Value) {
+		return true, true
+	}
+	return false, false
 }
 
 func (task NativeSourceProposalResponseTask) CommandID() string {

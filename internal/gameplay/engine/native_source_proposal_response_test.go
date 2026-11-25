@@ -57,7 +57,8 @@ func TestNativeSourceEndEmbargoResponsePrecedence(t *testing.T) {
 	}
 }
 
-func TestNativeSourceEndEmbargoResponseUsesRecipientPolicyAndRegard(t *testing.T) {
+func releasedNativeResponseRules(t *testing.T) *rules.RuntimeRules {
+	t.Helper()
 	files := make(map[string][]byte)
 	for _, name := range rules.OriginalAIFilenames() {
 		files[name] = []byte("ROOT {}")
@@ -73,7 +74,22 @@ func TestNativeSourceEndEmbargoResponseUsesRecipientPolicyAndRegard(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	program, err := rules.NewOriginalAIProgram(catalog)
+	raw, hash, err := rules.CanonicalOriginalAI(catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	absences, err := rules.CompileCombatModifierAbsence("diplomacy.slc", func(string) ([]byte, error) {
+		return os.ReadFile("../../../ctp2/ctp2_released_game/ctp2_data/default/gamedata/diplomacy.slc")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &rules.RuntimeRules{NativeController: &rules.RuntimeNativeController{Version: rules.NativeParticipantLifecycleVersion, Catalog: raw, CatalogHash: hash},
+		NativeSourceEventsVersion: rules.NativeSourceEventsVersion, NativeDiplomaticTermsVersion: rules.NativeDiplomaticTermsVersion, CombatModifierAbsence: absences}
+}
+
+func TestNativeSourceEndEmbargoResponseUsesRecipientPolicyAndRegard(t *testing.T) {
+	program, err := releasedNativeResponseRules(t).NativeController.Program()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,8 +144,124 @@ func TestNativeSourceAIProposalRecipientUsesPublishedShownGeneration(t *testing.
 	}
 	direction.Latest.Proposal.ProtocolGeneration = 2
 	direction.Latest.Proposal.Kind, cycle.Offer.Terms = "peace", &nativePeaceTerms
+	if NativeSourceAIProposalRecipient(s) != "recipient" || !AllowsNativeSourceProposalResponse(s, "recipient", CommandRespondAgreement, valid) {
+		t.Fatal("exact bare AI Peace not scheduled")
+	}
+	direction.Latest.Proposal.InitialSecond = &DiplomaticTerm{Kind: "offer-map"}
 	if NativeSourceAIProposalRecipient(s) != "" {
-		t.Fatal("unsupported AI Peace scheduled")
+		t.Fatal("compound Peace scheduled")
+	}
+	direction.Latest.Proposal.Kind, cycle.Offer.Terms = "request-map", &nativeMapTerms
+	if NativeSourceAIProposalRecipient(s) != "" {
+		t.Fatal("unsupported AI Map scheduled")
+	}
+}
+
+func TestNativeSourcePeaceResponseUsesRecipientPolicyAndSourceRound(t *testing.T) {
+	const sender, receiver = "sender", "recipient"
+	r := releasedNativeResponseRules(t)
+	for _, tc := range []struct {
+		name   string
+		change func(*State, *NativeDiplomaticParticipant, *diplomacy.ParticipantPeer)
+		accept bool
+		known  bool
+	}{
+		{name: "released specialist Accept(150) beats Reject(75)", accept: true, known: true},
+		{name: "released Provoke War Reject(100) needs no regard or history", known: true, change: func(_ *State, row *NativeDiplomaticParticipant, peer *diplomacy.ParticipantPeer) {
+			peer.PolicyID, peer.RegardComplete, row.Coldwar = "DIPLOMACY_PROVOKE_WAR", false, nil
+		}},
+		{name: "coldwar boundary vetoes specialist", known: true, change: func(_ *State, _ *NativeDiplomaticParticipant, peer *diplomacy.ParticipantPeer) {
+			peer.Regard.Effective = diplomacy.DiplomaticColdwarRegard
+		}},
+		{name: "attack exactly five selected-source rounds ago vetoes specialist", known: true, change: func(_ *State, row *NativeDiplomaticParticipant, _ *diplomacy.ParticipantPeer) {
+			row.Coldwar.Attacks[1] = 25
+		}},
+		{name: "desire war vetoes specialist", known: true, change: func(_ *State, _ *NativeDiplomaticParticipant, peer *diplomacy.ParticipantPeer) {
+			peer.WarDesire = diplomacy.DiplomaticKnown(true)
+		}},
+		{name: "known low trust veto despite missing attack history", known: true, change: func(_ *State, row *NativeDiplomaticParticipant, peer *diplomacy.ParticipantPeer) {
+			row.Coldwar = nil
+			peer.Trust = diplomacy.DiplomaticColdwarRegard - 1
+		}},
+		{name: "missing coldwar is not never", change: func(_ *State, row *NativeDiplomaticParticipant, _ *diplomacy.ParticipantPeer) { row.Coldwar = nil }},
+		{name: "missing recipient policy is not default", change: func(_ *State, _ *NativeDiplomaticParticipant, peer *diplomacy.ParticipantPeer) {
+			peer.PolicyID = "MISSING"
+		}},
+		{name: "estimated desire cannot choose ordinary yes", change: func(_ *State, _ *NativeDiplomaticParticipant, peer *diplomacy.ParticipantPeer) {
+			peer.WarDesire.Estimated = true
+		}},
+		{name: "unknown incursion with no sender withdrawal cannot make counter", accept: true, known: true, change: func(_ *State, _ *NativeDiplomaticParticipant, peer *diplomacy.ParticipantPeer) {
+			peer.LastIncursion = nil
+		}},
+		{name: "known no current incursion with unknown withdrawal cannot make counter", accept: true, known: true, change: func(s *State, _ *NativeDiplomaticParticipant, _ *diplomacy.ParticipantPeer) {
+			s.DiplomaticProtocol.Commitments = nil
+		}},
+		{name: "sender incurs this round and promised withdrawal; no ordinary counter substitute", change: func(s *State, _ *NativeDiplomaticParticipant, peer *diplomacy.ParticipantPeer) {
+			*peer.LastIncursion = 30
+			s.DiplomaticProtocol.Commitments.Rows = []NativeDiplomaticCommitment{{PromisorID: sender, BeneficiaryID: receiver, Term: DiplomaticTerm{Kind: "offer-withdraw-troops"}}}
+		}},
+		{name: "reciprocal withdrawal does not trigger counter", accept: true, known: true, change: func(s *State, _ *NativeDiplomaticParticipant, peer *diplomacy.ParticipantPeer) {
+			*peer.LastIncursion = 30
+			s.DiplomaticProtocol.Commitments.Rows = []NativeDiplomaticCommitment{{PromisorID: receiver, BeneficiaryID: sender, Term: DiplomaticTerm{Kind: "offer-withdraw-troops"}}}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := nativeSourceAIRecipientWindowFixture()
+			n, c := nativeSourceResponseCycle(s, sender)
+			n.Callback.PlayerRound = 30 // not logical turn two or the recipient's round
+			c.ReactionResult.PlayerRound = 30
+			c.Offer.Terms = &nativePeaceTerms
+			nativeDirection(s.DiplomaticProtocol, sender, receiver, false).Latest.Proposal.Kind = "peace"
+			s.DiplomaticProtocol.Commitments = &NativeDiplomaticCommitments{Version: rules.NativeDiplomaticTermsVersion}
+			row := nativeDiplomaticParticipantFor(&s, receiver)
+			row.Hotwar, row.Coldwar = newNativeDiplomaticHotwarHistory(), newNativeDiplomaticColdwarHistory()
+			row.Coldwar.Attacks[1] = 24
+			peer := diplomacy.ParticipantPeerFor(&row.Core, sender)
+			peer.PolicyID, peer.RegardComplete, peer.TrustComplete = "DIPLOMACY_DEFAULT", true, true
+			peer.Regard.Total, peer.Regard.Effective, peer.Trust = 100, 301, diplomacy.DiplomaticColdwarRegard
+			peer.LastIncursion, peer.WarDesire = new(int64), diplomacy.DiplomaticKnown(false)
+			*peer.LastIncursion = 29
+			if tc.change != nil {
+				tc.change(&s, row, peer)
+			}
+			task, err := nativeSourceProposalResponseTask(s, receiver, r)
+			if !tc.known {
+				if task != nil || err != ErrNativeSourceTurnCallbacksUnavailable || !NativeSourceProposalWaiting(s, sender) {
+					t.Fatalf("unresolved answer did not hold the sender: %+v, %v", task, err)
+				}
+				return
+			}
+			if err != nil || task == nil || task.ReceiverID != receiver || task.Generation != 2 || task.ShownSerial != 8 || task.ProposalID != "dip:1:2:2" || task.Accept != tc.accept {
+				t.Fatalf("wrong locked task: %+v, %v; want accept %t", task, err, tc.accept)
+			}
+		})
+	}
+}
+
+func TestNativeSourcePeaceResponsePrecedence(t *testing.T) {
+	known := diplomacy.DiplomaticKnown
+	unknown := diplomacy.DiplomaticDecision{}
+	for _, tc := range []struct {
+		name                  string
+		accept, reject        int64
+		eligible, counter     diplomacy.DiplomaticDecision
+		wantAccept, wantKnown bool
+	}{
+		{"specialist beats tied generic Reject", 75, 75, known(true), known(false), true, true},
+		{"tied possible specialist prevents claiming Reject", 75, 75, unknown, known(false), false, false},
+		{"strictly stronger Reject wins even against counter", 74, 75, known(true), known(true), false, true},
+		{"tied specialist counter beats generic Accept", 50, 10, known(true), known(true), false, false},
+		{"generic Accept survives strictly weaker counter", 49, 10, known(true), known(true), true, true},
+		{"generic Accept is invariant when specialist can only accept", 75, 10, unknown, known(false), true, true},
+		{"generic Reject beats tied generic Accept", 49, 50, unknown, unknown, false, true},
+		{"advisory fallback cannot authorize rejection", 0, 10, known(false), known(false), false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			accept, known := nativeSourcePeaceResponseWinner(tc.accept, tc.reject, tc.eligible, tc.counter)
+			if accept != tc.wantAccept || known != tc.wantKnown {
+				t.Fatalf("got %t/%t; want %t/%t", accept, known, tc.wantAccept, tc.wantKnown)
+			}
+		})
 	}
 }
 
@@ -160,6 +292,25 @@ func TestNativeSourceAIProposalResponseBindsOrdinaryReceipt(t *testing.T) {
 	}
 	if _, err := NewNativeSourceProposalResponseAdmission(request, NativeParticipantPolicyBody{Type: body.Type, Payload: body.Payload, CommandID: body.ID}); err == nil {
 		t.Fatal("caller-constructed request obtained a locked admission")
+	}
+}
+
+func TestNewNativeSourceProposalResponseAdmissionBindsExactBodyAndWork(t *testing.T) {
+	command := Command{SchemaVersion: CommandSchemaV1, ID: "native-proposal-response:dip:1:2:2:8", IdempotencyKey: "native-proposal-response:dip:1:2:2:8", Type: CommandRespondAgreement, ActorPlayerID: "recipient", Payload: []byte(`{"accept":false,"proposal_id":"dip:1:2:2"}`), AI: &AIWorkTransition{ExpectedSequence: 6, ExpectedHash: "original"}}
+	r := NativeParticipantProgressRequest{Command: command, Cursor: NativeParticipantCursor{PlayerID: "recipient"}}
+	r.origin = &nativeParticipantProgressOrigin{purpose: nativeParticipantExecute, scope: cloneNativeProgressRequest(r)}
+	body := NativeParticipantPolicyBody{Type: command.Type, Payload: command.Payload, CommandID: command.ID, Work: command.AI}
+	if _, err := NewNativeSourceProposalResponseAdmission(r, body); err != nil {
+		t.Fatal(err)
+	}
+	for _, changed := range []NativeParticipantPolicyBody{
+		{Type: body.Type, Payload: []byte(`{"accept":true,"proposal_id":"dip:1:2:2"}`), CommandID: body.CommandID, Work: body.Work},
+		{Type: body.Type, Payload: body.Payload, CommandID: "native-proposal-response:dip:1:2:2:7", Work: body.Work},
+		{Type: body.Type, Payload: body.Payload, CommandID: body.CommandID, Work: &AIWorkTransition{ExpectedSequence: 7, ExpectedHash: body.Work.ExpectedHash}},
+	} {
+		if _, err := NewNativeSourceProposalResponseAdmission(r, changed); err == nil {
+			t.Fatalf("admitted substituted body/work: %+v", changed)
+		}
 	}
 }
 
