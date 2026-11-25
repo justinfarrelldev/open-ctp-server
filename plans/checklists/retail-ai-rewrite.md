@@ -38,8 +38,11 @@ needed to close these requirements. Checkbox counts are not completion percentag
 Detailed acceptance: [server playtest checklist](november-6-server-playtest.md).
 All six remain required alongside the existing AI/performance/combat gates.
 
-- [ ] Enforce Coracle/source movement masks across offers, paths, immediate and
-  retained movement, preserving applicable city/wonder exceptions.
+- [x] Enforce Coracle/source movement masks across offers, paths, immediate and
+  retained movement, preserving applicable city/wonder exceptions. Published in
+  `65808cb7`; reverified the mask oracle, viewer planner, ordinary/retained
+  engine paths, and Coracle/Longship PostgreSQL movement in all four modes.
+  Full native AI lifecycle and the shared playtest gates remain separate.
 - [ ] Correct/version additive city-center yields; align actual production,
   reports and forecasts, distinct wonder costs and old-pin compatibility.
 - [ ] Implement authoritative exact-army/group and applicable adjacent boarding,
