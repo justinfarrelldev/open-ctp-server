@@ -1079,7 +1079,7 @@
     },
     {
       "path": "internal/gameplay/engine/forecasts.go",
-      "sha256": "86cd7cbadaacda17bbb7f10abc3770a13701034b56801d0ec5154299c066b594"
+      "sha256": "a99fec19f95957ee5ff8f82585483848a3a6a2d0bffc602cf174ad7238d2f1ea"
     },
     {
       "path": "internal/gameplay/engine/global_pollution_observation.go",
@@ -1095,7 +1095,7 @@
     },
     {
       "path": "internal/gameplay/engine/inspection.go",
-      "sha256": "90984e2f675c70ebe4e3e0ef188557426494611c2bb2b5ba96b37985201eff2f"
+      "sha256": "40e9b62959d7aebdd2a3f71d5e730db4661e49a7e973514c6b3bd3b060d27efa"
     },
     {
       "path": "internal/gameplay/engine/inspection_controller_rules.go",
@@ -1508,6 +1508,10 @@
     {
       "path": "internal/gameplay/engine/queue.go",
       "sha256": "7b1f4d893c430481d59c5d12c09b2b6efbd07fc19a5c8cc60895b249ef66b4ca"
+    },
+    {
+      "path": "internal/gameplay/engine/research_candidate_forecast.go",
+      "sha256": "554d3b5e786a3672c9dcca0fb19ff4de61a97104919b915871200f2016227102"
     },
     {
       "path": "internal/gameplay/engine/research_goal_aliases.go",
@@ -2187,7 +2191,7 @@
     },
     {
       "path": "internal/gameplay/visibility/metadata.go",
-      "sha256": "c4eb8be9ef237910765d3bb1b7a87a551949e73a68aa574af763664687637188"
+      "sha256": "f91d90baa358e5bbb793f12ef08c4f9ee715257b1139b4b513ef6239825837e9"
     },
     {
       "path": "internal/gameplay/visibility/movement.go",
@@ -2267,7 +2271,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "979681f46f0bd7c300074f32313286527e0d06288e70b3f2585cdec1a71aaf3b"
+      "sha256": "6e17f50a0494ec23b988bb5716fd2f35d98cb32ab29bc4cd3814566d0d77c984"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

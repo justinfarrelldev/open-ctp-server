@@ -24,7 +24,7 @@ func contractProjection(projection Projection) *ContractProjection {
 		"fog_metadata":                 true, "tile_inspection": true, "atomic_production_queue": true,
 		"production_options": true, "observed_river_geometry": true,
 		"turn_context": true, "live_resolution_progress": false, "unit_route_preview": false,
-		"city_orders": true, "retained_sleep": true, "research_goals": true,
+		"city_orders": true, "retained_sleep": true, "research_goals": true, "candidate_research_forecasts": true,
 		"coordinate_move_intents": movement, "calendar": projection.Calendar != nil,
 		"production_notifications": true, "own_statistics_history": true,
 		"retained_movement_orders": movement, "governor": governor, "policy_optimizer": false,

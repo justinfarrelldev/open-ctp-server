@@ -105,19 +105,11 @@ func (i *Inspector) Research(actor string) *Forecast {
 	if !ok {
 		return result
 	}
-	evaluated := i.state
-	evaluated.Cities = append([]City(nil), i.state.Cities...)
-	for index, city := range evaluated.Cities {
-		if nationForPlayer(evaluated, city.OwnerID) != nation.ID {
-			continue
-		}
-		yield, err := i.currentCityYield(city.ID, city.OwnerID)
-		if err != nil {
-			return result
-		}
-		evaluated.Cities[index].Yields = yield
+	rate, err := i.currentResearchRate(actor)
+	if err != nil {
+		return result
 	}
-	return finishForecast(result, researchCost(evaluated, *nation, advance, i.runtime)-nation.ResearchProgress, effectiveResearchRate(evaluated, *nation))
+	return finishForecast(result, researchCost(i.state, *nation, advance, i.runtime)-nation.ResearchProgress, rate)
 }
 
 // One immutable inspection root, one current scalar yield per city. Neither

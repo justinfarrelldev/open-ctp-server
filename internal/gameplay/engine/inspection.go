@@ -13,6 +13,8 @@ import (
 // It is canonical-side only: callers MUST gate Tile reads by current visibility.
 // Remembered display facts belong in FogObservation, never in a new hidden read.
 type Inspector struct {
+	researchRatesMu sync.Mutex
+	researchRates   map[string]researchRateResult
 	// Per-snapshot read-only legacy tile rule cohorts, built only by spatial reads.
 	ruleCohortsOnce          sync.Once
 	ruleCities               map[string]int

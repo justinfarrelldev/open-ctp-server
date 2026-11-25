@@ -52,8 +52,10 @@ All six remain required alongside the existing AI/performance/combat gates.
   The normal gameplay snapshot publishes the versioned aggregate and feature
   flag; the shared world calculation excludes globally obsolete wonders.
   See [snapshot contract](../../docs/global-pollution-observation.md).
-- [ ] Publish viewer/candidate/revision/rules-bound read-only research forecasts
+- [x] Publish viewer/candidate/revision/rules-bound read-only research forecasts
   with exact switch-progress/rate semantics, stale protection and privacy.
+  Published on the normal snapshot; legacy hidden-strength-dependent AI prices
+  stay unavailable. See [snapshot contract](../../docs/research-candidate-forecasts.md).
 - [ ] Trace and correct proved rush-buy/hostile-movement scheduler ordering;
   regress attacks before versus after legitimate owner-begin completion, without
   imposing a blanket purchase ban or arbitrary production delay.

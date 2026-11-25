@@ -153,13 +153,14 @@ type CityProjection struct {
 }
 
 type ResearchProjection struct {
-	NativeOffers *engine.NativeResearchOfferCache `json:"native_offers,omitempty"`
-	Advances     []string                         `json:"advances,omitempty"`
-	TargetID     string                           `json:"target_id,omitempty"`
-	GoalID       string                           `json:"goal_id,omitempty"`
-	Progress     int                              `json:"progress,omitempty"`
-	Available    []string                         `json:"available,omitempty"`
-	Forecast     *engine.Forecast                 `json:"forecast,omitempty"`
+	CandidateForecasts []engine.ResearchCandidateForecast `json:"candidate_forecasts,omitempty"`
+	NativeOffers       *engine.NativeResearchOfferCache   `json:"native_offers,omitempty"`
+	Advances           []string                           `json:"advances,omitempty"`
+	TargetID           string                             `json:"target_id,omitempty"`
+	GoalID             string                             `json:"goal_id,omitempty"`
+	Progress           int                                `json:"progress,omitempty"`
+	Available          []string                           `json:"available,omitempty"`
+	Forecast           *engine.Forecast                   `json:"forecast,omitempty"`
 }
 
 type TradeRouteProjection struct {
@@ -501,6 +502,11 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 			result.Research = &ResearchProjection{}
 		}
 		result.Research.Forecast = inspector.Research(playerID)
+		for _, candidate := range result.Research.Available {
+			if forecast := inspector.ResearchCandidate(playerID, candidate); forecast != nil {
+				result.Research.CandidateForecasts = append(result.Research.CandidateForecasts, *forecast)
+			}
+		}
 		result.Diplomacy = diplomacyProjection(state, playerID, nation)
 		if rates := inspector.OwnFiscalRates(playerID); rates != nil {
 			if result.Diplomacy == nil {
