@@ -19,11 +19,14 @@ type QueueSelection struct {
 	ItemID  string `json:"item_id,omitempty"`
 }
 
-// EditProductionPayload replaces the ordered list atomically. Explicit [] clears;
-// omitted/null entries are invalid, preventing accidental destructive requests.
+// EditProductionPayload edits a queue atomically. Explicit [] clears a list;
+// omitted/null entries are invalid. The versioned change-current operation
+// replaces only the head.
 type EditProductionPayload struct {
-	CityID  string           `json:"city_id"`
-	Entries []QueueSelection `json:"entries"`
+	Operation    string           `json:"operation,omitempty"`
+	QueueVersion string           `json:"queue_version,omitempty"`
+	CityID       string           `json:"city_id"`
+	Entries      []QueueSelection `json:"entries"`
 }
 
 // WithQueueIdentities upgrades legacy rows without mutating the supplied state.
@@ -144,6 +147,10 @@ func editProduction(state *State, actor string, payload EditProductionPayload, r
 	if err != nil {
 		return err
 	}
+	replacement, err := productionEditOperation(*state, identified, payload, runtime)
+	if err != nil {
+		return err
+	}
 	existing := make(map[string]ProductionItem, len(identified.Queue))
 	for _, item := range identified.Queue {
 		existing[item.EntryID] = item
@@ -167,6 +174,16 @@ func editProduction(state *State, actor string, payload EditProductionPayload, r
 				return productionFailure("queue_identity", "queue entry is missing or duplicated")
 			}
 			used[selection.EntryID] = true
+			if sourceProductionQueuePolicy(runtime) {
+				// A list operation moves the existing node, not a new build admission.
+				for _, queued := range target.Queue {
+					if item.Kind != ProductionUnit && queued.ID == item.ID {
+						return productionFailure("queue_identity", "production item already queued")
+					}
+				}
+				target.Queue = append(target.Queue, item)
+				continue
+			}
 		} else {
 			item, err = canonicalProductionItem(runtime, selection.ItemID)
 			if err != nil {
@@ -193,7 +210,16 @@ func editProduction(state *State, actor string, payload EditProductionPayload, r
 	if len(target.Queue) > 0 {
 		newHead = target.Queue[0].EntryID
 	}
-	if oldHead != "" && oldHead != newHead {
+	if identified.PaidRush != nil && newHead != identified.PaidRush.EntryID {
+		return productionFailure("paid_front", "paid production front cannot be moved or removed")
+	}
+	if replacement {
+		stock, err := replacementProductionStock(identified, target.Queue[0], runtime)
+		if err != nil {
+			return err
+		}
+		target.StoredProduction = stock
+	} else if oldHead != "" && oldHead != newHead && !sourceProductionQueuePolicy(runtime) {
 		target.StoredProduction = 0
 	}
 	// No candidate state escapes until every entry is validated successfully.

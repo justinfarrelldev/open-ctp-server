@@ -523,6 +523,9 @@ func sueCity(unit *Unit, city *City, actorID string, runtime *rules.RuntimeRules
 	if err := spendSpecialMove(unit, runtime); err != nil {
 		return "", nil, err
 	}
+	if city.PaidRush != nil && city.PaidRush.FundedProduction > 0 {
+		discardPaidRush(city)
+	}
 	city.StoredProduction = 0
 	city.Effects = append(city.Effects, Effect{ID: "lawsuit", Kind: EffectLawsuit, Value: 1})
 	return EventCitySued, json.RawMessage(`{"disclosed":true}`), nil
@@ -1396,7 +1399,8 @@ func transferRevoltingCity(state *State, city *City) {
 	}
 	recordAICityObservation(state, AICityLost, *city, city.Population)
 	city.OwnerID = newOwner
-	city.PaidRush = nil
+	discardPaidRush(city)
+	city.ProductionBaseline = nil
 	transferNativeCityEconomy(state, city, nil, false, oldOwner)
 	recordAICityObservation(state, AICityCaptured, *city, 0)
 	city.Governor = nil

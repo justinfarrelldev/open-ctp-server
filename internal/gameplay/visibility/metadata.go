@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"github.com/justinfarrelldev/open-ctp-server/internal/topology"
 )
 
@@ -29,7 +30,8 @@ func contractProjection(projection Projection) *ContractProjection {
 		"global_pollution_observation": projection.GlobalPollution != nil,
 		"fog_metadata":                 true, "tile_inspection": true, "atomic_production_queue": true,
 		"production_options": true, "production_candidate_forecasts": true, "observed_river_geometry": true,
-		"turn_context": true, "live_resolution_progress": false, "unit_route_preview": routePreview,
+		"source_production_queue_progress": projection.Rules != nil && projection.Rules.ProductionQueueVersion == rules.ProductionQueuePolicyVersion,
+		"turn_context":                     true, "live_resolution_progress": false, "unit_route_preview": routePreview,
 		"city_orders": true, "retained_sleep": true, "research_goals": true, "candidate_research_forecasts": true,
 		"coordinate_move_intents": movement, "calendar": projection.Calendar != nil,
 		"production_notifications": true, "own_statistics_history": true,

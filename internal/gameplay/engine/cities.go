@@ -324,7 +324,7 @@ func applyCityCommandContext(ctx context.Context, state *State, command Command,
 		if err := decodePayload(command.Payload, &payload); err != nil {
 			return "", err
 		}
-		return "production.cancelled", cancelProduction(state, command.ActorPlayerID, payload)
+		return "production.cancelled", cancelProduction(state, command.ActorPlayerID, payload, runtime)
 	case CommandEditProduction:
 		var payload EditProductionPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
@@ -714,8 +714,11 @@ func foundCityContext(ctx context.Context, state *State, actor string, payload F
 	tileID := unit.TileID
 	cityTypeID := unit.SettleCityTypeID
 	population, buildings := foundedCitySeed(unit.Effects)
-	removeUnitAndCargo(state, unit.ID)
 	city := City{ID: payload.CityID, TypeID: cityTypeID, Name: payload.Name, OwnerID: actor, FounderID: actor, TileID: tileID, Population: population, Buildings: buildings, Goods: cityGoodsInRadius(*state, tileID)}
+	if err := recordProductionTurnBaseline(state, &city, runtime); err != nil {
+		return err
+	}
+	removeUnitAndCargo(state, unit.ID)
 	seedStartingAgeCityBuildings(*state, &city, runtime)
 	state.Cities = append(state.Cities, city)
 	recordAICityObservation(state, AICityCreated, city, 0)
@@ -1212,7 +1215,7 @@ func applyRuntimeProductionDefaults(item ProductionItem, runtime *rules.RuntimeR
 	return item
 }
 
-func cancelProduction(state *State, actor string, payload CancelProductionPayload) error {
+func cancelProduction(state *State, actor string, payload CancelProductionPayload, runtime *rules.RuntimeRules) error {
 	city, ok := cityByID(*state, payload.CityID)
 	if !ok || city.OwnerID != actor || (payload.ItemID == "") == (payload.EntryID == "") {
 		return errors.New("production cancellation is invalid")
@@ -1237,9 +1240,8 @@ func cancelProduction(state *State, actor string, payload CancelProductionPayloa
 		return errors.New("paid production front cannot be removed")
 	}
 	identified.Queue = append(identified.Queue[:selected], identified.Queue[selected+1:]...)
-	// Existing supported policy: actual head removal has no refund. Future
-	// entry edits must never consume an unchanged head's production.
-	if selected == 0 {
+	// The unselected policy resets stock on actual head removal only.
+	if selected == 0 && !sourceProductionQueuePolicy(runtime) {
 		identified.StoredProduction = 0
 	}
 	*city = identified
@@ -2789,7 +2791,8 @@ func runtimeRulesForState(state State) (*rules.RuntimeRules, error) {
 }
 
 func completeProduction(state *State, city *City, runtime *rules.RuntimeRules, annualContexts ...*nativeAnnualContext) error {
-	if len(city.Queue) == 0 || hasEffect(city.Effects, EffectInjunction) {
+	sourceQueue := sourceProductionQueuePolicy(runtime)
+	if (len(city.Queue) == 0 && !sourceQueue) || hasEffect(city.Effects, EffectInjunction) {
 		return nil
 	}
 	var yield Yield
@@ -2803,16 +2806,40 @@ func completeProduction(state *State, city *City, runtime *rules.RuntimeRules, a
 		return err
 	}
 	production := yield.Production
-	if nation := nationForID(state, nationForPlayer(*state, city.OwnerID)); nation != nil && production > 0 {
-		var publicWorks int
-		production, publicWorks = allocateProduction(production, publicWorksPercentForNation(*nation))
+	if sourceQueue {
+		// AddShieldsToBuilding clamps the input but adds into signed32 stock.
+		production = max(0, production)
+		if production > math.MaxInt32 || city.StoredProduction < 0 || city.StoredProduction > math.MaxInt32 {
+			return productionFailure("production_range", "source production stock/yield is out of range")
+		}
+	}
+	nation := nationForID(state, nationForPlayer(*state, city.OwnerID))
+	publicWorks := 0
+	if nation != nil && production > 0 {
+		percent := publicWorksPercentForNation(*nation)
+		if sourceQueue && percent > 0 && production > math.MaxInt/percent {
+			return productionFailure("production_range", "production allocation would overflow")
+		}
+		production, publicWorks = allocateProduction(production, percent)
+	}
+	if sourceQueue && (production > math.MaxInt32-city.StoredProduction || (nation != nil && nation.PublicWorks > math.MaxInt-publicWorks)) {
+		return productionFailure("production_range", "production allocation would overflow")
+	}
+	if nation != nil {
 		nation.PublicWorks += publicWorks
 	}
 	city.StoredProduction += production
+	if len(city.Queue) == 0 {
+		return nil
+	}
 	item := city.Queue[0]
-	item.Cost, err = checkedDifficultyProductionCost(*state, city.OwnerID, item, runtime)
-	if err != nil {
-		return err
+	if sourceQueue && city.PaidRush != nil && city.PaidRush.FundedProduction > 0 {
+		item.Cost = city.PaidRush.ProductionCost
+	} else {
+		item.Cost, err = checkedDifficultyProductionCost(*state, city.OwnerID, item, runtime)
+		if err != nil {
+			return err
+		}
 	}
 	if item.Kind == ProductionCapitalization || item.Kind == ProductionInfrastructure {
 		completeAdvanceProduction(state, city, item, runtime)
@@ -2822,6 +2849,9 @@ func completeProduction(state *State, city *City, runtime *rules.RuntimeRules, a
 		return nil
 	}
 	city.StoredProduction -= item.Cost
+	if city.PaidRush != nil && city.PaidRush.FundedProduction > 0 {
+		city.PaidRush = nil
+	}
 	if productionCompletionConsumesQueue(city.Queue, item, runtime) {
 		city.Queue = city.Queue[1:]
 	}
@@ -3133,6 +3163,7 @@ func eliminateNukes(state *State) {
 	for index := range state.Cities {
 		state.Cities[index].Buildings = removeNuclearPlantBuildings(state.Cities[index].Buildings)
 		state.Cities[index].Queue = removeNukeEliminatedQueueItems(state.Cities[index].Queue)
+		discardRushIfFrontRemoved(&state.Cities[index])
 	}
 	removed := make([]string, 0)
 	for _, unit := range state.Units {
@@ -3310,6 +3341,7 @@ func emancipateSlaves(state *State, wonderOwnerID string, runtime *rules.Runtime
 	turns, amount := emancipationUnhappiness(runtime)
 	for index := range state.Cities {
 		state.Cities[index].Queue = removeFreeSlavesBlockedQueueItems(state.Cities[index].Queue)
+		discardRushIfFrontRemoved(&state.Cities[index])
 		freed := state.Cities[index].Specialists["POP_SLAVE"]
 		if freed <= 0 {
 			continue

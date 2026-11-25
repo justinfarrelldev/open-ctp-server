@@ -362,6 +362,10 @@ The same defect affects ordinary group boarding (`CTP-TRANSPORT-001`). The versi
 
 `CityData::HowMuchLonger` subtracts materials tax rounded up; `ComputeMaterialsPaid` truncates that amount in execution. With one shield and a 20% tax, the source estimate stalls even though execution accumulates one shield. The server uses its execution allocator for both head and candidate forecasts, excluding this mismatch.
 
+## CTP-PRODUCTION-003 — Continuous selection leaves stale head
+
+`CityData::ChangeCurrentlyBuildingItem` selects capitalization or infrastructure by setting a flag and clearing stored shields, but does not replace the queue head. `TryToBuild` checks that the head has the corresponding category before applying the continuous effect. The versioned server edit installs the actual selected continuous head instead. See [production queue progress](docs/production-queue-progress.md).
+
 ## AI-039 — Refuel helpers assume unconditional foreign-city service
 
 **Source:** `ai/ctpai.cpp:RefuelAirplane` returns for ANY city under the army; `gs/gameobj/UnitData.cpp:CheckForRefuel` refills at any city inside an unconditional `if (1)`, without owner/agreement permission checks.

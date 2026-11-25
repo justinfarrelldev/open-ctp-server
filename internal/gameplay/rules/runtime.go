@@ -16,6 +16,7 @@ const calendarFinalTurn = 48
 
 type RuntimeRules struct {
 	ProductionTimingVersion           string                                `json:"production_timing_version,omitempty"`
+	ProductionQueuePolicy             *RuntimeProductionQueuePolicy         `json:"production_queue_policy,omitempty"`
 	NativeDiplomaticTermsVersion      string                                `json:"native_diplomatic_terms_version,omitempty"`
 	NativeMapSharingVersion           string                                `json:"native_map_sharing_version,omitempty"`
 	DiplomaticCommandsVersion         string                                `json:"diplomatic_commands_version,omitempty"`
@@ -906,6 +907,9 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if err := validateProductionQueuePolicy(runtime); err != nil {
+		return err
+	}
 	if runtime.ProductionTimingVersion != "" {
 		if runtime.ProductionTimingVersion != OwnerProductionCadenceVersion || runtime.ManagementTimingVersion != OriginalManagementTimingVersion {
 			return errors.New("owner production cadence requires supported current-phase management")

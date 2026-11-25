@@ -142,7 +142,7 @@ var commands = map[string]struct {
 	"pillage":                   {engine.CommandPillage, fields("unit_id")},
 	"queue-production":          {engine.CommandQueueProduction, fields("city_id", "item")},
 	"cancel-production":         {engine.CommandCancelProduction, fields("city_id", "item_id", "entry_id")},
-	"edit-production":           {engine.CommandEditProduction, fields("city_id", "entries")},
+	"edit-production":           {engine.CommandEditProduction, fields("city_id", "entries", "operation", "queue_version")},
 	"rush-buy":                  {engine.CommandRushBuy, fields("city_id")},
 	"sell-building":             {engine.CommandSellBuilding, fields("city_id", "building_id")},
 	"set-specialists":           {engine.CommandSetSpecialists, fields("city_id", "specialists")},

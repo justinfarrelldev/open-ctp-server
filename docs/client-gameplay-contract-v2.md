@@ -246,12 +246,13 @@ Explicit `entries: []` clears; omitted/null entries reject. The maximum is 256.
 Insert/reorder/remove/clear/custom replacement are one validated transaction, not
 cancel/re-add sequences. An invalid edit leaves the entire queue/progress unchanged.
 
-**Progress policy:** an unchanged head retains stored production, including when
-future orders are removed/reordered. Replacing/removing an existing head clears
-progress once (the existing supported no-refund policy). Starting an empty queue
-preserves unassigned/carryover production, just like append. This is server behavior,
-not a claim that every retail editor/category-switch path has identical penalties.
-Retail `CityData::ChangeCurrentlyBuildingItem` is distinct from editing future rows.
+**Progress policy:** when `rules.production_queue_version` is
+`ctp2-source-production-queue-v1`, list edits preserve stock even if the head is
+removed, moved or cleared. The distinct versioned `operation: "change-current"`
+requires `queue_version` and uses beginning-of-owner-turn category and stock.
+See [the queue progress contract](production-queue-progress.md) for its exact
+shape and paid-front restrictions. On unselected pins, changing or removing
+the head resets stock; tail-only edits and starting an empty queue preserve it.
 
 `cancel-production` accepts `city_id` and `entry_id`. Legacy `item_id` remains
 accepted only when it identifies exactly one row; ambiguous duplicate content

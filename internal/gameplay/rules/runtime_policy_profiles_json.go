@@ -14,7 +14,7 @@ func validateRuntimePolicyProfilesJSON(raw []byte) error {
 	if token, err := d.Token(); err != nil || token != json.Delim('{') {
 		return fmt.Errorf("city-center yields require rules object")
 	}
-	records, selected, alias, productionSelected := false, false, false, false
+	records, selected, alias, productionSelected, queueSelected := false, false, false, false, false
 	count := 0
 	for d.More() {
 		token, err := d.Token()
@@ -34,6 +34,13 @@ func validateRuntimePolicyProfilesJSON(raw []byte) error {
 			}
 			productionSelected = true
 		}
+		if strings.EqualFold(key, "production_queue_policy") {
+			var policy *RuntimeProductionQueuePolicy
+			if queueSelected || key != "production_queue_policy" || json.Unmarshal(value, &policy) != nil || policy == nil {
+				return fmt.Errorf("ambiguous/unsupported production queue selection")
+			}
+			queueSelected = true
+		}
 		if strings.EqualFold(key, "movement") {
 			count++
 			alias = alias || key != "movement"
@@ -47,8 +54,8 @@ func validateRuntimePolicyProfilesJSON(raw []byte) error {
 	if _, err := d.Token(); err != nil {
 		return err
 	}
-	if productionSelected && records {
-		return fmt.Errorf("production timing selection requires runtime definitions")
+	if (productionSelected || queueSelected) && records {
+		return fmt.Errorf("production policy selection requires runtime definitions")
 	}
 	if selected && (records || count != 1 || alias) {
 		return fmt.Errorf("ambiguous city-center yield root or discarded record selection")

@@ -8,8 +8,8 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-// PaidRushPurchase is an exact paid front, not stock or a created unit. Owner
-// end consumes it; only ordinary owner-begin production may create the result.
+// PaidRushPurchase binds an exact paid front. Owner end funds it; only ordinary
+// owner-begin production may create the result.
 type PaidRushPurchase struct {
 	Version        string `json:"version"`
 	OwnerID        string `json:"owner_id"`
@@ -19,6 +19,8 @@ type PaidRushPurchase struct {
 	Gold           int    `json:"gold"`
 	ProductionCost int    `json:"production_cost"`
 	PaidTurn       int    `json:"paid_turn"`
+	// On source queues, retain the added shields until this exact front builds.
+	FundedProduction int `json:"funded_production,omitempty"`
 }
 
 func (p *PaidRushPurchase) UnmarshalJSON(raw []byte) error {
@@ -34,7 +36,7 @@ func (p *PaidRushPurchase) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func validPaidRushPurchase(p *PaidRushPurchase) bool {
-	return p != nil && p.Version == rules.OwnerProductionCadenceVersion && p.OwnerID != "" && p.EntryID != "" && p.ProductionID != "" && (p.Kind == ProductionUnit || p.Kind == ProductionBuilding || p.Kind == ProductionWonder) && p.Gold > 0 && p.ProductionCost > 0 && p.PaidTurn > 0
+	return p != nil && p.Version == rules.OwnerProductionCadenceVersion && p.OwnerID != "" && p.EntryID != "" && p.ProductionID != "" && (p.Kind == ProductionUnit || p.Kind == ProductionBuilding || p.Kind == ProductionWonder) && p.Gold > 0 && p.ProductionCost > 0 && p.PaidTurn > 0 && p.FundedProduction >= 0 && p.FundedProduction <= p.ProductionCost
 }
 func ownerProductionCadence(runtime *rules.RuntimeRules) bool {
 	return runtime != nil && runtime.ProductionTimingVersion == rules.OwnerProductionCadenceVersion
@@ -56,6 +58,9 @@ func beginCityProduction(s *State, cityID string, runtime *rules.RuntimeRules, a
 	city, known = cityByID(*s, cityID)
 	if !known {
 		return nil
+	}
+	if err := recordProductionTurnBaseline(s, city, runtime); err != nil {
+		return err
 	}
 	return fillGovernorQueue(s, city, runtime)
 }
@@ -80,11 +85,18 @@ func endOwnerProduction(s *State, actor string, runtime *rules.RuntimeRules) err
 	}
 	for n := range s.Cities {
 		city := &s.Cities[n]
-		if city.OwnerID != actor || city.PaidRush == nil {
+		paid := city.PaidRush
+		if city.OwnerID != actor || paid == nil || paid.FundedProduction > 0 {
 			continue
 		}
-		city.StoredProduction = max(city.StoredProduction, city.PaidRush.ProductionCost)
-		city.PaidRush = nil
+		if sourceProductionQueuePolicy(runtime) && city.StoredProduction < paid.ProductionCost {
+			funded := *paid
+			funded.FundedProduction = paid.ProductionCost - city.StoredProduction
+			city.PaidRush = &funded
+		} else {
+			city.PaidRush = nil
+		}
+		city.StoredProduction = max(city.StoredProduction, paid.ProductionCost)
 	}
 	return nil
 }
@@ -106,7 +118,7 @@ func beginOwnerProduction(s *State, actor string, runtime *rules.RuntimeRules) e
 		if !known || city.OwnerID != actor {
 			continue
 		}
-		if city.PaidRush != nil {
+		if city.PaidRush != nil && city.PaidRush.FundedProduction == 0 {
 			return fmt.Errorf("owner production requires paid purchase owner-end funding")
 		}
 		if err := beginCityProduction(s, id, runtime, nil); err != nil {
@@ -152,6 +164,21 @@ func applyOwnerProductionBegins(s *State, before, after turns.State, runtime *ru
 	return nil
 }
 
+// Forced loss is not a refund, and cannot convert paid work into free stock.
+func discardPaidRush(city *City) {
+	if city.PaidRush != nil {
+		city.StoredProduction -= city.PaidRush.FundedProduction
+		city.PaidRush = nil
+	}
+}
+
+func discardRushIfFrontRemoved(city *City) {
+	p := city.PaidRush
+	if p != nil && (len(city.Queue) == 0 || city.Queue[0].EntryID != p.EntryID) {
+		discardPaidRush(city)
+	}
+}
+
 func validateStatePaidRushPurchases(state State) error {
 	for _, city := range state.Cities {
 		if city.PaidRush != nil {
@@ -174,9 +201,16 @@ func validatePaidRushPurchases(s State, runtime *rules.RuntimeRules) error {
 		if !ownerProductionCadence(runtime) || !validPaidRushPurchase(p) || p.OwnerID != city.OwnerID || p.PaidTurn > s.Phase.Turn || len(city.Queue) == 0 || city.Queue[0].EntryID != p.EntryID || city.Queue[0].ID != p.ProductionID || city.Queue[0].Kind != p.Kind {
 			return fmt.Errorf("invalid paid rush purchase binding")
 		}
-		cost, err := checkedDifficultyProductionCost(s, city.OwnerID, city.Queue[0], runtime)
-		if err != nil || cost != p.ProductionCost {
-			return fmt.Errorf("paid rush production price changed")
+		if p.FundedProduction > 0 && (!sourceProductionQueuePolicy(runtime) || city.StoredProduction < p.ProductionCost) {
+			return fmt.Errorf("invalid funded production binding")
+		}
+		// A selected queue locks the actual price at payment. A later
+		// difficulty/strength change must not invalidate an unrelated turn.
+		if !sourceProductionQueuePolicy(runtime) {
+			cost, err := checkedDifficultyProductionCost(s, city.OwnerID, city.Queue[0], runtime)
+			if err != nil || cost != p.ProductionCost {
+				return fmt.Errorf("paid rush production price changed")
+			}
 		}
 	}
 	return nil

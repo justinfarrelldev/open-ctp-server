@@ -544,6 +544,7 @@ func removeIllegalCityQueueItems(state *State, city *City, runtime *rules.Runtim
 		}
 	}
 	city.Queue = kept
+	discardRushIfFrontRemoved(city)
 }
 
 func destroyRandomBombardableBuilding(state *State, city *City, sources Sources) string {

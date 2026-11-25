@@ -509,7 +509,7 @@ func TestTask10ProductionAndEffectFailureVectors(t *testing.T) {
 	if err := completeProduction(&state, city, nil); err != nil || city.StoredProduction != 0 {
 		t.Fatalf("wonder loser cancellation=%v city=%#v", err, city)
 	}
-	if err := cancelProduction(&state, "player-a", CancelProductionPayload{CityID: "city-a", ItemID: "missing"}); err == nil {
+	if err := cancelProduction(&state, "player-a", CancelProductionPayload{CityID: "city-a", ItemID: "missing"}, nil); err == nil {
 		t.Fatal("missing cancellation must fail")
 	}
 	if err := validateEffects([]Effect{{ID: "", Kind: EffectVision}}); err == nil {
@@ -554,7 +554,7 @@ func TestTask10CityCommandAuthorizationAndQueueRejections(t *testing.T) {
 	if err := queueProduction(&state, "player-a", QueueProductionPayload{CityID: "city-a", Item: item}, nil); err == nil {
 		t.Fatal("duplicate queue item accepted")
 	}
-	if err := cancelProduction(&state, "player-b", CancelProductionPayload{CityID: "city-a", ItemID: "repeat"}); err == nil {
+	if err := cancelProduction(&state, "player-b", CancelProductionPayload{CityID: "city-a", ItemID: "repeat"}, nil); err == nil {
 		t.Fatal("foreign cancellation accepted")
 	}
 	if _, err := applyCityCommand(&state, Command{ActorPlayerID: "player-a", Type: CommandQueueProduction, Payload: []byte("{")}, nil); err == nil {

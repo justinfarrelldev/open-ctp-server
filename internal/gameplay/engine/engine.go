@@ -332,6 +332,7 @@ type Unit struct {
 
 type City struct {
 	PaidRush            *PaidRushPurchase       `json:"paid_rush,omitempty"`
+	ProductionBaseline  *ProductionTurnBaseline `json:"production_baseline,omitempty"`
 	NativeEconomy       *NativeCityEconomyState `json:"native_economy,omitempty"`
 	ID                  string                  `json:"id"`
 	TypeID              string                  `json:"type_id,omitempty"`
@@ -1279,6 +1280,9 @@ func ValidateState(state State) error {
 		return err
 	}
 	prepared := stateValidationRules{pin: state.Rules}
+	if err := validateProductionBaselines(state, &prepared); err != nil {
+		return err
+	}
 	if err := validateNativeMapIntelligence(state); err != nil {
 		return err
 	}
@@ -1711,7 +1715,7 @@ func decodeCanonicalStateJSON(data []byte) (State, error) {
 // admitted state. Complete cloneOwnedState validation/ownership/normalization
 // must succeed before returning a world or retaining this graph in a cache.
 func parseCanonicalStateJSON(data []byte) (State, error) {
-	if err := validateCityPaidRushJSON(data); err != nil {
+	if err := validateCityProductionMetadataJSON(data); err != nil {
 		return State{}, err
 	}
 	if canonicalSourceKeysAbsent(data) {
@@ -1809,6 +1813,10 @@ func cloneStateForNormalization(state State) State {
 	}
 	state.Cities = append([]City(nil), state.Cities...)
 	for index := range state.Cities {
+		if baseline := state.Cities[index].ProductionBaseline; baseline != nil {
+			copy := *baseline
+			state.Cities[index].ProductionBaseline = &copy
+		}
 		if purchase := state.Cities[index].PaidRush; purchase != nil {
 			copy := *purchase
 			state.Cities[index].PaidRush = &copy

@@ -73,15 +73,12 @@ real-game mutations, client edits or silent immutable-pin rewriting. These three
 requirements are additional to all six November6 and full AI/performance/combat work.
 Two further server observation/preview requests are also required (no client edits).
 
-- [ ] Source-accurate versioned queue head/category/cancel/clear/repeated-edit/rush
-  progress semantics; exact75stock Warrior->Coracle retains75/6remaining at225cost,
-  rate25; future entries retain identity/progress; durable atomic/replay acceptance.
-  WORKING causal75->0 RED now75/6GREEN inactualengine/all4HTTP/TEMP SQL; explicit
-  list-versus-current-item/beginningstock sourcepolicy, actualnewlegacydefault
-  ownerclock, emptyqueue20stock/5PW andsignedoverflow/continuous-stalehead exclusions.
-  53engine/124named,88game/143named,330rules,548AInormal,244visibility/831named,
-  HTTP2/10namedcancel/rollback/exactreplay pass. Publication/actualAI Driver/full
-  default/nativeowner-year gates remainOPEN; [scoped checklist](production-queue-progress.md).
+- [x] Source-accurate versioned queue head/category/cancel/clear/repeated-edit/rush
+  progress semantics; switching Warrior to Coracle by list edit retains 75 stock
+  and forecasts 6 turns at 25 shields/turn and 225 cost. Future entries retain
+  identity and current-item edits use the beginning-of-turn baseline. Four-mode
+  TEMP PostgreSQL checks cover durable replay and rollback. Native AI lifecycle
+  remains separate. [Scoped checklist](production-queue-progress.md).
 - [x] Coherent selected-government/fiscal human initialization on playable new-game
   startup, including nonnative path; actual caps/effects/defaults, all modes/
   controllers and first-turn/spending/accrual/receipt/reconnect/privacy evidence.

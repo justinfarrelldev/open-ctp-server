@@ -232,6 +232,7 @@ type RulesProjection struct {
 	NativeNuclearAttack               *rules.RuntimeNativeNuclearAttack           `json:"native_nuclear_attack,omitempty"`
 	PhysicalQueueAdvertisementVersion string                                      `json:"physical_queue_advertisement_version,omitempty"`
 	ManagementTimingVersion           string                                      `json:"management_timing_version,omitempty"`
+	ProductionQueueVersion            string                                      `json:"production_queue_version,omitempty"`
 	FoundingHistoryVersion            string                                      `json:"founding_history_version,omitempty"`
 	NativeConnectivity                *rules.RuntimeNativeConnectivity            `json:"native_connectivity,omitempty"`
 	ResearchGoalAliasesVersion        string                                      `json:"research_goal_aliases_version,omitempty"`
@@ -866,6 +867,10 @@ func rulesProjection(state engine.State) *RulesProjection {
 			setup.BarbarianRisk = runtime.Risk.ID
 		}
 	}
+	queueVersion := ""
+	if runtime.ProductionQueuePolicy != nil {
+		queueVersion = runtime.ProductionQueuePolicy.Version
+	}
 	return &RulesProjection{
 		NativeMapSharingVersion:           runtime.NativeMapSharingVersion,
 		DiplomaticActiveThreatCapacity:    diplomaticActiveThreatCapacity(runtime.DiplomaticCommandsVersion),
@@ -878,6 +883,7 @@ func rulesProjection(state engine.State) *RulesProjection {
 		NativePhysicalQueueVersion:        runtime.NativePhysicalQueueVersion,
 		PhysicalQueueAdvertisementVersion: runtime.PhysicalQueueAdvertisementVersion,
 		ManagementTimingVersion:           runtime.ManagementTimingVersion,
+		ProductionQueueVersion:            queueVersion,
 		NativeConnectivity:                rules.CloneNativeConnectivity(runtime.NativeConnectivity),
 		PlayerIndexVersion:                runtime.PlayerIndexVersion,
 		ResearchStopsVersion:              runtime.ResearchStopsVersion,

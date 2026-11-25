@@ -1137,6 +1137,13 @@ func runtimeOwnRuntimeProduction(v RuntimeProduction) RuntimeProduction {
 	return out
 }
 
+var _ = func(v RuntimeProductionQueuePolicy) {
+	_ = struct {
+		Version              string
+		SourceSHA256         string
+		ChangePenaltyPercent float64
+	}(v)
+}
 var _ = func(v RuntimeResearchOfferPolicy) {
 	_ = struct {
 		Version        string
@@ -1169,6 +1176,7 @@ var _ = func(v RuntimeRisk) {
 var _ = func(v RuntimeRules) {
 	_ = struct {
 		ProductionTimingVersion           string
+		ProductionQueuePolicy             *RuntimeProductionQueuePolicy
 		NativeDiplomaticTermsVersion      string
 		NativeMapSharingVersion           string
 		DiplomaticCommandsVersion         string
@@ -1249,6 +1257,7 @@ var _ = func(v RuntimeRules) {
 
 func cloneRuntimeRulesOwned(v RuntimeRules) RuntimeRules {
 	out := v
+	out.ProductionQueuePolicy = runtimeOwnPointer(v.ProductionQueuePolicy, func(v RuntimeProductionQueuePolicy) RuntimeProductionQueuePolicy { return v })
 	out.NativeGoods = runtimeOwnPointer(v.NativeGoods, runtimeOwnRuntimeNativeGoods)
 	out.NativeTradeRoutes = runtimeOwnPointer(v.NativeTradeRoutes, func(v RuntimeNativeTradeRoutes) RuntimeNativeTradeRoutes { return v })
 	out.NativeTurnConstants = runtimeOwnPointer(v.NativeTurnConstants, func(v RuntimeNativeTurnConstants) RuntimeNativeTurnConstants { return v })

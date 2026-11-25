@@ -89,6 +89,10 @@ func retailRuntimePin(dataDir string, options ...string) (engine.RulesPin, error
 		return engine.RulesPin{}, err
 	}
 	runtime := rules.ProjectRetailRuntime(db)
+	if db.Constants.ProductionQueuePolicy == nil {
+		return engine.RulesPin{}, fmt.Errorf("retail startup requires source production queue penalty")
+	}
+	runtime.ProductionQueuePolicy = db.Constants.ProductionQueuePolicy
 	runtime.ProductionTimingVersion = rules.OwnerProductionCadenceVersion
 	runtime.ManagementTimingVersion = rules.OriginalManagementTimingVersion
 	runtime.PlayerFiscalInitialization, err = rules.ProjectPlayerFiscalInitialization(db)

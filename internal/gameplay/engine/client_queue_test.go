@@ -22,7 +22,7 @@ func TestClientRepeatedUnitsHaveIndependentStableQueueIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cancelProduction(&state, "player-a", CancelProductionPayload{CityID: "home", ItemID: "warrior"}); err == nil {
+	if err := cancelProduction(&state, "player-a", CancelProductionPayload{CityID: "home", ItemID: "warrior"}, nil); err == nil {
 		t.Fatal("ambiguous legacy cancellation accepted")
 	}
 	after, err := CanonicalStateJSON(state)
@@ -204,7 +204,7 @@ func TestClientAtomicInsertIntoEmptyQueuePreservesUnassignedProduction(t *testin
 func TestClientCancelFutureProductionPreservesCurrentProgress(t *testing.T) {
 	state := task10State()
 	state.Cities = []City{{ID: "home", OwnerID: "player-a", TileID: "a", StoredProduction: 40, Queue: []ProductionItem{{ID: "hoplite", Kind: ProductionUnit, Cost: 100}, {ID: "granary", Kind: ProductionBuilding, Cost: 50}}}}
-	if err := cancelProduction(&state, "player-a", CancelProductionPayload{CityID: "home", ItemID: "granary"}); err != nil {
+	if err := cancelProduction(&state, "player-a", CancelProductionPayload{CityID: "home", ItemID: "granary"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if state.Cities[0].StoredProduction != 40 || len(state.Cities[0].Queue) != 1 || state.Cities[0].Queue[0].ID != "hoplite" {
