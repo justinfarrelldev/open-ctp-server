@@ -104,10 +104,14 @@ Two further server observation/preview requests are also required (no client edi
 
 - [ ] Identify actual failed Warrior→Settler+Athens request and fix any reproduced
   server defect without real-game/client writes or arbitrary combat-rule relaxation.
-  Retained404 has100movement and advertises attack; exactbody succeeds through
-  isolatedengine AND actualHTTP/TEMP SQL at405. Real241 remains404/MD5unchanged.
-  Exact error/gesture requested; no server rejection causally reproduced yet.
+  Retained revision 404 has 100 movement. The exact cell command succeeds offline
+  and through isolated HTTP/TEMP SQL at 405. Reproduced and fixed a missing
+  current advertisement for a legacy independent Warrior. The original client
+  gesture/request/error and its relation to that defect remain unknown.
   [Investigation checklist](game241-warrior-city-attack.md).
+  - [x] Restore the exact engine-quoted assault offer for old saves with an
+    independent Warrior. Verify projection and offline application against
+    retained revision 404 while preserving the grouped legacy command.
 
 ## Audit and tests
 - [x] Read current instructions/plans; verify baseline AI/visibility/freeze suites pass.

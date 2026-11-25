@@ -3503,7 +3503,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "916a1a90702a7552f68a66e56beb8b92bafff02f146310c6dcac5f6af3e306f5"
+      "sha256": "7029b3afc9041b3fa338648b4ab8f6b7875b2ca82305f9ef9da456f9f673ed53"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

@@ -2154,7 +2154,10 @@ func combatActions(projection Projection, tiles map[string]TileProjection, attac
 }
 
 func combatActionsContext(ctx context.Context, projection Projection, tiles map[string]TileProjection, attacker UnitProjection, prepared ...*engine.Inspector) []ActionProjection {
-	if projection.Rules == nil || !projection.sourceCombat {
+	// Keep the legacy army-to-army wire for existing grouped attackers.
+	// Independent units in old saves have no army identity to put on that
+	// wire. Offer the explicit cell-admission body if the engine can quote it.
+	if projection.Rules == nil || !projection.sourceCombat && attacker.ArmyID != "" {
 		return combatActions(projection, tiles, attacker)
 	}
 	if len(prepared) != 1 || prepared[0] == nil || attacker.Attack < 1 || attacker.Movement <= 0 || attacker.TileID == "" || attacker.InSpace || attacker.TransportID != "" {
