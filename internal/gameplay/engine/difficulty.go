@@ -129,18 +129,30 @@ func difficultyProductionCost(state State, ownerID string, item ProductionItem, 
 	return cost
 }
 
-// publicProductionPrice reports whether revealing a price could expose a
-// legacy relative difficulty calculation based on hidden opponent strength.
-func publicProductionPrice(state State, ownerID string, item ProductionItem, runtime *rules.RuntimeRules) bool {
-	if runtime == nil || item.Kind != ProductionUnit && item.Kind != ProductionBuilding {
-		return true
+// observableProductionCost never reads foreign strength. Fixed legacy AI
+// bands can still quote the same price as the ordinary production body.
+func observableProductionCost(state State, ownerID string, item ProductionItem, runtime *rules.RuntimeRules) (int, bool) {
+	if item.Kind != ProductionUnit && item.Kind != ProductionBuilding {
+		return item.Cost, true
 	}
-	difficulty := runtime.DifficultyEffects()
-	if difficulty == nil || difficulty.ControllerPolicy == rules.ControllerNeutralDifficultyV1 || len(difficulty.Production) == 0 || !nationIsAI(state, nationForPlayer(state, ownerID)) {
-		return true
+	var difficulty *rules.DifficultyEffects
+	if runtime != nil {
+		difficulty = runtime.DifficultyEffects()
 	}
-	band := difficulty.Production[0]
-	return band.MinBehind == band.MaxBehind && band.MinBehind == band.MinAhead && band.MinBehind == band.MaxAhead
+	nation := nationForID(&state, nationForPlayer(state, ownerID))
+	if nation == nil || difficulty != nil && difficulty.ControllerPolicy == rules.ControllerNeutralDifficultyV1 {
+		return item.Cost, true
+	}
+	multiplier := 1.0
+	if difficulty != nil && len(difficulty.Production) > 0 && nationIsAI(state, nation.ID) {
+		band := difficulty.Production[0]
+		if band.MinBehind != band.MaxBehind || band.MinBehind != band.MinAhead || band.MinBehind != band.MaxAhead {
+			return 0, false
+		}
+		multiplier = difficulty.AIMultiplier(1, band)
+	}
+	cost, err := adjustedProductionCost(item.Cost, multiplier)
+	return cost, err == nil
 }
 
 func checkedDifficultyProductionCost(state State, ownerID string, item ProductionItem, runtime *rules.RuntimeRules) (int, error) {
@@ -154,11 +166,14 @@ func checkedDifficultyProductionCost(state State, ownerID string, item Productio
 	if nation == nil {
 		return item.Cost, nil
 	}
-	multiplier := difficultyAIMultiplier(state, *nation, runtime, "production")
+	return adjustedProductionCost(item.Cost, difficultyAIMultiplier(state, *nation, runtime, "production"))
+}
+
+func adjustedProductionCost(base int, multiplier float64) (int, error) {
 	if multiplier == 1 {
-		return max(1, item.Cost), nil
+		return max(1, base), nil
 	}
-	cost := math.Ceil(float64(item.Cost) * multiplier)
+	cost := math.Ceil(float64(base) * multiplier)
 	if math.IsNaN(cost) || math.IsInf(cost, 0) || cost >= float64(math.MaxInt) || cost < float64(math.MinInt) {
 		return 0, errors.New("production cost is unrepresentable")
 	}

@@ -32,13 +32,19 @@ func finishForecast(result *Forecast, remaining, rate int) *Forecast {
 		result.Status = "stalled"
 		return result
 	}
-	turns := remaining / rate
-	if remaining%rate != 0 {
-		turns++
-	}
+	turns := turnsAtRate(remaining, rate)
 	result.Turns = &turns
 	result.Status = "estimated"
 	return result
+}
+
+// Both work and rate must be positive. Using a remainder avoids overflow.
+func turnsAtRate(work, rate int) int {
+	turns := work / rate
+	if work%rate != 0 {
+		turns++
+	}
+	return turns
 }
 
 // allocateProduction is shared with execution so integer public-works rounding
@@ -71,22 +77,13 @@ func (i *Inspector) Production(cityID, actor string) *Forecast {
 		result.Status = "continuous"
 		return result
 	}
-	rate := 0
-	if !hasEffect(city.Effects, EffectInjunction) {
-		yield, err := i.currentCityYield(city.ID, actor)
-		if err != nil {
-			return result
-		}
-		rate = yield.Production
-		if nation := nationForID(&i.state, nationForPlayer(i.state, actor)); nation != nil {
-			rate, _ = allocateProduction(rate, publicWorksPercentForNation(*nation))
-		}
-	}
-	if !publicProductionPrice(i.state, actor, item, i.runtime) {
+	nation := nationForID(&i.state, nationForPlayer(i.state, actor))
+	rate, known := i.effectiveProductionRate(*city, actor, nation)
+	if !known {
 		return result
 	}
-	cost, err := checkedDifficultyProductionCost(i.state, actor, item, i.runtime)
-	if err != nil {
+	cost, known := observableProductionCost(i.state, actor, item, i.runtime)
+	if !known {
 		return result
 	}
 	if ownerProductionCadence(i.runtime) && (city.PaidRush != nil || city.StoredProduction >= cost) {

@@ -975,7 +975,7 @@
     },
     {
       "path": "internal/gameplay/engine/difficulty.go",
-      "sha256": "fcfdeb6a7151f52d67128a881702ec0e9b93bd53c05691be3d71db4e43a4c75c"
+      "sha256": "a0cb852648a16972add64881fa2c2a2d94073e86e562298bb91950abc43afe71"
     },
     {
       "path": "internal/gameplay/engine/difficulty_gold_flow.go",
@@ -1091,7 +1091,7 @@
     },
     {
       "path": "internal/gameplay/engine/forecasts.go",
-      "sha256": "14da11f48b7ce2715c8175e0acf62bd8716db8503909b692bd2a11d8bee77808"
+      "sha256": "0e5ebc772194e2db475510251fbfd56dd50b7d9c5f4793a1828d198cfa91732f"
     },
     {
       "path": "internal/gameplay/engine/global_pollution_observation.go",
@@ -1107,7 +1107,7 @@
     },
     {
       "path": "internal/gameplay/engine/inspection.go",
-      "sha256": "1faa5c472b3ce8d9e92fb4ac1b58340cfdd744530bae3a05165a0609e712ae77"
+      "sha256": "ceea7f09a19eed225c59492b19e517e386f4ec94f7ac1040ebddfe4e063d80a8"
     },
     {
       "path": "internal/gameplay/engine/inspection_controller_rules.go",
@@ -1522,8 +1522,12 @@
       "sha256": "119594b009e9029c3c99f137e9ffdc844373f3835aa68adbe4bb960f7acef053"
     },
     {
+      "path": "internal/gameplay/engine/production_candidate_forecast.go",
+      "sha256": "6bdb946900b08dd97a49e12911c97d09f19678e5c736d76aec8b1b1cc6b43ebf"
+    },
+    {
       "path": "internal/gameplay/engine/production_options.go",
-      "sha256": "8fae29f478baffaf1c8a4d8b1211b97940a63c674c2c533e9b6302fb15d7667e"
+      "sha256": "a083a4e9349e419ea1adc87db99e8900e0807da1fe186227cf6cf46d69babc59"
     },
     {
       "path": "internal/gameplay/engine/queue.go",
@@ -2219,7 +2223,7 @@
     },
     {
       "path": "internal/gameplay/visibility/metadata.go",
-      "sha256": "f91d90baa358e5bbb793f12ef08c4f9ee715257b1139b4b513ef6239825837e9"
+      "sha256": "145af3777afecd34f9150eccf11b382cbee24afe1b6f62d2df8e95fddc4beadf"
     },
     {
       "path": "internal/gameplay/visibility/movement.go",

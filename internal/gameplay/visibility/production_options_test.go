@@ -43,6 +43,16 @@ func TestProductionOptionsCompleteAppendAndReadOnly(t *testing.T) {
 		if len(items) != 3 {
 			t.Fatalf("incomplete or ineligible options: %v", items)
 		}
+		if !nonempty && (p.Cities[0].ProductionForecast == nil || p.Cities[0].ProductionForecast.Status != "no-target") {
+			t.Fatal("an empty queue must not invent a head forecast")
+		}
+		forecast, ok := options["candidate_forecasts"].(map[string]any)
+		if !p.Contract.Features["production_candidate_forecasts"] || !ok {
+			t.Fatalf("owned candidate forecasts missing (empty queue: %t): %v", !nonempty, options)
+		}
+		if forecast["version"] != "ctp2-production-candidate-forecasts-v1" || forecast["player_id"] != "a" || forecast["turn"] != float64(state.Phase.Turn) || len(forecast["estimates"].([]any)) != len(items) {
+			t.Fatalf("candidate forecast missing explicit binding or estimates: %v", forecast)
+		}
 		for _, raw := range items {
 			item := raw.(map[string]any)
 			id := item["id"].(string)
@@ -107,6 +117,9 @@ func TestProductionOptionsUnavailableIsNotCompleteEmpty(t *testing.T) {
 	options := metadataWire(t, p.Cities[0])["production_options"].(map[string]any)
 	if options["status"] != "unavailable" || len(options["items"].([]any)) != 0 {
 		t.Fatalf("phase restricted options: %v", options)
+	}
+	if _, ok := options["candidate_forecasts"]; ok {
+		t.Fatal("phase restricted options published candidate forecasts")
 	}
 	p, err = Project(state, "b")
 	if err != nil {

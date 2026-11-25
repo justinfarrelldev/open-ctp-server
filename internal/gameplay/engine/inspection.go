@@ -455,12 +455,8 @@ func (i *Inspector) RushBuy(cityID, actor string) *RushBuyQuote {
 		quote.Status = "not-rushable"
 		return quote
 	}
-	if !publicProductionPrice(i.state, actor, item, i.runtime) {
-		quote.Status = "unavailable"
-		return quote
-	}
-	price, err := checkedDifficultyProductionCost(i.state, actor, item, i.runtime)
-	if err != nil {
+	price, known := observableProductionCost(i.state, actor, item, i.runtime)
+	if !known {
 		quote.Status = "unavailable"
 		return quote
 	}

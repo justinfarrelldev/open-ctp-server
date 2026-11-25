@@ -95,9 +95,10 @@ Two further server observation/preview requests are also required (no client edi
   pass. Goods, complete modifiers/support/privacy/rollback, whole performance,
   native/Driver and coherent publication remain open; [details](source-city-collection.md).
 
-- [ ] Queue-independent authoritative effective production/candidate forecasts:
+- [x] Queue-independent authoritative effective production/candidate forecasts:
   actual adjusted prices, full-cost versus head-stock, stalled/unknown states,
   revision/owner/rules/privacy and explicit server feature/client-binding contract.
+  See [production candidate forecasts](../../docs/production-candidate-forecasts.md).
 - [ ] Read-only viewer-safe revision/actor/group/destination-bound actual route
   previews: complete/partial/blocked/unknown, valid movement-turn indicators,
   masks/firstmove/cost/ZOC/transport/fuel/execution-equivalence and privacy; forecast

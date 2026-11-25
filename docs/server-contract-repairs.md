@@ -34,8 +34,8 @@ city has `production_options`, in the **same viewer snapshot** as its queue:
   hidden wonder identity, owner, location or missing foreign prerequisite leaks.
 - Costs/upkeep/effects in items are server-owned. Entry IDs are absent from new
   candidate items; new entries receive identities only on accepted execution.
-  Prospective completion turns are not supplied. Use the existing queue forecast
-  only for its documented target/assumption, not for arbitrary new items.
+  When advertised, [production candidate forecasts](production-candidate-forecasts.md)
+  give full-cost estimates separately from the existing head forecast.
 - `revision`, `city_id` and `content_hash` must match the selected city snapshot.
   `turn_context` and viewer `planning_status` supply the matching phase context.
   Actor eligibility is not permission to bypass human/AI controller authentication.

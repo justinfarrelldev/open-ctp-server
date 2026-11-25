@@ -22,18 +22,19 @@ func productionFailure(code, detail string) error {
 // arbitrary replacement. Whole edits revalidate all retained entries in order.
 // Items is always an array; complete-empty differs from unavailable.
 type ProductionOptions struct {
-	Revision    int64            `json:"revision"`
-	CityID      string           `json:"city_id"`
-	ContentHash string           `json:"content_hash"`
-	Operation   string           `json:"operation"`
-	Status      string           `json:"status"`
-	Items       []ProductionItem `json:"items"`
+	Revision           int64                         `json:"revision"`
+	CityID             string                        `json:"city_id"`
+	ContentHash        string                        `json:"content_hash"`
+	Operation          string                        `json:"operation"`
+	Status             string                        `json:"status"`
+	Items              []ProductionItem              `json:"items"`
+	CandidateForecasts *ProductionCandidateForecasts `json:"candidate_forecasts,omitempty"`
 }
 
 // ProductionOptions requires an owned city. Callers must additionally enforce
 // phase/controller authorization before publishing a complete result.
 func (i *Inspector) ProductionOptions(cityID, actor string, authorized bool) *ProductionOptions {
-	return i.productionOptions(cityID, actor, authorized, false)
+	return i.productionOptionsWithForecasts(cityID, actor, authorized, false)
 }
 
 // InspectProductionReplacement compiles the pinned rules without constructing
@@ -44,14 +45,23 @@ func InspectProductionReplacement(state State, cityID, actor string, authorized 
 		return nil, err
 	}
 	inspector := &Inspector{state: state, runtime: runtime}
-	return inspector.ProductionReplacementOptions(cityID, actor, authorized), nil
+	return inspector.productionOptions(cityID, actor, authorized, true), nil
 }
 
 // ProductionReplacementOptions queries ONE fresh entry after clearing this own
 // city's queue. It is not append permission or arbitrary whole-edit authority.
 // The ordinary edit command still revalidates every entry and head-change loss.
 func (i *Inspector) ProductionReplacementOptions(cityID, actor string, authorized bool) *ProductionOptions {
-	return i.productionOptions(cityID, actor, authorized, true)
+	return i.productionOptionsWithForecasts(cityID, actor, authorized, true)
+}
+
+func (i *Inspector) productionOptionsWithForecasts(cityID, actor string, authorized, replacement bool) *ProductionOptions {
+	result := i.productionOptions(cityID, actor, authorized, replacement)
+	if result != nil && result.Status == "complete" {
+		city, _ := cityByID(i.state, cityID) // A complete query already verified ownership.
+		result.CandidateForecasts = i.productionCandidateForecasts(*city, actor, result.Items)
+	}
+	return result
 }
 
 func (i *Inspector) productionOptions(cityID, actor string, authorized bool, replacement bool) *ProductionOptions {

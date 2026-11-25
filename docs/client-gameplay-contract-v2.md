@@ -271,8 +271,9 @@ queues. This uses execution validation, not projection-local predicates.
 Retaining the ordered queue and adding one advertised item is the documented
 operation. Arbitrary Insert/reorder/head changes/templates still require whole-edit
 validation and can reject atomically with a safe code/correlation. Costs are
-server-owned; no prospective turns are invented. See the supplement for exact wire
-fields, phase/controller boundaries, unavailable semantics and error codes.
+server-owned. The optional [production candidate forecasts](production-candidate-forecasts.md)
+provide full-cost estimates independently of the head. See the supplement for
+eligibility wire fields, phase/controller boundaries and error codes.
 
 ## Territory, influence and player identity
 

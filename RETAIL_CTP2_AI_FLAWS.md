@@ -358,6 +358,10 @@ The same defect affects ordinary group boarding (`CTP-TRANSPORT-001`). The versi
 
 `CityData::HowMuchLonger` (`CityData.cpp:3796–3833`) returns the infinite-wait sentinel for zero net production before checking the paid front. `EndTurn` and `BuyFront` still fund the full head before the next owner begin. The owner-cadence forecast reports that funded work as waiting for the next owner begin (unless production is blocked, e.g. by injunction), not as stalled forever. This does not change the separate AI flaw count.
 
+## CTP-PRODUCTION-002 — Production forecast and materials debit round differently
+
+`CityData::HowMuchLonger` subtracts materials tax rounded up; `ComputeMaterialsPaid` truncates that amount in execution. With one shield and a 20% tax, the source estimate stalls even though execution accumulates one shield. The server uses its execution allocator for both head and candidate forecasts, excluding this mismatch.
+
 ## AI-039 — Refuel helpers assume unconditional foreign-city service
 
 **Source:** `ai/ctpai.cpp:RefuelAirplane` returns for ANY city under the army; `gs/gameobj/UnitData.cpp:CheckForRefuel` refills at any city inside an unconditional `if (1)`, without owner/agreement permission checks.
