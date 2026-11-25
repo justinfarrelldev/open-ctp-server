@@ -45,10 +45,10 @@ func observedResearchStopChoice(ctx context.Context, input ControllerInput, poli
 		return "", false, false, fmt.Errorf("unbound/incomplete own research stop observation")
 	}
 	available := make(map[string]bool, len(facts))
-	records := make(map[string]bool, len(facts))
+	records := make(map[string]string, len(facts))
 	for _, fact := range facts {
 		key := strings.ToLower(fact.ID)
-		records[key] = true
+		records[key] = fact.ID
 		available[key] = fact.Researchable
 	}
 	indices, err := observedNativePlayerIndices(input)
@@ -67,7 +67,7 @@ func observedResearchStopChoice(ctx context.Context, input ControllerInput, poli
 			return "", false, false, err
 		}
 		pair := [2]string{stop.ResearcherID, stop.PartnerID}
-		if stop.Version != rules.OriginalResearchStopsVersion || !ownObservationID(stop.ResearcherID) || !ownObservationID(stop.PartnerID) || stop.ResearcherID == stop.PartnerID || stop.ResearcherID != p.ViewerPlayerID && stop.PartnerID != p.ViewerPlayerID || seen[pair] || !records[strings.ToLower(stop.AdvanceID)] || stop.StartedTurn < 0 || stop.StartedTurn > p.Turn || stop.EndedTurn != nil && (*stop.EndedTurn < stop.StartedTurn || *stop.EndedTurn > p.Turn) {
+		if stop.Version != rules.OriginalResearchStopsVersion || !ownObservationID(stop.ResearcherID) || !ownObservationID(stop.PartnerID) || stop.ResearcherID == stop.PartnerID || stop.ResearcherID != p.ViewerPlayerID && stop.PartnerID != p.ViewerPlayerID || seen[pair] || records[strings.ToLower(stop.AdvanceID)] == "" || stop.StartedTurn < 0 || stop.StartedTurn > p.Turn || stop.EndedTurn != nil && (*stop.EndedTurn < stop.StartedTurn || *stop.EndedTurn > p.Turn) {
 			return "", false, false, fmt.Errorf("invalid/foreign own research stop agreement")
 		}
 		seen[pair] = true
@@ -91,7 +91,7 @@ func observedResearchStopChoice(ctx context.Context, input ControllerInput, poli
 		}
 		outcomes := byAdvance[key]
 		if len(outcomes) == 0 {
-			return id, true, false, nil
+			return records[key], true, false, nil
 		}
 		first := outcomes[0]
 		minimum := rules.OriginalMaxPlayers
@@ -138,7 +138,7 @@ func observedResearchStopChoice(ctx context.Context, input ControllerInput, poli
 			}
 		}
 		if !blocks {
-			return id, true, false, nil
+			return records[key], true, false, nil
 		}
 	}
 	return "", true, false, nil

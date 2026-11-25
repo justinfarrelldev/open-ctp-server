@@ -337,6 +337,12 @@ func planNativeCountryCallback(ctx context.Context, in ControllerInput, program 
 	if !ok || required != in.SourceCallback.Callback {
 		return step, nil
 	}
+	if cursor.Phase != engine.NativeParticipantPhaseMap {
+		ref := in.SourceCallback
+		if ref.Version != rules.NativeSourceEventsVersion || ref.Actor != cursor.PlayerID || ref.EventActor != ref.Actor || ref.EventKind != engine.NativeSourceEventBeginTurn || ref.FrameStage != engine.NativeSourceStageCallback || ref.FrameTurn != cursor.Turn || ref.FrameTurn != in.Projection.Turn || cursor.SourceRound == nil || *cursor.SourceRound < 1 || ref.PlayerRound != *cursor.SourceRound || ref.ParticipantInvocation != cursor.Invocation || ref.RulesHash != in.RulesHash || ref.ProgramHash != in.CatalogHash || ref.NativeIdentityHash != cursor.NativeIdentityHash || ref.EventSerial == 0 || ref.FrameGeneration == 0 || ref.SubjectID != "" || ref.MatchCycle != 0 {
+			return step, fmt.Errorf("early country callback is not the actor's current Begin")
+		}
+	}
 	var known bool
 	var command *Candidate
 	var err error

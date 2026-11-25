@@ -102,15 +102,17 @@ func PlanOwnedGovernment(ctx context.Context, input ControllerInput, policy *Ori
 	if len(policy.order) == 0 {
 		return OwnedGovernmentDecision{Known: true}, nil
 	}
-	if p.Research == nil || p.Diplomacy == nil || p.Diplomacy.GovernmentID == "" {
+	if p.Diplomacy == nil || p.Diplomacy.GovernmentID == "" {
 		return zero, nil
 	}
 	if len(p.Cities) > MaxGovernorInventoryObjects || len(p.Rules.Governments) > MaxGovernorInventoryObjects {
 		return zero, fmt.Errorf("government observation exceeds bound")
 	}
-	advances := make(map[string]bool, len(p.Research.Advances))
-	for _, id := range p.Research.Advances {
-		advances[id] = true
+	advances := map[string]bool{}
+	if p.Research != nil {
+		for _, id := range p.Research.Advances {
+			advances[id] = true
+		}
 	}
 	cities := int64(0)
 	seenCities := map[string]bool{}
@@ -165,12 +167,18 @@ func PlanOwnedGovernment(ctx context.Context, input ControllerInput, policy *Ori
 		if !known {
 			return zero, fmt.Errorf("source preference references missing government")
 		}
+		if government.EnableAdvanceID != "" && p.Research == nil {
+			return zero, nil
+		}
 		enabled := government.EnableAdvanceID == "" || advances[government.EnableAdvanceID]
 		// A known missing enabling advance independently excludes this candidate;
 		// no obsolete-list guess is needed in that source short-circuit branch.
 		obsolete := false
 		if enabled {
 			if government.Eligibility == nil || government.Eligibility.Version != rules.OriginalGovernmentEligibilityVersion || government.Eligibility.ObsoleteBy == nil {
+				return zero, nil
+			}
+			if len(government.Eligibility.ObsoleteBy) > 0 && p.Research == nil {
 				return zero, nil
 			}
 			for _, advance := range government.Eligibility.ObsoleteBy {

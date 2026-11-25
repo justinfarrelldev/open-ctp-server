@@ -22,6 +22,9 @@ func SelectStrategicStates(ctx context.Context, input StrategicObservation) (Str
 	// last before Primary ComputeCurrentStrategy. Stable priority ties retain this.
 	if input.MaximumThreat == nil {
 		result.Incomplete = true
+		if estimate := input.ThreatEstimate; estimate != nil {
+			result.States = append(result.States, StrategicState{Strategy: strategicDefense(input.Round, *estimate, p), Priority: 800, Estimated: true})
+		}
 	} else {
 		add(strategicDefense(input.Round, *input.MaximumThreat, p), 800)
 	}
@@ -40,6 +43,9 @@ func SelectStrategicStates(ctx context.Context, input StrategicObservation) (Str
 	}
 	if input.AverageSettledContinentSize == nil {
 		result.Incomplete = true
+		if estimate := input.SettledContinentSizeEstimate; estimate != nil && *estimate > 0 && *estimate < 100 {
+			result.States = append(result.States, StrategicState{Strategy: "STRATEGY_ISLAND_NATION", Priority: 150, Estimated: true})
+		}
 	} else if *input.AverageSettledContinentSize > 0 && *input.AverageSettledContinentSize < 100 {
 		add("STRATEGY_ISLAND_NATION", 150)
 	}
@@ -56,7 +62,7 @@ func SelectStrategicStates(ctx context.Context, input StrategicObservation) (Str
 	readiness, incomplete := strategicNuclearReadiness(input)
 	result.Incomplete = result.Incomplete || incomplete
 	if readiness != "" {
-		add(readiness, 100)
+		result.States = append(result.States, StrategicState{Strategy: readiness, Priority: 100, Estimated: incomplete})
 	}
 	if input.AtWarCount > 0 {
 		if eligible, known := strategicDemandConditions(true, input.Offense, input.Ranged, input.Defense); !known {

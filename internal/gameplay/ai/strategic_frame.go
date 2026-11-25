@@ -31,10 +31,11 @@ type StrategicFrame struct {
 	// Sum of authorized observed public-type contributions, NOT a certificate
 	// of the actual hostile maximum. An empty observed roster can estimate0
 	// while hostile units remain unknown outside detection.
-	ObservedThreatEstimate int64
-	DemandBoundary         *StrategicDemandCache
-	Empire                 StrategicEmpireSummary
-	Missing                []string
+	ObservedThreatEstimate       int64
+	ObservedSettledContinentSize *int64
+	DemandBoundary               *StrategicDemandCache
+	Empire                       StrategicEmpireSummary
+	Missing                      []string
 }
 
 // ObserveStrategicFrame consumes only ordinary authorized DTOs plus explicitly
@@ -100,6 +101,9 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 	for _, w := range weapons {
 		byWeapon[w.PlayerID] = w
 	}
+	hostile := make(map[string]bool)
+	regardUnknown := false
+	var directed *NativeDirectedEffectiveRegardObservation
 	for _, a := range p.Players {
 		if err := ctx.Err(); err != nil {
 			return zero, err
@@ -111,12 +115,37 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 			continue
 		}
 		f.Facts.Opponents = append(f.Facts.Opponents, retail.StrategicOpponent{PlayerID: a.ID, Contact: contacts[a.ID], Barbarian: a.IsBarbarian, NuclearCount: w.NuclearCount, Complete: w.Complete})
+		hostile[a.ID] = war[a.ID]
 		if contacts[a.ID] && !war[a.ID] {
-			f.AnalysisIncomplete = true
+			known := false
+			if directed == nil && f.WarCountKnown && in.NativeProgram != nil && p.OwnNativeDiplomaticParticipant != nil && p.Rules.NativeDiplomaticParticipantVersion == rules.NativeDiplomaticParticipantVersion {
+				q, err := prepareCanonicalDirectedEffectiveRegard(ctx, in, in.NativeProgram)
+				if err != nil {
+					return zero, err
+				}
+				directed = &q
+			}
+			if directed != nil && f.WarCountKnown {
+				value, ok, err := directed.ForPeer(in, a.ID)
+				if err != nil {
+					return zero, err
+				}
+				if ok {
+					atWar := false
+					neutral, err := retail.TestEffectiveRegard(ctx, retail.DiplomaticNeutralRegard, retail.EffectiveRegardFacts{Regard: &value, War: &atWar})
+					if err != nil {
+						return zero, err
+					}
+					known = neutral.Known
+					hostile[a.ID] = known && !neutral.Value
+				}
+			}
+			regardUnknown = regardUnknown || !known
+			f.AnalysisIncomplete = f.AnalysisIncomplete || !known
 		}
-		// Actual war is an independently decisive source below-neutral override.
-		// Other coarse legacy Regard strings cannot certify native numeric regard.
-		f.Analysis.Relations = append(f.Analysis.Relations, retail.AnalysisRelation{PlayerID: a.ID, Contact: contacts[a.ID] && war[a.ID], Neutral: !war[a.ID]})
+		// Contact admits observed types, not a war declaration. A peaceful
+		// contact's detected arsenal still matters to nuclear readiness.
+		f.Analysis.Relations = append(f.Analysis.Relations, retail.AnalysisRelation{PlayerID: a.ID, Contact: contacts[a.ID], Neutral: !hostile[a.ID]})
 	}
 	if cache != nil {
 		if err := validateStrategicDemandInput(ctx, *cache, in); err != nil {
@@ -211,8 +240,12 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 		return zero, err
 	}
 	if ownPositionsKnown {
-		if average, known := geography.AverageSettledContinentSize(ownPositions); known {
-			f.Facts.AverageSettledContinentSize = &average
+		if average, observed, complete := geography.observedSettledContinentSize(ownPositions); observed {
+			if complete {
+				f.Facts.AverageSettledContinentSize = &average
+			} else {
+				f.ObservedSettledContinentSize = &average
+			}
 		}
 	}
 	if f.Facts.AverageSettledContinentSize == nil {
@@ -220,10 +253,9 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 	}
 	// Relax retains every old cell and only attenuates nonnegative neighbors;
 	// therefore EACH actor maximum equals its max accumulated seed cell. Sum the
-	// actor maxima as MapAnalysis::GetMaxEnemyThreat does, not max of their sum.
+	// actor maxima as MapAnalysis::GetMaxThreat does, not max of their sum.
 	cells := make(map[string]map[[2]int]int64)
 	maxima := make(map[string]int64)
-	regardUnknown := false
 	estimated := false
 	for _, v := range force.Forces {
 		if err := ctx.Err(); err != nil {
@@ -232,8 +264,7 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 		if v.OwnerID == p.ViewerPlayerID || !contacts[v.OwnerID] {
 			continue
 		}
-		if !war[v.OwnerID] {
-			regardUnknown = true
+		if !hostile[v.OwnerID] {
 			continue
 		}
 		actor := cells[v.OwnerID]

@@ -60,3 +60,29 @@ func TestStrategicFrameOwnSummaryKeepsNativeCityMetricsUnknown(t *testing.T) {
 		t.Fatal("stale own city certified complete", err)
 	}
 }
+
+func TestNativeMapStrategicContactAndPartialContinent(t *testing.T) {
+	in, _ := strategicFrameFixture(t)
+	p := &in.Projection
+	p.World.Width = 4
+	p.Tiles = p.Tiles[:2]
+	p.Cities = []visibility.CityProjection{{ID: "city", OwnerID: "own", TileID: "home", Observed: p.Turn, Population: 1}}
+	p.Diplomacy.Relations = []visibility.DiplomacyRelationProjection{{TargetPlayerID: "enemy"}}
+	p.Rules.Units[0].OriginalClass = &rules.RuntimeUnitClass{Version: rules.OriginalUnitClassVersion, Nuclear: true}
+	p.Units = []visibility.UnitProjection{{ID: "detected", OwnerID: "enemy", TypeID: "U", TileID: "seen"}}
+	ref := engine.NativeSourceCallbackReference{Actor: "own", Callback: engine.NativeSourceCallbackMapAnalysis}
+	in.SourceCallback = &ref
+	m, err := produceNativeSourceMap(context.Background(), in, ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.AverageSettledContinentSize != nil || m.ObservedSettledContinentSize == nil || *m.ObservedSettledContinentSize != 2 {
+		t.Fatalf("incomplete two-cell landmass: %+v", m)
+	}
+	for _, peer := range m.PeerTotals {
+		if peer.PlayerID == "enemy" && peer.ObservedNuclearWeapons != nil && *peer.ObservedNuclearWeapons == 1 && peer.Estimated {
+			return
+		}
+	}
+	t.Fatal("lost peaceful contact's detected arsenal", m.PeerTotals)
+}

@@ -205,24 +205,26 @@ func (g *StrategicGeography) Continent(x, y int) (retail.ObservedContinent, bool
 	return c, ok
 }
 func (g *StrategicGeography) AverageSettledContinentSize(cities [][2]int) (int64, bool) {
+	size, observed, complete := g.observedSettledContinentSize(cities)
+	return size, observed && complete
+}
+
+// Preserve the source's per-city integer division. An open component can
+// estimate a size; a missing city cell cannot even supply that estimate.
+func (g *StrategicGeography) observedSettledContinentSize(cities [][2]int) (size int64, observed, complete bool) {
 	if g == nil || len(cities) > retail.MaxAnalysisGridCells {
-		return 0, false
+		return 0, false, false
 	}
-	if len(cities) == 0 {
-		return 0, true
-	}
-	sum := int64(0)
-	known := true
+	complete = true
 	for _, p := range cities {
 		c, ok := g.Continent(p[0], p[1])
 		if !ok {
-			known = false
-			continue
+			return 0, false, false
 		}
 		if c.Land {
-			sum += c.Size / int64(len(cities))
-			known = known && c.Complete
+			size += c.Size / int64(len(cities))
+			complete = complete && c.Complete
 		}
 	}
-	return sum, known
+	return size, true, complete
 }

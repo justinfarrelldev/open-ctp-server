@@ -107,7 +107,7 @@
     },
     {
       "path": "internal/gameplay/ai/analysis_weapons.go",
-      "sha256": "2ac3ab03465c2b03949bcf4805cc68639d73d3f304da2c9a7a282dbbd546ecb9"
+      "sha256": "d64c995b1cf1c505c4a0e96120ceaf5a4c90ef1d719ef32426e889f2dc9cb767"
     },
     {
       "path": "internal/gameplay/ai/canonical_controller_envelope.go",
@@ -255,7 +255,7 @@
     },
     {
       "path": "internal/gameplay/ai/early_cadence_fiscal.go",
-      "sha256": "2db48fea9252ab902ca04dc6771853a9e1ccce02cf598a94ff3cf929209c0403"
+      "sha256": "0cc52e969d7ce6bd45e07a7d49737500591e1a487a5f0741f1df5167fcd71f38"
     },
     {
       "path": "internal/gameplay/ai/early_cadence_history.go",
@@ -319,7 +319,7 @@
     },
     {
       "path": "internal/gameplay/ai/native_controller.go",
-      "sha256": "39cc9a7867e13f87abe0258c890daea4e38f1227309413cf034ac80aca19c23d"
+      "sha256": "c0d6a036cdcdaea3e0b350605cdcd91675b8df1dfe0fb60a96b9b60958f5a77c"
     },
     {
       "path": "internal/gameplay/ai/native_diplomatic_genesis.go",
@@ -355,7 +355,7 @@
     },
     {
       "path": "internal/gameplay/ai/native_source_map.go",
-      "sha256": "4f20da1cc6f2e05738fa90023d732e9cfa9b3b7f316ca5656f16c84d397abde9"
+      "sha256": "2bd3d6f56104b081f42c4cf63156a9acc0028eb410f6db1895deb7bb54818c19"
     },
     {
       "path": "internal/gameplay/ai/native_source_matching_task.go",
@@ -371,7 +371,7 @@
     },
     {
       "path": "internal/gameplay/ai/native_source_retained_policy.go",
-      "sha256": "55a2a67fd23c59df260856a1bf6363a7fe49775575c012fb0d67d5d1f6a774a1"
+      "sha256": "0e097e6b1a69a13616c7ad6b58329474b787812e4b1fe9917371b1f8784845c0"
     },
     {
       "path": "internal/gameplay/ai/native_source_sliders.go",
@@ -387,7 +387,7 @@
     },
     {
       "path": "internal/gameplay/ai/observed_research_stops.go",
-      "sha256": "e104e4d4c3778510360d7d7b4bc4b95dc1416726f988243cdcb0e6d53e185a79"
+      "sha256": "f84909fbcf2fa532a32ee585404a45d5cb584d107aef6fc46deb2ff9515efe49"
     },
     {
       "path": "internal/gameplay/ai/observed_war.go",
@@ -459,7 +459,7 @@
     },
     {
       "path": "internal/gameplay/ai/owned_government.go",
-      "sha256": "ab32eb64927f1901247c1f17f1ffb90aca28611788fab79dd92f7ae2cda2ba12"
+      "sha256": "a40f9efe17c6c034798e8a4fe10617e1068095e3d544d89d43dcf4639ab57758"
     },
     {
       "path": "internal/gameplay/ai/owned_governor_build.go",
@@ -795,11 +795,11 @@
     },
     {
       "path": "internal/gameplay/ai/retail/strategy_selection.go",
-      "sha256": "ebbc3d87f9bdb15a97adff80cbd8b5668496c1a168f431f69e7a3b62b6e6526c"
+      "sha256": "dc0414b7b13994f46f2db0436a2411f03637aefb72886a017d3216fe86ce963e"
     },
     {
       "path": "internal/gameplay/ai/retail/strategy_state.go",
-      "sha256": "3c696fc69ccecce8054a656093b3321a0476a7b6c29f163af11d41c9d0d45c68"
+      "sha256": "fb17cbbf595b36f4a552abf03bd6dd7d15caae0db94a979a1639af1238ec2cf6"
     },
     {
       "path": "internal/gameplay/ai/retail/unit_strength.go",
@@ -899,11 +899,11 @@
     },
     {
       "path": "internal/gameplay/ai/strategic_frame.go",
-      "sha256": "7790a1786191da57e07b88b4554f37f6c292daed7e21b65f9e6248b0566df082"
+      "sha256": "1a60b16e78aec10a690c1055573a0777e8d071d58f9bc9c863eb79d84877382a"
     },
     {
       "path": "internal/gameplay/ai/strategic_observation_geography.go",
-      "sha256": "2e776e5438fca49b8eda3a5042288f329fae8292d081574f6beb69f040db4690"
+      "sha256": "af36ee8dfe6caf3cad40315f1dfed21bfca649fff9ea4ed0ff8fbedb6f47e5d5"
     },
     {
       "path": "internal/gameplay/ai/strategic_policy.go",
@@ -2135,7 +2135,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_map.go",
-      "sha256": "98d4fd04d915b2f6bce1fc58b80f10e39ad598c455bb069a37f9b4b1986031f6"
+      "sha256": "23afb783c389b633f6ec34868b90326ffe8482d3febbe88196fc499d439fae13"
     },
     {
       "path": "internal/gameplay/engine/native_source_map_exchange.go",
@@ -2427,7 +2427,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_strategic_selection.go",
-      "sha256": "b6cedc45a525bd6ff007440bcf890c49bddaa42429f143fa259622254f08a86a"
+      "sha256": "59b76b35026cc7ec93cd5bd45b04b81046a6d1c91862afe69cb960d7162988d1"
     },
     {
       "path": "internal/gameplay/engine/native_source_strength_getter.go",

@@ -54,3 +54,14 @@ func TestOwnedGovernmentForeignNoninterferenceThresholdAndOwnedPolicySlices(t *t
 		t.Fatal("source city count threshold bypassed or no-choice defaulted", err)
 	}
 }
+
+func TestOwnedGovernmentUnconditionalPreferenceNeedsNoAdvanceRoster(t *testing.T) {
+	state, policy := ownedGovernmentFixture(t)
+	in := ownedRallyPassInput(t, state)
+	policy.order = []string{"FIRST"}
+	in.Projection.Research = nil
+	d, err := PlanOwnedGovernment(context.Background(), in, policy)
+	if err != nil || d.Command == nil || d.Command.TargetID != "FIRST" {
+		t.Fatal(d, err)
+	}
+}

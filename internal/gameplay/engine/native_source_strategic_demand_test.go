@@ -53,3 +53,17 @@ func TestNativeStrategicSelectionKeepsNeverAndForeignDemandDistinct(t *testing.T
 		}
 	}
 }
+
+func TestStrategicFirstBeginReadsBuildUnitListConstructorNotLostHistory(t *testing.T) {
+	round := int32(1)
+	c := NativeParticipantCursor{PlayerID: "own", NativeIdentityHash: "birth", Invocation: 1, Turn: 9, Genesis: NativeParticipantGenesis{Turn: 9}, SourceRound: &round}
+	reset := NativeSourceCallbackReference{Actor: "own", EventActor: "own", NativeIdentityHash: "birth", ParticipantInvocation: 1, PlayerRound: 1, FrameTurn: 9, EventKind: NativeSourceEventBeginTurn, Callback: NativeSourceCallbackNextStrategic}
+	o, d, r := nativeStrategicDemandForCursor(&c, reset)
+	if o == nil || d == nil || r == nil || o.BestAvailable || o.Desired != -1 || o.Maximum != -1 || *o != *d || *d != *r {
+		t.Fatal("lost constructor's inactive roles", o, d, r)
+	}
+	c.Invocation++
+	if o, _, _ := nativeStrategicDemandForCursor(&c, reset); o != nil {
+		t.Fatal("missing historical Finish invented")
+	}
+}

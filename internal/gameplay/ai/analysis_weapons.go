@@ -7,6 +7,7 @@ import (
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
@@ -57,6 +58,13 @@ func ObserveWeapons(ctx context.Context, projection visibility.Projection) ([]re
 		}
 		if _, duplicate := definitions[definition.ID]; duplicate {
 			return nil, fmt.Errorf("duplicate public weapon type")
+		}
+		if class := definition.OriginalClass; class != nil {
+			if class.Version != rules.OriginalUnitClassVersion {
+				return nil, fmt.Errorf("unsupported observed weapon type classification")
+			}
+			definitions[definition.ID] = class.Nuclear
+			continue
 		}
 		if len(definition.Effects) > retail.MaxAnalysisGridWork-work {
 			return nil, fmt.Errorf("public weapon classification work exceeds bound")

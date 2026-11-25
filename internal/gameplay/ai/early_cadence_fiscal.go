@@ -50,12 +50,15 @@ func planEarlyCadenceFiscal(ctx context.Context, input ControllerInput, phase Ea
 	effective := *desired
 	if phase == EarlyCadenceScience {
 		if quote.MaxSciencePercent == nil {
-			return false, nil, nil
-		}
-		if *quote.MaxSciencePercent < 0 || *quote.MaxSciencePercent > 100 {
+			// Every legal cap admits zero, independent of its exact value.
+			if effective != 0 {
+				return false, nil, nil
+			}
+		} else if *quote.MaxSciencePercent < 0 || *quote.MaxSciencePercent > 100 {
 			return false, nil, fmt.Errorf("invalid native/ordinary science cap")
+		} else {
+			effective = min(effective, *quote.MaxSciencePercent)
 		}
-		effective = min(effective, *quote.MaxSciencePercent)
 	}
 	if *current == effective {
 		return true, nil, nil

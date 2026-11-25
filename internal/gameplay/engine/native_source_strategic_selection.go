@@ -11,10 +11,8 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-// Positive owned cities/arsenal use the actual current own Map result. Unknown
-// settled-continent observations remain unknown. Foreign identities/contact/war membership
-// come from the complete own diplomatic roster; observed foreign weapons are
-// lower bounds, never complete arsenals.
+// Own Map inputs come from the Begin that scheduled this selector. Foreign
+// weapons are detected lower bounds; no live force or city census is needed.
 func nativeSourceStrategicObservation(ctx context.Context, state State, actor string, runtime *rules.RuntimeRules) (retail.StrategicObservation, error) {
 	var result retail.StrategicObservation
 	if ctx == nil {
@@ -30,33 +28,20 @@ func nativeSourceStrategicObservation(ctx context.Context, state State, actor st
 	if cursor == nil || cursor.SourceRound == nil || *cursor.SourceRound < 1 {
 		return result, ErrNativeSourceFrameUnavailable
 	}
-	cities, err := SourceActorCityRoster(state, actor)
+	cohort, err := nativeDiplomaticParticipantCohort(state, runtime)
 	if err != nil {
 		return result, err
 	}
-	units, err := SourceActorUnitRoster(state, actor)
-	if err != nil {
-		return result, err
-	}
-	cohort, err := nativeDiplomaticParticipantCohort(state)
-	if err != nil {
-		return result, err
-	}
-	if len(cities) != 0 && (cursor.MapAnalysis == nil || cursor.MapAnalysis.Callback.PlayerRound != *cursor.SourceRound || cursor.MapAnalysis.OwnCityCount == nil || *cursor.MapAnalysis.OwnCityCount != int64(len(cities))) {
+	frame := cursor.MapAnalysis
+	if frame == nil || frame.Callback.PlayerRound != *cursor.SourceRound || frame.Callback.ParticipantInvocation != cursor.Invocation {
 		return result, ErrNativeSourceTurnCallbacksUnavailable
-	}
-	if err := nativeSourcePreMapRosterInputs(state, actor, runtime); err != nil {
-		return result, err
-	}
-	ownNukes := int64(0)
-	if len(units) > 0 {
-		if cursor.MapAnalysis == nil || cursor.MapAnalysis.Callback.PlayerRound != *cursor.SourceRound || cursor.MapAnalysis.OwnNuclearWeapons == nil {
-			return result, ErrNativeSourceTurnCallbacksUnavailable
-		}
-		ownNukes = *cursor.MapAnalysis.OwnNuclearWeapons
 	}
 	row := nativeDiplomaticParticipantFor(&state, actor)
 	if row == nil || row.PolicyCandidates == nil || row.PolicyCandidates.LastStrategicReset == nil || row.BeginCaches == nil || row.BeginCaches.MotivationEvaluation == nil {
+		return result, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	reset := *row.PolicyCandidates.LastStrategicReset
+	if !nativeStrategicMapPrecedesReset(frame.Callback, reset) {
 		return result, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	player, _ := playerByIDValue(state, actor)
@@ -69,14 +54,10 @@ func nativeSourceStrategicObservation(ctx context.Context, state State, actor st
 	if !known {
 		return result, ErrNativeSourceFrameUnavailable
 	}
-	zero := int64(0)
-	result = retail.StrategicObservation{ViewerID: actor, Round: int64(*cursor.SourceRound), Personality: rules.OriginalStrategicPersonality(personality), OwnNuclearCount: &ownNukes, Opponents: []retail.StrategicOpponent{}, AverageSettledContinentSize: &zero}
-	if len(cities) > 0 {
-		result.AverageSettledContinentSize = copyMapValue(cursor.MapAnalysis.AverageSettledContinentSize)
-	}
-	result.Offense, result.Defense, result.Ranged = priorNativeStrategicDemand(cursor.GovernorDemand, *row.PolicyCandidates.LastStrategicReset)
+	result = retail.StrategicObservation{ViewerID: actor, Round: int64(*cursor.SourceRound), Personality: rules.OriginalStrategicPersonality(personality), Opponents: []retail.StrategicOpponent{}}
+	result.Offense, result.Defense, result.Ranged = nativeStrategicDemandForCursor(cursor, reset)
 	var incursions []retail.StrategicWarIncursion
-	eligibleContact := false
+	anyContact := false
 	for _, other := range cohort {
 		if other.ID == actor {
 			continue
@@ -87,8 +68,8 @@ func nativeSourceStrategicObservation(ctx context.Context, state State, actor st
 		}
 		barbarian := *other.NativeIndex == 0
 		opponent := retail.StrategicOpponent{PlayerID: other.ID, Contact: contact, Barbarian: barbarian}
+		anyContact = anyContact || contact
 		if contact && !barbarian {
-			eligibleContact = true
 			opponent.NuclearCount = nativeStrategicObservedArsenal(cursor.MapAnalysis, *cursor.SourceRound, other.ID)
 		}
 		result.Opponents = append(result.Opponents, opponent)
@@ -111,13 +92,41 @@ func nativeSourceStrategicObservation(ctx context.Context, state State, actor st
 			return retail.StrategicObservation{}, err
 		}
 	}
-	// A complete own cohort with no eligible contact/war proves no
-	// qualifying enemy contribution, independent of hidden world contents.
-	// Otherwise don't replace the missing maximum with observed strength.
-	if count == 0 && !eligibleContact {
-		result.MaximumThreat = &zero
-	}
+	applyNativeStrategicMap(&result, frame, count != 0 || anyContact)
 	return result, nil
+}
+
+// Both references have already passed their per-cursor identity and pin checks.
+func nativeStrategicMapPrecedesReset(mapped, reset NativeSourceCallbackReference) bool {
+	return mapped.EventKind == NativeSourceEventBeginTurn && mapped.Callback == NativeSourceCallbackMapAnalysis && reset.EventKind == mapped.EventKind && reset.Callback == NativeSourceCallbackNextStrategic && mapped.Actor == reset.Actor && mapped.EventSerial == reset.EventSerial && mapped.PlayerRound == reset.PlayerRound && mapped.FrameTurn == reset.FrameTurn && mapped.ParticipantInvocation == reset.ParticipantInvocation && mapped.FrameGeneration < reset.FrameGeneration
+}
+
+// NextStrategicState reads the completed Map, not a second, later census.
+// Selection.Incomplete travels with the selected candidates when either
+// numerical decision input is only an observer estimate.
+func applyNativeStrategicMap(f *retail.StrategicObservation, frame *NativeParticipantMapAnalysis, foreignExposure bool) {
+	f.OwnNuclearCount = copyMapValue(frame.OwnNuclearWeapons)
+	f.AverageSettledContinentSize = copyMapValue(frame.AverageSettledContinentSize)
+	f.SettledContinentSizeEstimate = copyMapValue(frame.ObservedSettledContinentSize)
+	if foreignExposure {
+		f.ThreatEstimate = copyMapValue(&frame.ObservedThreatEstimate)
+	} else {
+		f.MaximumThreat = new(int64)
+	}
+}
+
+// BuildUnitList initializes all three strategic roles to inactive (-1). The
+// first real Begin precedes the first AIFinishBegin. On later invocations
+// missing history is unknown; do not synthesize a Governor Finish receipt.
+func nativeStrategicDemandForCursor(cursor *NativeParticipantCursor, reset NativeSourceCallbackReference) (offense, defense, ranged *retail.StrategicUnitDemand) {
+	if cursor.GovernorDemand != nil {
+		return priorNativeStrategicDemand(cursor.GovernorDemand, reset)
+	}
+	if cursor.Invocation != 1 || cursor.SourceRound == nil || *cursor.SourceRound != 1 || cursor.Turn != cursor.Genesis.Turn || reset.ParticipantInvocation != 1 || reset.PlayerRound != 1 || reset.FrameTurn != cursor.Turn || reset.Actor != cursor.PlayerID || reset.EventActor != reset.Actor || reset.NativeIdentityHash != cursor.NativeIdentityHash || reset.EventKind != NativeSourceEventBeginTurn || reset.Callback != NativeSourceCallbackNextStrategic {
+		return nil, nil, nil
+	}
+	inactive := retail.StrategicUnitDemand{Desired: -1, Maximum: -1}
+	return copyMapValue(&inactive), copyMapValue(&inactive), copyMapValue(&inactive)
 }
 
 // The cursor already validated the retained writer. Join it only to a later
@@ -251,6 +260,7 @@ func (s *nativeSourceResolutionSession) runStrategicSelectionEvent() error {
 			return fmt.Errorf("source strategic candidate unavailable: %s", state.Strategy)
 		}
 		candidate := *badNativeDiplomaticAIState()
+		candidate.Estimated = state.Estimated
 		candidate.Priority = int32(state.Priority)
 		candidate.DBIndex = int32(record.Ordinal)
 		candidates = append(candidates, candidate)

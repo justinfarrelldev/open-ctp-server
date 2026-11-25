@@ -13,7 +13,7 @@ import (
 // neither private strategic memory nor a supplied composition is authority.
 func validateOwnedNativeRetainedPolicy(in ControllerInput, program *rules.OriginalAIProgram, initial rules.OriginalAIRetainedStrategy) error {
 	cursor := in.Projection.OwnNativeParticipant
-	if reflect.DeepEqual(cursor.CurrentStrategy, initial) {
+	if cursor.RetainedStrategySelection == nil && reflect.DeepEqual(cursor.CurrentStrategy, initial) {
 		return nil
 	}
 	row := in.Projection.OwnNativeDiplomaticParticipant
@@ -44,15 +44,21 @@ func validateOwnedNativeRetainedPolicy(in ControllerInput, program *rules.Origin
 	if selected.EventKind != engine.NativeSourceEventNextStrategicState || selected.Callback != engine.NativeSourceCallbackSelectStrategicState || reset.EventKind != engine.NativeSourceEventBeginTurn || reset.Callback != engine.NativeSourceCallbackNextStrategic || selected.EventSerial <= reset.EventSerial || selected.FrameGeneration <= reset.FrameGeneration || selected.PlayerRound != reset.PlayerRound || selected.ParticipantInvocation != reset.ParticipantInvocation || selected.FrameTurn != reset.FrameTurn {
 		return fmt.Errorf("native retained policy selection order changed")
 	}
-	records := program.Records("Strategy")
+	switch current.Callback {
+	case engine.NativeSourceCallbackGovernment, engine.NativeSourceCallbackPublicWorks, engine.NativeSourceCallbackScience, engine.NativeSourceCallbackResearch:
+		if selected.ParticipantInvocation >= cursor.Invocation || selected.PlayerRound >= *cursor.SourceRound {
+			return fmt.Errorf("early country work requires a prior strategy selection")
+		}
+	}
 	overlays := []string{}
 	for i, candidate := range candidates {
-		if candidate.DBIndex < 0 || int(candidate.DBIndex) >= len(records) || candidate.SpyStringID != -1 || candidate.AdviceStringID != -1 || candidate.NewsStringID != -1 || i > 0 && candidates[i-1].Priority > candidate.Priority {
+		id, known := program.RecordIDAtOrdinal("Strategy", int(candidate.DBIndex))
+		if !known || candidate.SpyStringID != -1 || candidate.AdviceStringID != -1 || candidate.NewsStringID != -1 || i > 0 && candidates[i-1].Priority > candidate.Priority {
 			return fmt.Errorf("invalid owned source strategic candidate")
 		}
-		overlays = append(overlays, records[candidate.DBIndex].Record.ID)
+		overlays = append(overlays, id)
 	}
-	expected, _, err := program.AdvanceRetainedStrategy(initial, overlays)
+	expected, err := program.AdvanceRetainedStrategyIdentity(initial, overlays)
 	if err != nil {
 		return err
 	}

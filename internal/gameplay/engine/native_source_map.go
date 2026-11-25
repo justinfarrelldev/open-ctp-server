@@ -70,23 +70,24 @@ type NativeParticipantMapAnalysis struct {
 	// Produced only by the actual Map callback over a single OWN city.
 	// Proves zero own ranges, not absolute economics or hidden global ranges.
 	// AI-001 excludes the source's hidden-global rank fallback.
-	SingletonRankCityID         string                         `json:"singleton_rank_city_id,omitempty"`
-	PeerRisks                   []NativeObservedDiplomaticRisk `json:"peer_risks,omitempty"`
-	PeerTotals                  []NativeObservedActorTotals    `json:"peer_totals,omitempty"`
-	Version                     string                         `json:"version"`
-	Callback                    NativeSourceCallbackReference  `json:"callback"`
-	Incomplete                  bool                           `json:"incomplete"`
-	ActualMaximumKnown          bool                           `json:"actual_maximum_known"`
-	ObservedThreatEstimate      int64                          `json:"observed_threat_estimate"`
-	Maxima                      NativeObservedAnalysisValues   `json:"maxima"`
-	Cells                       []NativeObservedAnalysisCell   `json:"cells"`
-	WarCount                    *int64                         `json:"war_count,omitempty"`
-	OwnNuclearWeapons           *int64                         `json:"own_nuclear_weapons,omitempty"`
-	OwnPiracyLoss               *int64                         `json:"own_piracy_loss,omitempty"`
-	OwnCityCount                *int64                         `json:"own_city_count,omitempty"`
-	OwnPopulation               *int64                         `json:"own_population,omitempty"`
-	AverageSettledContinentSize *int64                         `json:"average_settled_continent_size,omitempty"`
-	Missing                     []string                       `json:"missing"`
+	SingletonRankCityID          string                         `json:"singleton_rank_city_id,omitempty"`
+	PeerRisks                    []NativeObservedDiplomaticRisk `json:"peer_risks,omitempty"`
+	PeerTotals                   []NativeObservedActorTotals    `json:"peer_totals,omitempty"`
+	Version                      string                         `json:"version"`
+	Callback                     NativeSourceCallbackReference  `json:"callback"`
+	Incomplete                   bool                           `json:"incomplete"`
+	ActualMaximumKnown           bool                           `json:"actual_maximum_known"`
+	ObservedThreatEstimate       int64                          `json:"observed_threat_estimate"`
+	Maxima                       NativeObservedAnalysisValues   `json:"maxima"`
+	Cells                        []NativeObservedAnalysisCell   `json:"cells"`
+	WarCount                     *int64                         `json:"war_count,omitempty"`
+	OwnNuclearWeapons            *int64                         `json:"own_nuclear_weapons,omitempty"`
+	OwnPiracyLoss                *int64                         `json:"own_piracy_loss,omitempty"`
+	OwnCityCount                 *int64                         `json:"own_city_count,omitempty"`
+	OwnPopulation                *int64                         `json:"own_population,omitempty"`
+	AverageSettledContinentSize  *int64                         `json:"average_settled_continent_size,omitempty"`
+	ObservedSettledContinentSize *int64                         `json:"observed_settled_continent_size,omitempty"`
+	Missing                      []string                       `json:"missing"`
 }
 
 func (p *NativeParticipantMapAnalysis) UnmarshalJSON(raw []byte) error {
@@ -135,7 +136,7 @@ func cloneNativeParticipantMap(p *NativeParticipantMapAnalysis) *NativeParticipa
 	for _, pair := range []struct {
 		from *int64
 		to   **int64
-	}{{p.WarCount, &next.WarCount}, {p.OwnNuclearWeapons, &next.OwnNuclearWeapons}, {p.OwnPiracyLoss, &next.OwnPiracyLoss}, {p.OwnCityCount, &next.OwnCityCount}, {p.OwnPopulation, &next.OwnPopulation}, {p.AverageSettledContinentSize, &next.AverageSettledContinentSize}} {
+	}{{p.WarCount, &next.WarCount}, {p.OwnNuclearWeapons, &next.OwnNuclearWeapons}, {p.OwnPiracyLoss, &next.OwnPiracyLoss}, {p.OwnCityCount, &next.OwnCityCount}, {p.OwnPopulation, &next.OwnPopulation}, {p.AverageSettledContinentSize, &next.AverageSettledContinentSize}, {p.ObservedSettledContinentSize, &next.ObservedSettledContinentSize}} {
 		if pair.from != nil {
 			v := *pair.from
 			*pair.to = &v
@@ -206,6 +207,10 @@ func validateNativeParticipantMapWithRuntime(state State, cursor *NativeParticip
 		}
 		seen[cell.TileID] = true
 	}
+	if size := p.ObservedSettledContinentSize; size != nil && (*size < 0 || *size > math.MaxInt32 || p.AverageSettledContinentSize != nil) {
+		return fmt.Errorf("invalid observed settled continent size")
+	}
+
 	for _, value := range []*int64{p.WarCount, p.OwnNuclearWeapons, p.OwnPiracyLoss, p.OwnCityCount, p.OwnPopulation, p.AverageSettledContinentSize} {
 		if value != nil && *value < 0 {
 			return fmt.Errorf("invalid source analysis summary")

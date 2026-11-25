@@ -36,11 +36,14 @@ type StrategicObservation struct {
 	OwnNuclearCount                            *int64
 	Opponents                                  []StrategicOpponent
 	AverageSettledContinentSize, MaximumThreat *int64
+	ThreatEstimate                             *int64 `json:",omitempty"`
+	SettledContinentSizeEstimate               *int64 `json:",omitempty"`
 	Incomplete                                 bool
 }
 type StrategicState struct {
-	Strategy string
-	Priority int64
+	Strategy  string
+	Priority  int64
+	Estimated bool `json:",omitempty"`
 }
 type StrategicSelection struct {
 	Base   string
@@ -88,10 +91,13 @@ func validateStrategicObservation(ctx context.Context, input StrategicObservatio
 	}
 	// Aggregate observed threat can exceed one source sint32 actor-cell; only
 	// compare it against thresholds, without narrowing the prepared int64 sum.
-	if input.MaximumThreat != nil && *input.MaximumThreat < 0 {
+	if input.MaximumThreat != nil && (*input.MaximumThreat < 0 || input.ThreatEstimate != nil) || input.ThreatEstimate != nil && *input.ThreatEstimate < 0 {
 		return fmt.Errorf("invalid observed strategic threat")
 	}
-	for _, number := range []*int64{input.OwnNuclearCount, input.AverageSettledContinentSize} {
+	if input.AverageSettledContinentSize != nil && input.SettledContinentSizeEstimate != nil {
+		return fmt.Errorf("ambiguous strategic continent size")
+	}
+	for _, number := range []*int64{input.OwnNuclearCount, input.AverageSettledContinentSize, input.SettledContinentSizeEstimate} {
 		if number != nil && (*number < 0 || *number > math.MaxInt32) {
 			return fmt.Errorf("invalid strategic observation count")
 		}

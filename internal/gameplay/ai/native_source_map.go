@@ -60,7 +60,7 @@ func produceNativeSourceMap(ctx context.Context, in ControllerInput, ref engine.
 	convert := func(v retail.AnalysisValues) engine.NativeObservedAnalysisValues {
 		return engine.NativeObservedAnalysisValues{Threat: v.Threat, Power: v.Power, EnemyValue: v.EnemyValue, AlliedValue: v.AlliedValue, ValueIncomplete: v.ValueIncomplete, Estimated: v.Estimated}
 	}
-	out := engine.NativeParticipantMapAnalysis{Version: engine.NativeObserverStrategyVersion, Callback: ref, Incomplete: true, ActualMaximumKnown: false, ObservedThreatEstimate: frame.ObservedThreatEstimate, Maxima: convert(model.Maxima()), Cells: []engine.NativeObservedAnalysisCell{}, Missing: append([]string{}, frame.Missing...)}
+	out := engine.NativeParticipantMapAnalysis{Version: engine.NativeObserverStrategyVersion, Callback: ref, Incomplete: true, ActualMaximumKnown: false, ObservedThreatEstimate: frame.ObservedThreatEstimate, ObservedSettledContinentSize: frame.ObservedSettledContinentSize, Maxima: convert(model.Maxima()), Cells: []engine.NativeObservedAnalysisCell{}, Missing: append([]string{}, frame.Missing...)}
 	out.Missing = append(out.Missing, "observer-estimate-not-actual-foreign-maximum")
 	out.PeerRisks, err = produceNativeMapDiplomaticRisks(ctx, model, frame.Analysis.Relations, in.Projection.ViewerPlayerID)
 	if err != nil {

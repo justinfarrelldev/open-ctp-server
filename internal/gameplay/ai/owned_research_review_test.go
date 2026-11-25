@@ -120,3 +120,18 @@ func TestOwnedResearchNoNativeChoiceDoesNotNeedUnrelatedStopKnowledgeOrDisableSc
 		t.Fatal("foreign same-shaped research strategy accepted")
 	}
 }
+
+func TestOwnedResearchStopSelectionReturnsActualPinnedAdvanceSpelling(t *testing.T) {
+	state, policy := ownedResearchFixture(t, "Lawful")
+	in := ownedRallyPassInput(t, state)
+	policy.order = []string{"z", "a"}
+	in.Projection.Rules.ResearchStopsVersion = rules.OriginalResearchStopsVersion
+	if in.Projection.Diplomacy == nil {
+		in.Projection.Diplomacy = &visibility.DiplomacyProjection{}
+	}
+	in.Projection.Diplomacy.OwnResearchStops = &engine.OwnResearchStopsProjection{Version: rules.OriginalResearchStopsVersion, PlayerID: in.Projection.ViewerPlayerID, Revision: in.Projection.Revision, Turn: in.Projection.Turn, Complete: true}
+	d, err := PlanOwnedResearch(context.Background(), in, policy)
+	if err != nil || d.Command == nil || d.Command.TargetID != "Z" {
+		t.Fatal(d, err)
+	}
+}

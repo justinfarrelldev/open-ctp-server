@@ -49,3 +49,15 @@ func TestEarlyCadenceCompletedPWIsNeverRewoundByLaterExternalPWChange(t *testing
 		t.Fatal("missing earlier-PW knowledge suppressed current science", step, err)
 	}
 }
+
+func TestEarlyScienceZeroRequestIndependentOfUnknownCap(t *testing.T) {
+	state, _ := ownedFiscalFixture(t)
+	state = fiscalApply(t, state, engine.CommandSetScienceRate, []byte(`{"science_percent":50}`))
+	in := ownedRallyPassInput(t, state)
+	in.Projection.Diplomacy.FiscalRates.MaxSciencePercent = nil
+	zero := 0
+	known, c, err := planEarlyCadenceFiscal(context.Background(), in, EarlyCadenceScience, earlyCadencePolicy{Science: &zero})
+	if err != nil || !known || c == nil || string(c.Payload) != `{"science_percent":0}` {
+		t.Fatal(known, c, err)
+	}
+}
