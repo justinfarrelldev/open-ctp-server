@@ -49,10 +49,15 @@ func (s *nativeSourceResolutionSession) startNativeAIGaiaCountdown(ref NativeSou
 	if err != nil || due == current {
 		return err
 	}
+	storeNativeGaiaDeadline(nation, due)
+	return nil
+}
+
+// The caller has already bound the actor's real nation and checked its cache.
+func storeNativeGaiaDeadline(nation *Nation, due int32) {
 	next := cloneNativeNationEconomy(nation.NativeEconomy)
 	next.Gaia.CompletedTurn = due
 	nation.NativeEconomy = next
-	return nil
 }
 
 // EndTurnPollution has already run. A changed prerequisite invalidates the
@@ -74,9 +79,7 @@ func finishNativePlayerGaia(state *State, ref NativeSourceCallbackReference, run
 		return err
 	}
 	if !ready {
-		next := cloneNativeNationEconomy(n.NativeEconomy)
-		next.Gaia.CompletedTurn = -1
-		n.NativeEconomy = next
+		storeNativeGaiaDeadline(n, -1)
 		return nil
 	}
 	if due <= ref.PlayerRound {

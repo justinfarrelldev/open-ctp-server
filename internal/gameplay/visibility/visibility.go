@@ -287,6 +287,7 @@ type Projection struct {
 	NativePhysicalOrder                                      *engine.OwnNativePhysicalOrderObservation     `json:"native_physical_order,omitempty"`
 	NativeLifecycle                                          *engine.NativeLifecycleCursor                 `json:"native_lifecycle,omitempty"`
 	OwnNativeParticipant                                     *engine.NativeParticipantCursor               `json:"own_native_participant,omitempty"`
+	OwnGaiaCompletionRound                                   *int32                                        `json:"own_gaia_completion_round,omitempty"`
 	OwnDiplomaticGenesis                                     *engine.OwnNativeDiplomaticGenesisObservation `json:"own_diplomatic_genesis,omitempty"`
 	OwnNativeIdentity                                        *engine.NativePlayerIdentity                  `json:"own_native_identity,omitempty"`
 	OwnCommandQueue                                          *engine.OwnCommandQueueObservation            `json:"own_command_queue,omitempty"`
@@ -511,6 +512,10 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 	for _, nation := range state.Nations {
 		if nation.ID != viewerNationID {
 			continue
+		}
+		if economy := nation.NativeEconomy; economy != nil && economy.OwnerID == playerID && economy.Gaia != nil && economy.Gaia.CompletedTurn > 0 {
+			round := economy.Gaia.CompletedTurn
+			result.OwnGaiaCompletionRound = &round
 		}
 		result.Research = researchProjection(state, nation)
 		if result.Research == nil {
@@ -1026,6 +1031,9 @@ func legalActions(ctx context.Context, state engine.State, projection Projection
 		}
 		actions = append(actions, researchActions(projection, playerID)...)
 		actions = append(actions, researchGoalActions(state, playerID, inspector)...)
+		if inspector.CanActivateGaia(playerID) {
+			actions = append(actions, action(engine.CommandActivateGaia, "activate-gaia", playerID, "", map[string]any{}, nil))
+		}
 		actions = append(actions, governmentActions(projection, playerID)...)
 		actions = append(actions, diplomacyActions(state, projection, playerID)...)
 		actions = append(actions, tradeRouteActions(state, projection, playerID)...)

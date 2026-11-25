@@ -363,6 +363,8 @@ piracy/national allocation/other economy effects, not a guaranteed treasury payo
 No commodity fact authorizes revealing its original deposit coordinates.
 
 `set-research-goal` takes `advance_id` (explicit `""` clears; omitted/null rejects).
+
+`activate-gaia` takes no command-specific fields. Selected native sequential or long-turn games offer it only to the active human when their own Gaia prerequisites are met and the countdown has not started. The server selects the deadline from the current source round. The owner snapshot exposes `own_gaia_completion_round` while a countdown is running; the command does not itself end the game.
 The owned `research.goal_id` survives reconnect. Goals route through legal pinned
 prerequisites in deterministic prerequisite-ID order, respect end age, and clear
 when reached. Changing goals preserves progress if current research is unchanged;

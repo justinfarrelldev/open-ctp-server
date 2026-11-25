@@ -1155,7 +1155,7 @@
     },
     {
       "path": "internal/gameplay/engine/command_influence_work.go",
-      "sha256": "b84b25fb2b2c8bffbf90f143de961772203b2bc40d3ca70c3af7eae269a985b6"
+      "sha256": "7c87aee97939ec111d334a03dd3bbe1bbac01009ceadad17c2b042243972566d"
     },
     {
       "path": "internal/gameplay/engine/decode_cache.go",
@@ -1267,7 +1267,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "18680cd50d516051bcb722092e0bde1609c37279f69c2ab1c653dfe0f6c575df"
+      "sha256": "6bc08c49b8988a688b2fa726d5fed7914833c46400a5114d7545dcd53597b1fb"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -1644,6 +1644,10 @@
     {
       "path": "internal/gameplay/engine/native_economy_world_warming.go",
       "sha256": "cc59313480a906517239f7995d21f35a65301625c0e416efb4d9f06bc7ebb3e8"
+    },
+    {
+      "path": "internal/gameplay/engine/native_gaia_activation.go",
+      "sha256": "c4b9d90cf3a7bdc3c7c603826a135752a2e43447cb05540b85d0ed921475b49c"
     },
     {
       "path": "internal/gameplay/engine/native_gaia_building_change.go",
@@ -2075,7 +2079,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_gaia_countdown.go",
-      "sha256": "bc52fef68d8225f9db0cd6d152a79a0801c59b20461724ed7c45443ca994c3e1"
+      "sha256": "3961e5e7bd29509371c8aac7b09fe417c4051d64a633ad6cf4339bfb4a6486c5"
     },
     {
       "path": "internal/gameplay/engine/native_source_goal_evaluation_history.go",
@@ -2811,7 +2815,7 @@
     },
     {
       "path": "internal/gameplay/http/http.go",
-      "sha256": "21237063ac756a460e1fb75d666e471eeb5c16707c9e34375708383da0617cfe"
+      "sha256": "d8e3f87928b947f7b46fb07381807f91cf839990b7a3620036d418f2d94d2e4a"
     },
     {
       "path": "internal/gameplay/http/route_preview.go",
@@ -3603,7 +3607,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "7029b3afc9041b3fa338648b4ab8f6b7875b2ca82305f9ef9da456f9f673ed53"
+      "sha256": "38f03196c1372cb49326d1f65895231814ddba9c1c2c852b6a1360a6d278e90a"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

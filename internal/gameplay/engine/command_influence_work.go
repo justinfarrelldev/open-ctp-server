@@ -19,7 +19,7 @@ const (
 func CommandCityInfluenceWork(kind string) (CityInfluenceWork, bool) {
 	switch kind {
 	case CommandNoop, CommandQueueProduction, CommandCancelProduction, CommandEditProduction, CommandRushBuy, CommandSellBuilding, CommandSetSpecialists, CommandSetGovernor, CommandRenameCity,
-		CommandSetGovernment, CommandSetScienceRate, CommandSetPublicWorksRate, CommandSetSocialPolicy, CommandSetReadiness, CommandSetResearch, CommandSetResearchGoal, CommandSetResearchObjectGoal,
+		CommandSetGovernment, CommandSetScienceRate, CommandSetPublicWorksRate, CommandSetSocialPolicy, CommandSetReadiness, CommandSetResearch, CommandSetResearchGoal, CommandSetResearchObjectGoal, CommandActivateGaia,
 		CommandSetMovementOrder, CommandCancelMovementOrder, CommandArmyCreate, CommandArmyJoin, CommandArmyLeave, CommandFortify, CommandSleep, CommandWake, CommandMoveUnit, CommandDisband, CommandEmbark, CommandDisembark, CommandGiftUnit, CommandSpaceLaunch, CommandUpgradeUnit,
 		CommandSetWar, CommandEstablishContact, CommandCancelResearchStop, CommandProposeAgreement, CommandRespondAgreement, CommandCounterAgreement, CommandThreatenAgreement, CommandRespondThreat, CommandSetEmbargo, CommandDiplomaticFollowThrough,
 		CommandEstablishEmbassy, CommandSoothsaying, CommandCauseUnhappiness, CommandInciteRevolution, CommandIndulgenceSales, CommandSlaveUprising, CommandStealTechnology, CommandConvertCity, CommandSlaveRaid, CommandSettlerSlaveRaid, CommandCreateFranchise, CommandInvestigateCity, CommandAdvertise, CommandThrowParty, CommandAssassinateRuler, CommandExpel, CommandInjoin, CommandReform, CommandUndergroundRailway, CommandSue, CommandPirateTrade, CommandCreateTradeRoute:

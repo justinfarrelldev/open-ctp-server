@@ -5,4 +5,5 @@
 - [x] Resolve the due countdown after ordinary PlayerEnd ecology. Cancel when the retained prerequisites are lost; consume the real End event and any pending city rush tails without starting another actor or year.
 - [x] Keep legacy Gaia activation and victory evaluation off the selected source profile. Validate the source winner, terminal frontier and End callback record on reload.
 - [x] Basic maximum-duration, repeat start, overflow and due/pending/cancel tests; focused Gaia/end/score/bombard regressions.
-- [ ] Human activation, all positive prerequisite construction and announcement paths, and whole-game replay remain separate.
+- [x] Expose the qualifying human's ordinary activation command and own retained deadline. Recheck the same source round and prerequisites under the command lock; reject repeats and caller-supplied dates.
+- [ ] All positive prerequisite construction and announcement paths, mixed-mode activation, and whole-game replay remain separate.

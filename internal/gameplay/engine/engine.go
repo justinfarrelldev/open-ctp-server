@@ -68,6 +68,7 @@ const (
 	CommandCreateTradeRoute      = "create-trade-route"
 	CommandSetResearch           = "set-research"
 	CommandSetResearchGoal       = "set-research-goal"
+	CommandActivateGaia          = "activate-gaia"
 	CommandSetResearchObjectGoal = "set-research-object-goal"
 	CommandCombat                = "combat"
 	CommandBombard               = "bombard"
@@ -957,6 +958,8 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 		eventType, eventPayload, err = applyGovernmentCommand(sources.context, state, command, runtime)
 	case CommandSetResearch, CommandSetResearchGoal, CommandSetResearchObjectGoal, CommandRoundComplete, CommandEndGame, CommandLeaveGame, CommandTakeoverAI:
 		eventType, eventPayload, err = applyLifecycleCommand(state, command, runtime)
+	case CommandActivateGaia:
+		eventType, eventPayload, err = applyNativeGaiaActivation(state, command, runtime)
 	case CommandCombat:
 		combatResult, eventPayload, err = applyCombat(state, command, sources, runtime)
 		eventType = EventCombatResolved

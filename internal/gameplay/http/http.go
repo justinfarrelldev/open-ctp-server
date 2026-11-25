@@ -87,6 +87,7 @@ var commands = map[string]struct {
 	"round-complete":            {engine.CommandRoundComplete, fields()},
 	"set-research":              {engine.CommandSetResearch, fields("advance_id")},
 	"set-research-goal":         {engine.CommandSetResearchGoal, fields("advance_id")},
+	"activate-gaia":             {engine.CommandActivateGaia, fields()},
 	"set-research-object-goal":  {engine.CommandSetResearchObjectGoal, fields("database", "record_id")},
 	"move":                      {engine.CommandMoveUnit, fields("unit_id", "path", "target_x", "target_y")},
 	"set-movement-order":        {engine.CommandSetMovementOrder, fields("unit_id", "target_x", "target_y")},
