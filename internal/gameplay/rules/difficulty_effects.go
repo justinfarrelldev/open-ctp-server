@@ -41,6 +41,8 @@ type DifficultyEffects struct {
 	Technology            []DifficultyAIBand    `json:"technology"`
 	Production            []DifficultyAIBand    `json:"production"`
 	Gold                  []DifficultyAIBand    `json:"gold"`
+
+	Score *DifficultyScoreFactors `json:"score,omitempty"`
 }
 
 type DifficultyAIBand struct {
@@ -139,6 +141,10 @@ func cloneDifficultyEffects(d *DifficultyEffects) *DifficultyEffects {
 		return nil
 	}
 	copy := *d
+	if d.Score != nil {
+		score := *d.Score
+		copy.Score = &score
+	}
 	copy.Technology = append([]DifficultyAIBand(nil), d.Technology...)
 	copy.Production = append([]DifficultyAIBand(nil), d.Production...)
 	copy.Gold = append([]DifficultyAIBand(nil), d.Gold...)
@@ -223,6 +229,9 @@ func parseDifficultyEffects(fields []RetailRawField) (*DifficultyEffects, error)
 		},
 	}
 	var err error
+	if d.Score, err = parseDifficultyScoreFactors(fields); err != nil {
+		return nil, err
+	}
 	if d.Technology, err = bands("TECHNOLOGY_COST"); err != nil {
 		return nil, err
 	}

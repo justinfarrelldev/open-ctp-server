@@ -20,14 +20,27 @@ func nativeYearAtSourceRound(calendar rules.RuntimeCalendar, round int32) (int64
 func (s *nativeSourceResolutionSession) runNativeSourceYearMessages(ref NativeSourceCallbackReference) error {
 	year, known := nativeYearAtSourceRound(s.runtime.Calendar, ref.PlayerRound)
 	bounds := s.runtime.NativeTurnConstants.NewYear
-	if !known || year >= int64(bounds.EndYear) {
-		// Score::GetTotalScore and Player::GameOver are not joined here. The
-		// legacy city-yield victory evaluator is not a substitute for either.
+	if !known || s.state.Terminal.Ended {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if year < int64(bounds.EarlyWarningYear) || s.state.NativeSourceTurn.YearWarning != nil {
-		return nil
+	if year >= int64(bounds.EarlyWarningYear) && s.state.NativeSourceTurn.YearWarning == nil {
+		if err := s.sendNativeSourceYearWarning(ref); err != nil {
+			return err
+		}
 	}
+	if year >= int64(bounds.EndYear) {
+		winner, err := nativeSourceScoreWinner(s.ctx, *s.state, s.runtime)
+		if err != nil {
+			return err
+		}
+		// Player::GameOver's out-of-time branches mark victory/defeat, not
+		// death. Use the existing headless game-over authority and keep the roster.
+		endGame(s.state, winner, sourceCalendarVictory)
+	}
+	return nil
+}
+
+func (s *nativeSourceResolutionSession) sendNativeSourceYearWarning(ref NativeSourceCallbackReference) error {
 	if !nativeSourcePresentationMessagesMatch(s.runtime, map[string][]string{
 		"73endofgametimeisrunningout": nativeSourceSLICTokens(`Text(ID_END_OF_GAME_TIME_IS_RUNNING_OUT);Show();MessageType("CIVILIZATION");`),
 	}, true) {
@@ -63,7 +76,7 @@ func validateNativeSourceYearWarning(state State, runtime *rules.RuntimeRules) e
 		}
 		return nil
 	}
-	if warning == nil || year >= int64(bounds.EndYear) || warning.FrameTurn > end.FrameTurn {
+	if warning == nil || year >= int64(bounds.EndYear) && (!state.Terminal.Ended || state.Terminal.Reason != sourceCalendarVictory) || warning.FrameTurn > end.FrameTurn {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if warning.FrameTurn == end.FrameTurn {
@@ -77,7 +90,7 @@ func validateNativeSourceYearWarning(state State, runtime *rules.RuntimeRules) e
 		return err
 	}
 	warnYear, known := nativeYearAtSourceRound(runtime.Calendar, warning.PlayerRound)
-	if !known || warnYear < int64(bounds.EarlyWarningYear) || warnYear >= int64(bounds.EndYear) {
+	if !known || warnYear < int64(bounds.EarlyWarningYear) {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if warning.PlayerRound > 0 {

@@ -249,8 +249,11 @@ func runNativeSourcePlayerStrengths(ctx context.Context, state *State, runtime *
 			production += value
 		}
 	}
+	difficulty := runtime.DifficultyEffects()
+	sourceScore := difficulty != nil && difficulty.Score != nil
 	for _, wonder := range state.Wonders {
-		if wonder.OwnerID == actor {
+		// Player::RemoveWonder clears the bit used by GetTotalWonderCost.
+		if wonder.OwnerID == actor && (!sourceScore || !wonder.Destroyed) {
 			definition, ok := runtime.ProductionDefinition(wonder.ID)
 			if !ok {
 				return ErrNativeSourceFrameUnavailable

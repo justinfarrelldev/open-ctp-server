@@ -29,6 +29,10 @@ func TestDifficultyEffectsImportAllSixSourceRecords(t *testing.T) {
 		if p.Effects.StartingGold != 100 {
 			t.Fatal("human starting gold differs from DiffDB")
 		}
+		want := DifficultyScoreFactors{Feats: 100, Advances: 10, Wonders: 500, Cities0To30: 10, Cities30To100: 25, Cities100To500: 50, Cities500Plus: 100, CitiesRecaptured: 50, Population: 2000, Rank: 2000, OpponentsConquered: 500}
+		if p.Effects.Score == nil || *p.Effects.Score != want {
+			t.Fatalf("%s Score.cpp factors = %+v, want %+v", p.ID, p.Effects.Score, want)
+		}
 	}
 }
 

@@ -85,6 +85,7 @@ var _ = func(v DifficultyEffects) {
 		Technology            []DifficultyAIBand
 		Production            []DifficultyAIBand
 		Gold                  []DifficultyAIBand
+		Score                 *DifficultyScoreFactors
 	}(v)
 }
 
@@ -93,8 +94,26 @@ func runtimeOwnDifficultyEffects(v DifficultyEffects) DifficultyEffects {
 	out.Technology = runtimeOwnBulkSlice(v.Technology)
 	out.Production = runtimeOwnBulkSlice(v.Production)
 	out.Gold = runtimeOwnBulkSlice(v.Gold)
+	out.Score = runtimeOwnPointer(v.Score, func(v DifficultyScoreFactors) DifficultyScoreFactors { return v })
 	return out
 }
+
+var _ = func(v DifficultyScoreFactors) {
+	_ = struct {
+		Feats              int32
+		Advances           int32
+		Wonders            int32
+		Cities0To30        int32
+		Cities30To100      int32
+		Cities100To500     int32
+		Cities500Plus      int32
+		CitiesRecaptured   int32
+		Population         int32
+		Rank               int32
+		OpponentsConquered int32
+	}(v)
+}
+
 func runtimeOwnShapeFoundingHistoryProfile[T ~string]() {}
 
 var _ = runtimeOwnShapeFoundingHistoryProfile[FoundingHistoryProfile]

@@ -319,6 +319,9 @@ func nativePhysicalUnitMutatedWithMovement(ctx context.Context, state *State, be
 			return fmt.Errorf("physical actor transfer unavailable")
 		}
 		p.Actors[old].UnitIDs = physicalStableDelete(p.Actors[old].UnitIDs, before.ID)
+		if len(p.Actors[old].UnitIDs) == 0 {
+			invalidateNativeScoreAfterAssetLoss(state, before.OwnerID)
+		}
 		p.Actors[next].UnitIDs = append(p.Actors[next].UnitIDs, after.ID)
 	}
 	if cellChanged {
@@ -436,6 +439,9 @@ func nativePhysicalUnitDeparting(state *State, id string) (*nativePhysicalUnitDe
 	departure := &nativePhysicalUnitDeparture{state: state, id: id, typeID: u.TypeID, owner: u.OwnerID, tile: u.TileID, transport: u.TransportID, army: u.ArmyID, capacity: u.CargoCapacity, inSpace: u.InSpace}
 	n, _ := physicalActorRow(p, u.OwnerID)
 	p.Actors[n].UnitIDs = physicalStableDelete(p.Actors[n].UnitIDs, id)
+	if len(p.Actors[n].UnitIDs) == 0 {
+		invalidateNativeScoreAfterAssetLoss(state, u.OwnerID)
+	}
 	if physicalOnMap(*u) {
 		n, _ := physicalCellRow(p, u.TileID)
 		p.Cells[n].UnitIDs = physicalStableDelete(p.Cells[n].UnitIDs, id)

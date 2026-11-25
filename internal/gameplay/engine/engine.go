@@ -384,6 +384,7 @@ type PeaceMovementState struct {
 }
 
 type Nation struct {
+	NativeScoreHistory   *NativeScoreHistory       `json:"native_score_history,omitempty"`
 	NativeParticipant    *NativeParticipantCursor  `json:"native_participant,omitempty"`
 	NativeIdentity       *NativePlayerIdentity     `json:"native_identity,omitempty"`
 	NativeEconomy        *NativeNationEconomyState `json:"native_economy,omitempty"`
@@ -1082,11 +1083,14 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 		if err := endNativeSourceActor(sources.context, &next, resolverState, resolvedPolicy, command, runtime, sources); err != nil {
 			return State{}, nil, Result{}, err
 		}
-		return finalizeApply(next, command, EventNativeActorEnded, canonicalPayload(command.Payload), nil, sources)
+		return finalizeNativeSourceActorEnd(next, command, sources)
 	}
 	if nativeSourceTurnSelected(runtime) && !resolved.Immediate && !resolved.Resolved && resolvedPolicy.ActiveIndex != resolverState.ActiveIndex {
 		if err := endNativeSourceActor(sources.context, &next, resolverState, resolvedPolicy, command, runtime, sources); err != nil {
 			return State{}, nil, Result{}, err
+		}
+		if next.Terminal.Ended {
+			return finalizeNativeSourceActorEnd(next, command, sources)
 		}
 	}
 	if resolved.Resolved {
@@ -1663,6 +1667,9 @@ func ValidateState(state State) error {
 	if state.Terminal.Ended != (state.Terminal.Reason != "" && state.Terminal.WinningPlayerID != "") {
 		return errors.New("terminal state must have complete metadata exactly when ended")
 	}
+	if err := validateNativeSourceScoreState(state, runtime); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -1982,6 +1989,7 @@ func cloneStateForNormalization(state State) State {
 	}
 	state.Nations = append([]Nation(nil), state.Nations...)
 	for index := range state.Nations {
+		state.Nations[index].NativeScoreHistory = copyMapValue(state.Nations[index].NativeScoreHistory)
 		state.Nations[index].NativeParticipant = cloneNativeParticipantCursor(state.Nations[index].NativeParticipant)
 		state.Nations[index].NativeEconomy = cloneNativeNationEconomy(state.Nations[index].NativeEconomy)
 		state.Nations[index].Effects = cloneEffects(state.Nations[index].Effects)

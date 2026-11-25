@@ -124,6 +124,9 @@ func ConstructNativeParticipant(ctx context.Context, state State, setup NativePa
 	candidate.Phase.ActivePlayerOrder = append(append([]string(nil), state.Phase.ActivePlayerOrder...), setup.PlayerID)
 	candidate.Nations = append(append([]Nation(nil), state.Nations...), Nation{ID: setup.NationID, CivilizationID: setup.CivilizationID, LeaderName: leader, Gold: difficulty.StartingGold, CurrentAgeID: first.ID})
 	nation := &candidate.Nations[len(candidate.Nations)-1]
+	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && difficulty.Score != nil {
+		nation.NativeScoreHistory = &NativeScoreHistory{}
+	}
 	owned := map[string]bool{}
 	birthKnowledge := int32(0)
 	grantInitial := func(id string) error {
@@ -187,6 +190,13 @@ func ConstructNativeParticipant(ctx context.Context, state State, setup NativePa
 	nation.Advances = make([]string, 0, len(owned))
 	for id := range owned {
 		nation.Advances = append(nation.Advances, id)
+		if nation.NativeScoreHistory != nil {
+			advance, known := runtime.Advance(id)
+			if !known || advance.TriggerFeatID != "" {
+				// The initial-grant SetHasAdvance feat branch is not joined.
+				nation.NativeScoreHistory = nil
+			}
+		}
 	}
 	sort.Strings(nation.Advances)
 	frame, order, err := nativeResearchOfferInput(*nation, runtime, make([]uint16, len(runtime.Advances)), last)

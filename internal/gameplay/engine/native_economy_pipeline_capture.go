@@ -38,6 +38,9 @@ func transferNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeR
 	if state.NativePhysicalOrderError != nil {
 		return
 	}
+	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		recordNativeScoreCityTransfer(state, *city, oldOwner, conquest, runtime)
+	}
 	if city.NativeEconomy == nil {
 		return
 	}

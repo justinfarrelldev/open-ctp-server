@@ -72,6 +72,9 @@ func removeNativeOwnedCity(state *State, owner, id string) {
 		if old == id {
 			order.IDs = append(order.IDs[:n], order.IDs[n+1:]...)
 			clearNativeCapitalForRemovedCity(state, owner, id)
+			if len(order.IDs) == 0 {
+				invalidateNativeScoreAfterAssetLoss(state, owner)
+			}
 			return
 		}
 	}

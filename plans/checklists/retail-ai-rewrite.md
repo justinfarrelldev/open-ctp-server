@@ -361,4 +361,8 @@ Two further server observation/preview requests are also required (no client edi
     births with army registration and vision, pollution EndRound and its
     subsequent Begin read, and the once-only calendar warning surviving reload.
     [Annual world lifecycle checks](native-annual-world-year.md).
+  - [x] Resolve a configured source calendar deadline from pinned score inputs
+    and retained actor history. Verify one actual locked PASS, late SQL rollback,
+    replay, terminal status/event, and canonical AI-work/deadline cleanup for the
+    known-score case. [Score and limits](native-annual-score-terminal.md).
 - [ ] Final source audit, full test/race/vet/freeze/normal-hook validation, atomic commits and huge-map acceptance.

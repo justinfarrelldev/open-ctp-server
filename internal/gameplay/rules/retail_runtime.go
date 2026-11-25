@@ -39,6 +39,13 @@ func projectRetailRuntime(db RetailRules, source bool) RuntimeRules {
 		Movement:               RuntimeMovement{CityCenterYieldVersion: AdditiveCityCenterYieldVersion, Configured: true, PolicyConfigured: true, OpenAccess: true, ZOCStopsPath: true, RetailMovementVersion: 1},
 		PollutionModel:         projectRetailPollutionModel(db.PollutionModel),
 	}
+	if !source && runtime.StartingAdvances != nil {
+		for _, difficulty := range runtime.StartingAdvances.Difficulties {
+			if difficulty.Effects != nil {
+				difficulty.Effects.Score = nil
+			}
+		}
+	}
 	for _, age := range db.Ages {
 		runtime.Ages = append(runtime.Ages, RuntimeAgeDefinition{ID: age.ID, Index: age.Index, Number: age.Number, NeedAdvances: age.NeedAdvances})
 	}

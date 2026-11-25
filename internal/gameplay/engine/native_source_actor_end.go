@@ -166,6 +166,16 @@ func endNativeSourceActor(ctx context.Context, state *State, before, after turns
 				if err := session.startNativeSourceYear(ref); err != nil {
 					return fmt.Errorf("source StartNewYear: %w", err)
 				}
+				if trial.Terminal.Ended {
+					if err := session.finishNativeSourceScoreEnd(ref); err != nil {
+						return fmt.Errorf("source score deadline: %w", err)
+					}
+					if err := ValidateState(trial); err != nil {
+						return err
+					}
+					*state = trial
+					return nil
+				}
 			}
 		case NativeSourceCallbackEnqueueBegin:
 			cursor, err := nativeParticipantCursorFor(trial, nextActor, runtime)

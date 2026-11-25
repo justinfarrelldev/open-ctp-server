@@ -735,7 +735,14 @@ func applyAdvanceTriggerFeat(state *State, nation *Nation, advance rules.Runtime
 }
 
 func applyRuntimeFeat(state *State, nation *Nation, feat rules.RuntimeFeatDefinition) bool {
-	if nation == nil || feat.Duration < 1 || len(feat.Effects) == 0 || feat.ID == "" {
+	if nation == nil || feat.ID == "" {
+		return false
+	}
+	if feat.Duration < 1 || len(feat.Effects) == 0 {
+		if state != nil && !containsString(state.AchievedFeatIDs, feat.ID) {
+			// Retail can award a feat even when its effects are unsupported here.
+			nation.NativeScoreHistory = nil
+		}
 		return false
 	}
 	if state != nil {
@@ -744,6 +751,7 @@ func applyRuntimeFeat(state *State, nation *Nation, feat rules.RuntimeFeatDefini
 		}
 		state.AchievedFeatIDs = append(state.AchievedFeatIDs, feat.ID)
 		sort.Strings(state.AchievedFeatIDs)
+		recordNativeScoreFeat(nation, feat.ID)
 	}
 	for _, effect := range feat.Effects {
 		if effect.Kind == "" {
@@ -1309,8 +1317,10 @@ func evaluateVictory(state State, runtime *rules.RuntimeRules) (string, string) 
 			if runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 				winner = unionWinner(state)
 			}
-		case "score_2300":
-			winner = scoreWinner(state, runtime)
+		case sourceCalendarVictory:
+			if runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
+				winner = scoreWinner(state, runtime)
+			}
 		case "science_gaia_controller":
 			winner = gaiaWinner(state, runtime)
 		}

@@ -17,7 +17,7 @@ const sourceYearWarningScript = `messagebox '73EndOfGameTimeIsRunningOut' {
 	MessageType("CIVILIZATION");
 }`
 
-func nativeSourceYearFixture(t *testing.T, script string) (State, *rules.RuntimeRules) {
+func nativeSourceYearFixture(t *testing.T, script string, configure ...func(*rules.RuntimeRules)) (State, *rules.RuntimeRules) {
 	t.Helper()
 	state := nativeParticipantLifecycleFixture(t)
 	runtime := mustNativeBirthRuntime(t, state)
@@ -51,6 +51,9 @@ func nativeSourceYearFixture(t *testing.T, script string) (State, *rules.Runtime
 	runtime.CombatModifierAbsence, err = rules.CompileCombatModifierAbsence("script.slc", func(string) ([]byte, error) { return []byte(script), nil })
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, configure := range configure {
+		configure(runtime)
 	}
 	raw, hash, err := rules.CanonicalRuntimeDefinitions(*runtime)
 	if err != nil {

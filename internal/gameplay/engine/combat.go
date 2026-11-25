@@ -1470,6 +1470,15 @@ func moveArmyToTile(state *State, armyID, tileID string) {
 			noteNativePhysicalMutation(state, ErrNativePhysicalOrderUnknown)
 			return
 		}
+		runtime, err := runtimeRulesForState(*state)
+		destination, hasDestination := tileByID(*state, tileID)
+		if err != nil || !hasDestination {
+			if err == nil {
+				err = ErrNativePhysicalOrderUnknown
+			}
+			noteNativePhysicalMutation(state, err)
+			return
+		}
 		for _, id := range army.UnitIDs {
 			unit, known := unitByID(*state, id)
 			if !known {
@@ -1479,7 +1488,15 @@ func moveArmyToTile(state *State, armyID, tileID string) {
 			before := *unit
 			unit.TileID = tileID
 			unit.Fortified = false
-			noteNativePhysicalMutation(state, NativePhysicalUnitMutated(state, before))
+			if err := NativePhysicalUnitMutated(state, before); err != nil {
+				noteNativePhysicalMutation(state, err)
+				return
+			}
+			// Victory movement also reaches UnitData::SetPos. Reuse the
+			// ordinary writer so feat awards and the score ledger agree.
+			if before.TileID != tileID {
+				recordCircumnavigationColumns(state, unit, []int{destination.X}, runtime)
+			}
 		}
 		return
 	}

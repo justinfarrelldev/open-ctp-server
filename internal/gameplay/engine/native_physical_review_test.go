@@ -2,9 +2,27 @@ package engine
 
 import (
 	"errors"
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"testing"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
+
+func TestNativeArmyVictoryMoveRecordsSailingFeat(t *testing.T) {
+	state := nativePhysicalOrderFixture(t, func(r *rules.RuntimeRules) {
+		r.Feats = append(r.Feats, rules.RuntimeFeatDefinition{ID: "FEAT_SAILED_AROUND_WORLD", Duration: 1, Effects: []rules.RuntimeStarterEffect{{ID: "sail", Kind: EffectIncreaseBoatMovement, Value: 1}}})
+	})
+	if err := InitializeNativePhysicalOrder(&state); err != nil {
+		t.Fatal(err)
+	}
+	appendPhysicalUnit(t, &state, "ship", "player-a", "t0", 0)
+	u := &state.Units[0]
+	u.ArmyID, u.Domain, u.CircumnavigatedColumns = "fleet", DomainSea, []int{0}
+	state.Armies = []Army{{ID: "fleet", OwnerID: u.OwnerID, UnitIDs: []string{u.ID}, MemberOrderVersion: rules.OriginalArmyMemberOrderVersion}}
+	moveArmyToTile(&state, "fleet", "t1")
+	if state.NativePhysicalOrderError != nil || u.TileID != "t1" || !containsString(state.AchievedFeatIDs, "FEAT_SAILED_AROUND_WORLD") {
+		t.Fatalf("victory movement lost sailing history: unit=%s feats=%v err=%v", u.TileID, state.AchievedFeatIDs, state.NativePhysicalOrderError)
+	}
+}
 
 func TestNativePhysicalSelectedUnknownCannotUseLegacyRemovalFallback(t *testing.T) {
 	for _, kind := range []string{"remove", "move-army", "flood"} {
