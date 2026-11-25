@@ -1199,7 +1199,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_genesis.go",
-      "sha256": "e70f4cc58540437ee4da334cd6e3a8b2519dea54218cdcd201c8c31adf2849a2"
+      "sha256": "ff8e5780f742c3a16b1de3fd0fb8dbc8a61a2859c84f91ab6df50deac958beed"
     },
     {
       "path": "internal/gameplay/engine/native_economy.go",

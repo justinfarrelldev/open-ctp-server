@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"io"
 	"math"
 	"reflect"
 	"sort"
 	"strings"
+	"sync"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 const NativeDiplomaticGenesisVersion = "ctp2-source-diplomatic-genesis-v1"
@@ -56,52 +58,94 @@ type OwnNativeDiplomaticGenesisObservation struct {
 	CatalogHash         string   `json:"catalog_hash"`
 }
 
+// Only immutable Go type metadata is retained. Required and duplicate checks
+// use a fresh bitset for every object; no values or admission results are cached.
+type nativeGenesisShape struct {
+	fieldIDs map[string]int
+	required []uint64
+}
+
+var nativeGenesisShapes sync.Map // reflect.Type -> *nativeGenesisShape
+
+func nativeGenesisShapeFor(typ reflect.Type) *nativeGenesisShape {
+	if known, ok := nativeGenesisShapes.Load(typ); ok {
+		return known.(*nativeGenesisShape)
+	}
+	shape := &nativeGenesisShape{
+		fieldIDs: make(map[string]int, typ.NumField()),
+		required: make([]uint64, (typ.NumField()+63)/64),
+	}
+	for i := 0; i < typ.NumField(); i++ {
+		name, options, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+		first, _, _ := strings.Cut(options, ",")
+		id, known := shape.fieldIDs[name]
+		if !known {
+			id = len(shape.fieldIDs)
+			shape.fieldIDs[name] = id
+		}
+		if first != "omitempty" {
+			shape.required[id/64] |= uint64(1) << (id % 64)
+		}
+	}
+	known, _ := nativeGenesisShapes.LoadOrStore(typ, shape)
+	return known.(*nativeGenesisShape)
+}
+
+// Decoder still scans each value's full JSON syntax. We need only its null
+// status for the closed-object check, not a second copy of the payload.
+type nativeGenesisPresence struct{ null bool }
+
+func (p *nativeGenesisPresence) UnmarshalJSON(raw []byte) error {
+	p.null = bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
+	return nil
+}
+
 func decodeNativeGenesisObject(raw []byte, target any) error {
 	d := json.NewDecoder(bytes.NewReader(raw))
 	token, err := d.Token()
 	if err != nil || token != json.Delim('{') {
 		return fmt.Errorf("native genesis requires closed object")
 	}
-	typ := reflect.TypeOf(target).Elem()
-	required := map[string]bool{}
-	allowed := map[string]bool{}
-	for n := 0; n < typ.NumField(); n++ {
-		tag := strings.Split(typ.Field(n).Tag.Get("json"), ",")
-		allowed[tag[0]] = true
-		if len(tag) == 1 || tag[1] != "omitempty" {
-			required[tag[0]] = true
-		}
+	shape := nativeGenesisShapeFor(reflect.TypeOf(target).Elem())
+	var small [1]uint64
+	seen := small[:min(len(small), len(shape.required))]
+	if len(seen) != len(shape.required) {
+		seen = make([]uint64, len(shape.required))
 	}
+	var value nativeGenesisPresence
 	for d.More() {
 		token, err = d.Token()
 		if err != nil {
 			return err
 		}
 		key, ok := token.(string)
-		if !ok || !allowed[key] {
+		id, allowed := shape.fieldIDs[key]
+		mask := uint64(1) << (id % 64)
+		if !ok || !allowed || seen[id/64]&mask != 0 {
 			return fmt.Errorf("unknown/duplicate native genesis field")
 		}
-		var value json.RawMessage
 		if err := d.Decode(&value); err != nil {
 			return err
 		}
-		if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+		if value.null {
 			return fmt.Errorf("missing/null native genesis proof")
 		}
-		delete(required, key)
-		delete(allowed, key)
+		seen[id/64] |= mask
 	}
 	if _, err = d.Token(); err != nil {
 		return err
 	}
-	if len(required) != 0 {
-		return fmt.Errorf("missing required native genesis field")
+	for i, required := range shape.required {
+		if seen[i]&required != required {
+			return fmt.Errorf("missing required native genesis field")
+		}
 	}
 	if _, err = d.Token(); err != io.EOF {
 		return fmt.Errorf("trailing native genesis bytes")
 	}
 	return json.Unmarshal(raw, target)
 }
+
 func (v *NativeDiplomaticStaticSource) UnmarshalJSON(raw []byte) error {
 	type plain NativeDiplomaticStaticSource
 	var x plain
