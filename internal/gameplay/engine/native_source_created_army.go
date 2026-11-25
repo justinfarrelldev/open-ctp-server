@@ -13,6 +13,14 @@ func nativePendingCreatedArmy(state State, actor, armyID string) bool {
 	if h == nil || h.Events == nil {
 		return false
 	}
+	if e := h.Events.Current; e != nil && e.Actor == actor && e.SubjectID == armyID && nativeSourceMatchedRuinCreatedArmy(state, *e) != nil {
+		return true
+	}
+	for _, e := range h.Events.Queue {
+		if e.Actor == actor && e.SubjectID == armyID && nativeSourceMatchedRuinCreatedArmy(state, e) != nil {
+			return true
+		}
+	}
 	if state.AIObservationTrace != nil && len(state.AIObservationTrace.annualBarbarianBirths) != 0 {
 		if current := h.Events.Current; current != nil && current.Actor == actor && current.SubjectID == armyID && nativeAnnualBarbarianCreatedArmy(state, *current) {
 			return true
@@ -56,7 +64,7 @@ func nativePendingCityCreatedArmy(state State, actor, armyID string, serial uint
 	return false
 }
 func nativeSourceCreatedArmyInputs(state State, e NativeSourceEvent) error {
-	if e.Kind != NativeSourceEventCreatedArmy || e.Serial == 0 || (!nativeAnnualBarbarianCreatedArmy(state, e) && !nativePendingCityCreatedArmy(state, e.Actor, e.SubjectID, e.Serial)) {
+	if e.Kind != NativeSourceEventCreatedArmy || e.Serial == 0 || (!nativeAnnualBarbarianCreatedArmy(state, e) && !nativePendingCityCreatedArmy(state, e.Actor, e.SubjectID, e.Serial) && nativeSourceMatchedRuinCreatedArmy(state, e) == nil) {
 		return ErrNativeSourceFrameUnavailable
 	}
 	army, known := armyByID(&state, e.SubjectID)
@@ -152,11 +160,16 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreatedArmy() error {
 	if nativeAnnualBarbarianCreatedArmy(*trial.state, e) {
 		delete(trial.state.AIObservationTrace.annualBarbarianBirths, e.Serial)
 	}
+	var ruinMove *NativeSourceCallbackReference
+	if b := nativeSourceMatchedRuinCreatedArmy(*trial.state, e); b != nil {
+		ruinMove = copyMapValue(&b.move)
+		trial.state.AIObservationTrace.matchedRuinArmy = nil
+	}
 	work.NewSquads = append(work.NewSquads, retail.AllocationSquad{ID: army.ID, Agents: []retail.AllocationAgent{{ID: army.ID, Executable: true}}})
 	copyRef := ref
 	// AI-072: do not distribute hidden army identities through the original
 	// blind foreign AttackUnit/SpecialUnit broadcast loop.
-	work.SquadBirths = append(work.SquadBirths, NativeSourceSquadBirth{Version: nativeSourceLiveSquadBirthVersion, ArmyID: army.ID, NativeIdentityHash: cursor.NativeIdentityHash, Turn: trial.state.Phase.Turn, Revision: trial.state.Revision, Sequence: trial.state.EventSequence, Changed: true, Callback: &copyRef})
+	work.SquadBirths = append(work.SquadBirths, NativeSourceSquadBirth{Version: nativeSourceLiveSquadBirthVersion, ArmyID: army.ID, NativeIdentityHash: cursor.NativeIdentityHash, Turn: trial.state.Phase.Turn, Revision: trial.state.Revision, Sequence: trial.state.EventSequence, Changed: true, Callback: &copyRef, RuinMove: ruinMove})
 	if err = trial.finishCurrentSourceEvent(); err != nil {
 		return err
 	}

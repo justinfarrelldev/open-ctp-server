@@ -186,8 +186,13 @@ func appendNativePhysicalUnit(state *State, id string, execution *nativeSourceRe
 		u.UsedActiveDefense = false
 	}
 	annualBarbarian := nativeSourceAnnualBarbarianCtorBound(state, u, execution)
+	ruinArmy := nativeSourceMatchedRuinCtorBound(state, u, execution)
 	if annualBarbarian {
 		if err := execution.runNativeAnnualBarbarianVision(u); err != nil {
+			return err
+		}
+	} else if ruinArmy {
+		if err := execution.runNativeMatchedRuinVision(u); err != nil {
 			return err
 		}
 	} else {
@@ -217,7 +222,7 @@ func appendNativePhysicalUnit(state *State, id string, execution *nativeSourceRe
 	}
 	// Preserve known work only for constructors that actually produce the
 	// corresponding CreatedArmy callback; never infer it from the roster.
-	if !annualBarbarian && !nativeStartupArmyAgentRegistered(*state, u.OwnerID, u.ArmyID) && !nativeSourceUnitCtorBound(state, u, execution) {
+	if !annualBarbarian && !nativeStartupArmyAgentRegistered(*state, u.OwnerID, u.ArmyID) && !nativeSourceUnitCtorBound(state, u, execution) && !ruinArmy {
 		invalidateNativeSourceSquadKnowledge(state, u.OwnerID)
 	}
 	return nil

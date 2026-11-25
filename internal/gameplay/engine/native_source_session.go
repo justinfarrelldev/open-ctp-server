@@ -36,6 +36,8 @@ type nativeSourceResolutionSession struct {
 	nuclearPollutionApplied map[uint64]bool
 
 	annualBarbarianCtorID string // private active StartNewYear unit placement
+	ruinCtorID            string
+	ruinMove              NativeSourceCallbackReference
 }
 type nativeSourceEventInsertion uint8
 

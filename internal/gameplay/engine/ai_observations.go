@@ -66,6 +66,7 @@ type aiObservationTrace struct {
 	rejections          []AIRejectionObservation
 
 	annualBarbarianBirths map[uint64]nativeAnnualBarbarianArmyBirth
+	matchedRuinArmy       *nativeMatchedRuinArmyBirth
 }
 
 func copyAIObservationTrace(next *State, previous State) {
@@ -77,6 +78,7 @@ func copyAIObservationTrace(next *State, previous State) {
 	trace.diplomacy = cloneDiplomaticObservations(trace.diplomacy)
 	trace.nativeArmyMints = copyNativeArmyMints(trace.nativeArmyMints)
 	trace.annualBarbarianBirths = maps.Clone(trace.annualBarbarianBirths)
+	trace.matchedRuinArmy = copyMapValue(trace.matchedRuinArmy)
 	trace.physicalQueue = cloneNativePhysicalQueueBatch(trace.physicalQueue)
 	trace.lifecycle = cloneNativeLifecycleObservations(trace.lifecycle)
 	trace.cities = cloneAICityObservations(trace.cities)

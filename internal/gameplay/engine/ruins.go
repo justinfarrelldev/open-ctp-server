@@ -33,6 +33,10 @@ func validateRuins(state State) error {
 // exploreRuin is called only after successful entry, never by visibility or a
 // preview. Atomic moves validate the entire path before opening intermediate huts.
 func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRules) error {
+	return exploreRuinWithExecution(state, playerID, tileID, runtime, nil)
+}
+
+func exploreRuinWithExecution(state *State, playerID, tileID string, runtime *rules.RuntimeRules, execution *nativeSourceResolutionSession) error {
 	if runtime == nil {
 		return nil
 	}
@@ -171,7 +175,13 @@ func exploreRuin(state *State, playerID, tileID string, runtime *rules.RuntimeRu
 				unit.FirstMove = NewFirstMove(runtime)
 				unit.ActionState = NewUnitActionState(runtime)
 				state.Units = append(state.Units, unit)
-				if err := NativePhysicalUnitAppended(state, unit.ID, "ruin-unit:"+tileID); err != nil {
+				if execution == nil {
+					if err := NativePhysicalUnitAppended(state, unit.ID, id); err != nil {
+						return err
+					}
+				} else if execution.state != state {
+					return ErrNativeSourceFrameUnavailable
+				} else if err := execution.appendNativeMatchedRuinArmy(id); err != nil {
 					return err
 				}
 				notice.RewardKind = "unit"

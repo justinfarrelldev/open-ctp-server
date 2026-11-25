@@ -17,6 +17,7 @@ import (
 // hash nor its pending task admits a physical body. The original engine request,
 // locked factory and old-work CAS remain necessary at every command boundary.
 type NativeSourceMatchingPass struct {
+	RuinFollowup    *NativeSourceRuinFollowup         `json:"ruin_followup,omitempty"`
 	Completion      *NativeSourceMatchingCompletion   `json:"completion,omitempty"`
 	NoActionTail    *NativeSourceMatchingNoActionTail `json:"no_action_tail,omitempty"`
 	Human           bool                              `json:"human,omitempty"`
@@ -45,6 +46,7 @@ func cloneNativeSourceMatchingPass(p *NativeSourceMatchingPass) *NativeSourceMat
 		return nil
 	}
 	next := *p
+	next.RuinFollowup = cloneNativeSourceRuinFollowup(p.RuinFollowup)
 	next.Completion = cloneNativeSourceMatchingCompletion(p.Completion)
 	next.NoActionTail = cloneNativeSourceMatchingNoActionTail(p.NoActionTail)
 	next.Move = cloneNativeSourceMatchedMove(p.Move)
@@ -293,7 +295,13 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 	if nativeSourceSortedWaiting(*s.state, s.actor, slot.Work, ref) {
 		return s.prepareNativeSourceSortedMatch(ref)
 	}
+	if nativeSourceRuinPendingAt(slot.Work, ref) {
+		return true, nil
+	}
 	if nativeSourceMovedCycles(s.actor, slot.Work, ref) {
+		if birth := nativeSourceRuinFollowupBirth(slot.Work, slot.Work.Matching); birth != nil {
+			return s.prepareNativeSourceRuinFollowup(slot, ref)
+		}
 		return false, nil // the actual cycle must prove its retained traversal exhausted
 	}
 	if slot.Work != nil && slot.Work.Matching != nil && slot.Work.Matching.ClearOnly != nil && slot.Work.Matching.ClearOnly.ClearCallback != nil && slot.Work.Matching.Callback.PlayerRound == ref.PlayerRound && slot.Work.Matching.Callback.ParticipantInvocation == ref.ParticipantInvocation && ref.MatchCycle > slot.Work.Matching.Callback.MatchCycle {
@@ -609,8 +617,10 @@ func validateNativeSourceMatchingWork(state State, actor string, work *NativeSou
 		if err := validateNativeSourceMatchedClearRecord(state, actor, work.Matching, cp); err != nil {
 			return err
 		}
-	} else if err := validateNativeSourceMatchedFoundingRecord(state, actor, work.Matching, cp); err != nil {
-		return err
+	} else if work.Matching.RuinFollowup == nil {
+		if err := validateNativeSourceMatchedFoundingRecord(state, actor, work.Matching, cp); err != nil {
+			return err
+		}
 	}
 	if !reflect.DeepEqual(work.Matches, plans) || int(work.CommittedAgents) != committed || (cp.Pending == nil && work.Matching.Completion == nil && work.Matching.Founding == nil && work.Matching.ClearOnly == nil && work.Matching.Move == nil) {
 		return fmt.Errorf("source match/commit/task data differs from actual pass")

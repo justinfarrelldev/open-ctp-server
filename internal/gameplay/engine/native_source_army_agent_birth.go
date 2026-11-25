@@ -17,6 +17,7 @@ const nativeSourceLiveSquadBirthVersion = "ctp2-source-live-squad-v1"
 // world construction, before our captured first-Begin GEV frontier exists.
 type NativeSourceSquadBirth struct {
 	Callback           *NativeSourceCallbackReference `json:"callback,omitempty"`
+	RuinMove           *NativeSourceCallbackReference `json:"ruin_move,omitempty"`
 	Version            string                         `json:"version"`
 	ArmyID             string                         `json:"army_id"`
 	NativeIdentityHash string                         `json:"native_identity_hash"`
@@ -51,9 +52,17 @@ func validateNativeSourceSquadBirth(b NativeSourceSquadBirth) error {
 		if b.Version != nativeSourceLiveSquadBirthVersion || !physicalBodyToken(b.ArmyID) || !aiHashValid(b.NativeIdentityHash) || b.Turn < 1 || b.Revision < 0 || b.Sequence < 0 || b.Used || b.Detached || b.Committed || !b.Changed || ref.EventKind != NativeSourceEventCreatedArmy || ref.Callback != NativeSourceCallbackCreatedArmyAI || ref.CallbackOrdinal != 1 || ref.PlayerRound < 1 || ref.FrameTurn != b.Turn || ref.NativeIdentityHash != b.NativeIdentityHash || ref.Version != rules.NativeSourceEventsVersion || !aiHashValid(ref.RulesHash) || !aiHashValid(ref.ProgramHash) || !physicalBodyToken(ref.Actor) || ref.EventActor != ref.Actor || ref.SubjectID != "" || ref.FrameStage != NativeSourceStageCallback || ref.MatchCycle != 0 || ref.FrameGeneration == 0 || ref.EventSerial == 0 || ref.ParticipantInvocation == 0 {
 			return ErrNativeSourceFrameUnavailable
 		}
+		if move := b.RuinMove; move != nil {
+			expected := *ref
+			expected.EventKind, expected.Callback, expected.CallbackOrdinal = NativeSourceEventMoveUnits, NativeSourceCallbackMoveUnits, 0
+			expected.EventSerial, expected.FrameGeneration, expected.SubjectID = move.EventSerial, move.FrameGeneration, move.SubjectID
+			if expected != *move || !physicalBodyToken(move.SubjectID) || move.SubjectID == b.ArmyID || move.EventSerial == 0 || move.EventSerial >= ref.EventSerial || move.FrameGeneration == 0 || move.FrameGeneration >= ref.FrameGeneration {
+				return ErrNativeSourceFrameUnavailable
+			}
+		}
 		return nil
 	}
-	if b.Version != nativeSourceSquadBirthVersion || !physicalBodyToken(b.ArmyID) || !aiHashValid(b.NativeIdentityHash) || b.Turn != 1 || b.Revision != 0 || b.Sequence != 0 || b.Used || b.Detached || b.Committed || !b.Changed {
+	if b.RuinMove != nil || b.Version != nativeSourceSquadBirthVersion || !physicalBodyToken(b.ArmyID) || !aiHashValid(b.NativeIdentityHash) || b.Turn != 1 || b.Revision != 0 || b.Sequence != 0 || b.Used || b.Detached || b.Committed || !b.Changed {
 		return fmt.Errorf("unsupported source squad birth")
 	}
 	return nil
@@ -234,6 +243,9 @@ func validateNativeSourceArmyAgents(state State, actor string, work *NativeSourc
 	for i, birth := range work.SquadBirths {
 		if err := validateNativeSourceSquadBirth(birth); err != nil {
 			return err
+		}
+		if !nativeSourceRuinSquadBirthHasMove(work, birth) {
+			return fmt.Errorf("source ruin squad lost its actual MoveUnits origin")
 		}
 		if actor == "" || seen[birth.ArmyID] {
 			return fmt.Errorf("source squad actor/birth duplicated")

@@ -587,6 +587,10 @@ func moveUnitWithNativeFuel(state *State, actorID string, payload moveUnitPayloa
 	return moveUnitWithNativeFuelContext(context.Background(), state, actorID, payload, runtime, nuclear)
 }
 func moveUnitWithNativeFuelContext(ctx context.Context, state *State, actorID string, payload moveUnitPayload, runtime *rules.RuntimeRules, nuclear *rules.RuntimeNativeNuclearAttack) error {
+	return moveUnitWithNativeFuelExecution(ctx, state, actorID, payload, runtime, nuclear, nil)
+}
+
+func moveUnitWithNativeFuelExecution(ctx context.Context, state *State, actorID string, payload moveUnitPayload, runtime *rules.RuntimeRules, nuclear *rules.RuntimeNativeNuclearAttack, execution *nativeSourceResolutionSession) error {
 	if ctx == nil || state == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -604,6 +608,9 @@ func moveUnitWithNativeFuelContext(ctx context.Context, state *State, actorID st
 				return ErrObstructed
 			}
 		}
+	}
+	if execution != nil && len(payload.Path) != 1 {
+		return ErrNativeSourceFrameUnavailable
 	}
 	if nuclear != nil && len(payload.Path) > 1 {
 		for _, tile := range payload.Path {
@@ -763,7 +770,7 @@ func moveUnitWithNativeFuelContext(ctx context.Context, state *State, actorID st
 	}
 	state.Fog = append(state.Fog, FogObservation{PlayerID: actorID, TileID: from.ID, Turn: state.Phase.Turn})
 	for _, tileID := range payload.Path {
-		if err := exploreRuin(state, actorID, tileID, runtime); err != nil {
+		if err := exploreRuinWithExecution(state, actorID, tileID, runtime, execution); err != nil {
 			return err
 		}
 	}

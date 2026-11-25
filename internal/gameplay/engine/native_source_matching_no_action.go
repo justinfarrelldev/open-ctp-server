@@ -121,6 +121,10 @@ func resolveNativeSourceMatchingNoActionTail(ctx context.Context, before *retail
 }
 
 func replayNativeSourceMatchingNoActionTail(ctx context.Context, p *NativeSourceMatchingNoActionTail, ref NativeSourceCallbackReference, cp retail.ScheduleCheckpoint, taskID, armyID string) error {
+	return replayNativeSourceMatchingNoActionTailFromPending(ctx, p, ref, cp, taskID, armyID, true)
+}
+
+func replayNativeSourceMatchingNoActionTailFromPending(ctx context.Context, p *NativeSourceMatchingNoActionTail, ref NativeSourceCallbackReference, cp retail.ScheduleCheckpoint, taskID, armyID string, firstTask bool) error {
 	if p == nil || p.Callback != ref || len(p.TaskIDs) == 0 || len(p.TaskIDs) > len(cp.Allocation.Plans) || cp.Identity.PlayerID != ref.Actor || ref.EventActor != ref.Actor || cp.Identity.Turn != int64(ref.FrameTurn) || cp.Identity.Pass != ref.EventSerial || cp.Identity.RulesHash != ref.RulesHash || cp.Identity.AIHash != ref.ProgramHash {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -130,7 +134,7 @@ func replayNativeSourceMatchingNoActionTail(ctx context.Context, p *NativeSource
 	}
 	first := before.Checkpoint()
 	task := first.Pending
-	if first.Done || first.Serial != 1 || first.LastReceipt != nil || task == nil || task.ID != taskID || task.Complete || !task.CanExecute || len(task.AgentIDs) != 1 || task.AgentIDs[0] != armyID {
+	if first.Done || (firstTask && (first.Serial != 1 || first.LastReceipt != nil)) || task == nil || task.ID != taskID || task.Complete || !task.CanExecute || len(task.AgentIDs) != 1 || task.AgentIDs[0] != armyID {
 		return ErrNativeSourceFrameUnavailable
 	}
 	physical, err := before.Resolve(ctx, retail.ExecutionOutcome{TaskID: taskID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: armyID, Executable: false}}})

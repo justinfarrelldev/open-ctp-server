@@ -106,7 +106,15 @@ func nativeSourceUnrankedMatchInputs(state State, actor string, runtime *rules.R
 		if err != nil {
 			return err
 		}
-		if !nativeSourceSquadEntryRosterMatches(slot.Work, armies, deaths) {
+		roster := nativeSourceMatchArmyRoster(state, actor, armies)
+		work := slot.Work
+		if birth := nativeSourceRuinFollowupBirth(work, work.Matching); birth != nil && len(work.NewSquads) == 1 && work.NewSquads[0].ID == birth.ArmyID {
+			retained := *work
+			retained.NewSquads = nil
+			work = &retained
+			roster = nativeSourceWithoutArmy(roster, birth.ArmyID)
+		}
+		if !nativeSourceSquadEntryRosterMatches(work, roster, deaths) {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}

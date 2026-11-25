@@ -137,7 +137,10 @@ func (s *nativeSourceResolutionSession) processNativeSourceSquads(ref NativeSour
 	}
 	moved := nativeSourceMovedCycles(s.actor, work, ref)
 	if moved && len(work.NewSquads) != 0 {
-		return ErrNativeSourceTurnCallbacksUnavailable // new squads require new matches
+		birth := nativeSourceRuinFollowupBirth(work, work.Matching)
+		if !nativeSourceRuinFollowupCycle(work.Matching.Callback, ref, birth) || len(work.NewSquads) != 1 || work.NewSquads[0].ID != birth.ArmyID {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
 	}
 	if (len(work.Matches) != 0 || work.CommittedAgents != 0) && !nativeSourceMatchingFounded(*s.state, s.actor, work) && !nativeSourceClearOnlyCycles(*s.state, s.actor, work, ref) && !moved && !nativeSourceHumanSortedWaiting(*s.state, s.actor, work, ref) && !nativeSourceSortedWaiting(*s.state, s.actor, work, ref) && !nativeSourceHumanMatchingCycles(*s.state, s.actor, work, ref) {
 		var err error
@@ -213,7 +216,7 @@ func (s *nativeSourceResolutionSession) processNativeSourceSquads(ref NativeSour
 		if err != nil {
 			return err
 		}
-		if moved && class != squad.Agents[0].Class {
+		if moved && i < len(work.Squads) && class != squad.Agents[0].Class {
 			// Process_Squad_Changes would remove and rebuild this squad's plans.
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}

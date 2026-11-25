@@ -119,12 +119,14 @@ func cloneNativeSourceSchedulerWork(p *NativeSourceSchedulerWork) *NativeSourceS
 		next.AgentDeaths[i].OwnerRound = copyMapValue(next.AgentDeaths[i].OwnerRound)
 		next.AgentDeaths[i].OwnerInvocation = copyMapValue(next.AgentDeaths[i].OwnerInvocation)
 		next.AgentDeaths[i].Birth.Callback = copyMapValue(p.AgentDeaths[i].Birth.Callback)
+		next.AgentDeaths[i].Birth.RuinMove = copyMapValue(p.AgentDeaths[i].Birth.RuinMove)
 		next.AgentDeaths[i].Removed = copyMapValue(p.AgentDeaths[i].Removed)
 	}
 	next.Classes = cloneNativeSourceSquadClassPass(p.Classes)
 	next.SquadBirths = slices.Clone(p.SquadBirths)
 	for i := range next.SquadBirths {
 		next.SquadBirths[i].Callback = copyMapValue(p.SquadBirths[i].Callback)
+		next.SquadBirths[i].RuinMove = copyMapValue(p.SquadBirths[i].RuinMove)
 	}
 	next.Squads = slices.Clone(p.Squads)
 	next.NewSquads = slices.Clone(p.NewSquads)

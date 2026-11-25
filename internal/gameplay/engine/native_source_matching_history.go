@@ -63,10 +63,17 @@ func validateNativeSourceMatchingHistory(state State, actor string, work *Native
 		}
 	}
 	previous := uint64(0)
+	var predecessor *NativeSourceMatchingPass
 	for _, p := range work.MatchingHistory {
 		if p == nil || p.Callback.FrameGeneration <= previous || work.Matching != nil && p.Callback.FrameGeneration >= work.Matching.Callback.FrameGeneration {
 			return ErrNativeSourceFrameUnavailable
 		}
+		if p.RuinFollowup != nil {
+			if err := validateNativeSourceRuinFollowup(state, actor, work, predecessor, p, r); err != nil {
+				return err
+			}
+		}
+		predecessor = p
 		if p.Human {
 			if err := validateNativeSourceMatchingReference(state, actor, p, r); err != nil {
 				return err
@@ -107,6 +114,9 @@ func validateNativeSourceMatchingHistory(state State, actor string, work *Native
 			return err
 		}
 		previous = p.Callback.FrameGeneration
+	}
+	if work.Matching != nil && work.Matching.RuinFollowup != nil {
+		return validateNativeSourceRuinFollowup(state, actor, work, predecessor, work.Matching, r)
 	}
 	return nil
 }

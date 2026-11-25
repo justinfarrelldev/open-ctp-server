@@ -290,15 +290,13 @@ func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
 			return ErrNativeSourceFrameUnavailable
 		}
 		unitID, toID := p.UnitID, p.ToTileID
-		err = moveUnitContext(trial.ctx, trial.state, s.actor, moveUnitPayload{UnitID: unitID, Path: []string{toID}}, trial.runtime)
-		if err != nil {
-			return err
-		}
-		p, err = nativeSourceMoveRecord(trial.state, s.actor)
-		if err != nil {
-			return err
-		}
 		p.Steps = append(p.Steps, ref)
+		trial.ruinMove = ref
+		err = moveUnitWithNativeFuelExecution(trial.ctx, trial.state, s.actor, moveUnitPayload{UnitID: unitID, Path: []string{toID}}, trial.runtime, trial.runtime.NativeNuclearAttack, trial)
+		trial.ruinMove = NativeSourceCallbackReference{}
+		if err != nil {
+			return err
+		}
 		err = enterNativeSourceCallback(trial.state, NativeSourceCallbackCheckMoveOrders)
 		finish = false
 	case NativeSourceCallbackCheckMoveOrders:
@@ -342,18 +340,18 @@ func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *Nati
 		return err
 	}
 	task := before.Checkpoint().Pending
-	if before.Checkpoint().Serial != 1 || before.Checkpoint().LastReceipt != nil || task == nil || task.ID != p.TaskID || !task.CanExecute || !task.Satisfied || len(task.AgentIDs) != 1 || task.AgentIDs[0] != p.ArmyID {
+	if (pass.RuinFollowup == nil && (before.Checkpoint().Serial != 1 || before.Checkpoint().LastReceipt != nil)) || task == nil || task.ID != p.TaskID || !task.CanExecute || !task.Satisfied || len(task.AgentIDs) != 1 || task.AgentIDs[0] != p.ArmyID {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if pass.NoActionTail != nil {
 		if !bytes.Equal(p.BeforeCheckpoint, pass.NoActionTail.BeforeCheckpoint) || p.BeforeDigest != pass.NoActionTail.BeforeDigest {
 			return ErrNativeSourceFrameUnavailable
 		}
-		if err := replayNativeSourceMatchingNoActionTail(context.Background(), pass.NoActionTail, pass.Callback, cp, p.TaskID, p.ArmyID); err != nil {
+		if err := replayNativeSourceMatchingNoActionTailFromPending(context.Background(), pass.NoActionTail, pass.Callback, cp, p.TaskID, p.ArmyID, pass.RuinFollowup == nil); err != nil {
 			return err
 		}
 	} else {
-		if cp.LastReceipt.TaskID != p.TaskID || len(cp.Allocation.Committed) != 1 || cp.Allocation.Committed[0].AgentID != p.ArmyID {
+		if cp.LastReceipt.TaskID != p.TaskID || (pass.RuinFollowup == nil && (len(cp.Allocation.Committed) != 1 || cp.Allocation.Committed[0].AgentID != p.ArmyID)) {
 			return ErrNativeSourceFrameUnavailable
 		}
 		expected, err := before.Resolve(context.Background(), retail.ExecutionOutcome{TaskID: p.TaskID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: p.ArmyID, Executable: false}}})
@@ -412,8 +410,11 @@ func nativeSourceMovedCycles(actor string, w *NativeSourceSchedulerWork, ref Nat
 	return base == ref
 }
 func finishNativeSourceMatchedMoveBody(state State, a *NativeParticipantProgressAdmission) error {
-	if a == nil || a.origin == nil {
+	if a == nil || a.origin == nil || a.origin.scope.SourceCallback == nil {
 		return ErrNativeSourceFrameUnavailable
+	}
+	if current := state.NativeSourceTurn.Events.Current; current != nil && current.Callback == NativeSourceCallbackMatchResources {
+		return finishNativeSourceMoveAtRuinFollowup(state, a.origin.scope)
 	}
 	p, err := nativeSourceMoveRecord(&state, a.origin.scope.Cursor.PlayerID)
 	if err != nil {

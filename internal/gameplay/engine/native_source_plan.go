@@ -386,6 +386,9 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				return nil, err
 			}
 			if positive {
+				if session.matchedMove != nil {
+					return nil, finishNativeSourceMatchedMoveBody(*state, sources.nativeParticipantProgress)
+				}
 				handled, err := session.runNativeSourceClearOnlyTask()
 				if err != nil {
 					return nil, err
