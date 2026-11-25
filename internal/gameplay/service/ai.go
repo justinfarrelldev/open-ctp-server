@@ -193,6 +193,12 @@ func participantInputFromSnapshot(ctx context.Context, state engine.State, gameI
 			}
 		}
 		if input.NativeRefuelOpportunity == nil && input.NativeBombardOpportunity == nil {
+			input.NativeStrategicOpportunity, err = engine.OwnNativeStrategicOpportunity(state, playerID)
+			if err != nil {
+				return ai.ControllerInput{}, err
+			}
+		}
+		if input.NativeStrategicOpportunity == nil && input.NativeRefuelOpportunity == nil && input.NativeBombardOpportunity == nil {
 			input.NativeMatchingTask, err = engine.OwnNativeSourceMatchingTask(state, playerID)
 			if err != nil {
 				return ai.ControllerInput{}, err

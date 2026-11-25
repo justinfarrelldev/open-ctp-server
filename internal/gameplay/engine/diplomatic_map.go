@@ -340,6 +340,9 @@ func invalidateNativeMapUnit(s *State, id string) {
 	// Unjoined movement/ownership/type/cargo effects can change reciprocal LOS.
 	// Never reconstruct another unit's historical masks from a current census.
 	invalidateNativeVisibilityHistories(s)
+	removeNativeMapUnitGrants(s, id)
+}
+func removeNativeMapUnitGrants(s *State, id string) {
 	if s.NativeMapIntelligence != nil {
 		for n := range s.NativeMapIntelligence.Recipients {
 			delete(s.NativeMapIntelligence.Recipients[n].Grants, id)

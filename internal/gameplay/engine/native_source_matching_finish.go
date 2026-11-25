@@ -105,14 +105,25 @@ func (s *nativeSourceResolutionSession) finishSourceMatchingActions(ref NativeSo
 		if err := s.queueNativeSourceRefuelMove(ref); err != nil {
 			return err
 		}
+	} else if s.strategicComplete {
+		other := s.sources.nativeParticipantProgress.strategicOpportunity.remainingArmies(*s.state, armies)
+		if len(other) > 0 {
+			if err := s.queueNativeSourceEntrench(ref, other, false); err != nil {
+				return err
+			}
+		}
 	} else if err := nativeSourceIdleNuclearFinalInputs(*s.state, s.actor, s.runtime); err != nil {
 		if s.bombardOrder.ref == ref {
 			if err := s.queueNativeSourceBombardOrder(ref); err != nil {
 				return err
 			}
 		}
-		if err = s.queueNativeSourceEntrench(ref, armies, bombardChecked); err != nil {
-			return err
+		// An aircraft with a finite fuel budget continues before EntrenchOrder.
+		u, sortie := unitByID(*s.state, s.bombardOrder.offer.UnitID)
+		if s.bombardOrder.ref != ref || !sortie || !nativeSourceAirSortieReady(*u, s.runtime) {
+			if err = s.queueNativeSourceEntrench(ref, armies, bombardChecked); err != nil {
+				return err
+			}
 		}
 	}
 	if err := s.queueNativeSourceAICityRush(ref); err != nil {

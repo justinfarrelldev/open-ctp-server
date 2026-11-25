@@ -42,14 +42,19 @@ func (i *NativeEconomicInspector) sourcePeaceArmyUnits(ctx context.Context, acto
 			return nil, ErrNativeArmyRosterUnknown
 		}
 		first, known := owned[army.UnitIDs[0]]
-		if !known || first.TileID == "" {
+		if !known {
 			return nil, ErrNativeEconomyUnavailable
+		}
+		position, err := sourceArmyPosition(i.state, first, &army)
+		if err != nil {
+			return nil, err
 		}
 		for _, member := range army.UnitIDs {
 			unit, known := owned[member]
 			if !known || unit.TileID != first.TileID {
 				return nil, ErrNativeArmyRosterUnknown
 			}
+			unit.TileID = position // Local arithmetic input; never canonical placement.
 			result = append(result, unit)
 		}
 	}

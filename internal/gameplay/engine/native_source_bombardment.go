@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
@@ -66,7 +65,7 @@ func nativeSourceBombardOfferAtCallback(state State, ref NativeSourceCallbackRef
 		return nil, false, err
 	}
 	actor := ref.Actor
-	if ref.EventKind != NativeSourceEventProcessMatches || ref.Callback != NativeSourceCallbackMatchResources || ref.EventActor != actor || ref.MatchCycle != cycles-1 || state.Phase.Mode != turns.ModeSequential || runtime.NativeUnitMovementVersion != NativeUnitMovementVersion || !nativeActionTracking(runtime) {
+	if ref.EventKind != NativeSourceEventProcessMatches || ref.Callback != NativeSourceCallbackMatchResources || ref.EventActor != actor || ref.MatchCycle != cycles-1 || !nativeOpportunityExecutionWindow(state) || runtime.NativeUnitMovementVersion != NativeUnitMovementVersion || !nativeActionTracking(runtime) {
 		return nil, false, nil
 	}
 	player, known := playerByIDValue(state, actor)
@@ -99,7 +98,8 @@ func nativeSourceBombardOfferAtCallback(state State, ref NativeSourceCallbackRef
 	if !known || !alive || unit.OwnerID != actor || !nativeSingletonMember(*unit, army) || !nativeArmyOrdersKnownEmpty(*army) || army.NativeBegin == nil || army.NativeBegin.Pirating || army.NativeBegin.InSpace || army.NativeBegin.ExecutedThisTurn {
 		return nil, false, nil
 	}
-	if unit.Asleep || unit.InSpace || unit.TransportID != "" || unit.CargoCapacity != 0 || unit.Fuel != 0 || unit.MaxFuel != 0 || unitCurrentHealth(*unit) <= 0 || (unit.Domain != DomainLand && unit.Domain != DomainSea) {
+	sortie := nativeSourceAirSortieReady(*unit, runtime)
+	if unit.Asleep || unit.InSpace || unit.TransportID != "" || unit.CargoCapacity != 0 || unitCurrentHealth(*unit) <= 0 || (!sortie && (unit.Fuel != 0 || unit.MaxFuel != 0 || unit.Domain != DomainLand && unit.Domain != DomainSea)) {
 		return nil, false, nil
 	}
 	for _, order := range state.MovementOrders {
@@ -108,7 +108,7 @@ func nativeSourceBombardOfferAtCallback(state State, ref NativeSourceCallbackRef
 		}
 	}
 	d, known := runtime.Unit(unit.TypeID)
-	if !known || d.OriginalClass == nil || !d.OriginalClass.CanBombard || d.OriginalClass.Nuclear || d.MaxFuel != 0 || d.TransportCapacity != 0 || d.NativeBegin == nil || d.NativeBegin.NoFuelThenCrash || hasEffect(unit.Effects, EffectSingleUse) || !bombarderHasCanBombardMetadata(*unit) || unit.Ranged <= 0 || unit.BombRounds < 1 || unit.BombardRange < 1 {
+	if !known || d.OriginalClass == nil || !d.OriginalClass.CanBombard || d.OriginalClass.Nuclear || d.TransportCapacity != 0 || d.NativeBegin == nil || (!sortie && (d.MaxFuel != 0 || d.NativeBegin.NoFuelThenCrash)) || (sortie && (!d.NativeBegin.NoFuelThenCrash || !hasEffect(unit.Effects, EffectNoFuelThenCrash))) || hasEffect(unit.Effects, EffectSingleUse) || !bombarderHasCanBombardMetadata(*unit) || unit.Ranged <= 0 || unit.BombRounds < 1 || unit.BombardRange < 1 {
 		return nil, false, nil
 	}
 	// BombRounds belongs to the unit record: it limits rolls per order, not
@@ -126,6 +126,12 @@ func nativeSourceBombardOfferAtCallback(state State, ref NativeSourceCallbackRef
 		return nil, true, nil
 	}
 	return nativeSourceObservedBombardment(state, *unit), true, nil
+}
+
+// Aircraft bombard only with more than one fuel debit in reserve. The ordinary
+// bombard body spends the action; it is not a movement edge or a free refuel.
+func nativeSourceAirSortieReady(u Unit, r *rules.RuntimeRules) bool {
+	return u.Domain == DomainAir && u.MaxFuel >= u.Fuel && r.NativeNuclearAttack != nil && r.NativeNuclearAttack.NonSpaceFuelCost > 0 && float64(u.Fuel) > r.NativeNuclearAttack.NonSpaceFuelCost
 }
 
 func nativeSourceBombardActionReady(unit Unit, runtime *rules.RuntimeRules) bool {

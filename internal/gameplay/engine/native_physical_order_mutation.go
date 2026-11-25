@@ -255,10 +255,10 @@ func physicalCheckBefore(p *NativePhysicalOrderState, u Unit) error {
 // mutation. Current after facts are read from the SAME state, not caller flags.
 // Actor transfer doesn't reorder a stationary cell; load/unload/space/move does.
 func NativePhysicalUnitMutated(state *State, before Unit) error {
-	return nativePhysicalUnitMutatedWithMovement(context.Background(), state, before, nil)
+	return nativePhysicalUnitMutated(context.Background(), state, before, nil, false)
 }
 
-func nativePhysicalUnitMutatedWithMovement(ctx context.Context, state *State, before Unit, movement *nativeSourceMovementContact) error {
+func nativePhysicalUnitMutated(ctx context.Context, state *State, before Unit, movement *nativeSourceMovementContact, placement bool) error {
 	enabled, err := nativePhysicalMutationEnabled(state)
 	if err != nil || !enabled {
 		return err
@@ -273,17 +273,22 @@ func nativePhysicalUnitMutatedWithMovement(ctx context.Context, state *State, be
 	if nativeTraderPresent(*state, before.ID) {
 		return fmt.Errorf("actual trader is not an ordinary physical/GiveUnit mutation subject")
 	}
+	joinedPlacement := placement && nativePlacementVision(state, before, after)
 	if before.OwnerID != after.OwnerID || before.TypeID != after.TypeID || before.InSpace != after.InSpace || before.TransportID != after.TransportID || before.ArmyID != after.ArmyID {
 		invalidateNativeNuclearUnit(state, before.ID)
-		invalidateNativeMapUnit(state, before.ID)
-		invalidateNativeContactsForUnjoinedVision(state, before.OwnerID)
+		if joinedPlacement {
+			removeNativeMapUnitGrants(state, before.ID)
+		} else {
+			invalidateNativeMapUnit(state, before.ID)
+			invalidateNativeContactsForUnjoinedVision(state, before.OwnerID)
+		}
 	}
 	p := state.NativePhysicalOrder
 	if err := physicalCheckBefore(p, before); err != nil {
 		return err
 	}
 	cellChanged := physicalOnMap(before) != physicalOnMap(*after) || before.TileID != after.TileID
-	if cellChanged && !movement.consume(ctx, state, before) {
+	if cellChanged && !joinedPlacement && !movement.consume(ctx, state, before) {
 		invalidateNativeContactsForUnjoinedVision(state, before.OwnerID)
 	}
 	cargoChanged := before.TransportID != after.TransportID

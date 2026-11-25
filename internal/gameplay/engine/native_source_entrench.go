@@ -1,10 +1,11 @@
 package engine
 
 import (
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"math"
 	"slices"
 	"strconv"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 type NativeSourceEntrenchUnit struct {
@@ -52,15 +53,12 @@ func cloneNativeSourceEntrench(p *NativeSourceEntrench) *NativeSourceEntrench {
 	return &q
 }
 
-// Closed ordinary entrench inputs: no fuel or obsolete branch. The producer
+// Closed ordinary final inputs: non-obsolete armies, including aircraft
+// already at rest that must not receive EntrenchOrder. The producer
 // separately proves that its preceding bombardment choice was evaluated.
-func nativeSourceOrdinaryIdleFinalInputs(state State, actor string, r *rules.RuntimeRules) error {
+func nativeSourceOrdinaryIdleFinalInputs(state State, actor string, ids []string, r *rules.RuntimeRules) error {
 	if state.NativeSourceTurn == nil || state.NativeSourceTurn.FortifyTriggersEmpty == nil || !*state.NativeSourceTurn.FortifyTriggersEmpty || !nativeSourcePlayerScriptsExclude(r, "BeginTurnExecute") || !nativeSourceScriptsExcludeEvent(r, "EntrenchOrder") || !nativeSourceScriptsExcludeEvent(r, "EntrenchUnit") {
 		return ErrNativeSourceTurnCallbacksUnavailable
-	}
-	ids, err := SourceActorArmyRoster(state, actor)
-	if err != nil {
-		return err
 	}
 	n := nationForID(&state, nationForPlayer(state, actor))
 	if n == nil {
@@ -89,17 +87,22 @@ func nativeSourceOrdinaryIdleFinalInputs(state State, actor string, r *rules.Run
 	}
 	for _, id := range ids {
 		a, known := armyByID(&state, id)
-		if !known || !nativeArmyOrdersKnownEmpty(*a) || a.NativeBegin == nil {
+		if !known || a.OwnerID != actor || !nativeArmyOrdersKnownEmpty(*a) || a.NativeBegin == nil {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 		for _, uid := range a.UnitIDs {
 			u, known := unitByID(state, uid)
-			if !known || u.OwnerID != actor || u.TransportID != "" || u.InSpace || u.NativeMovement == nil || u.NativeMovement.ResetFlags == nil {
+			if !known || u.OwnerID != actor || u.TransportID != "" || u.InSpace && !sourceOrbitalMember(state, *u, a) || u.NativeMovement == nil || u.NativeMovement.ResetFlags == nil {
 				return ErrNativeSourceTurnCallbacksUnavailable
 			}
 			d, known := r.Unit(u.TypeID)
-			if !known || d.OriginalClass == nil || d.OriginalClass.Nuclear || d.MaxFuel != 0 || d.TransportCapacity != 0 || d.NativeBegin == nil || d.NativeBegin.NoFuelThenCrash {
+			if !known || d.OriginalClass == nil || d.OriginalClass.Nuclear || d.NativeBegin == nil {
 				return ErrNativeSourceTurnCallbacksUnavailable
+			}
+			if !u.InSpace && (d.MaxFuel != 0 || d.NativeBegin.NoFuelThenCrash) {
+				if len(a.UnitIDs) != 1 || !d.NativeBegin.NoFuelThenCrash || d.MaxFuel != u.MaxFuel || !sourceAircraftAtRest(state, *u, r) {
+					return ErrNativeSourceTurnCallbacksUnavailable
+				}
 			}
 			for _, advance := range d.ObsoleteBy {
 				if containsString(n.Advances, advance) {
@@ -111,7 +114,7 @@ func nativeSourceOrdinaryIdleFinalInputs(state State, actor string, r *rules.Run
 	return nil
 }
 func (s *nativeSourceResolutionSession) queueNativeSourceEntrench(ref NativeSourceCallbackReference, armies []string, bombardChecked bool) error {
-	if err := nativeSourceOrdinaryIdleFinalInputs(*s.state, s.actor, s.runtime); err != nil {
+	if err := nativeSourceOrdinaryIdleFinalInputs(*s.state, s.actor, armies, s.runtime); err != nil {
 		return err
 	}
 	for _, id := range armies {
@@ -123,6 +126,12 @@ func (s *nativeSourceResolutionSession) queueNativeSourceEntrench(ref NativeSour
 				if d.OriginalClass.CanBombard {
 					return ErrNativeSourceTurnCallbacksUnavailable
 				}
+			}
+		}
+		if len(a.UnitIDs) == 1 {
+			u, _ := unitByID(*s.state, a.UnitIDs[0])
+			if u.InSpace || sourceAircraftAtRest(*s.state, *u, s.runtime) {
+				continue
 			}
 		}
 		if p := a.NativeBegin.Entrench; p != nil {
@@ -192,7 +201,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceEntrench() error {
 		return err
 	}
 	if e.Kind == NativeSourceEventEntrenchOrder {
-		if err = nativeSourceOrdinaryIdleFinalInputs(*trial.state, s.actor, trial.runtime); err != nil {
+		if err = nativeSourceOrdinaryIdleFinalInputs(*trial.state, s.actor, []string{a.ID}, trial.runtime); err != nil {
 			return err
 		}
 		// AddOrders installs UNIT_ORDER_ENTRENCH and immediately ExecuteOrders on
@@ -303,4 +312,23 @@ func validateNativeSourceEntrench(state State, a Army, r *rules.RuntimeRules) er
 		seen[child.ID] = true
 	}
 	return nil
+}
+
+// A traveling singleton cannot issue an on-map order. After a facility arrival
+// the finite-fuel branch continues before EntrenchOrder, even on later turns.
+func sourceAircraftAtRest(s State, u Unit, r *rules.RuntimeRules) bool {
+	if u.Domain != DomainAir || u.MaxFuel <= 0 || !hasEffect(u.Effects, EffectNoFuelThenCrash) {
+		return false
+	}
+	if u.InSpace {
+		return knownSourceOrbit(s, u)
+	}
+	if city, ok := cityByTile(s, u.TileID); ok && city.OwnerID == u.OwnerID && u.TransportID == "" {
+		return true
+	}
+	if u.TransportID != "" || u.Fuel != u.MaxFuel {
+		return false
+	}
+	ready, err := nativeUnitCanRefuel(s, u, r)
+	return ready && err == nil
 }

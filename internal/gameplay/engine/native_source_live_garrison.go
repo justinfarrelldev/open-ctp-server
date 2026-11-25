@@ -9,6 +9,12 @@ import (
 )
 
 func nativeSourceArmyRawStrength(ctx context.Context, state State, actor, id string, r *rules.RuntimeRules) (retail.Strength, error) {
+	return nativeArmyStrength(ctx, state, actor, id, r, true)
+}
+
+// An army bid may represent its cargo. A city garrison counts the actual
+// defending units, never the transported passengers or a ship in orbit.
+func nativeArmyStrength(ctx context.Context, state State, actor, id string, r *rules.RuntimeRules, includeCargo bool) (retail.Strength, error) {
 	var total retail.Strength
 	army, known := armyByID(&state, id)
 	if !known || army.OwnerID != actor || army.NativeOrders == nil || !army.NativeOrders.Empty || len(army.UnitIDs) == 0 {
@@ -19,27 +25,44 @@ func nativeSourceArmyRawStrength(ctx context.Context, state State, actor, id str
 			return retail.Strength{}, err
 		}
 		u, known := unitByID(state, id)
-		if !known || u.OwnerID != actor || u.ArmyID != army.ID || u.TransportID != "" || u.InSpace || !validNativeUnitHealth(u.NativeHealth) {
+		if !known || u.OwnerID != actor || u.ArmyID != army.ID || u.TransportID != "" || u.InSpace && !knownSourceOrbit(state, *u) || !validNativeUnitHealth(u.NativeHealth) {
 			return total, ErrNativeSourceTurnCallbacksUnavailable
 		}
-		// Embarked passengers cannot defend the city until they disembark.
-		d, known := r.Unit(u.TypeID)
-		if !known || d.TacticalClass == nil {
-			return total, ErrNativeSourceTurnCallbacksUnavailable
+		contributors := []string{id}
+		if includeCargo && u.CargoCapacity > 0 {
+			cargo, err := SourceCargoUnitRoster(state, id)
+			if err != nil {
+				return total, err
+			}
+			if len(cargo) > 0 {
+				contributors = cargo
+			}
 		}
-		strength, err := retail.SourceUnitStrength(*d.TacticalClass, u.NativeHealth.Current, d.ProductionCost)
-		if err != nil {
-			return total, err
-		}
-		total.Defenders += strength.Defenders
-		total.RangedUnits += strength.RangedUnits
-		total.Attack += strength.Attack
-		total.Defense += strength.Defense
-		total.Ranged += strength.Ranged
-		total.Value += strength.Value
-		for _, v := range []float64{total.Attack, total.Defense, total.Ranged, total.Value} {
-			if math.IsNaN(v) || math.IsInf(v, 0) || v > 1<<53-1 {
-				return total, ErrNativeSourceFrameUnavailable
+		// GetArmyStrength substitutes loaded cargo for the carrier. Use each
+		// contributor's own HP, as in the observer's corrected cargo arithmetic.
+		for _, member := range contributors {
+			contributor, ok := unitByID(state, member)
+			if !ok || !validNativeUnitHealth(contributor.NativeHealth) {
+				return total, ErrNativeSourceTurnCallbacksUnavailable
+			}
+			d, known := r.Unit(contributor.TypeID)
+			if !known || d.TacticalClass == nil {
+				return total, ErrNativeSourceTurnCallbacksUnavailable
+			}
+			strength, err := retail.SourceUnitStrength(*d.TacticalClass, contributor.NativeHealth.Current, d.ProductionCost)
+			if err != nil {
+				return total, err
+			}
+			total.Defenders += strength.Defenders
+			total.RangedUnits += strength.RangedUnits
+			total.Attack += strength.Attack
+			total.Defense += strength.Defense
+			total.Ranged += strength.Ranged
+			total.Value += strength.Value
+			for _, v := range []float64{total.Attack, total.Defense, total.Ranged, total.Value} {
+				if math.IsNaN(v) || math.IsInf(v, 0) || v > 1<<53-1 {
+					return total, ErrNativeSourceFrameUnavailable
+				}
 			}
 		}
 	}
@@ -77,12 +100,12 @@ func applyNativeSourceCurrentGarrisons(s *nativeSourceResolutionSession) error {
 		if !army.NativeOrders.Empty {
 			continue
 		}
-		if len(army.UnitIDs) == 0 {
-			return ErrNativeSourceFrameUnavailable
-		}
 		u, known := unitByID(*s.state, army.UnitIDs[0])
 		if !known {
 			return ErrNativeSourceFrameUnavailable
+		}
+		if !physicalOnMap(*u) {
+			continue
 		}
 		var city *City
 		for n := range s.state.Cities {
@@ -91,10 +114,13 @@ func applyNativeSourceCurrentGarrisons(s *nativeSourceResolutionSession) error {
 				break
 			}
 		}
-		if city == nil || city.OwnerID != s.actor {
+		if city == nil {
 			continue
 		}
-		strength, err := nativeSourceArmyRawStrength(s.ctx, *s.state, s.actor, id, s.runtime)
+		if city.OwnerID != s.actor {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		strength, err := nativeArmyStrength(s.ctx, *s.state, s.actor, id, s.runtime, false)
 		if err != nil {
 			return err
 		}

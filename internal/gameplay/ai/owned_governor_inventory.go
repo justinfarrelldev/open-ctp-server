@@ -91,12 +91,12 @@ func ObserveOwnedGovernorInventory(ctx context.Context, input ControllerInput) (
 		if !ownObservationID(unit.ID) || own[unit.ID].ID != "" || types[strings.ToLower(unit.TypeID)] == "" || current <= 0 {
 			return zero, fmt.Errorf("invalid/duplicate/untyped live owner governor unit")
 		}
-		// Off-map reentry is not silently treated as an ordinary live native army.
-		// Its separate source space-pool producer is still required.
+		// Orbit retains the actual army; it is owned inventory but not a city garrison.
 		if unit.InSpace {
-			return frame, nil
-		}
-		if unit.TransportID == "" && !ownObservationID(unit.TileID) {
+			if unit.TileID != "" || unit.TransportID != "" || !ownObservationID(unit.ArmyID) || !ownObservationID(unit.ReentryTileID) || unit.ReentryTurns < 0 {
+				return frame, nil
+			}
+		} else if unit.TransportID == "" && !ownObservationID(unit.TileID) {
 			return zero, fmt.Errorf("owner governor unit has no physical position")
 		}
 		own[unit.ID] = unit

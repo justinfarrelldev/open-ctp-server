@@ -331,7 +331,7 @@ func applyBoarding(ctx context.Context, state *State, actor string, p BoardingRe
 		before := *unit
 		unit.Movement, unit.NativeMovement, unit.FirstMove, unit.Fuel = assignment.after.Movement, assignment.after.NativeMovement, assignment.after.FirstMove, assignment.after.Fuel
 		unit.TransportID, unit.TileID, unit.Fortified, unit.Asleep = assignment.carrier, "", false, false
-		if err := NativePhysicalUnitMutated(state, before); err != nil {
+		if err := nativePhysicalUnitMutated(ctx, state, before, nil, true); err != nil {
 			return err
 		}
 		carrier, _ := unitByID(*state, assignment.carrier)

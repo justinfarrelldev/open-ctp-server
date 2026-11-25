@@ -68,16 +68,17 @@ type nativeParticipantProgressOrigin struct {
 // being used as an update. The same locked-state trusted factory must recompute
 // source semantics; this builder alone proves only scope and phase structure.
 type NativeParticipantProgressAdmission struct {
-	analysis     *NativeParticipantMapAnalysis
-	sourceOffer  *NativeSourceProposalTask
-	disposition  NativeParticipantPolicyDisposition
-	proposal     *Command
-	origin       *nativeParticipantProgressOrigin
-	completed    []NativeParticipantPhase
-	bodyPhase    NativeParticipantPhase
-	callbackBody bool
-	bombardOffer *nativeSourceBombardOffer
-	refuelOffer  *nativeSourceRefuelOffer // exact distinct final opportunity, never a matched goal
+	analysis             *NativeParticipantMapAnalysis
+	sourceOffer          *NativeSourceProposalTask
+	disposition          NativeParticipantPolicyDisposition
+	proposal             *Command
+	origin               *nativeParticipantProgressOrigin
+	completed            []NativeParticipantPhase
+	bodyPhase            NativeParticipantPhase
+	callbackBody         bool
+	strategicOpportunity *NativeStrategicOpportunity
+	bombardOffer         *nativeSourceBombardOffer
+	refuelOffer          *nativeSourceRefuelOffer // exact distinct final opportunity, never a matched goal
 }
 
 func nativeCountryPhaseIndex(phase NativeParticipantPhase) int {
@@ -296,6 +297,9 @@ func finishNativeParticipantBody(state *State, admitted *NativeParticipantProgre
 			}
 		}
 		if scope.SourceCallback != nil && scope.SourceCallback.Callback == NativeSourceCallbackMatchResources {
+			if admitted.strategicOpportunity != nil {
+				return finishStrategicOpportunity(state, admitted, eventType, sources)
+			}
 			if admitted.bombardOffer != nil {
 				runtime, err := runtimeRulesForState(*state)
 				if err != nil {

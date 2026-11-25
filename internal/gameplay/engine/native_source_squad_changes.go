@@ -207,7 +207,7 @@ func (s *nativeSourceResolutionSession) processNativeSourceSquads(ref NativeSour
 		input := NativeSourceArmyClassInput{ArmyID: army.ID, TypeIDs: []string{}, EmptyOrders: true}
 		for _, id := range army.UnitIDs {
 			unit, known := units[id]
-			if !known || unit.ArmyID != army.ID || unit.TransportID != "" || unit.InSpace {
+			if !known || unit.ArmyID != army.ID || unit.TransportID != "" || unit.InSpace && !sourceOrbitalMember(*s.state, unit, &army) {
 				return ErrNativeSourceTurnCallbacksUnavailable
 			}
 			input.TypeIDs = append(input.TypeIDs, unit.TypeID)

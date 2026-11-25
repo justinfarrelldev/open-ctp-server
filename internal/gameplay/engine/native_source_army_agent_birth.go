@@ -49,7 +49,9 @@ func (p *NativeSourceSquadBirth) UnmarshalJSON(raw []byte) error {
 func validateNativeSourceSquadBirth(b NativeSourceSquadBirth) error {
 	if b.Callback != nil {
 		ref := b.Callback
-		if b.Version != nativeSourceLiveSquadBirthVersion || !physicalBodyToken(b.ArmyID) || !aiHashValid(b.NativeIdentityHash) || b.Turn < 1 || b.Revision < 0 || b.Sequence < 0 || b.Used || b.Detached || b.Committed || !b.Changed || ref.EventKind != NativeSourceEventCreatedArmy || ref.Callback != NativeSourceCallbackCreatedArmyAI || ref.CallbackOrdinal != 1 || ref.PlayerRound < 1 || ref.FrameTurn != b.Turn || ref.NativeIdentityHash != b.NativeIdentityHash || ref.Version != rules.NativeSourceEventsVersion || !aiHashValid(ref.RulesHash) || !aiHashValid(ref.ProgramHash) || !physicalBodyToken(ref.Actor) || ref.EventActor != ref.Actor || ref.SubjectID != "" || ref.FrameStage != NativeSourceStageCallback || ref.MatchCycle != 0 || ref.FrameGeneration == 0 || ref.EventSerial == 0 || ref.ParticipantInvocation == 0 {
+		created := b.Version == nativeSourceLiveSquadBirthVersion && ref.EventKind == NativeSourceEventCreatedArmy && ref.Callback == NativeSourceCallbackCreatedArmyAI && ref.MatchCycle == 0
+		unloaded := b.Version == nativeUnloadSquadBirthVersion && strategicCargoFrame(*ref) && b.RuinMove == nil
+		if (!created && !unloaded) || !physicalBodyToken(b.ArmyID) || !aiHashValid(b.NativeIdentityHash) || b.Turn < 1 || b.Revision < 0 || b.Sequence < 0 || b.Used || b.Detached || b.Committed || !b.Changed || ref.CallbackOrdinal != 1 || ref.PlayerRound < 1 || ref.FrameTurn != b.Turn || ref.NativeIdentityHash != b.NativeIdentityHash || ref.Version != rules.NativeSourceEventsVersion || !aiHashValid(ref.RulesHash) || !aiHashValid(ref.ProgramHash) || !physicalBodyToken(ref.Actor) || ref.EventActor != ref.Actor || ref.SubjectID != "" || ref.FrameStage != NativeSourceStageCallback || ref.FrameGeneration == 0 || ref.EventSerial == 0 || ref.ParticipantInvocation == 0 {
 			return ErrNativeSourceFrameUnavailable
 		}
 		if move := b.RuinMove; move != nil {
@@ -243,6 +245,12 @@ func validateNativeSourceArmyAgents(state State, actor string, work *NativeSourc
 	for i, birth := range work.SquadBirths {
 		if err := validateNativeSourceSquadBirth(birth); err != nil {
 			return err
+		}
+		if birth.Version == nativeUnloadSquadBirthVersion {
+			cycles, err := nativeSourceMatchingCycles(runtime)
+			if err != nil || birth.Callback.MatchCycle != cycles-1 || birth.Callback.ProgramHash != runtime.NativeController.CatalogHash {
+				return ErrNativeSourceFrameUnavailable
+			}
 		}
 		if !nativeSourceRuinSquadBirthHasMove(work, birth) {
 			return fmt.Errorf("source ruin squad lost its actual MoveUnits origin")

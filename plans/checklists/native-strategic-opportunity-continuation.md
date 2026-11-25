@@ -1,0 +1,6 @@
+- [x] Retain the actual launch position and army; exercise subsequent owner army begins, a full destination, lost ownership, cancellation, and physical landing.
+- [x] Reconcile direct army members, boarded cargo, off-map owner inventory, and already-refueled facilities without changing matching or terminal policy.
+- [x] Review `ArmyData::BeginTurn`, `ArmyData::Reenter`, `UnitData::BeginTurn`, `Governor::ComputeDesiredUnits`, and the released Space Plane record. Run focused Go tests; no new integration or E2E suite.
+- [x] Parent integration: distinguish cargo strength for bids from actual city defenders. A visible tile is not a detected foreign city (RED: an injunction was proposed without the city mask). Require direct or temporary city detection, exclude hidden city occupancy from boarding choices, and revalidate physical destinations under lock. No country-wide stack-size limit. Use ordinary country execution or locked mixed replay only, never open planning; acknowledge the same actor event prefixes as other native commands.
+
+Retail's refuel/field bombard/entrench handlers and the additional strategic escort, boarding, injunction and launch choices are distinct. No strategic opportunity supersedes an existing reservation. Reentry uses ordinary space/death/support state; lost historical prerequisites are not invented.

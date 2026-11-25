@@ -17,6 +17,7 @@ type NativeArmyBeginFlags struct {
 	Version          string                `json:"version"`
 	ExecutedThisTurn bool                  `json:"executed_this_turn"`
 	Pirating         bool                  `json:"pirating"`
+	LaunchTileID     string                `json:"launch_tile_id,omitempty"`
 	InSpace          bool                  `json:"in_space"`
 }
 
@@ -102,7 +103,7 @@ func sourceArmyBeginFacts(state State, event NativeSourceEvent, runtime *rules.R
 		return false, 0, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	army, known := armyByID(&state, event.SubjectID)
-	if !known || army.OwnerID != event.Actor || army.NativeBegin == nil || army.NativeBegin.Version != nativeArmyBeginVersion || army.NativeBegin.Pirating || army.NativeBegin.InSpace || len(army.UnitIDs) == 0 {
+	if !known || army.OwnerID != event.Actor || army.NativeBegin == nil || army.NativeBegin.Version != nativeArmyBeginVersion || army.NativeBegin.Pirating || len(army.UnitIDs) == 0 {
 		return false, 0, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	for _, route := range state.TradeRoutes {
@@ -114,7 +115,7 @@ func sourceArmyBeginFacts(state State, event NativeSourceEvent, runtime *rules.R
 	var capacity int64
 	for _, id := range army.UnitIDs {
 		u, known := unitByID(state, id)
-		if !known || u.OwnerID != event.Actor || u.ArmyID != army.ID || u.TransportID != "" || u.InSpace {
+		if !known || u.OwnerID != event.Actor || u.ArmyID != army.ID || u.TransportID != "" || u.InSpace != army.NativeBegin.InSpace || u.InSpace && !sourceOrbitalMember(state, *u, army) {
 			return false, 0, ErrNativeSourceTurnCallbacksUnavailable
 		}
 		d, known := runtime.Unit(u.TypeID)
@@ -206,6 +207,18 @@ func (s *nativeSourceResolutionSession) runArmyBeginEvent() error {
 		return ErrNativeSourceFrameUnavailable
 	}
 	nation.NativeParticipant = cursor
+	if flags.InSpace {
+		if !nativeSourceScriptsExcludeEvent(s.runtime, "Reentry") {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		err := advanceSourceOrbitalArmy(trial.ctx, trial.state, army)
+		if err == errReentryCityLost {
+			err = trial.killFailedReentry(army, ref)
+		}
+		if err != nil {
+			return err
+		}
+	}
 	if err := trial.finishCurrentSourceEvent(); err != nil {
 		return err
 	}

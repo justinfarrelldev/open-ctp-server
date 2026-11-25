@@ -28,6 +28,9 @@ func TestRetainedOrderObservationReviewedSelectorInventory(t *testing.T) {
 	// Refuel and bombardment read the actor's own orders only to decline a
 	// second order for that unit. Neither is used by tile/city/fog updates.
 	want = append(want, "engine/native_source_refuel.go:nativeSourceRefuelOfferAtCallback", "engine/native_source_bombardment.go:nativeSourceBombardOfferAtCallback")
+	// Strategic opportunities decline an owner's retained orders; this reader
+	// neither considers foreign orders nor writes observer/fog data.
+	want = append(want, "engine/native_source_strategic_opportunity.go:strategicOpportunityAtCallback")
 	sort.Strings(want)
 	seen := map[string]bool{}
 	fset := token.NewFileSet()

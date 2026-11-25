@@ -190,6 +190,17 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycle() (*NativeParti
 			return nil, err
 		}
 		ref := *admitted.origin.scope.SourceCallback
+		if isStrategicOpportunitySubmission(admitted.proposal) {
+			o, e := strategicOpportunityAtCallback(*s.state, ref, s.runtime)
+			if e != nil {
+				return nil, e
+			}
+			if o == nil || o.Kind != admitted.proposal.Type || !bytes.Equal(o.Payload(), admitted.proposal.Payload) || admitted.proposal.ID != NativeStrategicOpportunityCommandID(ref) {
+				return nil, ErrNativeSourceFrameUnavailable
+			}
+			admitted.strategicOpportunity = o
+			return admitted, nil
+		}
 		switch admitted.proposal.Type {
 		case CommandBombard:
 			admitted.bombardOffer, err = nativeSourceBombardProposal(*s.state, *admitted.proposal, ref, s.runtime)
@@ -309,6 +320,15 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 		}
 		if bombard != nil && s.bombardOrder.ref.Callback == "" {
 			return true, nil
+		}
+		if offer == nil && bombard == nil {
+			o, err := strategicOpportunityAtCallback(*trial.state, ref, s.runtime)
+			if err != nil {
+				return false, err
+			}
+			if o != nil {
+				return true, nil
+			}
 		}
 		if err := trial.finishSourceMatchingActions(ref, bombardChecked); err != nil {
 			return false, err

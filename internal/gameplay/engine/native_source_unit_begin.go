@@ -31,16 +31,26 @@ func nativeSourceUnitBeginInputs(state State, event NativeSourceEvent, runtime *
 	if !validNativeUnitMovement(unit.NativeMovement) {
 		return ErrNativeUnitMovementUnavailable
 	}
-	tile, err := sourceUnitEndTile(state, *unit)
+	tile, err := sourceUnitPosition(state, *unit)
 	if err != nil {
 		return err
 	}
 	for _, overlay := range state.Overlays {
-		if overlay.TileID == tile.ID && overlay.Kind == "improvement" && overlay.Remaining <= 0 {
+		if overlay.TileID == tile.ID && overlay.Kind == "improvement" && overlay.Remaining <= 0 && !sourceRefueledAirfieldBegin(state, *unit, overlay, runtime) {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}
 	return nil
+}
+
+// ResetMovement precedes BeginUnit: a full tank and a non-fort airport
+// leave neither installation branch of UnitData::BeginTurn with work to do.
+func sourceRefueledAirfieldBegin(s State, u Unit, o TileOverlay, r *rules.RuntimeRules) bool {
+	if u.InSpace || u.TransportID != "" || u.TileID != o.TileID || o.OwnerID != u.OwnerID || u.MaxFuel <= 0 || u.Fuel != u.MaxFuel || !hasEffect(u.Effects, EffectNoFuelThenCrash) {
+		return false
+	}
+	effect, applicable, err := currentNativeImprovementEffect(r, o.ImprovementID, EffectiveTerrain(s, o.TileID))
+	return err == nil && applicable && effect.DefenseBonus == 0 && containsString(effect.Flags, "Airport")
 }
 
 // Private shared mutator, not callback admission, annual simulation or a flag

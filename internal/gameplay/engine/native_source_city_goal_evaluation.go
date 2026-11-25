@@ -213,11 +213,11 @@ func (s *nativeSourceResolutionSession) observeNativeSourceCityEvaluation(ref Na
 	}
 	for _, id := range units {
 		u, known := unitByID(*s.state, id)
-		if !known || u.OwnerID != s.actor || u.TransportID != "" || u.InSpace {
+		if !known || u.OwnerID != s.actor {
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
-		origin, known := tileByID(*s.state, u.TileID)
-		if !known || origin.X < 0 || origin.Y < 0 || origin.X >= s.state.Topology.Width || origin.Y >= s.state.Topology.Height {
+		origin, err := sourceUnitPosition(*s.state, *u)
+		if err != nil || origin.X < 0 || origin.Y < 0 || origin.X >= s.state.Topology.Width || origin.Y >= s.state.Topology.Height {
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}

@@ -170,9 +170,9 @@ func resetNativeSourceUnit(ctx context.Context, state *State, unit *Unit, runtim
 	if !hasEffect(unit.Effects, EffectNoFuelThenCrash) {
 		return true, nil
 	}
-	if unit.InSpace && unit.TransportID == "" {
-		// CheckForRefuel uses the source m_pos even in space. The legacy
-		// orbital DTO does not retain that position, so it cannot prove NONE.
+	if unit.InSpace && unit.TransportID == "" && !knownSourceOrbit(*state, *unit) {
+		// CheckForRefuel uses the source m_pos even in space. Unbound legacy
+		// orbital state has no launch position and cannot prove NONE.
 		return false, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	refuel, err := nativeUnitCanRefuel(*state, *unit, runtime)

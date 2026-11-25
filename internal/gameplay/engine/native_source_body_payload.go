@@ -78,6 +78,22 @@ func NormalizeNativeSourceBodyPayload(kind string, raw json.RawMessage) (json.Ra
 			return nil, fmt.Errorf("invalid source response identity")
 		}
 		return json.Marshal(map[string]any{"proposal_id": p.ProposalID, "accept": p.Accept})
+	case CommandEmbark:
+		p, err := decodeBoardingRequest(raw)
+		if err != nil || p.UnitID == "" || len(p.PassengerIDs) != 1 || p.PassengerIDs[0] != p.UnitID || len(p.TransportIDs) != 1 || !physicalBodyToken(p.UnitID) || !physicalBodyToken(p.TransportIDs[0]) {
+			return nil, fmt.Errorf("invalid opportunity boarding request")
+		}
+		return sortedSourceBody(p)
+	case CommandDisembark, CommandInjoin, CommandSpaceLaunch:
+		key := map[string]string{CommandDisembark: "tile_id", CommandInjoin: "city_id", CommandSpaceLaunch: "target_tile_id"}[kind]
+		var unit, target string
+		if err := decodePhysicalOrderObject(raw, map[string]any{"unit_id": &unit, key: &target}); err != nil {
+			return nil, err
+		}
+		if !physicalBodyToken(unit) || !physicalBodyToken(target) {
+			return nil, fmt.Errorf("invalid strategic opportunity body")
+		}
+		return json.Marshal(map[string]string{"unit_id": unit, key: target})
 	case CommandBombard:
 		p, err := decodeNativeSourceBombardBody(raw)
 		if err != nil {

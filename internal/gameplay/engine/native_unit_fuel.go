@@ -47,6 +47,11 @@ func nativeUnitCanRefuel(state State, unit Unit, runtime *rules.RuntimeRules) (b
 	if unit.TransportID != "" {
 		return true, nil
 	}
+	if unit.InSpace && knownSourceOrbit(state, unit) {
+		a, _ := armyByID(&state, unit.ArmyID)
+		unit.TileID = a.NativeBegin.LaunchTileID
+		unit.InSpace = false
+	}
 	if unit.TileID == "" || unit.InSpace {
 		return false, nil
 	}

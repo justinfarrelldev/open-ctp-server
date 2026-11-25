@@ -57,7 +57,7 @@ func validateNativeSourceAgentDeaths(state State, actor string, w *NativeSourceS
 		if _, alive := armyByID(&state, d.ArmyID); alive {
 			return nil, fmt.Errorf("source dead agent still has live army")
 		}
-		if _, alive := unitByID(state, d.UnitID); alive {
+		if _, alive := unitByID(state, d.UnitID); alive && !strategicCargoFrame(ref) {
 			return nil, fmt.Errorf("source agent death has live founding member")
 		}
 		if d.Removed != nil {
@@ -72,11 +72,24 @@ func validateNativeSourceAgentDeaths(state State, actor string, w *NativeSourceS
 
 func nativeSourceAgentDeathReferenceValid(state State, owner string, d NativeSourceAgentDeath, ownerCursor *NativeParticipantCursor, r *rules.RuntimeRules) bool {
 	ref := d.Callback
-	if ref.SubjectID != d.UnitID || ref.CallbackOrdinal != 0 || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || ref.ProgramHash != r.NativeController.CatalogHash || ref.FrameStage != NativeSourceStageCallback || ref.FrameTurn < d.Birth.Turn || ref.FrameTurn > state.Phase.Turn || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation {
+	subject := d.UnitID
+	if ref.Callback == NativeSourceCallbackBeginArmy {
+		subject = d.ArmyID
+	}
+	if (!strategicCargoFrame(ref) && (ref.SubjectID != subject || ref.CallbackOrdinal != 0)) || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || ref.ProgramHash != r.NativeController.CatalogHash || ref.FrameStage != NativeSourceStageCallback || ref.FrameTurn < d.Birth.Turn || ref.FrameTurn > state.Phase.Turn || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation {
 		return false
 	}
 	eventCursor := ownerCursor
 	switch ref.Callback {
+	case NativeSourceCallbackMatchResources:
+		cycles, err := nativeSourceMatchingCycles(r)
+		if err != nil || !strategicCargoFrame(ref) || ref.MatchCycle != cycles-1 || ref.Actor != owner || d.OwnerRound != nil || d.OwnerInvocation != nil {
+			return false
+		}
+	case NativeSourceCallbackBeginArmy:
+		if ref.EventKind != NativeSourceEventBeginArmy || ref.Actor != owner || d.OwnerRound != nil || d.OwnerInvocation != nil || ref.MatchCycle != 0 {
+			return false
+		}
 	case NativeSourceCallbackKillFounder:
 		if ref.EventKind != NativeSourceEventKillFounder || ref.Actor != owner || d.OwnerRound != nil || d.OwnerInvocation != nil {
 			return false

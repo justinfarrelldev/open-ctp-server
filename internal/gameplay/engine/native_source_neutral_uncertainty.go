@@ -195,8 +195,14 @@ func nativeSourceIdleWarConsumerFactsWithHistory(state State, actor string, r *r
 	}
 	for _, id := range units {
 		u, known := unitByID(state, id)
-		if !known || u.Asleep || u.InSpace || u.TransportID != "" {
+		if !known || u.OwnerID != actor || u.Asleep || u.InSpace && !knownSourceOrbit(state, *u) {
 			return false
+		}
+		if u.TransportID != "" {
+			carrier, ok := unitByID(state, u.TransportID)
+			if !ok || carrier.OwnerID != actor || carrier.TransportID != "" || !containsString(armies, carrier.ArmyID) || u.ArmyID != "" {
+				return false
+			}
 		}
 	}
 	for _, order := range state.MovementOrders {

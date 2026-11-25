@@ -13,19 +13,9 @@ func planNativeSourceRefuelOpportunity(ctx context.Context, in ControllerInput, 
 	if offer == nil || ref == nil || in.NativeMatchingTask != nil || ref.EventKind != engine.NativeSourceEventProcessMatches || ref.Callback != engine.NativeSourceCallbackMatchResources {
 		return step, nil
 	}
-	root, err := controllerWorkRoot(ctx, in)
-	if err != nil {
+	root, err := idleOpportunityWork(ctx, in)
+	if root == nil || err != nil {
 		return step, err
-	}
-	if err := validateControllerTaskResources(ctx, in, root); err != nil {
-		return step, err
-	}
-	// No concurrent private physical task is joined to this final callback.
-	// The one-step opportunity itself has no cross-command reservation.
-	for _, key := range []string{schedulerRuntimeWorkKey, ownedTransportWorkKey, ownedRefuelWorkKey, ownedRallyGroupWorkKey, ownedRallyPassWorkKey} {
-		if _, present := root[key]; present {
-			return step, nil
-		}
 	}
 	begin, err := BeginOwnedRefuelMission(ctx, in, "native-refuel-opportunity", "army:"+offer.ArmyID)
 	if err != nil {

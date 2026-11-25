@@ -14,6 +14,18 @@ import (
 // a foreign CITY can observe the mover too; checking only ordinary units or the
 // destination would miss source effects. No old history is inferred here.
 func nativeSourceMovementContactSeparated(state State, owner, origin string, path []string, r *rules.RuntimeRules) bool {
+	// An owned airfield has no foreign observer of its own. Check unit/city
+	// separation against the pinned catalogue without treating the facility as
+	// a foreign installation; reject every other overlay shape as before.
+	if len(path) == 1 && len(state.Overlays) == 1 {
+		o := state.Overlays[0]
+		if o.Kind == "improvement" && o.Remaining == 0 && o.OwnerID == owner && o.TileID == path[0] {
+			effect, applies, err := currentNativeImprovementEffect(r, o.ImprovementID, EffectiveTerrain(state, o.TileID))
+			if err == nil && applies && effect.VisionRange == 0 && effect.RadarRange == 0 && len(effect.Flags) == 1 && effect.Flags[0] == "Airport" {
+				state.Overlays = nil
+			}
+		}
+	}
 	if len(path) == 0 || !nativeCityBirthHasNoForeignDiscovery(state, owner, origin, r) {
 		return false
 	}
@@ -110,7 +122,9 @@ func nativeMovementContactFacts(state State, moving, origin string) ([]byte, err
 }
 
 func prepareNativeSourceMovementContact(ctx context.Context, state *State, before Unit, path []string, r *rules.RuntimeRules) *nativeSourceMovementContact {
-	if ctx.Err() != nil || state == nil || !physicalOnMap(before) || before.Domain != DomainLand || before.MaxFuel != 0 || before.CargoCapacity != 0 || !nativeSourceMovementContactSeparated(*state, before.OwnerID, before.TileID, path, r) {
+	land := before.Domain == DomainLand && before.MaxFuel == 0
+	refuelEdge := before.Domain == DomainAir && before.MaxFuel > 0 && len(path) == 1 && hasEffect(before.Effects, EffectNoFuelThenCrash)
+	if ctx.Err() != nil || state == nil || !physicalOnMap(before) || (!land && !refuelEdge) || before.CargoCapacity != 0 || !nativeSourceMovementContactSeparated(*state, before.OwnerID, before.TileID, path, r) {
 		return nil
 	}
 	// SetPos may leave the map through a wormhole before InsertUnit/DoVision.
@@ -164,7 +178,7 @@ func (proof *nativeSourceMovementContact) consume(ctx context.Context, state *St
 	if !known || after.OwnerID != before.OwnerID || after.TypeID != before.TypeID || after.ArmyID != before.ArmyID || after.TransportID != before.TransportID || after.InSpace != before.InSpace || after.CargoCapacity != before.CargoCapacity || after.TileID != proof.destination {
 		return false
 	}
-	// Only fields written by this ordinary land move may differ. In particular
+	// Only fields written by this ordinary move may differ. In particular
 	// type/owner/transport/space/army/definition changes cannot reuse this proof.
 	unchanged := *after
 	unchanged.TileID, unchanged.Fortified, unchanged.Asleep = before.TileID, before.Fortified, before.Asleep
@@ -185,5 +199,54 @@ func (proof *nativeSourceMovementContact) consume(ctx context.Context, state *St
 	vision.Direct, vision.Temporary, vision.Radar = bit, bit, bit
 	vision.Ever |= bit
 	after.NativeVision = vision
+	return true
+}
+
+// Called synchronously by the actual board/unload/launch/reentry writers only.
+// Retain existing masks across removal when UndoVision has no visible peer;
+// on insertion, DoVision resets the subject to its owner before discovery.
+// Unknown or positive foreign interactions use the normal invalidation path.
+func nativePlacementVision(s *State, before Unit, after *Unit) bool {
+	if before.NativeVision == nil || before.NativeVision.Version != nativeUnitVisionVersion || before.OwnerID != after.OwnerID || before.TypeID != after.TypeID || before.ArmyID != after.ArmyID || physicalOnMap(before) == physicalOnMap(*after) || len(s.Wonders) != 0 || len(s.Overlays) != 0 {
+		return false
+	}
+	p, ok := playerByIDValue(*s, before.OwnerID)
+	if !ok || p.NativeIndex == nil || *p.NativeIndex < 0 || *p.NativeIndex >= rules.OriginalMaxPlayers {
+		return false
+	}
+	bit := uint32(1) << uint(*p.NativeIndex)
+	foreign := false
+	for _, u := range s.Units {
+		if u.OwnerID != before.OwnerID {
+			foreign = true
+			if u.NativeVision == nil || u.NativeVision.Version != nativeUnitVisionVersion || u.NativeVision.Direct&bit != 0 {
+				return false
+			}
+		}
+	}
+	for _, c := range s.Cities {
+		if c.OwnerID != before.OwnerID {
+			foreign = true
+		}
+	}
+	if foreign {
+		r, err := runtimeRulesForState(*s)
+		if err != nil {
+			return false
+		}
+		tile := before.TileID
+		if physicalOnMap(*after) {
+			tile = after.TileID
+		}
+		if !nativeCityBirthHasNoForeignDiscovery(*s, before.OwnerID, tile, r) {
+			return false
+		}
+	}
+	if physicalOnMap(*after) {
+		vision := cloneNativeUnitVision(before.NativeVision)
+		vision.Direct, vision.Radar, vision.Temporary = bit, bit, bit
+		vision.Ever |= bit
+		after.NativeVision = vision
+	}
 	return true
 }

@@ -433,7 +433,7 @@ Two further server observation/preview requests are also required (no client edi
     human peers. Keep directional generations, response windows, generation
     receipts, and independent per-peer continuation/rejection in source order.
     [Negotiation checks and remaining families](native-source-peace-map-negotiation.md).
-- [ ] Opportunity/escort/transport/air/refuel/bombardment/special/space actions.
+- [x] Opportunity/escort/transport/air/refuel/bombardment/special/space actions. The final idle pass can issue an ordinary escort move, board/unload, refuel, bombard, injunction or space launch. Orbital countdown/reentry and cargo membership continue on subsequent turns. [Limits and checks](native-strategic-opportunity-continuation.md).
   - [x] Join the isolated one-aircraft, one-edge owned-airfield refuel
     opportunity to actual final matching callbacks and ordinary movement/fuel.
     Keep offers observer-scoped and recheck real obstructions and interception

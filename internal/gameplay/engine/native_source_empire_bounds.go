@@ -144,10 +144,14 @@ func updateNativeSourceArmyBounds(s *State, actor string, r *rules.RuntimeRules)
 		return ErrNativeArmyRosterUnknown
 	}
 	unit, exists := unitByID(*s, army.UnitIDs[0])
-	if !exists || unit.OwnerID != actor || unit.TileID == "" {
+	if !exists || unit.OwnerID != actor {
 		return ErrNativeArmyRosterUnknown
 	}
-	tile, exists := tileByID(*s, unit.TileID)
+	position, err := sourceArmyPosition(*s, *unit, army)
+	if err != nil {
+		return err
+	}
+	tile, exists := tileByID(*s, position)
 	if !exists || s.Topology == nil {
 		return ErrNativeSourceFrameUnavailable
 	}

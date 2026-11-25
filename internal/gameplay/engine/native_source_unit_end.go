@@ -57,7 +57,7 @@ func endNativeSourceUnits(ctx context.Context, state *State, actor string, runti
 	*state = next
 	return nil
 }
-func sourceUnitEndTile(state State, unit Unit) (Tile, error) {
+func sourceUnitPosition(state State, unit Unit) (Tile, error) {
 	seen := map[string]bool{}
 	for unit.TransportID != "" {
 		if seen[unit.ID] {
@@ -65,13 +65,20 @@ func sourceUnitEndTile(state State, unit Unit) (Tile, error) {
 		}
 		seen[unit.ID] = true
 		carrier, known := unitByID(state, unit.TransportID)
-		if !known {
+		if !known || carrier.OwnerID != unit.OwnerID {
 			return Tile{}, ErrNativePhysicalOrderUnknown
 		}
 		unit = *carrier
 	}
+	if unit.InSpace {
+		a, _ := armyByID(&state, unit.ArmyID)
+		if !sourceOrbitalMember(state, unit, a) {
+			return Tile{}, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		unit.TileID = a.NativeBegin.LaunchTileID
+	}
 	tile, known := tileByID(state, unit.TileID)
-	if !known || unit.InSpace {
+	if !known {
 		return Tile{}, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	return tile, nil
@@ -108,7 +115,7 @@ func endNativeSourceUnit(ctx context.Context, state *State, unit *Unit, runtime 
 			return ErrNativeUnitHealthUnavailable
 		}
 		if *unit.FirstMove {
-			tile, err := sourceUnitEndTile(*state, *unit)
+			tile, err := sourceUnitPosition(*state, *unit)
 			if err != nil {
 				return err
 			}

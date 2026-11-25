@@ -28,6 +28,7 @@ type nativeSourceResolutionSession struct {
 	clearOnlyTask     string                       // private current handler lineage, never serialized permission
 	matchedMove       *nativeSourceMatchedMoveBody // private accepted movement task
 	bombardOrder      nativeSourceBombardOrder     // private accepted final opportunity
+	strategicComplete bool                         // selected detachment already took its final action
 	refuelMove        nativeSourceRefuelMove       // private accepted final opportunity
 	matchedBody       *nativeSourceMatchedBody     // private admitted source-task continuation
 	initialCityID     string                       // private fresh game constructor scope, never serialized

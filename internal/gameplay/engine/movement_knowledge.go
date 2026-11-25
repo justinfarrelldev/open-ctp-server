@@ -8,6 +8,9 @@ func MovementUnitVisible(state State, playerID string, visible map[string]bool, 
 	if unit.OwnerID == playerID {
 		return true
 	}
+	if unit.InSpace || unit.TransportID != "" {
+		return false
+	} // Owner roster only: no physical cell to observe.
 	if nativeMapUnitDisclosed(state, playerID, unit) {
 		return true
 	}

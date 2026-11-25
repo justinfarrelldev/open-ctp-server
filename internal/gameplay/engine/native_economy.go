@@ -543,6 +543,11 @@ func newNativeEconomicInspectorContext(ctx context.Context, state State, runtime
 		if unit.TransportID == "" && !unit.InSpace {
 			out.ownUnits[unit.OwnerID] = append(out.ownUnits[unit.OwnerID], unit)
 			unitTiles[unit.TileID] = true
+		} else if unit.InSpace {
+			a, _ := armyByID(&state, unit.ArmyID)
+			if sourceOrbitalMember(state, unit, a) {
+				unitTiles[a.NativeBegin.LaunchTileID] = true
+			}
 		}
 	}
 	for n, city := range state.Cities {

@@ -447,6 +447,9 @@ func spaceLaunch(state *State, actorID string, payload spaceLaunchPayload) error
 		return errors.New("space launch destination must be an owned city")
 	}
 	beforePhysical := *unit
+	if a, ok := armyByID(state, unit.ArmyID); native && ok && a.NativeBegin != nil {
+		a.NativeBegin.LaunchTileID, a.NativeBegin.InSpace = unit.TileID, true
+	}
 	unit.TileID = ""
 	if err := clearUnitMovement(unit); err != nil {
 		return err
@@ -456,7 +459,7 @@ func spaceLaunch(state *State, actorID string, payload spaceLaunchPayload) error
 	unit.InSpace = true
 	unit.ReentryTileID = payload.TargetTileID
 	unit.ReentryTurns = turns
-	return NativePhysicalUnitMutated(state, beforePhysical)
+	return nativePhysicalUnitMutated(context.Background(), state, beforePhysical, nil, true)
 }
 
 func nuclearAttack(state *State, actorID string, payload nuclearAttackPayload, runtime *rules.RuntimeRules) (string, error) {
@@ -735,7 +738,7 @@ func moveUnitWithNativeFuelExecution(ctx context.Context, state *State, actorID 
 		}
 		mover.Asleep = false
 		recordCircumnavigationColumns(state, mover, visitedColumns, runtime)
-		if err := nativePhysicalUnitMutatedWithMovement(ctx, state, beforePhysical, movementContact); err != nil {
+		if err := nativePhysicalUnitMutated(ctx, state, beforePhysical, movementContact, false); err != nil {
 			return err
 		}
 	}
@@ -1206,7 +1209,7 @@ func disembarkContext(ctx context.Context, state *State, actorID string, payload
 	unit.TransportID, unit.TileID, unit.Movement = "", to.ID, after.Movement
 	unit.NativeMovement = after.NativeMovement
 	consumeFirstMove(unit)
-	if err := NativePhysicalUnitMutated(state, beforePhysical); err != nil {
+	if err := nativePhysicalUnitMutated(ctx, state, beforePhysical, nil, true); err != nil {
 		return err
 	}
 	_, err = captureMovementDestinationContext(ctx, state, actorID, to.ID, runtime)

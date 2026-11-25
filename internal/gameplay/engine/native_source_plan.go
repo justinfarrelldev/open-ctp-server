@@ -324,7 +324,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := nativeSourceDirectorEndBody(*state, ref, runtime); err != nil {
 				return nil, err
 			}
-			if session.refuelMove.complete || session.bombardOrder.result != nil {
+			if session.strategicComplete || session.refuelMove.complete || session.bombardOrder.result != nil {
 				return nil, nil // The next real PASS owns this retained EndTurn.
 			}
 			if session.matchedMove != nil {
@@ -644,7 +644,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			drainAIRead := purpose == nativeParticipantReadPlan && known && player.Controller == ControllerAI
 			drainProposedSourceEnd := command != nil && command.AI != nil && command.Type == CommandPass
 			drainHumanInput := command != nil && command.AI == nil && known && player.Controller == ControllerHuman
-			drainProposedOpportunity := known && player.Controller == ControllerAI && (isNativeSourceRefuelSubmission(command) || isNativeSourceBombardSubmission(command))
+			drainProposedOpportunity := known && player.Controller == ControllerAI && (isNativeSourceRefuelSubmission(command) || isNativeSourceBombardSubmission(command) || isStrategicOpportunitySubmission(command))
 			if drainAIRead || drainProposedSourceEnd || drainHumanInput || drainProposedOpportunity {
 				continue
 			}

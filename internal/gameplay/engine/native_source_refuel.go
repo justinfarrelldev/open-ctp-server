@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
@@ -69,7 +68,7 @@ func nativeSourceRefuelOfferAtCallback(state State, ref NativeSourceCallbackRefe
 	if err != nil {
 		return nil, err
 	}
-	if ref.EventKind != NativeSourceEventProcessMatches || ref.Callback != NativeSourceCallbackMatchResources || ref.EventActor != actor || ref.MatchCycle != cycles-1 || state.Phase.Mode != turns.ModeSequential || runtime.NativeNuclearAttack == nil || runtime.NativeUnitMovementVersion != NativeUnitMovementVersion {
+	if ref.EventKind != NativeSourceEventProcessMatches || ref.Callback != NativeSourceCallbackMatchResources || ref.EventActor != actor || ref.MatchCycle != cycles-1 || !nativeOpportunityExecutionWindow(state) || runtime.NativeNuclearAttack == nil || runtime.NativeUnitMovementVersion != NativeUnitMovementVersion {
 		return nil, nil
 	}
 	player, known := playerByIDValue(state, actor)
@@ -115,7 +114,7 @@ func nativeSourceRefuelOfferAtCallback(state State, ref NativeSourceCallbackRefe
 		}
 	}
 	definition, known := runtime.Unit(unit.TypeID)
-	if !known || definition.OriginalClass == nil || definition.OriginalClass.Nuclear || definition.OriginalClass.CanBombard || definition.TransportCapacity != 0 || definition.NativeBegin == nil || !definition.NativeBegin.NoFuelThenCrash {
+	if !known || definition.OriginalClass == nil || definition.OriginalClass.Nuclear || definition.TransportCapacity != 0 || definition.NativeBegin == nil || !definition.NativeBegin.NoFuelThenCrash {
 		return nil, nil
 	}
 	nation := nationForID(&state, player.NationID)

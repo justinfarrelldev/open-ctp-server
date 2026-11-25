@@ -134,6 +134,9 @@ func PlanNativeParticipant(ctx context.Context, in ControllerInput, program *rul
 				if in.NativeBombardOpportunity != nil {
 					return planNativeSourceBombardOpportunity(ctx, in, in.NativeBombardOpportunity)
 				}
+				if o := in.NativeStrategicOpportunity; o != nil {
+					return planStrategicOpportunity(ctx, in, o)
+				}
 				return planNativeSourceMatchingTask(ctx, in, program, in.NativeMatchingTask)
 			case engine.NativeSourceCallbackNewProposal, engine.NativeSourceCallbackRejectProposal:
 				return planNativeSourceProposalTask(ctx, in, in.NativeProposalTask)
@@ -270,6 +273,15 @@ func NewNativeParticipantProgressFactory(ctx context.Context, in ControllerInput
 					}
 					if err == nil {
 						step, err = PlanNativeParticipant(ctx, in, program)
+					}
+				} else if in.NativeStrategicOpportunity != nil {
+					var o *engine.NativeStrategicOpportunity
+					o, err = request.NativeStrategicOpportunity()
+					if err == nil && !reflect.DeepEqual(o, in.NativeStrategicOpportunity) {
+						err = fmt.Errorf("strategic opportunity differs from sealed source choice")
+					}
+					if err == nil {
+						step, err = planStrategicOpportunity(ctx, in, o)
 					}
 				} else {
 					var task *engine.NativeSourceMatchingTask

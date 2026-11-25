@@ -13,18 +13,9 @@ func planNativeSourceBombardOpportunity(ctx context.Context, in ControllerInput,
 	if offer == nil || ref == nil || ref.Actor != in.Projection.ViewerPlayerID || in.NativeMatchingTask != nil || in.NativeRefuelOpportunity != nil || ref.EventKind != engine.NativeSourceEventProcessMatches || ref.Callback != engine.NativeSourceCallbackMatchResources {
 		return step, nil
 	}
-	root, err := controllerWorkRoot(ctx, in)
-	if err != nil {
+	root, err := idleOpportunityWork(ctx, in)
+	if root == nil || err != nil {
 		return step, err
-	}
-	if err := validateControllerTaskResources(ctx, in, root); err != nil {
-		return step, err
-	}
-	// No private task or outstanding physical reservation can share this body.
-	for _, key := range []string{schedulerRuntimeWorkKey, ownedTransportWorkKey, ownedRefuelWorkKey, ownedRallyGroupWorkKey, ownedRallyPassWorkKey} {
-		if _, present := root[key]; present {
-			return step, nil
-		}
 	}
 	payload, err := json.Marshal(map[string]string{"unit_id": offer.UnitID, "target_tile_id": offer.TargetTileID})
 	if err != nil {

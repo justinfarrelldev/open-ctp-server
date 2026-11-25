@@ -400,6 +400,9 @@ func nativeSourceGovernorDemandInput(ctx context.Context, state State, actor str
 		if !known || unit.OwnerID != actor {
 			return input, ErrNativePhysicalOrderUnknown
 		}
+		if unit.TransportID != "" {
+			continue
+		} // ComputeDesiredUnits iterates direct army members.
 		input.Owned = append(input.Owned, retail.GovernorOwnedUnit{ID: unit.ID, TypeID: unit.TypeID})
 	}
 	input.Cities = []retail.GovernorCity{}

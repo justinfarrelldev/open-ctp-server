@@ -945,6 +945,11 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 			return "", nil, nil, err
 		}
 	}
+	if isStrategicOpportunitySubmission(&command) {
+		if err := validateStrategicOpportunity(*state, command, runtime, sources); err != nil {
+			return "", nil, nil, err
+		}
+	}
 	if err := beginNativeArmyBody(state, command, runtime, sources); err != nil {
 		return "", nil, nil, err
 	}
@@ -969,12 +974,22 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 	switch command.Type {
 	case CommandMoveUnit:
 		if sources.nativeParticipantProgress != nil && sources.nativeParticipantProgress.callbackBody {
-			if sources.nativeParticipantProgress.refuelOffer != nil {
+			if sources.nativeParticipantProgress.strategicOpportunity != nil {
+				eventType, err = applyUnitCommandContext(sources.context, state, command, runtime)
+			} else if sources.nativeParticipantProgress.refuelOffer != nil {
 				err = applyNativeSourceRefuelMove(state, command, runtime, sources)
 			} else {
 				err = applyNativeSourceMatchedMove(state, command, runtime, sources)
 			}
 			eventType = EventUnitMoved
+		} else if sources.context != nil {
+			eventType, err = applyUnitCommandContext(sources.context, state, command, runtime)
+		} else {
+			eventType, err = applyUnitCommand(state, command, runtime)
+		}
+	case CommandEmbark, CommandDisembark:
+		if a := sources.nativeParticipantProgress; a != nil && a.strategicOpportunity != nil {
+			eventType, err = applyStrategicCargoOpportunity(state, command, runtime, sources)
 		} else if sources.context != nil {
 			eventType, err = applyUnitCommandContext(sources.context, state, command, runtime)
 		} else {

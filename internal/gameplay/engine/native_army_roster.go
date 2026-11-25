@@ -179,6 +179,9 @@ func validateNativeArmyRoster(state State, admitted ...*rules.RuntimeRules) erro
 			if !present || members[id] || u.OwnerID != a.OwnerID || u.ArmyID != a.ID || u.TransportID != "" {
 				return fmt.Errorf("source army sole member closure mismatch")
 			}
+			if a.NativeBegin != nil && a.NativeBegin.LaunchTileID != "" && !sourceOrbitalMember(state, u, &a) {
+				return fmt.Errorf("source orbital position lacks traveling singleton")
+			}
 			members[id] = true
 		}
 	}
