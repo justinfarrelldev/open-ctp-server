@@ -126,7 +126,7 @@ func (session *nativeSourceResolutionSession) checkGaiaPlacement() (bool, error)
 	}
 	var events []NativeSourceEvent
 	if buildTowers {
-		events, err = nativeSourceGaiaTowerPlacement(trial.ctx, *trial.state, trial.actor, trial.runtime)
+		events, err = nativeSourceEndgameWorks(trial.ctx, *trial.state, trial.actor, ref.PlayerRound, trial.runtime)
 	} else {
 		events, err = nativeSourceTilePlacement(trial.ctx, *trial.state, trial.actor, trial.runtime)
 	}

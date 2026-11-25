@@ -1395,7 +1395,7 @@
     },
     {
       "path": "internal/gameplay/engine/movement_spatial_index.go",
-      "sha256": "9088b109ec05b2c6f51c07ba2b31d69784fb13fa0ccf20e8238fcd64cde67eaa"
+      "sha256": "55886fd5560237cffe546c05eb6f424384375628f201a33de365fb9694d9b229"
     },
     {
       "path": "internal/gameplay/engine/native_actor_events.go",
@@ -1726,6 +1726,10 @@
       "sha256": "e2c0c5d22d01f72bd33bc485977c8870adecc42d540d9bd7dd65d376d2c029e6"
     },
     {
+      "path": "internal/gameplay/engine/native_governor_make_room.go",
+      "sha256": "71f60c0fd8aafd97fa78fd2c7c25ff272933e80c4a44941c5cb11031c375c0b1"
+    },
+    {
       "path": "internal/gameplay/engine/native_happiness_timer.go",
       "sha256": "ae3e7c5cdc282e2fb66cd55cc474d962f61d7f76ec177488b86ba850dcaa8903"
     },
@@ -1875,7 +1879,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_ai_rush_buy.go",
-      "sha256": "54b187dbf06f268403c2f3babf815e5d8e855f8632d02d6e7e7287faab84da4f"
+      "sha256": "f6d89c3760b5a740285b6b75328f4135e83eb2b9abf845dfec3c9b8618aa68dc"
     },
     {
       "path": "internal/gameplay/engine/native_source_all_cities.go",
@@ -2123,7 +2127,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_gaia.go",
-      "sha256": "913a79708b5203fc2ee329dae547956eb9bfbe45d3ed085f7003f4d4dffb4688"
+      "sha256": "0094659db5fee62a3401b385cb68ce9171f8d57a34b04077a0f6fb5f279f045c"
     },
     {
       "path": "internal/gameplay/engine/native_source_gaia_countdown.go",
@@ -2131,7 +2135,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_gaia_towers.go",
-      "sha256": "33c496c2b44101419d885a892233aa65156e3e8afc7be0f62aa2c643dd6142fe"
+      "sha256": "3ef013e2982b56f96385413f8a580e93cffc291bf995fc017fc8cb25630f9f07"
     },
     {
       "path": "internal/gameplay/engine/native_source_goal_evaluation_history.go",
@@ -2151,7 +2155,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_governor_finish.go",
-      "sha256": "507a92dc54e74307f3288c3f090bfbe23940b33ff9d192a849878c92cdecd21c"
+      "sha256": "018cedfe2c932d81d74ca75b4530b9c0060af99bcb2039416af10160386ffa21"
     },
     {
       "path": "internal/gameplay/engine/native_source_governor_ranks.go",
@@ -2187,7 +2191,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_live_garrison.go",
-      "sha256": "18b0ebcd8f42f286c64d977517de2289491fd347af53f2f3924d557b258e831b"
+      "sha256": "3ec159d82fd4829666fc32b1e815f3554c730885576734e948d8128436536ad3"
     },
     {
       "path": "internal/gameplay/engine/native_source_make_pop.go",
@@ -2887,7 +2891,7 @@
     },
     {
       "path": "internal/gameplay/engine/units.go",
-      "sha256": "5e47a21e2e1374d701e5e4be623ee2cbfd238638442cd5759835568caae1dca6"
+      "sha256": "8cf03bdf50cf809e91a193004c816d1c8f4e677e2fd09a2f4ad7e5398aca2701"
     },
     {
       "path": "internal/gameplay/engine/victory_slave_city.go",

@@ -94,11 +94,11 @@ func applyNativeSourceCurrentGarrisons(s *nativeSourceResolutionSession) error {
 	}
 	for _, id := range ids {
 		army, known := armyByID(s.state, id)
-		if !known || army.NativeOrders == nil {
+		if !known {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
-		if !army.NativeOrders.Empty {
-			continue
+		if len(army.UnitIDs) == 0 {
+			return ErrNativeSourceFrameUnavailable
 		}
 		u, known := unitByID(*s.state, army.UnitIDs[0])
 		if !known {
@@ -114,11 +114,14 @@ func applyNativeSourceCurrentGarrisons(s *nativeSourceResolutionSession) error {
 				break
 			}
 		}
-		if city == nil {
+		if city == nil || city.OwnerID != s.actor {
 			continue
 		}
-		if city.OwnerID != s.actor {
+		if army.NativeOrders == nil {
 			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if !army.NativeOrders.Empty {
+			continue
 		}
 		strength, err := nativeArmyStrength(s.ctx, *s.state, s.actor, id, s.runtime, false)
 		if err != nil {

@@ -43,7 +43,24 @@ func nativeSourceRushOffers(ctx context.Context, state State, actor string, r *r
 	if err != nil {
 		return nil, err
 	}
-	if len(ids) == 0 {
+	rushable := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		city, ok := cityByID(state, id)
+		if !ok || city.NativeEconomy == nil || city.NativeEconomy.TurnState == nil {
+			return nil, ErrNativeEconomyUnavailable
+		}
+		if len(city.Queue) == 0 || city.PaidRush != nil || city.NativeEconomy.TurnState.BuyFront || city.NativeEconomy.TurnState.PendingAIRush != nil || nativeCityBuildSuspended(city) || nativeSourceUnitWaitsForStack(state, *city, r) {
+			continue
+		}
+		kind := city.Queue[0].Kind
+		if kind == ProductionUnit || kind == ProductionBuilding || kind == ProductionWonder {
+			rushable = append(rushable, id)
+		}
+	}
+	if len(rushable) == 0 {
 		return nil, nil
 	}
 	n := nationForID(&state, nationForPlayer(state, actor))
@@ -93,17 +110,11 @@ func nativeSourceRushOffers(ctx context.Context, state State, actor string, r *r
 	}
 	quotes := map[string]nativeRushOffer{}
 	var candidates []retail.RushCity
-	for ordinal, id := range ids {
+	for ordinal, id := range rushable {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		city, ok := cityByID(state, id)
-		if !ok || city.NativeEconomy == nil || city.NativeEconomy.TurnState == nil {
-			return nil, ErrNativeEconomyUnavailable
-		}
-		if len(city.Queue) == 0 || city.PaidRush != nil || city.NativeEconomy.TurnState.BuyFront || city.NativeEconomy.TurnState.PendingAIRush != nil {
-			continue
-		}
+		city, _ := cityByID(state, id)
 		forecast := inspector.Production(id, actor)
 		if forecast == nil || forecast.Status == "unavailable" || forecast.Status == "continuous" || forecast.Status == "no-target" {
 			continue

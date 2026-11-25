@@ -1702,7 +1702,7 @@ func cargoCount(state State, transportID string) int {
 func stackCount(state State, tileID string) int {
 	total := 0
 	for _, unit := range state.Units {
-		if unit.TileID == tileID && unit.TransportID == "" {
+		if unit.TileID == tileID && physicalOnMap(unit) {
 			total++
 		}
 	}

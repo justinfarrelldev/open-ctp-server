@@ -198,3 +198,20 @@ func TestBuildProcessingTowersSkipsFogAndRejectsStalePlacement(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildProcessingTowersResumesRoadsAfterMeetingTowerGoal(t *testing.T) {
+	s, r := governorPublicWorksFixture(t, 12, 1, 5, true)
+	actor := governorWorksActor
+	n := nationForID(&s, nationForPlayer(s, actor))
+	n.Advances = append(n.Advances, "ADVANCE_TOWERS")
+	n.NativeEconomy.Gaia.Towers = 3
+	n.NativeEconomy.Gaia.Coverage = 1
+	session := nativeSourceResolutionSession{state: &s, runtime: r, actor: actor, ctx: context.Background(), purpose: nativeParticipantExecute}
+	if ok, err := session.checkRoadPriorities(); err != nil || !ok {
+		t.Fatal(err)
+	}
+	if ok, err := session.checkGaiaPlacement(); err != nil || !ok {
+		t.Fatal(err)
+	}
+	checkGovernorWorksEvent(t, s, r, "t1", "ROAD")
+}

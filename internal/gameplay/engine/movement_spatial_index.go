@@ -36,7 +36,7 @@ func prepareMovementSpatialIndexWithGeometry(state State, actor string, runtime 
 		if unit.OwnerID != actor {
 			index.enemies[unit.TileID] = true
 		}
-		if unit.TransportID == "" {
+		if physicalOnMap(unit) {
 			index.occupants[unit.TileID]++
 		}
 		if runtime == nil || !runtime.Movement.Configured || !runtime.Movement.ZOCStopsPath || unit.OwnerID == actor || !unit.ZOC || unit.TransportID != "" {

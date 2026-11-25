@@ -63,7 +63,7 @@ func nativeGaiaTowerTile(s State, r *rules.RuntimeRules, tile Tile, record rules
 
 // CtpAi::BeginTurn -> BuildProcessingTowers -> tail CreateImprovement. This
 // selects one affordable, currently visible owned site far from existing work.
-func nativeSourceGaiaTowerPlacement(ctx context.Context, s State, actor string, r *rules.RuntimeRules) ([]NativeSourceEvent, error) {
+func nativeSourceEndgameWorks(ctx context.Context, s State, actor string, round int32, r *rules.RuntimeRules) ([]NativeSourceEvent, error) {
 	n, minTowers, err := nativeSourceImprovementGaiaContext(&s, actor, r)
 	if err != nil {
 		return nil, err
@@ -76,6 +76,10 @@ func nativeSourceGaiaTowerPlacement(ctx context.Context, s State, actor string, 
 	}
 	needsCoverage := float64(n.NativeEconomy.Gaia.Coverage) < coverage
 	if !needsCoverage && n.NativeEconomy.Gaia.Towers >= minTowers {
+		// Static tower eligibility persists even after the network is complete.
+		if nativeSourceRoadPrioritiesDue(round) {
+			return nativeSourceTilePlacement(ctx, s, actor, r)
+		}
 		return nil, nil
 	}
 	if n.PublicWorks < 0 || n.PublicWorks > math.MaxInt32 || r.NativePublicWorks == nil || r.NativeCellObjectsVersion != rules.NativeCellObjectsVersion {

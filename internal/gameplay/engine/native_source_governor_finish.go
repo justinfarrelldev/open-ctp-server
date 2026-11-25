@@ -517,6 +517,16 @@ func (s *nativeSourceResolutionSession) runGovernorFinishEvent() error {
 	if err := ValidateNativeSourceCallbackReference(*trial.state, ref, ref.Callback, trial.actor); err != nil {
 		return err
 	}
+	ids, err := SourceActorCityRoster(*trial.state, trial.actor)
+	if err != nil {
+		return err
+	}
+	player, _ := playerByIDValue(*trial.state, trial.actor)
+	if player.Controller == ControllerAI {
+		if err := trial.makeRoomForGovernorProduction(ids); err != nil {
+			return err
+		}
+	}
 	input, err := nativeSourceGovernorDemandInput(trial.ctx, *trial.state, trial.actor, trial.runtime)
 	if err != nil {
 		return err
@@ -525,11 +535,6 @@ func (s *nativeSourceResolutionSession) runGovernorFinishEvent() error {
 	if err != nil {
 		return err
 	}
-	ids, err := SourceActorCityRoster(*trial.state, trial.actor)
-	if err != nil {
-		return err
-	}
-	player, _ := playerByIDValue(*trial.state, trial.actor)
 	var ranks map[string]retail.CityRanks
 	for _, id := range ids {
 		c, _ := cityByID(*trial.state, id)

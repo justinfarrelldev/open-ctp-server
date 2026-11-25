@@ -30,7 +30,7 @@ func TestRetainedOrderObservationReviewedSelectorInventory(t *testing.T) {
 	want = append(want, "engine/native_source_refuel.go:nativeSourceRefuelOfferAtCallback", "engine/native_source_bombardment.go:nativeSourceBombardOfferAtCallback")
 	// Strategic opportunities decline an owner's retained orders; this reader
 	// neither considers foreign orders nor writes observer/fog data.
-	want = append(want, "engine/native_source_strategic_opportunity.go:strategicOpportunityAtCallback")
+	want = append(want, "engine/native_source_strategic_opportunity.go:strategicOpportunityAtCallback", "engine/native_governor_make_room.go:governorMoveCrowdedArmy") // Existing owner orders veto displacement; no route is disclosed.
 	sort.Strings(want)
 	seen := map[string]bool{}
 	fset := token.NewFileSet()
