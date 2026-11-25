@@ -59,14 +59,18 @@ type NativeParticipantProgressRequest struct {
 	origin         *nativeParticipantProgressOrigin
 }
 type nativeParticipantProgressOrigin struct {
-	scope NativeParticipantProgressRequest
-	state State // SAME immutable locked old snapshot; never exposed to the chooser.
+	purpose nativeParticipantProgressPurpose
+	scope   NativeParticipantProgressRequest
+	state   State // SAME immutable locked old snapshot; never exposed to the chooser.
 }
 
 // Private admission fields prevent a caller-supplied cursor/strategy/hash from
 // being used as an update. The same locked-state trusted factory must recompute
 // source semantics; this builder alone proves only scope and phase structure.
 type NativeParticipantProgressAdmission struct {
+	analysis     *NativeParticipantMapAnalysis
+	disposition  NativeParticipantPolicyDisposition
+	proposal     *Command
 	origin       *nativeParticipantProgressOrigin
 	completed    []NativeParticipantPhase
 	bodyPhase    NativeParticipantPhase
@@ -104,6 +108,10 @@ func cloneNativeProgressWork(work *AIPlayerWork) *AIPlayerWork {
 }
 func cloneNativeProgressCommand(command Command) Command {
 	command.Payload = append(json.RawMessage(nil), command.Payload...)
+	if command.NativeDiplomaticIntent != nil {
+		ref := *command.NativeDiplomaticIntent
+		command.NativeDiplomaticIntent = &ref
+	}
 	if command.AI != nil {
 		next := *command.AI
 		next.Next = *cloneNativeProgressWork(&command.AI.Next)
@@ -262,7 +270,7 @@ func applyNativeParticipantPureProgress(state *State, admitted *NativeParticipan
 	nation.NativeParticipant = next
 	return nil
 }
-func finishNativeParticipantBody(state *State, admitted *NativeParticipantProgressAdmission, eventType string) error {
+func finishNativeParticipantBody(state *State, admitted *NativeParticipantProgressAdmission, eventType string, sources Sources) error {
 	if admitted == nil {
 		return nil
 	}
@@ -276,8 +284,40 @@ func finishNativeParticipantBody(state *State, admitted *NativeParticipantProgre
 		return fmt.Errorf("native source body lost actual phase")
 	}
 	if admitted.callbackBody {
+		if scope.SourceCallback != nil {
+			switch scope.SourceCallback.Callback {
+			case NativeSourceCallbackNewProposal:
+				return finishNativeSourceProposalBody(state, admitted, eventType, sources)
+			case NativeSourceCallbackRejectProposal:
+				return finishNativeSourceRejectionBody(state, admitted, eventType, sources)
+			}
+		}
+		if scope.SourceCallback != nil && scope.SourceCallback.Callback == NativeSourceCallbackMatchResources {
+			if scope.Command.Type == CommandMoveUnit && eventType == EventUnitMoved {
+				return finishNativeSourceMatchedMoveBody(*state, admitted)
+			}
+			return finishNativeSourceMatchedFoundingBody(*state, admitted, eventType)
+		}
+		if scope.SourceCallback != nil && scope.SourceCallback.Callback == NativeSourceCallbackPlayerEnd {
+			return finishNativeSourceEndBody(*state, admitted, eventType)
+		}
 		if eventType == "command.queued" {
 			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if scope.SourceCallback != nil && (scope.SourceCallback.Callback == NativeSourceCallbackBeginSliders || scope.SourceCallback.Callback == NativeSourceCallbackSliderSearch) {
+			if admitted.disposition != NativeParticipantPolicyProposeBody || scope.Command.Type != CommandSetSocialPolicy || eventType != EventSocialPolicyChanged {
+				return ErrNativeSourceTurnCallbacksUnavailable
+			}
+			return advanceNativeSourceSliders(state, scope.Cursor.PlayerID, scope.SourceCallback.Callback)
+		}
+		if scope.SourceCallback != nil && scope.SourceCallback.Callback == NativeSourceCallbackBeginReadiness {
+			if admitted.disposition != NativeParticipantPolicyProposeBody || scope.Command.Type != CommandSetReadiness || eventType != EventReadinessChanged {
+				return ErrNativeSourceTurnCallbacksUnavailable
+			}
+			return advanceNativeSourceReadiness(state, scope.Cursor.PlayerID)
+		}
+		if admitted.disposition == NativeParticipantPolicyProposeBody && nativeCountryCommand(admitted.bodyPhase) != "" {
+			return advanceNativeSourceCountry(state, admitted)
 		}
 		return resumeNativeParticipantCallback(state, admitted)
 	}
@@ -296,10 +336,36 @@ func finishNativeParticipantBody(state *State, admitted *NativeParticipantProgre
 	nation.NativeParticipant = next
 	return nil
 }
-func validateNativeCountryCursor(state State, cursor *NativeParticipantCursor) error {
+func validateNativeCountryCursor(state State, cursor *NativeParticipantCursor, runtime *rules.RuntimeRules) error {
 	index := nativeCountryPhaseIndex(cursor.Phase)
-	if index < 0 || cursor.Invocation != 1 || cursor.Turn != cursor.Genesis.Turn || !reflect.DeepEqual(cursor.CurrentStrategy, cursor.Genesis.InitialStrategy) {
+	if index < 0 {
 		return fmt.Errorf("native participant has no admitted source begin progression")
+	}
+	if err := validateNativeSourceCountryInvocation(state, cursor); err != nil {
+		return err
+	}
+	if cursor.RetainedStrategySelection != nil {
+		row := nativeDiplomaticParticipantFor(&state, cursor.PlayerID)
+		if row == nil || cursor.SourceRound == nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		saved := cursor.RetainedStrategySelection
+		if err := validateNativeSourcePolicyScheduleReference(state, *row, cursor, saved.Reset, NativeSourceCallbackNextStrategic); err != nil {
+			return err
+		}
+		proof := *row
+		proof.PolicyCandidates = &NativeDiplomaticPolicyCandidates{LastStrategicReset: &saved.Reset, LastStrategicSelection: &saved.Selection, Strategic: saved.Candidates}
+		if err := validateNativeStrategicSelection(state, proof, runtime, cursor); err != nil {
+			return err
+		}
+	} else if !reflect.DeepEqual(cursor.CurrentStrategy, cursor.Genesis.InitialStrategy) {
+		row := nativeDiplomaticParticipantFor(&state, cursor.PlayerID)
+		if row == nil || row.PolicyCandidates == nil || row.PolicyCandidates.LastStrategicSelection == nil || cursor.SourceRound == nil {
+			return fmt.Errorf("native retained strategy lacks actual source selection")
+		}
+		if err := validateNativeStrategicSelection(state, *row, runtime, cursor); err != nil {
+			return err
+		}
 	}
 	if p := cursor.Pending; p != nil {
 		if p.Phase != cursor.Phase || nativeCountryCommand(p.Phase) == "" || p.CommandType != nativeCountryCommand(p.Phase) || p.CommandID == "" || p.Turn != cursor.Turn || p.Revision <= cursor.Genesis.Revision || p.Revision > state.Revision || p.Sequence <= cursor.Genesis.Sequence || p.Sequence > state.EventSequence || p.WorkSequence == 0 || !json.Valid(p.Payload) {

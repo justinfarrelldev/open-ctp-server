@@ -19,11 +19,19 @@ const NativeTradeRoutesVersion = "ctp2-source-trade-routes-v1"
 // Source-direction identities projected onto RECT; not raw MapPoint parity.
 const NativeTradeRoutesGeometry = "ctp2-source-direction-rect-trade-grid-v1"
 
+// Explicit compatibility projection, NOT raw MapPoint screen/wrap coordinates.
+// Normalized distance is unit-hop distance in this declared eight-direction
+// RECT lattice; source tradeutil float/cast arithmetic is retained separately.
+// Absent old pins do not select a guessed metric or accurate A* fallback.
+const NativeTradeGovernorDistanceVersion = "ctp2-source-rect-projected-governor-distance-v1"
+
 type RuntimeNativeTradeRoutes struct {
-	Version            string  `json:"version"`
-	Geometry           string  `json:"geometry"`
-	ConstSourceHash    string  `json:"const_source_hash"`
-	CaravanCoefficient float64 `json:"caravan_coefficient"`
+	GovernorDistanceVersion string                       `json:"governor_distance_version,omitempty"`
+	Lifecycle               *RuntimeNativeTradeLifecycle `json:"lifecycle,omitempty"`
+	Version                 string                       `json:"version"`
+	Geometry                string                       `json:"geometry"`
+	ConstSourceHash         string                       `json:"const_source_hash"`
+	CaravanCoefficient      float64                      `json:"caravan_coefficient"`
 }
 
 func (p *RuntimeNativeTradeRoutes) UnmarshalJSON(raw []byte) error {
@@ -49,7 +57,10 @@ func validateNativeTradeRouteProfile(p *RuntimeNativeTradeRoutes) error {
 	if p.Version != NativeTradeRoutesVersion || p.Geometry != NativeTradeRoutesGeometry || !validOriginalAIHash(p.ConstSourceHash) || p.CaravanCoefficient < 0 || math.IsNaN(p.CaravanCoefficient) || math.IsInf(p.CaravanCoefficient, 0) {
 		return fmt.Errorf("invalid native trade route source profile")
 	}
-	return nil
+	if p.GovernorDistanceVersion != "" && p.GovernorDistanceVersion != NativeTradeGovernorDistanceVersion {
+		return fmt.Errorf("unsupported native governor distance projection")
+	}
+	return validateNativeTradeLifecycle(p.Lifecycle)
 }
 func ImportNativeTradeRoutes(directory string) (*RuntimeNativeTradeRoutes, error) {
 	raw, err := os.ReadFile(filepath.Join(directory, "Const.txt"))
@@ -92,6 +103,26 @@ func validateNativeTradeRoutesRuntime(runtime RuntimeRules) error {
 	}
 	if p == nil {
 		return nil
+	}
+	if p.Lifecycle != nil {
+		if runtime.NativeGoods == nil || runtime.NativeCellObjectsVersion != NativeCellObjectsVersion {
+			return fmt.Errorf("native route lifecycle requires retained goods and actual cell objects")
+		}
+		caps := map[string]bool{}
+		for _, row := range p.Lifecycle.Governments {
+			caps[row.ID] = true
+		}
+		for _, government := range runtime.Governments {
+			if !caps[government.ID] {
+				return fmt.Errorf("native route lifecycle lacks source government cap")
+			}
+		}
+		for _, id := range p.Lifecycle.FreeTradeWonderIDs {
+			definition, known := runtime.ProductionDefinition(id)
+			if !known || definition.Kind != "wonder" {
+				return fmt.Errorf("native route lifecycle free-route wonder outside pinned DB")
+			}
+		}
 	}
 	if runtime.NativeEconomy == nil || runtime.NativeEconomy.WorldEcology == nil || runtime.NativeEconomy.PipelineVersion != NativeEconomicPipelineV1 || runtime.NativePhysicalOrderVersion != NativePhysicalOrderVersion || runtime.NativeArmyRosterVersion != NativeArmyRosterVersion || runtime.NativeUnitHealthVersion != NativeUnitHealthVersion || runtime.NativeUnitMovementVersion != NativeUnitMovementVersion {
 		return fmt.Errorf("native trade routes require genuine world/pool/army/health/movement construction")

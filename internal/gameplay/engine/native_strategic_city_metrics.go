@@ -196,6 +196,24 @@ func (i *Inspector) OwnNativeStrategicCityMetrics(ctx context.Context, actor str
 				}
 			}
 		}
+		if i.runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+			// Map precedes GDP/CityBegin. GetValue is a raw source asset/current
+			// shields+trade getter, not a forecast or proof of later collection.
+			city.Metrics.Value = nil
+			index, known := i.cities[id]
+			if !known {
+				return nil, ErrNativeSourceFrameUnavailable
+			}
+			actual := i.state.Cities[index]
+			if actual.NativeEconomy != nil && actual.NativeEconomy.TurnState != nil {
+				value, err := SourceOwnedCityAnalysisValue(ctx, i.state, actor, id, i.runtime)
+				if err != nil {
+					return nil, err
+				}
+				number, turn := float64(value), actual.NativeEconomy.Turn
+				city.Metrics.Value, city.CacheTurn = &number, &turn
+			}
+		}
 		out.Cities = append(out.Cities, city)
 	}
 	if err := ValidateNativeStrategicCityMetrics(*out); err != nil {

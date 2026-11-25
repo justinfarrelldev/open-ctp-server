@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"sort"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -17,8 +19,12 @@ const (
 )
 
 type combatPayload struct {
-	AttackerArmyID string `json:"attacker_army_id"`
-	DefenderArmyID string `json:"defender_army_id"`
+	Version          string `json:"combat_version,omitempty"`
+	AdmissionVersion string `json:"admission_version,omitempty"`
+	AttackerArmyID   string `json:"attacker_army_id,omitempty"`
+	AttackerUnitID   string `json:"attacker_unit_id,omitempty"`
+	TargetTileID     string `json:"target_tile_id,omitempty"`
+	DefenderArmyID   string `json:"defender_army_id,omitempty"`
 }
 
 type bombardPayload struct {
@@ -26,40 +32,81 @@ type bombardPayload struct {
 	TargetTileID string `json:"target_tile_id"`
 }
 
-// CombatResult is deliberately aggregate-only: it is sufficient to animate a
-// visible battle without disclosing either army's composition or RNG draws.
+// CombatResult retains the legacy aggregate outcome. Versioned cell combat also
+// records actual presentation events under an explicit participant-only grant;
+// aggregate casualties alone must never be used to manufacture strike histories.
 type CombatResult struct {
-	Outcome            string `json:"outcome"`
-	AttackerCasualties int    `json:"attacker_casualties"`
-	DefenderCasualties int    `json:"defender_casualties"`
-	AttackerArmyID     string `json:"attacker_army_id"`
-	DefenderArmyID     string `json:"defender_army_id"`
-	CapturedCityID     string `json:"captured_city_id,omitempty"`
-	EnslavedPopulation int    `json:"enslaved_population,omitempty"`
+	Version                string              `json:"combat_version,omitempty"`
+	NoncombatPolicyVersion string              `json:"noncombat_policy_version,omitempty"`
+	Presentation           *BattlePresentation `json:"presentation,omitempty"`
+	AdmissionVersion       string              `json:"admission_version,omitempty"`
+	TargetTileID           string              `json:"target_tile_id,omitempty"`
+	Outcome                string              `json:"outcome"`
+	AttackerCasualties     int                 `json:"attacker_casualties"`
+	DefenderCasualties     int                 `json:"defender_casualties"`
+	AttackerArmyID         string              `json:"attacker_army_id"`
+	DefenderArmyID         string              `json:"defender_army_id,omitempty"`
+	CapturedCityID         string              `json:"captured_city_id,omitempty"`
+	EnslavedPopulation     int                 `json:"enslaved_population,omitempty"`
 }
 
-func applyCombat(state *State, command Command, sources Sources, runtime *rules.RuntimeRules) (*CombatResult, json.RawMessage, error) {
-	if err := activeActor(*state, command.ActorPlayerID); err != nil {
-		return nil, nil, err
-	}
+// Read-only target binding shared by policy routing and actual combat. This
+// data never grants body authority or mutates war/RNG. Hybrid policy needs the
+// ACTUAL visible defender's owner, not an absent/caller-supplied target ID.
+type preparedArmyCombatTarget struct {
+	attackers, defenders         *Army
+	attackerUnits, defenderUnits []*Unit
+	tileID                       string
+	defenderOwner                string
+}
+
+func prepareArmyCombatTarget(state *State, command Command, prepared ...*rules.RuntimeRules) (*preparedArmyCombatTarget, error) {
 	var payload combatPayload
-	if err := decodePayload(command.Payload, &payload); err != nil || payload.AttackerArmyID == "" || payload.DefenderArmyID == "" || payload.AttackerArmyID == payload.DefenderArmyID {
-		return nil, nil, errors.New("combat target is unavailable")
+	if err := decodePayload(command.Payload, &payload); err != nil {
+		return nil, errors.New("combat target is unavailable")
+	}
+	if payload.Version != "" {
+		return prepareCellCombatTarget(state, command, payload, prepared...)
+	}
+	if payload.TargetTileID != "" || payload.AttackerUnitID != "" || payload.AdmissionVersion != "" || payload.AttackerArmyID == "" || payload.DefenderArmyID == "" || payload.AttackerArmyID == payload.DefenderArmyID {
+		return nil, errors.New("combat target is unavailable")
 	}
 	attackers, ok := armyByID(state, payload.AttackerArmyID)
 	if !ok || attackers.OwnerID != command.ActorPlayerID {
-		return nil, nil, errors.New("combat target is unavailable")
+		return nil, errors.New("combat target is unavailable")
 	}
 	defenders, ok := armyByID(state, payload.DefenderArmyID)
 	if !ok || defenders.OwnerID == command.ActorPlayerID {
-		return nil, nil, errors.New("combat target is unavailable")
+		return nil, errors.New("combat target is unavailable")
 	}
 	attackerUnits := combatArmyUnits(*state, *attackers)
 	defenderUnits := combatArmyUnits(*state, *defenders)
 	if len(attackerUnits) == 0 || len(defenderUnits) == 0 || attackerUnits[0].TileID == "" || defenderUnits[0].TileID == "" || !adjacentTiles(*state, attackerUnits[0].TileID, defenderUnits[0].TileID) || !combatVisible(*state, command.ActorPlayerID, defenderUnits[0].TileID) {
+		return nil, errors.New("combat target is unavailable")
+	}
+	if !legacyCombatCoversCell(*state, command.ActorPlayerID, defenderUnits[0].TileID, defenderUnits) {
+		return nil, errCellCombatUnavailable
+	}
+	return &preparedArmyCombatTarget{attackers: attackers, defenders: defenders, attackerUnits: attackerUnits, defenderUnits: defenderUnits, tileID: defenderUnits[0].TileID, defenderOwner: defenders.OwnerID}, nil
+}
+func applyCombat(state *State, command Command, sources Sources, runtime *rules.RuntimeRules) (*CombatResult, json.RawMessage, error) {
+	if err := activeActor(*state, command.ActorPlayerID); err != nil {
+		return nil, nil, err
+	}
+	var request combatPayload
+	if err := decodePayload(command.Payload, &request); err != nil {
 		return nil, nil, errors.New("combat target is unavailable")
 	}
-	targetTileID := defenderUnits[0].TileID
+	if request.Version != "" {
+		return applyCellCombat(state, command, request, sources, runtime)
+	}
+	target, err := prepareArmyCombatTarget(state, command)
+	if err != nil {
+		return nil, nil, err
+	}
+	attackers, defenders := target.attackers, target.defenders
+	attackerUnits, defenderUnits := target.attackerUnits, target.defenderUnits
+	targetTileID := target.tileID
 	for _, unit := range append(append([]*Unit(nil), attackerUnits...), defenderUnits...) {
 		if unit.Attack < 0 || unit.Defense < 0 || unit.Ranged < 0 || unit.Strength <= 0 || unit.Armor <= 0 || unit.Firepower < 0 || unitCurrentHealth(*unit) <= 0 || unit.NativeHealth == nil && unit.MaxHealth < unit.Health {
 			return nil, nil, errors.New("combat unit is invalid")
@@ -68,17 +115,29 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 	if !canArmyFight(*state, attackerUnits, defenderUnits) || barbarianAttackBlocked(*state, attackers.OwnerID, defenders.OwnerID) {
 		return nil, nil, errors.New("combat target is unavailable")
 	}
-	// Army slice compaction during removal invalidates borrowed army pointers.
-	// Retain identities/member IDs before any callback/removal, then re-read
-	// surviving armies when applying the actual outcome.
-	attackerID, defenderID := attackers.ID, defenders.ID
-	attackerMemberIDs := append([]string(nil), attackers.UnitIDs...)
-	defenderMemberIDs := append([]string(nil), defenders.UnitIDs...)
-	// Match combatArmyUnits' existing deterministic legacy traversal.
-	sort.Strings(attackerMemberIDs)
-	sort.Strings(defenderMemberIDs)
 	recordDiplomaticHotAttack(state, attackers.OwnerID, defenders.OwnerID)
-	setWarState(state, attackers.OwnerID, defenders.OwnerID, true)
+	attackerID, defenderID := attackers.ID, defenders.ID
+	ctx := sources.context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := setWarStateContext(ctx, state, attackers.OwnerID, defenders.OwnerID, true); err != nil {
+		return nil, nil, err
+	}
+	// Native route/trader deaths own and may replace the state roots. Do not
+	// fight through borrowed pre-war army/unit pointers after that boundary.
+	attackers, ok := armyByID(state, attackerID)
+	if !ok {
+		return nil, nil, errors.New("combat target is unavailable")
+	}
+	defenders, ok = armyByID(state, defenderID)
+	if !ok {
+		return nil, nil, errors.New("combat target is unavailable")
+	}
+	attackerUnits, defenderUnits = combatArmyUnits(*state, *attackers), combatArmyUnits(*state, *defenders)
+	if !legacyCombatCoversCell(*state, command.ActorPlayerID, targetTileID, defenderUnits) {
+		return nil, nil, errCellCombatUnavailable
+	}
 	for _, unit := range attackerUnits {
 		markUnitFought(unit, runtime)
 	}
@@ -86,7 +145,9 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 		markUnitFought(unit, runtime)
 	}
 
-	result := &CombatResult{AttackerArmyID: attackerID, DefenderArmyID: defenderID}
+	result := &CombatResult{AttackerArmyID: attackers.ID, DefenderArmyID: defenders.ID}
+	attackerOwner, defenderOwner := attackers.OwnerID, defenders.OwnerID
+	attackerUnitIDs, defenderUnitIDs := append([]string{}, attackers.UnitIDs...), append([]string{}, defenders.UnitIDs...)
 	// The fixed CTP2-derived sequence is attacker ranged, defender ranged,
 	// attacker melee, defender melee, with IDs ordering each line. No rejected
 	// command reaches this point, so it cannot advance combat RNG.
@@ -117,43 +178,60 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 		}
 		attackerUnits = livingCombatUnits(attackerUnits)
 	}
-	for _, id := range attackerMemberIDs {
+	for _, id := range attackerUnitIDs {
 		unit, exists := unitByID(*state, id)
 		if exists && unitCurrentHealth(*unit) <= 0 {
 			if hasEffect(unit.Effects, EffectDeathEffectsHappy) {
 				recordUnitLossForPeaceMovement(state, *unit)
 			}
-			removeUnitAndCargo(state, unit.ID)
+			if err := removeUnitAndCargoContext(ctx, state, id, NativeUnitDeathDiedInAttack, defenderOwner, runtime); err != nil {
+				return nil, nil, err
+			}
 			result.AttackerCasualties++
 		}
 	}
-	for _, id := range defenderMemberIDs {
+	for _, id := range defenderUnitIDs {
 		unit, exists := unitByID(*state, id)
 		if exists && unitCurrentHealth(*unit) <= 0 {
 			if hasEffect(unit.Effects, EffectDeathEffectsHappy) {
 				recordUnitLossForPeaceMovement(state, *unit)
 			}
-			removeUnitAndCargo(state, unit.ID)
+			if err := removeUnitAndCargoContext(ctx, state, id, NativeUnitDeathAttacked, attackerOwner, runtime); err != nil {
+				return nil, nil, err
+			}
 			result.DefenderCasualties++
 		}
 	}
-	for _, id := range attackerMemberIDs {
+	for _, id := range attackerUnitIDs {
 		unit, exists := unitByID(*state, id)
 		if exists && unitCurrentHealth(*unit) > 0 && hasEffect(unit.Effects, EffectSingleUse) {
-			removeUnitAndCargo(state, unit.ID)
+			if err := removeUnitAndCargoContext(ctx, state, id, NativeUnitDeathSingleUse, "", runtime); err != nil {
+				return nil, nil, err
+			}
 			result.AttackerCasualties++
 		}
 	}
 	if _, ok := armyByID(state, attackerID); !ok {
 		result.Outcome = CombatOutcomeDefenderHeld
-		result.EnslavedPopulation = applyVictoryEnslavement(state, defenderID)
+		result.EnslavedPopulation, err = applyLegacyArmyVictoryEnslavement(state, defenderID, runtime)
+		if err != nil {
+			return nil, nil, err
+		}
 		promoteArmyVeterans(state, defenderID)
-	} else if _, ok := armyByID(state, defenderID); !ok {
+	} else if _, ok := armyByID(state, defenderID); !ok && !combatCellHasDefenders(*state, command.ActorPlayerID, targetTileID) {
 		result.Outcome = CombatOutcomeAttackerWon
-		result.EnslavedPopulation = applyVictoryEnslavement(state, attackerID)
-		if surviving, exists := armyByID(state, attackerID); exists && armyCanCaptureTargetCity(*state, *surviving, targetTileID) {
+		result.EnslavedPopulation, err = applyLegacyArmyVictoryEnslavement(state, attackerID, runtime)
+		if err != nil {
+			return nil, nil, err
+		}
+		attackers, exists := armyByID(state, attackerID)
+		if exists && armyCanCaptureTargetCity(*state, *attackers, targetTileID) {
 			moveArmyToTile(state, attackerID, targetTileID)
-			captured, err := captureCityAt(state, command.ActorPlayerID, targetTileID, runtime)
+			ctx := sources.context
+			if ctx == nil {
+				ctx = context.Background()
+			} // Legacy direct-kernel callers; Apply binds the real context.
+			captured, err := captureCityAtContext(ctx, state, command.ActorPlayerID, targetTileID, runtime)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -170,23 +248,39 @@ func applyCombat(state *State, command Command, sources Sources, runtime *rules.
 	return result, eventPayload, nil
 }
 
-func applyVictoryEnslavement(state *State, armyID string) int {
+func applyLegacyArmyVictoryEnslavement(state *State, armyID string, runtime *rules.RuntimeRules) (int, error) {
 	army, ok := armyByID(state, armyID)
 	if !ok {
-		return 0
+		return 0, nil
 	}
-	for _, unit := range combatArmyUnits(*state, *army) {
+	return applyLegacyVictoryEnslavement(state, combatArmyUnits(*state, *army), runtime)
+}
+
+// Compatibility ONLY. Native source victory requires actual Aftermath,
+// GetSlaveCity, TAIL MakePop, origin bits and immediate legacy trigger order;
+// it must never borrow the population-only legacy shortcut.
+func applyLegacyVictoryEnslavement(state *State, units []*Unit, runtime *rules.RuntimeRules) (int, error) {
+	for _, unit := range units {
 		if unitCurrentHealth(*unit) <= 0 || !hasEffect(unit.Effects, EffectVictoryEnslavement) {
 			continue
 		}
+		if runtime != nil && runtime.NativeSourceEventsVersion != "" {
+			return 0, ErrNativeSourceTurnCallbacksUnavailable
+		}
 		if city := nearestOwnedCity(state, unit.OwnerID, unit.TileID); city != nil {
+			if city.NativeEconomy != nil {
+				return 0, ErrNativeEconomyUnavailable
+			}
+			if city.Population < 0 || city.Population >= math.MaxInt32 {
+				return 0, errors.New("legacy victory population exceeds source range")
+			}
 			previousPopulation := city.Population
 			city.Population++
 			recordAICityPopulation(state, *city, previousPopulation)
-			return 1
+			return 1, nil
 		}
 	}
-	return 0
+	return 0, nil
 }
 
 func nearestOwnedCity(state *State, ownerID, fromTileID string) *City {
@@ -302,7 +396,21 @@ func isBarbarianPlayer(state State, playerID string) bool {
 	return player.NationID == "CIVILIZATION_BARBARIAN" || player.NationID == "nation-barbarian" || player.NationID == "barbarian" || player.NationID == "vandals"
 }
 
+// Named legacy armies are not the defending cell. Even legacy command paths
+// must not enter/capture or announce victory while another living force remains.
+func combatCellHasDefenders(state State, attackerOwner, targetTileID string) bool {
+	for _, unit := range state.Units {
+		if unit.OwnerID != attackerOwner && unit.TileID == targetTileID && unit.TransportID == "" && !unit.InSpace && unitCurrentHealth(unit) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func armyCanCaptureTargetCity(state State, attackers Army, targetTileID string) bool {
+	if combatCellHasDefenders(state, attackers.OwnerID, targetTileID) {
+		return false
+	}
 	hasCity := false
 	for _, city := range state.Cities {
 		if city.TileID == targetTileID {
@@ -342,7 +450,22 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 	if len(targets) == 0 {
 		return bombardUndefendedCity(state, command.ActorPlayerID, unit, targetTile, payload, sources, runtime)
 	}
-	setWarState(state, unit.OwnerID, targets[0].OwnerID, true)
+	ctx := sources.context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := setWarStateContext(ctx, state, unit.OwnerID, targets[0].OwnerID, true); err != nil {
+		return "", nil, err
+	}
+	unit, err = ownedUnit(state, command.ActorPlayerID, payload.UnitID)
+	if err != nil {
+		return "", nil, err
+	}
+	targets = bombardEligibleTargets(*unit, bombardTargets(*state, command.ActorPlayerID, payload.TargetTileID))
+	if len(targets) == 0 {
+		return "", nil, errors.New("bombard target is unavailable")
+	}
+	defenderOwner := targets[0].OwnerID
 	activeDefenseHits := 0
 	interceptors := activeDefenseInterceptors(*state, command.ActorPlayerID, targets[0].OwnerID, *unit, origin)
 	for _, interceptor := range interceptors {
@@ -354,12 +477,8 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 		roll := combatRoll(state, sources)
 		attack := combatAttackValueWithRuntime(runtime, *interceptor, true)
 		if int(roll%1000) < attack*1000/(attack+defense) {
-			if unit.NativeHealth != nil {
-				if err := applyNativeUnitDamage(*state, unit, float64(combatDamage(*interceptor, *unit)), runtime); err != nil {
-					return "", nil, err
-				}
-			} else {
-				unit.Health -= combatDamage(*interceptor, *unit)
+			if err := applyOrdinaryCombatDamage(*state, unit, combatDamage(*interceptor, *unit), runtime, false); err != nil {
+				return "", nil, err
 			}
 			activeDefenseHits++
 		}
@@ -373,7 +492,9 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 		}
 		consumeFirstMove(unit)
 		markUnitSpecialAction(unit, runtime)
-		removeUnitAndCargo(state, unit.ID)
+		if err := removeUnitAndCargoContext(ctx, state, payload.UnitID, NativeUnitDeathBombard, defenderOwner, runtime); err != nil {
+			return "", nil, err
+		}
 		payloadJSON, _ := json.Marshal(struct {
 			UnitID            string `json:"unit_id"`
 			TargetTileID      string `json:"target_tile_id"`
@@ -393,12 +514,8 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 		roll := combatRoll(state, sources)
 		attack := combatAttackValueWithRuntime(runtime, *unit, true)
 		if int(roll%1000) < attack*1000/(attack+defense) {
-			if target.NativeHealth != nil {
-				if err := applyNativeUnitDamage(*state, target, float64(combatDamage(*unit, *target)), runtime); err != nil {
-					return "", nil, err
-				}
-			} else {
-				target.Health -= combatDamage(*unit, *target)
+			if err := applyOrdinaryCombatDamage(*state, target, combatDamage(*unit, *target), runtime, false); err != nil {
+				return "", nil, err
 			}
 			hits++
 		}
@@ -414,14 +531,28 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 	consumeFirstMove(unit)
 	markUnitSpecialAction(unit, runtime)
 	destroyed := 0
+	targetIDs := []string{}
 	for _, target := range bombardTargets(*state, command.ActorPlayerID, payload.TargetTileID) {
-		if unitCurrentHealth(*target) <= 0 {
-			removeUnitAndCargo(state, target.ID)
+		targetIDs = append(targetIDs, target.ID)
+	}
+	for _, id := range targetIDs {
+		target, exists := unitByID(*state, id)
+		if exists && unitCurrentHealth(*target) <= 0 {
+			if err := removeUnitAndCargoContext(ctx, state, id, NativeUnitDeathBombard, command.ActorPlayerID, runtime); err != nil {
+				return "", nil, err
+			}
 			destroyed++
 		}
 	}
-	if unitCurrentHealth(*unit) <= 0 || hasEffect(unit.Effects, EffectSingleUse) {
-		removeUnitAndCargo(state, unit.ID)
+	unit, alive := unitByID(*state, payload.UnitID)
+	if alive && (unitCurrentHealth(*unit) <= 0 || hasEffect(unit.Effects, EffectSingleUse)) {
+		cause, killer := NativeUnitDeathSingleUse, ""
+		if unitCurrentHealth(*unit) <= 0 {
+			cause, killer = NativeUnitDeathBombard, defenderOwner
+		}
+		if err := removeUnitAndCargoContext(ctx, state, payload.UnitID, cause, killer, runtime); err != nil {
+			return "", nil, err
+		}
 	}
 	payloadJSON, _ := json.Marshal(struct {
 		UnitID             string `json:"unit_id"`
@@ -430,7 +561,7 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 		Destroyed          int    `json:"destroyed"`
 		ActiveDefenseHits  int    `json:"active_defense_hits,omitempty"`
 		CounterBombardHits int    `json:"counter_bombard_hits,omitempty"`
-	}{UnitID: unit.ID, TargetTileID: payload.TargetTileID, Hits: hits, Destroyed: destroyed, ActiveDefenseHits: activeDefenseHits, CounterBombardHits: counterBombardHits})
+	}{UnitID: payload.UnitID, TargetTileID: payload.TargetTileID, Hits: hits, Destroyed: destroyed, ActiveDefenseHits: activeDefenseHits, CounterBombardHits: counterBombardHits})
 	return EventBombarded, payloadJSON, nil
 }
 
@@ -439,7 +570,22 @@ func bombardUndefendedCity(state *State, actorID string, unit *Unit, targetTile 
 	if city == nil || city.OwnerID == actorID || !unitCanBombardCity(*unit, *city, runtime) {
 		return "", nil, errors.New("bombard target is unavailable")
 	}
-	setWarState(state, actorID, city.OwnerID, true)
+	ctx := sources.context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := setWarStateContext(ctx, state, actorID, city.OwnerID, true); err != nil {
+		return "", nil, err
+	}
+	var err error
+	unit, err = ownedUnit(state, actorID, payload.UnitID)
+	if err != nil {
+		return "", nil, err
+	}
+	city = cityAtTile(state, payload.TargetTileID)
+	if city == nil {
+		return "", nil, errors.New("bombard target is unavailable")
+	}
 	probability := unit.Ranged - cityActualWallDefense(*city)
 	if probability < 0 {
 		probability = 0
@@ -464,7 +610,9 @@ func bombardUndefendedCity(state *State, actorID string, unit *Unit, targetTile 
 	consumeFirstMove(unit)
 	markUnitSpecialAction(unit, runtime)
 	if unitCurrentHealth(*unit) <= 0 || hasEffect(unit.Effects, EffectSingleUse) {
-		removeUnitAndCargo(state, unit.ID)
+		if err := removeUnitAndCargoContext(ctx, state, payload.UnitID, NativeUnitDeathSingleUse, "", runtime); err != nil {
+			return "", nil, err
+		}
 	}
 	payloadJSON, _ := json.Marshal(struct {
 		UnitID            string `json:"unit_id"`
@@ -561,7 +709,14 @@ func destroyRandomBombardableBuilding(state *State, city *City, sources Sources)
 	roll := combatRoll(state, sources)
 	removeIndex := candidates[int(roll%uint64(len(candidates)))]
 	removedID := city.Buildings[removeIndex].ID
-	city.Buildings = append(city.Buildings[:removeIndex], city.Buildings[removeIndex+1:]...)
+	removed, err := removeBuildingByIDInState(state, city, removedID)
+	if err != nil {
+		state.NativePhysicalOrderError = err
+		return ""
+	}
+	if !removed {
+		return ""
+	}
 	return removedID
 }
 
@@ -582,12 +737,8 @@ func counterBombard(state *State, sources Sources, attacker *Unit, defenders []*
 			roll := combatRoll(state, sources)
 			attack := combatAttackValueWithRuntime(runtime, *defender, true)
 			if int(roll%1000) < attack*1000/(attack+defense) {
-				if attacker.NativeHealth != nil {
-					if err := applyNativeUnitDamage(*state, attacker, float64(combatDamage(*defender, *attacker)), runtime); err != nil {
-						return hits, err
-					}
-				} else {
-					attacker.Health -= combatDamage(*defender, *attacker)
+				if err := applyOrdinaryCombatDamage(*state, attacker, combatDamage(*defender, *attacker), runtime, false); err != nil {
+					return hits, err
 				}
 				hits++
 			}
@@ -700,6 +851,59 @@ func canArmyFight(state State, attackers, defenders []*Unit) bool {
 	return false
 }
 
+func nativeCellFallbackCanArmyFight(state State, attackers, defenders []*Unit) bool {
+	if len(defenders) == 0 || defenders[0] == nil {
+		return false
+	}
+	// ArmyData::CanFight requires a positive melee member BEFORE its city and
+	// movement branches. Ranged-only support cannot initiate ordinary combat.
+	haveCombat := false
+	for _, attacker := range attackers {
+		if attacker != nil && attacker.Attack > 0 {
+			haveCombat = true
+			break
+		}
+	}
+	if !haveCombat {
+		return false
+	}
+	for _, city := range state.Cities {
+		if city.TileID == defenders[0].TileID {
+			return true
+		}
+	}
+	water := false
+	if tile, known := tileByID(state, defenders[0].TileID); known {
+		water = isWaterTerrain(tile.Terrain)
+	}
+	for _, attacker := range attackers {
+		if attacker == nil {
+			continue
+		}
+		for _, defender := range defenders {
+			if defender == nil {
+				continue
+			}
+			if hasEffect(defender.Effects, EffectSubmarine) && !hasEffect(attacker.Effects, EffectCanAttackUnderwater) {
+				continue
+			}
+			if attackerHasCanAttackMetadata(*attacker) {
+				seaAttackException := water && defender.Domain != DomainSea && defender.Domain != DomainAir && hasEffect(attacker.Effects, EffectCanAttackSea)
+				if attackerCanAttackTarget(*attacker, *defender) || seaAttackException {
+					return true
+				}
+				continue
+			}
+			// Explicit bare-legacy domain compatibility remains unavailable as a
+			// guess for the source's affirmative sea-attack exception above.
+			if attacker.Domain == "" || defender.Domain == "" || attacker.Domain == defender.Domain || attacker.Domain == DomainAmphibious || defender.Domain == DomainAmphibious {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func attackerHasCanAttackMetadata(attacker Unit) bool {
 	return hasEffect(attacker.Effects, EffectCanAttackLand) || hasEffect(attacker.Effects, EffectCanAttackSea) || hasEffect(attacker.Effects, EffectCanAttackAir) || hasEffect(attacker.Effects, EffectCanAttackSpace) || hasEffect(attacker.Effects, EffectCanAttackUnderwater)
 }
@@ -805,12 +1009,8 @@ func combatStrikeWithRuntime(state *State, sources Sources, attackers, defenders
 		roll := combatRoll(state, sources)
 		if int(roll%1000) < attack*1000/(attack+defense) {
 			damage := combatDamage(*attacker, *target)
-			if target.NativeHealth != nil {
-				if err := applyNativeUnitDamage(*state, target, float64(damage), runtime); err != nil {
-					return err
-				}
-			} else {
-				target.Health -= readinessAdjustedCombatDamage(*state, *target, damage)
+			if err := applyOrdinaryCombatDamage(*state, target, damage, runtime, true); err != nil {
+				return err
 			}
 		}
 	}
@@ -1006,18 +1206,32 @@ func combatDefenseModifier(state State, unit Unit, attacker Unit) int {
 }
 
 func combatDefenseModifierWithRuntime(state State, runtime *rules.RuntimeRules, unit Unit, attacker Unit) int {
-	modifier := combatModifierWithRuntime(state, runtime, unit, false)
-	modifier += tileImprovementDefenseModifier(state, unit)
-	cityWallDefense := cityWallDefenseAt(state, unit.TileID)
-	if hasEffect(attacker.Effects, EffectIgnoreCityWalls) {
-		modifier -= cityWallDefense
-	} else if cityWallDefense != 0 {
-		modifier += ownerEffectSum(state, attacker.OwnerID, EffectReduceCityWalls)
+	return combatDefenseModifierWithCity(state, runtime, unit, attacker, true)
+}
+
+func combatDefenseModifierWithCity(state State, runtime *rules.RuntimeRules, unit, attacker Unit, includeCity bool) int {
+	return combatDefenseModifierWithPolicies(state, runtime, unit, attacker, combatDefenseParts{city: includeCity, mounted: true, air: true, position: true})
+}
+
+type combatDefenseParts struct{ city, mounted, air, position bool }
+
+func combatDefenseModifierWithPolicies(state State, runtime *rules.RuntimeRules, unit, attacker Unit, parts combatDefenseParts) int {
+	modifier := combatModifierWithPosition(state, runtime, unit, false, parts.city, parts.position)
+	if parts.position {
+		modifier += tileImprovementDefenseModifier(state, unit)
 	}
-	if hasEffect(attacker.Effects, EffectMounted) {
+	if parts.city {
+		cityWallDefense := cityWallDefenseAt(state, unit.TileID)
+		if hasEffect(attacker.Effects, EffectIgnoreCityWalls) {
+			modifier -= cityWallDefense
+		} else if cityWallDefense != 0 {
+			modifier += ownerEffectSum(state, attacker.OwnerID, EffectReduceCityWalls)
+		}
+	}
+	if parts.mounted && hasEffect(attacker.Effects, EffectMounted) {
 		modifier += unit.Defense * effectValue(unit.Effects, EffectCombatDefenseVsMountedPercent) / 100
 	}
-	if attacker.Domain == DomainAir {
+	if parts.air && attacker.Domain == DomainAir {
 		modifier += unit.Defense * effectValue(unit.Effects, EffectCombatDefenseVsAirPercent) / 100
 	}
 	return modifier
@@ -1067,17 +1281,29 @@ func combatModifier(state State, unit Unit, attack bool) int {
 }
 
 func combatModifierWithRuntime(state State, runtime *rules.RuntimeRules, unit Unit, attack bool) int {
+	return combatModifierWithCity(state, runtime, unit, attack, true)
+}
+
+func combatModifierWithCity(state State, runtime *rules.RuntimeRules, unit Unit, attack, includeCity bool) int {
+	return combatModifierWithPosition(state, runtime, unit, attack, includeCity, true)
+}
+
+func combatModifierWithPosition(state State, runtime *rules.RuntimeRules, unit Unit, attack, includeCity, includePosition bool) int {
 	modifier := effectsModifierAgainst(unit.Effects, attack, "")
-	if !attack && unit.Fortified {
+	if includePosition && !attack && unit.Fortified {
 		modifier++
 	}
 	if !attack {
-		if tile, ok := tileByID(state, unit.TileID); ok {
-			modifier += terrainDefenseModifier(runtime, tile, unit.Defense)
+		if includePosition {
+			if tile, ok := tileByID(state, unit.TileID); ok {
+				modifier += terrainDefenseModifier(runtime, tile, unit.Defense)
+			}
 		}
-		for _, city := range state.Cities {
-			if city.TileID == unit.TileID {
-				modifier += effectsModifierAgainst(cityLocalEffects(state, city), false, "")
+		if includeCity {
+			for _, city := range state.Cities {
+				if city.TileID == unit.TileID {
+					modifier += effectsModifierAgainst(cityLocalEffects(state, city), false, "")
+				}
 			}
 		}
 	}

@@ -119,7 +119,7 @@ func EvaluateSettlementCandidates(ctx context.Context, frame SettlementObservati
 				// The admitted city-size public policy bounds IntRadius to64. Missing
 				// radius within the largest possible exclusion cannot certify a site.
 				uncertain = uncertain || settlementWithinRadius(frame.Grid, cell.X, cell.Y, city.X, city.Y, 129)
-			} else if settlementWithinRadius(frame.Grid, cell.X, cell.Y, city.X, city.Y, int64(2*(*city.InfluenceRadius)+1)) {
+			} else if settlementCityGrowthExcludes(frame.Grid, cell.X, cell.Y, city) {
 				candidate.CanSettle = false
 				candidate.BasedOnMemory = candidate.BasedOnMemory || city.Stale
 				break
@@ -179,6 +179,24 @@ func EvaluateSettlementCandidates(ctx context.Context, frame SettlementObservati
 	}
 	return result, nil
 }
+
+// SettlementExcludedByCurrentCity is the observer-relative city-growth
+// invalidation test (AI-001/020). False does not certify eligibility: stale or
+// hidden cities and missing radii cannot prove a new exclusion. A current city
+// at the target also independently satisfies Get_Invalid's HasCity branch.
+func SettlementExcludedByCurrentCity(frame SettlementObservation, x, y int) bool {
+	for _, city := range frame.Cities {
+		if !city.Stale && ((city.X == x && city.Y == y) || settlementCityGrowthExcludes(frame.Grid, x, y, city)) {
+			return true
+		}
+	}
+	return false
+}
+
+func settlementCityGrowthExcludes(grid AnalysisGridConfig, x, y int, city SettlementObservedCity) bool {
+	return city.InfluenceRadius != nil && settlementWithinRadius(grid, x, y, city.X, city.Y, 2*int64(*city.InfluenceRadius)+1)
+}
+
 func settlementWithinRadius(config AnalysisGridConfig, ax, ay, bx, by int, radius int64) bool {
 	dx := settlementAxisDistance(ax, bx, config.Width, config.WrapX)
 	if dx > radius {

@@ -11,11 +11,32 @@ import (
 // Fortified and FirstMove remain the sole entrenched/FIRST_MOVE fields. Missing
 // old flags are unknown; only the genuine constructor can establish false.
 type NativeUnitResetFlags struct {
-	Version                  string `json:"version"`
-	Entrenching              bool   `json:"entrenching"`
-	PerformedSpaceTransition bool   `json:"performed_space_transition"`
+	Begin                    *NativeUnitBeginFlags `json:"begin,omitempty"`
+	Version                  string                `json:"version"`
+	Entrenching              bool                  `json:"entrenching"`
+	PerformedSpaceTransition bool                  `json:"performed_space_transition"`
 }
 
+// Auxiliary UnitData flags; existing UsedActiveDefense/ActionState and
+// PerformedSpaceTransition remain their sole canonical fields.
+type NativeUnitBeginFlags struct {
+	Version            string `json:"version"`
+	UsedSpecialJustNow bool   `json:"used_special_just_now"`
+	TurnOver           bool   `json:"turn_over"`
+}
+
+func (p *NativeUnitBeginFlags) UnmarshalJSON(raw []byte) error {
+	type plain NativeUnitBeginFlags
+	var next plain
+	if err := decodeNativeGenesisObject(raw, &next); err != nil {
+		return err
+	}
+	if next.Version != rules.NativeUnitBeginVersion {
+		return ErrNativeUnitMovementUnavailable
+	}
+	*p = NativeUnitBeginFlags(next)
+	return nil
+}
 func (p *NativeUnitResetFlags) UnmarshalJSON(raw []byte) error {
 	type plain NativeUnitResetFlags
 	var next plain
@@ -32,7 +53,34 @@ func (p *NativeUnitResetFlags) UnmarshalJSON(raw []byte) error {
 // resetNativeSourceUnits is the private shared Player::ResetAllMovement kernel,
 // not callback admission or an alternative turn driver. The actual source
 // handler owns its invocation/order and may only publish the whole source trial.
+// Quiescent atomic entry retained for ordinary standalone callers. The global
+// session uses the private kernel, never validates/clones transient world state.
 func resetNativeSourceUnits(ctx context.Context, state *State, actor string, runtime *rules.RuntimeRules) error {
+	if ctx == nil || state == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	next, err := canonicalClone(*state)
+	if err != nil {
+		return err
+	}
+	copyAIObservationTrace(&next, *state)
+	if err := resetNativeSourceUnitsInTrial(ctx, &next, actor, runtime); err != nil {
+		return err
+	}
+	if err := ValidateState(next); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	*state = next
+	return nil
+}
+
+func resetNativeSourceUnitsInTrial(ctx context.Context, state *State, actor string, runtime *rules.RuntimeRules) error {
 	if ctx == nil || state == nil || runtime == nil || runtime.ContentHash != state.Rules.ContentHash || runtime.NativeUnitResetVersion != rules.NativeUnitResetVersion || state.NativeSourcePreflight {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -43,11 +91,6 @@ func resetNativeSourceUnits(ctx context.Context, state *State, actor string, run
 	if err != nil {
 		return err
 	}
-	next, err := canonicalClone(*state)
-	if err != nil {
-		return err
-	}
-	copyAIObservationTrace(&next, *state)
 	dead := make([]string, 0)
 	// Reset the entire actual m_all_units cohort BEFORE source KillList. A
 	// carrier's death must not prevent its cargo's earlier reset callback.
@@ -55,11 +98,11 @@ func resetNativeSourceUnits(ctx context.Context, state *State, actor string, run
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		unit, known := unitByID(next, id)
+		unit, known := unitByID(*state, id)
 		if !known || unit.OwnerID != actor {
 			return ErrNativePhysicalOrderUnknown
 		}
-		alive, err := resetNativeSourceUnit(ctx, &next, unit, runtime)
+		alive, err := resetNativeSourceUnit(ctx, state, unit, runtime)
 		if err != nil {
 			return err
 		}
@@ -73,24 +116,20 @@ func resetNativeSourceUnits(ctx context.Context, state *State, actor string, run
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if _, alive := unitByID(next, id); !alive {
+		if _, alive := unitByID(*state, id); !alive {
 			continue
 		} // actual earlier carrier death
 		if !nativeMaterialEnabled(runtime) {
 			return fmt.Errorf("source reset fuel death callbacks unavailable: %w", ErrNativeEconomyUnavailable)
 		}
-		if err := killNativeUnitInTrial(ctx, &next, id, NativeUnitDeathOutOfFuel, "", runtime); err != nil {
+		if err := killNativeUnitInTrial(ctx, state, id, NativeUnitDeathOutOfFuel, "", runtime); err != nil {
 			return err
 		}
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := ValidateState(next); err != nil {
-		return err
-	}
-	*state = next
-	return nil
+	return state.NativePhysicalOrderError
 }
 
 func resetNativeSourceUnit(ctx context.Context, state *State, unit *Unit, runtime *rules.RuntimeRules) (bool, error) {

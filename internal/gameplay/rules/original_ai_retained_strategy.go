@@ -83,6 +83,26 @@ func (p *OriginalAIProgram) NewRetainedStrategy(base string) (OriginalAIRetained
 	return state, nil
 }
 
+// AdvanceRetainedStrategyIdentity computes the same retained checkpoint when
+// the caller needs only its identity and not the effective field values.
+func (p *OriginalAIProgram) AdvanceRetainedStrategyIdentity(previous OriginalAIRetainedStrategy, overlays []string) (OriginalAIRetainedStrategy, error) {
+	next, err := p.prepareRetainedStrategyTransition(previous, overlays)
+	if err != nil {
+		return OriginalAIRetainedStrategy{}, err
+	}
+	// Strategy's only remaining error paths are inheritance lookups; preserve
+	// their order without building and discarding the effective field graph.
+	if _, err := p.chain("Strategy", next.Base); err != nil {
+		return OriginalAIRetainedStrategy{}, err
+	}
+	for _, id := range next.Overlays {
+		if _, err := p.chain("Strategy", id); err != nil {
+			return OriginalAIRetainedStrategy{}, err
+		}
+	}
+	return next, nil
+}
+
 // AdvanceRetainedStrategy implements NextStrategicState/ComputeCurrentStrategy:
 // MERGE into previous strategy, never SetStrategy(default) each turn. The base's
 // optional masks remain fixed. An empty candidate list retains every value.
@@ -94,34 +114,46 @@ func (p *OriginalAIProgram) NewRetainedStrategy(base string) (OriginalAIRetained
 // array shapes and masks. This bounds history by distinct pinned strategy IDs,
 // not game length. It is not a policy-priority sort or removal of stale effects.
 func (p *OriginalAIProgram) AdvanceRetainedStrategy(previous OriginalAIRetainedStrategy, overlays []string) (OriginalAIRetainedStrategy, *OriginalAIEffectiveRecord, error) {
+	next, err := p.prepareRetainedStrategyTransition(previous, overlays)
+	if err != nil {
+		return OriginalAIRetainedStrategy{}, nil, err
+	}
+	result, err := p.Strategy(next.Base, next.Overlays)
+	if err != nil {
+		return OriginalAIRetainedStrategy{}, nil, err
+	}
+	return next, result, nil
+}
+
+func (p *OriginalAIProgram) prepareRetainedStrategyTransition(previous OriginalAIRetainedStrategy, overlays []string) (OriginalAIRetainedStrategy, error) {
 	var zero OriginalAIRetainedStrategy
 	if p == nil || previous.CatalogHash != p.ContentHash() {
-		return zero, nil, fmt.Errorf("foreign retained source strategy catalog")
+		return zero, fmt.Errorf("foreign retained source strategy catalog")
 	}
 	if err := validateRetainedStrategy(previous); err != nil {
-		return zero, nil, err
+		return zero, err
 	}
 	if len(overlays) > MaxRetainedStrategyRecords {
-		return zero, nil, fmt.Errorf("retained source overlay batch exceeds bound")
+		return zero, fmt.Errorf("retained source overlay batch exceeds bound")
 	}
 	// Only canonical identity is read here. The actual composer below still
 	// resolves/owns every field; cloning full records for these checks is waste.
 	base, known := p.recordIdentity("Strategy", previous.Base)
 	if !known || base != previous.Base {
-		return zero, nil, fmt.Errorf("noncanonical/unavailable retained source base")
+		return zero, fmt.Errorf("noncanonical/unavailable retained source base")
 	}
 	combined := make([]string, 0, len(previous.Overlays)+len(overlays))
 	for _, id := range previous.Overlays {
 		recordID, known := p.recordIdentity("Strategy", id)
 		if !known || recordID != id {
-			return zero, nil, fmt.Errorf("noncanonical/unavailable retained source overlay")
+			return zero, fmt.Errorf("noncanonical/unavailable retained source overlay")
 		}
 		combined = append(combined, id)
 	}
 	for _, id := range overlays {
 		recordID, known := p.recordIdentity("Strategy", id)
 		if !known {
-			return zero, nil, fmt.Errorf("unavailable next source overlay")
+			return zero, fmt.Errorf("unavailable next source overlay")
 		}
 		combined = append(combined, recordID)
 	}
@@ -138,11 +170,7 @@ func (p *OriginalAIProgram) AdvanceRetainedStrategy(previous OriginalAIRetainedS
 	}
 	next := OriginalAIRetainedStrategy{Version: previous.Version, CatalogHash: previous.CatalogHash, Base: previous.Base, Overlays: retained}
 	if _, err := EncodeRetainedStrategy(next); err != nil {
-		return zero, nil, err
+		return zero, err
 	}
-	result, err := p.Strategy(next.Base, next.Overlays)
-	if err != nil {
-		return zero, nil, err
-	}
-	return next, result, nil
+	return next, nil
 }

@@ -74,6 +74,14 @@ func addOwnedContributor(total retail.Strength, unit visibility.UnitProjection, 
 	if err != nil {
 		return retail.Strength{}, err
 	}
+	if definition.TacticalClass != nil {
+		contribution, err := retail.SourceUnitStrength(*definition.TacticalClass, current, definition.ProductionCost)
+		if err != nil {
+			return retail.Strength{}, err
+		}
+		return sumOwnedContributor(total, contribution)
+	}
+	// Integer-only legacy profiles retain their existing materialized contract.
 	health := int(current) // source explicit sint32 HP cast, not display ceiling
 	attack, err := ownedArmyProduct(definition.Attack, health, definition.Firepower)
 	if err != nil {
@@ -94,6 +102,9 @@ func addOwnedContributor(total retail.Strength, unit visibility.UnitProjection, 
 	if definition.Ranged > 0 {
 		contribution.RangedUnits = 1
 	}
+	return sumOwnedContributor(total, contribution)
+}
+func sumOwnedContributor(total, contribution retail.Strength) (retail.Strength, error) {
 	for _, pair := range [][2]float64{{total.Attack, contribution.Attack}, {total.Defense, contribution.Defense}, {total.Ranged, contribution.Ranged}, {total.Value, contribution.Value}} {
 		if pair[0] > float64(maxExactOwnedStrength)-pair[1] {
 			return retail.Strength{}, fmt.Errorf("owned army sum exceeds exact safe strength range")
@@ -103,8 +114,7 @@ func addOwnedContributor(total retail.Strength, unit visibility.UnitProjection, 
 }
 func observeOwnGroup(ctx context.Context, key string, group observedOwnGroup, cargo map[string][]visibility.UnitProjection, definitions map[string]rules.RuntimeUnitDefinition) (OwnedArmyAgent, error) {
 	result := OwnedArmyAgent{Kind: group.kind, EntityID: group.id, TileID: group.tile, InSpace: group.space, Civilian: true, Agent: retail.AllocationAgent{ID: key, Executable: true, NeedsOrders: true}}
-	class := retail.AgentClassFacts{}
-	nuclear := false
+	classTypes := make([]rules.RuntimeUnitDefinition, 0, len(group.members))
 	result.Agent.Strength.Agents = int64(len(group.members))
 	for _, unit := range group.members {
 		if err := ctx.Err(); err != nil {
@@ -114,15 +124,7 @@ func observeOwnGroup(ctx context.Context, key string, group observedOwnGroup, ca
 		profile := definition.OriginalClass
 		result.UnitIDs = append(result.UnitIDs, unit.ID)
 		result.Civilian = result.Civilian && profile.Civilian
-		class.Special = class.Special || !profile.VisionStandard || definition.Attack <= 0
-		class.CanAttack = class.CanAttack || definition.Attack > 0
-		class.CanDefend = class.CanDefend || definition.Defense > 0
-		class.Capture = class.Capture || profile.CanCaptureCity
-		class.ZOC = class.ZOC || definition.ZOC
-		class.Bombard = class.Bombard || profile.CanBombard
-		class.Sea = class.Sea || profile.SeaMovement
-		class.Transport = class.Transport || definition.TransportCapacity > 0
-		nuclear = nuclear || profile.Nuclear
+		classTypes = append(classTypes, definition)
 		loaded := cargo[unit.ID]
 		empty := int64(definition.TransportCapacity) - int64(len(loaded))
 		if empty < 0 || result.Agent.Strength.Transport > math.MaxInt32-empty {
@@ -147,15 +149,11 @@ func observeOwnGroup(ctx context.Context, key string, group observedOwnGroup, ca
 			result.Agent.Strength = updated
 		}
 	}
-	if nuclear {
-		class.Special = true
-		class.CanAttack = false
-		class.CanDefend = false
-		class.Capture = false
-		class.ZOC = false
-		class.Bombard = false
+	class, err := retail.ClassifySourceArmyTypes(ctx, classTypes)
+	if err != nil {
+		return OwnedArmyAgent{}, err
 	}
-	result.Agent.Class = retail.AgentClass(class)
+	result.Agent.Class = class
 	return result, nil
 }
 func observedOwnOrders(ctx context.Context, projection visibility.Projection, units map[string]visibility.UnitProjection, groups map[string]*observedOwnGroup) (map[string]bool, error) {

@@ -17,8 +17,13 @@ const NativeEconomyGeometry = "ctp-server-rectangular-city-radius-v1"
 const NativeEconomyDefaultMod = "ctp2-source-default-city-happiness-v1"
 
 const NativeGoldStatsVersion = "ctp2-source-gold-statistics-v1"
+const NativeSocialPolicyVersion = "ctp2-source-social-policy-v1"
 
 type RuntimeNativeEconomy struct {
+	Revolt              *NativeRevoltConstants             `json:"revolt,omitempty"`
+	VictorySlavery      *NativeVictorySlavery              `json:"victory_slavery,omitempty"`
+	PlayerHappiness     *RuntimeNativePlayerHappiness      `json:"player_happiness,omitempty"`
+	SocialPolicyVersion string                             `json:"social_policy_version,omitempty"`
 	GoldStatsVersion    string                             `json:"gold_stats_version,omitempty"`
 	Infection           *NativeEconomicInfection           `json:"infection,omitempty"`
 	WorldEcology        *NativeWorldEcology                `json:"world_ecology,omitempty"`
@@ -238,11 +243,30 @@ func (p *RuntimeNativeEconomy) UnmarshalJSON(raw []byte) error {
 
 func ValidateNativeEconomy(runtime RuntimeRules) error {
 	p := runtime.NativeEconomy
+	if p != nil {
+		if err := validateNativeRevoltConstants(p.Revolt); err != nil {
+			return err
+		}
+	}
 	if p == nil {
 		return nil
 	}
 	if !knownNativeEconomyVersion(p.Version) || p.Geometry != NativeEconomyGeometry || p.ModPolicy != NativeEconomyDefaultMod || runtime.PopulationVersion != "" {
 		return fmt.Errorf("unsupported/ambiguous native economy profile")
+	}
+	if err := ValidateNativeVictorySlavery(p.VictorySlavery); err != nil {
+		return err
+	}
+	if p.PlayerHappiness != nil {
+		if p.Version != NativeEconomyVersionV2 {
+			return fmt.Errorf("player happiness requires native country history")
+		}
+		if err := ValidateNativePlayerHappiness(p.PlayerHappiness); err != nil {
+			return err
+		}
+	}
+	if p.SocialPolicyVersion != "" && (p.SocialPolicyVersion != NativeSocialPolicyVersion || p.Version != NativeEconomyVersionV2 || p.PipelineVersion != NativeEconomicPipelineV1) {
+		return fmt.Errorf("unsupported native social-policy effects")
 	}
 	if p.GoldStatsVersion != "" && (p.GoldStatsVersion != NativeGoldStatsVersion || p.Version != NativeEconomyVersionV2) {
 		return fmt.Errorf("unsupported native Gold statistics profile")

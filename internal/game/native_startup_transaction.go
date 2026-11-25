@@ -39,5 +39,11 @@ func initialNativeGameplayStateInTx(ctx context.Context, tx *sqlx.Tx, snapshot w
 	if _, err := tx.ExecContext(ctx, insertBarbarianActorQuery, snapshot.GameID, accountID); err != nil {
 		return engine.State{}, fmt.Errorf("provision native source0 membership: %w", err)
 	}
-	return initialGameplayStateWithNativeSetup(ctx, snapshot, style, pin, players, NativeConstructionOptions{NeutralPlayerID: fmt.Sprintf("account-%d", accountID)})
+	options := NativeConstructionOptions{NeutralPlayerID: fmt.Sprintf("account-%d", accountID)}
+	// Explicit trusted server-source-v1 adapter policy, independent of HTTP turn
+	// style and the roster-derived NetworkGame victory restriction.
+	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		options.SourceHostPolicy = engine.NativeSourceHostStandaloneHeadless
+	}
+	return initialGameplayStateWithNativeSetup(ctx, snapshot, style, pin, players, options)
 }

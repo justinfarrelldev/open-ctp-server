@@ -7,15 +7,15 @@ import (
 	"strings"
 )
 
-// Only the new optional source-order marker gains strict admission. Legacy
-// arrays keep their existing decoder/canonical lexical-order semantics.
+// Optional source-order and Begin flags gain strict admission. Legacy arrays
+// keep their existing decoder/canonical lexical-order semantics.
 func (a *Army) UnmarshalJSON(raw []byte) error {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	token, err := decoder.Token()
 	if err != nil || token != json.Delim('{') {
 		return fmt.Errorf("army requires object")
 	}
-	seen := false
+	seen := map[string]bool{}
 	for decoder.More() {
 		key, err := decoder.Token()
 		if err != nil {
@@ -25,11 +25,18 @@ func (a *Army) UnmarshalJSON(raw []byte) error {
 		if err := decoder.Decode(&value); err != nil {
 			return err
 		}
-		if strings.EqualFold(key.(string), "member_order_version") {
-			if seen || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
-				return fmt.Errorf("duplicate/null army source member order")
+		field := ""
+		for _, name := range []string{"member_order_version", "native_begin", "native_orders"} {
+			if strings.EqualFold(key.(string), name) {
+				field = name
+				break
 			}
-			seen = true
+		}
+		if field != "" {
+			if seen[field] || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+				return fmt.Errorf("duplicate/null army source %s", field)
+			}
+			seen[field] = true
 		}
 	}
 	type plain Army

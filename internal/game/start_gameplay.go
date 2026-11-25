@@ -84,6 +84,13 @@ func retailRuntimePin(dataDir string, options ...string) (engine.RulesPin, error
 	if strings.TrimSpace(dataDir) == "" {
 		return engine.RulesPin{}, fmt.Errorf("%s is required when %s=retail", retailGameDataEnv, retailRulesModeEnv)
 	}
+	switch profile := os.Getenv(nativeProductionProfileEnv); profile {
+	case "": // Existing retail pins retain their exact legacy composition.
+	case nativeProductionProfileSourceV1:
+		return nativeProductionRuntimePin(dataDir, options)
+	default:
+		return engine.RulesPin{}, fmt.Errorf("unsupported %s %q", nativeProductionProfileEnv, profile)
+	}
 	db, err := rules.LoadRetailRulesFromDirectory(dataDir)
 	if err != nil {
 		return engine.RulesPin{}, err

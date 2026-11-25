@@ -11,20 +11,25 @@ const OriginalCityDefenseVersion = "ctp2-2003-city-defense-v1"
 // Building bonuses retain the OPTIONAL native double and original database
 // ordinal; runtime production sorting/rounded combat percentages are unrelated.
 type RuntimeBuildingDefense struct {
-	Version          string  `json:"version"`
-	SourceIndex      int     `json:"source_index"`
-	DefendersPercent float64 `json:"defenders_percent"`
+	WallPolicy       *RuntimeBuildingWallPolicy `json:"wall_policy,omitempty"`
+	Version          string                     `json:"version"`
+	SourceIndex      int                        `json:"source_index"`
+	DefendersPercent float64                    `json:"defenders_percent"`
 }
 
 // Government DefenseCoef is already an exact public double. This marker admits
 // its native presence/version, avoiding a second contradictory coefficient.
 type RuntimeGovernmentDefense struct {
-	Version string `json:"version"`
+	Version           string `json:"version"`
+	WallPolicyVersion string `json:"wall_policy_version,omitempty"`
 }
 
 func validateBuildingDefense(profile *RuntimeBuildingDefense) error {
 	if profile == nil {
 		return nil
+	}
+	if err := validateBuildingWallPolicy(profile.WallPolicy); err != nil {
+		return err
 	}
 	if profile.Version != OriginalCityDefenseVersion || profile.SourceIndex < 1 || profile.SourceIndex > 1<<20 || math.IsNaN(profile.DefendersPercent) || math.IsInf(profile.DefendersPercent, 0) {
 		return fmt.Errorf("invalid native building defense profile")
@@ -34,6 +39,9 @@ func validateBuildingDefense(profile *RuntimeBuildingDefense) error {
 func validateGovernmentDefense(government RuntimeGovernmentDefinition) error {
 	if government.OriginalDefense == nil {
 		return nil
+	}
+	if v := government.OriginalDefense.WallPolicyVersion; v != "" && v != CorrectedCityWallPolicyVersion {
+		return fmt.Errorf("unsupported government city wall policy")
 	}
 	if government.OriginalDefense.Version != OriginalCityDefenseVersion || math.IsNaN(government.DefenseCoef) || math.IsInf(government.DefenseCoef, 0) {
 		return fmt.Errorf("invalid native government defense profile")

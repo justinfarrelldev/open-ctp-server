@@ -142,9 +142,23 @@ func decodeEvidence(raw []byte, dest any) error {
 	return nil
 }
 
-// NormalizeAIEvidencePayload admits only closed early scalar bodies. It excludes
-// ignored command fields, arbitrary private data and floating-number coercions.
+// NormalizeAIEvidencePayload admits closed typed country bodies. It excludes
+// ignored/private fields and floating-number coercions. Social normalization
+// does NOT expand the historical five-family V1 ordinary-body journal; source
+// callbacks resume from their real ordinary return, not an invented old history.
 func NormalizeAIEvidencePayload(kind string, raw json.RawMessage) (json.RawMessage, error) {
+	if kind == CommandSetSocialPolicy {
+		var p setSocialPolicyPayload
+		if err := decodeNativeEconomyCache(raw, &p); err != nil {
+			return nil, err
+		}
+		for _, v := range []int{p.Workday, p.Wages, p.Rations} {
+			if v < -10 || v > 10 {
+				return nil, fmt.Errorf("invalid typed social evidence level")
+			}
+		}
+		return json.Marshal(map[string]int{"workday": p.Workday, "wages": p.Wages, "rations": p.Rations})
+	}
 	key, err := evidencePayloadField(kind)
 	if err != nil {
 		return nil, err
@@ -466,6 +480,17 @@ func cloneAIEvidenceRejections(input []AIRejectionObservation) []AIRejectionObse
 // Authenticate those actual typed values only; never copy ignored/private data
 // into history. Proof payloads themselves still require the closed shape above.
 func normalizeAIEvidenceCommandPayload(kind string, raw json.RawMessage) (json.RawMessage, error) {
+	if kind == CommandSetSocialPolicy {
+		var p setSocialPolicyPayload
+		if err := json.Unmarshal(raw, &p); err != nil {
+			return nil, err
+		}
+		typed, err := json.Marshal(p)
+		if err != nil {
+			return nil, err
+		}
+		return NormalizeAIEvidencePayload(kind, typed)
+	}
 	field, err := evidencePayloadField(kind)
 	if err != nil {
 		return nil, err

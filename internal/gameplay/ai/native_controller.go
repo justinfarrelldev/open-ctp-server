@@ -15,11 +15,12 @@ import (
 // BlockedPhase never means completion or permission to fall back to heuristics.
 // Canonical lifecycle/retained policy remains exclusively in OwnNativeParticipant.
 type NativeParticipantStep struct {
-	Command      *Candidate
-	CommandID    string
-	Work         *engine.AIWorkTransition
-	BlockedPhase engine.NativeParticipantPhase
-	completed    []engine.NativeParticipantPhase
+	Command           *Candidate
+	CommandID         string
+	Work              *engine.AIWorkTransition
+	BlockedPhase      engine.NativeParticipantPhase
+	SourceDisposition engine.NativeParticipantPolicyDisposition `json:"-"`
+	completed         []engine.NativeParticipantPhase
 }
 
 // One real source-selected body per drive. A native country callback is not an
@@ -28,6 +29,9 @@ type NativeParticipantStep struct {
 func (d *Driver) driveNativeParticipant(ctx context.Context, gameID int64, actor string, in ControllerInput) (Result, error) {
 	if in.GameID != gameID || in.Projection.ViewerPlayerID != actor || in.NativeProfile != rules.NativeParticipantLifecycleVersion || in.NativeProgram == nil {
 		return Result{}, fmt.Errorf("native driver controller input is unavailable or rebound")
+	}
+	if in.NativeProposalWaiting && in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && in.SourceCallback == nil {
+		return Result{Revision: in.Projection.Revision}, nil
 	}
 	step, err := PlanNativeParticipant(ctx, in, in.NativeProgram)
 	if err != nil {
@@ -64,7 +68,7 @@ func nativeParticipantPolicy(ctx context.Context, in ControllerInput, program *r
 		return zero, err
 	}
 	cursor, identity := in.Projection.OwnNativeParticipant, in.Projection.OwnNativeIdentity
-	if cursor == nil || identity == nil || cursor.Version != rules.NativeParticipantLifecycleVersion || identity.PlayerID != in.Projection.ViewerPlayerID || identity.GameID != in.GameID || identity.RulesHash != in.RulesHash || identity.CatalogHash != in.CatalogHash || cursor.PlayerID != identity.PlayerID || cursor.Genesis.Turn != identity.CreatedTurn || cursor.Genesis.Turn < 1 || cursor.Genesis.Turn > in.Projection.Turn || cursor.Genesis.Revision < 0 || cursor.Genesis.Revision > in.Projection.Revision || cursor.Genesis.Sequence < 0 || cursor.Genesis.Sequence > in.EventSequence || cursor.Turn != cursor.Genesis.Turn || cursor.Invocation != 1 {
+	if cursor == nil || identity == nil || cursor.Version != rules.NativeParticipantLifecycleVersion || identity.PlayerID != in.Projection.ViewerPlayerID || identity.GameID != in.GameID || identity.RulesHash != in.RulesHash || identity.CatalogHash != in.CatalogHash || cursor.PlayerID != identity.PlayerID || cursor.Genesis.Turn != identity.CreatedTurn || cursor.Genesis.Turn < 1 || cursor.Genesis.Turn > in.Projection.Turn || cursor.Genesis.Revision < 0 || cursor.Genesis.Revision > in.Projection.Revision || cursor.Genesis.Sequence < 0 || cursor.Genesis.Sequence > in.EventSequence || !nativeControllerInvocationMatches(in) {
 		return zero, fmt.Errorf("native controller requires actual owned source birth/cursor")
 	}
 	hash, err := engine.NativePlayerIdentityHash(*identity)
@@ -75,8 +79,11 @@ func nativeParticipantPolicy(ctx context.Context, in ControllerInput, program *r
 	if err != nil {
 		return zero, err
 	}
-	if !reflect.DeepEqual(initial, cursor.Genesis.InitialStrategy) || !reflect.DeepEqual(cursor.CurrentStrategy, initial) {
-		return zero, fmt.Errorf("native country cursor constructor/retained policy changed")
+	if !reflect.DeepEqual(initial, cursor.Genesis.InitialStrategy) {
+		return zero, fmt.Errorf("native country cursor constructor policy changed")
+	}
+	if err := validateOwnedNativeRetainedPolicy(in, program, initial); err != nil {
+		return zero, err
 	}
 	root, err := controllerWorkRoot(ctx, in)
 	if err != nil {
@@ -84,6 +91,17 @@ func nativeParticipantPolicy(ctx context.Context, in ControllerInput, program *r
 	}
 	if _, present := root[strategicCheckpointWorkKey]; present {
 		return zero, fmt.Errorf("native canonical source cursor cannot import private strategic authority")
+	}
+	if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && in.SourceCallback != nil && in.SourceCallback.EventKind == engine.NativeSourceEventProcessMatches && in.SourceCallback.Callback == engine.NativeSourceCallbackMatchResources {
+		// An independently admitted physical task does not read tax/research/
+		// government choices. Retained birth/strategy/work validation above is
+		// still required; task data itself is neither a callback nor a body grant.
+		return zero, nil
+	}
+	if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && in.SourceCallback != nil && in.SourceCallback.EventKind == engine.NativeSourceEventEndTurn && in.SourceCallback.Callback == engine.NativeSourceCallbackPlayerEnd {
+		// The actual Director closeout has no tax/research/government reads.
+		// Do not require unrelated early-country getters in a later strategy.
+		return zero, nil
 	}
 	return compileEarlyCadencePolicy(ctx, program, RetainedOriginalStrategicPolicy{PersonalityID: identity.PersonalityID, Composition: cursor.CurrentStrategy})
 }
@@ -96,6 +114,17 @@ func PlanNativeParticipant(ctx context.Context, in ControllerInput, program *rul
 	policy, err := nativeParticipantPolicy(ctx, in, program)
 	if err != nil {
 		return zero, err
+	}
+	if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		if in.SourceCallback != nil {
+			switch in.SourceCallback.Callback {
+			case engine.NativeSourceCallbackMatchResources:
+				return planNativeSourceMatchingTask(ctx, in, program, in.NativeMatchingTask)
+			case engine.NativeSourceCallbackNewProposal, engine.NativeSourceCallbackRejectProposal:
+				return planNativeSourceProposalTask(ctx, in, in.NativeProposalTask)
+			}
+		}
+		return planNativeCountryCallback(ctx, in, program, policy)
 	}
 	cursor := in.Projection.OwnNativeParticipant
 	step := NativeParticipantStep{BlockedPhase: cursor.Phase}
@@ -184,6 +213,49 @@ func NewNativeParticipantProgressFactory(ctx context.Context, in ControllerInput
 		} else if request.SourceCallback != nil || in.SourceCallback != nil || in.NativeSourceEventsVersion != "" {
 			return nil, fmt.Errorf("native factory source selector/reference mismatch")
 		}
+		if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+			if in.SourceCallback.Callback == engine.NativeSourceCallbackMapAnalysis {
+				analysis, err := produceNativeSourceMap(ctx, in, *in.SourceCallback)
+				if err != nil {
+					return nil, err
+				}
+				return engine.NewNativeParticipantMapAdmission(request, analysis)
+			}
+			var step NativeParticipantStep
+			var err error
+			if in.SourceCallback.Callback == engine.NativeSourceCallbackMatchResources {
+				var task *engine.NativeSourceMatchingTask
+				task, err = request.NativeSourceMatchingTask()
+				if err == nil && !reflect.DeepEqual(task, in.NativeMatchingTask) {
+					err = fmt.Errorf("native matching input differs from sealed source task")
+				}
+				if err == nil {
+					step, err = planNativeSourceMatchingTask(ctx, in, program, task)
+				}
+			} else if in.SourceCallback.Callback == engine.NativeSourceCallbackNewProposal || in.SourceCallback.Callback == engine.NativeSourceCallbackRejectProposal {
+				var task *engine.NativeSourceProposalTask
+				task, err = request.NativeSourceProposalTask(ctx)
+				if err == nil && !reflect.DeepEqual(task, in.NativeProposalTask) {
+					err = fmt.Errorf("native proposal input differs from sealed source task")
+				}
+				if err == nil {
+					step, err = planNativeSourceProposalTask(ctx, in, task)
+				}
+			} else {
+				step, err = PlanNativeParticipant(ctx, in, program)
+			}
+			if err != nil {
+				return nil, err
+			}
+			if step.SourceDisposition != engine.NativeParticipantPolicyProposeBody {
+				return engine.NewNativeParticipantPolicyAdmission(request, step.SourceDisposition, nil)
+			}
+			payload, err := engine.NormalizeNativeSourceBodyPayload(step.Command.Type, step.Command.Payload)
+			if err != nil {
+				return nil, err
+			}
+			return engine.NewNativeParticipantPolicyAdmission(request, engine.NativeParticipantPolicyProposeBody, &engine.NativeParticipantPolicyBody{Type: step.Command.Type, Payload: payload, CommandID: step.CommandID, Work: step.Work})
+		}
 		step, err := PlanNativeParticipant(ctx, in, program)
 		if err != nil {
 			return nil, err
@@ -204,4 +276,89 @@ func NewNativeParticipantProgressFactory(ctx context.Context, in ControllerInput
 		}
 		return engine.NewNativeParticipantProgressAdmission(request, step.completed)
 	}
+}
+
+// This selected source path evaluates only the ACTUAL current country callback.
+// Known no-choice is explicit; Map/missing facts are never a completed callback.
+func planNativeCountryCallback(ctx context.Context, in ControllerInput, program *rules.OriginalAIProgram, policy earlyCadencePolicy) (NativeParticipantStep, error) {
+	cursor := in.Projection.OwnNativeParticipant
+	step := NativeParticipantStep{BlockedPhase: cursor.Phase, SourceDisposition: engine.NativeParticipantPolicyUnavailable}
+	if in.SourceCallback == nil || cursor.Pending != nil {
+		return step, nil
+	}
+	callbacks := map[engine.NativeParticipantPhase]engine.NativeSourceCallbackKind{engine.NativeParticipantPhaseGovernment: engine.NativeSourceCallbackGovernment, engine.NativeParticipantPhasePublicWorks: engine.NativeSourceCallbackPublicWorks, engine.NativeParticipantPhaseScience: engine.NativeSourceCallbackScience, engine.NativeParticipantPhaseResearch: engine.NativeSourceCallbackResearch, engine.NativeParticipantPhaseMap: engine.NativeSourceCallbackBeginReadiness}
+	required, ok := callbacks[cursor.Phase]
+	if cursor.Phase == engine.NativeParticipantPhaseMap && (in.SourceCallback.Callback == engine.NativeSourceCallbackBeginSliders || in.SourceCallback.Callback == engine.NativeSourceCallbackSliderSearch || in.SourceCallback.Callback == engine.NativeSourceCallbackDiplomaticSelect || in.SourceCallback.Callback == engine.NativeSourceCallbackPlayerEnd) {
+		required, ok = in.SourceCallback.Callback, true
+	}
+	if !ok || required != in.SourceCallback.Callback {
+		return step, nil
+	}
+	var known bool
+	var command *Candidate
+	var err error
+	switch cursor.Phase {
+	case engine.NativeParticipantPhaseGovernment:
+		d, e := PlanOwnedGovernment(ctx, in, &OriginalGovernmentPolicy{hash: in.CatalogHash, order: policy.Government})
+		known, command, err = d.Known, d.Command, e
+	case engine.NativeParticipantPhasePublicWorks:
+		known, command, err = planEarlyCadenceFiscal(ctx, in, EarlyCadencePublicWorks, policy)
+	case engine.NativeParticipantPhaseScience:
+		known, command, err = planEarlyCadenceFiscal(ctx, in, EarlyCadenceScience, policy)
+	case engine.NativeParticipantPhaseResearch:
+		d, e := PlanOwnedResearch(ctx, in, &OriginalResearchPolicy{hash: in.CatalogHash, personalityID: in.Projection.OwnNativeIdentity.PersonalityID, order: policy.Research, trust: policy.Trust})
+		known, command, err = d.Known, d.Command, e
+	case engine.NativeParticipantPhaseMap:
+		if in.SourceCallback.Callback == engine.NativeSourceCallbackPlayerEnd {
+			// Proposal only. Engine admission independently requires the actual
+			// final-match Director cause and its real current EndTurn GEV.
+			if in.SourceCallback.EventKind != engine.NativeSourceEventEndTurn {
+				return step, nil
+			}
+			known, command = true, &Candidate{Type: engine.CommandPass, Payload: json.RawMessage(`{}`)}
+			break
+		}
+		if in.SourceCallback.Callback == engine.NativeSourceCallbackDiplomaticSelect {
+			known, command, err = planNativeSourceFollowThrough(in)
+			break
+		}
+		if in.SourceCallback.Callback == engine.NativeSourceCallbackBeginSliders || in.SourceCallback.Callback == engine.NativeSourceCallbackSliderSearch {
+			known, command, err = planNativeSourceSliders(ctx, in, program, in.SourceCallback.Callback == engine.NativeSourceCallbackBeginSliders)
+			break
+		}
+		// The unfinished parent still uses the OLD retained strategy: queued
+		// GLOBAL TAIL selectors have not executed. Do not select one inline.
+		_, strategy, e := program.AdvanceRetainedStrategy(cursor.CurrentStrategy, nil)
+		if e != nil {
+			return NativeParticipantStep{}, e
+		}
+		readiness, e := CompileOriginalReadinessPolicy(ctx, program, strategy)
+		if e != nil {
+			return NativeParticipantStep{}, e
+		}
+		d, e := PlanOwnedReadiness(ctx, in, readiness)
+		known, command, err = d.Known, d.Command, e
+	}
+	if err != nil {
+		return NativeParticipantStep{}, err
+	}
+	if !known {
+		return step, nil
+	}
+	step.SourceDisposition = engine.NativeParticipantPolicyKnownNone
+	if command == nil {
+		return step, nil
+	}
+	root, err := controllerWorkRoot(ctx, in)
+	if err != nil {
+		return NativeParticipantStep{}, err
+	}
+	work, err := prepareControllerRootWork(in, root)
+	if err != nil {
+		return NativeParticipantStep{}, err
+	}
+	step.Command, step.Work = command, work
+	step.CommandID = fmt.Sprintf("native-country:%s:%d:%d:%d:%d:%s:source:%d:%d", cursor.NativeIdentityHash, cursor.Invocation, cursor.Turn, in.Projection.Revision, in.EventSequence, cursor.Phase, in.SourceCallback.EventSerial, in.SourceCallback.FrameGeneration)
+	step.SourceDisposition = engine.NativeParticipantPolicyProposeBody
+	return step, nil
 }

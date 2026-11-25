@@ -21,7 +21,10 @@ import (
 // Update's complete current call graph is separately reviewed/documented: sight,
 // terrain/yields/city art/river/native display, never future journey intent.
 func TestRetainedOrderObservationReviewedSelectorInventory(t *testing.T) {
-	want := []string{"engine/engine.go:cloneStateForNormalization", "engine/engine.go:normalizeState", "engine/movement_pruning_preparation.go:prepareMovementOrderValidator", "engine/retained_movement.go:applyMovementOrder", "engine/retained_movement.go:cancelMovementForUnit", "engine/retained_movement.go:advanceMovementOrdersForActor", "engine/retained_movement.go:pruneMovementOrders", "engine/retained_movement.go:validateMovementOrders", "visibility/request_update.go:unchangedLocalObservationInputs", "visibility/visibility.go:projectContextPrepared", "visibility/visibility.go:legalActions"}
+	// The native country proof is an execution-only, deny-only reader. Its
+	// callback publishes native roots, which remain in the exact comparison;
+	// neither it nor its callers produce fog/LOS/tile observation data.
+	want := []string{"engine/engine.go:cloneStateForNormalization", "engine/engine.go:normalizeState", "engine/movement_pruning_preparation.go:prepareMovementOrderValidator", "engine/native_source_neutral_uncertainty.go:nativeSourceIdleWarConsumerFactsWithHistory", "engine/retained_movement.go:applyMovementOrder", "engine/retained_movement.go:cancelMovementForUnit", "engine/retained_movement.go:advanceMovementOrdersForActor", "engine/retained_movement.go:pruneMovementOrders", "engine/retained_movement.go:validateMovementOrders", "visibility/request_update.go:unchangedLocalObservationInputs", "visibility/visibility.go:projectContextPrepared", "visibility/visibility.go:legalActions"}
 	sort.Strings(want)
 	seen := map[string]bool{}
 	fset := token.NewFileSet()

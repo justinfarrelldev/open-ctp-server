@@ -111,6 +111,10 @@ func ConstructNativeParticipant(ctx context.Context, state State, setup NativePa
 	}
 	// Own only structures that can change: no per-participant world/vision clone.
 	candidate := state
+	// The economic constructor appends the new actor to an existing trader
+	// roster. Its container must belong to this trial even if a later identity
+	// or physical-roster check rejects the birth.
+	candidate.NativeTradeRoutes = cloneNativeTradeState(state.NativeTradeRoutes)
 	rng := *state.RetailRNG
 	candidate.RetailRNG = &rng
 	candidate.Players = append(append([]Player(nil), state.Players...), Player{ID: setup.PlayerID, NationID: setup.NationID, Lifecycle: PlayerActive, Controller: setup.Controller, NativeIndex: newNativeConstructorInt(setup.NativeIndex)})
@@ -121,6 +125,22 @@ func ConstructNativeParticipant(ctx context.Context, state State, setup NativePa
 	candidate.Nations = append(append([]Nation(nil), state.Nations...), Nation{ID: setup.NationID, CivilizationID: setup.CivilizationID, LeaderName: leader, Gold: difficulty.StartingGold, CurrentAgeID: first.ID})
 	nation := &candidate.Nations[len(candidate.Nations)-1]
 	owned := map[string]bool{}
+	birthKnowledge := int32(0)
+	grantInitial := func(id string) error {
+		if nativeAdvanceKnowledgeSelected(&runtime) {
+			advance, known := runtime.Advance(id)
+			if !known {
+				return fmt.Errorf("native initial knowledge outside pinned advance DB")
+			}
+			var err error
+			birthKnowledge, err = addNativeAdvanceKnowledge(birthKnowledge, advance)
+			if err != nil {
+				return err
+			}
+		}
+		owned[id] = true
+		return nil
+	}
 	last := ""
 	if start.Index == first.Index {
 		cap, granted := profile.MaxHumanAdvances, 0
@@ -136,7 +156,9 @@ func ConstructNativeParticipant(ctx context.Context, state State, setup NativePa
 				give = candidate.RetailRNG.Next(100) < threshold
 			}
 			if give {
-				owned[chance.AdvanceID] = true
+				if err := grantInitial(chance.AdvanceID); err != nil {
+					return State{}, err
+				}
 				last = chance.AdvanceID
 				granted++
 			}
@@ -155,7 +177,9 @@ func ConstructNativeParticipant(ctx context.Context, state State, setup NativePa
 				return State{}, fmt.Errorf("native initial advance age unavailable")
 			}
 			if age.Index < start.Index {
-				owned[advance.ID] = true
+				if err := grantInitial(advance.ID); err != nil {
+					return State{}, err
+				}
 				last = advance.ID
 			}
 		}
@@ -186,11 +210,25 @@ func ConstructNativeParticipant(ctx context.Context, state State, setup NativePa
 	}
 	if runtime.PlayerFiscalInitialization != nil {
 		initializeSelectedPlayerFiscalState(nation, &runtime)
-	} else if err := initializeLegacyNativeGovernment(nation, &runtime, owned); err != nil {
-		return State{}, err
+	} else {
+		if err := initializeLegacyNativeGovernment(nation, &runtime, owned); err != nil {
+			return State{}, err
+		}
+		if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+			// The source country's tax callback reads the actual government's
+			// ongoing cap. Birth is not a government switch or a material grant.
+			government, known := runtime.Government(nation.GovernmentID)
+			if !known {
+				return State{}, fmt.Errorf("native constructor current government unavailable")
+			}
+			replaceGovernmentEffects(nation, government)
+		}
 	}
 	if err := InitializeNativeEconomyPlayer(&candidate, setup.PlayerID); err != nil {
 		return State{}, err
+	}
+	if nativeAdvanceKnowledgeSelected(&runtime) {
+		nation.NativeEconomy.Knowledge = &NativeAdvanceKnowledgeHistory{Version: NativeAdvanceKnowledgeVersion, Total: birthKnowledge}
 	}
 	if runtime.NativeReadiness != nil {
 		nation.NativeEconomy.Readiness = nativeReadinessConstructorState(candidate, setup.PlayerID, setup.NationID, &runtime)
@@ -205,6 +243,28 @@ func ConstructNativeParticipant(ctx context.Context, state State, setup NativePa
 	}
 	if err := initializeNativeBornIdentity(&candidate, setup.PlayerID, gender, &runtime); err != nil {
 		return State{}, err
+	}
+	// An already initialized world has complete actor rosters. Enroll this
+	// genuinely NEW identity before final validation, just as the late neutral
+	// birth hook does. Never initialize an absent roster from today's census.
+	// Own both containers: failed construction must not append to the input.
+	if candidate.NativePhysicalOrder != nil {
+		physical := *candidate.NativePhysicalOrder
+		// Enrollment appends/sorts Actors only. Existing unit lists, cells
+		// and cargo are read-only; do not clone the world's cell grid.
+		physical.Actors = append([]NativeActorUnitRoster{}, physical.Actors...)
+		candidate.NativePhysicalOrder = &physical
+		if err := RegisterNativePhysicalActorBirth(&candidate, setup.PlayerID); err != nil {
+			return State{}, err
+		}
+	}
+	if candidate.NativeArmyRoster != nil {
+		armies := *candidate.NativeArmyRoster
+		armies.Actors = append([]NativeActorArmyRoster{}, armies.Actors...)
+		candidate.NativeArmyRoster = &armies
+		if err := RegisterNativeArmyRosterActorBirth(&candidate, setup.PlayerID); err != nil {
+			return State{}, err
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return State{}, err

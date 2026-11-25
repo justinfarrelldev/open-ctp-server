@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 
@@ -18,17 +19,19 @@ type AIDiplomaticProtocolObservation struct {
 	Embargo        *NativeEmbargoEvidence                 `json:"embargo,omitempty"`
 }
 type NativeNegotiationEvidence struct {
-	ActorPlayerID      string                  `json:"actor_player_id"`
-	Generation         uint64                  `json:"generation"`
-	Stage              string                  `json:"stage"`
-	First              DiplomaticTerm          `json:"first"`
-	Second             *DiplomaticTerm         `json:"second"`
-	CounterCreatedTurn *int                    `json:"counter_created_turn"`
-	Threat             *DiplomaticThreatDetail `json:"threat"`
-	ResolvedTurn       *int                    `json:"resolved_turn"`
-	Enacted            []DiplomaticTerm        `json:"enacted"`
-	Pacts              []DiplomaticPact        `json:"pacts"`
-	ResearchStops      []ResearchStopAgreement `json:"research_stops"`
+	InitialSecond          *DiplomaticTerm         `json:"initial_second,omitempty"`
+	InitialCompoundVersion string                  `json:"initial_compound_version,omitempty"`
+	ActorPlayerID          string                  `json:"actor_player_id"`
+	Generation             uint64                  `json:"generation"`
+	Stage                  string                  `json:"stage"`
+	First                  DiplomaticTerm          `json:"first"`
+	Second                 *DiplomaticTerm         `json:"second"`
+	CounterCreatedTurn     *int                    `json:"counter_created_turn"`
+	Threat                 *DiplomaticThreatDetail `json:"threat"`
+	ResolvedTurn           *int                    `json:"resolved_turn"`
+	Enacted                []DiplomaticTerm        `json:"enacted"`
+	Pacts                  []DiplomaticPact        `json:"pacts"`
+	ResearchStops          []ResearchStopAgreement `json:"research_stops"`
 }
 type NativeEmbargoEvidence struct {
 	ActorPlayerID string           `json:"actor_player_id"`
@@ -47,8 +50,17 @@ func (v *AIDiplomaticProtocolObservation) UnmarshalJSON(raw []byte) error {
 }
 func (v *NativeNegotiationEvidence) UnmarshalJSON(raw []byte) error {
 	var value NativeNegotiationEvidence
-	if err := decodeDiplomaticNullableObject(raw, map[string]any{"actor_player_id": &value.ActorPlayerID, "generation": &value.Generation, "stage": &value.Stage, "first": &value.First, "second": &value.Second, "counter_created_turn": &value.CounterCreatedTurn, "threat": &value.Threat, "resolved_turn": &value.ResolvedTurn, "enacted": &value.Enacted, "pacts": &value.Pacts, "research_stops": &value.ResearchStops}, nil, map[string]bool{"second": true, "counter_created_turn": true, "threat": true, "resolved_turn": true}); err != nil {
+	if err := decodeDiplomaticNullableObject(raw, map[string]any{"actor_player_id": &value.ActorPlayerID, "generation": &value.Generation, "stage": &value.Stage, "first": &value.First, "second": &value.Second, "counter_created_turn": &value.CounterCreatedTurn, "threat": &value.Threat, "resolved_turn": &value.ResolvedTurn, "enacted": &value.Enacted, "pacts": &value.Pacts, "research_stops": &value.ResearchStops}, map[string]any{"initial_second": &value.InitialSecond, "initial_compound_version": &value.InitialCompoundVersion}, map[string]bool{"second": true, "counter_created_turn": true, "threat": true, "resolved_turn": true}); err != nil {
 		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return err
+	}
+	_, hasSecond := fields["initial_second"]
+	_, hasVersion := fields["initial_compound_version"]
+	if hasSecond != hasVersion || hasVersion && (value.InitialCompoundVersion != rules.NativeInitialCompoundVersion || value.InitialSecond == nil) {
+		return fmt.Errorf("initial compound requires paired SECOND and known discriminator")
 	}
 	*v = value
 	return nil
@@ -96,6 +108,11 @@ func recordNativeNegotiationObservation(s *State, c Command, n DiplomaticNegotia
 	}
 	proposal := n.Proposal
 	evidence := &NativeNegotiationEvidence{ActorPlayerID: c.ActorPlayerID, Generation: proposal.ProtocolGeneration, Stage: n.Stage, First: proposal.FirstTerm(), Enacted: []DiplomaticTerm{}, Pacts: nativePairPacts(*s, proposal.FromPlayerID, proposal.ToPlayerID), ResearchStops: []ResearchStopAgreement{}}
+	if proposal.InitialSecond != nil {
+		second := proposal.InitialSecond.Clone()
+		evidence.InitialSecond = &second
+		evidence.InitialCompoundVersion = rules.NativeInitialCompoundVersion
+	}
 	if proposal.Counter != nil {
 		second := proposal.Counter.Second
 		evidence.Second = &second
@@ -111,9 +128,10 @@ func recordNativeNegotiationObservation(s *State, c Command, n DiplomaticNegotia
 		evidence.ResolvedTurn = &x
 	}
 	if n.Stage == diplomaticAccepted || n.Stage == diplomaticThreatAccepted {
-		evidence.Enacted = append(evidence.Enacted, evidence.First)
-		if n.Stage == diplomaticAccepted && evidence.Second != nil {
-			evidence.Enacted = append(evidence.Enacted, *evidence.Second)
+		if n.Stage == diplomaticAccepted {
+			evidence.Enacted, _ = proposal.EffectiveOrderedTerms()
+		} else {
+			evidence.Enacted = append(evidence.Enacted, evidence.First)
 		}
 	}
 	if relation := relationForPlayers(*s, proposal.FromPlayerID, proposal.ToPlayerID); relation != nil {
@@ -210,6 +228,9 @@ func ValidateAIDiplomaticObservationV3(f AIDiplomaticObservation, actor string, 
 	if e.Generation == 0 || f.ProposalID == "" || f.CreatedTurn < 1 || f.CreatedTurn > f.Turn || e.First.Kind != f.Term || e.First.AdvanceID != f.AdvanceID || ValidateNativeDiplomaticTermShape(e.First) != nil || e.Enacted == nil || e.Pacts == nil || e.ResearchStops == nil || len(e.Enacted) > 2 || len(e.ResearchStops) > 2 {
 		return fmt.Errorf("invalid actual native negotiation birth/terms")
 	}
+	if (e.InitialSecond == nil) != (e.InitialCompoundVersion == "") || e.InitialSecond != nil && (e.InitialCompoundVersion != rules.NativeInitialCompoundVersion || ValidateNativeDiplomaticTermShape(*e.InitialSecond) != nil || e.Second != nil || e.CounterCreatedTurn != nil || e.Threat != nil) {
+		return fmt.Errorf("invalid initial compound provenance/discriminator")
+	}
 	if e.Second != nil && ValidateNativeDiplomaticTermShape(*e.Second) != nil {
 		return fmt.Errorf("invalid typed native second term")
 	}
@@ -245,6 +266,9 @@ func ValidateAIDiplomaticObservationV3(f AIDiplomaticObservation, actor string, 
 			return fmt.Errorf("acceptance phase mismatch")
 		}
 		enacted = append(enacted, e.First)
+		if e.InitialSecond != nil {
+			enacted = append(enacted, e.InitialSecond.Clone())
+		}
 		if e.Second != nil {
 			expectedActor = f.FromPlayerID
 			enacted = append(enacted, *e.Second)

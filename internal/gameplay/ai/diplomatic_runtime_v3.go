@@ -132,7 +132,7 @@ func applyNativeNegotiationFact(ctx context.Context, s *NativeDiplomaticState, e
 			return fmt.Errorf("native response borrowed missing/another generation")
 		}
 		old := d.Latest.Proposal
-		if old.ID != f.ProposalID || old.FromPlayerID != f.FromPlayerID || old.ToPlayerID != f.ToPlayerID || old.CreatedTurn != f.CreatedTurn || old.Kind != f.Term || old.AdvanceID != f.AdvanceID || !reflect.DeepEqual(old.FirstTerm(), e.First) {
+		if old.ID != f.ProposalID || old.FromPlayerID != f.FromPlayerID || old.ToPlayerID != f.ToPlayerID || old.CreatedTurn != f.CreatedTurn || old.Kind != f.Term || old.AdvanceID != f.AdvanceID || !reflect.DeepEqual(old.FirstTerm(), e.First) || !reflect.DeepEqual(old.InitialSecond, e.InitialSecond) {
 			return fmt.Errorf("native response changed original birth/parties/FIRST")
 		}
 		valid := false
@@ -164,6 +164,10 @@ func applyNativeNegotiationFact(ctx context.Context, s *NativeDiplomaticState, e
 		}
 	}
 	proposal := engine.DiplomaticProposal{ID: f.ProposalID, FromPlayerID: f.FromPlayerID, ToPlayerID: f.ToPlayerID, Kind: f.Term, AdvanceID: f.AdvanceID, CreatedTurn: f.CreatedTurn, ProtocolGeneration: e.Generation, Threat: e.Threat, Argument: e.First.Clone().Argument}
+	if e.InitialSecond != nil {
+		second := e.InitialSecond.Clone()
+		proposal.InitialSecond = &second
+	}
 	if e.Second != nil {
 		proposal.Counter = &engine.DiplomaticCounter{Second: e.Second.Clone(), CreatedTurn: *e.CounterCreatedTurn}
 	}
@@ -317,6 +321,9 @@ func replayNativeDiplomacy(ctx context.Context, in ControllerInput, p *rules.Ori
 			return NativeDiplomacy{}, fmt.Errorf("gapped/rebound native event chronology")
 		}
 
+		if err := engine.ValidateInitialCompoundEvidenceCapability(f, in.Projection.Rules.NativeInitialCompoundVersion); err != nil {
+			return NativeDiplomacy{}, err
+		}
 		if err := engine.ValidateAIDiplomaticObservationV3(f, core.Identity.PlayerID, in.Projection.Turn); err != nil {
 			return NativeDiplomacy{}, err
 		}

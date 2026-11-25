@@ -25,9 +25,13 @@ func nativeParticipantSources(ctx context.Context, state engine.State, sources e
 		if state.AIControl == nil || actual.AIControl == nil || request.GameID != state.AIControl.GameID || actual.AIControl.GameID != state.AIControl.GameID || actual.Rules.ContentHash != state.Rules.ContentHash || actual.AIControl.RulesHash != state.AIControl.RulesHash || actual.AIControl.CatalogHash != state.AIControl.CatalogHash || actual.AIControl.Version != state.AIControl.Version || request.RulesHash != state.Rules.ContentHash || request.CatalogHash != state.AIControl.CatalogHash || request.Revision != state.Revision || actual.Revision != state.Revision || request.Sequence != state.EventSequence || actual.EventSequence != state.EventSequence || request.Turn != state.Phase.Turn || actual.Phase.Turn != state.Phase.Turn {
 			return nil, fmt.Errorf("native source gateway lost original locked identity/pins/frontier")
 		}
+		actor := request.Cursor.PlayerID
+		if request.Command.ActorPlayerID != "" && request.Command.ActorPlayerID != actor {
+			return nil, fmt.Errorf("native source request actor mismatch")
+		}
 		workFor := func(s engine.State) *engine.AIPlayerWork {
 			for _, work := range s.AIControl.Players {
-				if work.PlayerID == request.Command.ActorPlayerID {
+				if work.PlayerID == actor {
 					return &work
 				}
 			}
@@ -36,7 +40,7 @@ func nativeParticipantSources(ctx context.Context, state engine.State, sources e
 		if !reflect.DeepEqual(workFor(actual), workFor(state)) || !reflect.DeepEqual(request.OldWork, workFor(state)) {
 			return nil, fmt.Errorf("native source gateway changed the original work CAS root")
 		}
-		input, err := controllerInputFromSnapshot(ctx, actual, state.AIControl.GameID, request.Command.ActorPlayerID)
+		input, err := nativeSourceInputFromSnapshot(ctx, actual, state.AIControl.GameID, actor, request.SourceCallback)
 		if err != nil {
 			return nil, err
 		}

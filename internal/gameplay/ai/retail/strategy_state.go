@@ -67,9 +67,10 @@ func PrioritizeStrategicStates(states []StrategicState) ([]StrategicState, error
 	return result, nil
 }
 
-// InitialStrategicBase is InitStrategicState/InitSStateEvent only: no dynamic
-// NextStrategicState callbacks run at this constructor boundary. Later Next
-// merges selected overlays into CURRENT strategy; it does not reload this base.
+// InitialStrategicBase is also used at genuine constructor boundaries, where
+// no dynamic NextStrategicState callbacks run. During the actual Next event,
+// InitSState PRE runs last and SetStrategy replaces this base; PRIMARY then
+// merges THIS event's selected overlays. Do not accumulate previous overlays.
 func InitialStrategicBase(p StrategicPersonality) string { return strategicBase(p) }
 func strategicBase(p StrategicPersonality) string        { return rules.InitialStrategicBase(p) }
 func validateStrategicObservation(ctx context.Context, input StrategicObservation) error {

@@ -80,7 +80,7 @@ func AdvanceNativeEconomyPlayerYear(ctx context.Context, state *State, actor str
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := advanceNativePlayerPeaceMovement(&next, runtime, actor); err != nil {
+	if err := advanceNativePlayerPeaceMovementContext(ctx, &next, runtime, actor); err != nil {
 		return err
 	}
 	if err := BeginNativeEconomyPlayerEcology(ctx, &next, actor); err != nil {
@@ -112,7 +112,9 @@ func AdvanceNativeEconomyPlayerYear(ctx context.Context, state *State, actor str
 		if !known || city.OwnerID != actor {
 			continue
 		}
-		completeProduction(&next, city, runtime, annual)
+		if err := completeProduction(&next, city, runtime, annual); err != nil {
+			return err
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}

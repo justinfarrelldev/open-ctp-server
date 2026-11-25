@@ -1,0 +1,252 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"sort"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+const EventNativeActorEnded = "turn.actor_ended"
+
+// Ordinary manual or actual Director-selected PASS has selected the next actor,
+// but it has not
+// executed Player::EndTurn, source slot selection or next Begin. Never use the
+// legacy all-player economy/reset pipeline to bridge this boundary.
+func endNativeSourceActor(ctx context.Context, state *State, before, after turns.State, command Command, runtime *rules.RuntimeRules, sources Sources) error {
+	if ctx == nil || state == nil || runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || command.Type != CommandPass || (before.Mode != turns.ModeSequential && before.Mode != turns.ModeLongTurn) || (after.Turn != before.Turn && after.Turn != before.Turn+1) || before.ActiveIndex == after.ActiveIndex || after.ActiveIndex < 0 || after.ActiveIndex >= len(after.ActiveOrder) {
+		return fmt.Errorf("source actor end nonwrapping sequential/long-turn boundary: %w", ErrNativeSourceTurnCallbacksUnavailable)
+	}
+	actor := command.ActorPlayerID
+	player, known := playerByIDValue(*state, actor)
+	if !known || (player.Controller != ControllerHuman && player.Controller != ControllerAI) || player.NativeIndex == nil {
+		return fmt.Errorf("source actor end controller selection: %w", ErrNativeSourceTurnCallbacksUnavailable)
+	}
+	wrapping := after.Turn != before.Turn
+	if wrapping && *player.NativeIndex != 0 {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if !runtime.PollutionDisabled {
+		forecast, err := nativeSourcePollutionForecast(*state, runtime)
+		if err != nil {
+			return err
+		}
+		if !forecast.Known || forecast.Rounds != nil {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		levels, err := nativeRetainedPlayerPollution(ctx, *state)
+		if err != nil {
+			return err
+		}
+		reduction, err := nativeWorldPollutionReduction(*state, runtime)
+		if err != nil {
+			return err
+		}
+		trigger := runtimePollutionTrigger(*state, runtime.PollutionTriggers)
+		phase := state.Pollution.Phase
+		level := state.Pollution.History[0] + levels - reduction
+		if phase < 0 || phase >= len(trigger.TriggerLevels) || level < math.MinInt32 || level > math.MaxInt32 || reduction == 0 && level > trigger.TriggerLevels[phase] {
+			return ErrNativeSourceTurnCallbacksUnavailable // positive disaster graph unjoined
+		}
+	}
+	nextActor := after.ActiveOrder[after.ActiveIndex]
+	nextPlayer, known := playerByIDValue(*state, nextActor)
+	if !known || nextPlayer.NativeIndex == nil || (*nextPlayer.NativeIndex <= *player.NativeIndex && *nextPlayer.NativeIndex != 0) {
+		return ErrNativeSourceTurnCallbacksUnavailable // source-order selection unavailable
+	}
+	for _, p := range state.Players {
+		if p.Lifecycle != PlayerActive || p.NativeIndex == nil {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+	}
+	fromDirector := player.Controller == ControllerAI
+	header := state.NativeSourceTurn
+	if header == nil || header.Events == nil || header.Events.SelectedActor != actor || len(header.Events.Queue) != 0 || header.Events.Pause != "" || header.Director == nil || header.Director.Held != nil || len(header.Director.Queue) != 0 || header.Director.GameActions == nil || header.Director.GameActions.Count != 0 || header.Director.GameActions.EndTurnRequested {
+		return fmt.Errorf("source actor end frontier/pending actions: %w", ErrNativeSourceTurnCallbacksUnavailable)
+	}
+	if fromDirector {
+		admitted := sources.nativeParticipantProgress
+		if admitted == nil || admitted.origin == nil || !admitted.callbackBody || admitted.origin.scope.SourceCallback == nil || admitted.origin.scope.Command.Type != CommandPass {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if err := nativeSourceDirectorEndBody(*state, *admitted.origin.scope.SourceCallback, runtime); err != nil {
+			return fmt.Errorf("source End Director binding: %w", err)
+		}
+	} else if header.Events.Current != nil || header.Director.End != nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if !nativeSourceScriptsExcludeEvent(runtime, "EndTurn") {
+		return fmt.Errorf("source actor end active scripts: %w", ErrNativeSourceTurnCallbacksUnavailable)
+	}
+	trial, err := canonicalClone(*state)
+	if err != nil {
+		return err
+	}
+	copyAIObservationTrace(&trial, *state)
+	// Returning from the prior body is not a callback. The real end request
+	// now inserts the ordinary EndTurn GEV at the already quiescent frontier.
+	session := &nativeSourceResolutionSession{ctx: ctx, state: &trial, runtime: runtime, sources: sources, purpose: nativeParticipantExecute, actor: actor, processing: true}
+	if !fromDirector {
+		trial.NativeSourceTurn.Stage = NativeSourceStageDispatch
+		trial.NativeSourceTurn.Actor = actor
+		if err := session.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventEndTurn, Actor: actor}); err != nil {
+			return err
+		}
+		if err := beginNativeSourceEvent(&trial); err != nil {
+			return err
+		}
+	}
+	callbacks := []NativeSourceCallbackKind{NativeSourceCallbackPlayerEnd, NativeSourceCallbackRemoveDeadPlayers, NativeSourceCallbackChooseNextPlayer, NativeSourceCallbackStartNewYear, NativeSourceCallbackEnqueueBegin, NativeSourceCallbackWorldBegin}
+	for i, callback := range callbacks {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		ref, err := CurrentNativeSourceCallbackReference(trial, trial.NativeSourceTurn.Events.SelectedActor, callback)
+		if err != nil {
+			return fmt.Errorf("source End %s reference: %w", callback, err)
+		}
+		switch callback {
+		case NativeSourceCallbackPlayerEnd:
+			if err := endNativeSourcePlayer(ctx, &trial, ref, runtime, session); err != nil {
+				return fmt.Errorf("source Player.EndTurn: %w", err)
+			}
+			if fromDirector {
+				trial.NativeSourceTurn.Director.End = nil
+			}
+		case NativeSourceCallbackRemoveDeadPlayers:
+			// The complete actual live-player roster was checked above. No dead
+			// player/removal, score or ownership callback is silently omitted.
+		case NativeSourceCallbackChooseNextPlayer:
+			players := append([]Player{}, trial.Players...)
+			sort.Slice(players, func(i, j int) bool { return *players[i].NativeIndex < *players[j].NativeIndex })
+			chosen := ""
+			for _, p := range players {
+				if *p.NativeIndex > *player.NativeIndex {
+					chosen = p.ID
+					break
+				}
+			}
+			if *player.NativeIndex == 0 {
+				if !wrapping {
+					return ErrNativeSourceTurnCallbacksUnavailable
+				}
+				chosen = ""
+				for _, p := range players {
+					if *p.NativeIndex > 0 {
+						chosen = p.ID
+						break
+					}
+				}
+			}
+			if chosen == "" {
+				for _, p := range players {
+					if *p.NativeIndex == 0 {
+						chosen = p.ID
+						break
+					}
+				}
+			}
+			if chosen != nextActor {
+				return ErrNativeSourceTurnCallbacksUnavailable
+			}
+			trial.NativeSourceTurn.Events.SelectedActor = chosen
+			session.actor = chosen
+			// Headless server humans are externally controlled. Pause source
+			// automation at the next external participant, independently of the
+			// server's phase mode; do NOT invent DirectPlay client/host flags.
+			if nextPlayer.Controller == ControllerHuman {
+				stop := int32(*nextPlayer.NativeIndex)
+				trial.NativeSourceTurn.StopPlayer = &stop
+			}
+		case NativeSourceCallbackStartNewYear:
+			if *nextPlayer.NativeIndex == 0 {
+				if err := session.startNativeSourceYear(ref); err != nil {
+					return fmt.Errorf("source StartNewYear: %w", err)
+				}
+			}
+		case NativeSourceCallbackEnqueueBegin:
+			cursor, err := nativeParticipantCursorFor(trial, nextActor, runtime)
+			if err != nil || cursor == nil || cursor.SourceRound == nil || *cursor.SourceRound == math.MaxInt32 {
+				return ErrNativeSourceFrameUnavailable
+			}
+			if err := session.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventBeginTurn, Actor: nextActor, Turn: after.Turn, PlayerRound: *cursor.SourceRound + 1}); err != nil {
+				return err
+			}
+		case NativeSourceCallbackWorldBegin:
+			// Disabled returns before writes. Otherwise execute the actual
+			// global callback. The independently proved inactive forecast does
+			// not create the original false-imminent UI warning (CTP-POLLUTION-001).
+			if !runtime.PollutionDisabled {
+				if err := session.runSourceWorldBegin(ref, after.Turn); err != nil {
+					return err
+				}
+			}
+		}
+		if callback != NativeSourceCallbackWorldBegin {
+			if err := enterNativeSourceCallback(&trial, callbacks[i+1]); err != nil {
+				return fmt.Errorf("source End entering %s: %w", callbacks[i+1], err)
+			}
+		}
+	}
+	if err := session.finishCurrentSourceEventAtTurn(after.Turn); err != nil {
+		return fmt.Errorf("source End completion at phase %d: %w", after.Turn, err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := ValidateState(trial); err != nil {
+		return err
+	}
+	*state = trial
+	return nil
+}
+
+func endNativeSourcePlayer(ctx context.Context, state *State, ref NativeSourceCallbackReference, runtime *rules.RuntimeRules, session *nativeSourceResolutionSession) error {
+	if err := ValidateNativeSourceCallbackReference(*state, ref, NativeSourceCallbackPlayerEnd, ref.Actor); err != nil {
+		return err
+	}
+	_, err := SourceActorCityRoster(*state, ref.Actor)
+	if err != nil {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if _, err := SourceActorUnitRoster(*state, ref.Actor); err != nil {
+		return err
+	}
+	n := nationForID(state, nationForPlayer(*state, ref.Actor))
+	if n == nil || n.NativeEconomy == nil || n.NativeEconomy.TurnFlags == nil || n.NativeEconomy.GoldStats == nil || n.NativeEconomy.Gaia == nil || n.NativeEconomy.Gaia.CompletedTurn != -1 {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	flags := cloneNativePlayerTurnFlags(n.NativeEconomy.TurnFlags)
+	if flags.LastBegin == nil || flags.LastBegin.PlayerRound != ref.PlayerRound || flags.IsTurnOver {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	// Gold::DeltaThisTurn is current level minus the actual retained baseline.
+	// Refuse the active SLIC warning branch, not its unrelated negative guard.
+	if n.Gold < 50 && int64(n.Gold)-int64(n.NativeEconomy.GoldStats.LevelLastTurn) < 0 {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	// Actual Player::EndTurn2665 writes these before any city/unit callbacks.
+	// This receipt identifies the current entry, never certifies its outcome:
+	// only the fully drained End event can be finalized and published.
+	flags.IsTurnOver, flags.EndTurnSoon, flags.TerrainPollution = true, false, false
+	flags.LastEnd = &ref
+	n.NativeEconomy = cloneNativeNationEconomy(n.NativeEconomy)
+	n.NativeEconomy.TurnFlags = flags
+	// DiplomaticRequestPool::EndTurn187/210 recursively visits nodes but its
+	// leaf is empty; msgExpired stays empty. No fabricated pool census is needed.
+	// Actual EndTurnCity precedes units, including its source queue flags.
+	if err := endNativeSourceCities(session, ref); err != nil {
+		return err
+	}
+	// Unit.EndTurn uses the real source-order roster and exact heal/fuel kernel.
+	if err := endNativeSourceUnits(ctx, state, ref.Actor, runtime); err != nil {
+		return err
+	}
+	if err := EndNativeEconomyPlayerEcology(ctx, state, ref.Actor); err != nil {
+		return err
+	}
+	return nil
+}

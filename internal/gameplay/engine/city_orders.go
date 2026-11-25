@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"unicode"
@@ -77,6 +78,15 @@ func (i *Inspector) CanDisband(cityID, actor string) bool {
 }
 
 func disbandCity(state *State, actor string, payload CityIdentityPayload, runtime *rules.RuntimeRules) error {
+	return disbandCityContext(context.Background(), state, actor, payload, runtime)
+}
+func disbandCityContext(ctx context.Context, state *State, actor string, payload CityIdentityPayload, runtime *rules.RuntimeRules) error {
+	if ctx == nil {
+		return errors.New("city disband requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	settler, ok := disbandCitySettler(*state, actor, payload.CityID, runtime)
 	if !ok {
 		return errors.New("city cannot be disbanded")
@@ -95,9 +105,14 @@ func disbandCity(state *State, actor string, payload CityIdentityPayload, runtim
 	consumeFirstMove(&state.Units[len(state.Units)-1])
 	for index := range state.Wonders {
 		if state.Wonders[index].CityID == city.ID {
-			state.Wonders[index].Destroyed = true
+			if err := destroyWonderAt(state, index, runtime); err != nil {
+				return err
+			}
 		}
 	}
+	if err := removeNativeCityTradeRoutesInTrial(ctx, state, city.ID, NativeRouteRemovedCity, runtime); err != nil {
+		return err
+	}
 	removeCityByID(state, city.ID)
-	return nil
+	return state.NativePhysicalOrderError
 }

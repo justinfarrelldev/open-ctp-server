@@ -34,6 +34,11 @@ func selectedSettlementRuntimeFixture(t *testing.T) (engine.State, *SettlementRu
 	state.AIControl.CatalogHash = program.ContentHash()
 	for i := range state.Tiles {
 		state.Tiles[i].Terrain = "TERRAIN_GRASSLAND"
+		foreignCenter := state.Cities[0]
+		if state.Tiles[i].ID == foreignCenter.TileID {
+			state.Tiles[i].OwnerID = foreignCenter.OwnerID
+			state.Tiles[i].InfluenceCityID = foreignCenter.ID
+		}
 	}
 	unit, known := rt.Unit("UNIT_SETTLER")
 	if !known {

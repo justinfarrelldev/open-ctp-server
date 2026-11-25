@@ -1,6 +1,9 @@
 package engine
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 func nativePhysicalMutationEnabled(state *State) (bool, error) {
 	if state == nil {
@@ -79,6 +82,51 @@ func physicalCheckDestination(state State, u Unit, addCell, addCargo bool) error
 // Call ONLY immediately AFTER the actual shared unit append, before canonical
 // sorting. The unit itself is read from ordinary state; no supplied birth DTO.
 func NativePhysicalUnitAppended(state *State, id string, sourceSeed ...string) error {
+	return nativePhysicalUnitAppendedWithExecution(state, id, nil, sourceSeed...)
+}
+
+func nativePhysicalUnitAppendedWithExecution(state *State, id string, execution *nativeSourceResolutionSession, sourceSeed ...string) error {
+	// Only genuine eventless initial births use this owned publication boundary.
+	if state != nil && execution == nil && len(sourceSeed) == 0 && nativeGreetingInitialFrontier(*state) && state.NativeDiplomacy != nil && state.NativeDiplomacy.GreetingBirth != nil {
+		trial := cloneStateForNormalization(*state)
+		if err := enrollNativeGreetingBirth(&trial, id); err != nil {
+			return err
+		}
+		if err := appendNativePhysicalUnit(&trial, id, execution, sourceSeed...); err != nil {
+			return err
+		}
+		born, known := unitByID(trial, id)
+		if !known {
+			return fmt.Errorf("greeting birth lost actual unit")
+		}
+		// Unsupported actual vision invalidates the complete observation prefix,
+		// never retaining a false known producer. Old nil history is not hydrated.
+		if born.NativeVision == nil {
+			for _, row := range trial.NativeDiplomacy.Actors {
+				if row.Greetings != nil {
+					for _, p := range row.Greetings.Peers {
+						if p.Stamp != nil {
+							return fmt.Errorf("unjoined birth retained positive greeting")
+						}
+					}
+				}
+			}
+			trial.NativeDiplomacy.GreetingBirth = nil
+			*state = trial
+			return nil
+		}
+		ledger := trial.NativeDiplomacy.GreetingBirth
+		ledger.Units[len(ledger.Units)-1].ArmyID = born.ArmyID
+		if err := validateNativeGreetingBirth(trial, nil); err != nil {
+			return err
+		}
+		*state = trial
+		return nil
+	}
+	return appendNativePhysicalUnit(state, id, execution, sourceSeed...)
+}
+
+func appendNativePhysicalUnit(state *State, id string, execution *nativeSourceResolutionSession, sourceSeed ...string) error {
 	nativeArmy, err := nativeArmyRosterEnabled(state)
 	if err != nil {
 		return err
@@ -128,6 +176,16 @@ func NativePhysicalUnitAppended(state *State, id string, sourceSeed ...string) e
 	if err := initializeNativeUnitMovementAtBirth(state, u); err != nil {
 		return err
 	}
+	if definition, known := runtime.Unit(u.TypeID); known && definition.NativeBegin != nil {
+		// UnitData construction establishes these flags, not arbitrary caller
+		// metadata or a later load/Begin repair. Other profiles retain policy.
+		if !nativeActionTracking(runtime) {
+			return ErrNativeSourceFrameUnavailable
+		}
+		u.ActionState = NewUnitActionState(runtime)
+		u.UsedActiveDefense = false
+	}
+	initializeNativeUnitVisionAtBirth(state, u, runtime, execution)
 	if err := supportNativeReadinessUnit(state, *u); err != nil {
 		return err
 	}
@@ -146,7 +204,15 @@ func NativePhysicalUnitAppended(state *State, id string, sourceSeed ...string) e
 		return err
 	}
 	if nativeArmy && u.TransportID == "" {
-		return createNativeSingletonArmy(state, u.ID, "unit-append:"+seed)
+		if err := createNativeSingletonArmy(state, u.ID, "unit-append:"+seed); err != nil {
+			return err
+		}
+	}
+	// Only the actual pre-Begin CreatedArmy birth writer can preserve this
+	// pending new squad. Other/live appends remain UNKNOWN until their genuine
+	// event and membership/strength writers are joined; no roster repair.
+	if !nativeStartupArmyAgentRegistered(*state, u.OwnerID, u.ArmyID) && !nativeSourceUnitCtorBound(state, u, execution) {
+		invalidateNativeSourceSquadKnowledge(state, u.OwnerID)
 	}
 	return nil
 }
@@ -174,6 +240,10 @@ func physicalCheckBefore(p *NativePhysicalOrderState, u Unit) error {
 // mutation. Current after facts are read from the SAME state, not caller flags.
 // Actor transfer doesn't reorder a stationary cell; load/unload/space/move does.
 func NativePhysicalUnitMutated(state *State, before Unit) error {
+	return nativePhysicalUnitMutatedWithMovement(context.Background(), state, before, nil)
+}
+
+func nativePhysicalUnitMutatedWithMovement(ctx context.Context, state *State, before Unit, movement *nativeSourceMovementContact) error {
 	enabled, err := nativePhysicalMutationEnabled(state)
 	if err != nil || !enabled {
 		return err
@@ -191,12 +261,16 @@ func NativePhysicalUnitMutated(state *State, before Unit) error {
 	if before.OwnerID != after.OwnerID || before.TypeID != after.TypeID || before.InSpace != after.InSpace || before.TransportID != after.TransportID || before.ArmyID != after.ArmyID {
 		invalidateNativeNuclearUnit(state, before.ID)
 		invalidateNativeMapUnit(state, before.ID)
+		invalidateNativeContactsForUnjoinedVision(state, before.OwnerID)
 	}
 	p := state.NativePhysicalOrder
 	if err := physicalCheckBefore(p, before); err != nil {
 		return err
 	}
 	cellChanged := physicalOnMap(before) != physicalOnMap(*after) || before.TileID != after.TileID
+	if cellChanged && !movement.consume(ctx, state, before) {
+		invalidateNativeContactsForUnjoinedVision(state, before.OwnerID)
+	}
 	cargoChanged := before.TransportID != after.TransportID
 	if err := physicalCheckDestination(*state, *after, cellChanged && physicalOnMap(*after), cargoChanged && after.TransportID != ""); err != nil {
 		return err
@@ -276,7 +350,13 @@ func NativePhysicalUnitMutated(state *State, before Unit) error {
 	if enabled, err := nativeArmyRosterEnabled(state); err != nil {
 		return err
 	} else if enabled && after.TransportID == "" && after.ArmyID == "" {
-		return createNativeSingletonArmy(state, after.ID, "unit-independent")
+		if err := createNativeSingletonArmy(state, after.ID, "unit-independent"); err != nil {
+			return err
+		}
+	}
+	if before.OwnerID != after.OwnerID {
+		invalidateNativeSourceSquadKnowledge(state, before.OwnerID)
+		invalidateNativeSourceSquadKnowledge(state, after.OwnerID)
 	}
 	return nil
 }
@@ -340,6 +420,10 @@ func nativePhysicalUnitDeparting(state *State, id string) (*nativePhysicalUnitDe
 	if err := unsupportNativeReadinessUnit(state, *u); err != nil {
 		return nil, err
 	}
+	// The live source agent/strength removal writer is not joined. Losing an
+	// actual member makes this work unknown, never a stale constructor squad
+	// or a newly inferred empty squad from the post-death roster.
+	invalidateNativeSourceSquadKnowledge(state, u.OwnerID)
 	invalidateNativeNuclearUnit(state, id)
 	invalidateNativeMapUnit(state, id)
 	recordAIPhysicalRemoval(state, *u)

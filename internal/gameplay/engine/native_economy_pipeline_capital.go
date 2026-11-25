@@ -76,6 +76,18 @@ func (c *nativeAnnualContext) refreshCapitalCosts() error {
 			continue
 		}
 		capital := -1
+		capitalID := ""
+		sourceIdentity := i.runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion
+		if sourceIdentity {
+			nation := nationForID(c.state, player.NationID)
+			if nation == nil || nation.NativeEconomy == nil || nation.NativeEconomy.CapitalIdentity == nil {
+				return fmt.Errorf("source capital identity unavailable")
+			}
+			if err := validateNativePlayerCapital(*c.state, *nation, i.runtime); err != nil {
+				return err
+			}
+			capitalID = nation.NativeEconomy.CapitalIdentity.CityID
+		}
 		targets := map[int]int{}
 		for n, city := range c.state.Cities {
 			if city.OwnerID != player.ID {
@@ -90,12 +102,18 @@ func (c *nativeAnnualContext) refreshCapitalCosts() error {
 			if nation == nil {
 				return ErrNativeEconomyUnavailable
 			}
-			effects, err := i.cityEffects(city, *nation)
-			if err != nil {
-				return err
-			}
-			if effects.capitol || hasEffect(city.Effects, EffectCapitol) {
-				capital = tile
+			if sourceIdentity {
+				if city.ID == capitalID {
+					capital = tile
+				}
+			} else {
+				effects, err := i.cityEffects(city, *nation)
+				if err != nil {
+					return err
+				}
+				if effects.capitol || hasEffect(city.Effects, EffectCapitol) {
+					capital = tile
+				}
 			}
 		}
 		if capital < 0 || len(targets) == 0 {
@@ -207,17 +225,33 @@ func (i *NativeEconomicInspector) nativeEmpireDistance(city City, nation Nation,
 		return 0, nil
 	}
 	hasCapital := false
-	for _, other := range i.state.Cities {
-		if other.OwnerID != city.OwnerID {
-			continue
+	if i.runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		if nation.NativeEconomy == nil || nation.NativeEconomy.CapitalIdentity == nil {
+			return 0, ErrNativeEconomyUnavailable
 		}
-		effects, err := i.cityEffects(other, nation)
-		if err != nil {
+		if err := validateNativePlayerCapital(i.state, nation, i.runtime); err != nil {
 			return 0, err
 		}
-		if effects.capitol || hasEffect(other.Effects, EffectCapitol) {
-			hasCapital = true
-			break
+		capital := nation.NativeEconomy.CapitalIdentity
+		// Happy::CalcDistanceFromCapitol267–307 also short-circuits first_city;
+		// a missing building is NOT proof that the real Player pointer is null.
+		if capital.FirstCity {
+			return 0, nil
+		}
+		hasCapital = capital.CityID != ""
+	} else {
+		for _, other := range i.state.Cities {
+			if other.OwnerID != city.OwnerID {
+				continue
+			}
+			effects, err := i.cityEffects(other, nation)
+			if err != nil {
+				return 0, err
+			}
+			if effects.capitol || hasEffect(other.Effects, EffectCapitol) {
+				hasCapital = true
+				break
+			}
 		}
 	}
 	cost := g["MaxEmpireDistance"]

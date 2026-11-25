@@ -1,0 +1,193 @@
+package engine
+
+import (
+	"bytes"
+	"context"
+	"reflect"
+	"slices"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+)
+
+// NativeSourceMatchingNoActionTail is historical DATA, never body authority.
+// Both boundaries are canonical component bytes: replay must reproduce the
+// physical Resolve before consuming the ordered source AlreadyMoved tasks.
+type NativeSourceMatchingNoActionTail struct {
+	Callback           NativeSourceCallbackReference `json:"callback"`
+	BeforeCheckpoint   []byte                        `json:"before_checkpoint"`
+	BeforeDigest       string                        `json:"before_digest"`
+	PhysicalCheckpoint []byte                        `json:"physical_checkpoint"`
+	PhysicalDigest     string                        `json:"physical_digest"`
+	TaskIDs            []string                      `json:"task_ids"`
+}
+
+func (p *NativeSourceMatchingNoActionTail) UnmarshalJSON(raw []byte) error {
+	type plain NativeSourceMatchingNoActionTail
+	var next plain
+	if err := decodeNativeGenesisObject(raw, &next); err != nil {
+		return err
+	}
+	*p = NativeSourceMatchingNoActionTail(next)
+	return nil
+}
+
+func cloneNativeSourceMatchingNoActionTail(p *NativeSourceMatchingNoActionTail) *NativeSourceMatchingNoActionTail {
+	if p == nil {
+		return nil
+	}
+	next := *p
+	next.BeforeCheckpoint = append([]byte(nil), p.BeforeCheckpoint...)
+	next.PhysicalCheckpoint = append([]byte(nil), p.PhysicalCheckpoint...)
+	next.TaskIDs = append([]string(nil), p.TaskIDs...)
+	return &next
+}
+
+// CTPGoal::Execute_Task825–835 tests TotallyComplete FIRST, then returns
+// ALREADY_MOVED for !Can_Be_Executed, before accessing any physical agent body.
+// No flag, demand, removal, action quota or order is written by that branch.
+func drainNativeSourceMatchingNoActionTail(ctx context.Context, schedule *retail.Schedule) (*retail.Schedule, []string, error) {
+	if ctx == nil || schedule == nil {
+		return nil, nil, ErrNativeSourceFrameUnavailable
+	}
+	start := schedule.Checkpoint()
+	if start.Pending != nil || start.Done {
+		return nil, nil, ErrNativeSourceFrameUnavailable
+	}
+	limit := len(start.Allocation.Plans) - start.Cursor
+	if limit < 0 {
+		return nil, nil, ErrNativeSourceFrameUnavailable
+	}
+	var tasks []string
+	for step := 0; step <= limit; step++ {
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
+		previous := schedule.Checkpoint()
+		nextSchedule, task, err := schedule.Next(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		current := nextSchedule.Checkpoint()
+		if task == nil {
+			if !current.Done || current.Pending != nil || current.Cursor != len(current.Allocation.Plans) {
+				return nil, nil, ErrNativeSourceFrameUnavailable
+			}
+			return nextSchedule, tasks, nil
+		}
+		if task.Complete || task.CanExecute || current.Cursor < previous.Cursor || current.Serial != previous.Serial+1 {
+			return nil, nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		resolved, err := nextSchedule.Resolve(ctx, retail.ExecutionOutcome{TaskID: task.ID, Status: retail.TaskAlreadyMoved})
+		if err != nil {
+			return nil, nil, err
+		}
+		if after := resolved.Checkpoint(); after.Pending != nil || after.Cursor != current.Cursor+1 || after.Serial != current.Serial {
+			return nil, nil, ErrNativeSourceFrameUnavailable
+		}
+		tasks = append(tasks, task.ID)
+		schedule = resolved
+	}
+	return nil, nil, ErrNativeSourceTurnCallbacksUnavailable
+}
+
+func resolveNativeSourceMatchingNoActionTail(ctx context.Context, before *retail.Schedule, outcome retail.ExecutionOutcome, ref NativeSourceCallbackReference) (*retail.Schedule, *NativeSourceMatchingNoActionTail, error) {
+	if ctx == nil || before == nil {
+		return nil, nil, ErrNativeSourceFrameUnavailable
+	}
+	task := before.Checkpoint().Pending
+	if task == nil || task.Complete || !task.CanExecute || len(task.AgentIDs) != 1 || !reflect.DeepEqual(outcome, retail.ExecutionOutcome{TaskID: task.ID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: task.AgentIDs[0], Executable: false}}}) {
+		return nil, nil, ErrNativeSourceFrameUnavailable
+	}
+	physical, err := before.Resolve(ctx, outcome)
+	if err != nil {
+		return nil, nil, err
+	}
+	terminal, tasks, err := drainNativeSourceMatchingNoActionTail(ctx, physical)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(tasks) == 0 {
+		return terminal, nil, nil
+	} // retain the old singleton format
+	raw, digest, err := retail.EncodeSchedule(before)
+	if err != nil {
+		return nil, nil, err
+	}
+	physicalRaw, physicalDigest, err := retail.EncodeSchedule(physical)
+	if err != nil {
+		return nil, nil, err
+	}
+	return terminal, &NativeSourceMatchingNoActionTail{Callback: ref, BeforeCheckpoint: raw, BeforeDigest: digest, PhysicalCheckpoint: physicalRaw, PhysicalDigest: physicalDigest, TaskIDs: tasks}, nil
+}
+
+func replayNativeSourceMatchingNoActionTail(ctx context.Context, p *NativeSourceMatchingNoActionTail, ref NativeSourceCallbackReference, cp retail.ScheduleCheckpoint, taskID, armyID string) error {
+	if p == nil || p.Callback != ref || len(p.TaskIDs) == 0 || len(p.TaskIDs) > len(cp.Allocation.Plans) || cp.Identity.PlayerID != ref.Actor || ref.EventActor != ref.Actor || cp.Identity.Turn != int64(ref.FrameTurn) || cp.Identity.Pass != ref.EventSerial || cp.Identity.RulesHash != ref.RulesHash || cp.Identity.AIHash != ref.ProgramHash {
+		return ErrNativeSourceFrameUnavailable
+	}
+	before, err := retail.DecodeSchedule(ctx, p.BeforeCheckpoint, p.BeforeDigest, cp.Identity)
+	if err != nil {
+		return err
+	}
+	first := before.Checkpoint()
+	task := first.Pending
+	if first.Done || first.Serial != 1 || first.LastReceipt != nil || task == nil || task.ID != taskID || task.Complete || !task.CanExecute || len(task.AgentIDs) != 1 || task.AgentIDs[0] != armyID {
+		return ErrNativeSourceFrameUnavailable
+	}
+	physical, err := before.Resolve(ctx, retail.ExecutionOutcome{TaskID: taskID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: armyID, Executable: false}}})
+	if err != nil {
+		return err
+	}
+	raw, digest, err := retail.EncodeSchedule(physical)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(raw, p.PhysicalCheckpoint) || digest != p.PhysicalDigest {
+		return ErrNativeSourceFrameUnavailable
+	}
+	terminal, tasks, err := drainNativeSourceMatchingNoActionTail(ctx, physical)
+	if err != nil {
+		return err
+	}
+	if !reflect.DeepEqual(tasks, p.TaskIDs) || !reflect.DeepEqual(terminal.Checkpoint(), cp) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	return nil
+}
+
+// Publish only the new actual commit-attempt strength writes; the prefix was
+// already applied when the first task was yielded. Cleanup may release an
+// undercommitted goal even though every remaining task returned AlreadyMoved.
+func installNativeSourceMatchingNoActionResult(work *NativeSourceSchedulerWork, before retail.ScheduleCheckpoint, after *retail.Schedule, witness *NativeSourceMatchingNoActionTail) error {
+	cp := after.Checkpoint()
+	old := len(before.Allocation.StrengthWrites)
+	if work == nil || work.Matching == nil || old > len(cp.Allocation.StrengthWrites) || !slices.Equal(before.Allocation.StrengthWrites, cp.Allocation.StrengthWrites[:old]) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	for _, write := range cp.Allocation.StrengthWrites[old:] {
+		found := false
+		for i := range work.Squads {
+			for j := range work.Squads[i].Agents {
+				a := &work.Squads[i].Agents[j]
+				if a.ID == write.AgentID {
+					if found || a.Strength != write.Before {
+						return ErrNativeSourceFrameUnavailable
+					}
+					a.Strength = write.After
+					found = true
+				}
+			}
+		}
+		if !found {
+			return ErrNativeSourceFrameUnavailable
+		}
+	}
+	raw, digest, err := retail.EncodeSchedule(after)
+	if err != nil {
+		return err
+	}
+	work.Matching.Checkpoint, work.Matching.Digest = raw, digest
+	work.Matching.NoActionTail = witness
+	work.Matches = cp.Allocation.Plans
+	work.CommittedAgents = int32(len(cp.Allocation.Committed))
+	return nil
+}

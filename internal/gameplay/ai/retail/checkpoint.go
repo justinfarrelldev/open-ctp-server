@@ -193,6 +193,7 @@ func cloneScheduleSlice[T any](input []T) []T {
 	return append(make([]T, 0, len(input)), input...)
 }
 func cloneAllocationInput(input AllocationInput) AllocationInput {
+	input.FreshStrengths = cloneScheduleSlice(input.FreshStrengths)
 	input.Budgets = cloneScheduleSlice(input.Budgets)
 	input.Goals = cloneScheduleSlice(input.Goals)
 	input.Squads = cloneScheduleSlice(input.Squads)
@@ -221,6 +222,7 @@ func cloneExecutionTask(task *ExecutionTask) *ExecutionTask {
 }
 func cloneScheduleCheckpoint(cp ScheduleCheckpoint) ScheduleCheckpoint {
 	cp.Input = cloneAllocationInput(cp.Input)
+	cp.Allocation.StrengthWrites = cloneScheduleSlice(cp.Allocation.StrengthWrites)
 	cp.Allocation.PrunedGoalIDs = cloneScheduleSlice(cp.Allocation.PrunedGoalIDs)
 	cp.Allocation.Plans = cloneScheduleSlice(cp.Allocation.Plans)
 	for i := range cp.Allocation.Plans {

@@ -161,6 +161,18 @@ func applyNativeReadinessSupport(ctx context.Context, state *State, actor string
 	if nation == nil {
 		return ErrNativeEconomyUnavailable
 	}
+	pastFirstCity := nation.MaxCityCount > 0 // Declared older compatibility model.
+	if nativeSourceTurnSelected(runtime) {
+		if nation.NativeEconomy == nil || nation.NativeEconomy.CapitalIdentity == nil {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if err := validateNativePlayerCapital(*state, *nation, runtime); err != nil {
+			return err
+		}
+		// Player::BeginTurnProduction tests m_first_city. A maximum-city
+		// statistic or current census cannot establish that retained history.
+		pastFirstCity = !nation.NativeEconomy.CapitalIdentity.FirstCity
+	}
 	total := int64(0)
 	for _, id := range ids {
 		city, known := cityByID(*state, id)
@@ -179,9 +191,7 @@ func applyNativeReadinessSupport(ctx context.Context, state *State, actor string
 			return err
 		}
 	}
-	// Genuine source first-city history, not current census after a loss. The
-	// existing source world constructors/append callbacks retain MaxCityCount.
-	if nation.MaxCityCount > 0 {
+	if pastFirstCity {
 		budget := total + int64(nation.FranchiseProduction)
 		if budget < math.MinInt32 || budget > math.MaxInt32 {
 			return fmt.Errorf("native readiness total budget overflow")

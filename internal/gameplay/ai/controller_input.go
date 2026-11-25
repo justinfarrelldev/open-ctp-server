@@ -15,7 +15,14 @@ import (
 // this does not activate a new decision policy. CatalogHash identifies data, not
 // authenticated retail bytes.
 type ControllerInput struct {
-	diplomaticAdmission *diplomaticSourceAdmission
+	// Numeric own-economy reader from the SAME prepared snapshot, never State
+	// or callback/body authority. Engine execution recomputes it under CAS.
+	NativeEconomicSource EconomicForecastSource `json:"-"`
+	// Own pending task data from the same prepared source snapshot; no grant.
+	NativeMatchingTask    *engine.NativeSourceMatchingTask `json:"-"`
+	NativeProposalTask    *engine.NativeSourceProposalTask `json:"-"`
+	NativeProposalWaiting bool                             `json:"-"`
+	diplomaticAdmission   *diplomaticSourceAdmission
 	// NativeProgram is owned static source only; it contains no live state or
 	// admission authority. Empty profile/program retains the legacy policy.
 	NativeSourceEventsVersion string                                `json:"-"`

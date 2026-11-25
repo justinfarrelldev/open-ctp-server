@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -116,7 +117,7 @@ func isSpecialCommand(kind string) bool {
 	}
 }
 
-func applySpecialCommand(state *State, command Command, sources Sources, runtime *rules.RuntimeRules) (string, json.RawMessage, error) {
+func applySpecialCommand(state *State, command Command, sources Sources, runtime *rules.RuntimeRules) (event string, body json.RawMessage, failure error) {
 	if err := activeActor(*state, command.ActorPlayerID); err != nil {
 		return "", nil, err
 	}
@@ -133,8 +134,31 @@ func applySpecialCommand(state *State, command Command, sources Sources, runtime
 		if err != nil {
 			return "", nil, err
 		}
+		observeColdwar := runtime != nil && runtime.NativeColdwarHistoryVersion == rules.NativeColdwarHistoryVersion && !state.NativeSourcePreflight && !sources.nativePreflight
+		interceptionEligible := false
+		if observeColdwar && (command.Type == CommandInciteRevolution || command.Type == CommandAssassinateRuler) {
+			// The source regard PRE runs on eligible attempts, not on an
+			// otherwise immobile agent the ordinary interception removes.
+			probe := *unit
+			probe.NativeMovement = cloneNativeUnitMovement(unit.NativeMovement)
+			probe.ActionState = cloneUnitActionState(unit.ActionState)
+			interceptionEligible = spendSpecialMove(&probe, runtime) == nil
+		}
 		if eventType, payload, stopped := stopSpyByDefenders(state, unit, city, command.Type, sources); stopped {
+			if interceptionEligible {
+				observeNativeColdwarOutcome(state, runtime, city.OwnerID, command.ActorPlayerID)
+			}
 			return eventType, payload, nil
+		}
+		if observeColdwar {
+			victim, attacker, population := city.OwnerID, unit.OwnerID, city.Population
+			convertedTo, convertedBy := city.ConvertedToPlayerID, city.ConvertedBy
+			defer func() {
+				if failure != nil || event == EventCityConverted && city.ConvertedToPlayerID == convertedTo && city.ConvertedBy == convertedBy {
+					return
+				}
+				observeNativeSpecialColdwarOutcome(state, runtime, victim, attacker, event, city.Population != population)
+			}()
 		}
 		switch command.Type {
 		case CommandEstablishEmbassy:
@@ -190,7 +214,11 @@ func applySpecialCommand(state *State, command Command, sources Sources, runtime
 		case CommandIndulgenceSales:
 			return indulgenceSales(state, unit, city, actorNation, targetNation, runtime)
 		case CommandSlaveUprising:
-			return slaveUprising(state, unit, city, runtime)
+			ctx := sources.context
+			if ctx == nil {
+				ctx = context.Background()
+			}
+			return slaveUprisingContext(ctx, state, unit, city, runtime)
 		case CommandStealTechnology:
 			return stealTechnology(state, unit, city, actorNation, targetNation, payload.AdvanceID, sources, runtime)
 		case CommandConvertCity:
@@ -237,6 +265,12 @@ func applySpecialCommand(state *State, command Command, sources Sources, runtime
 		}
 		return expelUnit(state, command.ActorPlayerID, payload, runtime)
 	case CommandTerraform:
+		// This legacy unit-effect job has no captured source terrain DB object,
+		// material/start state or pool identity. Never let it borrow the source
+		// model's callback clock; source terrain actions use BuildImprovement.
+		if nativeTerrainWorkEnabled(runtime) {
+			return "", nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
 		var payload TerraformPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
 			return "", nil, err
@@ -276,7 +310,9 @@ func applySpecialCommand(state *State, command Command, sources Sources, runtime
 		if overlay == nil || overlay.OwnerID != command.ActorPlayerID || overlay.Remaining == 0 {
 			return "", nil, errors.New("terrain action is not eligible")
 		}
-		state.Overlays = filterOverlays(state.Overlays, overlay.ID)
+		if err := removePhysicalOverlays(state, func(candidate TileOverlay) bool { return candidate.ID == overlay.ID }); err != nil {
+			return "", nil, err
+		}
 		return EventTerraformCancelled, json.RawMessage(`{"disclosed":false}`), nil
 	}
 	return "", nil, fmt.Errorf("unsupported special command %q", command.Type)
@@ -380,13 +416,25 @@ func buildTerrainImprovement(state *State, actorID string, payload BuildImprovem
 	if actorNation == nil || definition.RequiredAdvanceID != "" && !containsString(actorNation.Advances, definition.RequiredAdvanceID) || !terraformAdvancesMet(*state, runtime, actorID, tile.Terrain, definition.TargetTerrain) || effective.PublicWorksCost < 1 || effective.BuildTurns < 1 || actorNation.PublicWorks < effective.PublicWorksCost {
 		return "", nil, errors.New("terrain action is not eligible")
 	}
+	id, work, pool, err := prepareNativeTerrainWorkCreation(*state, actorID, effective.PublicWorksCost, runtime)
+	if err != nil {
+		return "", nil, err
+	}
+	if id == "" {
+		id = "improvement:" + tile.ID + ":" + definition.ID
+	}
 	if unit != nil {
 		if err := spendSpecialMove(unit, runtime); err != nil {
 			return "", nil, err
 		}
 	}
+	if pool != nil {
+		next := cloneNativeNationEconomy(actorNation.NativeEconomy)
+		next.TerrainWork = pool
+		actorNation.NativeEconomy = next
+	}
 	actorNation.PublicWorks -= effective.PublicWorksCost
-	state.Overlays = append(state.Overlays, TileOverlay{NativeConnectivity: nativeImprovementConnectivity(runtime, definition.ID), ID: "improvement:" + tile.ID + ":" + definition.ID, TileID: tile.ID, Kind: "improvement", OwnerID: actorID, Remaining: effective.BuildTurns, TargetTerrain: effective.TargetTerrain, ImprovementID: definition.ID, MovementCostDelta: effective.MovementCostDelta, YieldFood: effective.YieldFood, YieldProduction: effective.YieldProduction, YieldGold: effective.YieldGold, PollutionDelta: effective.PollutionDelta, DefenseBonusPercent: effective.DefenseBonusPercent, HealRatePercent: effective.HealRatePercent, VisionRange: effective.VisionRange, RadarRange: effective.RadarRange, Airport: effective.Airport, Radar: effective.Radar, ListeningPost: effective.ListeningPost, CanUpgrade: effective.CanUpgrade, Endgame: effective.Endgame, CanSee: append([]string(nil), effective.CanSee...), Freight: effective.Freight, IntBorderRadius: effective.IntBorderRadius, SquaredBorderRadius: effective.SquaredBorderRadius})
+	state.Overlays = append(state.Overlays, TileOverlay{NativeWork: work, NativeConnectivity: nativeImprovementConnectivity(runtime, definition.ID), ID: id, TileID: tile.ID, Kind: "improvement", OwnerID: actorID, Remaining: effective.BuildTurns, TargetTerrain: effective.TargetTerrain, ImprovementID: definition.ID, MovementCostDelta: effective.MovementCostDelta, YieldFood: effective.YieldFood, YieldProduction: effective.YieldProduction, YieldGold: effective.YieldGold, PollutionDelta: effective.PollutionDelta, DefenseBonusPercent: effective.DefenseBonusPercent, HealRatePercent: effective.HealRatePercent, VisionRange: effective.VisionRange, RadarRange: effective.RadarRange, Airport: effective.Airport, Radar: effective.Radar, ListeningPost: effective.ListeningPost, CanUpgrade: effective.CanUpgrade, Endgame: effective.Endgame, CanSee: append([]string(nil), effective.CanSee...), Freight: effective.Freight, IntBorderRadius: effective.IntBorderRadius, SquaredBorderRadius: effective.SquaredBorderRadius})
 	return EventImprovementQueued, json.RawMessage(`{"disclosed":false}`), nil
 }
 
@@ -604,6 +652,7 @@ func undergroundRailway(state *State, unit *Unit, city *City, actorNation *Natio
 	if city.Specialists["POP_SLAVE"] <= 0 {
 		delete(city.Specialists, "POP_SLAVE")
 	}
+	clearNativeSlaveOriginsIfEmpty(city)
 	if home := nearestOwnedCity(state, unit.OwnerID, unit.TileID); home != nil {
 		previousPopulation := home.Population
 		home.Population++
@@ -737,6 +786,14 @@ func cityOnTileState(state State, tileID string) bool {
 }
 
 func assassinateRuler(state *State, unit *Unit, city *City, targetNation *Nation, sources Sources, runtime *rules.RuntimeRules) (string, json.RawMessage, error) {
+	if runtime != nil && runtime.NativeEconomy != nil && runtime.NativeEconomy.PlayerHappiness != nil {
+		if targetNation == nil || targetNation.NativeEconomy == nil || targetNation.NativeEconomy.PlayerHappiness == nil {
+			return "", nil, ErrNativeEconomyUnavailable
+		}
+		if err := validateNativePlayerHappinessState(*state, *targetNation, runtime); err != nil {
+			return "", nil, err
+		}
+	}
 	if !hasEffect(unit.Effects, EffectSpecialAssassinateRuler) {
 		return "", nil, errors.New("special action is not authorized")
 	}
@@ -752,6 +809,9 @@ func assassinateRuler(state *State, unit *Unit, city *City, targetNation *Nation
 			maybeResolveSpecialDeath(state, unit.ID, EffectSpecialAssassinateRuler, sources)
 			return EventRulerAssassinationFailed, json.RawMessage(`{"disclosed":true}`), nil
 		}
+	}
+	if err := resetNativeAssassinationHappiness(targetNation, runtime); err != nil {
+		return "", nil, err
 	}
 	targetNation.GovernmentID = ""
 	targetNation.ResearchProgress = 0
@@ -826,7 +886,7 @@ func plantNuke(state *State, unit *Unit, city *City, actorNation *Nation, target
 	}
 	recordNativeDiplomaticNuclearLaunch(state, unit.OwnerID)
 	recordNativeNuclearLaunchObservation(state, unit.OwnerID, city.OwnerID, "plant-nuke", unit.ID, city.ID)
-	cityID, cityTileID := city.ID, city.TileID
+	cityID, cityTileID, unitID := city.ID, city.TileID, unit.ID
 	if city.Population >= 3 {
 		killed := city.Population * nukePopulationPercent(runtime) / 100
 		if killed < 1 {
@@ -839,17 +899,34 @@ func plantNuke(state *State, unit *Unit, city *City, actorNation *Nation, target
 		}
 		recordAICityPopulation(state, *city, previousPopulation)
 	} else {
-		removeCityByID(state, cityID)
+		if nativeWorldEcologyEnabled(runtime) {
+			ctx := sources.context
+			if ctx == nil {
+				ctx = context.Background()
+			} // Legacy direct-kernel callers only.
+			if err := destroyNativeCityInTrial(ctx, state, cityID, runtime); err != nil {
+				return "", nil, err
+			}
+		} else {
+			removeCityByID(state, cityID)
+		}
 	}
 	if tile := tilePointer(state, cityTileID); tile != nil {
 		tile.Pollution += nukePollution(runtime)
 	}
 	addNukeGlobalPollution(state, runtime)
-	destroyedUnits := resolveNukeBlastUnits(state, unit.ID, cityTileID)
+	destroyedUnits := resolveNukeBlastUnits(state, unitID, cityTileID)
 	resolveNukeBlastImprovements(state, cityTileID)
 	resolveNukeKilledTiles(state, cityTileID, runtime, sources)
-	resolvePlantNukeEscape(state, unit, sources)
-	maybeResolveSpecialDeath(state, unit.ID, EffectSpecialPlantNuke, sources)
+	// Route trader deaths and blast victims shrink the UnitPool. Reacquire the
+	// original actor by ID; a borrowed slice pointer may now be another unit.
+	if acting, present := unitByID(*state, unitID); present {
+		resolvePlantNukeEscape(state, acting, sources)
+		maybeResolveSpecialDeath(state, unitID, EffectSpecialPlantNuke, sources)
+	}
+	if state.NativePhysicalOrderError != nil {
+		return "", nil, state.NativePhysicalOrderError
+	}
 	payload, _ := json.Marshal(struct {
 		Disclosed      bool `json:"disclosed"`
 		DestroyedUnits int  `json:"destroyed_units,omitempty"`
@@ -955,6 +1032,19 @@ func addNukeGlobalPollution(state *State, runtime *rules.RuntimeRules) {
 func removeCityByID(state *State, cityID string) {
 	for index := range state.Cities {
 		if state.Cities[index].ID == cityID {
+			runtime, err := runtimeRulesForState(*state)
+			if err != nil {
+				noteNativePhysicalMutation(state, err)
+				return
+			}
+			if err := recordNativeGaiaCityBuildingsChange(state, &state.Cities[index], -1, runtime); err != nil {
+				noteNativePhysicalMutation(state, err)
+				return
+			}
+			if err := removeNativeTradeCityAtDeath(state, cityID); err != nil {
+				noteNativePhysicalMutation(state, err)
+				return
+			}
 			removeNativeOwnedCity(state, state.Cities[index].OwnerID, cityID)
 			recordAICityObservation(state, AICityLost, state.Cities[index], state.Cities[index].Population)
 			state.Cities = append(state.Cities[:index], state.Cities[index+1:]...)
@@ -1007,14 +1097,10 @@ func resolveNukeKilledTiles(state *State, cityTileID string, runtime *rules.Runt
 }
 
 func removeCompletedImprovementsOnTile(state *State, tileID string) {
-	filtered := state.Overlays[:0]
-	for _, overlay := range state.Overlays {
-		if overlay.TileID == tileID && overlay.Kind == "improvement" && overlay.Remaining <= 0 {
-			continue
-		}
-		filtered = append(filtered, overlay)
-	}
-	state.Overlays = filtered
+	err := removePhysicalOverlays(state, func(overlay TileOverlay) bool {
+		return overlay.TileID == tileID && overlay.Kind == "improvement" && overlay.Remaining <= 0
+	})
+	noteNativePhysicalMutation(state, err)
 }
 
 func resolveNukeBlastImprovements(state *State, cityTileID string) {
@@ -1022,18 +1108,14 @@ func resolveNukeBlastImprovements(state *State, cityTileID string) {
 	if !ok {
 		return
 	}
-	filtered := state.Overlays[:0]
-	for _, overlay := range state.Overlays {
+	err := removePhysicalOverlays(state, func(overlay TileOverlay) bool {
 		if overlay.Kind != "improvement" || overlay.Remaining > 0 {
-			filtered = append(filtered, overlay)
-			continue
+			return false
 		}
 		tile, ok := tileByID(*state, overlay.TileID)
-		if !ok || state.TileDistance(origin, tile) > 1 {
-			filtered = append(filtered, overlay)
-		}
-	}
-	state.Overlays = filtered
+		return ok && state.TileDistance(origin, tile) <= 1
+	})
+	noteNativePhysicalMutation(state, err)
 }
 
 func resolveNukeBlastUnits(state *State, actingUnitID, cityTileID string) int {
@@ -1386,26 +1468,72 @@ func indulgenceSaleAmounts(city City, actorPlayerID string, runtime *rules.Runti
 }
 
 func transferRevoltingCity(state *State, city *City) {
-	if state == nil || city == nil {
-		return
+	if err := transferRevoltingCityContext(context.Background(), state, city); err != nil && state != nil {
+		noteNativePhysicalMutation(state, err)
+	}
+}
+
+func transferRevoltingCityContext(ctx context.Context, state *State, city *City) error {
+	if ctx == nil || state == nil || city == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	runtime, err := runtimeRulesForState(*state)
+	if err != nil {
+		return err
+	}
+	if nativeRouteLifecycleSelected(runtime) {
+		if state.NativeSourcePreflight || runtime.ContentHash != state.Rules.ContentHash {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if err := nativeTradeHeader(*state, runtime); err != nil {
+			return err
+		}
 	}
 	oldOwner := city.OwnerID
 	newOwner := revoltingCitiesJoinPlayer(*state, oldOwner)
 	if newOwner == "" {
+		if nativeRouteLifecycleSelected(runtime) {
+			// A legacy rebels-* object is not a genuine source country birth.
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
 		newOwner = ensureRebelPlayer(state, oldOwner)
 	}
 	if newOwner == "" {
-		return
+		return nil
+	}
+	if nativeGaiaProfileEnabled(runtime) {
+		incoming := *city
+		incoming.Buildings = append([]Building(nil), city.Buildings...)
+		incoming.OwnerID = newOwner
+		if err := recordNativeGaiaCityTransfer(state, *city, &incoming, runtime); err != nil {
+			return err
+		}
+		city.Buildings = incoming.Buildings
 	}
 	recordAICityObservation(state, AICityLost, *city, city.Population)
 	city.OwnerID = newOwner
 	discardPaidRush(city)
 	city.ProductionBaseline = nil
-	transferNativeCityEconomy(state, city, nil, false, oldOwner)
+	transferNativeCityEconomy(state, city, runtime, false, oldOwner)
 	recordAICityObservation(state, AICityCaptured, *city, 0)
 	city.Governor = nil
 	normalizeCityConversionOwner(city)
 	city.Queue = nil
+	if nativeRouteLifecycleSelected(runtime) || nativeGaiaProfileEnabled(runtime) {
+		if err := transferCityWondersToOwner(state, city.ID, newOwner, runtime); err != nil {
+			return err
+		}
+	}
+	if nativeRouteLifecycleSelected(runtime) {
+		if err := removeNativeCityTradeRoutesInTrial(ctx, state, city.ID, NativeRouteRemovedOwnerChanged, runtime); err != nil {
+			return err
+		}
+		transferCityTerritory(state, city.ID, newOwner, runtime)
+		return state.NativePhysicalOrderError
+	}
 	state.TradeRoutes = removeTradeRoutesTouchingCity(state.TradeRoutes, city.ID)
 	for index := range state.Tiles {
 		if state.Tiles[index].ID == city.TileID {
@@ -1413,6 +1541,7 @@ func transferRevoltingCity(state *State, city *City) {
 			break
 		}
 	}
+	return nil
 }
 
 func revoltingCitiesJoinPlayer(state State, oldOwner string) string {
@@ -1449,6 +1578,15 @@ func ensureRebelPlayer(state *State, oldOwner string) string {
 }
 
 func slaveUprising(state *State, unit *Unit, city *City, runtime *rules.RuntimeRules) (string, json.RawMessage, error) {
+	return slaveUprisingContext(context.Background(), state, unit, city, runtime)
+}
+func slaveUprisingContext(ctx context.Context, state *State, unit *Unit, city *City, runtime *rules.RuntimeRules) (string, json.RawMessage, error) {
+	if ctx == nil {
+		return "", nil, ErrNativeSourceFrameUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return "", nil, err
+	}
 	if !hasEffect(unit.Effects, EffectSpecialSlaveUprising) {
 		return "", nil, errors.New("special action is not authorized")
 	}
@@ -1459,8 +1597,11 @@ func slaveUprising(state *State, unit *Unit, city *City, runtime *rules.RuntimeR
 		return "", nil, err
 	}
 	delete(city.Specialists, "POP_SLAVE")
+	clearNativeSlaveOriginsIfEmpty(city)
 	city.Rioting = true
-	transferRevoltingCity(state, city)
+	if err := transferRevoltingCityContext(ctx, state, city); err != nil {
+		return "", nil, err
+	}
 	return EventSlaveUprising, json.RawMessage(`{"disclosed":true}`), nil
 }
 
@@ -1482,6 +1623,13 @@ func indulgenceSales(state *State, unit *Unit, city *City, actorNation *Nation, 
 }
 
 func inciteRevolution(state *State, unit *Unit, city *City, sources Sources, runtime *rules.RuntimeRules) (string, json.RawMessage, error) {
+	ctx := sources.context
+	if ctx == nil {
+		ctx = context.Background()
+	} // Legacy direct-kernel callers; Apply binds context.
+	if err := ctx.Err(); err != nil {
+		return "", nil, err
+	}
 	if !hasEffect(unit.Effects, EffectSpecialInciteRevolution) {
 		return "", nil, errors.New("special action is not authorized")
 	}
@@ -1498,7 +1646,9 @@ func inciteRevolution(state *State, unit *Unit, city *City, sources Sources, run
 			return EventRevolutionFailed, json.RawMessage(`{"disclosed":true}`), nil
 		}
 	}
-	transferRevoltingCity(state, city)
+	if err := transferRevoltingCityContext(ctx, state, city); err != nil {
+		return "", nil, err
+	}
 	maybeResolveSpecialDeath(state, unit.ID, EffectSpecialInciteRevolution, sources)
 	return EventRevolutionIncited, json.RawMessage(`{"disclosed":true}`), nil
 }
@@ -1611,6 +1761,15 @@ func stealTechnology(state *State, unit *Unit, city *City, actor, target *Nation
 	next, choice := sources.RNG.Next(RNGDomainSpecialAction, next)
 	setRNG(state, RNGDomainSpecialAction, next)
 	id := eligible[int(choice%uint64(len(eligible)))]
+	if nativeAdvanceKnowledgeSelected(runtime) {
+		advance, known := runtime.Advance(id)
+		if !known {
+			return "", nil, fmt.Errorf("stolen advance outside pinned DB")
+		}
+		if err := recordNativeAdvanceKnowledge(state, actor, advance, runtime); err != nil {
+			return "", nil, err
+		}
+	}
 	actor.Advances = append(actor.Advances, id)
 	if actor.ResearchOffers != nil {
 		if advance, known := runtime.Advance(id); known {
@@ -1636,6 +1795,8 @@ func EffectiveTerrain(state State, tileID string) string {
 	}
 	return effectiveTerrainAtTile(state, tile)
 }
+
+// The tile must come from this immutable current state, not a projected DTO.
 func effectiveTerrainAtTile(state State, tile Tile) string {
 	if overlay := overlayForTile(state, tile.ID); overlay != nil && overlay.Kind == "terraform" && overlay.Remaining == 0 {
 		return overlay.TargetTerrain
@@ -1645,6 +1806,11 @@ func effectiveTerrainAtTile(state State, tile Tile) string {
 
 func advanceTerraform(state *State) {
 	for i := range state.Overlays {
+		// Selected source objects advance only through actual ImprovementAddTurn
+		// and ImprovementComplete events, never the global legacy year clock.
+		if state.Overlays[i].NativeWork != nil && state.Overlays[i].NativeWork.Pending {
+			continue
+		}
 		if state.Overlays[i].Remaining <= 0 {
 			continue
 		}
@@ -1658,6 +1824,10 @@ func advanceTerraform(state *State) {
 }
 
 func applyImprovementCompletion(state *State, overlay *TileOverlay) {
+	if err := recordNativeGaiaInstallationChange(state, *overlay, false); err != nil {
+		noteNativePhysicalMutation(state, err)
+		return
+	}
 	if overlay.IntBorderRadius > 0 && overlay.SquaredBorderRadius > 0 {
 		applyImprovementBorderRadius(state, *overlay)
 	}
@@ -1700,6 +1870,10 @@ func applyImprovementBorderRadius(state *State, overlay TileOverlay) {
 func filterCompletedOneShotImprovements(overlays []TileOverlay) []TileOverlay {
 	kept := overlays[:0]
 	for _, overlay := range overlays {
+		if overlay.NativeWork != nil && overlay.NativeWork.Pending {
+			kept = append(kept, overlay)
+			continue
+		}
 		if overlay.Kind == "improvement" && overlay.Remaining == 0 && overlay.TargetTerrain != "" {
 			continue
 		}
@@ -1724,6 +1898,9 @@ func hasPersistentImprovementEffects(overlay TileOverlay) bool {
 }
 
 func validateSpecialState(state State) error {
+	if err := validateNativeTerrainWorkOverlays(state); err != nil {
+		return err
+	}
 	if err := validateNativeConnectivityOverlays(state); err != nil {
 		return err
 	}
@@ -1762,19 +1939,19 @@ func pillage(state *State, actorID string, payload PillagePayload, runtime *rule
 	if !ok || tile.OwnerID == actorID {
 		return "", nil, errors.New("pillage target is unavailable")
 	}
-	kept := state.Overlays[:0]
 	removed := 0
-	for _, overlay := range state.Overlays {
-		if overlay.TileID == unit.TileID && overlay.Kind == "improvement" && overlay.Remaining == 0 {
+	if err := removePhysicalOverlays(state, func(overlay TileOverlay) bool {
+		match := overlay.TileID == unit.TileID && overlay.Kind == "improvement" && overlay.Remaining == 0
+		if match {
 			removed++
-			continue
 		}
-		kept = append(kept, overlay)
+		return match
+	}); err != nil {
+		return "", nil, err
 	}
 	if removed == 0 {
 		return "", nil, errors.New("pillage target is unavailable")
 	}
-	state.Overlays = kept
 	if err := spendSpecialMove(unit, runtime); err != nil {
 		return "", nil, err
 	}
@@ -1898,7 +2075,7 @@ func overlayForTile(state State, tileID string) *TileOverlay {
 
 func pendingOverlayForTile(state State, tileID string) *TileOverlay {
 	for i := range state.Overlays {
-		if state.Overlays[i].TileID == tileID && state.Overlays[i].Remaining > 0 {
+		if state.Overlays[i].TileID == tileID && (state.Overlays[i].Remaining > 0 || state.Overlays[i].NativeWork != nil && state.Overlays[i].NativeWork.Pending) {
 			return &state.Overlays[i]
 		}
 	}

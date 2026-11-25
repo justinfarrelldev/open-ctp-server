@@ -1,0 +1,46 @@
+package engine
+
+import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+
+// Cross-link original evaluation inputs to the actual retained Map and own
+// historical bounds. Neither a recomputed utility nor a copied callback alone
+// establishes this producer relationship.
+func nativeSourceHumanSortGoalMap(p *NativeSourceHumanSortProvenance, g NativeSourceGoal) error {
+	e := g.Evaluation
+	if e.Explore != nil {
+		if !p.Bounds.Known {
+			return ErrNativeSourceFrameUnavailable
+		}
+		area, err := retail.RestoreEmpireBounds(p.Bounds.Bounds)
+		if err != nil {
+			return err
+		}
+		x, y, known := area.Center()
+		if !known || x != e.Explore.HomeX || y != e.Explore.HomeY {
+			return ErrNativeSourceFrameUnavailable
+		}
+		return nil
+	}
+	var f NativeSourcePriorityFacts
+	var estimated bool
+	if e.Settlement != nil {
+		f = e.Settlement.Facts
+		estimated = e.Settlement.Estimated
+	} else if e.City != nil {
+		f = e.City.Facts
+		estimated = e.City.Estimated
+	} else {
+		return ErrNativeSourceFrameUnavailable
+	}
+	for _, cell := range p.Map.Cells {
+		if cell.X != g.X || cell.Y != g.Y {
+			continue
+		}
+		v, m := cell.Values, p.Map.Maxima
+		if v.ValueIncomplete || m.ValueIncomplete || int64(f.Threat) != v.Threat || int64(f.MaxThreat) != m.Threat || f.EnemyValue != float64(v.EnemyValue) || f.MaxEnemyValue != float64(m.EnemyValue) || f.AlliedValue != float64(v.AlliedValue) || f.MaxAlliedValue != float64(m.AlliedValue) || f.Power != float64(v.Power) || f.MaxPower != float64(m.Power) || estimated != (p.Map.Incomplete || v.Estimated || m.Estimated) {
+			return ErrNativeSourceFrameUnavailable
+		}
+		return nil
+	}
+	return ErrNativeSourceFrameUnavailable
+}

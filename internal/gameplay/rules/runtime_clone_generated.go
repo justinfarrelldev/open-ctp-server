@@ -44,6 +44,12 @@ func runtimeOwnMap[M ~map[K]E, K comparable, E any](v M, own func(E) E) M {
 func runtimeOwnShapejsonRawMessage[T ~[]byte]() {}
 
 var _ = runtimeOwnShapejsonRawMessage[json.RawMessage]
+var _ = func(v CombatModifierSourceFile) {
+	_ = struct {
+		Name   string
+		Source string
+	}(v)
+}
 var _ = func(v DifficultyAIBand) {
 	_ = struct {
 		MinBehind float64
@@ -114,11 +120,19 @@ func runtimeOwnShapeNativeCarryMask[T ~uint16]() {}
 var _ = runtimeOwnShapeNativeCarryMask[NativeCarryMask]
 var _ = func(v NativeCivilizationPersonalities) {
 	_ = struct {
-		ID     string
-		Male   string
-		Female string
+		SourceIndex *int
+		ID          string
+		Male        string
+		Female      string
 	}(v)
 }
+
+func runtimeOwnNativeCivilizationPersonalities(v NativeCivilizationPersonalities) NativeCivilizationPersonalities {
+	out := v
+	out.SourceIndex = runtimeOwnPointer(v.SourceIndex, func(v int) int { return v })
+	return out
+}
+
 var _ = func(v NativeConnectivityImprovement) {
 	_ = struct {
 		ID          string
@@ -239,6 +253,22 @@ var _ = func(v NativeEconomyPop) {
 		Commerce      int
 	}(v)
 }
+var _ = func(v NativeGaiaObjectGetters) {
+	_ = struct {
+		MinNeeded  int32
+		MaxNeeded  int32
+		MinRadius  int32
+		MaxRadius  int32
+		BuildingID string
+		WonderID   string
+	}(v)
+}
+var _ = func(v NativeGaiaTowerBinding) {
+	_ = struct {
+		RecordPresent bool
+		ImprovementID string
+	}(v)
+}
 var _ = func(v NativeGoodsRecord) {
 	_ = struct {
 		ID          string
@@ -252,6 +282,14 @@ var _ = func(v NativeGoodsRecord) {
 func runtimeOwnShapeNativeMovementMask[T ~uint32]() {}
 
 var _ = runtimeOwnShapeNativeMovementMask[NativeMovementMask]
+var _ = func(v NativeNuclearPollution) {
+	_ = struct {
+		Version          string
+		ConstSourceHash  string
+		KillTileAttempts int32
+		Pollution        int32
+	}(v)
+}
 var _ = func(v NativePublicWorksEffect) {
 	_ = struct {
 		Terrains         []string
@@ -340,10 +378,25 @@ var _ = func(v NativeReadinessMaterialUnit) {
 		NeedsNoSupport bool
 	}(v)
 }
+var _ = func(v NativeRevoltConstants) {
+	_ = struct {
+		Version           string
+		SourceSHA256      string
+		RevolutionLevel   int32
+		InfluenceDistance int32
+	}(v)
+}
 
 func runtimeOwnShapeNativeSizeMask[T ~uint8]() {}
 
 var _ = runtimeOwnShapeNativeSizeMask[NativeSizeMask]
+var _ = func(v NativeTradeGovernmentCaps) {
+	_ = struct {
+		ID          string
+		MaxIncoming int32
+		MaxOutgoing int32
+	}(v)
+}
 var _ = func(v NativeUnitLifecyclePollution) {
 	_ = struct {
 		ID              string
@@ -352,6 +405,24 @@ var _ = func(v NativeUnitLifecyclePollution) {
 		DeathPollution  int
 		LaunchDeclared  bool
 		DeathDeclared   bool
+	}(v)
+}
+var _ = func(v NativeUnitVisionRule) {
+	_ = struct {
+		CityOrTrader bool
+		ID           string
+		SourceIndex  int
+		Radius       float64
+		VisionClass  uint32
+		CanSee       uint32
+	}(v)
+}
+var _ = func(v NativeVictorySlavery) {
+	_ = struct {
+		Version           string
+		SourceSHA256      string
+		SlavesPerMilitary int32
+		DistanceVersion   string
 	}(v)
 }
 var _ = func(v NativeWarmingTransition) {
@@ -391,6 +462,39 @@ var _ = func(v NativeWorldOzoneBand) {
 		PhaseBonus  float64
 	}(v)
 }
+var _ = func(v NativeWorldUnion) {
+	_ = struct {
+		GaiaTowers *NativeGaiaTowerBinding
+		Version    string
+		SourceHash string
+		Objects    []NativeWorldUnionObject
+	}(v)
+}
+
+func runtimeOwnNativeWorldUnion(v NativeWorldUnion) NativeWorldUnion {
+	out := v
+	out.GaiaTowers = runtimeOwnPointer(v.GaiaTowers, func(v NativeGaiaTowerBinding) NativeGaiaTowerBinding { return v })
+	out.Objects = runtimeOwnSlice(v.Objects, runtimeOwnNativeWorldUnionObject)
+	return out
+}
+
+var _ = func(v NativeWorldUnionObject) {
+	_ = struct {
+		Gaia            *NativeGaiaObjectGetters
+		ID              string
+		MinCoverage     *float64
+		TurnsToActivate *int32
+	}(v)
+}
+
+func runtimeOwnNativeWorldUnionObject(v NativeWorldUnionObject) NativeWorldUnionObject {
+	out := v
+	out.Gaia = runtimeOwnPointer(v.Gaia, func(v NativeGaiaObjectGetters) NativeGaiaObjectGetters { return v })
+	out.MinCoverage = runtimeOwnPointer(v.MinCoverage, func(v float64) float64 { return v })
+	out.TurnsToActivate = runtimeOwnPointer(v.TurnsToActivate, func(v int32) int32 { return v })
+	return out
+}
+
 var _ = func(v RuntimeAI) {
 	_ = struct {
 		UnitBuildLists     []RuntimeAIList
@@ -486,9 +590,32 @@ var _ = func(v RuntimeAgeDefinition) {
 }
 var _ = func(v RuntimeBuildingDefense) {
 	_ = struct {
+		WallPolicy       *RuntimeBuildingWallPolicy
 		Version          string
 		SourceIndex      int
 		DefendersPercent float64
+	}(v)
+}
+
+func runtimeOwnRuntimeBuildingDefense(v RuntimeBuildingDefense) RuntimeBuildingDefense {
+	out := v
+	out.WallPolicy = runtimeOwnPointer(v.WallPolicy, func(v RuntimeBuildingWallPolicy) RuntimeBuildingWallPolicy { return v })
+	return out
+}
+
+var _ = func(v RuntimeBuildingOffense) {
+	_ = struct {
+		Version     string
+		SourceIndex int
+		Land        float64
+		Water       float64
+		Air         float64
+	}(v)
+}
+var _ = func(v RuntimeBuildingWallPolicy) {
+	_ = struct {
+		Version   string
+		CityWalls bool
 	}(v)
 }
 var _ = func(v RuntimeCalendar) {
@@ -511,6 +638,15 @@ var _ = func(v RuntimeCalendarPeriod) {
 	_ = struct {
 		StartTurn    int
 		YearsPerTurn int
+	}(v)
+}
+var _ = func(v RuntimeCellCombatAftermath) {
+	_ = struct {
+		Version                      string
+		SourceSHA256                 string
+		AssaultDestroyBuildingChance float64
+		AssaultKillPopulationChance  float64
+		CombatVeteranChance          float64
 	}(v)
 }
 var _ = func(v RuntimeCityCollection) {
@@ -580,6 +716,21 @@ func runtimeOwnRuntimeCivilization(v RuntimeCivilization) RuntimeCivilization {
 	out := v
 	out.Aliases = runtimeOwnBulkSlice(v.Aliases)
 	out.CityNames = runtimeOwnBulkSlice(v.CityNames)
+	return out
+}
+
+var _ = func(v RuntimeCombatModifierAbsence) {
+	_ = struct {
+		Version    string
+		Root       string
+		SourceHash string
+		Files      []CombatModifierSourceFile
+	}(v)
+}
+
+func runtimeOwnRuntimeCombatModifierAbsence(v RuntimeCombatModifierAbsence) RuntimeCombatModifierAbsence {
+	out := v
+	out.Files = runtimeOwnBulkSlice(v.Files)
 	return out
 }
 
@@ -661,7 +812,8 @@ var _ = func(v RuntimeGaia) {
 }
 var _ = func(v RuntimeGovernmentDefense) {
 	_ = struct {
-		Version string
+		Version           string
+		WallPolicyVersion string
 	}(v)
 }
 var _ = func(v RuntimeGovernmentDefinition) {
@@ -758,6 +910,14 @@ var _ = func(v RuntimeGovernmentFiscal) {
 		MaxScienceRate float64
 	}(v)
 }
+var _ = func(v RuntimeMountedDefense) {
+	_ = struct {
+		Version             string
+		IsMounted           bool
+		BonusAgainstMounted bool
+		Coefficient         float64
+	}(v)
+}
 var _ = func(v RuntimeMovement) {
 	_ = struct {
 		CityCenterYieldVersion string
@@ -831,6 +991,20 @@ func runtimeOwnRuntimeNativeBuildingActions(v RuntimeNativeBuildingActions) Runt
 	return out
 }
 
+var _ = func(v RuntimeNativeBuildingProduction) {
+	_ = struct {
+		Version          string
+		FeatSourceSHA256 string
+		FeatBuildingIDs  []string
+	}(v)
+}
+
+func runtimeOwnRuntimeNativeBuildingProduction(v RuntimeNativeBuildingProduction) RuntimeNativeBuildingProduction {
+	out := v
+	out.FeatBuildingIDs = runtimeOwnBulkSlice(v.FeatBuildingIDs)
+	return out
+}
+
 var _ = func(v RuntimeNativeConnectivity) {
 	_ = struct {
 		Version      string
@@ -864,6 +1038,10 @@ func runtimeOwnRuntimeNativeController(v RuntimeNativeController) RuntimeNativeC
 
 var _ = func(v RuntimeNativeEconomy) {
 	_ = struct {
+		Revolt              *NativeRevoltConstants
+		VictorySlavery      *NativeVictorySlavery
+		PlayerHappiness     *RuntimeNativePlayerHappiness
+		SocialPolicyVersion string
 		GoldStatsVersion    string
 		Infection           *NativeEconomicInfection
 		WorldEcology        *NativeWorldEcology
@@ -884,6 +1062,9 @@ var _ = func(v RuntimeNativeEconomy) {
 
 func runtimeOwnRuntimeNativeEconomy(v RuntimeNativeEconomy) RuntimeNativeEconomy {
 	out := v
+	out.Revolt = runtimeOwnPointer(v.Revolt, func(v NativeRevoltConstants) NativeRevoltConstants { return v })
+	out.VictorySlavery = runtimeOwnPointer(v.VictorySlavery, func(v NativeVictorySlavery) NativeVictorySlavery { return v })
+	out.PlayerHappiness = runtimeOwnPointer(v.PlayerHappiness, func(v RuntimeNativePlayerHappiness) RuntimeNativePlayerHappiness { return v })
 	out.Infection = runtimeOwnPointer(v.Infection, func(v NativeEconomicInfection) NativeEconomicInfection { return v })
 	out.WorldEcology = runtimeOwnPointer(v.WorldEcology, runtimeOwnNativeWorldEcology)
 	out.PipelineGovernments = runtimeOwnBulkSlice(v.PipelineGovernments)
@@ -913,6 +1094,13 @@ func runtimeOwnRuntimeNativeGoods(v RuntimeNativeGoods) RuntimeNativeGoods {
 	return out
 }
 
+var _ = func(v RuntimeNativeGovernmentTransitions) {
+	_ = struct {
+		Version         string
+		ConstSourceHash string
+		MaxChangeTurns  int
+	}(v)
+}
 var _ = func(v RuntimeNativeNuclearAttack) {
 	_ = struct {
 		Version           string
@@ -931,10 +1119,18 @@ var _ = func(v RuntimeNativePersonalities) {
 
 func runtimeOwnRuntimeNativePersonalities(v RuntimeNativePersonalities) RuntimeNativePersonalities {
 	out := v
-	out.Civilizations = runtimeOwnBulkSlice(v.Civilizations)
+	out.Civilizations = runtimeOwnSlice(v.Civilizations, runtimeOwnNativeCivilizationPersonalities)
 	return out
 }
 
+var _ = func(v RuntimeNativePlayerHappiness) {
+	_ = struct {
+		Version               string
+		ConstSourceHash       string
+		AssassinationModifier int
+		AssassinationTimer    int
+	}(v)
+}
 var _ = func(v RuntimeNativePublicWorks) {
 	_ = struct {
 		Version    string
@@ -982,22 +1178,56 @@ func runtimeOwnRuntimeNativeReadinessMaterial(v RuntimeNativeReadinessMaterial) 
 	return out
 }
 
-var _ = func(v RuntimeNativeTradeRoutes) {
+var _ = func(v RuntimeNativeTradeLifecycle) {
 	_ = struct {
-		Version            string
-		Geometry           string
-		ConstSourceHash    string
-		CaravanCoefficient float64
+		Version              string
+		GovernmentSourceHash string
+		WonderSourceHash     string
+		Governments          []NativeTradeGovernmentCaps
+		FreeTradeWonderIDs   []string
 	}(v)
 }
+
+func runtimeOwnRuntimeNativeTradeLifecycle(v RuntimeNativeTradeLifecycle) RuntimeNativeTradeLifecycle {
+	out := v
+	out.Governments = runtimeOwnBulkSlice(v.Governments)
+	out.FreeTradeWonderIDs = runtimeOwnBulkSlice(v.FreeTradeWonderIDs)
+	return out
+}
+
+var _ = func(v RuntimeNativeTradeRoutes) {
+	_ = struct {
+		GovernorDistanceVersion string
+		Lifecycle               *RuntimeNativeTradeLifecycle
+		Version                 string
+		Geometry                string
+		ConstSourceHash         string
+		CaravanCoefficient      float64
+	}(v)
+}
+
+func runtimeOwnRuntimeNativeTradeRoutes(v RuntimeNativeTradeRoutes) RuntimeNativeTradeRoutes {
+	out := v
+	out.Lifecycle = runtimeOwnPointer(v.Lifecycle, runtimeOwnRuntimeNativeTradeLifecycle)
+	return out
+}
+
 var _ = func(v RuntimeNativeTurnConstants) {
 	_ = struct {
 		Version        string
 		SourceSHA256   string
 		CityHealRate   float64
 		NormalHealRate float64
+		NewYear        *RuntimeNativeYearMessages
 	}(v)
 }
+
+func runtimeOwnRuntimeNativeTurnConstants(v RuntimeNativeTurnConstants) RuntimeNativeTurnConstants {
+	out := v
+	out.NewYear = runtimeOwnPointer(v.NewYear, func(v RuntimeNativeYearMessages) RuntimeNativeYearMessages { return v })
+	return out
+}
+
 var _ = func(v RuntimeNativeUnitActions) {
 	_ = struct {
 		Version      string
@@ -1014,6 +1244,16 @@ func runtimeOwnRuntimeNativeUnitActions(v RuntimeNativeUnitActions) RuntimeNativ
 	return out
 }
 
+var _ = func(v RuntimeNativeUnitBegin) {
+	_ = struct {
+		Version         string
+		UnitID          string
+		SourceSHA256    string
+		SourceIndex     int
+		HearGossip      bool
+		NoFuelThenCrash bool
+	}(v)
+}
 var _ = func(v RuntimeNativeUnitHealth) {
 	_ = struct {
 		MaximumReciprocalDeclared bool
@@ -1050,6 +1290,39 @@ var _ = func(v RuntimeNativeUnitMovement) {
 		MaximumDeclared bool
 		LossMoveNone    bool
 		LossMoveTwo     bool
+	}(v)
+}
+var _ = func(v RuntimeNativeUnitSettlement) {
+	_ = struct {
+		Version      string
+		UnitID       string
+		SourceSHA256 string
+		SourceIndex  int
+		Land         bool
+		Water        bool
+		Mountain     bool
+		Space        bool
+	}(v)
+}
+var _ = func(v RuntimeNativeUnitVision) {
+	_ = struct {
+		Version      string
+		SourceSHA256 string
+		MaxRadius    float64
+		Units        []NativeUnitVisionRule
+	}(v)
+}
+
+func runtimeOwnRuntimeNativeUnitVision(v RuntimeNativeUnitVision) RuntimeNativeUnitVision {
+	out := v
+	out.Units = runtimeOwnBulkSlice(v.Units)
+	return out
+}
+
+var _ = func(v RuntimeNativeYearMessages) {
+	_ = struct {
+		EarlyWarningYear int
+		EndYear          int
 	}(v)
 }
 var _ = func(v RuntimeOrderBinding) {
@@ -1126,8 +1399,16 @@ func runtimeOwnRuntimePollutionTriggerDefinition(v RuntimePollutionTriggerDefini
 	return out
 }
 
+var _ = func(v RuntimePositionDefense) {
+	_ = struct {
+		Version           string
+		SourceSHA256      string
+		EntrenchmentBonus float64
+	}(v)
+}
 var _ = func(v RuntimeProduction) {
 	_ = struct {
+		OriginalOffense   *RuntimeBuildingOffense
 		OriginalDefense   *RuntimeBuildingDefense
 		ID                string
 		Kind              string
@@ -1145,7 +1426,8 @@ var _ = func(v RuntimeProduction) {
 
 func runtimeOwnRuntimeProduction(v RuntimeProduction) RuntimeProduction {
 	out := v
-	out.OriginalDefense = runtimeOwnPointer(v.OriginalDefense, func(v RuntimeBuildingDefense) RuntimeBuildingDefense { return v })
+	out.OriginalOffense = runtimeOwnPointer(v.OriginalOffense, func(v RuntimeBuildingOffense) RuntimeBuildingOffense { return v })
+	out.OriginalDefense = runtimeOwnPointer(v.OriginalDefense, runtimeOwnRuntimeBuildingDefense)
 	out.Prerequisites = runtimeOwnBulkSlice(v.Prerequisites)
 	out.RequiredBuildings = runtimeOwnBulkSlice(v.RequiredBuildings)
 	out.ObsoleteBy = runtimeOwnBulkSlice(v.ObsoleteBy)
@@ -1191,102 +1473,132 @@ var _ = func(v RuntimeRisk) {
 }
 var _ = func(v RuntimeRules) {
 	_ = struct {
-		ProductionTimingVersion           string
-		ProductionQueuePolicy             *RuntimeProductionQueuePolicy
-		NativeDiplomaticTermsVersion      string
-		NativeMapSharingVersion           string
-		DiplomaticCommandsVersion         string
-		NativeGoods                       *RuntimeNativeGoods
-		NativeUnitResetVersion            string
-		NativeTradeRoutes                 *RuntimeNativeTradeRoutes
-		NativeUnitMovementVersion         string
-		NativeCellObjectsVersion          string
-		NativeStrategicCityMetricsVersion string
-		NativeSourceEventsVersion         string
-		NativeUnitHealthVersion           string
-		NativeTurnConstants               *RuntimeNativeTurnConstants
-		NativeUnitLifecyclePollution      *RuntimeNativeUnitLifecyclePollution
-		NativeReadiness                   *RuntimeNativeReadiness
-		NativeTurnLifecycleVersion        string
-		NativeTransitVersion              string
-		NativeArmyRosterVersion           string
-		NativePhysicalQueueVersion        string
-		NativePhysicalOrderVersion        string
-		NativeNuclearAttack               *RuntimeNativeNuclearAttack
-		NativeActionContext               *RuntimeNativeActionContext
-		PhysicalQueueAdvertisementVersion string
-		NativePublicWorks                 *RuntimeNativePublicWorks
-		NativePersonalities               *RuntimeNativePersonalities
-		ManagementTimingVersion           string
-		FoundingHistoryVersion            FoundingHistoryProfile
-		NativeConnectivity                *RuntimeNativeConnectivity
-		NativeEconomy                     *RuntimeNativeEconomy
-		PopulationVersion                 string
-		ResearchGoalAliasesVersion        string
-		NativeController                  *RuntimeNativeController
-		PlayerFiscalInitialization        *RuntimePlayerFiscalInitialization
-		PlayerIndexVersion                string
-		ResearchStopsVersion              string
-		ResearchCommandsVersion           string
-		ResearchOffers                    *RuntimeResearchOfferPolicy
-		WarHistoryVersion                 string
-		UnitBuildPolicyVersion            string
-		OrderBindingsVersion              string
-		OrderBindings                     []RuntimeOrderBinding
-		UnitActionStateVersion            string
-		OrderSchemaVersion                string
-		OrderSourceSHA256                 string
-		Orders                            []RuntimeOrderDefinition
-		RandomPolicy                      string
-		NetworkGame                       bool
-		Bloodlust                         bool
-		Risk                              *RuntimeRisk
-		Family                            string
-		CompatibilityVersion              string
-		ContentHash                       string
-		Victory                           []RuntimeVictory
-		Calendar                          RuntimeCalendar
-		Constants                         RuntimeConstants
-		Gaia                              RuntimeGaia
-		Feats                             []RuntimeFeatDefinition
-		Production                        []RuntimeProduction
-		Effects                           []RuntimeEffect
-		Starter                           RuntimeStarter
-		Movement                          RuntimeMovement
-		Ages                              []RuntimeAgeDefinition
-		StartAgeID                        string
-		StartingAdvances                  *RuntimeStartingAdvances
-		CityNaming                        *RuntimeCityNaming
-		CityTerritory                     *RuntimeCityTerritory
-		EndAgeID                          string
-		Advances                          []RuntimeAdvanceDefinition
-		TerrainImprovements               []RuntimeTerrainImprovementDefinition
-		PollutionSources                  []RuntimePollutionSourceDefinition
-		PollutionTriggers                 []RuntimePollutionTriggerDefinition
-		PollutionModel                    *RuntimePollutionModel
-		PollutionDisabled                 bool
-		Governments                       []RuntimeGovernmentDefinition
-		Units                             []RuntimeUnitDefinition
-		AI                                *RuntimeAI
+		NativeUnitVision                     *RuntimeNativeUnitVision
+		NativeBuildingProduction             *RuntimeNativeBuildingProduction
+		ProductionQueuePolicy                *RuntimeProductionQueuePolicy
+		CellCanFightVersion                  string
+		PairBattleStatsVersion               string
+		CombatModifierAbsence                *RuntimeCombatModifierAbsence
+		PositionDefense                      *RuntimePositionDefense
+		CellCombatAftermath                  *RuntimeCellCombatAftermath
+		NativeWorldUnion                     *NativeWorldUnion
+		NativeGovernmentTransitions          *RuntimeNativeGovernmentTransitions
+		NativeTerrainWorkVersion             string
+		NativeAdvanceKnowledgeVersion        string
+		NativeDiplomaticParticipantVersion   string
+		NativeDiplomaticTermsVersion         string
+		NativeInitialCompoundVersion         string
+		NativeColdwarHistoryVersion          string
+		NativeKnownDiplomaticStatesVersion   string
+		NativeRobotDiplomaticDeferralVersion string
+		NativeHumanDiplomaticDeferralVersion string
+		NativeFairMotivationsVersion         string
+		NativeMapSharingVersion              string
+		DiplomaticCommandsVersion            string
+		NativeGoods                          *RuntimeNativeGoods
+		NativeUnitResetVersion               string
+		NativeTradeRoutes                    *RuntimeNativeTradeRoutes
+		NativeUnitMovementVersion            string
+		NativeCellObjectsVersion             string
+		NativeStrategicCityMetricsVersion    string
+		NativePlayerContactsVersion          string
+		NativeSourceEventsVersion            string
+		NativeSourceSchedulerVersion         string
+		NativeUnitHealthVersion              string
+		NativeTurnConstants                  *RuntimeNativeTurnConstants
+		NativeUnitLifecyclePollution         *RuntimeNativeUnitLifecyclePollution
+		NativeReadiness                      *RuntimeNativeReadiness
+		NativeTurnLifecycleVersion           string
+		NativeTransitVersion                 string
+		NativeArmyRosterVersion              string
+		NativePhysicalQueueVersion           string
+		NativePhysicalOrderVersion           string
+		NativeNuclearAttack                  *RuntimeNativeNuclearAttack
+		NativeNuclearPollution               *NativeNuclearPollution
+		NativeActionContext                  *RuntimeNativeActionContext
+		PhysicalQueueAdvertisementVersion    string
+		NativePublicWorks                    *RuntimeNativePublicWorks
+		NativePersonalities                  *RuntimeNativePersonalities
+		CachedBattleStatsVersion             string
+		ProductionTimingVersion              string
+		PlayerFiscalInitialization           *RuntimePlayerFiscalInitialization
+		ManagementTimingVersion              string
+		FoundingHistoryVersion               FoundingHistoryProfile
+		NativeConnectivity                   *RuntimeNativeConnectivity
+		NativeEconomy                        *RuntimeNativeEconomy
+		PopulationVersion                    string
+		ResearchGoalAliasesVersion           string
+		NativeController                     *RuntimeNativeController
+		PlayerIndexVersion                   string
+		ResearchStopsVersion                 string
+		ResearchCommandsVersion              string
+		ResearchOffers                       *RuntimeResearchOfferPolicy
+		WarHistoryVersion                    string
+		UnitBuildPolicyVersion               string
+		OrderBindingsVersion                 string
+		OrderBindings                        []RuntimeOrderBinding
+		UnitActionStateVersion               string
+		OrderSchemaVersion                   string
+		OrderSourceSHA256                    string
+		Orders                               []RuntimeOrderDefinition
+		RandomPolicy                         string
+		NetworkGame                          bool
+		Bloodlust                            bool
+		Risk                                 *RuntimeRisk
+		Family                               string
+		CompatibilityVersion                 string
+		ContentHash                          string
+		Victory                              []RuntimeVictory
+		Calendar                             RuntimeCalendar
+		Constants                            RuntimeConstants
+		Gaia                                 RuntimeGaia
+		Feats                                []RuntimeFeatDefinition
+		Production                           []RuntimeProduction
+		Effects                              []RuntimeEffect
+		Starter                              RuntimeStarter
+		Movement                             RuntimeMovement
+		Ages                                 []RuntimeAgeDefinition
+		StartAgeID                           string
+		StartingAdvances                     *RuntimeStartingAdvances
+		CityNaming                           *RuntimeCityNaming
+		CityTerritory                        *RuntimeCityTerritory
+		EndAgeID                             string
+		Advances                             []RuntimeAdvanceDefinition
+		TerrainImprovements                  []RuntimeTerrainImprovementDefinition
+		PollutionSources                     []RuntimePollutionSourceDefinition
+		PollutionTriggers                    []RuntimePollutionTriggerDefinition
+		PollutionModel                       *RuntimePollutionModel
+		PollutionDisabled                    bool
+		Governments                          []RuntimeGovernmentDefinition
+		Units                                []RuntimeUnitDefinition
+		AI                                   *RuntimeAI
 	}(v)
 }
 
 func cloneRuntimeRulesOwned(v RuntimeRules) RuntimeRules {
 	out := v
+	out.NativeUnitVision = runtimeOwnPointer(v.NativeUnitVision, runtimeOwnRuntimeNativeUnitVision)
+	out.NativeBuildingProduction = runtimeOwnPointer(v.NativeBuildingProduction, runtimeOwnRuntimeNativeBuildingProduction)
 	out.ProductionQueuePolicy = runtimeOwnPointer(v.ProductionQueuePolicy, func(v RuntimeProductionQueuePolicy) RuntimeProductionQueuePolicy { return v })
+	out.CombatModifierAbsence = runtimeOwnPointer(v.CombatModifierAbsence, runtimeOwnRuntimeCombatModifierAbsence)
+	out.PositionDefense = runtimeOwnPointer(v.PositionDefense, func(v RuntimePositionDefense) RuntimePositionDefense { return v })
+	out.CellCombatAftermath = runtimeOwnPointer(v.CellCombatAftermath, func(v RuntimeCellCombatAftermath) RuntimeCellCombatAftermath { return v })
+	out.NativeWorldUnion = runtimeOwnPointer(v.NativeWorldUnion, runtimeOwnNativeWorldUnion)
+	out.NativeGovernmentTransitions = runtimeOwnPointer(v.NativeGovernmentTransitions, func(v RuntimeNativeGovernmentTransitions) RuntimeNativeGovernmentTransitions { return v })
 	out.NativeGoods = runtimeOwnPointer(v.NativeGoods, runtimeOwnRuntimeNativeGoods)
-	out.NativeTradeRoutes = runtimeOwnPointer(v.NativeTradeRoutes, func(v RuntimeNativeTradeRoutes) RuntimeNativeTradeRoutes { return v })
-	out.NativeTurnConstants = runtimeOwnPointer(v.NativeTurnConstants, func(v RuntimeNativeTurnConstants) RuntimeNativeTurnConstants { return v })
+	out.NativeTradeRoutes = runtimeOwnPointer(v.NativeTradeRoutes, runtimeOwnRuntimeNativeTradeRoutes)
+	out.NativeTurnConstants = runtimeOwnPointer(v.NativeTurnConstants, runtimeOwnRuntimeNativeTurnConstants)
 	out.NativeUnitLifecyclePollution = runtimeOwnPointer(v.NativeUnitLifecyclePollution, runtimeOwnRuntimeNativeUnitLifecyclePollution)
 	out.NativeReadiness = runtimeOwnPointer(v.NativeReadiness, runtimeOwnRuntimeNativeReadiness)
 	out.NativeNuclearAttack = runtimeOwnPointer(v.NativeNuclearAttack, func(v RuntimeNativeNuclearAttack) RuntimeNativeNuclearAttack { return v })
+	out.NativeNuclearPollution = runtimeOwnPointer(v.NativeNuclearPollution, func(v NativeNuclearPollution) NativeNuclearPollution { return v })
 	out.NativeActionContext = runtimeOwnPointer(v.NativeActionContext, runtimeOwnRuntimeNativeActionContext)
 	out.NativePublicWorks = runtimeOwnPointer(v.NativePublicWorks, runtimeOwnRuntimeNativePublicWorks)
 	out.NativePersonalities = runtimeOwnPointer(v.NativePersonalities, runtimeOwnRuntimeNativePersonalities)
+	out.PlayerFiscalInitialization = runtimeOwnPointer(v.PlayerFiscalInitialization, runtimeOwnRuntimePlayerFiscalInitialization)
 	out.NativeConnectivity = runtimeOwnPointer(v.NativeConnectivity, runtimeOwnRuntimeNativeConnectivity)
 	out.NativeEconomy = runtimeOwnPointer(v.NativeEconomy, runtimeOwnRuntimeNativeEconomy)
 	out.NativeController = runtimeOwnPointer(v.NativeController, runtimeOwnRuntimeNativeController)
-	out.PlayerFiscalInitialization = runtimeOwnPointer(v.PlayerFiscalInitialization, runtimeOwnRuntimePlayerFiscalInitialization)
 	out.ResearchOffers = runtimeOwnPointer(v.ResearchOffers, func(v RuntimeResearchOfferPolicy) RuntimeResearchOfferPolicy { return v })
 	out.OrderBindings = runtimeOwnBulkSlice(v.OrderBindings)
 	out.Orders = runtimeOwnSlice(v.Orders, runtimeOwnRuntimeOrderDefinition)
@@ -1368,6 +1680,7 @@ func runtimeOwnRuntimeStartingAdvances(v RuntimeStartingAdvances) RuntimeStartin
 
 var _ = func(v RuntimeTerrain) {
 	_ = struct {
+		OriginalDefense          *RuntimeTerrainDefense
 		StartScore               int
 		RiverStartScore          int
 		CityStartScore           int
@@ -1402,10 +1715,17 @@ var _ = func(v RuntimeTerrain) {
 
 func runtimeOwnRuntimeTerrain(v RuntimeTerrain) RuntimeTerrain {
 	out := v
+	out.OriginalDefense = runtimeOwnPointer(v.OriginalDefense, func(v RuntimeTerrainDefense) RuntimeTerrainDefense { return v })
 	out.Domains = runtimeOwnBulkSlice(v.Domains)
 	return out
 }
 
+var _ = func(v RuntimeTerrainDefense) {
+	_ = struct {
+		Version string
+		Base    float64
+	}(v)
+}
 var _ = func(v RuntimeTerrainImprovementDefinition) {
 	_ = struct {
 		ID                  string
@@ -1450,6 +1770,12 @@ func runtimeOwnRuntimeTerrainImprovementDefinition(v RuntimeTerrainImprovementDe
 	return out
 }
 
+var _ = func(v RuntimeUnitAirDefense) {
+	_ = struct {
+		Version string
+		Enabled bool
+	}(v)
+}
 var _ = func(v RuntimeUnitBuildability) {
 	_ = struct {
 		Excluded          bool
@@ -1460,6 +1786,13 @@ var _ = func(v RuntimeUnitBuildability) {
 		SlaveUprising     bool
 		NoSlaves          bool
 		CreateParks       bool
+	}(v)
+}
+var _ = func(v RuntimeUnitCanFight) {
+	_ = struct {
+		Version   string
+		CanAttack uint32
+		Submarine bool
 	}(v)
 }
 var _ = func(v RuntimeUnitClass) {
@@ -1475,6 +1808,12 @@ var _ = func(v RuntimeUnitClass) {
 }
 var _ = func(v RuntimeUnitDefinition) {
 	_ = struct {
+		NativeBegin                  *RuntimeNativeUnitBegin
+		CanFight                     *RuntimeUnitCanFight
+		TacticalClass                *RuntimeUnitTacticalClass
+		AirDefense                   *RuntimeUnitAirDefense
+		MountedDefense               *RuntimeMountedDefense
+		NativeSettlement             *RuntimeNativeUnitSettlement
 		NativeMovement               *RuntimeNativeUnitMovement
 		NativeHealth                 *RuntimeNativeUnitHealth
 		NativeActions                *RuntimeNativeUnitActions
@@ -1525,6 +1864,12 @@ var _ = func(v RuntimeUnitDefinition) {
 
 func runtimeOwnRuntimeUnitDefinition(v RuntimeUnitDefinition) RuntimeUnitDefinition {
 	out := v
+	out.NativeBegin = runtimeOwnPointer(v.NativeBegin, func(v RuntimeNativeUnitBegin) RuntimeNativeUnitBegin { return v })
+	out.CanFight = runtimeOwnPointer(v.CanFight, func(v RuntimeUnitCanFight) RuntimeUnitCanFight { return v })
+	out.TacticalClass = runtimeOwnPointer(v.TacticalClass, func(v RuntimeUnitTacticalClass) RuntimeUnitTacticalClass { return v })
+	out.AirDefense = runtimeOwnPointer(v.AirDefense, func(v RuntimeUnitAirDefense) RuntimeUnitAirDefense { return v })
+	out.MountedDefense = runtimeOwnPointer(v.MountedDefense, func(v RuntimeMountedDefense) RuntimeMountedDefense { return v })
+	out.NativeSettlement = runtimeOwnPointer(v.NativeSettlement, func(v RuntimeNativeUnitSettlement) RuntimeNativeUnitSettlement { return v })
 	out.NativeMovement = runtimeOwnPointer(v.NativeMovement, func(v RuntimeNativeUnitMovement) RuntimeNativeUnitMovement { return v })
 	out.NativeHealth = runtimeOwnPointer(v.NativeHealth, func(v RuntimeNativeUnitHealth) RuntimeNativeUnitHealth { return v })
 	out.NativeActions = runtimeOwnPointer(v.NativeActions, runtimeOwnRuntimeNativeUnitActions)
@@ -1563,6 +1908,17 @@ func runtimeOwnRuntimeUnitOrderAbilities(v RuntimeUnitOrderAbilities) RuntimeUni
 	return out
 }
 
+var _ = func(v RuntimeUnitTacticalClass) {
+	_ = struct {
+		Version   string
+		Flanker   bool
+		Attack    float64
+		Defense   float64
+		Ranged    float64
+		Firepower float64
+		Armor     float64
+	}(v)
+}
 var _ = func(v RuntimeVictory) {
 	_ = struct {
 		ID string

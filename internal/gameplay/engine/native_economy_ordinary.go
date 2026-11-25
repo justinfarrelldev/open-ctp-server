@@ -225,7 +225,7 @@ func advanceNativeTreasury(state *State, runtime *rules.RuntimeRules) error {
 		delta := income[nation.ID]
 		for _, player := range state.Players {
 			if player.NationID == nation.ID {
-				delta += int64(wonderGoldForPlayer(*state, player.ID))
+				delta += int64(wonderGoldForPlayerWithRules(*state, player.ID, runtime))
 				delta += int64(piracyGoldForPlayer(*state, player.ID, runtime))
 			}
 		}

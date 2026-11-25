@@ -214,6 +214,7 @@ type Sources struct {
 	PrepareNativeParticipantProgress func(State, NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error)
 	nativeParticipantProgress        *NativeParticipantProgressAdmission
 	context                          context.Context
+	nativeSourceSession              *nativeSourceResolutionSession
 	nativePreflight                  bool
 }
 
@@ -231,6 +232,7 @@ type RulesPin struct {
 }
 
 type TileOverlay struct {
+	NativeWork          *NativeTerrainWorkState              `json:"native_work,omitempty"`
 	NativeConnectivity  *rules.NativeConnectivityImprovement `json:"native_connectivity,omitempty"`
 	ID                  string                               `json:"id"`
 	TileID              string                               `json:"tile_id"`
@@ -278,56 +280,58 @@ type Tile struct {
 }
 
 type Unit struct {
-	NativeTraderPosition   *NativeTraderPosition `json:"native_trader_position,omitempty"`
-	NativeMovement         *NativeUnitMovement   `json:"native_movement,omitempty"`
-	NativeHealth           *NativeUnitHealth     `json:"native_health,omitempty"`
-	NativeTransit          *NativeUnitTransit    `json:"native_transit,omitempty"`
-	ActionState            *UnitActionState      `json:"action_state,omitempty"`
-	ID                     string                `json:"id"`
-	TypeID                 string                `json:"type_id,omitempty"`
-	OwnerID                string                `json:"owner_id"`
-	TileID                 string                `json:"tile_id"`
-	ArmyID                 string                `json:"army_id,omitempty"`
-	TransportID            string                `json:"transport_id,omitempty"`
-	Domain                 string                `json:"domain,omitempty"`
-	Movement               int                   `json:"movement,omitempty"`
-	MaxMovement            int                   `json:"max_movement,omitempty"`
-	FirstMove              *bool                 `json:"first_move,omitempty"`
-	Fuel                   int                   `json:"fuel,omitempty"`
-	MaxFuel                int                   `json:"max_fuel,omitempty"`
-	CargoCapacity          int                   `json:"cargo_capacity,omitempty"`
-	CargoDomains           []string              `json:"cargo_domains,omitempty"`
-	CargoClasses           []string              `json:"cargo_classes,omitempty"`
-	Size                   string                `json:"size,omitempty"`
-	Upkeep                 int                   `json:"upkeep,omitempty"`
-	ShieldHunger           int                   `json:"shield_hunger,omitempty"`
-	FoodHunger             int                   `json:"food_hunger,omitempty"`
-	NeedsNoSupport         bool                  `json:"needs_no_support,omitempty"`
-	IsProfessional         bool                  `json:"is_professional,omitempty"`
-	IsSpecialForces        bool                  `json:"is_special_forces,omitempty"`
-	ZOC                    bool                  `json:"zoc,omitempty"`
-	Fortified              bool                  `json:"fortified,omitempty"`
-	Asleep                 bool                  `json:"asleep,omitempty"`
-	Veteran                bool                  `json:"veteran,omitempty"`
-	Effects                []Effect              `json:"effects,omitempty"`
-	Attack                 int                   `json:"attack,omitempty"`
-	Defense                int                   `json:"defense,omitempty"`
-	Ranged                 int                   `json:"ranged,omitempty"`
-	BombardRange           int                   `json:"bombard_range,omitempty"`
-	BombRounds             int                   `json:"bomb_rounds,omitempty"`
-	ActiveDefenseRange     int                   `json:"active_defense_range,omitempty"`
-	UsedActiveDefense      bool                  `json:"used_active_defense,omitempty"`
-	Strength               int                   `json:"strength,omitempty"`
-	Armor                  int                   `json:"armor,omitempty"`
-	Firepower              int                   `json:"firepower,omitempty"`
-	Health                 int                   `json:"health,omitempty"`
-	MaxHealth              int                   `json:"max_health,omitempty"`
-	VisibilityRange        int                   `json:"visibility_range,omitempty"`
-	CircumnavigatedColumns []int                 `json:"circumnavigated_columns,omitempty"`
-	InSpace                bool                  `json:"in_space,omitempty"`
-	ReentryTileID          string                `json:"reentry_tile_id,omitempty"`
-	ReentryTurns           int                   `json:"reentry_turns,omitempty"`
-	SettleCityTypeID       string                `json:"settle_city_type_id,omitempty"`
+	NativeTraderPosition   *NativeTraderPosition  `json:"native_trader_position,omitempty"`
+	NativeMovement         *NativeUnitMovement    `json:"native_movement,omitempty"`
+	NativeHealth           *NativeUnitHealth      `json:"native_health,omitempty"`
+	NativeVision           *NativeUnitVision      `json:"native_vision,omitempty"`
+	ExactHealth            *LegacyExactUnitHealth `json:"exact_health,omitempty"`
+	NativeTransit          *NativeUnitTransit     `json:"native_transit,omitempty"`
+	ActionState            *UnitActionState       `json:"action_state,omitempty"`
+	ID                     string                 `json:"id"`
+	TypeID                 string                 `json:"type_id,omitempty"`
+	OwnerID                string                 `json:"owner_id"`
+	TileID                 string                 `json:"tile_id"`
+	ArmyID                 string                 `json:"army_id,omitempty"`
+	TransportID            string                 `json:"transport_id,omitempty"`
+	Domain                 string                 `json:"domain,omitempty"`
+	Movement               int                    `json:"movement,omitempty"`
+	MaxMovement            int                    `json:"max_movement,omitempty"`
+	FirstMove              *bool                  `json:"first_move,omitempty"`
+	Fuel                   int                    `json:"fuel,omitempty"`
+	MaxFuel                int                    `json:"max_fuel,omitempty"`
+	CargoCapacity          int                    `json:"cargo_capacity,omitempty"`
+	CargoDomains           []string               `json:"cargo_domains,omitempty"`
+	CargoClasses           []string               `json:"cargo_classes,omitempty"`
+	Size                   string                 `json:"size,omitempty"`
+	Upkeep                 int                    `json:"upkeep,omitempty"`
+	ShieldHunger           int                    `json:"shield_hunger,omitempty"`
+	FoodHunger             int                    `json:"food_hunger,omitempty"`
+	NeedsNoSupport         bool                   `json:"needs_no_support,omitempty"`
+	IsProfessional         bool                   `json:"is_professional,omitempty"`
+	IsSpecialForces        bool                   `json:"is_special_forces,omitempty"`
+	ZOC                    bool                   `json:"zoc,omitempty"`
+	Fortified              bool                   `json:"fortified,omitempty"`
+	Asleep                 bool                   `json:"asleep,omitempty"`
+	Veteran                bool                   `json:"veteran,omitempty"`
+	Effects                []Effect               `json:"effects,omitempty"`
+	Attack                 int                    `json:"attack,omitempty"`
+	Defense                int                    `json:"defense,omitempty"`
+	Ranged                 int                    `json:"ranged,omitempty"`
+	BombardRange           int                    `json:"bombard_range,omitempty"`
+	BombRounds             int                    `json:"bomb_rounds,omitempty"`
+	ActiveDefenseRange     int                    `json:"active_defense_range,omitempty"`
+	UsedActiveDefense      bool                   `json:"used_active_defense,omitempty"`
+	Strength               int                    `json:"strength,omitempty"`
+	Armor                  int                    `json:"armor,omitempty"`
+	Firepower              int                    `json:"firepower,omitempty"`
+	Health                 int                    `json:"health,omitempty"`
+	MaxHealth              int                    `json:"max_health,omitempty"`
+	VisibilityRange        int                    `json:"visibility_range,omitempty"`
+	CircumnavigatedColumns []int                  `json:"circumnavigated_columns,omitempty"`
+	InSpace                bool                   `json:"in_space,omitempty"`
+	ReentryTileID          string                 `json:"reentry_tile_id,omitempty"`
+	ReentryTurns           int                    `json:"reentry_turns,omitempty"`
+	SettleCityTypeID       string                 `json:"settle_city_type_id,omitempty"`
 }
 
 type City struct {
@@ -364,6 +368,8 @@ type City struct {
 }
 
 type Army struct {
+	NativeOrders       *NativeArmyOrders            `json:"native_orders,omitempty"`
+	NativeBegin        *NativeArmyBeginFlags        `json:"native_begin,omitempty"`
 	MemberOrderVersion rules.ArmyMemberOrderProfile `json:"member_order_version,omitempty"`
 	ID                 string                       `json:"id"`
 	OwnerID            string                       `json:"owner_id"`
@@ -448,6 +454,7 @@ type DiplomaticRelation struct {
 }
 
 type DiplomaticProposal struct {
+	InitialSecond      *DiplomaticTerm         `json:"initial_second,omitempty"`
 	Argument           *DiplomaticTermArgument `json:"argument,omitempty"`
 	Threat             *DiplomaticThreatDetail `json:"threat,omitempty"`
 	ProtocolGeneration uint64                  `json:"protocol_generation,omitempty"`
@@ -461,14 +468,15 @@ type DiplomaticProposal struct {
 }
 
 type TradeRoute struct {
-	ID                string `json:"id"`
-	SourceCityID      string `json:"source_city_id"`
-	DestinationCityID string `json:"destination_city_id"`
-	GoodID            string `json:"good_id,omitempty"`
-	Gold              int    `json:"gold,omitempty"`
-	CrossesWater      bool   `json:"crosses_water,omitempty"`
-	PiratingArmyID    string `json:"pirating_army_id,omitempty"`
-	TransportCost     int    `json:"transport_cost,omitempty"`
+	Native            *NativeResourceRoute `json:"native,omitempty"`
+	ID                string               `json:"id"`
+	SourceCityID      string               `json:"source_city_id"`
+	DestinationCityID string               `json:"destination_city_id"`
+	GoodID            string               `json:"good_id,omitempty"`
+	Gold              int                  `json:"gold,omitempty"`
+	CrossesWater      bool                 `json:"crosses_water,omitempty"`
+	PiratingArmyID    string               `json:"pirating_army_id,omitempty"`
+	TransportCost     int                  `json:"transport_cost,omitempty"`
 }
 
 type Player struct {
@@ -590,6 +598,7 @@ type Audit struct {
 
 // State is the complete versioned dynamic authority. Storage bytes retain audit timestamps; gameplay hashes exclude them.
 type State struct {
+	NativeDiplomacy       *NativeDiplomacyState       `json:"native_diplomacy,omitempty"`
 	NativeGoodValues      *NativeWorldGoodValues      `json:"native_good_values,omitempty"`
 	NativeMapIntelligence *NativeMapIntelligenceState `json:"native_map_intelligence,omitempty"`
 	// Execution-only DENY guard: isolated mechanical probes are not source events.
@@ -655,16 +664,19 @@ type Command struct {
 }
 
 type Event struct {
-	AIObservations *AIObservationBatch `json:"ai_observations,omitempty"`
-	SchemaVersion  int                 `json:"schema_version"`
-	ID             string              `json:"id"`
-	Sequence       int64               `json:"sequence"`
-	Ordinal        int                 `json:"ordinal"`
-	Type           string              `json:"type"`
-	ActorPlayerID  string              `json:"actor_player_id"`
-	CommandID      string              `json:"command_id"`
-	Payload        json.RawMessage     `json:"payload,omitempty"`
-	AuditAt        time.Time           `json:"audit_at,omitempty"`
+	// Successfully replayed queued battles, in actual resolver order. They are
+	// separate from the closeout command's unchanged ordinary payload.
+	BattlePresentations []*BattlePresentation `json:"battle_presentations,omitempty"`
+	AIObservations      *AIObservationBatch   `json:"ai_observations,omitempty"`
+	SchemaVersion       int                   `json:"schema_version"`
+	ID                  string                `json:"id"`
+	Sequence            int64                 `json:"sequence"`
+	Ordinal             int                   `json:"ordinal"`
+	Type                string                `json:"type"`
+	ActorPlayerID       string                `json:"actor_player_id"`
+	CommandID           string                `json:"command_id"`
+	Payload             json.RawMessage       `json:"payload,omitempty"`
+	AuditAt             time.Time             `json:"audit_at,omitempty"`
 }
 
 type Result struct {
@@ -704,6 +716,7 @@ func ApplyContext(ctx context.Context, state State, command Command, pin RulesPi
 	}
 	sources.context = ctx
 	sources.nativePreflight = false
+	sources.nativeSourceSession = nil
 	runtime, err := prepareApply(state, command, pin, sources)
 	if err != nil {
 		return State{}, nil, Result{}, err
@@ -714,15 +727,24 @@ func ApplyContext(ctx context.Context, state State, command Command, pin RulesPi
 	if err := ctx.Err(); err != nil {
 		return State{}, nil, Result{}, err
 	}
-	admitted, err := prepareNativeParticipantProgress(state, command, runtime, sources)
-	if err != nil {
-		return State{}, nil, Result{}, err
-	}
-	sources.nativeParticipantProgress = admitted
 	next, err := canonicalClone(state)
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
+	if AllowsNativeSourceProposalResponse(next, command.ActorPlayerID, command.Type, command.Payload) {
+		return applyNativeSourceProposalResponse(ctx, next, command, runtime, sources)
+	}
+	var admitted *NativeParticipantProgressAdmission
+	if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && command.Type != CommandNoop {
+		sources.nativeSourceSession = &nativeSourceResolutionSession{ctx: ctx, state: &next, runtime: runtime, sources: sources, purpose: nativeParticipantExecute, actor: command.ActorPlayerID, command: &command}
+		admitted, err = runNativeParticipantSource(ctx, &next, command.ActorPlayerID, &command, runtime, sources, nativeParticipantExecute)
+	} else {
+		admitted, err = prepareNativeParticipantProgress(state, command, runtime, sources)
+	}
+	if err != nil {
+		return State{}, nil, Result{}, err
+	}
+	sources.nativeParticipantProgress = admitted
 	if err := applyNativeParticipantPureProgress(&next, admitted); err != nil {
 		return State{}, nil, Result{}, err
 	}
@@ -783,6 +805,9 @@ func prepareApply(state State, command Command, pin RulesPin, sources Sources) (
 		if ownerProductionCadence(&compiled) && state.Phase.ModeVersion != turns.ContractVersion {
 			return nil, errors.New("owner production cadence requires the versioned turn clock")
 		}
+		if nativeDiplomaticParticipantSelected(&compiled) && state.NativeDiplomacy == nil {
+			return nil, ErrNativeDiplomaticParticipantUnavailable
+		}
 		if compiled.NativeArmyRosterVersion != "" && state.NativeArmyRoster == nil {
 			return nil, ErrNativeArmyRosterUnknown
 		}
@@ -811,7 +836,15 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 	// transient field, before any source frame/history/outcome callback runs.
 	state.NativeSourcePreflight = state.NativeSourcePreflight || nativeSourceTurnSelected(runtime) && sources.nativePreflight
 	sources = sourcesForState(state, sources)
-	if isBarbarianPlayer(*state, command.ActorPlayerID) && !BarbarianCommandAllowed(command.Type) {
+	if sources.nativeSourceSession != nil && !sources.nativePreflight && !state.NativeSourcePreflight {
+		bound := *sources.nativeSourceSession
+		bound.state = state
+		sources.nativeSourceSession = &bound
+		if err := bound.check(); err != nil {
+			return "", nil, nil, err
+		}
+	}
+	if isBarbarianPlayer(*state, command.ActorPlayerID) && !BarbarianCommandAllowed(command.Type) && !nativeBarbarianCountryBodyAllowed(*state, command, sources) {
 		return "", nil, nil, errors.New("command is unavailable to neutral barbarians")
 	}
 	if sources.context != nil {
@@ -819,7 +852,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 			return "", nil, nil, err
 		}
 	}
-	if nativeSourceTurnSelected(runtime) && command.Type != CommandNoop && !sources.nativePreflight {
+	if nativeSourceTurnSelected(runtime) && command.Type != CommandNoop && !sources.nativePreflight && !(sources.nativeParticipantProgress != nil && sources.nativeParticipantProgress.callbackBody) {
 		stage := NativeSourceStagePhysicalResolution
 		if sources.nativeParticipantProgress != nil {
 			stage = NativeSourceStagePlayerBegin
@@ -832,7 +865,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 			return "", nil, nil, err
 		}
 	}
-	if err := beginNativeArmyBody(state, command, runtime); err != nil {
+	if err := beginNativeArmyBody(state, command, runtime, sources); err != nil {
 		return "", nil, nil, err
 	}
 	if err := preflightNativeTransitBody(state, command, runtime); err != nil {
@@ -854,6 +887,15 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 	cancelManualMovementOrders(state, command)
 	var err error
 	switch command.Type {
+	case CommandMoveUnit:
+		if sources.nativeParticipantProgress != nil && sources.nativeParticipantProgress.callbackBody {
+			err = applyNativeSourceMatchedMove(state, command, runtime, sources)
+			eventType = EventUnitMoved
+		} else if sources.context != nil {
+			eventType, err = applyUnitCommandContext(sources.context, state, command, runtime)
+		} else {
+			eventType, err = applyUnitCommand(state, command, runtime)
+		}
 	case CommandSetMovementOrder, CommandCancelMovementOrder:
 		eventType, err = applyMovementOrder(state, command, runtime)
 	case CommandSetGovernor:
@@ -874,7 +916,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 	case CommandSetWar, CommandEstablishContact, CommandProposeAgreement, CommandRespondAgreement, CommandCounterAgreement, CommandThreatenAgreement, CommandRespondThreat, CommandSetEmbargo, CommandCancelResearchStop:
 		eventType, eventPayload, err = applyDiplomacyCommand(state, command)
 	case CommandSetGovernment, CommandSetScienceRate, CommandSetPublicWorksRate, CommandSetSocialPolicy, CommandSetReadiness:
-		eventType, eventPayload, err = applyGovernmentCommand(state, command, runtime)
+		eventType, eventPayload, err = applyGovernmentCommand(sources.context, state, command, runtime)
 	case CommandSetResearch, CommandSetResearchGoal, CommandSetResearchObjectGoal, CommandRoundComplete, CommandEndGame, CommandLeaveGame, CommandTakeoverAI:
 		eventType, eventPayload, err = applyLifecycleCommand(state, command, runtime)
 	case CommandCombat:
@@ -884,7 +926,7 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 		eventType, eventPayload, err = applyBombard(state, command, sources, runtime)
 	case CommandFoundCity, CommandRenameCity, CommandDisbandCity, CommandQueueProduction, CommandCancelProduction, CommandEditProduction, CommandRushBuy, CommandSellBuilding, CommandSetSpecialists, CommandCreateTradeRoute:
 		if sources.context != nil {
-			eventType, err = applyCityCommandContext(sources.context, state, command, runtime)
+			eventType, err = applyCityCommandContext(sources.context, state, command, runtime, sources)
 		} else {
 			eventType, err = applyCityCommand(state, command, runtime)
 		}
@@ -930,7 +972,16 @@ func finalizeApply(next State, command Command, eventType string, eventPayload j
 			return State{}, nil, Result{}, err
 		}
 	}
-	if err := finishNativeParticipantBody(&next, sources.nativeParticipantProgress, eventType); err != nil {
+	if err := finishNativeParticipantBody(&next, sources.nativeParticipantProgress, eventType, sources); err != nil {
+		return State{}, nil, Result{}, err
+	}
+	if err := finishNativeSourceFoundingContinuation(&next, command, sources); err != nil {
+		return State{}, nil, Result{}, err
+	}
+	if err := finishNativeSourceCountryContinuation(&next, sources); err != nil {
+		return State{}, nil, Result{}, err
+	}
+	if err := finishNativeSourceSlidersContinuation(&next, sources); err != nil {
 		return State{}, nil, Result{}, err
 	}
 	attachAIWork(&next, command)
@@ -945,6 +996,11 @@ func finalizeApply(next State, command Command, eventType string, eventPayload j
 	event := Event{AIObservations: takeAIObservationBatch(&next), SchemaVersion: EventSchemaV1, ID: sources.IDs.Next(), Sequence: next.EventSequence, Ordinal: 0, Type: eventType, ActorPlayerID: command.ActorPlayerID, CommandID: command.ID, Payload: eventPayload, AuditAt: next.Audit.UpdatedAt}
 	if err := CheckInvariants(next); err != nil {
 		return State{}, nil, Result{}, err
+	}
+	if combatResult != nil && combatResult.Presentation != nil {
+		if err := admitBattlePresentationEvent(event); err != nil {
+			return State{}, nil, Result{}, err
+		}
 	}
 	return next, []Event{event}, Result{Revision: next.Revision, EventSequence: next.EventSequence, CommandID: command.ID, Combat: combatResult}, nil
 }
@@ -963,6 +1019,13 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 		}
 	}
 	resolverCommand := policyEnvelope(command, next.EventSequence+1)
+	if command.Type == CommandCombat {
+		target, err := prepareArmyCombatTarget(&next, command, runtime)
+		if err != nil {
+			return State{}, nil, Result{}, err
+		}
+		resolverCommand.TargetPlayerID = target.defenderOwner
+	}
 	if command.Type == CommandNuclearAttack && runtime != nil && runtime.NativeNuclearAttack != nil {
 		var request NativeNuclearAttackRequest
 		if err := decodePayload(command.Payload, &request); err != nil {
@@ -1015,8 +1078,16 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 	} else {
 		next = next.WithTurnPolicyState(resolvedPolicy)
 	}
+	if nativeSourceTurnSelected(runtime) && nativeSourceClosedActorWrap(resolverState, resolvedPolicy, command, resolved, runtime.PollutionDisabled || nativeWorldEcologyEnabled(runtime)) {
+		if err := endNativeSourceActor(sources.context, &next, resolverState, resolvedPolicy, command, runtime, sources); err != nil {
+			return State{}, nil, Result{}, err
+		}
+		return finalizeApply(next, command, EventNativeActorEnded, canonicalPayload(command.Payload), nil, sources)
+	}
 	if nativeSourceTurnSelected(runtime) && !resolved.Immediate && !resolved.Resolved && resolvedPolicy.ActiveIndex != resolverState.ActiveIndex {
-		return State{}, nil, Result{}, ErrNativeSourceTurnCallbacksUnavailable
+		if err := endNativeSourceActor(sources.context, &next, resolverState, resolvedPolicy, command, runtime, sources); err != nil {
+			return State{}, nil, Result{}, err
+		}
 	}
 	if resolved.Resolved {
 		next.Phase.ResolutionLocked = true
@@ -1044,6 +1115,7 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 		}
 	}
 	var resolvedDisconnectPayload json.RawMessage
+	var resolvedBattlePresentations []*BattlePresentation
 	for _, queued := range resolved.ResolvedCommands {
 		replayed, err := decodeQueuedCommand(queued)
 		if err != nil {
@@ -1087,6 +1159,17 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 			return State{}, nil, Result{}, err
 		}
 		next = trial
+		if replayedEventType == EventCombatResolved {
+			var body struct {
+				Presentation *BattlePresentation `json:"presentation"`
+			}
+			if err := json.Unmarshal(replayedEventPayload, &body); err != nil {
+				return State{}, nil, Result{}, err
+			}
+			if body.Presentation != nil {
+				resolvedBattlePresentations = append(resolvedBattlePresentations, body.Presentation)
+			}
+		}
 		if replayedEventType == EventPlayerDisconnected {
 			resolvedDisconnectPayload = append(json.RawMessage(nil), replayedEventPayload...)
 		}
@@ -1113,6 +1196,9 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 	}
 	eventType := "command.queued"
 	eventPayload := canonicalPayload(command.Payload)
+	if nativeSourceTurnSelected(runtime) && !resolved.Resolved && resolverState.ActiveIndex != resolvedPolicy.ActiveIndex {
+		eventType = EventNativeActorEnded
+	}
 	if resolved.Resolved {
 		eventType = "turn.resolved"
 		if len(resolvedDisconnectPayload) > 0 {
@@ -1120,7 +1206,20 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 			eventPayload = resolvedDisconnectPayload
 		}
 	}
-	return finalizeApply(next, command, eventType, eventPayload, nil, sources)
+	applied, emitted, result, err := finalizeApply(next, command, eventType, eventPayload, nil, sources)
+	if err != nil {
+		return State{}, nil, Result{}, err
+	}
+	if len(resolvedBattlePresentations) > 0 {
+		if len(emitted) != 1 {
+			return State{}, nil, Result{}, errors.New("resolved battle event envelope unavailable")
+		}
+		emitted[0].BattlePresentations = resolvedBattlePresentations
+		if err := admitBattlePresentationEvent(emitted[0]); err != nil {
+			return State{}, nil, Result{}, err
+		}
+	}
+	return applied, emitted, result, nil
 }
 
 func policyEnvelope(command Command, receiptSequence int64) turns.Command {
@@ -1210,9 +1309,10 @@ func planningCommandTrial(state State, command Command, runtime *rules.RuntimeRu
 	return trial, eventType, payload, err
 }
 
-// The caller owns a canonical execution clone. Preserve invariant admission
-// before batch/year work; no replay baseline can be consulted with zero orders.
-// Nonempty batches retain exact isolated rollback/baseline discrimination.
+// The caller already owns a canonical execution clone. Preserve invariant
+// admission before batch/year work, but do not copy an UNUSED replay baseline
+// when no orders can fail. Nonempty resolutions keep the exact isolated clone;
+// their baseline distinguishes prior-valid invalidation from corrupt orders.
 func planningResolutionBaseline(state State, orders int) (State, error) {
 	if orders == 0 {
 		return State{}, ValidateState(state)
@@ -1276,15 +1376,32 @@ func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) error {
 }
 
 func ValidateState(state State) error {
-	if err := validateStatePaidRushPurchases(state); err != nil {
+	// One owned verified static graph for this pure validation call. Child
+	// validators retain every guard; none may mutate or retain this runtime.
+	runtime, compileErr := runtimeRulesForState(state)
+	if compileErr != nil {
+		return compileErr
+	}
+	if err := validatePaidRushPurchases(state, runtime); err != nil {
 		return err
 	}
 	prepared := stateValidationRules{pin: state.Rules}
+	if runtime != nil {
+		prepared.runtime, prepared.loaded = *runtime, true
+	}
 	if err := validateProductionBaselines(state, &prepared); err != nil {
+		return err
+	}
+	if err := validateNativeDiplomaticParticipants(state, runtime); err != nil {
 		return err
 	}
 	if err := validateNativeMapIntelligence(state); err != nil {
 		return err
+	}
+	for _, unit := range state.Units {
+		if unit.NativeVision != nil && (runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || unit.NativeVision.Version != nativeUnitVisionVersion) {
+			return ErrNativeSourceFrameUnavailable
+		}
 	}
 	if err := validateNativeWorldGoodValues(state); err != nil {
 		return err
@@ -1292,28 +1409,33 @@ func ValidateState(state State) error {
 	if err := validateNativeCellObjects(state); err != nil {
 		return err
 	}
-	if err := validateNativeTradePoolStatePrepared(state, &prepared); err != nil {
+	if err := validateNativeTradePoolState(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeUnitMovementStatePrepared(state, &prepared); err != nil {
+	if err := validateNativeUnitMovementState(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeUnitHealthStatePrepared(state, &prepared); err != nil {
+	if err := validateNativeUnitHealthState(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeSourceTurn(state, nil); err != nil {
+	if err := validateNativeSourceTurn(state, runtime); err != nil {
 		return err
 	}
 	if err := validateSourceCellEnvironments(state); err != nil {
 		return err
 	}
-	if err := validateNativeTransitState(state); err != nil {
+	if err := validateNativeTransitState(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeArmyRoster(state); err != nil {
+	if err := validateNativeArmyRoster(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativePhysicalQueue(state); err != nil {
+	for _, army := range state.Armies {
+		if err := validateNativeSourceEntrench(state, army, runtime); err != nil {
+			return err
+		}
+	}
+	if err := validateNativePhysicalQueue(state, runtime); err != nil {
 		return err
 	}
 	if err := validateNativeLifecycleJournal(state); err != nil {
@@ -1322,7 +1444,7 @@ func ValidateState(state State) error {
 	if err := validateNativeObserverLifecycle(state); err != nil {
 		return err
 	}
-	if err := validateNativePhysicalOrder(state); err != nil {
+	if err := validateNativePhysicalOrder(state, runtime); err != nil {
 		return err
 	}
 	if state.Topology != nil {
@@ -1350,13 +1472,13 @@ func ValidateState(state State) error {
 	if err := validateAIControl(state); err != nil {
 		return err
 	}
-	if err := validateNativeDiplomaticGenesis(state); err != nil {
+	if err := validateNativeDiplomaticGenesis(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeParticipantCursors(state); err != nil {
+	if err := validateNativeParticipantCursors(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeIdentities(state); err != nil {
+	if err := validateNativeIdentities(state, runtime); err != nil {
 		return err
 	}
 	if state.Revision < 0 || state.EventSequence < 0 || state.Phase.Turn < 0 {
@@ -1441,7 +1563,7 @@ func ValidateState(state State) error {
 			return errors.New("tile pollution must be nonnegative")
 		}
 	}
-	if err := validateNativeWorldEcologyCache(state, nil); err != nil {
+	if err := validateNativeWorldEcologyCache(state, runtime); err != nil {
 		return err
 	}
 	if state.Pollution != nil {
@@ -1469,7 +1591,7 @@ func ValidateState(state State) error {
 		}
 	}
 	for _, nation := range state.Nations {
-		if err := validateNativeNationEconomy(state, nation, nil); err != nil {
+		if err := validateNativeNationEconomy(state, nation, runtime); err != nil {
 			return err
 		}
 		if name, err := rules.NormalizeLeaderName(nation.LeaderName); err != nil || name != nation.LeaderName {
@@ -1517,7 +1639,7 @@ func ValidateState(state State) error {
 	if err := validateCityTerritory(state); err != nil {
 		return err
 	}
-	if err := validateNativeHappinessTimerScopes(state, nil); err != nil {
+	if err := validateNativeHappinessTimerScopes(state, runtime); err != nil {
 		return err
 	}
 	if err := validateSpecialState(state); err != nil {
@@ -1526,7 +1648,7 @@ func ValidateState(state State) error {
 	if err := validateRNG(state.RNG); err != nil {
 		return err
 	}
-	if err := validateNativePlayerIndices(state); err != nil {
+	if err := validateNativePlayerIndices(state, runtime); err != nil {
 		return err
 	}
 	if err := validateResearchStopsPrepared(state, &prepared); err != nil {
@@ -1766,6 +1888,7 @@ func cloneIntMap(input map[string]int) map[string]int {
 }
 
 func cloneStateForNormalization(state State) State {
+	state.NativeDiplomacy = cloneNativeDiplomacyState(state.NativeDiplomacy)
 	state.NativeGoodValues = cloneNativeWorldGoodValues(state.NativeGoodValues)
 	state.NativeTradeRoutes = cloneNativeTradeState(state.NativeTradeRoutes)
 	state.NativeMapIntelligence = cloneNativeMapIntelligence(state.NativeMapIntelligence)
@@ -1780,6 +1903,7 @@ func cloneStateForNormalization(state State) State {
 	state.DiplomaticProtocol = cloneDiplomaticProtocol(state.DiplomaticProtocol)
 	state.Overlays = append([]TileOverlay(nil), state.Overlays...)
 	for index := range state.Overlays {
+		state.Overlays[index].NativeWork = copyMapValue(state.Overlays[index].NativeWork)
 		if state.Overlays[index].NativeConnectivity != nil {
 			value := *state.Overlays[index].NativeConnectivity
 			state.Overlays[index].NativeConnectivity = &value
@@ -1798,6 +1922,8 @@ func cloneStateForNormalization(state State) State {
 	for index := range state.Units {
 		state.Units[index].NativeMovement = cloneNativeUnitMovement(state.Units[index].NativeMovement)
 		state.Units[index].NativeHealth = cloneNativeUnitHealth(state.Units[index].NativeHealth)
+		state.Units[index].NativeVision = cloneNativeUnitVision(state.Units[index].NativeVision)
+		state.Units[index].ExactHealth = cloneLegacyExactHealth(state.Units[index].ExactHealth)
 		state.Units[index].NativeTransit = CloneNativeUnitTransit(state.Units[index].NativeTransit)
 		state.Units[index].ActionState = cloneUnitActionState(state.Units[index].ActionState)
 		if state.Units[index].FirstMove != nil {
@@ -1847,6 +1973,11 @@ func cloneStateForNormalization(state State) State {
 	}
 	state.Armies = append([]Army(nil), state.Armies...)
 	for index := range state.Armies {
+		state.Armies[index].NativeBegin = copyMapValue(state.Armies[index].NativeBegin)
+		if state.Armies[index].NativeBegin != nil {
+			state.Armies[index].NativeBegin.Entrench = cloneNativeSourceEntrench(state.Armies[index].NativeBegin.Entrench)
+		}
+		state.Armies[index].NativeOrders = copyMapValue(state.Armies[index].NativeOrders)
 		state.Armies[index].UnitIDs = append([]string(nil), state.Armies[index].UnitIDs...)
 	}
 	state.Nations = append([]Nation(nil), state.Nations...)
@@ -1878,6 +2009,9 @@ func cloneStateForNormalization(state State) State {
 		state.Diplomacy[i].ResearchStops = cloneResearchStops(state.Diplomacy[i].ResearchStops)
 	}
 	state.TradeRoutes = append([]TradeRoute(nil), state.TradeRoutes...)
+	for n := range state.TradeRoutes {
+		state.TradeRoutes[n].Native = cloneNativeResourceRoute(state.TradeRoutes[n].Native)
+	}
 	state.Proposals = append([]DiplomaticProposal(nil), state.Proposals...)
 	for n := range state.Proposals {
 		state.Proposals[n] = cloneDiplomaticProposal(state.Proposals[n])

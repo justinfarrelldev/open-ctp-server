@@ -47,12 +47,16 @@ type NativeCityTradeRoster struct {
 // Cell objects, city lists and route geometry are DISTINCT source authorities.
 // Record keys sort, but every actual ID list preserves append/stable deletion.
 type NativeTradeRouteState struct {
-	Version           string                    `json:"version"`
-	RulesHash         string                    `json:"rules_hash"`
-	CatalogHash       string                    `json:"catalog_hash"`
-	NextRouteSequence uint64                    `json:"next_route_sequence"`
-	Actors            []NativeActorTraderRoster `json:"actors"`
-	Cities            []NativeCityTradeRoster   `json:"cities"`
+	// Bounded captured actual-event suffix, NOT complete earlier trade history
+	// and NEVER event execution authority. Old missing observations stay absent.
+	EventOutcomes     []NativeTradeEventOutcome  `json:"event_outcomes,omitempty"`
+	Lifecycle         *NativeTradeLifecycleState `json:"lifecycle,omitempty"`
+	Version           string                     `json:"version"`
+	RulesHash         string                     `json:"rules_hash"`
+	CatalogHash       string                     `json:"catalog_hash"`
+	NextRouteSequence uint64                     `json:"next_route_sequence"`
+	Actors            []NativeActorTraderRoster  `json:"actors"`
+	Cities            []NativeCityTradeRoster    `json:"cities"`
 }
 
 func (p *NativeTradeRouteState) UnmarshalJSON(raw []byte) error {
@@ -69,6 +73,14 @@ func cloneNativeTradeState(p *NativeTradeRouteState) *NativeTradeRouteState {
 		return nil
 	}
 	next := *p
+	if p.EventOutcomes != nil {
+		next.EventOutcomes = append([]NativeTradeEventOutcome{}, p.EventOutcomes...)
+	}
+	if p.Lifecycle != nil {
+		lifecycle := *p.Lifecycle
+		lifecycle.RouteIDs = append([]string{}, p.Lifecycle.RouteIDs...)
+		next.Lifecycle = &lifecycle
+	}
 	next.Actors = append([]NativeActorTraderRoster{}, p.Actors...)
 	for n := range next.Actors {
 		next.Actors[n].UnitIDs = append([]string{}, p.Actors[n].UnitIDs...)
@@ -132,6 +144,9 @@ func nativeTradeHeader(state State, runtime *rules.RuntimeRules) error {
 	if !nativeTradeEnabled(runtime) || p == nil || p.Version != rules.NativeTradeRoutesVersion || p.RulesHash != state.Rules.ContentHash || state.AIControl == nil || p.CatalogHash != state.AIControl.CatalogHash || p.Actors == nil || p.Cities == nil || p.NextRouteSequence == 0 {
 		return ErrNativeEconomyUnavailable
 	}
+	if nativeRouteLifecycleSelected(runtime) && (p.Lifecycle == nil || p.Lifecycle.Version != rules.NativeTradeLifecycleVersion || p.Lifecycle.RouteIDs == nil) {
+		return ErrNativeEconomyUnavailable
+	}
 	return nil
 }
 func prepareFreshNativeTradeState(state State, runtime *rules.RuntimeRules) (*NativeTradeRouteState, error) {
@@ -143,6 +158,9 @@ func prepareFreshNativeTradeState(state State, runtime *rules.RuntimeRules) (*Na
 	}
 	p := &NativeTradeRouteState{Version: rules.NativeTradeRoutesVersion, RulesHash: state.Rules.ContentHash, CatalogHash: state.AIControl.CatalogHash, NextRouteSequence: 1, Actors: []NativeActorTraderRoster{}, Cities: []NativeCityTradeRoster{}}
 
+	if nativeRouteLifecycleSelected(runtime) {
+		p.Lifecycle = &NativeTradeLifecycleState{Version: rules.NativeTradeLifecycleVersion, RouteIDs: []string{}}
+	}
 	for _, player := range state.Players {
 		nation := nationForID(&state, player.NationID)
 		if nation == nil || nation.TradeTransportPoints != 0 {
@@ -290,10 +308,19 @@ func SourceActorTraderRoster(state State, actor string) ([]string, error) {
 	return append([]string{}, state.NativeTradeRoutes.Actors[n].UnitIDs...), nil
 }
 
-func validateNativeTradePoolState(state State) error {
-	runtime, err := runtimeRulesForState(state)
+func validateNativeTradePoolState(state State, admitted ...*rules.RuntimeRules) error {
+	runtime, err := nativeValidationRuntime(state, admitted)
 	if err != nil {
 		return err
 	}
-	return validateNativeTradePool(state, runtime)
+	if err := validateNativeTradePool(state, runtime); err != nil {
+		return err
+	}
+	if state.NativeTradeRoutes == nil && len(state.Units) == 0 && len(state.Cities) == 0 {
+		return nil
+	}
+	if err := validateNativeRouteLifecycle(state, runtime); err != nil {
+		return err
+	}
+	return validateNativeTradeEventOutcomes(state, runtime)
 }

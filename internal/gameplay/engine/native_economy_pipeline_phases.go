@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"math"
 )
 
 func refreshNativePipelineHappiness(state *State, i *NativeEconomicInspector, city *City, first bool) error {
@@ -73,6 +74,24 @@ func (c *nativeAnnualContext) prepareProduction(ids []string) error {
 			city.Rioting = float64(c.state.RetailRNG.Next(100)) < (float64(level)-happy)*difficulty.RiotChance
 		}
 	}
+	return c.collectProductionAndPay(ids, true)
+}
+
+// Shared CollectResources/ProcessProduction/federal-payment body. The typed
+// source event has ALREADY run every first-pass city callback; never rerun those
+// or start a second income/year context here.
+func (c *nativeAnnualContext) collectProductionAndPay(ids []string, allowBudgetDeath bool) error {
+	if c.production == nil {
+		c.production = map[string]NativeCityEconomicResult{}
+	} else {
+		clear(c.production)
+	}
+	if c.collected == nil {
+		c.collected = map[string]Yield{}
+	} else {
+		clear(c.collected)
+	}
+	c.totalProduction = 0
 	for _, id := range ids {
 		city, known := cityByID(*c.state, id)
 		if !known {
@@ -98,6 +117,10 @@ func (c *nativeAnnualContext) prepareProduction(ids []string) error {
 			return ErrNativeEconomyUnavailable
 		}
 		c.production[id] = *result
+		c.totalProduction += int64(result.NetProduction)
+		if !allowBudgetDeath && (c.totalProduction < math.MinInt32 || c.totalProduction > math.MaxInt32) {
+			return fmt.Errorf("source total production exceeds int32")
+		}
 		city.Yields = result.Yield()
 		city.NativeEconomy.GrossProduction = result.GrossProduction
 		city.NativeEconomy.ProductionKnown = result.ProductionKnown && nativeCityInfectionEnabled(c.inspector.runtime)
@@ -110,6 +133,23 @@ func (c *nativeAnnualContext) prepareProduction(ids []string) error {
 	if nativeMaterialEnabled(c.inspector.runtime) {
 		if c.actor == "" {
 			return fmt.Errorf("native retained readiness requires actual own player callback")
+		}
+		if !allowBudgetDeath {
+			nation := nationForID(c.state, nationForPlayer(*c.state, c.actor))
+			ledger, _, _, err := nativeMaterialForActor(*c.state, c.actor)
+			if err != nil {
+				return err
+			}
+			if nation == nil || nation.NativeEconomy == nil || nation.NativeEconomy.CapitalIdentity == nil {
+				return ErrNativeEconomyUnavailable
+			}
+			cost, err := nativeReadinessIntegerCost(ledger.Cost, false)
+			if err != nil {
+				return err
+			}
+			if !nation.NativeEconomy.CapitalIdentity.FirstCity && int64(cost) > c.totalProduction+int64(nation.FranchiseProduction) {
+				return ErrNativeSourceTurnCallbacksUnavailable
+			}
 		}
 		if err := applyNativeReadinessSupport(c.ctx, c.state, c.actor, ids, c.inspector.runtime); err != nil {
 			return err

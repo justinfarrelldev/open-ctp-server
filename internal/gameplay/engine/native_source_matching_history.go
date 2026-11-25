@@ -1,0 +1,168 @@
+package engine
+
+import (
+	"context"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+// Only complete, retired pass DATA can move into history. This does not reset
+// current commitments or authorize another task. The caller owns an actual new
+// MatchResources callback and independently validates both source records.
+func nativeSourceMatchingRetired(work *NativeSourceSchedulerWork) bool {
+	if work == nil || work.Matching == nil || len(work.Matches) != 0 || work.CommittedAgents != 0 {
+		return false
+	}
+	p := work.Matching
+	if p.Completion != nil {
+		// DATA classification only. The sole production caller validates the
+		// complete prior source/physical/checkpoint chain before archival.
+		return p.Founding == nil && p.Move == nil && p.ClearOnly == nil && p.NoActionTail == nil && !p.Human && p.SelectionBounds == nil
+	}
+	if p.Founding != nil && p.ClearOnly != nil {
+		return false
+	}
+	if p.Move != nil {
+		return p.Move.Complete && p.Founding == nil && p.ClearOnly == nil
+	}
+	return p.Founding != nil && p.Founding.ClearConsumed && p.Founding.OrderConsumed || p.ClearOnly != nil && p.ClearOnly.ClearCallback != nil
+}
+
+func archiveNativeSourceMatching(work *NativeSourceSchedulerWork, ref NativeSourceCallbackReference) error {
+	if !nativeSourceMatchingRetired(work) || work.Matching.Callback.FrameGeneration >= ref.FrameGeneration || len(work.MatchingHistory) >= maxNativeSourceGoals {
+		return ErrNativeSourceFrameUnavailable
+	}
+	work.MatchingHistory = append(work.MatchingHistory, cloneNativeSourceMatchingPass(work.Matching))
+	work.Matching = nil
+	return nil
+}
+
+func validateNativeSourceMatchingHistory(state State, actor string, work *NativeSourceSchedulerWork, r *rules.RuntimeRules) error {
+	if len(work.MatchingHistory) > maxNativeSourceGoals {
+		return ErrNativeSourceFrameUnavailable
+	}
+	links, err := nativeSourceHumanSortHistoryLinks(work)
+	if err != nil {
+		return err
+	}
+	if len(links) != 0 {
+		first := links[0].previous
+		cp, err := decodeNativeSourceHumanMatching(context.Background(), first, nativeSourceMatchingIdentity(state, actor, first.Callback))
+		if err != nil {
+			return err
+		}
+		if len(cp.Input.Initial) != 0 || len(cp.Input.Previous) != 0 || cp.Input.PriorDemand != nil || cp.Input.ResetPrior {
+			return ErrNativeSourceFrameUnavailable
+		}
+		// The current Sort is independently validated by Matching work. Every
+		// archived Sort replays against its own adjacent source allocations.
+		for _, link := range links[:len(links)-1] {
+			if _, err := validateNativeSourceHumanSortTransition(context.Background(), state, actor, work, link.sorted, link.previous, link.next, r); err != nil {
+				return err
+			}
+		}
+	}
+	previous := uint64(0)
+	for _, p := range work.MatchingHistory {
+		if p == nil || p.Callback.FrameGeneration <= previous || work.Matching != nil && p.Callback.FrameGeneration >= work.Matching.Callback.FrameGeneration {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if p.Human {
+			if err := validateNativeSourceMatchingReference(state, actor, p, r); err != nil {
+				return err
+			}
+			if _, err := decodeNativeSourceHumanMatching(context.Background(), p, nativeSourceMatchingIdentity(state, actor, p.Callback)); err != nil {
+				return err
+			}
+			previous = p.Callback.FrameGeneration
+			continue
+		}
+		schedule, err := nativeSourceMatchingSchedule(context.Background(), state, actor, p, r)
+		if err != nil {
+			return err
+		}
+		cp := schedule.Checkpoint()
+		if !cp.Done || cp.Pending != nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if p.Completion != nil {
+			if err := validateNativeSourceMatchingCompletion(state, actor, work, p, r); err != nil {
+				return err
+			}
+		} else if p.Move != nil {
+			if p.Founding != nil || p.ClearOnly != nil || !p.Move.Complete {
+				return ErrNativeSourceFrameUnavailable
+			}
+			if err := validateNativeSourceMatchedMoveRecord(state, actor, p, cp); err != nil {
+				return err
+			}
+		} else if p.Founding != nil {
+			if p.ClearOnly != nil || !p.Founding.ClearConsumed || !p.Founding.OrderConsumed {
+				return ErrNativeSourceFrameUnavailable
+			}
+			if err := validateNativeSourceMatchedFoundingRecord(state, actor, p, cp); err != nil {
+				return err
+			}
+		} else if err := validateNativeSourceMatchedClearRecord(state, actor, p, cp); err != nil {
+			return err
+		}
+		previous = p.Callback.FrameGeneration
+	}
+	return nil
+}
+
+// A closed ordered chain, not a hash lookup: the initial allocation has no
+// invented predecessor. Each following allocation has one actual Sort, with
+// at most one current waiting tail. Mixed human/AI histories are unsupported.
+type nativeSourceHumanSortHistoryLink struct {
+	sorted         *NativeSourceHumanSort
+	previous, next *NativeSourceMatchingPass
+}
+
+func nativeSourceHumanSortHistoryLinks(work *NativeSourceSchedulerWork) ([]nativeSourceHumanSortHistoryLink, error) {
+	if work == nil || len(work.HumanSortHistory) > maxNativeSourceGoals || len(work.MatchingHistory) > maxNativeSourceGoals {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	if work.HumanSort == nil {
+		if len(work.HumanSortHistory) != 0 {
+			return nil, ErrNativeSourceFrameUnavailable
+		}
+		for _, pass := range work.MatchingHistory {
+			if pass != nil && pass.Human {
+				return nil, ErrNativeSourceFrameUnavailable
+			}
+		}
+		return nil, nil
+	}
+	passes := append(append([]*NativeSourceMatchingPass{}, work.MatchingHistory...), work.Matching)
+	for i, pass := range passes {
+		if pass == nil || !pass.Human || i > 0 && pass.Callback.FrameGeneration <= passes[i-1].Callback.FrameGeneration {
+			return nil, ErrNativeSourceFrameUnavailable
+		}
+	}
+	sorts := append(append([]*NativeSourceHumanSort{}, work.HumanSortHistory...), work.HumanSort)
+	waiting := work.Matching != nil && work.HumanSort.PreviousDigest == work.Matching.Digest
+	expected := len(passes) - 1
+	if waiting {
+		expected++
+	}
+	if len(sorts) != expected {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	links := make([]nativeSourceHumanSortHistoryLink, len(sorts))
+	for i, sorted := range sorts {
+		previous := passes[i]
+		if sorted == nil || sorted.PreviousDigest != previous.Digest || sorted.Callback.FrameGeneration <= previous.Callback.FrameGeneration {
+			return nil, ErrNativeSourceFrameUnavailable
+		}
+		link := nativeSourceHumanSortHistoryLink{sorted: sorted, previous: previous}
+		if i+1 < len(passes) {
+			link.next = passes[i+1]
+			if sorted.Callback.FrameGeneration >= link.next.Callback.FrameGeneration {
+				return nil, ErrNativeSourceFrameUnavailable
+			}
+		}
+		links[i] = link
+	}
+	return links, nil
+}

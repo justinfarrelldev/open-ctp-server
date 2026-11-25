@@ -140,6 +140,7 @@ func TestPublicRetailAIQueuesAndBuildsUnitsWithOriginalCityNamesAndTerritory(t *
 		t.Fatalf("founding did not publish territory/influence: %d/%d", national, influence)
 	}
 	sawQueue, produced := false, false
+	greekCapitalID := ""
 	for turn := 0; turn < 48 && !produced; turn++ {
 		state := read()
 		if _, err := client.GameplayCommand(ctx, owner, gameID, "pass", state.Revision, fmt.Sprintf("city-human-pass-%d", turn), map[string]any{}); err != nil {
@@ -151,7 +152,10 @@ func TestPublicRetailAIQueuesAndBuildsUnitsWithOriginalCityNamesAndTerritory(t *
 		state = read()
 		for _, city := range state.Cities {
 			if city.OwnerID == aiID {
-				if city.Name != "Athens" {
+				if greekCapitalID == "" {
+					greekCapitalID = city.ID
+				}
+				if city.ID == greekCapitalID && city.Name != "Athens" {
 					t.Fatalf("Greek capital named %s", city.Name)
 				}
 				sawQueue = sawQueue || len(city.Queue) > 0

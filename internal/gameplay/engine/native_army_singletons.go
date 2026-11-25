@@ -25,7 +25,7 @@ func copyNativeArmyMints(in map[nativeArmyMintKey]uint64) map[nativeArmyMintKey]
 	}
 	return out
 }
-func beginNativeArmyBody(state *State, command Command, rt *rules.RuntimeRules) error {
+func beginNativeArmyBody(state *State, command Command, rt *rules.RuntimeRules, sourceOptions ...Sources) error {
 	if rt == nil || rt.NativeArmyRosterVersion == "" {
 		return nil
 	}
@@ -36,6 +36,22 @@ func beginNativeArmyBody(state *State, command Command, rt *rules.RuntimeRules) 
 		state.AIObservationTrace = &aiObservationTrace{}
 	}
 	state.AIObservationTrace.nativeArmyCommandID = command.ID
+	matched := false
+	if len(sourceOptions) == 1 {
+		var err error
+		if command.Type == CommandMoveUnit {
+			matched, err = nativeSourceMatchedMoveAdmission(*state, command, rt, sourceOptions[0])
+		} else {
+			matched, err = nativeSourceMatchedFoundingAdmission(*state, command, rt, sourceOptions[0])
+		}
+		matched = matched || nativeSourceCellCombatOwnsOrders(command, rt, sourceOptions[0])
+		if err != nil {
+			return err
+		}
+	}
+	if !matched {
+		invalidateNativeArmyOrdersForBody(state, command, rt)
+	}
 	return nil
 }
 

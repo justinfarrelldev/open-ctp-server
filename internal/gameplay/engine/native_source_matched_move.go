@@ -1,0 +1,418 @@
+package engine
+
+import (
+	"bytes"
+	"context"
+	"reflect"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+const (
+	NativeSourceEventMoveOrder          NativeSourceEventKind    = "move-order"
+	NativeSourceEventMoveArmy           NativeSourceEventKind    = "move-army"
+	NativeSourceEventMoveUnits          NativeSourceEventKind    = "move-units"
+	NativeSourceCallbackMoveOrder       NativeSourceCallbackKind = "move-order"
+	NativeSourceCallbackMoveArmy        NativeSourceCallbackKind = "move-army"
+	NativeSourceCallbackMoveUnits       NativeSourceCallbackKind = "move-units"
+	NativeSourceCallbackCheckMoveOrders NativeSourceCallbackKind = "check-move-orders"
+)
+
+type NativeSourceMatchedMove struct {
+	BeforeCheckpoint []byte                          `json:"before_checkpoint"`
+	BeforeDigest     string                          `json:"before_digest"`
+	TaskID           string                          `json:"task_id"`
+	CommandID        string                          `json:"command_id"`
+	ArmyID           string                          `json:"army_id"`
+	UnitID           string                          `json:"unit_id"`
+	FromTileID       string                          `json:"from_tile_id"`
+	ToTileID         string                          `json:"to_tile_id"`
+	OrderSerial      uint64                          `json:"order_serial"`
+	ArmySerial       uint64                          `json:"army_serial"`
+	UnitsSerial      uint64                          `json:"units_serial"`
+	Steps            []NativeSourceCallbackReference `json:"steps"`
+	Complete         bool                            `json:"complete"`
+}
+
+func (p *NativeSourceMatchedMove) UnmarshalJSON(raw []byte) error {
+	var next NativeSourceMatchedMove
+	if err := decodePhysicalOrderObject(raw, map[string]any{"before_checkpoint": &next.BeforeCheckpoint, "before_digest": &next.BeforeDigest, "task_id": &next.TaskID, "command_id": &next.CommandID, "army_id": &next.ArmyID, "unit_id": &next.UnitID, "from_tile_id": &next.FromTileID, "to_tile_id": &next.ToTileID, "order_serial": &next.OrderSerial, "army_serial": &next.ArmySerial, "units_serial": &next.UnitsSerial, "steps": &next.Steps, "complete": &next.Complete}); err != nil {
+		return err
+	}
+	*p = next
+	return nil
+}
+func cloneNativeSourceMatchedMove(p *NativeSourceMatchedMove) *NativeSourceMatchedMove {
+	if p == nil {
+		return nil
+	}
+	next := *p
+	next.BeforeCheckpoint = append([]byte(nil), p.BeforeCheckpoint...)
+	next.Steps = append([]NativeSourceCallbackReference{}, p.Steps...)
+	return &next
+}
+
+// Request-private continuation. Neither a task nor its serialized audit can
+// recreate the accepted command, original-work CAS or live processing session.
+type nativeSourceMatchedMoveBody struct {
+	ref              NativeSourceCallbackReference
+	taskID           string
+	unitID, toTileID string
+}
+
+func nativeSourceMatchedMoveAdmission(state State, command Command, r *rules.RuntimeRules, sources Sources) (bool, error) {
+	a := sources.nativeParticipantProgress
+	if command.Type != CommandMoveUnit || a == nil || !a.callbackBody || a.origin == nil || a.origin.scope.SourceCallback == nil || a.origin.scope.SourceCallback.Callback != NativeSourceCallbackMatchResources {
+		return false, nil
+	}
+	if a.disposition != NativeParticipantPolicyProposeBody || a.origin.purpose != nativeParticipantExecute || a.proposal == nil || !reflect.DeepEqual(*a.proposal, command) || sources.nativeSourceSession == nil || sources.nativeSourceSession.command == nil || sources.nativeSourceSession.command.ID != command.ID {
+		return false, ErrNativeSourceFrameUnavailable
+	}
+	if err := ValidateNativeSourceCallbackReference(state, *a.origin.scope.SourceCallback, NativeSourceCallbackMatchResources, command.ActorPlayerID); err != nil {
+		return false, err
+	}
+	task, err := OwnNativeSourceMatchingTask(state, command.ActorPlayerID)
+	if err != nil {
+		return false, err
+	}
+	var p moveUnitPayload
+	if err = decodePayload(command.Payload, &p); err != nil {
+		return false, err
+	}
+	if task == nil || task.OrderID != "ORDER_MOVE" || task.UnitID != p.UnitID || len(p.Path) != 1 || p.Path[0] != task.NextTileID || p.TargetX != nil || p.TargetY != nil {
+		return false, ErrNativeSourceFrameUnavailable
+	}
+	return true, nil
+}
+func applyNativeSourceMatchedMove(state *State, command Command, r *rules.RuntimeRules, sources Sources) error {
+	matched, err := nativeSourceMatchedMoveAdmission(*state, command, r, sources)
+	if err != nil {
+		return err
+	}
+	if !matched {
+		return ErrNativeSourceFrameUnavailable
+	}
+	task, err := OwnNativeSourceMatchingTask(*state, command.ActorPlayerID)
+	if err != nil {
+		return err
+	}
+	bound := *sources.nativeSourceSession
+	bound.state, bound.runtime, bound.sources = state, r, sources
+	bound.matchedMove = &nativeSourceMatchedMoveBody{ref: *sources.nativeParticipantProgress.origin.scope.SourceCallback, taskID: task.TaskID, unitID: task.UnitID, toTileID: task.NextTileID}
+	admitted, err := bound.runInline()
+	if err != nil {
+		return err
+	}
+	if admitted != nil {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	return finishNativeSourceMatchedMoveBody(*state, sources.nativeParticipantProgress)
+}
+func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
+	if !s.processing || s.matchedMove == nil || s.command == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackMatchResources)
+	if err != nil {
+		return err
+	}
+	if ref != s.matchedMove.ref {
+		return ErrNativeSourceFrameUnavailable
+	}
+	trial, unchanged, err := s.ownedCallbackTrial()
+	if err != nil {
+		return err
+	}
+	player, _ := playerByIDValue(*trial.state, s.actor)
+	w := trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
+	if w == nil || w.Matching == nil || w.Matching.Move != nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	schedule, err := nativeSourceMatchingSchedule(trial.ctx, *trial.state, s.actor, w.Matching, trial.runtime)
+	if err != nil {
+		return err
+	}
+	task := schedule.Checkpoint().Pending
+	if task == nil || task.ID != s.matchedMove.taskID || !task.CanExecute || !task.Satisfied || len(task.AgentIDs) != 1 {
+		return ErrNativeSourceFrameUnavailable
+	}
+	unit, alive := unitByID(*trial.state, s.matchedMove.unitID)
+	if !alive || unit.ArmyID != task.AgentIDs[0] || unit.OwnerID != s.actor {
+		return ErrNativeSourceFrameUnavailable
+	}
+	for _, event := range []string{"MoveOrder", "MoveArmy", "MoveUnits"} {
+		if !nativeSourceScriptsExcludeEvent(s.runtime, event) {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+	}
+	beforeRaw, beforeDigest, err := retail.EncodeSchedule(schedule)
+	if err != nil {
+		return err
+	}
+	w.Matching.Move = &NativeSourceMatchedMove{BeforeCheckpoint: beforeRaw, BeforeDigest: beforeDigest, TaskID: task.ID, CommandID: s.command.ID, ArmyID: unit.ArmyID, UnitID: unit.ID, FromTileID: unit.TileID, ToTileID: s.matchedMove.toTileID, OrderSerial: trial.state.NativeSourceTurn.Events.NextSerial, Steps: []NativeSourceCallbackReference{}}
+	// CTPAgent::Follow_Path queues the real MoveOrder at GLOBAL TAIL, marks
+	// the agent nonexecutable, and returns IN_PROGRESS before any move executes.
+	beforeResolve := schedule.Checkpoint()
+	schedule, witness, err := resolveNativeSourceMatchingNoActionTail(trial.ctx, schedule, retail.ExecutionOutcome{TaskID: task.ID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: unit.ArmyID, Executable: false}}}, ref)
+	if err != nil {
+		return err
+	}
+	w = trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
+	if err := installNativeSourceMatchingNoActionResult(w, beforeResolve, schedule, witness); err != nil {
+		return err
+	}
+	for i := range w.Squads {
+		for j := range w.Squads[i].Agents {
+			if w.Squads[i].Agents[j].ID == unit.ArmyID {
+				w.Squads[i].Agents[j].Executable = false
+			}
+		}
+	}
+	if err = trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventMoveOrder, Actor: s.actor, SubjectID: unit.ArmyID}); err != nil {
+		return err
+	}
+	cycles, err := nativeSourceMatchingCycles(s.runtime)
+	if err != nil {
+		return err
+	}
+	if ref.MatchCycle+1 >= cycles {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if err = trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: ref.MatchCycle + 1}); err != nil {
+		return err
+	}
+	if err = trial.finishCurrentSourceEvent(); err != nil {
+		return err
+	}
+	if err = unchanged(); err != nil {
+		return err
+	}
+	*s.state = *trial.state
+	return nil
+}
+func nativeSourceMoveRecord(state *State, actor string) (*NativeSourceMatchedMove, error) {
+	p, known := playerByIDValue(*state, actor)
+	if !known || p.NativeIndex == nil || state.NativeSourceTurn == nil || state.NativeSourceTurn.Scheduler == nil {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	w := state.NativeSourceTurn.Scheduler.Slots[*p.NativeIndex].Work
+	if w == nil || w.Matching == nil || w.Matching.Move == nil {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	return w.Matching.Move, nil
+}
+func (s *nativeSourceResolutionSession) nativeSourceMoveEventInputs(event NativeSourceEvent) error {
+	if s == nil || s.matchedMove == nil || s.command == nil || s.command.Type != CommandMoveUnit || event.Actor != s.actor {
+		return ErrNativeSourceFrameUnavailable
+	}
+	p, err := nativeSourceMoveRecord(s.state, s.actor)
+	if err != nil {
+		return err
+	}
+	if p.CommandID != s.command.ID || p.TaskID != s.matchedMove.taskID || p.UnitID != s.matchedMove.unitID || p.ToTileID != s.matchedMove.toTileID || p.ArmyID != event.SubjectID || p.Complete {
+		return ErrNativeSourceFrameUnavailable
+	}
+	expected := p.OrderSerial
+	if event.Kind == NativeSourceEventMoveArmy {
+		expected = p.ArmySerial
+	}
+	if event.Kind == NativeSourceEventMoveUnits {
+		expected = p.UnitsSerial
+	}
+	if expected == 0 || event.Serial != expected {
+		return ErrNativeSourceFrameUnavailable
+	}
+	return nil
+}
+func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
+	trial, unchanged, err := s.ownedCallbackTrial()
+	if err != nil {
+		return err
+	}
+	if !trial.processing || trial.state.NativeSourceTurn.Events.Current == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	event := *trial.state.NativeSourceTurn.Events.Current
+	if err = trial.nativeSourceMoveEventInputs(event); err != nil {
+		return err
+	}
+	ref, err := CurrentNativeSourceCallbackReference(*trial.state, s.actor, event.Callback)
+	if err != nil {
+		return err
+	}
+	if err = ValidateNativeSourceCallbackReference(*trial.state, ref, ref.Callback, s.actor); err != nil {
+		return err
+	}
+	p, err := nativeSourceMoveRecord(trial.state, s.actor)
+	if err != nil {
+		return err
+	}
+	army, alive := armyByID(trial.state, p.ArmyID)
+	if !alive || len(army.UnitIDs) != 1 || army.UnitIDs[0] != p.UnitID || army.NativeBegin == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	finish := true
+	switch event.Callback {
+	case NativeSourceCallbackMoveOrder:
+		if len(p.Steps) != 0 || !nativeArmyOrdersKnownEmpty(*army) {
+			return ErrNativeSourceFrameUnavailable
+		}
+		army.NativeOrders = nil
+		army.NativeBegin.ExecutedThisTurn = true
+		p.Steps = append(p.Steps, ref)
+		p.ArmySerial = trial.state.NativeSourceTurn.Events.NextSerial
+		err = trial.insert(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventMoveArmy, Actor: s.actor, SubjectID: p.ArmyID})
+	case NativeSourceCallbackMoveArmy:
+		if len(p.Steps) != 1 {
+			return ErrNativeSourceFrameUnavailable
+		}
+		unit, alive := unitByID(*trial.state, p.UnitID)
+		from, fromKnown := tileByID(*trial.state, p.FromTileID)
+		to, toKnown := tileByID(*trial.state, p.ToTileID)
+		if !alive || unit.TileID != p.FromTileID || !fromKnown || !toKnown || !trial.state.adjacent(from, to) {
+			return ErrNativeSourceFrameUnavailable
+		}
+		p.Steps = append(p.Steps, ref)
+		p.UnitsSerial = trial.state.NativeSourceTurn.Events.NextSerial
+		err = trial.insert(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventMoveUnits, Actor: s.actor, SubjectID: p.ArmyID})
+	case NativeSourceCallbackMoveUnits:
+		if len(p.Steps) != 2 {
+			return ErrNativeSourceFrameUnavailable
+		}
+		unitID, toID := p.UnitID, p.ToTileID
+		err = moveUnitContext(trial.ctx, trial.state, s.actor, moveUnitPayload{UnitID: unitID, Path: []string{toID}}, trial.runtime)
+		if err != nil {
+			return err
+		}
+		p, err = nativeSourceMoveRecord(trial.state, s.actor)
+		if err != nil {
+			return err
+		}
+		p.Steps = append(p.Steps, ref)
+		err = enterNativeSourceCallback(trial.state, NativeSourceCallbackCheckMoveOrders)
+		finish = false
+	case NativeSourceCallbackCheckMoveOrders:
+		if len(p.Steps) != 3 {
+			return ErrNativeSourceFrameUnavailable
+		}
+		unit, alive := unitByID(*trial.state, p.UnitID)
+		if !alive || unit.TileID != p.ToTileID {
+			return ErrNativeSourceFrameUnavailable
+		}
+		army.NativeOrders = &NativeArmyOrders{Version: nativeArmyOrdersVersion, Empty: true}
+		p.Steps = append(p.Steps, ref)
+		p.Complete = true
+	default:
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err != nil {
+		return err
+	}
+	if finish {
+		if err = trial.finishCurrentSourceEvent(); err != nil {
+			return err
+		}
+	}
+	if err = unchanged(); err != nil {
+		return err
+	}
+	*s.state = *trial.state
+	return nil
+}
+func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *NativeSourceMatchingPass, cp retail.ScheduleCheckpoint) error {
+	p := pass.Move
+	if p == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if p.TaskID == "" || !physicalBodyToken(p.CommandID) || !physicalBodyToken(p.ArmyID) || !physicalBodyToken(p.UnitID) || !physicalBodyToken(p.FromTileID) || !physicalBodyToken(p.ToTileID) || p.FromTileID == p.ToTileID || p.OrderSerial <= pass.Callback.EventSerial || p.OrderSerial >= state.NativeSourceTurn.Events.NextSerial || cp.Pending != nil || !cp.Done || cp.LastReceipt == nil || len(p.Steps) > 4 || p.Complete != (len(p.Steps) == 4) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	before, err := retail.DecodeSchedule(context.Background(), p.BeforeCheckpoint, p.BeforeDigest, nativeSourceMatchingIdentity(state, actor, pass.Callback))
+	if err != nil {
+		return err
+	}
+	task := before.Checkpoint().Pending
+	if before.Checkpoint().Serial != 1 || before.Checkpoint().LastReceipt != nil || task == nil || task.ID != p.TaskID || !task.CanExecute || !task.Satisfied || len(task.AgentIDs) != 1 || task.AgentIDs[0] != p.ArmyID {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if pass.NoActionTail != nil {
+		if !bytes.Equal(p.BeforeCheckpoint, pass.NoActionTail.BeforeCheckpoint) || p.BeforeDigest != pass.NoActionTail.BeforeDigest {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if err := replayNativeSourceMatchingNoActionTail(context.Background(), pass.NoActionTail, pass.Callback, cp, p.TaskID, p.ArmyID); err != nil {
+			return err
+		}
+	} else {
+		if cp.LastReceipt.TaskID != p.TaskID || len(cp.Allocation.Committed) != 1 || cp.Allocation.Committed[0].AgentID != p.ArmyID {
+			return ErrNativeSourceFrameUnavailable
+		}
+		expected, err := before.Resolve(context.Background(), retail.ExecutionOutcome{TaskID: p.TaskID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: p.ArmyID, Executable: false}}})
+		if err != nil {
+			return err
+		}
+		expected, next, err := expected.Next(context.Background())
+		if err != nil {
+			return err
+		}
+		if next != nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		raw, digest, err := retail.EncodeSchedule(expected)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(raw, pass.Checkpoint) || digest != pass.Digest {
+			return ErrNativeSourceFrameUnavailable
+		}
+	}
+	if len(p.Steps) == 0 && (p.ArmySerial != 0 || p.UnitsSerial != 0) || len(p.Steps) > 0 && (p.ArmySerial <= p.OrderSerial || p.ArmySerial >= state.NativeSourceTurn.Events.NextSerial) || len(p.Steps) < 2 && p.UnitsSerial != 0 || len(p.Steps) >= 2 && (p.UnitsSerial <= p.ArmySerial || p.UnitsSerial >= state.NativeSourceTurn.Events.NextSerial) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	callbacks := []NativeSourceCallbackKind{NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders}
+	kinds := []NativeSourceEventKind{NativeSourceEventMoveOrder, NativeSourceEventMoveArmy, NativeSourceEventMoveUnits, NativeSourceEventMoveUnits}
+	serials := []uint64{p.OrderSerial, p.ArmySerial, p.UnitsSerial, p.UnitsSerial}
+	generation := pass.Callback.FrameGeneration
+	for i, ref := range p.Steps {
+		ordinal := 0
+		if i == 3 {
+			ordinal = 1
+		}
+		if ref.Callback != callbacks[i] || ref.EventKind != kinds[i] || ref.EventSerial != serials[i] || ref.CallbackOrdinal != ordinal || ref.Actor != actor || ref.EventActor != actor || ref.SubjectID != p.ArmyID || ref.FrameStage != NativeSourceStageCallback || ref.MatchCycle != 0 || ref.Version != pass.Callback.Version || ref.RulesHash != pass.Callback.RulesHash || ref.ProgramHash != pass.Callback.ProgramHash || ref.NativeIdentityHash != pass.Callback.NativeIdentityHash || ref.PlayerRound != pass.Callback.PlayerRound || ref.ParticipantInvocation != pass.Callback.ParticipantInvocation || ref.FrameTurn != pass.Callback.FrameTurn || ref.FrameGeneration <= generation || ref.FrameGeneration > state.NativeSourceTurn.Generation {
+			return ErrNativeSourceFrameUnavailable
+		}
+		generation = ref.FrameGeneration
+	}
+	return nil
+}
+func nativeSourceMovedCycles(state State, actor string, w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference) bool {
+	return w != nil && w.Matching != nil && w.Matching.Move != nil && w.Matching.Move.Complete && w.Matching.Callback.PlayerRound == ref.PlayerRound && w.Matching.Callback.ParticipantInvocation == ref.ParticipantInvocation && ref.MatchCycle > w.Matching.Callback.MatchCycle && w.TotalAgents == 1 && w.CommittedAgents == 1
+}
+func finishNativeSourceMatchedMoveBody(state State, a *NativeParticipantProgressAdmission) error {
+	if a == nil || a.origin == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	p, err := nativeSourceMoveRecord(&state, a.origin.scope.Cursor.PlayerID)
+	if err != nil {
+		return err
+	}
+	if !p.Complete || p.CommandID != a.origin.scope.Command.ID || len(state.NativeSourceTurn.Events.Queue) != 0 {
+		return ErrNativeSourceFrameUnavailable
+	}
+	current := state.NativeSourceTurn.Events.Current
+	if current == nil {
+		return nil
+	}
+	if current.Callback != NativeSourceCallbackPlayerEnd || current.Actor != a.origin.scope.Cursor.PlayerID {
+		return ErrNativeSourceFrameUnavailable
+	}
+	r, err := runtimeRulesForState(state)
+	if err != nil {
+		return err
+	}
+	ref, err := CurrentNativeSourceCallbackReference(state, current.Actor, current.Callback)
+	if err != nil {
+		return err
+	}
+	return nativeSourceDirectorEndBody(state, ref, r)
+}

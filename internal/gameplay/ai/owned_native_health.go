@@ -14,15 +14,19 @@ func validateOwnedObservedHealthProfile(profile string, unit visibility.UnitProj
 		if unit.NativeHealth != nil {
 			return fmt.Errorf("unselected observed native HP")
 		}
-		return nil
+		_, err := ownedObservedUnitHealth(unit)
+		return err
 	}
-	if profile != rules.NativeUnitHealthVersion || unit.NativeHealth == nil {
+	if profile != rules.NativeUnitHealthVersion || unit.NativeHealth == nil || unit.ExactHealth != nil {
 		return engine.ErrNativeUnitHealthUnavailable
 	}
 	_, err := ownedObservedUnitHealth(unit)
 	return err
 }
 func ownedObservedUnitHealth(unit visibility.UnitProjection) (float64, error) {
+	if unit.ExactHealth != nil {
+		return engine.CurrentLegacyCellHealth(engine.Unit{ExactHealth: unit.ExactHealth, NativeHealth: unit.NativeHealth, Health: unit.Health, MaxHealth: unit.MaxHealth})
+	}
 	if unit.NativeHealth == nil {
 		return float64(unit.Health), nil
 	}

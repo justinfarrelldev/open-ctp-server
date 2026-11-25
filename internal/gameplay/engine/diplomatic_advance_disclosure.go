@@ -44,9 +44,9 @@ func nativeDirectedAdvanceDisclosures(s State, viewer string) []NativeDirectedAd
 		}
 		n := d.Latest
 		proposal := n.Proposal
-		terms := []DiplomaticTerm{proposal.FirstTerm()}
-		if proposal.Counter != nil {
-			terms = append(terms, proposal.Counter.Second)
+		terms, err := proposal.EffectiveOrderedTerms()
+		if err != nil {
+			continue
 		}
 		for index, term := range terms {
 			if !nativeAdvanceTerm(term.Kind) {
@@ -56,9 +56,9 @@ func nativeDirectedAdvanceDisclosures(s State, viewer string) []NativeDirectedAd
 			if recipient != viewer || provider == viewer {
 				continue
 			}
-			// Only the original FIRST offer was authored by its provider at actual send.
-			// A receiver-authored SECOND offer is not proof of the original sender's tech.
-			providerAuthoredOffer := index == 0 && term.Kind == "offer-give-advance"
+			// FIRST and initial SECOND offers were authored by the sender.
+			// A receiver counter is not proof of the original sender's tech.
+			providerAuthoredOffer := (index == 0 || proposal.InitialSecond != nil) && term.Kind == "offer-give-advance"
 			turn := proposal.CreatedTurn
 			if !providerAuthoredOffer {
 				if n.Stage != diplomaticAccepted && n.Stage != diplomaticThreatAccepted || n.ResolvedTurn == nil || index == 1 && n.Stage == diplomaticThreatAccepted {

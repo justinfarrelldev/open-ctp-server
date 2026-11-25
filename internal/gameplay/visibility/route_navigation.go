@@ -79,6 +79,7 @@ func ProjectRouteNavigation(ctx context.Context, state engine.State, viewer stri
 			if unit.NativeHealth != nil {
 				projected.NativeHealth = &engine.NativeUnitHealth{Version: unit.NativeHealth.Version, Current: unit.NativeHealth.Current}
 			}
+			projected.ExactHealth = copyValue(unit.ExactHealth)
 			projected.InSpace = unit.InSpace
 			projected.NativeTransit = engine.CloneNativeUnitTransit(unit.NativeTransit)
 			projected.NativeMovement = engine.CloneNativeUnitMovement(unit.NativeMovement)

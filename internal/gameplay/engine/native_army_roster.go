@@ -131,11 +131,20 @@ func RegisterNativeArmyRosterActorBirth(state *State, actor string) error {
 	})
 	return nil
 }
-func validateNativeArmyRoster(state State) error {
+func validateNativeArmyRoster(state State, admitted ...*rules.RuntimeRules) error {
 	if state.NativeArmyRoster == nil {
+		for _, army := range state.Armies {
+			if army.NativeOrders != nil {
+				return fmt.Errorf("source army orders lack selected actual roster")
+			}
+		}
 		return nil
 	}
-	if _, err := nativeArmyRosterEnabled(&state); err != nil {
+	runtime, err := nativeValidationRuntime(state, admitted)
+	if err != nil {
+		return err
+	}
+	if _, err := nativeArmyRosterEnabledWithRuntime(&state, runtime); err != nil {
 		return err
 	}
 	r := state.NativeArmyRoster
@@ -152,6 +161,12 @@ func validateNativeArmyRoster(state State) error {
 	members := make(map[string]bool, len(state.Units))
 	armies := map[string]Army{}
 	for _, a := range state.Armies {
+		if a.NativeOrders != nil && (runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || !nativeArmyOrdersKnownEmpty(a)) {
+			return fmt.Errorf("unbound source army order history")
+		}
+		if a.NativeBegin != nil && (runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || a.NativeBegin.Version != nativeArmyBeginVersion) {
+			return fmt.Errorf("unbound source army flag history")
+		}
 		if _, dup := armies[a.ID]; dup {
 			return fmt.Errorf("duplicate canonical source army")
 		}
@@ -268,6 +283,28 @@ func nativeArmyAppended(state *State, id string) error {
 			return fmt.Errorf("actual army append already recorded")
 		}
 	}
+	runtime, err := runtimeRulesForState(*state)
+	if err != nil {
+		return err
+	}
+	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		if a.NativeBegin != nil {
+			return fmt.Errorf("source army birth cannot import existing flag history")
+		}
+		a.NativeBegin = &NativeArmyBeginFlags{Version: nativeArmyBeginVersion}
+		if a.NativeOrders != nil {
+			return fmt.Errorf("source army birth cannot import existing orders")
+		}
+		if state.NativeSourceTurn != nil && state.NativeSourceTurn.Events == nil && state.NativeSourceTurn.Generation == 1 && state.NativeSourceTurn.Stage == NativeSourceStagePlayerBegin && state.Revision == 0 && state.EventSequence == 0 && state.Phase.Turn == 1 && state.AIObservationTrace == nil {
+			if err := physicalBirthAtCurrent(*state, a.OwnerID); err != nil {
+				return err
+			}
+			a.NativeOrders = &NativeArmyOrders{Version: nativeArmyOrdersVersion, Empty: true}
+		}
+	}
+	if err := registerNativeStartupArmyAgent(state, id, runtime); err != nil {
+		return err
+	}
 	state.NativeArmyRoster.Actors[i].ArmyIDs = append(state.NativeArmyRoster.Actors[i].ArmyIDs, id)
 	return nil
 }
@@ -285,5 +322,6 @@ func nativeArmyRemoving(state *State, id string) error {
 		return ErrNativeArmyRosterUnknown
 	}
 	state.NativeArmyRoster.Actors[i].ArmyIDs = physicalStableDelete(state.NativeArmyRoster.Actors[i].ArmyIDs, id)
+	invalidateNativeSourceSquadKnowledge(state, a.OwnerID)
 	return nil
 }

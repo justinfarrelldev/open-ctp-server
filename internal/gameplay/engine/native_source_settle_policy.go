@@ -1,0 +1,146 @@
+package engine
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+// Source positive GetSettleTargets/GoalElement consumer under the explicitly
+// selected canonical scheduler. AI001 uses only authorized observed scores and
+// AI020/021 corrected scoring/selection/public geometry; unknown observations
+// are skipped as unknown, NEVER certified absent in the actual hidden world.
+// This is target creation, NOT authoritative founding or matching/body admission.
+func (s *nativeSourceResolutionSession) observedSettleTargets(checkpoint retail.EmpireBoundsCheckpoint, cursor *NativeParticipantCursor) ([]NativeSourcePositionGoal, bool, error) {
+	if s.runtime.NativeSourceSchedulerVersion != rules.NativeSourceSchedulerVersion || s.state.NativeSourceTurn.Scheduler == nil {
+		return nil, false, nil
+	}
+	if err := validateNativeSourceSchedulerState(*s.state, s.runtime); err != nil {
+		return nil, false, err
+	}
+	program, err := s.runtime.NativeController.Program()
+	if err != nil {
+		return nil, false, err
+	}
+	strategy, err := program.Strategy(cursor.CurrentStrategy.Base, cursor.CurrentStrategy.Overlays)
+	if err != nil {
+		return nil, false, err
+	}
+	elements, err := strategy.Goals()
+	if err != nil {
+		return nil, false, err
+	}
+	type budget struct {
+		id        string
+		land, sea bool
+		room      int64
+	}
+	budgets := []budget{}
+	for _, element := range elements {
+		if err := s.ctx.Err(); err != nil {
+			return nil, false, err
+		}
+		definition, known := program.Record("Goal", element.GoalID)
+		if !known {
+			return nil, false, ErrNativeSourceFrameUnavailable
+		}
+		types := definition.Record.Values("TargetType")
+		land, sea := slices.Contains(types, "SettleLand"), slices.Contains(types, "SettleSea")
+		if !land && !sea {
+			continue
+		}
+		count, err := nativeSourceActiveGoalCount(*s.state, s.actor, definition.Record.ID, s.runtime)
+		if err != nil {
+			return nil, false, err
+		}
+		// AddSettleTargets2026 assigns raw double MaxEval - ACTIVE class count to
+		// sint32 (truncation), without per-city multiplication/MaxExec/pending counts.
+		room := math.Trunc(element.MaxEval - float64(count))
+		if math.IsNaN(room) || math.IsInf(room, 0) || room < math.MinInt32 || room > math.MaxInt32 {
+			return nil, false, fmt.Errorf("source settlement goal budget exceeds safe sint32 range")
+		}
+		if room > 0 {
+			budgets = append(budgets, budget{definition.Record.ID, land, sea, int64(room)})
+		}
+	}
+	inputs := []NativeSourcePositionGoal{}
+	// Pure scoring/ranking has no RNG, ID or gameplay side effects. With no
+	// desired goal it cannot contribute anything: do not prepare a whole world
+	// or query irrelevant unknown coefficients/settler flags just to discard it.
+	if len(budgets) == 0 {
+		return inputs, true, s.ctx.Err()
+	}
+	if s.state.NativePhysicalOrder == nil || s.runtime.Movement.SettlementScoreVersion != rules.CellSettlementScoreVersion || !s.runtime.Movement.Configured {
+		return nil, false, nil
+	}
+	water, known, err := ownNativeCanSettleWater(*s.state, s.actor, s.runtime)
+	if err != nil || !known {
+		return nil, false, err
+	}
+	// SettleMap195/HandleCityGrowth149 explicitly initialize BOTH values to0
+	// before optional getters. This is a justified source default, not nil→0.
+	scalar := func(key string) (int64, error) {
+		raw, present := strategy.Scalar(key)
+		if !present {
+			return 0, nil
+		}
+		value, err := strconv.ParseInt(raw, 10, 32)
+		if err != nil {
+			return 0, fmt.Errorf("invalid source settlement scalar %s", key)
+		}
+		return value, nil
+	}
+	score, err := scalar("MinSettleScore")
+	if err != nil {
+		return nil, false, err
+	}
+	distance, err := scalar("MinSettleDistance")
+	if err != nil {
+		return nil, false, err
+	}
+	area, err := retail.RestoreEmpireBounds(checkpoint)
+	if err != nil {
+		return nil, false, err
+	}
+	area, err = area.Expand(10)
+	if err != nil {
+		return nil, false, err
+	}
+	frame, err := nativeSourceSettlementObservation(s.ctx, *s.state, s.actor, s.runtime)
+	if err != nil {
+		return nil, false, err
+	}
+	candidates, err := retail.EvaluateSettlementCandidates(s.ctx, frame, area, distance)
+	if err != nil {
+		return nil, false, err
+	}
+	selected, err := retail.SelectSettlementTargets(s.ctx, frame.Grid, candidates, retail.SettlementPolicy{MinimumScore: score, MinimumDistance: distance, Water: water})
+	if err != nil {
+		return nil, false, err
+	}
+	for _, budget := range budgets {
+		room := budget.room
+		for _, target := range selected.Targets {
+			if err := s.ctx.Err(); err != nil {
+				return nil, false, err
+			}
+			if room <= 0 {
+				break
+			}
+			if target.Land && !budget.land || !target.Land && !budget.sea {
+				continue
+			}
+			if len(inputs) == maxNativeSourceGoals {
+				return nil, false, fmt.Errorf("source settlement goal cohort exceeds safe bound")
+			}
+			value := target.Value
+			inputs = append(inputs, NativeSourcePositionGoal{TypeID: budget.id, X: target.X, Y: target.Y, SettlementValue: &value, SettlementEstimated: target.BasedOnMemory})
+			room--
+		}
+	}
+	return inputs, true, s.ctx.Err()
+}

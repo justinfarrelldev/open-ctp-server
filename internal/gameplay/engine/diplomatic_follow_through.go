@@ -104,7 +104,13 @@ func applyDiplomaticFollowThroughCommandContext(ctx context.Context, s *State, c
 				}
 				result.Removed = append(result.Removed, id)
 				if !HasActiveWonderEffect(*s, payload.TargetPlayerID, EffectCloseEmbassies) {
-					setWarState(s, c.ActorPlayerID, payload.TargetPlayerID, true)
+					if err := setWarStateContext(ctx, s, c.ActorPlayerID, payload.TargetPlayerID, true); err != nil {
+						return "", nil, err
+					}
+					d = nativeDirection(s.DiplomaticProtocol, c.ActorPlayerID, payload.TargetPlayerID, false)
+					if d == nil {
+						return "", nil, ErrNativeSourceFrameUnavailable
+					}
 					result.WarDeclared = true
 				}
 			}

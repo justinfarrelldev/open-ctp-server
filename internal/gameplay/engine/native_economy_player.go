@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"math"
 
@@ -10,22 +11,34 @@ import (
 // NativeNationEconomyState retains PlayHap's source doubles, never shared centis.
 // Constructor-only zero history is explicit; nil is unknown, not zero.
 type NativeNationEconomyState struct {
-	GoldStats         *NativeGoldStatsState   `json:"gold_stats,omitempty"`
-	Readiness         *NativeReadinessState   `json:"readiness,omitempty"`
-	Year              *NativePlayerYear       `json:"year,omitempty"`
-	Ecology           *NativePlayerEcology    `json:"ecology,omitempty"`
-	Income            *NativePlayerIncome     `json:"income,omitempty"`
-	CityOrder         *NativeOwnedCityOrder   `json:"city_order,omitempty"`
-	Peace             *NativePlayerPeaceState `json:"peace,omitempty"`
-	Version           string                  `json:"version"`
-	OwnerID           string                  `json:"owner_id"`
-	NationID          string                  `json:"nation_id"`
-	RulesHash         string                  `json:"rules_hash"`
-	CreatedTurn       int                     `json:"created_turn"`
-	Turn              int                     `json:"turn"`
-	RawOverseasDefeat float64                 `json:"raw_overseas_defeat"`
-	RawHomeDefeat     float64                 `json:"raw_home_defeat"`
-	Evaluated         bool                    `json:"evaluated"`
+	TurnFlags            *NativePlayerTurnFlags           `json:"turn_flags,omitempty"`
+	GovernmentTransition *NativeGovernmentTransitionState `json:"government_transition,omitempty"`
+	LegacyAgreements     *NativeLegacyAgreementRoster     `json:"legacy_agreements,omitempty"`
+	TerrainWork          *NativeTerrainWorkPool           `json:"terrain_work,omitempty"`
+	Gaia                 *NativeGaiaControllerState       `json:"gaia,omitempty"`
+	CapitalIdentity      *NativePlayerCapitalState        `json:"capital_identity,omitempty"`
+	SourceRevolt         *NativeSourceRevoltState         `json:"source_revolt,omitempty"`
+	SourceSupport        *NativeSourceSupportState        `json:"source_support,omitempty"`
+	SourceProduction     *NativeSourceProductionState     `json:"source_production,omitempty"`
+	AllCities            *NativeAllCitiesState            `json:"all_cities,omitempty"`
+	PlayerHappiness      *NativePlayerHappinessState      `json:"player_happiness,omitempty"`
+	Knowledge            *NativeAdvanceKnowledgeHistory   `json:"knowledge,omitempty"`
+	GoldStats            *NativeGoldStatsState            `json:"gold_stats,omitempty"`
+	Readiness            *NativeReadinessState            `json:"readiness,omitempty"`
+	Year                 *NativePlayerYear                `json:"year,omitempty"`
+	Ecology              *NativePlayerEcology             `json:"ecology,omitempty"`
+	Income               *NativePlayerIncome              `json:"income,omitempty"`
+	CityOrder            *NativeOwnedCityOrder            `json:"city_order,omitempty"`
+	Peace                *NativePlayerPeaceState          `json:"peace,omitempty"`
+	Version              string                           `json:"version"`
+	OwnerID              string                           `json:"owner_id"`
+	NationID             string                           `json:"nation_id"`
+	RulesHash            string                           `json:"rules_hash"`
+	CreatedTurn          int                              `json:"created_turn"`
+	Turn                 int                              `json:"turn"`
+	RawOverseasDefeat    float64                          `json:"raw_overseas_defeat"`
+	RawHomeDefeat        float64                          `json:"raw_home_defeat"`
+	Evaluated            bool                             `json:"evaluated"`
 }
 
 func (p *NativeNationEconomyState) UnmarshalJSON(raw []byte) error {
@@ -42,6 +55,25 @@ func cloneNativeNationEconomy(p *NativeNationEconomyState) *NativeNationEconomyS
 		return nil
 	}
 	next := *p
+	next.TurnFlags = cloneNativePlayerTurnFlags(p.TurnFlags)
+	next.Gaia = copyMapValue(p.Gaia)
+	next.TerrainWork = copyMapValue(p.TerrainWork)
+	next.LegacyAgreements = cloneNativeLegacyAgreementRoster(p.LegacyAgreements)
+	next.GovernmentTransition = cloneNativeGovernmentTransition(p.GovernmentTransition)
+	next.CapitalIdentity = copyMapValue(p.CapitalIdentity)
+	next.AllCities = copyMapValue(p.AllCities)
+	next.SourceProduction = copyMapValue(p.SourceProduction)
+	next.SourceSupport = copyMapValue(p.SourceSupport)
+	next.SourceRevolt = copyMapValue(p.SourceRevolt)
+	if p.PlayerHappiness != nil {
+		h := *p.PlayerHappiness
+		if h.LastTick != nil {
+			ref := *h.LastTick
+			h.LastTick = &ref
+		}
+		next.PlayerHappiness = &h
+	}
+	next.Knowledge = cloneNativeAdvanceKnowledge(p.Knowledge)
 	next.GoldStats = cloneNativeGoldStats(p.GoldStats)
 	next.Readiness = cloneNativeReadiness(p.Readiness)
 	if p.Year != nil {
@@ -105,6 +137,10 @@ func InitializeNativeEconomyPlayer(state *State, actor string) error {
 		return fmt.Errorf("native player constructor cannot reconstruct prior casualties/history")
 	}
 	nation.NativeEconomy = &NativeNationEconomyState{Version: rules.NativeEconomyVersionV2, OwnerID: actor, NationID: nation.ID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn}
+	if runtime.NativeEconomy.PlayerHappiness != nil {
+		// Player.cpp442/443, only actual birth; missing old history stays unknown.
+		nation.NativeEconomy.PlayerHappiness = &NativePlayerHappinessState{Version: rules.NativePlayerHappinessVersion}
+	}
 	if nativeTradeEnabled(runtime) {
 		if err := appendNativeTraderActorAtBirth(state, actor); err != nil {
 			return err
@@ -117,6 +153,24 @@ func InitializeNativeEconomyPlayer(state *State, actor string) error {
 		nation.NativeEconomy.Ecology = &NativePlayerEcology{Version: NativePlayerEcologyVersion, OwnerID: actor, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, PollutionHistory: make([]int64, nativePollutionHistoryLength), EventHistory: make([]int64, nativeEventPollutionLength)}
 	}
 	if nativePipeline(runtime) {
+		if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+			nation.NativeEconomy.TurnFlags = &NativePlayerTurnFlags{Version: nativePlayerTurnFlagsVersion}
+			nation.NativeEconomy.CapitalIdentity = &NativePlayerCapitalState{Version: NativePlayerCapitalVersion, FirstCity: true}
+			if nativeGovernmentTransitionsEnabled(runtime) {
+				nation.NativeEconomy.GovernmentTransition = &NativeGovernmentTransitionState{Version: rules.NativeGovernmentTransitionsVersion, OwnerID: actor, RulesHash: state.Rules.ContentHash, TargetGovernmentID: nation.GovernmentID, ChangeRound: -1}
+			}
+			if nativeModernAgreementProtocol(runtime) {
+				nation.NativeEconomy.LegacyAgreements = &NativeLegacyAgreementRoster{Version: nativeLegacyAgreementRosterVersion, OwnerID: actor, RulesHash: state.Rules.ContentHash, IDs: []string{}}
+			}
+			if nativeTerrainWorkEnabled(runtime) {
+				nation.NativeEconomy.TerrainWork = &NativeTerrainWorkPool{Version: rules.NativeTerrainWorkVersion, OwnerID: actor, RulesHash: state.Rules.ContentHash, NextSerial: 1}
+			}
+			// GaiaController::Initialize147–163. This is genuine birth,
+			// never a loader/current-census reconstruction of launches.
+			if nativeGaiaProfileEnabled(runtime) {
+				nation.NativeEconomy.Gaia = &NativeGaiaControllerState{Version: NativeGaiaControllerStateVersion, CompletedTurn: -1}
+			}
+		}
 		nation.NativeEconomy.CityOrder = &NativeOwnedCityOrder{Version: NativeOwnedCityOrderVersion, OwnerID: actor, RulesHash: state.Rules.ContentHash, IDs: []string{}}
 		nation.NativeEconomy.Peace = &NativePlayerPeaceState{Version: NativePlayerPeaceVersion, OwnerID: actor, RulesHash: state.Rules.ContentHash, Turn: state.Phase.Turn}
 	}
@@ -142,6 +196,9 @@ func validateNativeNationEconomy(state State, nation Nation, runtime *rules.Runt
 	if !known || player.NationID != nation.ID {
 		return fmt.Errorf("native player cache owner mismatch")
 	}
+	if err := validateNativePlayerTurnFlags(state, p.OwnerID, p.TurnFlags, runtime); err != nil {
+		return err
+	}
 	for _, value := range []float64{p.RawHomeDefeat, p.RawOverseasDefeat} {
 		if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 || value > 1<<53 {
 			return fmt.Errorf("invalid native raw defeat history")
@@ -162,10 +219,46 @@ func validateNativeNationEconomy(state State, nation Nation, runtime *rules.Runt
 	if p.Year != nil && !nativeWorldEcologyEnabled(runtime) {
 		return fmt.Errorf("unbound native player year")
 	}
+	if err := validateNativePlayerHappinessState(state, nation, runtime); err != nil {
+		return err
+	}
+	if err := validateNativeAdvanceKnowledge(nation, runtime); err != nil {
+		return err
+	}
 	if err := validateNativeGoldStats(state, nation, runtime); err != nil {
 		return err
 	}
 	if err := validateNativeReadinessState(state, nation, runtime); err != nil {
+		return err
+	}
+	if p.Gaia != nil && !nativeGaiaProfileEnabled(runtime) {
+		return fmt.Errorf("unbound native Gaia controller cache")
+	}
+	if err := validateNativeGaiaControllerState(p.Gaia); err != nil {
+		return err
+	}
+	if err := validateNativeAllCitiesState(state, nation, runtime); err != nil {
+		return err
+	}
+	if err := validateNativeGovernmentTransition(state, nation); err != nil {
+		return err
+	}
+	if err := validateNativeLegacyAgreements(state, nation); err != nil {
+		return err
+	}
+	if err := validateNativeTerrainWork(state, nation); err != nil {
+		return err
+	}
+	if err := validateNativeSourceRevolt(state, nation, runtime); err != nil {
+		return err
+	}
+	if err := validateNativeSourceSupport(state, nation, runtime); err != nil {
+		return err
+	}
+	if err := validateNativeSourceProduction(state, nation, runtime); err != nil {
+		return err
+	}
+	if err := validateNativePlayerCapital(state, nation, runtime); err != nil {
 		return err
 	}
 	if err := validateNativePlayerYear(state, p.Year, p.OwnerID); err != nil {
@@ -193,6 +286,16 @@ func validateNativeNationEconomy(state State, nation Nation, runtime *rules.Runt
 }
 
 func advanceNativePlayerPeaceMovement(state *State, runtime *rules.RuntimeRules, actors ...string) error {
+	return advanceNativePlayerPeaceMovementContext(context.Background(), state, runtime, actors...)
+}
+
+func advanceNativePlayerPeaceMovementContext(ctx context.Context, state *State, runtime *rules.RuntimeRules, actors ...string) error {
+	if ctx == nil || state == nil {
+		return ErrNativeEconomyUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	actor := ""
 	if len(actors) > 0 {
 		actor = actors[0]
@@ -205,7 +308,7 @@ func advanceNativePlayerPeaceMovement(state *State, runtime *rules.RuntimeRules,
 	var prepared *NativeEconomicInspector
 	if nativePipeline(runtime) {
 		var err error
-		prepared, err = newNativeEconomicInspector(*state, runtime, nil)
+		prepared, err = newNativeEconomicInspectorContext(ctx, *state, runtime, nil)
 		if err != nil {
 			return err
 		}
@@ -218,6 +321,9 @@ func advanceNativePlayerPeaceMovement(state *State, runtime *rules.RuntimeRules,
 		owners[player.NationID] = player.ID
 	}
 	for index, nation := range state.Nations {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if actor != "" && owners[nation.ID] != actor {
 			continue
 		}
@@ -257,16 +363,30 @@ func advanceNativePlayerPeaceMovement(state *State, runtime *rules.RuntimeRules,
 		if g == nil && (home != 0 || overseas != 0 || p.RawHomeDefeat != 0 || p.RawOverseasDefeat != 0) {
 			return ErrNativeEconomyUnavailable
 		}
-		if !p.Evaluated || p.Turn != state.Phase.Turn {
+		newYear := !p.Evaluated || p.Turn != state.Phase.Turn
+		if newYear {
 			p.RawHomeDefeat = (1-g["HomeDefeatDecay"])*p.RawHomeDefeat + g["HomeDefeatCoef"]*float64(home)
 			p.RawOverseasDefeat = (1-g["OverseasDefeatDecay"])*p.RawOverseasDefeat + g["OverseasDefeatCoef"]*float64(overseas)
 		}
 		if prepared != nil {
 			var err error
-			p.Peace, err = captureNativePlayerPeace(prepared, p.OwnerID, g)
+			p.Peace, err = captureNativePlayerPeaceContext(ctx, prepared, p.OwnerID, g)
 			if err != nil {
 				return err
 			}
+		}
+		if newYear && runtime.NativeEconomy.PlayerHappiness != nil {
+			if p.PlayerHappiness == nil {
+				return ErrNativeEconomyUnavailable
+			}
+			h := *p.PlayerHappiness
+			if h.Timer > 0 {
+				h.Timer--
+				if h.Timer == 0 {
+					h.Modifier = 0
+				}
+			}
+			p.PlayerHappiness = &h
 		}
 		p.Turn = state.Phase.Turn
 		p.Evaluated = true
@@ -278,6 +398,9 @@ func advanceNativePlayerPeaceMovement(state *State, runtime *rules.RuntimeRules,
 		updates = append(updates, update{index, p})
 	}
 	// Preflight all players before publishing any history/resetting any counters.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	for _, u := range updates {
 		nation := &state.Nations[u.index]
 		value := u.value

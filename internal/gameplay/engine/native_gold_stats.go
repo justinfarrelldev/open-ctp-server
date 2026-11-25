@@ -3,9 +3,10 @@ package engine
 import (
 	"context"
 	"fmt"
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"math"
 	"reflect"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 // Gold's retained statistics only. Nation.Gold is the SOLE m_level; Income is
@@ -23,6 +24,7 @@ type NativeGoldStatsState struct {
 	LevelLastTurn       int32                          `json:"level_last_turn"`
 	DeltaLastTurn       int32                          `json:"delta_last_turn"`
 	LastClear           *NativeSourceCallbackReference `json:"last_clear,omitempty"`
+	LastSavings         *NativeSourceCallbackReference `json:"last_savings,omitempty"`
 }
 
 func (p *NativeGoldStatsState) UnmarshalJSON(raw []byte) error {
@@ -42,6 +44,10 @@ func cloneNativeGoldStats(p *NativeGoldStatsState) *NativeGoldStatsState {
 	if p.LastClear != nil {
 		ref := *p.LastClear
 		next.LastClear = &ref
+	}
+	if p.LastSavings != nil {
+		ref := *p.LastSavings
+		next.LastSavings = &ref
 	}
 	return &next
 }
@@ -63,6 +69,107 @@ func validateNativeGoldStats(state State, nation Nation, runtime *rules.RuntimeR
 			return ErrNativeSourceFrameUnavailable
 		}
 	}
+	return validateNativeGoldSavingsHistory(state, nation, runtime)
+}
+
+// Called after the enclosing Gold statistics compartment has been validated.
+// Saved references are retained history, never execution authority.
+func validateNativeGoldSavingsHistory(state State, nation Nation, runtime *rules.RuntimeRules) error {
+	p := nation.NativeEconomy.GoldStats
+	ref := p.LastSavings
+	if ref == nil {
+		return nil
+	}
+	if p.LevelLastTurn < 0 {
+		return fmt.Errorf("native Gold savings baseline is negative")
+	}
+	if runtime.NativeReadiness == nil || runtime.NativeReadiness.Version != rules.NativeReadinessAllCitiesVersion || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
+		return fmt.Errorf("unselected native Gold savings callback")
+	}
+	if ref.Version != rules.NativeSourceEventsVersion || ref.Actor != nation.NativeEconomy.OwnerID || ref.EventActor != ref.Actor || ref.RulesHash != state.Rules.ContentHash || ref.EventKind != NativeSourceEventBeginAllCities || ref.Callback != NativeSourceCallbackBeginAllCities || ref.FrameStage != NativeSourceStageCallback || ref.PlayerRound < 1 || ref.FrameTurn < nation.NativeEconomy.CreatedTurn || ref.FrameTurn > state.Phase.Turn || ref.EventSerial == 0 || ref.FrameGeneration == 0 {
+		return fmt.Errorf("invalid native Gold savings invocation")
+	}
+	cursor, err := nativeParticipantCursorFor(state, ref.Actor, runtime)
+	if err != nil || cursor == nil || cursor.SourceRound == nil || ref.PlayerRound > *cursor.SourceRound {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err := validateNativeAllCitiesReferenceHistory(state.NativeSourceTurn, runtime, cursor, ref); err != nil {
+		return err
+	}
+	return validateGoldSavingsPriorClear(p.LastClear, *ref)
+}
+
+func validateGoldSavingsPriorClear(clear *NativeSourceCallbackReference, ref NativeSourceCallbackReference) error {
+	if clear == nil || clear.Actor != ref.Actor || clear.EventActor != ref.EventActor || clear.FrameTurn != ref.FrameTurn || clear.PlayerRound != ref.PlayerRound || clear.ProgramHash != ref.ProgramHash || clear.NativeIdentityHash != ref.NativeIdentityHash || clear.RulesHash != ref.RulesHash || clear.EventSerial >= ref.EventSerial || clear.FrameGeneration >= ref.FrameGeneration || clear.ParticipantInvocation > ref.ParticipantInvocation {
+		return fmt.Errorf("native Gold savings lacks preceding actual player clear")
+	}
+	return nil
+}
+
+func nativeGoldSavingsTarget(state State, ref NativeSourceCallbackReference) (*Nation, error) {
+	if err := ValidateNativeSourceCallbackReference(state, ref, NativeSourceCallbackBeginAllCities, ref.Actor); err != nil {
+		return nil, err
+	}
+	runtime, err := runtimeRulesForState(state)
+	if err != nil {
+		return nil, err
+	}
+	if runtime.NativeReadiness == nil || runtime.NativeReadiness.Version != rules.NativeReadinessAllCitiesVersion {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	nation := nationForID(&state, nationForPlayer(state, ref.Actor))
+	if nation == nil || nation.NativeEconomy == nil || nation.NativeEconomy.GoldStats == nil {
+		return nil, ErrNativeEconomyUnavailable
+	}
+	if err := validateNativeNationEconomy(state, *nation, runtime); err != nil {
+		return nil, err
+	}
+	if err := validateGoldSavingsPriorClear(nation.NativeEconomy.GoldStats.LastClear, ref); err != nil {
+		return nil, err
+	}
+	return nation, nil
+}
+
+// SetNativeEconomyPlayerGoldSavings is Gold::SetSavings277 at the genuine queued
+// all-cities boundary. It saves ONLY the current level, not income or a payment.
+// Exact replay is idempotent even if a later callback changed the current Gold.
+func SetNativeEconomyPlayerGoldSavings(ctx context.Context, state *State, ref NativeSourceCallbackReference) error {
+	if ctx == nil || state == nil {
+		return fmt.Errorf("native Gold savings requires context/state")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if _, err := nativeGoldSavingsTarget(*state, ref); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Context implementations are borrowed code too. Rebind admission and the
+	// current nation AFTER the last callback rather than publishing a stale copy.
+	nation, err := nativeGoldSavingsTarget(*state, ref)
+	if err != nil {
+		return err
+	}
+	if nation.Gold < 0 || nation.Gold > math.MaxInt32 {
+		return fmt.Errorf("native Gold savings level is negative or exceeds source signed32")
+	}
+	stats := nation.NativeEconomy.GoldStats
+	if stats.LastSavings != nil {
+		if *stats.LastSavings == ref {
+			return nil
+		}
+		return fmt.Errorf("native Gold savings already recorded for current player round")
+	}
+	saved := ref
+	// Own precisely the changed retained compartment; other economic children
+	// remain untouched. A caller's previously borrowed statistics stay intact.
+	next := *nation.NativeEconomy
+	next.GoldStats = cloneNativeGoldStats(stats)
+	next.GoldStats.LevelLastTurn = int32(nation.Gold)
+	next.GoldStats.LastSavings = &saved
+	nation.NativeEconomy = &next
 	return nil
 }
 

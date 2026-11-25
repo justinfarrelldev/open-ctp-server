@@ -21,9 +21,10 @@ type RuntimeNativePersonalities struct {
 	Civilizations []NativeCivilizationPersonalities `json:"civilizations"`
 }
 type NativeCivilizationPersonalities struct {
-	ID     string `json:"id"`
-	Male   string `json:"male"`
-	Female string `json:"female"`
+	SourceIndex *int   `json:"source_index,omitempty"`
+	ID          string `json:"id"`
+	Male        string `json:"male"`
+	Female      string `json:"female"`
 }
 
 func (p *RuntimeNativePersonalities) UnmarshalJSON(raw []byte) error {
@@ -42,7 +43,7 @@ func (p *RuntimeNativePersonalities) UnmarshalJSON(raw []byte) error {
 }
 func (p *NativeCivilizationPersonalities) UnmarshalJSON(raw []byte) error {
 	var v NativeCivilizationPersonalities
-	if err := decodeRequiredRuntimeObject(raw, map[string]any{"id": &v.ID, "male": &v.Male, "female": &v.Female}, "native civilization personality"); err != nil {
+	if err := decodeRuntimeObject(raw, map[string]any{"id": &v.ID, "male": &v.Male, "female": &v.Female}, map[string]any{"source_index": &v.SourceIndex}, "native civilization personality"); err != nil {
 		return err
 	}
 	*p = v
@@ -56,7 +57,15 @@ func ValidateNativePersonalities(p *RuntimeNativePersonalities) error {
 		return fmt.Errorf("unsupported/unbound native personality mappings")
 	}
 	previous := ""
+	indices := map[int]bool{}
 	for _, c := range p.Civilizations {
+		if c.SourceIndex != nil {
+			index := *c.SourceIndex
+			if index < 0 || index >= len(p.Civilizations) || indices[index] {
+				return fmt.Errorf("invalid/duplicate native civilization source ordinal")
+			}
+			indices[index] = true
+		}
 		if !validAIName(c.ID) || !validAIName(c.Male) || !validAIName(c.Female) || c.ID <= previous {
 			return fmt.Errorf("invalid/duplicate/unordered native civilization personality")
 		}
@@ -116,8 +125,9 @@ func ImportNativeCivilizationPersonalities(raw []byte, program *OriginalAIProgra
 	}
 	sum := sha256.Sum256(raw)
 	p := &RuntimeNativePersonalities{Version: NativeCivilizationPersonalitiesVersion, CatalogHash: program.ContentHash(), SourceHash: hex.EncodeToString(sum[:]), Civilizations: []NativeCivilizationPersonalities{}}
-	for _, record := range records {
-		c := NativeCivilizationPersonalities{ID: record.ID}
+	for index, record := range records {
+		sourceIndex := index
+		c := NativeCivilizationPersonalities{ID: record.ID, SourceIndex: &sourceIndex}
 		counts := map[string]int{}
 		for _, field := range record.Fields {
 			if field.Key != "CIV_PERSONALITY_MALE" && field.Key != "CIV_PERSONALITY_FEMALE" {

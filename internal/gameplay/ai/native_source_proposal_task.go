@@ -1,0 +1,40 @@
+package ai
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+)
+
+func planNativeSourceProposalTask(ctx context.Context, in ControllerInput, task *engine.NativeSourceProposalTask) (NativeParticipantStep, error) {
+	step := NativeParticipantStep{SourceDisposition: engine.NativeParticipantPolicyUnavailable}
+	ref := in.SourceCallback
+	if task == nil || ref == nil || ref.Actor != in.Projection.ViewerPlayerID || ref.SubjectID != task.ReceiverID || task.Kind != "request-end-embargo" || task.ProposalID == "" || task.Reject && ref.Callback != engine.NativeSourceCallbackRejectProposal || !task.Reject && ref.Callback != engine.NativeSourceCallbackNewProposal {
+		return step, nil
+	}
+	root, err := controllerWorkRoot(ctx, in)
+	if err != nil {
+		return step, err
+	}
+	step.Work, err = prepareControllerRootWork(in, root)
+	if err != nil {
+		return step, err
+	}
+	kind := engine.CommandProposeAgreement
+	var payload json.RawMessage
+	if task.Reject {
+		kind = engine.CommandRespondAgreement
+		payload, err = json.Marshal(map[string]any{"proposal_id": task.ProposalID, "accept": false})
+	} else {
+		payload, err = json.Marshal(map[string]string{"proposal_id": task.ProposalID, "target_player_id": task.ReceiverID, "kind": task.Kind})
+	}
+	if err != nil {
+		return step, err
+	}
+	step.CommandID = fmt.Sprintf("native-proposal:%s:%d:%d", task.ProposalID, ref.ParticipantInvocation, ref.EventSerial)
+	step.Command = &Candidate{Type: kind, Payload: payload}
+	step.SourceDisposition = engine.NativeParticipantPolicyProposeBody
+	return step, nil
+}

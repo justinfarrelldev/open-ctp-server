@@ -95,7 +95,9 @@ func InitializeStartingAdvances(state State, runtime *rules.RuntimeRules, roll S
 	// This existing helper supplies strictly earlier-age discoveries for later
 	// starts, sets CurrentAgeID, and selects legal research AFTER all initial grants.
 	// Runtime order is canonical ID order, our deterministic research tie-break.
-	GrantStartingAgeAdvances(&candidate, runtime, start.ID)
+	if err := GrantStartingAgeAdvances(&candidate, runtime, start.ID); err != nil {
+		return State{}, err
+	}
 	if candidate.RetailRNG != nil {
 		ordered := append([]rules.RuntimeAdvanceDefinition(nil), runtime.Advances...)
 		sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].SourceIndex < ordered[j].SourceIndex })

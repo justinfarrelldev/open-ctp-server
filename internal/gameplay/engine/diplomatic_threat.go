@@ -127,7 +127,7 @@ func threatenNativeAgreement(s *State, c Command) (string, json.RawMessage, erro
 		return "", nil, err
 	}
 	d, n := nativeNegotiation(s.DiplomaticProtocol, id)
-	if n == nil || n.Proposal.FromPlayerID != c.ActorPlayerID || (n.Stage != diplomaticReceiverRejected && n.Stage != diplomaticAwaitSender) {
+	if n == nil || n.Proposal.InitialSecond != nil || n.Proposal.FromPlayerID != c.ActorPlayerID || (n.Stage != diplomaticReceiverRejected && n.Stage != diplomaticAwaitSender) {
 		return "", nil, fmt.Errorf("threat requires actual original sender initiative")
 	}
 	if !validDiplomaticThreatKind(detail.Kind) || detail.Kind != "destroy-city" && detail.CityID != "" || detail.Kind == "destroy-city" && (detail.CityID == "" || !nativeThreatCityKnown(*s, c.ActorPlayerID, n.Proposal.ToPlayerID, detail.CityID)) {

@@ -10,7 +10,7 @@ import (
 // persistent installations. Zero economic yields do NOT mean a one-shot job.
 func TestCompletedImprovementPreservesEveryPersistentCapabilityAcrossRounds(t *testing.T) {
 	persistent := map[string]bool{"NativeConnectivity": true, "MovementCostDelta": true, "YieldFood": true, "YieldProduction": true, "YieldGold": true, "DefenseBonusPercent": true, "HealRatePercent": true, "VisionRange": true, "RadarRange": true, "Airport": true, "Radar": true, "ListeningPost": true, "CanUpgrade": true, "Endgame": true, "CanSee": true, "Freight": true, "IntBorderRadius": true, "SquaredBorderRadius": true}
-	metadata := map[string]bool{"ID": true, "TileID": true, "Kind": true, "OwnerID": true, "Remaining": true, "TargetTerrain": true, "ImprovementID": true, "PollutionDelta": true}
+	metadata := map[string]bool{"NativeWork": true, "ID": true, "TileID": true, "Kind": true, "OwnerID": true, "Remaining": true, "TargetTerrain": true, "ImprovementID": true, "PollutionDelta": true}
 	shape := reflect.TypeOf(TileOverlay{})
 	for index := 0; index < shape.NumField(); index++ {
 		field := shape.Field(index)

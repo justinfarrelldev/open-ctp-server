@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 
@@ -29,7 +30,7 @@ type setReadinessPayload struct {
 	Readiness string `json:"readiness"`
 }
 
-func applyGovernmentCommand(state *State, command Command, runtime *rules.RuntimeRules) (string, json.RawMessage, error) {
+func applyGovernmentCommand(ctx context.Context, state *State, command Command, runtime *rules.RuntimeRules) (string, json.RawMessage, error) {
 	if command.Type == CommandSetScienceRate {
 		return applyScienceRateCommand(state, command)
 	}
@@ -37,13 +38,19 @@ func applyGovernmentCommand(state *State, command Command, runtime *rules.Runtim
 		return applyPublicWorksRateCommand(state, command)
 	}
 	if command.Type == CommandSetSocialPolicy {
-		return applySocialPolicyCommand(state, command)
+		return applySocialPolicyCommand(ctx, state, command, runtime)
 	}
 	if command.Type == CommandSetReadiness {
 		return applyReadinessCommand(state, command, runtime)
 	}
 	var payload setGovernmentPayload
-	if err := json.Unmarshal(command.Payload, &payload); err != nil || payload.GovernmentID == "" {
+	var payloadErr error
+	if nativeGovernmentTransitionsEnabled(runtime) {
+		payloadErr = decodeNativeEconomyCache(command.Payload, &payload)
+	} else {
+		payloadErr = json.Unmarshal(command.Payload, &payload)
+	}
+	if payloadErr != nil || payload.GovernmentID == "" {
 		return "", nil, errors.New("government payload is invalid")
 	}
 	player, ok := playerByID(state, command.ActorPlayerID)
@@ -60,6 +67,9 @@ func applyGovernmentCommand(state *State, command Command, runtime *rules.Runtim
 	}
 	if government.EnableAdvanceID != "" && !containsString(nation.Advances, government.EnableAdvanceID) {
 		return "", nil, errors.New("government prerequisite is not met")
+	}
+	if nativeGovernmentTransitionsEnabled(runtime) {
+		return applyNativeGovernmentRequest(ctx, state, command.ActorPlayerID, government, payload, runtime)
 	}
 	nation.GovernmentID = government.ID
 	upsertGovernmentEffects(nation, government)
@@ -100,9 +110,17 @@ func supportedReadiness(readiness string) bool {
 	}
 }
 
-func applySocialPolicyCommand(state *State, command Command) (string, json.RawMessage, error) {
+func applySocialPolicyCommand(ctx context.Context, state *State, command Command, runtime *rules.RuntimeRules) (string, json.RawMessage, error) {
 	var payload setSocialPolicyPayload
-	if err := json.Unmarshal(command.Payload, &payload); err != nil || payload.Workday < -10 || payload.Workday > 10 || payload.Wages < -10 || payload.Wages > 10 || payload.Rations < -10 || payload.Rations > 10 {
+	var err error
+	if nativeSocialPolicySelected(runtime) {
+		// The selected native economic object codec preserves explicit zero,
+		// rejects omitted/null levels, aliases, duplicates and unknown fields.
+		err = decodeNativeEconomyCache(command.Payload, &payload)
+	} else {
+		err = json.Unmarshal(command.Payload, &payload)
+	}
+	if err != nil || payload.Workday < -10 || payload.Workday > 10 || payload.Wages < -10 || payload.Wages > 10 || payload.Rations < -10 || payload.Rations > 10 {
 		return "", nil, errors.New("social policy payload is invalid")
 	}
 	player, ok := playerByID(state, command.ActorPlayerID)
@@ -113,10 +131,16 @@ func applySocialPolicyCommand(state *State, command Command) (string, json.RawMe
 	if nation == nil {
 		return "", nil, errors.New("government is unavailable")
 	}
-	workday, wages, rations := payload.Workday, payload.Wages, payload.Rations
-	nation.Workday = &workday
-	nation.Wages = &wages
-	nation.Rations = &rations
+	if nativeSocialPolicySelected(runtime) {
+		if err := SetNativeSocialPolicy(ctx, state, command.ActorPlayerID, EconomicSocialSettings{payload.Workday, payload.Wages, payload.Rations}); err != nil {
+			return "", nil, err
+		}
+	} else {
+		workday, wages, rations := payload.Workday, payload.Wages, payload.Rations
+		nation.Workday = &workday
+		nation.Wages = &wages
+		nation.Rations = &rations
+	}
 	encoded, _ := json.Marshal(payload)
 	return EventSocialPolicyChanged, encoded, nil
 }

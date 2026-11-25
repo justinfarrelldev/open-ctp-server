@@ -94,6 +94,14 @@ func observesAIOwner(state *State, owner string) bool {
 	return false
 }
 func recordAICityObservation(state *State, kind string, city City, previousPopulation int) {
+	recordNativeSourceCityBounds(state, kind, city)
+	recordAICityObserverData(state, kind, city, previousPopulation)
+}
+
+// Observer history is distinct from the queued source CityInfluenceChanged
+// callback. A source population handler must not advance MapAnalysis bounds
+// early (or at all when no influence event was actually enqueued).
+func recordAICityObserverData(state *State, kind string, city City, previousPopulation int) {
 	// Lost is the shared actual death/ownership callback, including humans.
 	// Lifetime invalidation must precede observer filtering and same-ID reuse.
 	if kind == AICityLost {

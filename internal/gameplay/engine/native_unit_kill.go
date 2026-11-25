@@ -23,6 +23,7 @@ const (
 	NativeUnitDeathDiedInAttack      NativeUnitDeathCause = "died-in-attack"
 	NativeUnitDeathBombard           NativeUnitDeathCause = "bombard"
 	NativeUnitDeathNuke              NativeUnitDeathCause = "nuke"
+	NativeUnitDeathSingleUse         NativeUnitDeathCause = "single-use"
 )
 
 func validateNativeUnitDeathCause(state State, cause NativeUnitDeathCause, killer string) error {
@@ -35,7 +36,7 @@ func validateNativeUnitDeathCause(state State, cause NativeUnitDeathCause, kille
 		if !nativeTradeEnabled(runtime) {
 			return fmt.Errorf("unknown death cause requires the new source trade profile")
 		}
-	case NativeUnitDeathDisbanded, NativeUnitDeathTransportDied, NativeUnitDeathNoMaterialSupport, NativeUnitDeathOutOfFuel, NativeUnitDeathPollution, NativeUnitDeathFlood, NativeUnitDeathIllegalCell, NativeUnitDeathSettle, NativeUnitDeathNuke:
+	case NativeUnitDeathDisbanded, NativeUnitDeathTransportDied, NativeUnitDeathNoMaterialSupport, NativeUnitDeathOutOfFuel, NativeUnitDeathPollution, NativeUnitDeathFlood, NativeUnitDeathIllegalCell, NativeUnitDeathSettle, NativeUnitDeathNuke, NativeUnitDeathSingleUse:
 	case NativeUnitDeathAttacked, NativeUnitDeathDiedInAttack, NativeUnitDeathBombard:
 		if killer == "" {
 			return fmt.Errorf("source combat death requires killer")
@@ -227,9 +228,13 @@ func killNativeUnitInTrial(ctx context.Context, state *State, id string, cause N
 				traders[step.id] = departure
 				continue
 			}
+			visionRetired := nativeUnitVisionRetirement(state, *unit, runtime)
 			departure, err := nativePhysicalUnitDeparting(state, step.id)
 			if err != nil {
 				return err
+			}
+			if visionRetired != nil {
+				visionRetired()
 			}
 			departures[step.id] = departure
 			continue

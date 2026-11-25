@@ -19,6 +19,17 @@ type allocationWork struct {
 
 func newAllocationWork(index allocationIndex, result Allocation) (*allocationWork, error) {
 	w := &allocationWork{index: index, result: result, used: make(map[string]bool), have: make(map[string]Strength), counts: make(map[string]int)}
+	// Rehydrate only computations that actually happened in this pass. The
+	// input's original caches stay immutable for restart and before/after proof.
+	for _, write := range result.StrengthWrites {
+		agent, known := index.agents[write.AgentID]
+		fresh, supplied := index.fresh[write.AgentID]
+		if _, goalKnown := index.goals[write.GoalID]; !goalKnown || !known || !supplied || agent.Strength != write.Before || fresh != write.After {
+			return nil, fmt.Errorf("inconsistent source commit strength writer")
+		}
+		agent.Strength = write.After
+		index.agents[write.AgentID] = agent
+	}
 	for _, c := range result.Committed {
 		agent, ok := index.agents[c.AgentID]
 		if !ok || w.used[c.AgentID] {
@@ -66,6 +77,11 @@ func (w *allocationWork) commitPlan(ctx context.Context, plan AllocationPlan) er
 		agent := w.index.agents[bid.AgentID]
 		if bid.Value <= BadUtility || w.used[agent.ID] || !agent.Executable || agent.Dead {
 			continue
+		}
+		if fresh, supplied := w.index.fresh[agent.ID]; supplied {
+			w.result.StrengthWrites = append(w.result.StrengthWrites, AllocationStrengthWrite{GoalID: goal.ID, AgentID: agent.ID, Before: agent.Strength, After: fresh})
+			agent.Strength = fresh
+			w.index.agents[agent.ID] = agent
 		}
 		deficit := goal.Needed.Subtract(w.have[goal.ID])
 		if !deficit.valid() {

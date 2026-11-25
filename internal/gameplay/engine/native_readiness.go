@@ -48,6 +48,29 @@ func cloneNativeReadiness(p *NativeReadinessState) *NativeReadinessState {
 	}
 	return &next
 }
+func nativeReadinessBeginBoundary(runtime *rules.RuntimeRules) (NativeSourceEventKind, NativeSourceCallbackKind) {
+	if runtime != nil && runtime.NativeReadiness != nil && runtime.NativeReadiness.Version == rules.NativeReadinessAllCitiesVersion {
+		return NativeSourceEventBeginAllCities, NativeSourceCallbackBeginAllCities
+	}
+	return NativeSourceEventBeginTurn, NativeSourceCallbackPlayerBegin
+}
+
+// Retained history integrity only, never permission to execute a callback.
+func validateNativeAllCitiesReferenceHistory(header *NativeSourceTurnState, runtime *rules.RuntimeRules, cursor *NativeParticipantCursor, ref *NativeSourceCallbackReference) error {
+	if header == nil || header.Events == nil || runtime == nil || runtime.NativeController == nil || cursor == nil || ref == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if ref.ProgramHash != runtime.NativeController.CatalogHash || ref.NativeIdentityHash != cursor.NativeIdentityHash {
+		return fmt.Errorf("all-cities callback history has foreign source identity")
+	}
+	if ref.FrameGeneration > header.Generation || ref.EventSerial >= header.Events.NextSerial || ref.ParticipantInvocation > cursor.Invocation {
+		return fmt.Errorf("all-cities callback history exceeds current source frontier")
+	}
+	if ref.CallbackOrdinal != 0 || ref.MatchCycle != 0 {
+		return fmt.Errorf("all-cities callback history has unsupported event fields")
+	}
+	return nil
+}
 func validateNativeReadinessState(state State, nation Nation, runtime *rules.RuntimeRules) error {
 	if nation.NativeEconomy == nil || nation.NativeEconomy.Readiness == nil {
 		return nil
@@ -66,15 +89,23 @@ func validateNativeReadinessState(state State, nation Nation, runtime *rules.Run
 			return fmt.Errorf("readiness starts after actual source round")
 		}
 		if p.Begun {
+			eventKind, callback := nativeReadinessBeginBoundary(runtime)
 			ref := p.SourceBegin
-			if ref == nil || ref.Version != rules.NativeSourceEventsVersion || ref.Actor != p.OwnerID || ref.EventActor != p.OwnerID || ref.RulesHash != state.Rules.ContentHash || ref.Callback != NativeSourceCallbackPlayerBegin || ref.EventKind != NativeSourceEventBeginTurn || ref.PlayerRound < 1 || ref.PlayerRound > *cursor.SourceRound || ref.FrameTurn != p.Turn || ref.EventSerial == 0 || ref.FrameGeneration == 0 || ref.FrameStage != NativeSourceStageCallback {
+			if ref == nil || ref.Version != rules.NativeSourceEventsVersion || ref.Actor != p.OwnerID || ref.EventActor != p.OwnerID || ref.RulesHash != state.Rules.ContentHash || ref.Callback != callback || ref.EventKind != eventKind || ref.PlayerRound < 1 || ref.PlayerRound > *cursor.SourceRound || ref.FrameTurn != p.Turn || ref.EventSerial == 0 || ref.FrameGeneration == 0 || ref.FrameStage != NativeSourceStageCallback {
 				return fmt.Errorf("readiness missing actual source Begin reference")
 			}
+			if runtime.NativeReadiness != nil && runtime.NativeReadiness.Version == rules.NativeReadinessAllCitiesVersion {
+				if err := validateNativeAllCitiesReferenceHistory(state.NativeSourceTurn, runtime, cursor, ref); err != nil {
+					return err
+				}
+			}
+		} else if runtime.NativeReadiness != nil && runtime.NativeReadiness.Version == rules.NativeReadinessAllCitiesVersion && p.SourceBegin != nil {
+			return fmt.Errorf("unbegun all-cities readiness carries a begin reference")
 		}
 	} else if p.SourceBegin != nil {
 		return fmt.Errorf("unselected readiness source reference")
 	}
-	if runtime == nil || runtime.NativeReadiness == nil || p.Version != rules.NativeReadinessVersion || p.OwnerID != nation.NativeEconomy.OwnerID || p.NationID != nation.ID || p.RulesHash != state.Rules.ContentHash || p.CreatedTurn != nation.NativeEconomy.CreatedTurn || p.CreatedTurn < 1 || !p.Begun && p.HPModifier != 1 || p.Turn < p.CreatedTurn || p.Turn > state.Phase.Turn || p.Turn > math.MaxInt32 || !p.Begun && p.Turn != p.CreatedTurn || !sourceClock && p.TurnStarted >= 0 && int(p.TurnStarted) < p.CreatedTurn || p.TurnStarted < -1 || !sourceClock && int(p.TurnStarted) > state.Phase.Turn || !supportedReadiness(p.Level) || nation.Readiness != p.Level || math.IsNaN(p.HPModifier) || math.IsInf(p.HPModifier, 0) || math.IsNaN(p.Delta) || math.IsInf(p.Delta, 0) {
+	if runtime == nil || runtime.NativeReadiness == nil || p.Version != runtime.NativeReadiness.Version || p.OwnerID != nation.NativeEconomy.OwnerID || p.NationID != nation.ID || p.RulesHash != state.Rules.ContentHash || p.CreatedTurn != nation.NativeEconomy.CreatedTurn || p.CreatedTurn < 1 || !p.Begun && p.HPModifier != 1 || p.Turn < p.CreatedTurn || p.Turn > state.Phase.Turn || p.Turn > math.MaxInt32 || !p.Begun && p.Turn != p.CreatedTurn || !sourceClock && p.TurnStarted >= 0 && int(p.TurnStarted) < p.CreatedTurn || p.TurnStarted < -1 || !sourceClock && int(p.TurnStarted) > state.Phase.Turn || !supportedReadiness(p.Level) || nation.Readiness != p.Level || math.IsNaN(p.HPModifier) || math.IsInf(p.HPModifier, 0) || math.IsNaN(p.Delta) || math.IsInf(p.Delta, 0) {
 		return fmt.Errorf("invalid retained native readiness binding/chronology/scalar")
 	}
 	return nil
@@ -163,7 +194,7 @@ func InitializeNativeReadiness(state *State, actor string) error {
 // constructor above. It needs no later diplomatic/physical birth callback: source
 // Readiness is created before those objects exist, including for late players.
 func nativeReadinessConstructorState(state State, actor, nationID string, runtime *rules.RuntimeRules) *NativeReadinessState {
-	born := &NativeReadinessState{Version: rules.NativeReadinessVersion, OwnerID: actor, NationID: nationID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Level: "war", HPModifier: 1, Delta: 0, TurnStarted: -1}
+	born := &NativeReadinessState{Version: runtime.NativeReadiness.Version, OwnerID: actor, NationID: nationID, RulesHash: state.Rules.ContentHash, CreatedTurn: state.Phase.Turn, Turn: state.Phase.Turn, Level: "war", HPModifier: 1, Delta: 0, TurnStarted: -1}
 	if nativeMaterialEnabled(runtime) {
 		born.Material = &NativeReadinessMaterial{}
 	}
@@ -270,8 +301,10 @@ func SetNativeReadinessLevel(state *State, actor, level string, immediate bool) 
 	return nil
 }
 
-// BeginNativeReadiness is Player.BeginTurnAllCities1973, before first-pass HH
-// or production. Source tests the threshold BEFORE addition; real overshoot is
+// BeginNativeReadiness is the readiness leaf of PlayerEvent::BeginTurnAllCities,
+// before separately queued city work. Explicit v2 uses that actual event; v1
+// retains its historical PlayerBegin/legacy phase-clock binding, not source parity.
+// Source tests the threshold BEFORE addition; real overshoot is
 // retained until a later callback, not rounded/clamped into a desired target.
 func BeginNativeReadiness(state *State, actor string) error {
 	if state == nil {
@@ -283,7 +316,8 @@ func BeginNativeReadiness(state *State, actor string) error {
 	}
 	var sourceBegin *NativeSourceCallbackReference
 	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
-		ref, err := CurrentNativeSourceCallbackReference(*state, actor, NativeSourceCallbackPlayerBegin)
+		_, callback := nativeReadinessBeginBoundary(runtime)
+		ref, err := CurrentNativeSourceCallbackReference(*state, actor, callback)
 		if err != nil {
 			return err
 		}

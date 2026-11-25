@@ -33,6 +33,17 @@ func (i *Inspector) CityDefenderBonus(cityID, actor string) *float64 {
 	if !known || government.OriginalDefense == nil {
 		return nil
 	}
+	if i.runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		effective, err := cellEffectiveCombatBuildings(i.state, city, i.runtime)
+		if err != nil {
+			return nil
+		}
+		bonus, known, err := rules.OriginalCityDefenderBonus(government, effective)
+		if err != nil || !known {
+			return nil
+		}
+		return &bonus
+	}
 	seen := make(map[string]bool)
 	effective := make([]rules.RuntimeProduction, 0, len(city.Buildings))
 	add := func(id string) bool {

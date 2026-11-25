@@ -63,15 +63,16 @@ func NativePollutionPactTarget(s State, actor, peer string) (level int, active b
 }
 
 type NativeDiplomaticCommitment struct {
-	ProposalID    string         `json:"proposal_id"`
-	Generation    uint64         `json:"generation"`
-	FromPlayerID  string         `json:"from_player_id"`
-	ToPlayerID    string         `json:"to_player_id"`
-	PromisorID    string         `json:"promisor_id"`
-	BeneficiaryID string         `json:"beneficiary_id"`
-	Term          DiplomaticTerm `json:"term"`
-	StartedTurn   int            `json:"started_turn"`
-	EndedTurn     *int           `json:"ended_turn"`
+	SourceClock   *NativeSourceAgreementClock `json:"source_clock,omitempty"`
+	ProposalID    string                      `json:"proposal_id"`
+	Generation    uint64                      `json:"generation"`
+	FromPlayerID  string                      `json:"from_player_id"`
+	ToPlayerID    string                      `json:"to_player_id"`
+	PromisorID    string                      `json:"promisor_id"`
+	BeneficiaryID string                      `json:"beneficiary_id"`
+	Term          DiplomaticTerm              `json:"term"`
+	StartedTurn   int                         `json:"started_turn"`
+	EndedTurn     *int                        `json:"ended_turn"`
 }
 type NativeDiplomaticCommitments struct {
 	Version string                       `json:"version"`
@@ -81,7 +82,7 @@ type NativeDiplomaticCommitments struct {
 func (p *NativeDiplomaticCommitment) UnmarshalJSON(raw []byte) error {
 	type plain NativeDiplomaticCommitment
 	var v plain
-	if err := decodeDiplomaticNullableObject(raw, map[string]any{"proposal_id": &v.ProposalID, "generation": &v.Generation, "from_player_id": &v.FromPlayerID, "to_player_id": &v.ToPlayerID, "promisor_id": &v.PromisorID, "beneficiary_id": &v.BeneficiaryID, "term": &v.Term, "started_turn": &v.StartedTurn, "ended_turn": &v.EndedTurn}, nil, map[string]bool{"ended_turn": true}); err != nil {
+	if err := decodeDiplomaticNullableObject(raw, map[string]any{"proposal_id": &v.ProposalID, "generation": &v.Generation, "from_player_id": &v.FromPlayerID, "to_player_id": &v.ToPlayerID, "promisor_id": &v.PromisorID, "beneficiary_id": &v.BeneficiaryID, "term": &v.Term, "started_turn": &v.StartedTurn, "ended_turn": &v.EndedTurn}, map[string]any{"source_clock": &v.SourceClock}, map[string]bool{"ended_turn": true}); err != nil {
 		return err
 	}
 	*p = NativeDiplomaticCommitment(v)
@@ -98,6 +99,7 @@ func (p *NativeDiplomaticCommitments) UnmarshalJSON(raw []byte) error {
 }
 func (p NativeDiplomaticCommitment) Clone() NativeDiplomaticCommitment {
 	p.Term = p.Term.Clone()
+	p.SourceClock = cloneNativeSourceAgreementClock(p.SourceClock)
 	p.EndedTurn = copyMapValue(p.EndedTurn)
 	return p
 }
@@ -129,7 +131,11 @@ func enactNativeCommitment(s *State, p DiplomaticProposal, t DiplomaticTerm) err
 		return fmt.Errorf("actual native commitment baseline unavailable")
 	}
 	from, to := nativeTermTransferParties(p, t)
-	row := NativeDiplomaticCommitment{ProposalID: p.ID, Generation: p.ProtocolGeneration, FromPlayerID: p.FromPlayerID, ToPlayerID: p.ToPlayerID, PromisorID: from, BeneficiaryID: to, Term: t.Clone(), StartedTurn: s.Phase.Turn}
+	clock, err := newNativeSourceAgreementClock(*s)
+	if err != nil {
+		return err
+	}
+	row := NativeDiplomaticCommitment{SourceClock: clock, ProposalID: p.ID, Generation: p.ProtocolGeneration, FromPlayerID: p.FromPlayerID, ToPlayerID: p.ToPlayerID, PromisorID: from, BeneficiaryID: to, Term: t.Clone(), StartedTurn: s.Phase.Turn}
 	for n, old := range store.Rows {
 		if old.PromisorID == from && old.BeneficiaryID == to && nativeCommitmentKind(old.Term.Kind) == nativeCommitmentKind(t.Kind) {
 			store.Rows[n] = row
@@ -150,8 +156,13 @@ func endNativeWithdrawCommitments(s *State, a, b string) {
 		row := &s.DiplomaticProtocol.Commitments.Rows[n]
 		x, y := sortedPlayers(row.PromisorID, row.BeneficiaryID)
 		if x == a && y == b && nativeCommitmentKind(row.Term.Kind) == "withdraw-troops" && row.EndedTurn == nil {
+			clock, err := closeNativeSourceAgreementClock(*s, row.SourceClock)
+			if err != nil {
+				noteNativePhysicalMutation(s, err)
+				return
+			}
 			round := s.Phase.Turn
-			row.EndedTurn = &round
+			row.SourceClock, row.EndedTurn = clock, &round
 		}
 	}
 }
@@ -184,6 +195,9 @@ func validateNativeCommitments(s State, r *rules.RuntimeRules) error {
 		id, err := NativeDiplomaticProposalID(*fromPlayer.NativeIndex, *toPlayer.NativeIndex, row.Generation)
 		if err != nil || id != row.ProposalID {
 			return fmt.Errorf("commitment proposal birth rebound")
+		}
+		if err := validateNativeSourceAgreementClock(s, r, row.SourceClock, row.EndedTurn != nil); err != nil {
+			return err
 		}
 		if err := ValidateNativeDiplomaticTermShape(row.Term); err != nil {
 			return err

@@ -1,0 +1,870 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+	"reflect"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+// The purpose lives only in engine-origin scope, never in request JSON or a
+// caller boolean. A read admission cannot be reused by the command gateway.
+type nativeParticipantProgressPurpose uint8
+
+const (
+	nativeParticipantExecute nativeParticipantProgressPurpose = iota
+	nativeParticipantReadPlan
+	nativeParticipantConstructCity
+)
+
+type NativeParticipantPolicyDisposition string
+
+const (
+	NativeParticipantPolicyUnavailable NativeParticipantPolicyDisposition = "unavailable"
+	NativeParticipantPolicyKnownNone   NativeParticipantPolicyDisposition = "known-none"
+	NativeParticipantPolicyProposeBody NativeParticipantPolicyDisposition = "body"
+)
+
+// NativeParticipantPolicyBody contains ordinary proposal data, not authority.
+// Its command/work is independently reexecuted in the original locked CAS.
+type NativeParticipantPolicyBody struct {
+	Type      string
+	Payload   []byte
+	CommandID string
+	Work      *AIWorkTransition
+}
+
+// IsNativeSourceReadPlan reports only an unchanged genuine engine request.
+// Absence of Command on a public constructed request never supplies this scope.
+func (r NativeParticipantProgressRequest) IsNativeSourceReadPlan() bool {
+	if r.origin == nil || r.origin.purpose != nativeParticipantReadPlan {
+		return false
+	}
+	scope := cloneNativeProgressRequest(r)
+	scope.origin = nil
+	return reflect.DeepEqual(scope, r.origin.scope)
+}
+
+// NewNativeParticipantPolicyAdmission is used only by the single trusted source
+// factory after computing a definite source result. Unavailable is distinct from
+// known absence; neither an unsupported handler nor missing intelligence is None.
+func NewNativeParticipantPolicyAdmission(request NativeParticipantProgressRequest, disposition NativeParticipantPolicyDisposition, body *NativeParticipantPolicyBody) (*NativeParticipantProgressAdmission, error) {
+	if request.origin == nil {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	origin := request.origin
+	request.origin = nil
+	if !reflect.DeepEqual(request, origin.scope) || request.SourceCallback == nil {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	if err := ValidateNativeSourceCallbackReference(origin.state, *request.SourceCallback, request.SourceCallback.Callback, request.Cursor.PlayerID); err != nil {
+		return nil, err
+	}
+	if disposition == NativeParticipantPolicyUnavailable {
+		if body != nil {
+			return nil, fmt.Errorf("unavailable source result has body")
+		}
+		return &NativeParticipantProgressAdmission{origin: origin, disposition: disposition}, nil
+	}
+	if disposition != NativeParticipantPolicyProposeBody && disposition != NativeParticipantPolicyKnownNone {
+		return nil, fmt.Errorf("unknown source policy disposition")
+	}
+	if (disposition == NativeParticipantPolicyProposeBody) != (body != nil) {
+		return nil, fmt.Errorf("source result/body contradiction")
+	}
+	admitted := &NativeParticipantProgressAdmission{origin: origin, disposition: disposition, bodyPhase: request.Cursor.Phase, callbackBody: true}
+	if body == nil {
+		return admitted, nil
+	}
+	if body.Type == "" || body.CommandID == "" || body.Work == nil || body.Type == CommandNoop {
+		return nil, fmt.Errorf("source result requires meaningful ordinary body")
+	}
+	if body.Type == CommandPass {
+		runtime, err := runtimeRulesForState(origin.state)
+		if err != nil {
+			return nil, err
+		}
+		if err := nativeSourceDirectorEndBody(origin.state, *request.SourceCallback, runtime); err != nil {
+			return nil, err
+		}
+	}
+	command := Command{SchemaVersion: CommandSchemaV1, ID: body.CommandID, IdempotencyKey: body.CommandID, ActorPlayerID: request.Cursor.PlayerID, Type: body.Type, Payload: append([]byte(nil), body.Payload...), AI: body.Work}
+	command = cloneNativeProgressCommand(command)
+	if origin.purpose == nativeParticipantExecute {
+		if !reflect.DeepEqual(command, request.Command) {
+			return nil, fmt.Errorf("actual source body differs from original submission")
+		}
+		if err := validateNativeParticipantCallbackScope(origin.state, request); err != nil {
+			return nil, err
+		}
+	}
+	admitted.proposal = &command
+	return admitted, nil
+}
+
+func (a *NativeParticipantProgressAdmission) PlannedCommand() (*Command, error) {
+	if a == nil || a.origin == nil || a.origin.purpose != nativeParticipantReadPlan || a.disposition != NativeParticipantPolicyProposeBody || a.proposal == nil {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	command := cloneNativeProgressCommand(*a.proposal)
+	return &command, nil
+}
+
+// PrepareNativeParticipantSource runs the actual source dispatcher on an OWNED
+// trial for authenticated service reads. It never publishes that trial. Execute
+// invokes the same runner only after prepareApply's original work CAS/history.
+func PrepareNativeParticipantSource(ctx context.Context, state State, actor string, sources Sources) (State, *Command, error) {
+	if ctx == nil {
+		return State{}, nil, fmt.Errorf("native source read requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return State{}, nil, err
+	}
+	if state.NativeSourcePreflight {
+		return State{}, nil, ErrNativeSourceFrameUnavailable
+	}
+	runtime, err := runtimeRulesForState(state)
+	if err != nil {
+		return State{}, nil, err
+	}
+	if runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
+		return State{}, nil, ErrNativeSourceFrameUnavailable
+	}
+	player, known := playerByIDValue(state, actor)
+	if !known || player.Controller != ControllerAI || player.Lifecycle != PlayerActive || state.Terminal.Ended {
+		return State{}, nil, ErrNativeSourceFrameUnavailable
+	}
+	next, err := canonicalClone(state)
+	if err != nil {
+		return State{}, nil, err
+	}
+	admitted, err := runNativeParticipantSource(ctx, &next, actor, nil, runtime, sources, nativeParticipantReadPlan)
+	if err != nil {
+		return State{}, nil, err
+	}
+	if admitted == nil {
+		// Read-only quiescence is real data, not a gameplay/work admission.
+		// It may expose the fully prepared ordinary input at an actual stop-
+		// player boundary. Persisting it still requires a real locked mutation;
+		// no command, CAS transition, completion marker or turn is invented.
+		h := next.NativeSourceTurn
+		if h == nil || h.Events == nil || h.Stage != NativeSourceStageDispatch || h.Events.Current != nil || len(h.Events.Queue) != 0 || h.Events.Pause != "" || h.Director == nil || h.Director.Held != nil || len(h.Director.Queue) != 0 {
+			return State{}, nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if err := ctx.Err(); err != nil {
+			return State{}, nil, err
+		}
+		return next, nil, nil
+	}
+	if admitted.disposition != NativeParticipantPolicyProposeBody {
+		return State{}, nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	command, err := admitted.PlannedCommand()
+	if err != nil {
+		return State{}, nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return State{}, nil, err
+	}
+	return next, command, nil
+}
+
+func runNativeParticipantSource(ctx context.Context, state *State, actor string, command *Command, runtime *rules.RuntimeRules, sources Sources, purpose nativeParticipantProgressPurpose) (*NativeParticipantProgressAdmission, error) {
+	session := &nativeSourceResolutionSession{ctx: ctx, state: state, actor: actor, command: command, runtime: runtime, sources: sources, purpose: purpose}
+	if sources.nativeSourceSession != nil {
+		if purpose != nativeParticipantExecute || sources.nativeSourceSession.purpose != nativeParticipantExecute {
+			return nil, ErrNativeSourceFrameUnavailable
+		}
+		*session = *sources.nativeSourceSession
+		session.state = state
+	}
+	admitted, err := session.runInline()
+	if err != nil {
+		return nil, err
+	}
+	if purpose == nativeParticipantExecute && admitted == nil && command != nil {
+		player, known := playerByIDValue(*state, actor)
+		if !known || player.Controller == ControllerAI {
+			// A completed pure FIFO is NOT a source-selected ordinary AI body.
+			// Only an actual bound factory admission can authorize its command.
+			return nil, fmt.Errorf("native source AI requires original work CAS and locked source body admission")
+		}
+	}
+	return admitted, nil
+}
+func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantProgressAdmission, error) {
+	if err := session.check(); err != nil {
+		return nil, err
+	}
+	if session.processing {
+		return nil, nil
+	}
+	session.processing = true
+	defer func() { session.processing = false }()
+	ctx, state, actor, command, runtime, sources, purpose := session.ctx, session.state, session.actor, session.command, session.runtime, session.sources, session.purpose
+
+	if state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	if err := validateNativeSourceTurn(*state, runtime); err != nil {
+		return nil, err
+	}
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if err := session.checkRoots(); err != nil {
+			return nil, err
+		}
+		frontier := state.NativeSourceTurn.Events
+		if frontier.SelectedActor != actor || frontier.Pause == NativeSourcePauseAwaitOutcome {
+			return nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if frontier.Current == nil {
+			// An accepted ordinary body may leave its physical frame as the
+			// historical last execution stage. It does not recreate source work.
+			// Do not enter a nonexistent queue head (or repair the stored frame)
+			// when the genuine GEV/Director frontiers are already quiescent.
+			h := state.NativeSourceTurn
+			if len(frontier.Queue) == 0 && (h.Stage == NativeSourceStagePhysicalResolution || h.Stage == NativeSourceStagePhysicalOutcomes) {
+				d := h.Director
+				if d == nil || d.Held != nil || len(d.Queue) != 0 || d.End != nil {
+					return nil, ErrNativeSourceTurnCallbacksUnavailable
+				}
+				return nil, nil
+			}
+			if len(frontier.Queue) == 0 && state.NativeSourceTurn.Stage == NativeSourceStageDispatch {
+				// GEV processing has actually quiesced: now execute deferred
+				// Director scheduling, never ahead of the older governor tail.
+				d := state.NativeSourceTurn.Director
+				if d != nil && d.Held != nil {
+					return nil, ErrNativeSourceTurnCallbacksUnavailable
+				}
+				if d != nil && d.End != nil && d.End.EventSerial == 0 {
+					if err := session.dispatchSourceDirectorEnd(); err != nil {
+						return nil, err
+					}
+					continue
+				}
+				if d != nil && len(d.Queue) != 0 {
+					if err := session.dispatchSourceDirector(); err != nil {
+						return nil, err
+					}
+					continue
+				}
+				return nil, nil
+			}
+			if purpose == nativeParticipantConstructCity && (len(frontier.Queue) == 0 || !session.permitsInitialCityEvent(frontier.Queue[0])) {
+				return nil, ErrNativeSourceFrameUnavailable
+			}
+			if err := beginNativeSourceEvent(state, session); err != nil {
+				return nil, err
+			}
+		}
+		current := state.NativeSourceTurn.Events.Current
+		if current.Kind == NativeSourceEventProposalRejected {
+			if _, err := nativeSourceRejectTask(*state, *current, runtime); err != nil {
+				return nil, err
+			}
+			for _, callback := range nativeSourceRejectCallbacks[current.CallbackOrdinal+1:] {
+				if err := enterNativeSourceCallback(state, callback); err != nil {
+					return nil, err
+				}
+			}
+			return session.requestSourceProposalBody(CommandRespondAgreement)
+		}
+		if nativeProposalLifecycleEvent(current.Kind) {
+			if err := session.runNativeProposalLifecycleEvent(); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if nativeNegotiationEvent(current.Kind) {
+			task, err := nativeSourceProposalForReaction(ctx, *state, *current, runtime)
+			if err != nil {
+				return nil, err
+			}
+			if task != nil {
+				if err := enterNativeSourceCallback(state, NativeSourceCallbackNewProposal); err != nil {
+					return nil, err
+				}
+				return session.requestSourceProposalBody(CommandProposeAgreement)
+			}
+			if err := session.runNegotiationMotivationEvent(); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		switch current.Callback {
+		case NativeSourceCallbackBattle, NativeSourceCallbackStartCombat, NativeSourceCallbackRunCombat, NativeSourceCallbackCombatKill, NativeSourceCallbackBattleAftermathRegard, NativeSourceCallbackBattleAftermath, NativeSourceCallbackVictoryMove, NativeSourceCallbackCombatMoveArmy, NativeSourceCallbackCombatMoveUnits, NativeSourceCallbackCombatCheckOrders:
+			if err := session.runNativeCombatEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackPlayerEnd:
+			ref, err := CurrentNativeSourceCallbackReference(*state, actor, NativeSourceCallbackPlayerEnd)
+			if err != nil {
+				return nil, err
+			}
+			if err := nativeSourceDirectorEndBody(*state, ref, runtime); err != nil {
+				return nil, err
+			}
+			if session.matchedMove != nil {
+				if err := finishNativeSourceMatchedMoveBody(*state, sources.nativeParticipantProgress); err != nil {
+					return nil, err
+				}
+				return nil, nil
+			}
+			if session.matchedBody != nil {
+				// The physical task returned before this NEXT ordinary body.
+				// Persist the real pending EndTurn callback; do not authorize PASS
+				// with the previous FoundCity command/work or consume its handler.
+				if err := finishNativeSourceMatchedFoundingBody(*state, sources.nativeParticipantProgress, "city.founded"); err != nil {
+					return nil, err
+				}
+				return nil, nil
+			}
+			admitted, err := requestNativeSourcePolicy(*state, actor, command, runtime, sources, purpose)
+			if err != nil {
+				return nil, err
+			}
+			if admitted == nil || admitted.disposition != NativeParticipantPolicyProposeBody || admitted.proposal == nil || admitted.proposal.Type != CommandPass {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+			return admitted, nil
+		case NativeSourceCallbackPollutionTurn:
+			if err := session.runPollutionTurnEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackPeaceMovement:
+			if err := session.runPeaceMovementEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackWormholeTurn, NativeSourceCallbackPlayerPatience:
+			if err := session.runEarlyPlayerEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackProcessSquadChanges:
+			if err := session.runUnrankedSquadChanges(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders:
+			if err := session.runNativeSourceMoveEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackClearOrders, NativeSourceCallbackSettleOrder:
+			if session.clearOnlyTask != "" {
+				if err := session.runNativeSourceMatchedClear(); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			if err := session.runNativeSourceMatchedOrder(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackMatchResources:
+			if session.matchedMove != nil && frontier.Current.Serial == session.matchedMove.ref.EventSerial {
+				if err := session.runNativeSourceMatchedMoveTask(); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			if session.matchedBody != nil && frontier.Current.Serial == session.matchedBody.ref.EventSerial {
+				if err := session.runNativeSourceMatchedFoundingTask(); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			positive, err := session.prepareNativeSourceMatchingPass()
+			if err != nil {
+				return nil, err
+			}
+			if positive {
+				handled, err := session.runNativeSourceClearOnlyTask()
+				if err != nil {
+					return nil, err
+				}
+				if handled {
+					continue
+				}
+				admitted, err := requestNativeSourcePolicy(*state, actor, command, runtime, sources, purpose)
+				if err != nil {
+					return nil, err
+				}
+				if admitted == nil || admitted.disposition != NativeParticipantPolicyProposeBody {
+					return nil, ErrNativeSourceTurnCallbacksUnavailable
+				}
+				return admitted, nil
+			}
+			if err := session.runUnrankedMatchingCycle(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBeginScheduler:
+			if err := session.runUnrankedSchedulerPrimary(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackDirectorReleaseScheduler:
+			if err := session.releaseDirectorSchedulerPost(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackConsiderNuclearWar:
+			if err := session.runNuclearConsiderEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackAIFinishBegin:
+			if err := session.runGovernorFinishEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackStartMovePhase:
+			if err := session.runStartMovePhaseEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackStartNegotiations:
+			traverse, err := nativeSourceNegotiationRoute(session.ctx, *state, actor, session.runtime)
+			if err != nil {
+				return nil, err
+			}
+			if traverse {
+				err = session.runPositiveNegotiationsEvent()
+			} else {
+				err = session.runClosedNegotiationsEvent()
+			}
+			if err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackDiplomaticMakeFriend, NativeSourceCallbackDiplomaticSelect:
+			admitted, err := session.runDiplomaticSelectionEvent()
+			if err != nil {
+				return nil, err
+			}
+			if admitted != nil {
+				return admitted, nil
+			}
+		case NativeSourceCallbackStrategicDefense:
+			if err := session.runStrategicSelectionEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackMotivationFearPollution:
+			if err := session.runMotivationsEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackFinishBuildPhase:
+			if err := session.runFinishBuildPhaseEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackFinishBegin:
+			if err := session.runFinishBeginEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBeginGovernment:
+			if err := session.runGovernmentBeginEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackAttemptRevolt:
+			if err := session.runRevoltEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBeginTurnExecute:
+			if err := session.runEmptyArmyExecution(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBeginArmy:
+			if err := session.runArmyBeginEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackUnitVision:
+			if err := session.runUnitVisionEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBeginUnit:
+			if err := session.runUnitBeginEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBeginEndGame:
+			if err := session.runLiteralBeginEndGameEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBeginAgreements:
+			if err := session.runEmptyLegacyAgreementsEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBeginImprovements:
+			if err := session.runEmptyImprovementsEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBeginSupport:
+			if err := session.runSupportEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackCityBegin:
+			if err := session.runCityBeginEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackEntrenchOrder, NativeSourceCallbackEntrenchUnit:
+			if err := session.runNativeSourceEntrench(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackSettle, NativeSourceCallbackCreateCity, NativeSourceCallbackKillFounder:
+			if err := session.runNativeSourceFoundingEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackCreateBuilding:
+			if err := session.runNativeSourceCreateBuilding(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackCreateUnit:
+			if err := session.runNativeSourceCreateUnit(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackCreatedArmy:
+			if err := session.runNativeSourceCreatedArmy(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackZeroProduction:
+			if err := session.runNativeSourceZeroProduction(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBuildFront:
+			if err := session.runUnfundedOrEmptyBuildFrontEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBeginProduction:
+			if err := session.runProductionEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackCityPreProduction:
+			if err := session.runCityPreProductionEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBeginAllCities:
+			if err := session.runAllCitiesEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackCityInfluenceChanged:
+			if err := session.runCityInfluenceChangedEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackOpenInitialCityInterface:
+			if err := session.runOpenInitialCityInterfaceEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackMakePop:
+			if err := session.runMakePopEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBuyFront:
+			if err := session.runBuyFrontEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackSellBuilding:
+			if err := session.runBuildingSaleEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackKillTradeRoute, NativeSourceCallbackSendGood:
+			if err := session.runTradeEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackKillTile, NativeSourceCallbackResetMovement:
+			if err := session.runPhysicalEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackPlayerBegin:
+			if err := runNativeSourcePlayerBegin(session); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackPlayerStrengths:
+			if err := runNativeSourcePlayerStrengths(ctx, state, runtime); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackMapAnalysis:
+			if err := session.runMapAnalysis(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackBeginSales:
+			complete, err := session.checkBeginSales()
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+			// CtpAi::BeginTurn has actually returned. Read planning must now
+			// dispatch the older queued callbacks even if every remaining country
+			// choice was KnownNone. There is no selected body/CAS to publish that
+			// pure prefix; yielding here would strand the AI at a nonquiescent
+			// frontier. A proposed source PASS must likewise reach the actual
+			// Director-produced EndTurn before the locked factory can admit it;
+			// this grants no PASS/body authority itself. Other executing AI inline
+			// bodies still yield; human bodies wait for the older queue to drain.
+			player, known := playerByIDValue(*state, actor)
+			drainAIRead := purpose == nativeParticipantReadPlan && known && player.Controller == ControllerAI
+			drainProposedSourceEnd := command != nil && command.AI != nil && command.Type == CommandPass
+			drainHumanInput := command != nil && command.AI == nil && known && player.Controller == ControllerHuman
+			if drainAIRead || drainProposedSourceEnd || drainHumanInput {
+				continue
+			}
+			return nil, nil
+		case NativeSourceCallbackMiscTargets:
+			complete, err := session.checkMiscTargets()
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackExploreTargets:
+			complete, err := session.checkExploreTargets()
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackSettleTargets:
+			complete, err := session.checkSettleTargets()
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackBeginTrade:
+			complete, err := session.checkGoodsTrade()
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackBeginSliders, NativeSourceCallbackSliderSearch:
+			admitted, complete, err := session.sliderPolicy()
+			if err != nil {
+				return nil, err
+			}
+			if admitted != nil {
+				return admitted, nil
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackBeginReadiness:
+			admitted, complete, err := session.readinessPolicy()
+			if err != nil {
+				return nil, err
+			}
+			if admitted != nil {
+				return admitted, nil
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackBeginRoads:
+			complete, err := session.checkRoadPriorities()
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackBeginGaia:
+			complete, err := session.checkGaiaPlacement()
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackDiplomatWorldUnion:
+			complete, err := session.checkWorldUnion()
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackDiplomatAgreements:
+			complete, err := session.checkPersistentAgreements()
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackDiplomatIncursion:
+			complete, err := session.computeIncursionPermissions()
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackNextDiplomatic:
+			complete, err := session.nextDiplomaticPolicies()
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackNextStrategic:
+			if err := session.nextStrategicPolicy(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackDiplomatPreparePolicies:
+			if err := session.prepareDiplomaticPolicies(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackDiplomatRegard:
+			complete, err := session.tryCompleteRegard()
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackDiplomatPiracy:
+			complete, err := session.tryCompletePiracy()
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		case NativeSourceCallbackDiplomatAttributes:
+			complete, err := tryCompleteNativeSourceAttributes(ctx, state)
+			if err != nil {
+				return nil, err
+			}
+			if complete {
+				continue
+			}
+			// Unknown affected results cannot complete Attributes. Preserve the
+			// existing speculative numeric producer for the missing-source read;
+			// no policy body can certify or publish this partial section.
+			ref, err := CurrentNativeSourceCallbackReference(*state, actor, NativeSourceCallbackDiplomatAttributes)
+			if err != nil {
+				return nil, err
+			}
+			if err := UpdateNativeDiplomaticAttributeCaches(ctx, state, ref); err != nil {
+				return nil, err
+			}
+			if _, err := requestNativeSourcePolicy(*state, actor, command, runtime, sources, purpose); err != nil {
+				return nil, err
+			}
+			// UpdateAttributes is not an outgoing/country body slot. A proposed
+			// ordinary command cannot certify missing numeric/route/history work.
+			return nil, ErrNativeSourceTurnCallbacksUnavailable
+		case NativeSourceCallbackGovernment, NativeSourceCallbackPublicWorks, NativeSourceCallbackScience, NativeSourceCallbackResearch:
+			admitted, err := requestNativeSourcePolicy(*state, actor, command, runtime, sources, purpose)
+			if err != nil {
+				return nil, err
+			}
+			switch admitted.disposition {
+			case NativeParticipantPolicyProposeBody:
+				return admitted, nil
+			case NativeParticipantPolicyKnownNone:
+				if err := advanceNativeSourceCountry(state, admitted); err != nil {
+					return nil, err
+				}
+			default:
+				return nil, ErrNativeSourceTurnCallbacksUnavailable
+			}
+		default:
+			return nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
+	}
+}
+
+func (s *nativeSourceResolutionSession) requestSourceProposalBody(kind string) (*NativeParticipantProgressAdmission, error) {
+	proposal, err := requestNativeSourcePolicy(*s.state, s.actor, s.command, s.runtime, s.sources, s.purpose)
+	if err != nil {
+		return nil, err
+	}
+	if proposal.proposal == nil || proposal.proposal.Type != kind {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	return proposal, nil
+}
+
+func requestNativeSourcePolicy(state State, actor string, command *Command, runtime *rules.RuntimeRules, sources Sources, purpose nativeParticipantProgressPurpose) (*NativeParticipantProgressAdmission, error) {
+	if sources.PrepareNativeParticipantProgress == nil || state.AIControl == nil {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	ref, err := CurrentNativeSourceCallbackReference(state, actor, state.NativeSourceTurn.Events.Current.Callback)
+	if err != nil {
+		return nil, err
+	}
+	cursor, err := nativeParticipantCursorFor(state, actor, runtime)
+	if err != nil || cursor == nil {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	request := NativeParticipantProgressRequest{SourceCallback: &ref, Cursor: *cursor, GameID: state.AIControl.GameID, RulesHash: state.Rules.ContentHash, CatalogHash: state.AIControl.CatalogHash, Turn: state.Phase.Turn, Revision: state.Revision, Sequence: state.EventSequence}
+	if command != nil {
+		request.Command = *command
+		if command.AI != nil {
+			request.ProposedWork = &command.AI.Next
+		}
+	}
+	if old, present := findAIPlayerWork(state.AIControl, actor); present {
+		request.OldWork = &old
+	}
+	request = cloneNativeProgressRequest(request)
+	origin := &nativeParticipantProgressOrigin{scope: cloneNativeProgressRequest(request), state: state, purpose: purpose}
+	request.origin = origin
+	admitted, err := sources.PrepareNativeParticipantProgress(state, request)
+	if err != nil {
+		return nil, err
+	}
+	if admitted == nil || admitted.origin != origin {
+		return nil, fmt.Errorf("source policy returned foreign admission")
+	}
+	return admitted, nil
+}
+
+func advanceNativeSourceCountry(state *State, admitted *NativeParticipantProgressAdmission) error {
+	scope := admitted.origin.scope
+	if scope.SourceCallback == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err := ValidateNativeSourceCallbackReference(*state, *scope.SourceCallback, scope.SourceCallback.Callback, scope.Cursor.PlayerID); err != nil {
+		return err
+	}
+	index := nativeCountryPhaseIndex(scope.Cursor.Phase)
+	if index < 1 || index >= len(nativeCountryPhases)-1 {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	callbacks := map[NativeParticipantPhase]NativeSourceCallbackKind{NativeParticipantPhaseGovernment: NativeSourceCallbackGovernment, NativeParticipantPhasePublicWorks: NativeSourceCallbackPublicWorks, NativeParticipantPhaseScience: NativeSourceCallbackScience, NativeParticipantPhaseResearch: NativeSourceCallbackResearch, NativeParticipantPhaseMap: NativeSourceCallbackMapAnalysis}
+	if callbacks[scope.Cursor.Phase] != scope.SourceCallback.Callback {
+		return ErrNativeSourceFrameUnavailable
+	}
+	player, _ := playerByIDValue(*state, scope.Cursor.PlayerID)
+	nation := nationForID(state, player.NationID)
+	if !reflect.DeepEqual(nation.NativeParticipant, &scope.Cursor) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	nation.NativeParticipant = cloneNativeParticipantCursor(nation.NativeParticipant)
+	nation.NativeParticipant.Phase = nativeCountryPhases[index+1]
+	return enterNativeSourceCallback(state, callbacks[nation.NativeParticipant.Phase])
+}
+
+func enterNativeSourceCallback(state *State, kind NativeSourceCallbackKind) error {
+	if state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil || state.NativeSourceTurn.Events.Current == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	current := state.NativeSourceTurn.Events.Current
+	runtime, err := runtimeRulesForState(*state)
+	if err != nil {
+		return err
+	}
+	ordinal, known := nativeSourceCallbackOrdinal(current.Kind, kind, runtime)
+	if !known {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if err := enterNativeSourceFrame(state, NativeSourceStageCallback, state.NativeSourceTurn.Events.SelectedActor); err != nil {
+		return err
+	}
+	state.NativeSourceTurn.Events = cloneNativeSourceEvents(state.NativeSourceTurn.Events)
+	current = state.NativeSourceTurn.Events.Current
+	current.Callback, current.CallbackOrdinal, current.CallbackFrameGeneration = kind, ordinal, state.NativeSourceTurn.Generation
+	return nil
+}

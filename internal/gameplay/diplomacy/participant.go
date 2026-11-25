@@ -146,3 +146,41 @@ func ValidateParticipantConstructorCore(ctx context.Context, core ParticipantCor
 	}
 	return nil
 }
+
+// Integrity of retained values only. A round argument or valid equation is NOT
+// callback authority; the engine adapter separately validates the actual seal.
+func ValidateParticipantCore(ctx context.Context, core ParticipantCore, round int64) error {
+	if err := ValidateContext(ctx); err != nil {
+		return err
+	}
+	if core.CacheGeneration == 0 || core.Phase == "" || round < 0 {
+		return fmt.Errorf("invalid retained participant cache")
+	}
+	ids := make([]string, len(core.Peers))
+	for n, p := range core.Peers {
+		ids[n] = p.PlayerID
+	}
+	if _, err := NewParticipantCore(ids); err != nil {
+		return err
+	}
+	var decays [RegardCategoryCount]*RegardDecay
+	for n := range decays {
+		decays[n] = &RegardDecay{Positive: 1, Negative: 1}
+	}
+	for _, p := range core.Peers {
+		if p.PolicyID == "" || p.Trust < 0 || p.Trust > 1000 || p.LastIncursion != nil && (*p.LastIncursion < -1 || *p.LastIncursion > round) || p.Influences.LastDecayRound > round || p.RegardBasis.LastDecayRound > round {
+			return fmt.Errorf("invalid retained participant peer")
+		}
+		if _, _, err := RecomputeSummarizedRegard(ctx, p.Influences, DiplomaticRegardRecompute{Round: round, Base: p.RegardBase, Decays: decays}); err != nil {
+			return err
+		}
+		_, cached, err := RecomputeSummarizedRegard(ctx, p.RegardBasis, DiplomaticRegardRecompute{Round: round, Base: p.RegardBase, Decays: decays})
+		if err != nil {
+			return err
+		}
+		if cached.Public != p.Regard.Public || cached.Total != p.Regard.Total || cached.Effective != p.Regard.Effective || cached.BestExplanation != p.Regard.BestExplanation || cached.LastDecayRound != p.Regard.LastDecayRound {
+			return fmt.Errorf("retained participant cached regard equation rebound")
+		}
+	}
+	return nil
+}

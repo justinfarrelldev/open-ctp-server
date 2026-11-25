@@ -85,15 +85,23 @@ func validateNativeNegotiations(s State) error {
 		if err != nil || v.ID != id || v.ProtocolGeneration != d.Generation || v.FromPlayerID != d.FromPlayerID || v.ToPlayerID != d.ToPlayerID || v.CreatedTurn < 1 || v.CreatedTurn > s.Phase.Turn {
 			return fmt.Errorf("native negotiation birth/direction/generation rebound")
 		}
-		if err := validateNativeDiplomaticTerm(s, v.FirstTerm()); err != nil {
+		terms, err := v.EffectiveOrderedTerms()
+		if err != nil {
 			return err
+		}
+		if v.InitialSecond != nil {
+			if err := validateInitialCompoundState(s); err != nil {
+				return err
+			}
+		}
+		for _, term := range terms {
+			if err := validateNativeDiplomaticTerm(s, term); err != nil {
+				return err
+			}
 		}
 		if v.Counter != nil {
 			if v.Counter.CreatedTurn < v.CreatedTurn || v.Counter.CreatedTurn > s.Phase.Turn {
 				return fmt.Errorf("invalid actual counter date")
-			}
-			if err := validateNativeDiplomaticTerm(s, v.Counter.Second); err != nil {
-				return err
 			}
 		}
 		if n.ResolvedTurn != nil && (*n.ResolvedTurn < v.CreatedTurn || *n.ResolvedTurn > s.Phase.Turn) {

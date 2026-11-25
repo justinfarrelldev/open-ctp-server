@@ -21,7 +21,7 @@ type NativeUnitMovement struct {
 }
 
 func validNativeUnitMovement(p *NativeUnitMovement) bool {
-	return p != nil && p.Version == NativeUnitMovementVersion && p.Current >= 0 && p.Current <= math.MaxInt32 && !math.IsNaN(p.Current) && !math.IsInf(p.Current, 0) && (p.ResetFlags == nil || p.ResetFlags.Version == rules.NativeUnitResetVersion)
+	return p != nil && p.Version == NativeUnitMovementVersion && p.Current >= 0 && p.Current <= math.MaxInt32 && !math.IsNaN(p.Current) && !math.IsInf(p.Current, 0) && (p.ResetFlags == nil || p.ResetFlags.Version == rules.NativeUnitResetVersion && (p.ResetFlags.Begin == nil || p.ResetFlags.Begin.Version == rules.NativeUnitBeginVersion))
 }
 func (p *NativeUnitMovement) UnmarshalJSON(raw []byte) error {
 	type plain NativeUnitMovement
@@ -119,6 +119,7 @@ func cloneNativeUnitMovement(p *NativeUnitMovement) *NativeUnitMovement {
 	next := *p
 	if p.ResetFlags != nil {
 		flags := *p.ResetFlags
+		flags.Begin = copyMapValue(p.ResetFlags.Begin)
 		next.ResetFlags = &flags
 	}
 	return &next
@@ -167,9 +168,13 @@ func initializeNativeUnitMovementAtBirth(state *State, unit *Unit) error {
 	if err != nil {
 		return err
 	}
+	definition, _ := runtime.Unit(unit.TypeID)
 	unit.NativeMovement = &NativeUnitMovement{Version: NativeUnitMovementVersion, Current: maximum}
 	if runtime.NativeUnitResetVersion == rules.NativeUnitResetVersion {
 		unit.NativeMovement.ResetFlags = &NativeUnitResetFlags{Version: rules.NativeUnitResetVersion}
+		if definition.NativeBegin != nil {
+			unit.NativeMovement.ResetFlags.Begin = &NativeUnitBeginFlags{Version: rules.NativeUnitBeginVersion}
+		}
 		unit.Fortified = false
 	}
 	// Source UnitData::Create sets FIRST_MOVE at actual birth, independently
@@ -180,8 +185,8 @@ func initializeNativeUnitMovementAtBirth(state *State, unit *Unit) error {
 	unit.MaxMovement = unit.Movement
 	return nil
 }
-func validateNativeUnitMovementState(state State) error {
-	runtime, err := runtimeRulesForState(state)
+func validateNativeUnitMovementState(state State, admitted ...*rules.RuntimeRules) error {
+	runtime, err := nativeValidationRuntime(state, admitted)
 	if err != nil {
 		return err
 	}

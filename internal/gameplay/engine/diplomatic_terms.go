@@ -198,6 +198,9 @@ func enactNativeAdvanceTerm(s *State, p DiplomaticProposal, t DiplomaticTerm) er
 	if !known {
 		return fmt.Errorf("diplomatic advance unavailable")
 	}
+	if err := recordNativeAdvanceKnowledge(s, n, advance, r); err != nil {
+		return err
+	}
 	n.Advances = append(n.Advances, advance.ID)
 	sort.Strings(n.Advances)
 	maybeEnterAdvanceAge(n, advance, *r)

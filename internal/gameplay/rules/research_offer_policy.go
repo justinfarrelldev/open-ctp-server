@@ -118,7 +118,7 @@ func OriginalResearchAdvanceOrder(runtime RuntimeRules) ([]RuntimeAdvanceDefinit
 	}
 	return order, nil
 }
-func copyResearchChoiceMinimum(minimum *int) *int {
+func copyRuntimeInt(minimum *int) *int {
 	if minimum == nil {
 		return nil
 	}

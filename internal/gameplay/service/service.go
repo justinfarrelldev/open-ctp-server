@@ -49,6 +49,8 @@ type CommandRequest struct {
 }
 
 type Result struct {
+	// Private AI submission outcome; never changes the stored receipt or human result.
+	Replayed         bool                 `json:"-"`
 	ResultFormat     string               `json:"result_format,omitempty"`
 	Revision         int64                `json:"revision"`
 	ReceiptID        string               `json:"receipt_id"`
@@ -188,6 +190,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		}
 		committed = true
 		outcome = "replayed"
+		result.Replayed = controller == engine.ControllerAI
 		return result, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -221,7 +224,9 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		}
 	}
 	if err := validateAuthority(state, actorID, controller, request.Type); err != nil {
-		return Result{}, err
+		if controller != engine.ControllerHuman || !engine.AllowsNativeSourceProposalResponse(state, actorID, request.Type, request.Payload) {
+			return Result{}, err
+		}
 	}
 	// Preserve pre-transition sight as well as post-transition sight. This also
 	// safely upgrades legacy saves with empty/incomplete memory, but only for
@@ -232,7 +237,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, fmt.Errorf("recording pre-command visibility: %w", err)
 	}
 	meter.step(&meter.metric.Engine)
-	next, engineEvents, applied, err := engine.ApplyContext(ctx, state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: request.CommandID, ActorPlayerID: actorID, IdempotencyKey: request.IdempotencyKey, Type: request.Type, Payload: canonicalPayload(request.Payload), AI: request.AI}, rulesPin(aggregate.Ruleset), evidenceSources(ctx, tx, state, nativeParticipantSources(ctx, state, s.sources)))
+	next, engineEvents, applied, err := engine.ApplyContext(ctx, state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: request.CommandID, ActorPlayerID: actorID, IdempotencyKey: request.IdempotencyKey, Type: request.Type, Payload: canonicalCommandPayload(request), AI: request.AI}, rulesPin(aggregate.Ruleset), evidenceSources(ctx, tx, state, nativeParticipantSources(ctx, state, s.sources)))
 	if err != nil {
 		return Result{}, engineRejection(err)
 	}
@@ -459,6 +464,20 @@ func canonicalPayload(payload json.RawMessage) json.RawMessage {
 	body, _ := json.Marshal(value)
 	return body
 }
+
+// Follow-through was introduced with exact source-generation references. Use
+// the same closed parser on both sides of the receipt and locked factory.
+// Earlier command families retain their published receipt byte format.
+func canonicalCommandPayload(request CommandRequest) json.RawMessage {
+	if request.Type == engine.CommandDiplomaticFollowThrough {
+		if payload, err := engine.NormalizeNativeSourceBodyPayload(request.Type, request.Payload); err == nil {
+			return payload
+		}
+		return request.Payload // Preserve malformed shape for ordinary rejection.
+	}
+	return canonicalPayload(request.Payload)
+}
+
 func payloadHash(request CommandRequest) string {
 	body, _ := json.Marshal(struct {
 		GameID           int64                    `json:"game_id"`
@@ -467,7 +486,7 @@ func payloadHash(request CommandRequest) string {
 		Type             string                   `json:"type"`
 		Payload          json.RawMessage          `json:"payload"`
 		AI               *engine.AIWorkTransition `json:"ai,omitempty"`
-	}{request.GameID, request.ExpectedRevision, request.CommandID, request.Type, canonicalPayload(request.Payload), request.AI})
+	}{request.GameID, request.ExpectedRevision, request.CommandID, request.Type, canonicalCommandPayload(request), request.AI})
 	sum := sha256.Sum256(body)
 	return hex.EncodeToString(sum[:])
 }

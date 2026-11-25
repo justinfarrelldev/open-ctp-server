@@ -94,6 +94,9 @@ func sellNativeBuilding(state *State, actor string, payload SellBuildingPayload)
 	if !known {
 		return ErrNativeEconomyUnavailable
 	}
+	if err := recordNativeGaiaBuildingChange(state, city, payload.BuildingID, -1, inspector.runtime); err != nil {
+		return err
+	}
 	kept := city.Buildings[:0]
 	for _, building := range city.Buildings {
 		if building.ID != payload.BuildingID {
@@ -104,6 +107,9 @@ func sellNativeBuilding(state *State, actor string, payload SellBuildingPayload)
 	turn := state.Phase.Turn
 	city.NativeEconomy = cloneNativeCityEconomy(city.NativeEconomy)
 	city.NativeEconomy.ManualSaleTurn = &turn
+	if city.NativeEconomy.TurnState != nil {
+		city.NativeEconomy.TurnState.AlreadySoldBuilding = true
+	}
 	nation.Gold += price
 	queue := city.Queue[:0]
 	for _, item := range city.Queue {

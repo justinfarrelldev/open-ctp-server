@@ -64,6 +64,9 @@ func setGovernor(state *State, command Command, runtime *rules.RuntimeRules) (st
 		}
 	}
 	city.Governor = &GovernorState{Enabled: *payload.Enabled, Priority: priority}
+	if city.NativeEconomy != nil && city.NativeEconomy.TurnState != nil {
+		city.NativeEconomy.TurnState.UseGovernor = *payload.Enabled
+	}
 	if err := fillGovernorQueue(state, city, runtime); err != nil {
 		return "", err
 	}

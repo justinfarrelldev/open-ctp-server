@@ -12,6 +12,7 @@ type contactPayload struct {
 }
 
 type proposeAgreementPayload struct {
+	InitialSecond  *DiplomaticTerm         `json:"initial_second,omitempty"`
 	Argument       *DiplomaticTermArgument `json:"argument,omitempty"`
 	AdvanceID      string                  `json:"advance_id,omitempty"`
 	ProposalID     string                  `json:"proposal_id"`
@@ -75,6 +76,9 @@ func establishContact(state *State, actorID string, payload contactPayload) (str
 	}
 	relation := ensureRelation(state, actorID, payload.TargetPlayerID)
 	relation.Contact = true
+	// No actual source DoVision/contact-trigger provenance in this writer.
+	invalidateNativePlayerContactHistory(state, actorID)
+	invalidateNativePlayerContactHistory(state, payload.TargetPlayerID)
 	if relation.EstablishedAt == 0 {
 		relation.EstablishedAt = state.Phase.Turn
 	}
@@ -84,7 +88,7 @@ func establishContact(state *State, actorID string, payload contactPayload) (str
 }
 
 func proposeAgreement(state *State, actorID string, payload proposeAgreementPayload) (string, json.RawMessage, error) {
-	if payload.Argument != nil || payload.ProposalID == "" || !validAgreementKind(payload.Kind) || !playersCanRelate(*state, actorID, payload.TargetPlayerID) {
+	if payload.InitialSecond != nil || payload.Argument != nil || payload.ProposalID == "" || !validAgreementKind(payload.Kind) || !playersCanRelate(*state, actorID, payload.TargetPlayerID) {
 		return "", nil, errors.New("diplomacy proposal is invalid")
 	}
 	if isResearchStopKind(payload.Kind) || payload.AdvanceID != "" {
@@ -131,7 +135,9 @@ func respondAgreement(state *State, actorID string, payload respondAgreementPayl
 		relation := ensureRelation(state, proposal.FromPlayerID, proposal.ToPlayerID)
 		relation.Contact = true
 		if isResearchStopKind(proposal.Kind) {
-			enactResearchStop(state, relation, proposal)
+			if err := enactResearchStop(state, relation, proposal); err != nil {
+				return "", nil, err
+			}
 		} else {
 			applyAcceptedAgreement(state, relation, proposal.Kind)
 		}
@@ -198,7 +204,7 @@ func validateDiplomacyState(state State) error {
 		valid := validAgreementKind(proposal.Kind)
 		if state.DiplomaticProtocol != nil {
 			valid = validNativeTermKind(proposal.Kind)
-		} else if proposal.ProtocolGeneration != 0 || proposal.Counter != nil || proposal.Threat != nil {
+		} else if proposal.InitialSecond != nil || proposal.ProtocolGeneration != 0 || proposal.Counter != nil || proposal.Threat != nil {
 			return fmt.Errorf("native proposal metadata on legacy protocol")
 		}
 		if proposal.ID == "" || proposal.FromPlayerID == "" || proposal.ToPlayerID == "" || proposal.FromPlayerID == proposal.ToPlayerID || !players[proposal.FromPlayerID] || !players[proposal.ToPlayerID] || !valid || proposal.CreatedTurn < 0 {
@@ -258,6 +264,10 @@ func validTreaty(treaty string) bool {
 }
 
 func removeWar(state *State, left, right string) {
+	if err := recordNativeSourceWarBoundary(state, left, right, playersAtWar(*state, left, right), false); err != nil {
+		noteNativePhysicalMutation(state, err)
+		return
+	}
 	a, b := sortedPlayers(left, right)
 	filtered := state.Policy.Wars[:0]
 	for _, war := range state.Policy.Wars {

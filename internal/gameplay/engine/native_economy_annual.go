@@ -12,6 +12,7 @@ import (
 // Geometry is indexed once; each lookup reads the CURRENT canonical slice. The
 // source pre-city global peace cache intentionally does not track later births.
 type nativeAnnualContext struct {
+	totalProduction                                 int64 // checked actual ProcessProduction deltas before federal payment
 	actor                                           string
 	production                                      map[string]NativeCityEconomicResult
 	collected                                       map[string]Yield

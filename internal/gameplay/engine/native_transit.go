@@ -55,13 +55,13 @@ func initializeNativeUnitTransitAtAppend(state *State, u *Unit) error {
 	u.NativeTransit = &NativeUnitTransit{Version: rules.NativeTransitVersion, InWormhole: false}
 	return nil
 }
-func validateNativeTransitState(state State) error {
+func validateNativeTransitState(state State, admitted ...*rules.RuntimeRules) error {
 	var rt *rules.RuntimeRules
 	for _, u := range state.Units {
 		if u.NativeTransit != nil {
 			if rt == nil {
 				var err error
-				rt, err = runtimeRulesForState(state)
+				rt, err = nativeValidationRuntime(state, admitted)
 				if err != nil {
 					return err
 				}

@@ -35,7 +35,11 @@ type sightCell struct {
 	x, y   int
 	forest bool
 }
-type sightSource struct{ origin, radius int }
+type sightSource struct {
+	origin, radius int
+	circle         bool
+	squared        int
+}
 type sightView struct {
 	counts  []uint64
 	sources map[sightSource]uint64
@@ -246,7 +250,7 @@ func (w *sightWorld) sourceCounts(state State, player string) map[sightSource]ui
 	result := make(map[sightSource]uint64)
 	add := func(id string, radius int) {
 		if origin, ok := w.byID[id]; ok {
-			result[sightSource{origin, radius}]++
+			result[sightSource{origin: origin, radius: radius}]++
 		}
 	}
 	for _, unit := range state.Units {
@@ -255,8 +259,22 @@ func (w *sightWorld) sourceCounts(state State, player string) map[sightSource]ui
 		}
 	}
 	for _, city := range state.Cities {
-		if city.OwnerID == player {
+		if city.OwnerID != player {
+			continue
+		}
+		if city.NativeEconomy == nil || city.NativeEconomy.Size == nil {
+			// Existing compatibility sight remains separate from a selected,
+			// actually retained projected source-size history.
 			add(city.TileID, 2)
+			continue
+		}
+		p := city.NativeEconomy
+		if p.OwnerID != city.OwnerID || p.CityID != city.ID || p.RulesHash != state.Rules.ContentHash || validateNativeCitySizeValue(p.Size) != nil || !p.Size.VisionAdded {
+			continue
+		}
+		radius, squared := nativeCityVisionCircle(p.Size.VisionRadius)
+		if origin, ok := w.byID[city.TileID]; ok {
+			result[sightSource{origin: origin, radius: radius, circle: true, squared: squared}]++
 		}
 	}
 	for _, overlay := range state.Overlays {
@@ -305,6 +323,14 @@ func (w *sightWorld) footprint(source sightSource) []int {
 			return
 		}
 		ax, ay := absInt(dx), absInt(dy)
+		if source.circle {
+			// The selected explicit RECT projection uses Vision::FillCircle's
+			// radius+.5/truncated-square mask, not legacy Manhattan/forest LOS.
+			if ax <= source.radius && ay <= source.radius && ax*ax+ay*ay <= source.squared {
+				result = append(result, index)
+			}
+			return
+		}
 		if ax > source.radius || ay > source.radius-ax {
 			return
 		}

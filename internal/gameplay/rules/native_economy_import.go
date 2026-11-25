@@ -173,6 +173,10 @@ func importNativeEconomy(directory string, runtime RuntimeRules, version string)
 	if err != nil {
 		return nil, err
 	}
+	p.VictorySlavery, err = CompileNativeVictorySlavery(raw)
+	if err != nil {
+		return nil, err
+	}
 	tokens, err := lexRetailCTP2(string(raw), "Const.txt")
 	if err != nil {
 		return nil, err

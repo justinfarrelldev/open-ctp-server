@@ -14,8 +14,9 @@ import (
 // Governor::ComputeBestMilitaryReadiness returns the strategy literal. Its
 // support-cost comparison has an EMPTY body: never invent an economy-driven
 // demobilization branch or require irrelevant support/production knowledge.
-// The caller must supply the correctly timed active (post-selection) strategy;
-// this proposal bridge does not itself own that persistent phase boundary.
+// The caller supplies the correctly timed active strategy. In unfinished
+// CtpAi::BeginTurn this is still the OLD retained strategy: queued GLOBAL TAIL
+// selectors have not run. This bridge does not own that persistent boundary.
 type OriginalReadinessPolicy struct {
 	hash  string
 	level int

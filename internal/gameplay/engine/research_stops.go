@@ -12,12 +12,13 @@ import (
 // An OFFER binds the sender; a REQUEST binds the receiver. Reciprocal lookup
 // does not turn one accepted directional promise into a mutual restriction.
 type ResearchStopAgreement struct {
-	Version      string `json:"version"`
-	ResearcherID string `json:"researcher_id"`
-	PartnerID    string `json:"partner_id"`
-	AdvanceID    string `json:"advance_id"`
-	StartedTurn  int    `json:"started_turn"`
-	EndedTurn    *int   `json:"ended_turn"`
+	SourceClock  *NativeSourceAgreementClock `json:"source_clock,omitempty"`
+	Version      string                      `json:"version"`
+	ResearcherID string                      `json:"researcher_id"`
+	PartnerID    string                      `json:"partner_id"`
+	AdvanceID    string                      `json:"advance_id"`
+	StartedTurn  int                         `json:"started_turn"`
+	EndedTurn    *int                        `json:"ended_turn"`
 }
 
 func (stop *ResearchStopAgreement) UnmarshalJSON(raw []byte) error {
@@ -39,9 +40,17 @@ func (stop *ResearchStopAgreement) UnmarshalJSON(raw []byte) error {
 		if _, seen := fields[key]; seen {
 			return fmt.Errorf("duplicate research stop field")
 		}
+		switch key {
+		case "version", "researcher_id", "partner_id", "advance_id", "started_turn", "ended_turn", "source_clock":
+		default:
+			return fmt.Errorf("unknown/aliased research stop field")
+		}
 		var value json.RawMessage
 		if err := d.Decode(&value); err != nil {
 			return err
+		}
+		if key == "source_clock" && bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+			return fmt.Errorf("null source research stop clock")
 		}
 		fields[key] = value
 	}
@@ -77,6 +86,7 @@ func cloneResearchStops(stops []ResearchStopAgreement) []ResearchStopAgreement {
 	}
 	out := append([]ResearchStopAgreement{}, stops...)
 	for i := range out {
+		out[i].SourceClock = cloneNativeSourceAgreementClock(out[i].SourceClock)
 		if out[i].EndedTurn != nil {
 			end := *out[i].EndedTurn
 			out[i].EndedTurn = &end
@@ -205,6 +215,9 @@ func validateResearchStopsPrepared(state State, prepared *stateValidationRules) 
 			if stop.Version != rules.OriginalResearchStopsVersion || !pair || seen[stop.ResearcherID] || isBarbarianPlayer(state, stop.ResearcherID) || isBarbarianPlayer(state, stop.PartnerID) || stop.StartedTurn < 0 || stop.StartedTurn > state.Phase.Turn || stop.EndedTurn != nil && (*stop.EndedTurn < stop.StartedTurn || *stop.EndedTurn > state.Phase.Turn) {
 				return fmt.Errorf("invalid research stop identity/clock/directional slot")
 			}
+			if err := validateNativeSourceAgreementClock(state, &r, stop.SourceClock, stop.EndedTurn != nil); err != nil {
+				return err
+			}
 			if _, known := r.Advance(stop.AdvanceID); !known {
 				return fmt.Errorf("research stop advance outside pinned DB")
 			}
@@ -228,19 +241,24 @@ func validateResearchStopTerms(state State, runtime rules.RuntimeRules, kind, ad
 	}
 	return nil
 }
-func enactResearchStop(state *State, relation *DiplomaticRelation, proposal DiplomaticProposal) {
+func enactResearchStop(state *State, relation *DiplomaticRelation, proposal DiplomaticProposal) error {
 	researcher, partner := proposal.FromPlayerID, proposal.ToPlayerID
 	if proposal.Kind == "request-stop-research" {
 		researcher, partner = partner, researcher
 	}
-	stop := ResearchStopAgreement{Version: rules.OriginalResearchStopsVersion, ResearcherID: researcher, PartnerID: partner, AdvanceID: proposal.AdvanceID, StartedTurn: state.Phase.Turn}
+	clock, err := newNativeSourceAgreementClock(*state)
+	if err != nil {
+		return err
+	}
+	stop := ResearchStopAgreement{SourceClock: clock, Version: rules.OriginalResearchStopsVersion, ResearcherID: researcher, PartnerID: partner, AdvanceID: proposal.AdvanceID, StartedTurn: state.Phase.Turn}
 	for i := range relation.ResearchStops {
 		if relation.ResearchStops[i].ResearcherID == researcher {
 			relation.ResearchStops[i] = stop
-			return
+			return nil
 		}
 	}
 	relation.ResearchStops = append(relation.ResearchStops, stop)
+	return nil
 }
 func cancelResearchStops(state *State, actorID, targetID string) (string, json.RawMessage, error) {
 	if !researchStopsReady(*state) || !playersCanRelate(*state, actorID, targetID) {
@@ -254,6 +272,11 @@ func cancelResearchStops(state *State, actorID, targetID string) (string, json.R
 	// fake rows/end dates for absent entries or rebind an already observed end.
 	for i := range relation.ResearchStops {
 		if relation.ResearchStops[i].EndedTurn == nil {
+			clock, err := closeNativeSourceAgreementClock(*state, relation.ResearchStops[i].SourceClock)
+			if err != nil {
+				return "", nil, err
+			}
+			relation.ResearchStops[i].SourceClock = clock
 			recordDiplomaticStopEnd(state, relation.ResearchStops[i])
 			end := state.Phase.Turn
 			relation.ResearchStops[i].EndedTurn = &end

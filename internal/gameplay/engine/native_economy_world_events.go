@@ -106,6 +106,17 @@ func nativeWorldPollutionReduction(state State, runtime *rules.RuntimeRules) (in
 // player's BeginTurnAllCities. It does NOT shift the global history array.
 // The ordinary versioned phase driver owns when this canonical hook may run.
 func BeginNativeEconomyWorldEcology(ctx context.Context, state *State, actor string) error {
+	if state == nil {
+		return fmt.Errorf("native world callback requires context/state")
+	}
+	return beginNativeWorldEcology(ctx, state, actor, state.Phase.Turn, false)
+}
+
+// The source event driver may select neutral0 AFTER EndRound at the same server
+// phase, or queue the first normal player's next phase before finalizing End.
+// Only its private current-callback handler supplies that clock/window. Public
+// phase callbacks retain their original strict no-after-End/no-repeat contract.
+func beginNativeWorldEcology(ctx context.Context, state *State, actor string, turn int, afterAnnualEnd bool) error {
 	next, runtime, err := nativeWorldEcologyTrial(ctx, state)
 	if err != nil {
 		return err
@@ -113,15 +124,18 @@ func BeginNativeEconomyWorldEcology(ctx context.Context, state *State, actor str
 	if _, known := playerByIDValue(next, actor); !known {
 		return ErrNativeEconomyUnavailable
 	}
+	if turn < next.Phase.Turn || turn > next.Phase.Turn+1 {
+		return ErrNativeSourceFrameUnavailable
+	}
 	p := next.Pollution.Native
-	if p.EndTurn >= next.Phase.Turn {
+	if p.EndTurn >= turn && !(afterAnnualEnd && p.EndTurn == turn) {
 		return fmt.Errorf("native world round already ended")
 	}
-	if p.BeginTurn != next.Phase.Turn {
-		if next.Phase.Turn-p.BeginTurn != 1 || p.EndTurn != p.BeginTurn {
+	if p.BeginTurn != turn {
+		if turn-p.BeginTurn != 1 || p.EndTurn != p.BeginTurn {
 			return fmt.Errorf("native world pollution missing round")
 		}
-		p.BeginTurn = next.Phase.Turn
+		p.BeginTurn = turn
 		p.BeginActors = []string{}
 	}
 	for _, old := range p.BeginActors {
@@ -342,7 +356,7 @@ func (g *nativeWorldGrid) makeBeaches(ctx context.Context) error {
 					return err
 				}
 				if definition.Mobility.Movement&rules.NativeMoveSea == 0 {
-					if err := DestroyNativeCity(ctx, g.state, city.ID); err != nil {
+					if err := destroyNativeCityInTrial(ctx, g.state, city.ID, g.runtime); err != nil {
 						return err
 					}
 				}

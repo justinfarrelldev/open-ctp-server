@@ -153,6 +153,12 @@ func applyNativeLocalPollution(state *State, city *City, i *NativeEconomicInspec
 	if i.runtime.PollutionDisabled || total < constants.LocalPollutionLevel {
 		return nil
 	}
+	if i.runtime.NativeSourceEventsVersion != "" {
+		// Source DoLocalPollution1129 owns warning/GrossPolluter SLIC and
+		// radius KillTile work; the compatibility terrain mutation below is
+		// not authority to omit those source callbacks or their chronology.
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
 	if state.RetailRNG == nil {
 		return fmt.Errorf("native local pollution requires actual global RNG")
 	}

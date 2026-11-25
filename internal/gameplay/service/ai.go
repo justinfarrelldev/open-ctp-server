@@ -38,7 +38,7 @@ func (g *AIGateway) Submit(ctx context.Context, submission ai.Submission) (ai.Su
 		}
 		return ai.SubmissionResult{}, err
 	}
-	return ai.SubmissionResult{Revision: result.Revision, Terminal: result.Terminal}, nil
+	return ai.SubmissionResult{Revision: result.Revision, Terminal: result.Terminal, Replayed: result.Replayed}, nil
 }
 
 // Projection returns exactly the visibility projection used by player-facing reads; canonical state
@@ -68,6 +68,26 @@ func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID 
 	if err != nil {
 		return ai.ControllerInput{}, err
 	}
+	player, known := statePlayer(state, playerID)
+	if !known || player.Controller != engine.ControllerAI || player.Lifecycle != engine.PlayerActive {
+		return ai.ControllerInput{}, commandError(403, "private AI input requires its server-controlled actor")
+	}
+	if state.Terminal.Ended {
+		return ai.ControllerInput{}, ai.ErrTerminal
+	}
+	if raw := bytes.TrimSpace(state.Rules.Definitions); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
+		runtime, err := rules.CompileRuntime(raw, state.Rules.ContentHash)
+		if err != nil {
+			return ai.ControllerInput{}, err
+		}
+		if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+			planned, _, err := engine.PrepareNativeParticipantSource(ctx, state, playerID, nativeParticipantSources(ctx, state, g.service.sources))
+			if err != nil {
+				return ai.ControllerInput{}, err
+			}
+			state = planned
+		}
+	}
 	return controllerInputFromSnapshot(ctx, state, gameID, playerID)
 }
 
@@ -87,6 +107,37 @@ func controllerInputFromSnapshot(ctx context.Context, state engine.State, gameID
 	if state.Terminal.Ended {
 		return ai.ControllerInput{}, ai.ErrTerminal
 	}
+	return participantInputFromSnapshot(ctx, state, gameID, playerID)
+}
+
+// Only the locked engine source factory may prepare a human's shared Map
+// producer. Public/private AI input retains its AI-controller guard above.
+func nativeSourceInputFromSnapshot(ctx context.Context, state engine.State, gameID int64, playerID string, ref *engine.NativeSourceCallbackReference) (ai.ControllerInput, error) {
+	player, known := statePlayer(state, playerID)
+	if known && player.Controller == engine.ControllerAI {
+		return controllerInputFromSnapshot(ctx, state, gameID, playerID)
+	}
+	if ctx == nil {
+		return ai.ControllerInput{}, commandError(400, "native source input requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return ai.ControllerInput{}, err
+	}
+	if !known || player.Controller != engine.ControllerHuman || player.Lifecycle != engine.PlayerActive || ref == nil || ref.Actor != playerID || ref.Callback != engine.NativeSourceCallbackMapAnalysis {
+		return ai.ControllerInput{}, commandError(403, "human source input requires actual own Map callback")
+	}
+	if state.Terminal.Ended {
+		return ai.ControllerInput{}, ai.ErrTerminal
+	}
+	if err := engine.ValidateNativeSourceCallbackReference(state, *ref, engine.NativeSourceCallbackMapAnalysis, playerID); err != nil {
+		return ai.ControllerInput{}, err
+	}
+	return participantInputFromSnapshot(ctx, state, gameID, playerID)
+}
+
+// This internal projector performs no store read and never returns canonical
+// state. Its callers enforce either private-AI or engine-owned callback scope.
+func participantInputFromSnapshot(ctx context.Context, state engine.State, gameID int64, playerID string) (ai.ControllerInput, error) {
 	projection, controllerRules, err := visibility.ProjectContextWithControllerRules(ctx, state, playerID)
 	if err != nil {
 		return ai.ControllerInput{}, err
@@ -96,6 +147,7 @@ func controllerInputFromSnapshot(ctx context.Context, state engine.State, gameID
 		input.NativeSourceEventsVersion = controllerRules.SourceEventsVersion()
 		if input.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && state.NativeSourceTurn != nil && state.NativeSourceTurn.Events != nil {
 			frontier := state.NativeSourceTurn.Events
+			input.NativeProposalWaiting = engine.NativeSourceProposalWaiting(state, playerID)
 			if frontier.Current != nil && frontier.SelectedActor == playerID && frontier.Pause != engine.NativeSourcePauseAwaitOutcome {
 				ref, err := engine.CurrentNativeSourceCallbackReference(state, playerID, frontier.Current.Callback)
 				if err != nil {
@@ -120,6 +172,25 @@ func controllerInputFromSnapshot(ctx context.Context, state engine.State, gameID
 				break
 			}
 		}
+	}
+	if input.SourceCallback != nil && input.SourceCallback.Callback == engine.NativeSourceCallbackMatchResources {
+		input.NativeMatchingTask, err = engine.OwnNativeSourceMatchingTask(state, playerID)
+		if err != nil {
+			return ai.ControllerInput{}, err
+		}
+	}
+	if input.SourceCallback != nil && (input.SourceCallback.Callback == engine.NativeSourceCallbackNewProposal || input.SourceCallback.Callback == engine.NativeSourceCallbackRejectProposal) {
+		input.NativeProposalTask, err = engine.OwnNativeSourceProposalTask(ctx, state, playerID)
+		if err != nil {
+			return ai.ControllerInput{}, err
+		}
+	}
+	if input.SourceCallback != nil && input.SourceCallback.Callback == engine.NativeSourceCallbackSliderSearch {
+		inspector, err := engine.NewInspectorContext(ctx, state)
+		if err != nil {
+			return ai.ControllerInput{}, err
+		}
+		input.NativeEconomicSource = &preparedEconomicForecastSource{identity: input.Identity(), revision: state.Revision, turn: state.Phase.Turn, inspector: inspector}
 	}
 	return input, nil
 }

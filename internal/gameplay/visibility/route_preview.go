@@ -137,7 +137,7 @@ func routePreviewNavigationSnapshot(p Projection) (*MovementPlanner, Projection,
 		}
 		fact.refreshedMovement = unit.MaxMovement
 		if unit.MaxMovement > 0 && unit.MaxMovement <= 1<<31-1 && unit.MaxHealth <= 1<<31-1 {
-			fact.refreshedMovement = engine.LegacyMovementAfterDamage(engine.Unit{Health: unit.Health, MaxHealth: unit.MaxHealth, NativeHealth: unit.NativeHealth, Effects: unit.Effects}, unit.MaxMovement)
+			fact.refreshedMovement = engine.LegacyMovementAfterDamage(engine.Unit{Health: unit.Health, MaxHealth: unit.MaxHealth, NativeHealth: unit.NativeHealth, ExactHealth: unit.ExactHealth, Effects: unit.Effects}, unit.MaxMovement)
 		}
 		facts[unit.ID] = fact
 	}

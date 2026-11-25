@@ -245,6 +245,29 @@ func (m *ObserverAnalysis) Maxima() AnalysisValues {
 	return m.maxima
 }
 
+// ObservedActorTotals retains the seed totals used by MapAnalysis::TotalThreat
+// and TotalValue, not a sum over relaxed cells. Foreign coverage is always an
+// estimate: even exact public type values do not prove no unseen units exist.
+type ObservedActorTotals struct {
+	Threat, Value              int64
+	ValueIncomplete, Estimated bool
+}
+
+func (m *ObserverAnalysis) ActorTotals(playerID string) (ObservedActorTotals, bool) {
+	if m == nil {
+		return ObservedActorTotals{}, false
+	}
+	n, known := m.byActor[playerID]
+	if !known {
+		return ObservedActorTotals{}, false
+	}
+	actor := &m.actors[n]
+	if playerID != m.viewerID && !actor.relation.Contact {
+		return ObservedActorTotals{}, false
+	}
+	return ObservedActorTotals{Threat: actor.threat.Stats().Total, Value: actor.value.Stats().Total, ValueIncomplete: actor.valueIncomplete || m.piracyValuesIncomplete, Estimated: actor.estimated || playerID != m.viewerID}, true
+}
+
 // CityRanks is always own-relative. Equal production/growth/commerce returns0,
 // not the source's hidden-global fallback; equal happiness returns1. AI-016 uses
 // actual double happiness extrema, avoiding >1 ranks from source int truncation.

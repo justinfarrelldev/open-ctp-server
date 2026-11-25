@@ -3,9 +3,58 @@ package engine
 import (
 	"context"
 	"math"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 type nativeOwnPeaceTerms struct{ overseas, war float64 }
+
+// PlayHap.cpp75/105 enumerates actual ARMIES and their members, not all units.
+// Native freight/cargo do not join a fabricated on-map peace cohort. Positions
+// come from the first actual member (Army::GetPos), never a hidden foreign scan.
+func (i *NativeEconomicInspector) sourcePeaceArmyUnits(ctx context.Context, actor string) ([]Unit, error) {
+	if i.runtime.NativeArmyRosterVersion != rules.NativeArmyRosterVersion {
+		return nil, ErrNativeArmyRosterUnknown
+	}
+	ids, err := SourceActorArmyRoster(i.state, actor)
+	if err != nil {
+		return nil, err
+	}
+	owned := make(map[string]Unit)
+	for _, unit := range i.state.Units {
+		if unit.OwnerID == actor {
+			owned[unit.ID] = unit
+		}
+	}
+	armies := make(map[string]Army)
+	for _, army := range i.state.Armies {
+		if army.OwnerID == actor {
+			armies[army.ID] = army
+		}
+	}
+	result := []Unit{}
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		army, known := armies[id]
+		if !known || len(army.UnitIDs) == 0 {
+			return nil, ErrNativeArmyRosterUnknown
+		}
+		first, known := owned[army.UnitIDs[0]]
+		if !known || first.TileID == "" {
+			return nil, ErrNativeEconomyUnavailable
+		}
+		for _, member := range army.UnitIDs {
+			unit, known := owned[member]
+			if !known || unit.TileID != first.TileID {
+				return nil, ErrNativeArmyRosterUnknown
+			}
+			result = append(result, unit)
+		}
+	}
+	return result, nil
+}
 
 func (i *NativeEconomicInspector) ownPeaceTerms(ctx context.Context, actor string, g map[string]float64) (float64, float64, error) {
 	if g["OverseasCoef"] == 0 && g["WarDiscontentPerUnit"] == 0 {
@@ -38,7 +87,15 @@ func (i *NativeEconomicInspector) ownPeaceTerms(ctx context.Context, actor strin
 		cityTiles[city.TileID] = true
 	}
 	militaryOutside := 0
-	for _, unit := range i.ownUnits[actor] {
+	units := i.ownUnits[actor]
+	if i.runtime.NativeEconomy.PlayerHappiness != nil {
+		var err error
+		units, err = i.sourcePeaceArmyUnits(ctx, actor)
+		if err != nil {
+			return 0, 0, err
+		}
+	}
+	for _, unit := range units {
 		if err := ctx.Err(); err != nil {
 			return 0, 0, err
 		}

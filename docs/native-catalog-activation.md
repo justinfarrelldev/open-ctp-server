@@ -1,0 +1,7 @@
+# Opt-in native source controller
+
+On the server, select `OPEN_CTP_RULES_MODE=retail`, set `OPEN_CTP_RETAIL_GAMEDATA` to a supported original-schema installation's `gamedata`, and set `OPEN_CTP_NATIVE_PROFILE=source-v1`. The startup loader reads its sibling `aidata`, validates the catalog and its rules references, and pins the exact canonical bytes and digest. An unknown profile selector fails startup. This does not change existing games or the default profile.
+
+The controller plans from an owned observer projection and a private source callback frame. On submit, the server checks the original work CAS and recomputes the body and next work from the locked authoritative state. A proposal, catalog hash, or completed read-only FIFO is not authority to mutate the game. Receipt replay returns the stored bytes instead of rerunning the callbacks.
+
+Verification used the selected 173-record original-schema catalog (`748534a8a5056043782e1795ddbd4ec55b86b590c5aebaab939aaf1d4e921142`); there is no vendor-certification claim or runtime digest allowlist. In a generated world with disposable PostgreSQL, the native Driver committed its first ordinary command (`set-public-works-rate`, year 1, revision 4, actor work sequence 1). The stored catalog bytes matched the rules and controller pins. This is not default activation, proof of later-year closeout, all-mode gameplay parity, or complete-game performance.

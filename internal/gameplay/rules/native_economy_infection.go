@@ -106,8 +106,9 @@ func validateNativeEconomicInfection(p *NativeEconomicInfection) error {
 	return nil
 }
 
-// New infection metadata cannot be erased by a later legacy economy envelope.
-// Legacy duplicate envelope semantics remain untouched when no new field exists.
+// New infection/player-happiness metadata cannot be erased by a later legacy
+// economy envelope. One shared scan preserves legacy semantics without either
+// extension, and does not add another full-root request pass.
 func validateNativeEconomicInfectionJSON(raw []byte) error {
 	d := json.NewDecoder(bytes.NewReader(raw))
 	token, err := d.Token()
@@ -147,7 +148,7 @@ func validateNativeEconomicInfectionJSON(raw []byte) error {
 		if err != nil || first != json.Delim('{') {
 			continue
 		}
-		seen := false
+		seen := map[string]bool{}
 		for nested.More() {
 			child, err := nested.Token()
 			if err != nil {
@@ -157,18 +158,19 @@ func validateNativeEconomicInfectionJSON(raw []byte) error {
 			if err := nested.Decode(&entry); err != nil {
 				return err
 			}
-			if !strings.EqualFold(child.(string), "infection") {
+			name := strings.ToLower(child.(string))
+			if name != "infection" && name != "player_happiness" {
 				continue
 			}
 			present = true
-			if seen || child != "infection" || bytes.Equal(bytes.TrimSpace(entry), []byte("null")) {
-				return fmt.Errorf("duplicate/null/aliased native infection profile")
+			if seen[name] || child != name || bytes.Equal(bytes.TrimSpace(entry), []byte("null")) {
+				return fmt.Errorf("duplicate/null/aliased native economic extension")
 			}
-			seen = true
+			seen[name] = true
 		}
 	}
 	if present && (envelopes != 1 || aliased || records) {
-		return fmt.Errorf("ambiguous native infection profile envelope")
+		return fmt.Errorf("ambiguous native economic extension envelope")
 	}
 	return nil
 }

@@ -1,0 +1,677 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"reflect"
+	"slices"
+	"strconv"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/goalpolicy"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+// NativeSourceMatchingPass is actual source allocation/task DATA. Neither its
+// hash nor its pending task admits a physical body. The original engine request,
+// locked factory and old-work CAS remain necessary at every command boundary.
+type NativeSourceMatchingPass struct {
+	Completion      *NativeSourceMatchingCompletion   `json:"completion,omitempty"`
+	NoActionTail    *NativeSourceMatchingNoActionTail `json:"no_action_tail,omitempty"`
+	Human           bool                              `json:"human,omitempty"`
+	Move            *NativeSourceMatchedMove          `json:"move,omitempty"`
+	ClearOnly       *NativeSourceMatchedClear         `json:"clear_only,omitempty"`
+	SelectionBounds *NativeSourcePriorityBounds       `json:"selection_bounds,omitempty"`
+	Founding        *NativeSourceMatchedFounding      `json:"founding,omitempty"`
+	Callback        NativeSourceCallbackReference     `json:"callback"`
+	// Exact component bytes, encoded as base64 so PostgreSQL JSONB cannot
+	// reorder their keys and invalidate the scheduler's canonical digest.
+	Checkpoint []byte `json:"checkpoint"`
+	Digest     string `json:"digest"`
+}
+
+func (p *NativeSourceMatchingPass) UnmarshalJSON(raw []byte) error {
+	type plain NativeSourceMatchingPass
+	var next plain
+	if err := decodeNativeGenesisObject(raw, &next); err != nil {
+		return err
+	}
+	*p = NativeSourceMatchingPass(next)
+	return nil
+}
+func cloneNativeSourceMatchingPass(p *NativeSourceMatchingPass) *NativeSourceMatchingPass {
+	if p == nil {
+		return nil
+	}
+	next := *p
+	next.Completion = cloneNativeSourceMatchingCompletion(p.Completion)
+	next.NoActionTail = cloneNativeSourceMatchingNoActionTail(p.NoActionTail)
+	next.Move = cloneNativeSourceMatchedMove(p.Move)
+	next.ClearOnly = copyMapValue(p.ClearOnly)
+	if next.ClearOnly != nil {
+		next.ClearOnly.BeforeCheckpoint = append([]byte(nil), p.ClearOnly.BeforeCheckpoint...)
+		next.ClearOnly.ClearCallback = copyMapValue(p.ClearOnly.ClearCallback)
+	}
+	next.SelectionBounds = copyMapValue(p.SelectionBounds)
+	next.Founding = copyMapValue(p.Founding)
+	if next.Founding != nil {
+		next.Founding.ClearCallback = copyMapValue(p.Founding.ClearCallback)
+		next.Founding.OrderCallback = copyMapValue(p.Founding.OrderCallback)
+	}
+	next.Checkpoint = slices.Clone(p.Checkpoint)
+	return &next
+}
+func nativeSourceMatchingIdentity(state State, actor string, ref NativeSourceCallbackReference) retail.ScheduleIdentity {
+	return retail.ScheduleIdentity{GameID: state.AIControl.GameID, PlayerID: actor, Turn: int64(ref.FrameTurn), RulesVersion: state.Rules.Version, RulesHash: state.Rules.ContentHash, AIHash: state.AIControl.CatalogHash, Pass: ref.EventSerial}
+}
+func validateNativeSourceMatchingReference(state State, actor string, p *NativeSourceMatchingPass, r *rules.RuntimeRules) error {
+	if p == nil || state.AIControl == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if p.NoActionTail != nil {
+		player, known := playerByIDValue(state, actor)
+		if p.Human || !known || player.Controller != ControllerAI || (p.Move == nil && p.Founding == nil && p.ClearOnly == nil) {
+			return ErrNativeSourceFrameUnavailable
+		}
+	}
+	ref := p.Callback
+	ordinal, known := nativeSourceCallbackOrdinal(NativeSourceEventProcessMatches, NativeSourceCallbackMatchResources)
+	cursor, err := nativeParticipantCursorFor(state, actor, r)
+	if err != nil {
+		return err
+	}
+	if !known || ref.Version != rules.NativeSourceEventsVersion || ref.EventKind != NativeSourceEventProcessMatches || ref.Callback != NativeSourceCallbackMatchResources || ref.CallbackOrdinal != ordinal || ref.Actor != actor || ref.EventActor != actor || ref.SubjectID != "" || ref.FrameStage != NativeSourceStageCallback || ref.RulesHash != state.Rules.ContentHash || ref.ProgramHash != state.AIControl.CatalogHash || cursor == nil || cursor.SourceRound == nil || ref.NativeIdentityHash != cursor.NativeIdentityHash || ref.PlayerRound < 1 || ref.PlayerRound > *cursor.SourceRound || ref.FrameTurn < 1 || ref.FrameTurn > state.Phase.Turn || ref.ParticipantInvocation == 0 || ref.ParticipantInvocation > cursor.Invocation || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation || ref.MatchCycle < 0 || ref.MatchCycle >= 8 {
+		return ErrNativeSourceFrameUnavailable
+	}
+	return nil
+}
+func nativeSourceMatchingSchedule(ctx context.Context, state State, actor string, p *NativeSourceMatchingPass, r *rules.RuntimeRules) (*retail.Schedule, error) {
+	if err := validateNativeSourceMatchingReference(state, actor, p, r); err != nil {
+		return nil, err
+	}
+	if p.Human {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	return retail.DecodeSchedule(ctx, p.Checkpoint, p.Digest, nativeSourceMatchingIdentity(state, actor, p.Callback))
+}
+func nativeSourceGoalAllocationID(goal NativeSourceGoal) string {
+	return "native-goal-" + strconv.FormatUint(goal.Sequence, 10)
+}
+
+// Unknown goals are NOT assigned BAD/zero priority. The first positive task may
+// precede them only when a conservative bound proves they cannot sort ahead of
+// it. In particular unseen exploration cannot silently disappear from a tie.
+func nativeSourceUnknownGoalBelow(goal NativeSourceGoal, ceiling retail.Utility, definition goalpolicy.OriginalGoalPolicy, strategy *rules.OriginalAIEffectiveRecord, width, height int) (bool, error) {
+	if !nativeSourceUnrankedGoal(goal) || definition.Targets != retail.GoalTargetUnexplored {
+		return false, nil
+	}
+	elements, err := strategy.Goals()
+	if err != nil {
+		return false, err
+	}
+	for _, e := range elements {
+		if e.GoalID != goal.TypeID {
+			continue
+		}
+		w := definition.PriorityWeights(retail.Utility(e.Priority))
+		upper := float64(w.Priority)
+		for _, bonus := range []retail.Utility{w.Threat, w.EnemyValue, w.AlliedValue, w.Power, w.ChokePoint, w.Unexplored, definition.ThreatenBonus, definition.ObsoleteArmyBonus, definition.TrespassingArmyBonus} {
+			if bonus > 0 {
+				upper += float64(bonus)
+			}
+		}
+		// This exceeds every native flat/wrapped MapPoint cell distance; using a
+		// larger PUBLIC bound is safe, whereas a guessed center would not be.
+		maximumDistance := 2 * (float64(width) + float64(height))
+		factor, present := strategy.Scalar("DistanceModifierFactor")
+		if !present {
+			return false, nil
+		}
+		distanceModifier, err := strconv.ParseInt(factor, 10, 32)
+		if err != nil {
+			return false, err
+		}
+		// Source matching adds eta*factor + distance. A nonpositive factor
+		// bounds that whole term by public maximumDistance. A positive factor
+		// needs a joined current minimum-movement bound, not a guessed ETA.
+		if distanceModifier > 0 {
+			return false, nil
+		}
+		upper += maximumDistance
+		for _, weight := range []retail.Utility{w.DistanceHome, w.DistanceEnemy} {
+			if weight > 0 {
+				upper += maximumDistance * float64(weight)
+			}
+		}
+		if math.IsNaN(upper) || math.IsInf(upper, 0) {
+			return false, ErrNativeSourceFrameUnavailable
+		}
+		return upper < float64(ceiling), nil
+	}
+	return false, ErrNativeSourceFrameUnavailable
+}
+
+// Actual first settlement bid over a current own singleton already AT target.
+// Remote path/transport/garrison/foreign incursion families remain unavailable.
+// The final ordinary body must still revalidate its own source task and site.
+func nativeSourceSettlementBid(ctx context.Context, state State, actor string, goal NativeSourceGoal, squad retail.AllocationSquad, definition goalpolicy.OriginalGoalPolicy, strategy *rules.OriginalAIEffectiveRecord, r *rules.RuntimeRules) (retail.AllocationBid, retail.AllocationStrength, error) {
+	bid := retail.AllocationBid{GoalID: nativeSourceGoalAllocationID(goal), AgentID: squad.ID, Value: retail.BadUtility}
+	var fresh retail.AllocationStrength
+	priorityFloor, priorityKnown := nativeSourcePriorityFloor(goal)
+	if len(squad.Agents) != 1 || squad.Agents[0].Dead || !squad.Agents[0].Executable || !priorityKnown || definition.Order.ID != "ORDER_SETTLE" {
+		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	army, known := armyByID(&state, squad.ID)
+	if !known || len(army.UnitIDs) != 1 || !nativeArmyOrdersKnownEmpty(*army) {
+		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	unit, known := unitByID(state, army.UnitIDs[0])
+	if !known || unit.OwnerID != actor || !validNativeUnitMovement(unit.NativeMovement) || unit.NativeMovement.Current <= 0 || !foundingUnitEligiblePrepared(&state, *unit, r, army) {
+		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	tile, known := tileByID(state, unit.TileID)
+	if !known || tile.X != goal.X || tile.Y != goal.Y || tile.OwnerID != "" || !foundingSiteAvailable(state, tile) {
+		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	d, known := r.Unit(unit.TypeID)
+	if !known || d.NativeSettlement == nil || !d.NativeSettlement.Land || d.MaxFuel != 0 || d.TransportCapacity != 0 || d.OriginalClass == nil || d.TacticalClass == nil {
+		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if unit.FirstMove == nil {
+		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	// UnitData::CanPerformSpecialAction5803–5818 returns TRUE immediately
+	// for FIRST_MOVE. That branch does not consume a missing cost getter or
+	// fabricate action flags; later actions need the complete exact predicate.
+	if !*unit.FirstMove {
+		if err := validateNativeExecutingArmyReadiness(&state, unit, r); err != nil {
+			return bid, fresh, err
+		}
+	}
+	// Both actual instance and pinned type have capacity0. Noncarriers have
+	// no cargo-list allocation (AI-018); do not require or synthesize a retained
+	// carrier roster for a source-null noncarrier list.
+	nation := nationForID(&state, nationForPlayer(state, actor))
+	if nation == nil {
+		return bid, fresh, ErrNativeSourceFrameUnavailable
+	}
+	obsolete := false
+	for _, advance := range d.ObsoleteBy {
+		obsolete = obsolete || containsString(nation.Advances, advance)
+	}
+	raw, present := strategy.Scalar("DistanceModifierFactor")
+	if !present {
+		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	modifier, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil {
+		return bid, fresh, err
+	}
+	value, err := retail.MatchingValue(retail.Utility(priorityFloor), retail.BidWeights{DistanceModifier: retail.Utility(modifier), Obsolete: definition.ObsoleteArmyBonus, Trespassing: definition.TrespassingArmyBonus}, retail.BidFacts{PretestPassed: true, IncursionAllowed: true, TargetOwner: -1, Special: squad.Agents[0].Class&retail.ClassSpecial != 0, Obsolete: obsolete, MinimumMovement: unit.NativeMovement.Current})
+	if err != nil {
+		return bid, fresh, err
+	}
+	strength, err := nativeSourceArmyRawStrength(ctx, state, actor, army.ID, r)
+	if err != nil {
+		return bid, fresh, err
+	}
+	strength.Agents = int64(len(army.UnitIDs)) // CTPAgent248–283, not CTPAgent count.
+	bid.Value = value
+	fresh = retail.AllocationStrength{AgentID: army.ID, Strength: strength}
+	return bid, fresh, nil
+}
+
+// Runs in the real current MatchResources handler, after squad processing. No
+// constructor/class callback, caller receipt or read-only task grants authority.
+func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPass() (bool, error) {
+	trial, unchanged, err := s.ownedCallbackTrial()
+	if err != nil {
+		return false, err
+	}
+	positive, err := trial.prepareNativeSourceMatchingPassInTrial()
+	if err != nil {
+		return false, err
+	}
+	if err = unchanged(); err != nil {
+		return false, err
+	}
+	*s.state = *trial.state
+	s.clearOnlyPrepared = trial.clearOnlyPrepared
+	return positive, nil
+}
+
+func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial() (bool, error) {
+	if err := s.check(); err != nil {
+		return false, err
+	}
+	if !s.processing {
+		return false, ErrNativeSourceFrameUnavailable
+	}
+	player, _ := playerByIDValue(*s.state, s.actor)
+	slot := s.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+	ranked := false
+	for _, g := range slot.Goals {
+		ranked = ranked || g.Evaluation != nil && (g.Evaluation.Settlement != nil || g.Evaluation.City != nil || g.Evaluation.Explore != nil)
+	}
+	pendingHumanSort := nativeSourceHumanSortPending(slot.Work)
+	if (!ranked && !pendingHumanSort) || (nativeSourceMatchingFounded(*s.state, s.actor, slot.Work) && slot.Work.TotalAgents == 0 && slot.Work.CommittedAgents == 0 && len(slot.Work.Squads) == 0 && len(slot.Work.NewSquads) == 0 && len(slot.Work.Matches) == 0) {
+		return false, nil
+	}
+	if err := nativeSourceUnrankedMatchInputs(*s.state, s.actor, s.runtime); err != nil {
+		return false, err
+	}
+	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackMatchResources)
+	if err != nil {
+		return false, err
+	}
+	if err = ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
+		return false, err
+	}
+	if pendingHumanSort {
+		// The last prior plan can disappear during Get_Invalid. The Sort is
+		// still consumed by the exact cycle-zero Match, not skipped as empty.
+		return s.prepareNativeSourceHumanSortedMatch(ref)
+	}
+	if nativeSourceHumanMatchingCycles(*s.state, s.actor, slot.Work, ref) {
+		return false, nil
+	}
+	if nativeSourceSortedWaiting(*s.state, s.actor, slot.Work, ref) {
+		return s.prepareNativeSourceSortedMatch(ref)
+	}
+	if nativeSourceMovedCycles(*s.state, s.actor, slot.Work, ref) {
+		return false, nil
+	}
+	if slot.Work != nil && slot.Work.Matching != nil && slot.Work.Matching.ClearOnly != nil && slot.Work.Matching.ClearOnly.ClearCallback != nil && slot.Work.Matching.Callback.PlayerRound == ref.PlayerRound && slot.Work.Matching.Callback.ParticipantInvocation == ref.ParticipantInvocation && ref.MatchCycle > slot.Work.Matching.Callback.MatchCycle {
+		return false, nil // actual completed same-position task; continue real cycles
+	}
+	if slot.Work != nil && ref.MatchCycle > 0 && nativeSourceMatchingFounded(*s.state, s.actor, slot.Work) {
+		return s.prepareNativeSourceRetainedFounding(ref)
+	}
+	if slot.Work == nil || (slot.Work.Matching != nil && !nativeSourceMatchingRetired(slot.Work)) || len(slot.Work.Matches) != 0 || slot.Work.CommittedAgents != 0 || len(slot.Work.NewSquads) != 0 || ref.MatchCycle != 0 {
+		return false, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	// The outer handler already owns both roots before any borrowed call.
+	trial := s
+	slot = trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+	if slot.Work.Matching != nil {
+		if err := archiveNativeSourceMatching(slot.Work, ref); err != nil {
+			return false, err
+		}
+	}
+	program, err := trial.runtime.NativeController.Program()
+	if err != nil {
+		return false, err
+	}
+	cursor, err := nativeParticipantCursorFor(*trial.state, s.actor, trial.runtime)
+	if err != nil {
+		return false, err
+	}
+	_, strategy, err := program.AdvanceRetainedStrategy(cursor.CurrentStrategy, nil)
+	if err != nil {
+		return false, err
+	}
+	policies, err := goalpolicy.CompileOriginalGoalPolicies(trial.ctx, program, goalpolicy.OrderPin{ContentHash: trial.state.Rules.ContentHash, OrderSchemaVersion: trial.runtime.OrderSchemaVersion, OrderSourceSHA256: trial.runtime.OrderSourceSHA256, Orders: trial.runtime.Orders})
+	if err != nil {
+		return false, err
+	}
+	budgets, err := strategy.Goals()
+	if err != nil {
+		return false, err
+	}
+	cityRoster, err := SourceActorCityRoster(*trial.state, s.actor)
+	if err != nil {
+		return false, err
+	}
+	input := retail.AllocationInput{Cities: len(cityRoster), Budgets: budgets, Squads: slot.Work.Squads}
+	// Preserve whole-completion interval proofs for their supported singleton
+	// family. Multiple ambiguous goals/squads use the disclosed observer policy.
+	if len(slot.Work.Squads) > 1 || len(slot.Goals) > 1 {
+		for i := range slot.Goals {
+			g := &slot.Goals[i]
+			if g.Evaluation != nil && g.Evaluation.PriorityBounds != nil && g.Evaluation.Settlement != nil {
+				definition, known := policies.Goal(g.TypeID)
+				if !known {
+					return false, ErrNativeSourceFrameUnavailable
+				}
+				decision, err := nativeSourceSettlementDecision(g.Evaluation.Settlement, definition, program)
+				if err != nil {
+					return false, err
+				}
+				g.Evaluation.SettlementDecision = decision
+			}
+		}
+	}
+	var selectionBounds *NativeSourcePriorityBounds
+	for _, g := range slot.Goals {
+		definition, known := policies.Goal(g.TypeID)
+		if !known {
+			return false, ErrNativeSourceFrameUnavailable
+		}
+		if nativeSourceUnrankedGoal(g) {
+			continue // prove exclusion against the ACTUAL selected plan below
+		}
+		priorityFloor, priorityKnown := nativeSourcePriorityFloor(g)
+		if g.Evaluation == nil || (g.Evaluation.Settlement == nil && g.Evaluation.City == nil && g.Evaluation.Explore == nil) || nativeSourceDecisionNeeded(g) == nil || !priorityKnown || priorityFloor < int64(retail.BadUtility) {
+			return false, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if g.Evaluation.PriorityBounds != nil && g.Evaluation.SettlementDecision == nil && g.Evaluation.CityDecision == nil {
+			selectionBounds = copyMapValue(g.Evaluation.PriorityBounds)
+		}
+		input.Goals = append(input.Goals, retail.AllocationGoal{ID: nativeSourceGoalAllocationID(g), TypeID: g.TypeID, Sequence: g.Sequence, TypeOrder: uint32(g.TypeIndex), Priority: retail.Utility(priorityFloor), RequiredClass: definition.RequiredClass, Needed: *nativeSourceDecisionNeeded(g), Incremental: definition.Incremental})
+		if priorityFloor == int64(retail.BadUtility) {
+			continue
+		} // real completed goal has no match
+		for _, squad := range slot.Work.Squads {
+			var bid retail.AllocationBid
+			var fresh retail.AllocationStrength
+			if g.Evaluation.Explore != nil {
+				bid, fresh, err = nativeSourceExploreBid(trial.ctx, *trial.state, s.actor, g, squad, definition, strategy, trial.runtime)
+			} else if g.Evaluation.City != nil {
+				bid, fresh, err = nativeSourceCityBid(trial.ctx, *trial.state, s.actor, g, squad, definition, strategy, trial.runtime)
+			} else {
+				bid, fresh, err = nativeSourceSettlementBid(trial.ctx, *trial.state, s.actor, g, squad, definition, strategy, trial.runtime)
+			}
+			if err != nil {
+				return false, err
+			}
+			input.Bids = append(input.Bids, bid)
+			if fresh.AgentID == "" {
+				continue
+			}
+			duplicate := false
+			for _, old := range input.FreshStrengths {
+				if old.AgentID == fresh.AgentID {
+					if old.Strength != fresh.Strength {
+						return false, ErrNativeSourceFrameUnavailable
+					}
+					duplicate = true
+				}
+			}
+			if !duplicate {
+				input.FreshStrengths = append(input.FreshStrengths, fresh)
+			}
+		}
+	}
+	// Bounded priority is not a fabricated scalar cache. This closed proof
+	// requires exactly one known goal/squad and no unknown goal able to sort
+	// above its WORST-case selected bid. Every possible center then produces
+	// the identical goal, agent, commitment and order; ambiguous cases refuse.
+	if selectionBounds != nil && (len(input.Goals) != 1 || len(input.Squads) != 1) {
+		return false, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if player.Controller == ControllerHuman {
+		pass, err := newNativeSourceHumanMatching(trial.ctx, nativeSourceMatchingIdentity(*trial.state, s.actor, ref), input, ref)
+		if err != nil {
+			return false, err
+		}
+		cp, err := decodeNativeSourceHumanMatching(trial.ctx, pass, nativeSourceMatchingIdentity(*trial.state, s.actor, ref))
+		if err != nil {
+			return false, err
+		}
+		if err := trial.validateNativeSourceHumanAllocationGoals(slot.Goals, cp, policies, strategy); err != nil {
+			return false, err
+		}
+		pass.SelectionBounds = selectionBounds
+		// No execution task is created, resolved or published for a HUMAN.
+		slot.Work.Matching = pass
+		if err := publishNativeSourceAllocation(slot.Work, input, cp.Allocation); err != nil {
+			return false, err
+		}
+		return false, nil
+	}
+	schedule, err := retail.NewSchedule(trial.ctx, nativeSourceMatchingIdentity(*trial.state, s.actor, ref), input)
+	if err != nil {
+		return false, err
+	}
+	schedule, task, err := schedule.Next(trial.ctx)
+	if err != nil {
+		return false, err
+	}
+	if task == nil || !task.CanExecute || len(task.AgentIDs) != 1 {
+		return false, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	cp := schedule.Checkpoint()
+	if err := nativeSourceProveSelectionIntervals(slot.Goals, cp, task); err != nil {
+		return false, err
+	}
+	selectedUtility := retail.BadUtility
+	for _, plan := range cp.Allocation.Plans {
+		if plan.GoalID == task.GoalID && plan.SquadID == task.SquadID {
+			selectedUtility = plan.Utility
+			break
+		}
+	}
+	for _, goal := range slot.Goals {
+		if !nativeSourceUnrankedGoal(goal) {
+			continue
+		}
+		definition, known := policies.Goal(goal.TypeID)
+		if !known {
+			return false, ErrNativeSourceFrameUnavailable
+		}
+		below, err := nativeSourceUnknownGoalBelow(goal, selectedUtility, definition, strategy, trial.state.Topology.Width, trial.state.Topology.Height)
+		if err != nil {
+			return false, err
+		}
+		if !below {
+			return false, ErrNativeSourceTurnCallbacksUnavailable
+		}
+	}
+	raw, digest, err := retail.EncodeSchedule(schedule)
+	if err != nil {
+		return false, err
+	}
+	work := trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
+	work.Matching = &NativeSourceMatchingPass{SelectionBounds: selectionBounds, Callback: ref, Checkpoint: raw, Digest: digest}
+	if err := publishNativeSourceAllocation(work, input, cp.Allocation); err != nil {
+		return false, err
+	}
+	for _, g := range slot.Goals {
+		if nativeSourceGoalAllocationID(g) == task.GoalID && g.Evaluation != nil && g.Evaluation.City != nil {
+			s.clearOnlyPrepared = task.ID
+		}
+	}
+	return true, nil
+}
+
+func validateNativeSourceMatchingWork(state State, actor string, work *NativeSourceSchedulerWork, r *rules.RuntimeRules) error {
+	if err := validateNativeSourceMatchingHistory(state, actor, work, r); err != nil {
+		return err
+	}
+	if p := work.Matching; p != nil {
+		count := 0
+		if p.Move != nil {
+			count++
+		}
+		if p.Founding != nil {
+			count++
+		}
+		if p.ClearOnly != nil {
+			count++
+		}
+		if count > 1 {
+			return fmt.Errorf("source matching has competing task writers")
+		}
+	}
+	if work.Matching == nil {
+		if work.Sort != nil || work.HumanSort != nil || len(work.Matches) != 0 || work.CommittedAgents != 0 {
+			return fmt.Errorf("source matching has no actual writer")
+		}
+		return nil
+	}
+	if work.Matching.Human {
+		if err := validateNativeSourceMatchingReference(state, actor, work.Matching, r); err != nil {
+			return err
+		}
+		player, known := playerByIDValue(state, actor)
+		if !known || player.Controller != ControllerHuman || work.Sort != nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		cp, err := decodeNativeSourceHumanMatching(context.Background(), work.Matching, nativeSourceMatchingIdentity(state, actor, work.Matching.Callback))
+		if err != nil {
+			return err
+		}
+		if b := work.Matching.SelectionBounds; b != nil {
+			if b.Min > b.Max || b.Min <= int64(retail.BadUtility) || b.Max > int64(retail.MaxUtility) || len(cp.Input.Goals) != 1 || len(cp.Input.Squads) != 1 || int64(cp.Input.Goals[0].Priority) != b.Min {
+				return ErrNativeSourceFrameUnavailable
+			}
+		}
+		if cp.Allocation.ReleasedGoalID != "" || cp.Allocation.HighestUndercommitted != retail.BadUtility {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if work.HumanSort == nil && (len(cp.Input.Initial) != 0 || len(cp.Input.Previous) != 0 || cp.Input.PriorDemand != nil || cp.Input.ResetPrior) {
+			return ErrNativeSourceFrameUnavailable
+		}
+		projection := cp
+		if work.HumanSort != nil {
+			sorted, err := validateNativeSourceHumanSort(context.Background(), state, actor, work, r)
+			if err != nil {
+				return err
+			}
+			if nativeSourceHumanSortPending(work) {
+				projection = sorted
+			}
+		}
+		if !reflect.DeepEqual(work.Matches, nativeSourceKnownPlans(projection.Allocation.Plans)) || int(work.CommittedAgents) != len(projection.Allocation.Committed) {
+			return ErrNativeSourceFrameUnavailable
+		}
+		return nil
+	}
+	if work.HumanSort != nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	schedule, err := nativeSourceMatchingSchedule(context.Background(), state, actor, work.Matching, r)
+	if err != nil {
+		return err
+	}
+	cp := schedule.Checkpoint()
+	if bounds := work.Matching.SelectionBounds; bounds != nil {
+		if bounds.Min > bounds.Max || bounds.Min <= int64(retail.BadUtility) || bounds.Max > int64(retail.MaxUtility) || len(cp.Input.Goals) != 1 || len(cp.Input.Squads) != 1 || int64(cp.Input.Goals[0].Priority) != bounds.Min {
+			return fmt.Errorf("source bounded selection lost its single invariant task proof")
+		}
+	}
+	removedGoals, err := nativeSourceGoalRemovalSet(state, actor, work, r)
+	if err != nil {
+		return err
+	}
+	removed := map[string]bool{}
+	for _, death := range work.AgentDeaths {
+		if death.Removed != nil {
+			removed[death.ArmyID] = true
+		}
+	}
+	projection := cp
+	if work.Sort != nil {
+		sorted, err := nativeSourceSortSchedule(context.Background(), state, actor, work, r)
+		if err != nil {
+			return err
+		}
+		if work.Sort.Callback.FrameGeneration > work.Matching.Callback.FrameGeneration {
+			projection = sorted.Checkpoint()
+		}
+	}
+	plans := []retail.AllocationPlan{}
+	for _, plan := range projection.Allocation.Plans {
+		if !removed[plan.SquadID] && !removedGoals[plan.GoalID] {
+			plans = append(plans, plan)
+		}
+	}
+	committed := 0
+	for _, entry := range projection.Allocation.Committed {
+		if !removed[entry.AgentID] && !removedGoals[entry.GoalID] {
+			committed++
+		}
+	}
+	if work.Matching.Completion != nil {
+		if err := validateNativeSourceMatchingCompletion(state, actor, work, work.Matching, r); err != nil {
+			return err
+		}
+	} else if work.Matching.Move != nil {
+		if err := validateNativeSourceMatchedMoveRecord(state, actor, work.Matching, cp); err != nil {
+			return err
+		}
+	} else if work.Matching.ClearOnly != nil {
+		if err := validateNativeSourceMatchedClearRecord(state, actor, work.Matching, cp); err != nil {
+			return err
+		}
+	} else if err := validateNativeSourceMatchedFoundingRecord(state, actor, work.Matching, cp); err != nil {
+		return err
+	}
+	if !reflect.DeepEqual(work.Matches, plans) || int(work.CommittedAgents) != committed || (cp.Pending == nil && work.Matching.Completion == nil && work.Matching.Founding == nil && work.Matching.ClearOnly == nil && work.Matching.Move == nil) {
+		return fmt.Errorf("source match/commit/task data differs from actual pass")
+	}
+	return nil
+}
+
+// A bounded OWN pending task from the sealed engine request, not an executable
+// capability and never a way for a caller to choose another callback or subject.
+type NativeSourceMatchingTask struct{ TaskID, GoalID, GoalTypeID, OrderID, UnitID, CityName, NextTileID string }
+
+func (request NativeParticipantProgressRequest) NativeSourceMatchingTask() (*NativeSourceMatchingTask, error) {
+	if request.origin == nil || request.SourceCallback == nil {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	original := request.origin.scope
+	supplied := cloneNativeProgressRequest(request)
+	supplied.origin = nil
+	if !reflect.DeepEqual(supplied, original) || request.SourceCallback.Callback != NativeSourceCallbackMatchResources {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	return OwnNativeSourceMatchingTask(request.origin.state, request.Cursor.PlayerID)
+}
+
+// OwnNativeSourceMatchingTask exposes task DATA to the private Driver read.
+// It is not an admission: submission still recomputes the sealed engine request.
+func OwnNativeSourceMatchingTask(state State, actor string) (*NativeSourceMatchingTask, error) {
+	r, err := runtimeRulesForState(state)
+	if err != nil {
+		return nil, err
+	}
+	ref, err := CurrentNativeSourceCallbackReference(state, actor, NativeSourceCallbackMatchResources)
+	if err != nil {
+		return nil, err
+	}
+	if err := ValidateNativeSourceCallbackReference(state, ref, NativeSourceCallbackMatchResources, actor); err != nil {
+		return nil, err
+	}
+	player, _ := playerByIDValue(state, actor)
+	work := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
+	if work == nil || work.Matching == nil || work.Matching.Callback != ref {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	schedule, err := nativeSourceMatchingSchedule(context.Background(), state, actor, work.Matching, r)
+	if err != nil {
+		return nil, err
+	}
+	task := schedule.Checkpoint().Pending
+	if task == nil || !task.Satisfied || !task.CanExecute || len(task.AgentIDs) != 1 {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	army, known := armyByID(&state, task.AgentIDs[0])
+	if !known || army.OwnerID != actor || len(army.UnitIDs) != 1 {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	goalType := ""
+	for _, goal := range state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Goals {
+		if nativeSourceGoalAllocationID(goal) == task.GoalID && goal.Evaluation != nil {
+			if goal.Evaluation.Explore != nil {
+				step, known, err := nativeSourceExploreStep(context.Background(), state, actor, goal, army.ID, r)
+				if err != nil {
+					return nil, err
+				}
+				if !known {
+					return nil, ErrNativeSourceTurnCallbacksUnavailable
+				}
+				return &NativeSourceMatchingTask{TaskID: task.ID, GoalID: task.GoalID, GoalTypeID: goal.TypeID, OrderID: "ORDER_MOVE", UnitID: army.UnitIDs[0], NextTileID: step.ID}, nil
+			}
+			if goal.Evaluation.Settlement != nil {
+				goalType = goal.TypeID
+			}
+		}
+	}
+	if goalType == "" {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	return &NativeSourceMatchingTask{TaskID: task.ID, GoalID: task.GoalID, GoalTypeID: goalType, OrderID: "ORDER_SETTLE", UnitID: army.UnitIDs[0], CityName: defaultCityName(state, actor, r)}, nil
+}

@@ -144,3 +144,8 @@ func cachedEconomicPipelineVersion(cache *rulesCache[RuntimeRules], definitions 
 func cloneRuntime(value RuntimeRules) RuntimeRules {
 	return cloneRuntimeRulesOwned(value)
 }
+
+// CloneRuntimeRules owns the closed Go rule graph, including non-JSON derived
+// fields. It validates no pin, actor, source callback, work CAS or factory; callers
+// retain their independent admission and staleness checks.
+func CloneRuntimeRules(value RuntimeRules) RuntimeRules { return cloneRuntime(value) }

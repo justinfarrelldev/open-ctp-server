@@ -469,7 +469,7 @@ func executeNativeNuclearAttackContext(ctx context.Context, state *State, actor 
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		if err := moveUnitWithNativeFuel(state, actor, moveUnitPayload{UnitID: request.UnitID, Path: []string{id}}, runtime, runtime.NativeNuclearAttack); err != nil {
+		if err := moveUnitWithNativeFuelContext(ctx, state, actor, moveUnitPayload{UnitID: request.UnitID, Path: []string{id}}, runtime, runtime.NativeNuclearAttack); err != nil {
 			return "", err
 		}
 		if _, alive := unitByID(*state, request.UnitID); !alive {
@@ -499,17 +499,25 @@ func executeNativeNuclearAttackContext(ctx context.Context, state *State, actor 
 	weapon.Movement = remaining
 	weapon.Fuel = fuel
 	consumeFirstMove(weapon)
-	setWarState(state, actor, city.OwnerID, true)
+	if err := setWarStateContext(ctx, state, actor, city.OwnerID, true); err != nil {
+		return "", err
+	}
+	city, exists = cityByID(*state, request.TargetCityID)
+	if !exists {
+		return "", ErrNativeNuclearAttackUnavailable
+	}
 	if cityProtectedFromNuclearAttack(*state, *city) {
 		if state.AIObservationTrace != nil && state.AIObservationTrace.nuclearExecution != nil {
 			state.AIObservationTrace.nuclearExecution.protected = true
 		}
-		removeUnitAndCargo(state, weapon.ID)
+		removeUnitAndCargo(state, request.UnitID)
 		return EventNuclearAttackFailed, nil
 	}
 	recordNativeDiplomaticNuclearLaunch(state, actor)
 	recordNativeNuclearLaunchObservation(state, actor, city.OwnerID, "nuke-city", request.UnitID, request.TargetCityID)
-	detonateNukeAtCity(state, city.ID, weapon.ID, runtime)
+	if err := detonateNukeAtCityContext(ctx, state, city.ID, request.UnitID, runtime); err != nil {
+		return "", err
+	}
 	removeUnitAndCargo(state, request.UnitID)
 	return EventNuclearAttack, nil
 }

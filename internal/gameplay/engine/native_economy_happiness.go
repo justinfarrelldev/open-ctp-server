@@ -119,6 +119,15 @@ func (i *NativeEconomicInspector) happiness(ctx context.Context, city City, nati
 		happy += rations
 	}
 	happy += cache.Timed
+	if i.runtime.NativeEconomy.PlayerHappiness != nil {
+		if nation.NativeEconomy == nil || nation.NativeEconomy.PlayerHappiness == nil {
+			return 0, 0, cache, ErrNativeEconomyUnavailable
+		}
+		if err := validateNativePlayerHappinessState(i.state, nation, i.runtime); err != nil {
+			return 0, 0, cache, err
+		}
+		happy += float64(nation.NativeEconomy.PlayerHappiness.Modifier)
+	}
 	for _, effect := range nation.Effects {
 		// Source player timed happiness is separate from CalcFeats below.
 		// Shared feat records live in the same slice, but count only once.

@@ -42,13 +42,13 @@ func (p *NativeUnitHealth) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func CurrentUnitHealth(unit Unit) (float64, error) {
-	if !validNativeUnitHealth(unit.NativeHealth) {
+	if unit.ExactHealth != nil || !validNativeUnitHealth(unit.NativeHealth) {
 		return 0, ErrNativeUnitHealthUnavailable
 	}
 	return unit.NativeHealth.Current, nil
 }
 func SetNativeUnitHealth(unit *Unit, current float64) error {
-	if unit == nil || unit.NativeHealth == nil {
+	if unit == nil || unit.NativeHealth == nil || unit.ExactHealth != nil {
 		return ErrNativeUnitHealthUnavailable
 	}
 	next := *cloneNativeUnitHealth(unit.NativeHealth)
@@ -66,6 +66,9 @@ func SetNativeUnitHealth(unit *Unit, current float64) error {
 func unitCurrentHealth(unit Unit) float64 {
 	if unit.NativeHealth != nil {
 		return unit.NativeHealth.Current
+	}
+	if unit.ExactHealth != nil {
+		return unit.ExactHealth.Current
 	}
 	return float64(unit.Health)
 }
@@ -134,7 +137,7 @@ func initializeNativeUnitHealthAtBirth(state *State, unit *Unit) error {
 	if runtime == nil || runtime.NativeUnitHealthVersion == "" {
 		return nil
 	}
-	if unit.NativeHealth != nil {
+	if unit.NativeHealth != nil || unit.ExactHealth != nil {
 		return fmt.Errorf("native unit birth cannot import existing HP")
 	}
 	maximum, err := nativeUnitMaximumHealth(*state, *unit, runtime)
@@ -147,8 +150,8 @@ func initializeNativeUnitHealthAtBirth(state *State, unit *Unit) error {
 	unit.Health, unit.MaxHealth = int(math.Ceil(maximum)), int(math.Ceil(maximum))
 	return nil
 }
-func validateNativeUnitHealthState(state State) error {
-	runtime, err := runtimeRulesForState(state)
+func validateNativeUnitHealthState(state State, admitted ...*rules.RuntimeRules) error {
+	runtime, err := nativeValidationRuntime(state, admitted)
 	if err != nil {
 		return err
 	}
@@ -161,6 +164,9 @@ func validateNativeUnitHealthWithRuntime(state State, runtime *rules.RuntimeRule
 		selected = runtime.NativeUnitHealthVersion == NativeUnitHealthVersion
 	}
 	for _, unit := range state.Units {
+		if unit.ExactHealth != nil && (selected || !validLegacyUnitHealth(unit)) {
+			return fmt.Errorf("invalid/unselected legacy exact HP authority or mirror")
+		}
 		if !selected {
 			if unit.NativeHealth != nil {
 				return fmt.Errorf("unselected canonical native HP")
@@ -217,7 +223,7 @@ func validateNativeUnitHealthStateJSON(raw []byte) error {
 			if err != nil || token != json.Delim('{') {
 				continue
 			}
-			seen := false
+			seenNative, seenExact := false, false
 			for u.More() {
 				key, err := u.Token()
 				if err != nil {
@@ -227,17 +233,26 @@ func validateNativeUnitHealthStateJSON(raw []byte) error {
 				if err := u.Decode(&value); err != nil {
 					return err
 				}
-				if !strings.EqualFold(key.(string), "native_health") {
-					continue
+				name := key.(string)
+				if strings.EqualFold(name, "exact_health") {
+					if seenExact || name != "exact_health" || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+						return fmt.Errorf("ambiguous/null legacy exact HP")
+					}
+					var hp LegacyExactUnitHealth
+					if err := json.Unmarshal(value, &hp); err != nil {
+						return err
+					}
+					seenExact, found = true, true
+				} else if strings.EqualFold(name, "native_health") {
+					if seenNative || name != "native_health" || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+						return fmt.Errorf("ambiguous/null native unit HP")
+					}
+					var hp NativeUnitHealth
+					if err := json.Unmarshal(value, &hp); err != nil {
+						return err
+					}
+					seenNative, found = true, true
 				}
-				if seen || key.(string) != "native_health" || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
-					return fmt.Errorf("ambiguous/null native unit HP")
-				}
-				var hp NativeUnitHealth
-				if err := json.Unmarshal(value, &hp); err != nil {
-					return err
-				}
-				seen, found = true, true
 			}
 		}
 	}

@@ -73,7 +73,7 @@ func (g *nativeWorldGrid) floodOccupants(ctx context.Context, index int) error {
 	}
 	for _, city := range append([]City(nil), g.state.Cities...) {
 		if city.TileID == tileID {
-			if err := DestroyNativeCity(ctx, g.state, city.ID); err != nil {
+			if err := destroyNativeCityInTrial(ctx, g.state, city.ID, g.runtime); err != nil {
 				return err
 			}
 		}
@@ -455,7 +455,7 @@ func (g *nativeWorldGrid) finishWarmingOccupants(ctx context.Context) error {
 			}
 			mask := definition.Mobility.Movement
 			if g.water(index) && mask&rules.NativeMoveSea == 0 || !g.water(index) && mask&rules.NativeMoveLand == 0 {
-				if err := DestroyNativeCity(ctx, g.state, city.ID); err != nil {
+				if err := destroyNativeCityInTrial(ctx, g.state, city.ID, g.runtime); err != nil {
 					return err
 				}
 				if movement != nil {

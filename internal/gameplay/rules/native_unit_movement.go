@@ -133,10 +133,22 @@ func CompileNativeUnitMovement(raw []byte) ([]RuntimeNativeUnitMovement, error) 
 	return out, nil
 }
 func validateNativeUnitMovementRuntime(runtime RuntimeRules) error {
+	if err := ValidateNativeUnitVision(runtime.NativeUnitVision); err != nil {
+		return err
+	}
 	if runtime.NativeUnitMovementVersion != "" && (runtime.NativeUnitMovementVersion != NativeUnitMovementVersion || runtime.NativeUnitHealthVersion != NativeUnitHealthVersion) {
 		return fmt.Errorf("native movement requires exact source HP and genuine physical birth")
 	}
 	for _, unit := range runtime.Units {
+		if err := ValidateNativeUnitBegin(unit.NativeBegin, unit.ID); err != nil {
+			return err
+		}
+		if p := unit.NativeBegin; p != nil {
+			m := unit.NativeMovement
+			if runtime.NativeSourceEventsVersion != NativeSourceEventsVersion || runtime.NativeUnitResetVersion != NativeUnitResetVersion || runtime.UnitActionStateVersion != OriginalUnitActionStateVersion || m == nil || m.SourceSHA256 != p.SourceSHA256 || m.SourceIndex != p.SourceIndex {
+				return fmt.Errorf("unit BeginTurn profile detached from source movement/reset identity")
+			}
+		}
 		if err := ValidateNativeUnitMovement(unit.NativeMovement, unit.ID); err != nil {
 			return err
 		}

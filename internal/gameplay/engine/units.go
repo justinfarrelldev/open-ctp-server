@@ -92,7 +92,7 @@ func applyUnitCommandContext(ctx context.Context, state *State, command Command,
 		if err != nil {
 			return "", err
 		}
-		return EventUnitMoved, moveUnit(state, command.ActorPlayerID, payload, runtime)
+		return EventUnitMoved, moveUnitContext(ctx, state, command.ActorPlayerID, payload, runtime)
 	case CommandFortify:
 		var payload unitPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
@@ -162,7 +162,7 @@ func applyUnitCommandContext(ctx context.Context, state *State, command Command,
 		if err := decodePayload(command.Payload, &payload); err != nil {
 			return "", err
 		}
-		return "unit.disembarked", disembark(state, command.ActorPlayerID, payload, runtime)
+		return "unit.disembarked", disembarkContext(ctx, state, command.ActorPlayerID, payload, runtime)
 	case CommandGiftUnit:
 		var payload giftUnitPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
@@ -193,7 +193,7 @@ func applyUnitCommandContext(ctx context.Context, state *State, command Command,
 		if err := decodePayload(command.Payload, &payload); err != nil {
 			return "", err
 		}
-		return nuclearAttack(state, command.ActorPlayerID, payload, runtime)
+		return nuclearAttackContext(ctx, state, command.ActorPlayerID, payload, runtime)
 	case CommandArmyCreate:
 		var payload armyCreatePayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
@@ -331,6 +331,10 @@ func playerHasAllPrerequisites(state State, playerID string, prerequisites []str
 }
 
 func applyUnitDefinition(unit *Unit, definition rules.RuntimeUnitDefinition, nativeMaximum ...float64) error {
+	legacyCurrent := unitCurrentHealth(*unit)
+	if unit.ExactHealth != nil && !validLegacyUnitHealth(*unit) {
+		return errors.New("invalid legacy exact HP during upgrade")
+	}
 	var exact float64
 	if unit.NativeHealth != nil {
 		current, err := CurrentUnitHealth(*unit)
@@ -395,6 +399,10 @@ func applyUnitDefinition(unit *Unit, definition rules.RuntimeUnitDefinition, nat
 		if err := SetNativeUnitHealth(unit, exact); err != nil {
 			return err
 		}
+	} else if unit.ExactHealth != nil {
+		if err := setLegacyExactHealth(unit, legacyCurrent*float64(unit.MaxHealth)/float64(oldMaxHealth)); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -452,6 +460,9 @@ func spaceLaunch(state *State, actorID string, payload spaceLaunchPayload) error
 }
 
 func nuclearAttack(state *State, actorID string, payload nuclearAttackPayload, runtime *rules.RuntimeRules) (string, error) {
+	return nuclearAttackContext(context.Background(), state, actorID, payload, runtime)
+}
+func nuclearAttackContext(ctx context.Context, state *State, actorID string, payload nuclearAttackPayload, runtime *rules.RuntimeRules) (string, error) {
 	unit, err := ownedUnit(state, actorID, payload.UnitID)
 	if err != nil || payload.TargetTileID == "" || unit.TransportID != "" || unit.InSpace || !hasEffect(unit.Effects, EffectNuclearAttack) {
 		return "", invalidUnitAction(err)
@@ -464,8 +475,11 @@ func nuclearAttack(state *State, actorID string, payload nuclearAttackPayload, r
 		removeUnitAndCargo(state, unit.ID)
 		return EventNuclearAttackFailed, nil
 	}
-	detonateNukeAtCity(state, city.ID, unit.ID, runtime)
-	removeUnitAndCargo(state, unit.ID)
+	unitID := unit.ID
+	if err := detonateNukeAtCityContext(ctx, state, city.ID, unitID, runtime); err != nil {
+		return "", err
+	}
+	removeUnitAndCargo(state, unitID)
 	return EventNuclearAttack, nil
 }
 
@@ -475,9 +489,20 @@ func cityProtectedFromNuclearAttack(state State, city City) bool {
 }
 
 func detonateNukeAtCity(state *State, cityID, sourceUnitID string, runtime *rules.RuntimeRules) {
+	if err := detonateNukeAtCityContext(context.Background(), state, cityID, sourceUnitID, runtime); err != nil {
+		state.NativePhysicalOrderError = err
+	}
+}
+func detonateNukeAtCityContext(ctx context.Context, state *State, cityID, sourceUnitID string, runtime *rules.RuntimeRules) error {
+	if ctx == nil || state == nil {
+		return ErrNativeEconomyUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	city, ok := cityByID(*state, cityID)
 	if !ok {
-		return
+		return nil
 	}
 	cityTileID := city.TileID
 	if city.Population >= 3 {
@@ -492,7 +517,13 @@ func detonateNukeAtCity(state *State, cityID, sourceUnitID string, runtime *rule
 		}
 		recordAICityPopulation(state, *city, previousPopulation)
 	} else {
-		removeCityByID(state, cityID)
+		if nativeWorldEcologyEnabled(runtime) {
+			if err := destroyNativeCityInTrial(ctx, state, cityID, runtime); err != nil {
+				return err
+			}
+		} else {
+			removeCityByID(state, cityID)
+		}
 	}
 	if tile := tilePointer(state, cityTileID); tile != nil {
 		tile.Pollution += nukePollution(runtime)
@@ -500,6 +531,10 @@ func detonateNukeAtCity(state *State, cityID, sourceUnitID string, runtime *rule
 	addNukeGlobalPollution(state, runtime)
 	resolveNukeBlastUnits(state, sourceUnitID, cityTileID)
 	resolveNukeBlastImprovements(state, cityTileID)
+	if state.NativePhysicalOrderError != nil {
+		return state.NativePhysicalOrderError
+	}
+	return ctx.Err()
 }
 
 func unitSpaceLaunchTurns(unit *Unit) int {
@@ -539,16 +574,40 @@ func unitHasRetailCapabilityMetadata(unit Unit) bool {
 }
 
 func moveUnit(state *State, actorID string, payload moveUnitPayload, runtime *rules.RuntimeRules) error {
+	return moveUnitContext(context.Background(), state, actorID, payload, runtime)
+}
+func moveUnitContext(ctx context.Context, state *State, actorID string, payload moveUnitPayload, runtime *rules.RuntimeRules) error {
 	var fuel *rules.RuntimeNativeNuclearAttack
 	if runtime != nil {
 		fuel = runtime.NativeNuclearAttack
 	}
-	return moveUnitWithNativeFuel(state, actorID, payload, runtime, fuel)
+	return moveUnitWithNativeFuelContext(ctx, state, actorID, payload, runtime, fuel)
 }
 func moveUnitWithNativeFuel(state *State, actorID string, payload moveUnitPayload, runtime *rules.RuntimeRules, nuclear *rules.RuntimeNativeNuclearAttack) error {
+	return moveUnitWithNativeFuelContext(context.Background(), state, actorID, payload, runtime, nuclear)
+}
+func moveUnitWithNativeFuelContext(ctx context.Context, state *State, actorID string, payload moveUnitPayload, runtime *rules.RuntimeRules, nuclear *rules.RuntimeNativeNuclearAttack) error {
+	if ctx == nil || state == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Check the original endpoint BEFORE native-fuel processing splits a path
+	// into one-step bodies. A recursive step is not fresh approval to attack.
+	if len(payload.Path) > 1 {
+		for _, id := range payload.Path[:len(payload.Path)-1] {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if city, known := cityByTile(*state, id); known && city.OwnerID != actorID {
+				return ErrObstructed
+			}
+		}
+	}
 	if nuclear != nil && len(payload.Path) > 1 {
 		for _, tile := range payload.Path {
-			if err := moveUnitWithNativeFuel(state, actorID, moveUnitPayload{UnitID: payload.UnitID, Path: []string{tile}}, runtime, nuclear); err != nil {
+			if err := moveUnitWithNativeFuelContext(ctx, state, actorID, moveUnitPayload{UnitID: payload.UnitID, Path: []string{tile}}, runtime, nuclear); err != nil {
 				return err
 			}
 			if _, alive := unitByID(*state, payload.UnitID); !alive {
@@ -610,6 +669,10 @@ func moveUnitWithNativeFuel(state *State, actorID string, payload moveUnitPayloa
 		if !ok || !state.adjacent(from, to) || !canEnterMovementTile(*state, runtime, actorID, movers, domains, to) {
 			return ErrObstructed
 		}
+		if city, foreign := cityByTile(*state, to.ID); foreign && city.OwnerID != actorID &&
+			barbarianAttackBlocked(*state, actorID, city.OwnerID) {
+			return ErrObstructed
+		}
 		cost, ok := terrainCost(*state, runtime, to.ID)
 		if !ok {
 			return ErrObstructed
@@ -649,6 +712,7 @@ func moveUnitWithNativeFuel(state *State, actorID string, payload moveUnitPayloa
 	for i, mover := range movers {
 		movingIDs[i] = mover.ID
 		beforePhysical := *mover
+		movementContact := prepareNativeSourceMovementContact(ctx, state, beforePhysical, payload.Path, runtime)
 		mover.TileID, mover.Fortified = from.ID, false
 		if nuclear == nil {
 			mover.Movement = budgets[i].Movement
@@ -664,12 +728,12 @@ func moveUnitWithNativeFuel(state *State, actorID string, payload moveUnitPayloa
 		}
 		mover.Asleep = false
 		recordCircumnavigationColumns(state, mover, visitedColumns, runtime)
-		if err := NativePhysicalUnitMutated(state, beforePhysical); err != nil {
+		if err := nativePhysicalUnitMutatedWithMovement(ctx, state, beforePhysical, movementContact); err != nil {
 			return err
 		}
 	}
 	recordDiplomaticTerritorialEntry(state, *unit, payload.Path)
-	if _, err := captureCityAt(state, actorID, from.ID, runtime); err != nil {
+	if _, err := captureMovementDestinationContext(ctx, state, actorID, from.ID, runtime); err != nil {
 		return err
 	}
 	if nuclear != nil {
@@ -775,10 +839,67 @@ func containsInt(values []int, target int) bool {
 	return false
 }
 
+// Shared accepted hostile movement (walking/landing) boundary. Mechanical
+// owner-reset/revolt primitives do NOT imply an attack; keep this separate from
+// captureCityAtContext, which is also used after combat already declared war.
+func captureMovementDestinationContext(ctx context.Context, state *State, actorID, tileID string, runtime *rules.RuntimeRules) (string, error) {
+	if ctx == nil || state == nil {
+		return "", ErrNativeSourceFrameUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	// The source lifecycle owns its attack regard and war bookkeeping.
+	// Earlier pins retain their published capture-only movement behavior.
+	if city, known := cityByTile(*state, tileID); nativeSourceTurnSelected(runtime) && known && city.OwnerID != actorID {
+		recordDiplomaticHotAttack(state, actorID, city.OwnerID)
+		if err := setWarStateContext(ctx, state, actorID, city.OwnerID, true); err != nil {
+			return "", err
+		}
+		if state.NativePhysicalOrderError != nil {
+			return "", state.NativePhysicalOrderError
+		}
+	}
+	return captureCityAtContext(ctx, state, actorID, tileID, runtime)
+}
+
 func captureCityAt(state *State, actorID, tileID string, runtimes ...*rules.RuntimeRules) (string, error) {
+	return captureCityAtContext(context.Background(), state, actorID, tileID, runtimes...)
+}
+
+func captureCityAtContext(ctx context.Context, state *State, actorID, tileID string, runtimes ...*rules.RuntimeRules) (string, error) {
+	if ctx == nil || state == nil {
+		return "", ErrNativeSourceFrameUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	var runtime *rules.RuntimeRules
 	if len(runtimes) > 0 {
 		runtime = runtimes[0]
+	}
+	if runtime == nil {
+		var err error
+		runtime, err = runtimeRulesForState(*state)
+		if err != nil {
+			return "", err
+		}
+	}
+	if nativeRouteLifecycleSelected(runtime) {
+		if state.NativeSourcePreflight || runtime.ContentHash != state.Rules.ContentHash {
+			return "", ErrNativeSourceFrameUnavailable
+		}
+		if err := nativeTradeHeader(*state, runtime); err != nil {
+			return "", err
+		}
+	}
+	// Selected source ownership/capital writers require an actual recipient.
+	// Preserve the existing unselected sparse legacy mechanic API; the command
+	// gateway independently validates its actor in BOTH profiles.
+	if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		if _, known := playerByIDValue(*state, actorID); !known {
+			return "", errors.New("capture owner is not an actual player")
+		}
 	}
 	for i := range state.Cities {
 		if state.Cities[i].TileID == tileID && state.Cities[i].OwnerID != actorID {
@@ -786,6 +907,16 @@ func captureCityAt(state *State, actorID, tileID string, runtimes ...*rules.Runt
 			defeatedOwnerID := state.Cities[i].OwnerID
 			defeatedCityCount := ownerCityCount(*state, defeatedOwnerID)
 			recapturedByFounder := state.Cities[i].FounderID != "" && state.Cities[i].FounderID == actorID
+			if nativeGaiaProfileEnabled(runtime) {
+				incoming := state.Cities[i]
+				incoming.Buildings = append([]Building(nil), incoming.Buildings...)
+				removeCapturedCapitolBuildings(&incoming)
+				incoming.OwnerID = actorID
+				if err := recordNativeGaiaCityTransfer(state, state.Cities[i], &incoming, runtime); err != nil {
+					return "", err
+				}
+				state.Cities[i].Buildings = incoming.Buildings
+			}
 			recordAICityObservation(state, AICityLost, state.Cities[i], state.Cities[i].Population)
 			removeCapturedCapitolBuildings(&state.Cities[i])
 			resetCapturedCityEffects(&state.Cities[i])
@@ -793,12 +924,22 @@ func captureCityAt(state *State, actorID, tileID string, runtimes ...*rules.Runt
 			discardPaidRush(&state.Cities[i])
 			state.Cities[i].ProductionBaseline = nil
 			transferNativeCityEconomy(state, &state.Cities[i], runtime, true, defeatedOwnerID)
+			if state.NativePhysicalOrderError != nil {
+				return "", state.NativePhysicalOrderError
+			}
 			recordAICityObservation(state, AICityCaptured, state.Cities[i], 0)
 			state.Cities[i].Governor = nil
 			normalizeCityConversionOwner(&state.Cities[i])
 			state.Cities[i].ConquestDistress = conquestDistressForOwner(*state, actorID)
-			state.TradeRoutes = removeTradeRoutesTouchingCity(state.TradeRoutes, cityID)
+			if !nativeRouteLifecycleSelected(runtime) {
+				state.TradeRoutes = removeTradeRoutesTouchingCity(state.TradeRoutes, cityID)
+			}
 			if err := transferCityWondersToOwner(state, cityID, actorID, runtime); err != nil {
+				return "", err
+			}
+			// UnitData::ResetCityOwner2009–2021 transfers wonder ownership BEFORE
+			// CityData's incoming/outgoing route kills. Payer stays the OLD payer.
+			if err := removeNativeCityTradeRoutesInTrial(ctx, state, cityID, NativeRouteRemovedOwnerChanged, runtime); err != nil {
 				return "", err
 			}
 			applyConqueredByForceFeat(state, actorID, defeatedOwnerID, defeatedCityCount, runtime)
@@ -846,6 +987,9 @@ func transferCityWondersToOwner(state *State, cityID, newOwnerID string, runtime
 			continue
 		}
 		oldOwnerID := wonder.OwnerID
+		if err := transferNativeGaiaWonder(state, *wonder, newOwnerID, runtime); err != nil {
+			return err
+		}
 		wonder.OwnerID = newOwnerID
 		if err := refreshNativeUnitHealthMaximums(state, oldOwnerID, runtime); err != nil {
 			return err
@@ -999,6 +1143,15 @@ func unitCargoClasses(unit Unit) []string {
 }
 
 func disembark(state *State, actorID string, payload disembarkPayload, runtime *rules.RuntimeRules) error {
+	return disembarkContext(context.Background(), state, actorID, payload, runtime)
+}
+func disembarkContext(ctx context.Context, state *State, actorID string, payload disembarkPayload, runtime *rules.RuntimeRules) error {
+	if ctx == nil || state == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	unit, err := ownedUnit(state, actorID, payload.UnitID)
 	if err != nil || unit.TransportID == "" {
 		return invalidUnitAction(err)
@@ -1007,6 +1160,9 @@ func disembark(state *State, actorID string, payload disembarkPayload, runtime *
 	to, found := tileByID(*state, payload.TileID)
 	from, originFound := tileByID(*state, transport.TileID)
 	if !ok || !found || !originFound || !state.adjacent(from, to) || !canEnterMovementTile(*state, runtime, actorID, []*Unit{unit}, []string{unit.Domain}, to) || stackCount(*state, to.ID) >= maxArmySize {
+		return ErrObstructed
+	}
+	if city, foreign := cityByTile(*state, to.ID); foreign && city.OwnerID != actorID && barbarianAttackBlocked(*state, actorID, city.OwnerID) {
 		return ErrObstructed
 	}
 	cost, ok := terrainCost(*state, runtime, to.ID)
@@ -1033,7 +1189,11 @@ func disembark(state *State, actorID string, payload disembarkPayload, runtime *
 	unit.TransportID, unit.TileID, unit.Movement = "", to.ID, after.Movement
 	unit.NativeMovement = after.NativeMovement
 	consumeFirstMove(unit)
-	return NativePhysicalUnitMutated(state, beforePhysical)
+	if err := NativePhysicalUnitMutated(state, beforePhysical); err != nil {
+		return err
+	}
+	_, err = captureMovementDestinationContext(ctx, state, actorID, to.ID, runtime)
+	return err
 }
 
 func cargoKeepsMovementAfterDisembark(unit Unit, transport Unit) bool {
@@ -1084,7 +1244,25 @@ func pirateTrade(state *State, actorID string, payload pirateTradePayload, runti
 	if err := spendSpecialMove(unit, runtime); err != nil {
 		return err
 	}
+	assignmentChanged := route.PiratingArmyID != unit.ArmyID
 	route.PiratingArmyID = unit.ArmyID
+	if assignmentChanged && !state.NativeSourcePreflight && runtime != nil && runtime.NativeColdwarHistoryVersion == rules.NativeColdwarHistoryVersion {
+		// SetPiratingArmy's StopPiracy violation belongs to the source-route
+		// owner, not both endpoints. Attribution needs that owner's actual sight.
+		victim := tradeRouteSourceOwner(*state, *route)
+		if victim != "" && !isBarbarianPlayer(*state, victim) && !isBarbarianPlayer(*state, actorID) {
+			attacker, err := observedNativePirateOwner(context.Background(), *state, victim, unit.ArmyID, MovementSight(*state, victim, false))
+			if err != nil {
+				attacker = ""
+			}
+			observeNativeColdwarOutcome(state, runtime, victim, attacker)
+		}
+	}
+	if army, known := armyByID(state, unit.ArmyID); known && army.NativeBegin != nil {
+		flags := *army.NativeBegin
+		flags.Pirating = true
+		army.NativeBegin = &flags
+	}
 	return nil
 }
 

@@ -112,6 +112,10 @@ func nativeProtocolParty(s State, actor string) (Player, error) {
 }
 func cloneDiplomaticProposal(p DiplomaticProposal) DiplomaticProposal {
 	p.Argument = p.FirstTerm().Argument
+	if p.InitialSecond != nil {
+		second := p.InitialSecond.Clone()
+		p.InitialSecond = &second
+	}
 	if p.Threat != nil {
 		v := *p.Threat
 		p.Threat = &v
@@ -203,8 +207,16 @@ func applyNativeDiplomacyCommand(s *State, c Command) (string, json.RawMessage, 
 }
 func proposeNativeAgreement(s *State, c Command) (string, json.RawMessage, error) {
 	var payload proposeAgreementPayload
-	if err := decodeDiplomaticObject(c.Payload, map[string]any{"proposal_id": &payload.ProposalID, "target_player_id": &payload.TargetPlayerID, "kind": &payload.Kind}, map[string]any{"advance_id": &payload.AdvanceID, "argument": &payload.Argument}); err != nil {
+	if err := decodeDiplomaticObject(c.Payload, map[string]any{"proposal_id": &payload.ProposalID, "target_player_id": &payload.TargetPlayerID, "kind": &payload.Kind}, map[string]any{"advance_id": &payload.AdvanceID, "argument": &payload.Argument, "initial_second": &payload.InitialSecond}); err != nil {
 		return "", nil, err
+	}
+	if payload.InitialSecond != nil {
+		if err := validateInitialCompoundState(*s); err != nil {
+			return "", nil, err
+		}
+		if err := validateNativeDiplomaticTerm(*s, *payload.InitialSecond); err != nil {
+			return "", nil, err
+		}
 	}
 	from, err := nativeProtocolParty(*s, c.ActorPlayerID)
 	if err != nil {
@@ -224,10 +236,17 @@ func proposeNativeAgreement(s *State, c Command) (string, json.RawMessage, error
 	if err := validateNativeDiplomaticTerm(*s, DiplomaticTerm{Kind: payload.Kind, AdvanceID: payload.AdvanceID, Argument: payload.Argument}); err != nil {
 		return "", nil, err
 	}
-	if payload.Kind == "offer-give-advance" {
-		n := nationForID(s, from.NationID)
-		if n == nil || !containsString(n.Advances, payload.AdvanceID) {
-			return "", nil, fmt.Errorf("cannot offer an unowned advance")
+	authored := DiplomaticProposal{Kind: payload.Kind, AdvanceID: payload.AdvanceID, Argument: payload.Argument, InitialSecond: payload.InitialSecond}
+	terms, err := authored.EffectiveOrderedTerms()
+	if err != nil {
+		return "", nil, err
+	}
+	for _, term := range terms {
+		if term.Kind == "offer-give-advance" {
+			n := nationForID(s, from.NationID)
+			if n == nil || !containsString(n.Advances, term.AdvanceID) {
+				return "", nil, fmt.Errorf("cannot offer an unowned advance")
+			}
 		}
 	}
 	d := nativeDirection(s.DiplomaticProtocol, from.ID, to.ID, true)
@@ -250,7 +269,7 @@ func proposeNativeAgreement(s *State, c Command) (string, json.RawMessage, error
 		}
 		removeNativePendingMessage(s, d.Latest.Proposal.ID)
 	}
-	proposal := DiplomaticProposal{ID: id, FromPlayerID: from.ID, ToPlayerID: to.ID, Kind: payload.Kind, AdvanceID: payload.AdvanceID, Argument: payload.Argument, CreatedTurn: s.Phase.Turn, ProtocolGeneration: generation}
+	proposal := DiplomaticProposal{InitialSecond: payload.InitialSecond, ID: id, FromPlayerID: from.ID, ToPlayerID: to.ID, Kind: payload.Kind, AdvanceID: payload.AdvanceID, Argument: payload.Argument, CreatedTurn: s.Phase.Turn, ProtocolGeneration: generation}
 	d.Generation = generation
 	d.Latest = &DiplomaticNegotiation{Proposal: proposal, Stage: diplomaticAwaitReceiver}
 	s.Proposals = append(s.Proposals, cloneDiplomaticProposal(proposal))
@@ -265,7 +284,7 @@ func counterNativeAgreement(s *State, c Command) (string, json.RawMessage, error
 		return "", nil, err
 	}
 	_, n := nativeNegotiation(s.DiplomaticProtocol, id)
-	if n == nil || n.Stage != diplomaticAwaitReceiver || n.Proposal.ToPlayerID != c.ActorPlayerID || n.Proposal.Counter != nil {
+	if n == nil || n.Stage != diplomaticAwaitReceiver || n.Proposal.ToPlayerID != c.ActorPlayerID || n.Proposal.Counter != nil || n.Proposal.InitialSecond != nil {
 		return "", nil, fmt.Errorf("counter lacks actual receiver initiative/birth")
 	}
 	if err := validateNativeDiplomaticTerm(*s, second); err != nil {
@@ -306,27 +325,20 @@ func respondNativeAgreement(s *State, c Command) (string, json.RawMessage, error
 		return "", nil, fmt.Errorf("native response initiative mismatch")
 	}
 	if payload.Accept {
-		first := n.Proposal.FirstTerm()
-		if err := validateNativeDiplomaticTerm(*s, first); err != nil {
+		terms, err := n.Proposal.EffectiveOrderedTerms()
+		if err != nil {
 			return "", nil, err
 		}
-		if n.Proposal.Counter != nil {
-			if err := validateNativeDiplomaticTerm(*s, n.Proposal.Counter.Second); err != nil {
+		for _, term := range terms {
+			if err := validateNativeDiplomaticTerm(*s, term); err != nil {
 				return "", nil, err
 			}
-		}
-		terms := []DiplomaticTerm{first}
-		if n.Proposal.Counter != nil {
-			terms = append(terms, n.Proposal.Counter.Second)
 		}
 		if err := preflightNativeDiplomaticTermEffects(*s, n.Proposal, terms); err != nil {
 			return "", nil, err
 		}
-		if err := enactNativeDiplomaticTerm(s, n.Proposal, first); err != nil {
-			return "", nil, err
-		}
-		if n.Proposal.Counter != nil {
-			if err := enactNativeDiplomaticTerm(s, n.Proposal, n.Proposal.Counter.Second); err != nil {
+		for _, term := range terms {
+			if err := enactNativeDiplomaticTerm(s, n.Proposal, term); err != nil {
 				return "", nil, err
 			}
 		}
@@ -395,8 +407,7 @@ func enactNativeDiplomaticTerm(s *State, proposal DiplomaticProposal, term Diplo
 		copy := proposal
 		copy.Kind = term.Kind
 		copy.AdvanceID = term.AdvanceID
-		enactResearchStop(s, relation, copy)
-		return nil
+		return enactResearchStop(s, relation, copy)
 	}
 	a, b := sortedPlayers(proposal.FromPlayerID, proposal.ToPlayerID)
 	pact := DiplomaticPact{A: a, B: b, Kind: term.Kind, FromPlayerID: proposal.FromPlayerID, ToPlayerID: proposal.ToPlayerID, Generation: proposal.ProtocolGeneration, StartedTurn: s.Phase.Turn}
@@ -444,6 +455,18 @@ func endNativeDiplomaticPactsForWar(s *State, a, b string) {
 		return
 	}
 	a, b = sortedPlayers(a, b)
+	if NativeDiplomaticPactActive(*s, a, b, "ceasefire") && s.NativeDiplomacy != nil {
+		// Source LogViolationEvent(CEASEFIRE) writes m_hotwarAttackedMe.
+		// The actual global date/violation callback is not joined here: lose
+		// the constructor sentinel for BOTH affected parties, never invent a
+		// date from the server year or silently preserve "never attacked".
+		for _, pair := range [][2]string{{a, b}, {b, a}} {
+			other, known := playerByIDValue(*s, pair[1])
+			if row := nativeDiplomaticParticipantFor(s, pair[0]); row != nil && row.Hotwar != nil && known && other.NativeIndex != nil && *other.NativeIndex >= 0 && *other.NativeIndex < len(row.Hotwar.Attacks) {
+				row.Hotwar.Attacks[*other.NativeIndex] = nil
+			}
+		}
+	}
 	for n := range s.DiplomaticProtocol.Pacts {
 		pact := &s.DiplomaticProtocol.Pacts[n]
 		if pact.A == a && pact.B == b && pact.EndedTurn == nil {
@@ -465,6 +488,12 @@ func endNativeDiplomaticPactsForWar(s *State, a, b string) {
 		for n := range relation.ResearchStops {
 			stop := &relation.ResearchStops[n]
 			if stop.EndedTurn == nil {
+				clock, err := closeNativeSourceAgreementClock(*s, stop.SourceClock)
+				if err != nil {
+					noteNativePhysicalMutation(s, err)
+					return
+				}
+				stop.SourceClock = clock
 				recordDiplomaticStopEnd(s, *stop)
 				round := s.Phase.Turn
 				stop.EndedTurn = &round

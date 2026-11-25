@@ -10,6 +10,9 @@ import (
 
 const ProductionQueuePolicyVersion = "ctp2-source-production-queue-v1"
 
+// NativeSourceRushBuyVersion binds a paid front to the native BuyFront callback.
+const NativeSourceRushBuyVersion = "ctp2-source-paid-rush-front-v1"
+
 // RuntimeProductionQueuePolicy selects queue-list/current-item semantics for
 // an actual supported owner clock. Source facts never grant execution authority.
 type RuntimeProductionQueuePolicy struct {
@@ -46,7 +49,11 @@ func validateProductionQueuePolicy(runtime RuntimeRules) error {
 	if err := validateProductionQueuePolicyFacts(p); err != nil {
 		return err
 	}
-	if runtime.ProductionTimingVersion != OwnerProductionCadenceVersion || runtime.ManagementTimingVersion != OriginalManagementTimingVersion {
+	legacy := runtime.ProductionTimingVersion == OwnerProductionCadenceVersion
+	// The selected native callbacks own their production clock; do not run the
+	// legacy owner cadence over the same state.
+	native := runtime.ProductionTimingVersion == "" && runtime.NativeSourceEventsVersion == NativeSourceEventsVersion && runtime.NativeTurnLifecycleVersion == NativeTurnLifecycleVersion && runtime.NativeController != nil && runtime.NativeController.Version == NativeParticipantLifecycleVersion && runtime.NativeEconomy != nil && runtime.NativeEconomy.Version == NativeEconomyVersionV2 && runtime.NativeEconomy.PipelineVersion == NativeEconomicPipelineV1 && runtime.NativeUnitHealthVersion == NativeUnitHealthVersion
+	if runtime.ManagementTimingVersion != OriginalManagementTimingVersion || (!legacy && !native) {
 		return fmt.Errorf("production queue policy requires a supported owner-production clock")
 	}
 	return nil

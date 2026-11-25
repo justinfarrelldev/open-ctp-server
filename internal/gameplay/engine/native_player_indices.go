@@ -6,7 +6,7 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-func validateNativePlayerIndices(state State) error {
+func validateNativePlayerIndices(state State, admitted ...*rules.RuntimeRules) error {
 	present := false
 	for _, player := range state.Players {
 		present = present || player.NativeIndex != nil
@@ -14,9 +14,12 @@ func validateNativePlayerIndices(state State) error {
 	if !present {
 		return nil
 	}
-	runtime, err := rules.CompileRuntime(state.Rules.Definitions, state.Rules.ContentHash)
+	runtime, err := nativeValidationRuntime(state, admitted)
 	if err != nil {
 		return err
+	}
+	if runtime == nil {
+		return fmt.Errorf("native player indices lack immutable runtime")
 	}
 	if runtime.PlayerIndexVersion != rules.OriginalPlayerIndexVersion {
 		return fmt.Errorf("native player indices lack immutable profile")

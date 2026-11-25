@@ -1,0 +1,182 @@
+package engine
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+const nativeUnitVisionVersion = "ctp2-source-unit-vision-v1"
+
+// Actual UnitData visibility fields and VisibilityDurationArray's two slots.
+// Nil is unknown, not an empty historical ring. Kept engine-private, never an
+// observation grant or AI-facing physical census.
+type NativeUnitVision struct {
+	Version   string    `json:"version"`
+	Direct    uint32    `json:"direct"`
+	Temporary uint32    `json:"temporary"`
+	Ever      uint32    `json:"ever"`
+	Radar     uint32    `json:"radar"`
+	Duration  [2]uint32 `json:"duration"`
+	Indices   uint32    `json:"indices"`
+}
+
+func (v *NativeUnitVision) UnmarshalJSON(raw []byte) error {
+	var fields struct {
+		Version   string   `json:"version"`
+		Direct    uint32   `json:"direct"`
+		Temporary uint32   `json:"temporary"`
+		Ever      uint32   `json:"ever"`
+		Radar     uint32   `json:"radar"`
+		Duration  []uint32 `json:"duration"`
+		Indices   uint32   `json:"indices"`
+	}
+	if err := decodeNativeEconomyCache(raw, &fields); err != nil {
+		return err
+	}
+	if fields.Version != nativeUnitVisionVersion || len(fields.Duration) != 2 {
+		return fmt.Errorf("invalid native unit vision history")
+	}
+	*v = NativeUnitVision{Version: fields.Version, Direct: fields.Direct, Temporary: fields.Temporary, Ever: fields.Ever, Radar: fields.Radar, Duration: [2]uint32{fields.Duration[0], fields.Duration[1]}, Indices: fields.Indices}
+	return nil
+}
+func cloneNativeUnitVision(v *NativeUnitVision) *NativeUnitVision {
+	if v == nil {
+		return nil
+	}
+	out := *v
+	return &out
+}
+
+// UnitData::BeginTurnVision1872. Fix AI083: index selects the slot, THEN mask
+// the requested viewer's bit. Neither another viewer's bits nor the whole slot
+// may be ORed into temporary visibility. No renderer/DirectPlay role invented.
+func (v *NativeUnitVision) begin(viewer uint, radar, standard bool) {
+	bit := uint32(1) << viewer
+	if v.Direct&bit != 0 {
+		v.Temporary |= bit
+	} else {
+		v.Temporary &^= bit
+		slot := (v.Indices >> viewer) & 1
+		v.Duration[slot] &^= bit
+		v.Indices ^= bit
+		slot ^= 1
+		v.Temporary |= v.Duration[slot] & bit
+		if radar && standard {
+			v.Temporary |= bit
+			v.Direct |= bit
+		}
+	}
+	v.Radar &^= bit
+}
+
+// Fresh UnitData ctor followed by the closed DoVision branch: no foreign
+// unit/city can enter the search, and the global wonder tracker is empty.
+// Live births or actual foreign discovery need their real writers, not census
+// reconstruction of old visibility. Invalidate any affected unjoined history.
+func initializeNativeUnitVisionAtBirth(s *State, u *Unit, r *rules.RuntimeRules, execution ...*nativeSourceResolutionSession) {
+	if r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
+		return
+	}
+	u.NativeVision = nil
+	if initializeNativeForeignUnitDiscovery(s, u, r) {
+		return
+	}
+	closed := s.Revision == 0 && s.EventSequence == 0 && s.Phase.Turn == 1 && s.NativeSourceTurn != nil && s.NativeSourceTurn.Generation == 1 && s.NativeSourceTurn.Stage == NativeSourceStagePlayerBegin && len(s.Wonders) == 0 && len(s.Overlays) == 0 && u.TransportID == "" && !u.InSpace && u.TileID != ""
+	if len(execution) == 1 && nativeSourceUnitCtorBound(s, u, execution[0]) && len(s.Wonders) == 0 && len(s.Overlays) == 0 && u.TransportID == "" && !u.InSpace && u.TileID != "" {
+		closed = true
+	}
+	for i := range s.Units {
+		if s.Units[i].OwnerID != u.OwnerID {
+			closed = false
+			s.Units[i].NativeVision = nil
+		}
+	}
+	for _, c := range s.Cities {
+		if c.OwnerID != u.OwnerID {
+			closed = false
+		}
+	}
+	if !closed {
+		invalidateNativeVisibilityHistories(s)
+		invalidateNativeContactsForUnjoinedVision(s, u.OwnerID)
+		return
+	}
+	p, known := playerByIDValue(*s, u.OwnerID)
+	if !known || p.NativeIndex == nil || *p.NativeIndex < 0 || *p.NativeIndex >= 32 {
+		return
+	}
+	bit := uint32(1) << uint(*p.NativeIndex)
+	u.NativeVision = &NativeUnitVision{Version: nativeUnitVisionVersion, Direct: bit, Temporary: bit, Ever: 1 | bit, Radar: bit}
+}
+
+// Preserve ordinary Unit decoding and the typed container-shape proof. Only
+// the optional source child gains strict parent admission, in the shared raw
+// guard projection (not a second custom decode of every legacy unit).
+func validateNativeUnitVisionStateJSON(raw []byte) error {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	token, err := d.Token()
+	if err != nil || token != json.Delim('{') {
+		return fmt.Errorf("native vision requires state object")
+	}
+	arrays, aliased, found := 0, false, false
+	for d.More() {
+		key, err := d.Token()
+		if err != nil {
+			return err
+		}
+		var value json.RawMessage
+		if err = d.Decode(&value); err != nil {
+			return err
+		}
+		if !strings.EqualFold(key.(string), "units") {
+			continue
+		}
+		arrays++
+		aliased = aliased || key != "units"
+		var units []json.RawMessage
+		if err = json.Unmarshal(value, &units); err != nil {
+			return err
+		}
+		for _, rawUnit := range units {
+			u := json.NewDecoder(bytes.NewReader(rawUnit))
+			token, err := u.Token()
+			if err != nil {
+				return err
+			}
+			if token != json.Delim('{') {
+				continue
+			}
+			seen := false
+			for u.More() {
+				key, err := u.Token()
+				if err != nil {
+					return err
+				}
+				var child json.RawMessage
+				if err = u.Decode(&child); err != nil {
+					return err
+				}
+				name := key.(string)
+				if !strings.EqualFold(name, "native_vision") {
+					continue
+				}
+				if seen || name != "native_vision" || bytes.Equal(bytes.TrimSpace(child), []byte("null")) {
+					return fmt.Errorf("ambiguous/null native unit vision")
+				}
+				var v NativeUnitVision
+				if err = json.Unmarshal(child, &v); err != nil {
+					return err
+				}
+				seen, found = true, true
+			}
+		}
+	}
+	if found && (arrays != 1 || aliased) {
+		return fmt.Errorf("ambiguous native unit vision envelope")
+	}
+	return nil
+}

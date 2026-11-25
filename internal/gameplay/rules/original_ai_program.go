@@ -10,10 +10,11 @@ import (
 // verifies and owns the complete graph once; composition never rereads files,
 // recompiles schemas or consults world/player state. It is not the AI driver.
 type OriginalAIProgram struct {
-	hash     string
-	schemas  map[string]aiRecordSchema
-	records  map[string]map[string]RetailRawRecord
-	ordinals map[string]map[string]int
+	hash              string
+	schemas           map[string]aiRecordSchema
+	records           map[string]map[string]RetailRawRecord
+	ordinals          map[string]map[string]int
+	orderedIdentities map[string][]originalAIRecordIdentity
 }
 
 func NewOriginalAIProgram(catalog OriginalAICatalog) (*OriginalAIProgram, error) {
@@ -29,7 +30,12 @@ func NewOriginalAIProgram(catalog OriginalAICatalog) (*OriginalAIProgram, error)
 	if err != nil {
 		return nil, err
 	}
-	program := &OriginalAIProgram{hash: hash, schemas: schemas, records: make(map[string]map[string]RetailRawRecord), ordinals: make(map[string]map[string]int)}
+	program := &OriginalAIProgram{
+		hash: hash, schemas: schemas,
+		records:           make(map[string]map[string]RetailRawRecord),
+		ordinals:          make(map[string]map[string]int),
+		orderedIdentities: make(map[string][]originalAIRecordIdentity),
+	}
 	for _, file := range owned.Files {
 		for _, record := range file.Records {
 			if program.records[record.Kind] == nil {
@@ -39,6 +45,7 @@ func NewOriginalAIProgram(catalog OriginalAICatalog) (*OriginalAIProgram, error)
 			key := strings.ToLower(record.ID)
 			program.ordinals[record.Kind][key] = len(program.records[record.Kind])
 			program.records[record.Kind][key] = record
+			program.orderedIdentities[record.Kind] = append(program.orderedIdentities[record.Kind], originalAIRecordIdentity{key: key, id: record.ID})
 		}
 	}
 	return program, nil

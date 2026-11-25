@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"sort"
 	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
@@ -21,6 +22,7 @@ const (
 	NativeSourceStagePhysicalOutcomes   NativeSourceStage = "physical-outcomes"
 	NativeSourceStagePlayerBegin        NativeSourceStage = "player-begin"
 	NativeSourceStageCallback           NativeSourceStage = "source-callback"
+	NativeSourceStageDispatch           NativeSourceStage = "source-dispatch"
 )
 
 var ErrNativeSourceFrameUnavailable = errors.New("native source execution frame unavailable")
@@ -29,15 +31,23 @@ var ErrNativeSourceTurnCallbacksUnavailable = errors.New("native source end/year
 // Canonical ordinary engine chronology, shared by human and AI. It is not a
 // private policy cursor, inferred intent year, or a caller permission flag.
 type NativeSourceTurnState struct {
-	Events          *NativeSourceEventFrontier `json:"events,omitempty"`
-	Version         string                     `json:"version"`
-	RulesHash       string                     `json:"rules_hash"`
-	Turn            int                        `json:"turn"`
-	Generation      uint64                     `json:"generation"`
-	Stage           NativeSourceStage          `json:"stage"`
-	Actor           string                     `json:"actor"`
-	EnteredRevision int64                      `json:"entered_revision"`
-	EnteredSequence int64                      `json:"entered_sequence"`
+	HostContext          *ownedNativeSourceHostContext  `json:"host_context,omitempty"`
+	FortifyTriggersEmpty *bool                          `json:"fortify_triggers_empty,omitempty"`
+	YearlyTriggersEmpty  *bool                          `json:"yearly_triggers_empty,omitempty"`
+	StopPlayer           *int32                         `json:"stop_player,omitempty"`
+	Director             *NativeSourceDirectorState     `json:"director,omitempty"`
+	Wormhole             *NativeSourceWormholeState     `json:"wormhole,omitempty"`
+	Scheduler            *NativeSourceSchedulerState    `json:"scheduler,omitempty"`
+	EmpireBounds         *NativeSourceEmpireBoundsState `json:"empire_bounds,omitempty"`
+	Events               *NativeSourceEventFrontier     `json:"events,omitempty"`
+	Version              string                         `json:"version"`
+	RulesHash            string                         `json:"rules_hash"`
+	Turn                 int                            `json:"turn"`
+	Generation           uint64                         `json:"generation"`
+	Stage                NativeSourceStage              `json:"stage"`
+	Actor                string                         `json:"actor"`
+	EnteredRevision      int64                          `json:"entered_revision"`
+	EnteredSequence      int64                          `json:"entered_sequence"`
 }
 
 func (p *NativeSourceTurnState) UnmarshalJSON(raw []byte) error {
@@ -54,7 +64,18 @@ func cloneNativeSourceTurn(p *NativeSourceTurnState) *NativeSourceTurnState {
 		return nil
 	}
 	copy := *p
+	copy.HostContext = copyMapValue(p.HostContext)
+	copy.StopPlayer = copyMapValue(p.StopPlayer)
+	copy.YearlyTriggersEmpty = copyMapValue(p.YearlyTriggersEmpty)
+	copy.FortifyTriggersEmpty = copyMapValue(p.FortifyTriggersEmpty)
+	if p.Wormhole != nil {
+		world := *p.Wormhole
+		copy.Wormhole = &world
+	}
+	copy.Director = cloneNativeSourceDirector(p.Director)
 	copy.Events = cloneNativeSourceEvents(p.Events)
+	copy.EmpireBounds = cloneNativeSourceEmpireBounds(p.EmpireBounds)
+	copy.Scheduler = cloneNativeSourceScheduler(p.Scheduler)
 	return &copy
 }
 
@@ -91,8 +112,18 @@ func validateNativeSourceTurn(state State, runtime *rules.RuntimeRules) error {
 	if !nativeSourceTurnSelected(runtime) || p.Version != rules.NativeTurnLifecycleVersion || p.RulesHash != state.Rules.ContentHash || p.Turn != state.Phase.Turn || p.Turn < 1 || p.Generation == 0 || p.EnteredRevision < 0 || p.EnteredRevision > state.Revision || p.EnteredSequence < 0 || p.EnteredSequence > state.EventSequence {
 		return fmt.Errorf("invalid native actual source frame header/frontier")
 	}
+	if err := validateNativeSourceHostContext(state, runtime); err != nil {
+		return err
+	}
+	if p.StopPlayer != nil && (*p.StopPlayer < 0 || *p.StopPlayer >= rules.OriginalMaxPlayers) {
+		return fmt.Errorf("invalid source stop-player index")
+	}
 	switch p.Stage {
 	case NativeSourceStagePlayerBegin, NativeSourceStagePhysicalResolution, NativeSourceStagePhysicalOutcomes:
+	case NativeSourceStageDispatch:
+		if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || p.Events == nil || p.Events.Current != nil || p.Events.Pause != "" || p.Actor != p.Events.SelectedActor {
+			return ErrNativeSourceFrameUnavailable
+		}
 	case NativeSourceStageCallback:
 		if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || p.Events == nil || p.Events.Current == nil {
 			return ErrNativeSourceFrameUnavailable
@@ -103,7 +134,7 @@ func validateNativeSourceTurn(state State, runtime *rules.RuntimeRules) error {
 	if p.Generation == 1 {
 		first, index := "", rules.OriginalMaxPlayers
 		for _, player := range state.Players {
-			if player.NativeIndex == nil || *player.NativeIndex >= index {
+			if player.NativeIndex == nil || *player.NativeIndex == 0 || *player.NativeIndex >= index {
 				continue
 			}
 			birth, err := nativeDiplomaticGenesisFor(state, player.ID, runtime)
@@ -124,9 +155,38 @@ func validateNativeSourceTurn(state State, runtime *rules.RuntimeRules) error {
 	if err != nil || birth == nil || birth.BirthTurn > p.Turn || birth.BirthRevision > p.EnteredRevision || birth.BirthSequence > p.EnteredSequence {
 		return fmt.Errorf("native source frame lacks actual participant birth")
 	}
+	if err := validateNativeSourceDirector(state, runtime); err != nil {
+		return err
+	}
+	if err := validateNativeSourceSchedulerState(state, runtime); err != nil {
+		return err
+	}
+	if err := validateNativeSourceEmpireBounds(state, runtime); err != nil {
+		return err
+	}
+	if err := validateNativeSourceWormhole(state, runtime); err != nil {
+		return err
+	}
 	return validateNativeSourceEvents(state, runtime)
 }
 func InitializeNativeSourceTurn(state *State) error {
+	return InitializeNativeSourceTurnWithOptions(context.Background(), state, NativeSourceTurnOptions{})
+}
+
+// InitializeNativeSourceTurnWithOptions is a trusted fresh-start constructor.
+// Standalone means no retail network/host/client, hotseat or email branch and
+// the ordinary StartNegotiations default foreigner argument -1.
+func InitializeNativeSourceTurnWithOptions(ctx context.Context, state *State, options NativeSourceTurnOptions) error {
+	if ctx == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if options.HostPolicy != "" && options.HostPolicy != NativeSourceHostStandaloneHeadless {
+		return ErrNativeSourceFrameUnavailable
+	}
+
 	if state == nil || state.NativeSourceTurn != nil || state.Revision != 0 || state.EventSequence != 0 || state.Phase.Turn != 1 || len(state.Units) != 0 || len(state.Cities) != 0 || len(state.Armies) != 0 || state.AIObservationTrace != nil {
 		return fmt.Errorf("native source turn requires actual fresh pre-unit construction")
 	}
@@ -152,7 +212,10 @@ func InitializeNativeSourceTurn(state *State) error {
 		if err := physicalBirthAtCurrent(*state, player.ID); err != nil {
 			return err
 		}
-		if *player.NativeIndex < index {
+		// SelectedItem::SelectedItem137 starts normal slot1, not barbarians0.
+		// If a headless admitted roster has gaps, choose its first normal slot
+		// safely instead of dereferencing a nonexistent source slot1.
+		if *player.NativeIndex > 0 && *player.NativeIndex < index {
 			index, actor = *player.NativeIndex, player.ID
 		}
 	}
@@ -161,14 +224,98 @@ func InitializeNativeSourceTurn(state *State) error {
 	}
 	candidate := *state
 	candidate.NativeSourceTurn = &NativeSourceTurnState{Version: rules.NativeTurnLifecycleVersion, RulesHash: state.Rules.ContentHash, Turn: state.Phase.Turn, Generation: 1, Stage: NativeSourceStagePlayerBegin, Actor: actor, EnteredRevision: state.Revision, EnteredSequence: state.EventSequence}
+	if options.HostPolicy != "" {
+		if state.AIControl == nil || runtime.NativeController == nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		candidate.NativeSourceTurn.HostContext = &ownedNativeSourceHostContext{Version: nativeSourceHostContextVersion, Policy: options.HostPolicy, GameID: state.AIControl.GameID, RulesHash: state.Rules.ContentHash, CatalogHash: runtime.NativeController.CatalogHash, BirthGeneration: 1, BirthTurn: 1}
+	}
+	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		// SelectedItem137 starts at normal1 and links ascending source slots,
+		// then the vandals0 slot. Opaque/lexical account IDs are not this ring.
+		ordered := append([]Player(nil), state.Players...)
+		sort.Slice(ordered, func(i, j int) bool {
+			a, b := *ordered[i].NativeIndex, *ordered[j].NativeIndex
+			if a == 0 {
+				return false
+			}
+			if b == 0 {
+				return true
+			}
+			return a < b
+		})
+		candidate.Phase.ActivePlayerOrder = make([]string, 0, len(ordered))
+		for _, p := range ordered {
+			candidate.Phase.ActivePlayerOrder = append(candidate.Phase.ActivePlayerOrder, p.ID)
+		}
+		candidate.Phase.ActivePlayerIndex = 0
+		// NewTurnCount.cpp87 initializes sm_the_stop_player to1. Later
+		// SetStopPlayer/actor-year transitions require their real writers;
+		// old missing history is never inferred from a server phase mode.
+		stop := int32(1)
+		candidate.NativeSourceTurn.StopPlayer = &stop
+		// Fresh SlicEngine legacy trigger lists are constructed empty. Source
+		// has no callers of SlicEngine::AddTrigger; symbol/GEV hooks are distinct.
+		// This is a constructor fact, never an inference on old loaded state.
+		emptyYearly := true
+		candidate.NativeSourceTurn.YearlyTriggersEmpty = &emptyYearly
+		emptyFortify := true
+		candidate.NativeSourceTurn.FortifyTriggersEmpty = &emptyFortify
+		candidate.NativeSourceTurn.Director = &NativeSourceDirectorState{Version: nativeSourceDirectorVersion, Queue: []NativeSourceBeginSchedulerAction{}, GameActions: &NativeSourceGameActions{}}
+		candidate.NativeSourceTurn.EmpireBounds = newNativeSourceEmpireBounds()
+		// gameinit.cpp1868 fresh-host constructor, NOT current nil inference.
+		candidate.NativeSourceTurn.Wormhole = &NativeSourceWormholeState{Version: nativeSourceWormholeVersion, Presence: "absent"}
+	}
+	if runtime.NativeSourceSchedulerVersion == rules.NativeSourceSchedulerVersion {
+		program, err := runtime.NativeController.Program()
+		if err != nil {
+			return err
+		}
+		ids := []string{}
+		for _, record := range program.Records("Goal") {
+			ids = append(ids, record.Record.ID)
+		}
+		candidate.NativeSourceTurn.Scheduler = newNativeSourceScheduler(ids...)
+		// This constructor has not imported source army-agent registration.
+		// Existing physical units/armies cannot certify empty scheduler lists.
+		// Preserve UNKNOWN for their slots until the genuine producer joins.
+		for _, player := range candidate.Players {
+			if player.NativeIndex == nil {
+				continue
+			}
+			positive := false
+			for _, unit := range candidate.Units {
+				if unit.OwnerID == player.ID {
+					positive = true
+					break
+				}
+			}
+			if !positive {
+				for _, army := range candidate.Armies {
+					if army.OwnerID == player.ID {
+						positive = true
+						break
+					}
+				}
+			}
+			if positive {
+				candidate.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work = nil
+				candidate.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].InitialSquadBirths = nil
+			}
+		}
+	}
 	if err := initializeNativeMapIntelligence(&candidate, runtime); err != nil {
 		return err
 	}
 	if err := validateNativeSourceTurn(candidate, runtime); err != nil {
 		return err
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	state.NativeMapIntelligence = candidate.NativeMapIntelligence
 	state.NativeSourceTurn = candidate.NativeSourceTurn
+	state.Phase = candidate.Phase
 	return nil
 }
 func CurrentNativeSourceExecutionFrame(state State) (NativeSourceExecutionFrame, error) {

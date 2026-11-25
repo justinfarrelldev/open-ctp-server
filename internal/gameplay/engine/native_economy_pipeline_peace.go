@@ -50,7 +50,10 @@ func validateNativePlayerPeace(state State, nation Nation) error {
 	return nil
 }
 func captureNativePlayerPeace(i *NativeEconomicInspector, actor string, g map[string]float64) (*NativePlayerPeaceState, error) {
-	overseas, war, err := i.ownPeaceTerms(context.Background(), actor, g)
+	return captureNativePlayerPeaceContext(context.Background(), i, actor, g)
+}
+func captureNativePlayerPeaceContext(ctx context.Context, i *NativeEconomicInspector, actor string, g map[string]float64) (*NativePlayerPeaceState, error) {
+	overseas, war, err := i.ownPeaceTerms(ctx, actor, g)
 	if err != nil {
 		return nil, err
 	}

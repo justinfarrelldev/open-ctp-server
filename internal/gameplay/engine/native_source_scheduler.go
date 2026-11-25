@@ -1,0 +1,363 @@
+package engine
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"reflect"
+	"slices"
+	"strings"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+const maxNativeSourceGoals = 65536
+
+// This is the ONE scheduler goal registry of the explicitly selected native
+// source profile. Earlier observer-controller scheduler_runtime checkpoints are
+// not imported, re-labelled or used as a second source scheduler authority.
+// Human source schedulers exist too; they do not require AI controller work.
+type NativeSourceSchedulerState struct {
+	NeededTransport  []int32                     `json:"needed_transport,omitempty"`
+	Version          string                      `json:"version"`
+	NextGoalSequence uint64                      `json:"next_goal_sequence"`
+	Slots            []NativeSourceSchedulerSlot `json:"slots"`
+}
+type NativeSourceSchedulerSlot struct {
+	InitialSquadBirths *NativeSourceInitialSquadBirthArchive `json:"initial_squad_births,omitempty"`
+	Work               *NativeSourceSchedulerWork            `json:"work,omitempty"`
+	Goals              []NativeSourceGoal                    `json:"goals"`
+	NewGoals           []NativeSourceGoal                    `json:"new_goals"`
+}
+type NativeSourceGoal struct {
+	SettlementValue     *float64                      `json:"settlement_value,omitempty"`
+	SettlementEstimated bool                          `json:"settlement_estimated,omitempty"`
+	TargetCityID        string                        `json:"target_city_id,omitempty"`
+	Evaluation          *NativeSourceGoalEvaluation   `json:"evaluation,omitempty"`
+	Sequence            uint64                        `json:"sequence"`
+	TypeID              string                        `json:"type_id"`
+	TypeIndex           int                           `json:"type_index"`
+	X                   int                           `json:"x"`
+	Y                   int                           `json:"y"`
+	Created             NativeSourceCallbackReference `json:"created"`
+}
+
+// A plan argument only, not a persisted callback grant or ordinary-body receipt.
+type NativeSourcePositionGoal struct {
+	TypeID              string
+	X, Y                int
+	SettlementValue     *float64
+	SettlementEstimated bool
+}
+
+func (p *NativeSourceSchedulerState) UnmarshalJSON(raw []byte) error {
+	type plain NativeSourceSchedulerState
+	var next plain
+	if err := decodeNativeGenesisObject(raw, &next); err != nil {
+		return err
+	}
+	*p = NativeSourceSchedulerState(next)
+	return nil
+}
+func (p *NativeSourceSchedulerSlot) UnmarshalJSON(raw []byte) error {
+	type plain NativeSourceSchedulerSlot
+	var next plain
+	if err := decodeNativeGenesisObject(raw, &next); err != nil {
+		return err
+	}
+	*p = NativeSourceSchedulerSlot(next)
+	return nil
+}
+func (p *NativeSourceGoal) UnmarshalJSON(raw []byte) error {
+	type plain NativeSourceGoal
+	var next plain
+	if err := decodeNativeGenesisObject(raw, &next); err != nil {
+		return err
+	}
+	*p = NativeSourceGoal(next)
+	return nil
+}
+func cloneNativeSourceSchedulerSlot(p NativeSourceSchedulerSlot) NativeSourceSchedulerSlot {
+	p.Goals = slices.Clone(p.Goals)
+	p.NewGoals = slices.Clone(p.NewGoals)
+	for i := range p.Goals {
+		p.Goals[i].Evaluation = cloneNativeSourceGoalEvaluation(p.Goals[i].Evaluation)
+		p.Goals[i].SettlementValue = copyMapValue(p.Goals[i].SettlementValue)
+	}
+	for i := range p.NewGoals {
+		p.NewGoals[i].Evaluation = cloneNativeSourceGoalEvaluation(p.NewGoals[i].Evaluation)
+		p.NewGoals[i].SettlementValue = copyMapValue(p.NewGoals[i].SettlementValue)
+	}
+	p.Work = cloneNativeSourceSchedulerWork(p.Work)
+	p.InitialSquadBirths = cloneNativeSourceInitialSquadBirthArchive(p.InitialSquadBirths)
+	return p
+}
+func cloneNativeSourceScheduler(p *NativeSourceSchedulerState) *NativeSourceSchedulerState {
+	if p == nil {
+		return nil
+	}
+	next := *p
+	next.NeededTransport = slices.Clone(p.NeededTransport)
+	next.Slots = slices.Clone(p.Slots)
+	for i := range next.Slots {
+		next.Slots[i] = cloneNativeSourceSchedulerSlot(p.Slots[i])
+	}
+	return &next
+}
+func newNativeSourceScheduler(goalIDs ...string) *NativeSourceSchedulerState {
+	p := &NativeSourceSchedulerState{NeededTransport: make([]int32, rules.OriginalMaxPlayers), Version: rules.NativeSourceSchedulerVersion, NextGoalSequence: 1, Slots: make([]NativeSourceSchedulerSlot, rules.OriginalMaxPlayers)}
+	for i := range p.Slots {
+		p.Slots[i] = NativeSourceSchedulerSlot{InitialSquadBirths: newNativeSourceInitialSquadBirthArchive(), Work: newNativeSourceSchedulerWork(goalIDs...), Goals: []NativeSourceGoal{}, NewGoals: []NativeSourceGoal{}}
+	}
+	return p
+}
+func nativePositionGoalDefinition(program *rules.OriginalAIProgram, id string, callback NativeSourceCallbackKind) (rules.OriginalAIIndexedRecord, bool) {
+	record, known := program.Record("Goal", id)
+	if !known || record.Record.ID != id {
+		return record, false
+	}
+	targets := record.Record.Values("TargetType")
+	switch callback {
+	case NativeSourceCallbackCreateCityGoals:
+		return nativeOwnerCityGoalDefinition(program, id)
+	case NativeSourceCallbackExploreTargets:
+		return record, slices.Contains(targets, "Unexplored")
+	case NativeSourceCallbackSettleTargets:
+		return record, slices.Contains(targets, "SettleLand") || slices.Contains(targets, "SettleSea")
+	case NativeSourceCallbackMiscTargets:
+		return record, slices.Contains(targets, "GoodyHut") || slices.Contains(targets, "ChokePoint")
+	}
+	return record, false
+}
+func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
+	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Scheduler == nil {
+		return nil
+	}
+	p := s.NativeSourceTurn.Scheduler
+	if r == nil || r.NativeSourceSchedulerVersion != rules.NativeSourceSchedulerVersion || r.NativeController == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || p.Version != rules.NativeSourceSchedulerVersion || p.NextGoalSequence == 0 || len(p.Slots) != rules.OriginalMaxPlayers {
+		return fmt.Errorf("invalid native source scheduler header")
+	}
+	if s.NativeSourceTurn.Events == nil && p.NextGoalSequence != 1 {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if s.AIControl != nil {
+		for _, work := range s.AIControl.Players {
+			var root map[string]json.RawMessage
+			if err := json.Unmarshal(work.Data, &root); err != nil {
+				return err
+			}
+			for key := range root {
+				if strings.EqualFold(key, "scheduler_runtime") {
+					return fmt.Errorf("native source scheduler cannot import observer scheduler authority")
+				}
+			}
+		}
+	}
+	if p.NeededTransport != nil {
+		if len(p.NeededTransport) != rules.OriginalMaxPlayers {
+			return fmt.Errorf("source needed-transport cache requires32 slots")
+		}
+		for _, n := range p.NeededTransport {
+			if n != 0 {
+				// Only actual Squad_Strength construction is joined so far.
+				// Match_Resources needed-strength writers must be ported before
+				// positive historical cache values become admissible.
+				return fmt.Errorf("positive source needed-transport writer unavailable")
+			}
+		}
+	}
+	if err := validateNativeSourceInitialSquadBirths(s, r); err != nil {
+		return err
+	}
+	if err := validateNativeSourceSchedulerWork(s, r); err != nil {
+		return err
+	}
+	program, err := r.NativeController.Program()
+	if err != nil {
+		return err
+	}
+	seen := map[uint64]bool{}
+	cityGoals := map[struct {
+		serial            uint64
+		actor, city, kind string
+	}]bool{}
+	count := 0
+	for index, slot := range p.Slots {
+		if slot.Goals == nil || slot.NewGoals == nil {
+			return fmt.Errorf("unknown native scheduler goal class")
+		}
+		for groupIndex, group := range [][]NativeSourceGoal{slot.Goals, slot.NewGoals} {
+			previous := uint64(0)
+			for _, goal := range group {
+				if groupIndex == 1 && goal.Sequence <= previous {
+					return fmt.Errorf("source pending goals lost insertion order")
+				}
+				previous = goal.Sequence
+				if s.NativeSourceTurn.Events == nil {
+					return ErrNativeSourceFrameUnavailable
+				}
+				count++
+				if count > maxNativeSourceGoals || goal.Sequence == 0 || goal.Sequence >= p.NextGoalSequence || seen[goal.Sequence] {
+					return fmt.Errorf("invalid native source goal lifetime/size")
+				}
+				seen[goal.Sequence] = true
+				ref := goal.Created
+				if goal.SettlementValue != nil {
+					value := *goal.SettlementValue
+					if ref.Callback != NativeSourceCallbackSettleTargets || math.IsNaN(value) || math.IsInf(value, 0) || value < math.MinInt32 || value > math.MaxInt32 {
+						return fmt.Errorf("unbound source settlement score")
+					}
+				} else if goal.SettlementEstimated {
+					return fmt.Errorf("unknown settlement score marked estimated")
+				}
+				cityOrigin := ref.EventKind == NativeSourceEventCreateCity && ref.Callback == NativeSourceCallbackCreateCityGoals
+				if cityOrigin {
+					if !physicalBodyToken(goal.TargetCityID) || goal.TargetCityID != ref.SubjectID {
+						return fmt.Errorf("source city goal lost target origin")
+					}
+					key := struct {
+						serial            uint64
+						actor, city, kind string
+					}{ref.EventSerial, ref.Actor, goal.TargetCityID, goal.TypeID}
+					if cityGoals[key] {
+						return fmt.Errorf("duplicate source city goal origin")
+					}
+					cityGoals[key] = true
+				} else if goal.TargetCityID != "" {
+					return fmt.Errorf("position goal has city origin")
+				}
+				definition, known := nativePositionGoalDefinition(program, goal.TypeID, ref.Callback)
+				if !known || definition.Ordinal != goal.TypeIndex {
+					return fmt.Errorf("native source goal lost pinned target definition")
+				}
+				if s.Topology == nil {
+					return ErrNativeSourceFrameUnavailable
+				}
+				if err := s.Topology.Validate(); err != nil {
+					return err
+				}
+				if goal.X < 0 || goal.Y < 0 || goal.X >= s.Topology.Width || goal.Y >= s.Topology.Height {
+					return fmt.Errorf("native source goal outside public world")
+				}
+				player, exists := playerByIDValue(s, ref.Actor)
+				if !exists || player.NativeIndex == nil || *player.NativeIndex != index {
+					return fmt.Errorf("native source goal assigned to another source slot")
+				}
+				cursor, err := nativeParticipantCursorFor(s, ref.Actor, r)
+				if err != nil || cursor == nil || cursor.SourceRound == nil {
+					return ErrNativeSourceFrameUnavailable
+				}
+				ordinal, known := nativeSourceCallbackOrdinal(ref.EventKind, ref.Callback)
+				if !known || ref.CallbackOrdinal != ordinal || (!cityOrigin && ref.EventKind != NativeSourceEventBeginTurn) || ref.Actor != ref.EventActor || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != s.Rules.ContentHash || ref.ProgramHash != program.ContentHash() || ref.NativeIdentityHash != cursor.NativeIdentityHash || ref.FrameStage != NativeSourceStageCallback || ref.MatchCycle != 0 {
+					return fmt.Errorf("unbound source scheduler goal origin")
+				}
+				if ref.EventSerial == 0 || ref.EventSerial >= s.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > s.NativeSourceTurn.Generation || ref.FrameTurn < cursor.Genesis.Turn || ref.FrameTurn > s.Phase.Turn || ref.PlayerRound < 0 || ref.PlayerRound > *cursor.SourceRound || ref.ParticipantInvocation == 0 || ref.ParticipantInvocation > cursor.Invocation {
+					return fmt.Errorf("invalid source scheduler goal chronology")
+				}
+			}
+		}
+	}
+	return nil
+}
+func OwnNativeSourceScheduler(s State, actor string) (*NativeSourceSchedulerSlot, bool, error) {
+	if s.NativeSourcePreflight {
+		return nil, false, ErrNativeSourceFrameUnavailable
+	}
+	r, err := runtimeRulesForState(s)
+	if err != nil {
+		return nil, false, err
+	}
+	if err := validateNativeSourceTurn(s, r); err != nil {
+		return nil, false, err
+	}
+	player, known := playerByIDValue(s, actor)
+	if !known || player.NativeIndex == nil || *player.NativeIndex < 0 || *player.NativeIndex >= rules.OriginalMaxPlayers {
+		return nil, false, ErrNativeSourceFrameUnavailable
+	}
+	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Scheduler == nil {
+		return nil, false, nil
+	}
+	slot := cloneNativeSourceSchedulerSlot(s.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex])
+	return &slot, true, nil
+}
+func nativeSourceActiveGoalCount(s State, actor, typeID string, r *rules.RuntimeRules) (int, error) {
+	if err := validateNativeSourceSchedulerState(s, r); err != nil {
+		return 0, err
+	}
+	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Scheduler == nil {
+		return 0, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	player, known := playerByIDValue(s, actor)
+	if !known || player.NativeIndex == nil || *player.NativeIndex < 0 || *player.NativeIndex >= rules.OriginalMaxPlayers {
+		return 0, ErrNativeSourceFrameUnavailable
+	}
+	count := 0
+	for _, goal := range s.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Goals {
+		if goal.TypeID == typeID {
+			count++
+		}
+	}
+	return count, nil
+}
+
+// Scheduler::Add_New_Goal916 ONLY appends to m_new_goals. It neither activates
+// a class, deduplicates, bids, executes bodies nor changes CountGoalsOfType.
+func (s *nativeSourceResolutionSession) appendSourcePositionGoals(ref NativeSourceCallbackReference, inputs []NativeSourcePositionGoal) error {
+	ownedInputs := slices.Clone(inputs)
+	for i := range ownedInputs {
+		ownedInputs[i].SettlementValue = copyMapValue(inputs[i].SettlementValue)
+	}
+	inputs = ownedInputs
+	if err := s.check(); err != nil {
+		return err
+	}
+	if !s.processing || s.runtime.NativeSourceSchedulerVersion != rules.NativeSourceSchedulerVersion || s.state.NativeSourceTurn.Scheduler == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	actual, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, ref.Callback)
+	if err != nil || !reflect.DeepEqual(actual, ref) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if ref.Callback != NativeSourceCallbackExploreTargets && ref.Callback != NativeSourceCallbackSettleTargets && ref.Callback != NativeSourceCallbackMiscTargets {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err := validateNativeSourceSchedulerState(*s.state, s.runtime); err != nil {
+		return err
+	}
+	player, known := playerByIDValue(*s.state, s.actor)
+	if !known || player.NativeIndex == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	p := s.state.NativeSourceTurn.Scheduler
+	if len(inputs) > maxNativeSourceGoals || uint64(len(inputs)) > math.MaxUint64-p.NextGoalSequence {
+		return fmt.Errorf("native source goal lifetime exhausted")
+	}
+	program, err := s.runtime.NativeController.Program()
+	if err != nil {
+		return err
+	}
+	candidate := *s.state
+	candidate.NativeSourceTurn = cloneNativeSourceTurn(s.state.NativeSourceTurn)
+	registry := candidate.NativeSourceTurn.Scheduler
+	for _, input := range inputs {
+		if err := s.ctx.Err(); err != nil {
+			return err
+		}
+		definition, known := nativePositionGoalDefinition(program, input.TypeID, ref.Callback)
+		if !known {
+			return fmt.Errorf("unsupported native position goal target")
+		}
+		row := NativeSourceGoal{Sequence: registry.NextGoalSequence, TypeID: definition.Record.ID, TypeIndex: definition.Ordinal, X: input.X, Y: input.Y, Created: ref, SettlementValue: copyMapValue(input.SettlementValue), SettlementEstimated: input.SettlementEstimated}
+		registry.NextGoalSequence++
+		slot := &registry.Slots[*player.NativeIndex]
+		slot.NewGoals = append(slot.NewGoals, row)
+	}
+	if err := validateNativeSourceSchedulerState(candidate, s.runtime); err != nil {
+		return err
+	}
+	if err := s.ctx.Err(); err != nil {
+		return err
+	}
+	s.state.NativeSourceTurn = candidate.NativeSourceTurn
+	return nil
+}

@@ -222,3 +222,16 @@ func TestOwnedJSONCopyPreservesRawMessageAndRejectsInvalidValues(t *testing.T) {
 		t.Fatal("invalid raw JSON accepted")
 	}
 }
+
+func TestCloneStateForNormalizationOwnsNativeProductionAndTerrainWork(t *testing.T) {
+	state := State{
+		Cities:   []City{{ProductionBaseline: &ProductionTurnBaseline{Stock: 7}}},
+		Overlays: []TileOverlay{{NativeWork: &NativeTerrainWorkState{Pending: true}}},
+	}
+	trial := cloneStateForNormalization(state)
+	trial.Cities[0].ProductionBaseline.Stock = 1
+	trial.Overlays[0].NativeWork.Pending = false
+	if state.Cities[0].ProductionBaseline.Stock != 7 || !state.Overlays[0].NativeWork.Pending {
+		t.Fatal("normalization trial mutated borrowed source metadata")
+	}
+}

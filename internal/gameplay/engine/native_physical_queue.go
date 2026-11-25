@@ -260,11 +260,11 @@ func validateNativePhysicalQueueBindingScope(state State, b *NativeQueuedPhysica
 	}
 	return nil
 }
-func validateNativePhysicalQueue(state State) error {
+func validateNativePhysicalQueue(state State, admitted ...*rules.RuntimeRules) error {
 	if len(state.Policy.Queue) == 0 {
 		return nil
 	}
-	rt, err := runtimeRulesForState(state)
+	rt, err := nativeValidationRuntime(state, admitted)
 	if err != nil {
 		return err
 	}

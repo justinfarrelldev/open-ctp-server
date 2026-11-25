@@ -1,16 +1,17 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"math"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-// Engine-only dispatcher entry for the actual queued BeginTurn. This performs
-// TurnCntEvent.cpp's m_current_round assignment BEFORE Player.BeginTurn starts.
-// It neither completes Player.BeginTurn nor runs/skips any later handler.
-func beginNativeSourceEvent(state *State) error {
+// Entry admits ONLY the actual queue head. BeginTurn assigns old+1 before any
+// player handler; a physical leaf preserves the already selected source round.
+// No current parent can be displaced by an AfterCurrent child.
+func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSession) error {
 	if state == nil || state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -29,35 +30,347 @@ func beginNativeSourceEvent(state *State) error {
 		return ErrNativeSourceFrameUnavailable
 	}
 	event := p.Queue[0]
-	if event.Kind != NativeSourceEventBeginTurn || event.Actor != p.SelectedActor || event.Turn != state.Phase.Turn {
+	if state.NativeSourceTurn.Stage != NativeSourceStageDispatch && (state.NativeSourceTurn.Generation != 1 || event.Kind != NativeSourceEventBeginTurn) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if event.Turn != state.Phase.Turn {
 		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if event.Actor != p.SelectedActor {
+		// BuyFront has only a City argument. Its producer belongs to the old
+		// End, while the actual selected context can already be the next player.
+		if event.Kind != NativeSourceEventBuyFront {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if err := nativeSourceBuyFrontInputs(*state, event, runtime); err != nil {
+			return err
+		}
 	}
 	cursor, err := nativeParticipantCursorFor(*state, event.Actor, runtime)
 	if err != nil || cursor == nil || cursor.SourceRound == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if *cursor.SourceRound == math.MaxInt32 || event.PlayerRound != *cursor.SourceRound+1 {
-		return fmt.Errorf("source BeginTurn round is not actual old+1")
+	callback := NativeSourceCallbackKind("")
+	switch event.Kind {
+	case NativeSourceEventProposalReady, NativeSourceEventProposalShown, NativeSourceEventContinueDiplomacy, NativeSourceEventToggleInitiative, NativeSourceEventProposalRejected:
+		if !nativeHumanProposalNotificationsSupported(runtime) {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		callback = NativeSourceCallbackKind(event.Kind)
+		if event.Kind == NativeSourceEventProposalRejected {
+			callback = nativeSourceRejectCallbacks[0]
+		}
+	case NativeSourceEventBattle, NativeSourceEventStartCombat, NativeSourceEventRunCombat, NativeSourceEventCombatKill, NativeSourceEventBattleAftermath, NativeSourceEventVictoryMove, NativeSourceEventCombatMoveArmy, NativeSourceEventCombatMoveUnits:
+		if len(execution) != 1 || execution[0] == nil || execution[0].state != state {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if err := execution[0].nativeCombatEventInputs(event); err != nil {
+			return err
+		}
+		callback = nativeCombatCallback(event.Kind)
+	case NativeSourceEventSettle, NativeSourceEventCreateCity, NativeSourceEventKillFounder:
+		if err := nativeSourceFoundingEventInputs(*state, event, runtime); err != nil {
+			return err
+		}
+		switch event.Kind {
+		case NativeSourceEventSettle:
+			callback = NativeSourceCallbackSettle
+		case NativeSourceEventCreateCity:
+			callback = NativeSourceCallbackCreateCity
+		case NativeSourceEventKillFounder:
+			callback = NativeSourceCallbackKillFounder
+		}
+	case NativeSourceEventBeginTurn:
+		// An old owner's paid tail must run before this real next Begin; a
+		// reordered canonical queue cannot turn later funding into valid history.
+		if err := validatePaidRushPurchases(*state, runtime); err != nil {
+			return err
+		}
+		if *cursor.SourceRound == math.MaxInt32 || event.PlayerRound != *cursor.SourceRound+1 {
+			return fmt.Errorf("source BeginTurn round is not actual old+1")
+		}
+		callback = NativeSourceCallbackPlayerBegin
+	case NativeSourceEventEndTurn:
+		callback = NativeSourceCallbackPlayerEnd
+	case NativeSourceEventKillTradeRoute:
+		callback = NativeSourceCallbackKillTradeRoute
+	case NativeSourceEventSendGood:
+		callback = NativeSourceCallbackSendGood
+	case NativeSourceEventBuyFront:
+		if err := nativeSourceBuyFrontInputs(*state, event, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackBuyFront
+	case NativeSourceEventSellBuilding:
+		callback = NativeSourceCallbackSellBuilding
+	case NativeSourceEventOpenInitialCityInterface:
+		if !nativeSourceScriptsExcludeEvent(runtime, "OpenInitialCityInterface") {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		callback = NativeSourceCallbackOpenInitialCityInterface
+	case NativeSourceEventMakePop:
+		callback = NativeSourceCallbackMakePop
+	case NativeSourceEventCityInfluenceChanged:
+		callback = NativeSourceCallbackCityInfluenceChanged
+	case NativeSourceEventCityPreProduction:
+		callback = NativeSourceCallbackCityPreProduction
+	case NativeSourceEventProcessMatches:
+		if err := nativeSourceUnrankedMatchInputs(*state, event.Actor, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackProcessSquadChanges
+	case NativeSourceEventBeginTurnExecute:
+		if err := nativeSourceEmptyArmyExecutionInputs(*state, event, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackBeginTurnExecute
+	case NativeSourceEventBeginArmy:
+		if err := nativeSourceArmyBeginInputs(*state, event, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackBeginArmy
+	case NativeSourceEventUnitVision, NativeSourceEventCityVision:
+		if err := nativeSourceUnitVisionInputs(*state, event, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackUnitVision
+	case NativeSourceEventBeginUnit:
+		if err := nativeSourceUnitBeginInputs(*state, event, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackBeginUnit
+	case NativeSourceEventBeginScheduler:
+		if !nativeSourcePlayerScriptsExclude(runtime, "BeginScheduler") {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if err := nativeSourceBeginSchedulerEntry(*state, event, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackConsiderNuclearWar
+	case NativeSourceEventAIFinishBegin:
+		if _, err := nativeSourceGovernorDemandInput(context.Background(), *state, event.Actor, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackAIFinishBegin
+	case NativeSourceEventStartMovePhase:
+		if !nativeSourcePlayerScriptsExclude(runtime, "StartMovePhase") {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		callback = NativeSourceCallbackStartMovePhase
+	case NativeSourceEventFearMotivation, NativeSourceEventDesireMotivation, NativeSourceEventReactionMotivation:
+		if err := validateNativeNegotiationEvent(*state, event, runtime); err != nil {
+			return err
+		}
+		ordered := nativeNegotiationCallbacks(event.Kind, runtime)
+		if len(ordered) == 0 {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		callback = ordered[0]
+	case NativeSourceEventStartNegotiations:
+		if _, err := nativeSourceNegotiationRoute(context.Background(), *state, event.Actor, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackStartNegotiations
+	case NativeSourceEventNextDiplomaticState:
+		if _, _, err := nativeSourceDiplomaticSelection(*state, event, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackDiplomaticMakeFriend
+	case NativeSourceEventNextStrategicState:
+		if !nativeSourcePlayerScriptsExclude(runtime, "NextStrategicState") {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if _, err := nativeSourceStrategicObservation(context.Background(), *state, event.Actor, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackStrategicDefense
+	case NativeSourceEventComputeMotivations:
+		row := nativeDiplomaticParticipantFor(state, event.Actor)
+		if row == nil || row.Attributes == nil || row.BeginCaches == nil || row.BeginCaches.LastReset == nil || row.Attributes.Callback.PlayerRound != event.PlayerRound || row.BeginCaches.LastReset.PlayerRound != event.PlayerRound {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if !nativeSourcePlayerScriptsExclude(runtime, "ComputeMotivations") {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		facts, err := nativeSourceOwnMotivationFacts(context.Background(), *state, event.Actor, runtime)
+		if err != nil {
+			return err
+		}
+		if facts.RoundsToDisaster == nil && !facts.PollutionDisasterInactive {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		callback = NativeSourceCallbackMotivationFearPollution
+	case NativeSourceEventFinishBuildPhase:
+		if !nativeSourcePlayerScriptsExclude(runtime, "FinishBuildPhase") {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		callback = NativeSourceCallbackFinishBuildPhase
+	case NativeSourceEventFinishBegin:
+		if !nativeSourcePlayerScriptsExclude(runtime, "FinishBeginTurn") {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		callback = NativeSourceCallbackFinishBegin
+	case NativeSourceEventBeginGovernment:
+		if err := nativeSourceGovernmentInputs(*state, event.Actor, runtime, event.PlayerRound); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackBeginGovernment
+	case NativeSourceEventAttemptRevolt:
+		if err := nativeSourceNonrevoltingInputs(*state, event.Actor, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackAttemptRevolt
+	case NativeSourceEventBeginEndGame:
+		if !nativeSourcePlayerScriptsExclude(runtime, "BeginTurnEndGame") {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		callback = NativeSourceCallbackBeginEndGame
+	case NativeSourceEventBeginAgreements:
+		if err := nativeSourceEmptyLegacyAgreementInputs(*state, event.Actor, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackBeginAgreements
+	case NativeSourceEventBeginImprovements:
+		if err := nativeSourceEmptyImprovementInputs(*state, event.Actor, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackBeginImprovements
+	case NativeSourceEventBeginSupport:
+		if err := nativeSourceSupportInputs(*state, event.Actor, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackBeginSupport
+	case NativeSourceEventCityBegin:
+		if err := nativeSourceCityBeginInputs(*state, event, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackCityBegin
+	case NativeSourceEventMoveOrder, NativeSourceEventMoveArmy, NativeSourceEventMoveUnits:
+		if len(execution) != 1 || execution[0] == nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if err := execution[0].nativeSourceMoveEventInputs(event); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackMoveOrder
+		if event.Kind == NativeSourceEventMoveArmy {
+			callback = NativeSourceCallbackMoveArmy
+		}
+		if event.Kind == NativeSourceEventMoveUnits {
+			callback = NativeSourceCallbackMoveUnits
+		}
+	case NativeSourceEventClearOrders, NativeSourceEventSettleOrder:
+		if _, err := nativeSourceMatchedOrderBinding(*state, event); err != nil {
+			if _, clearErr := nativeSourceMatchedClearBinding(*state, event); clearErr != nil {
+				return err
+			}
+		}
+		callback = NativeSourceCallbackClearOrders
+		if event.Kind == NativeSourceEventSettleOrder {
+			callback = NativeSourceCallbackSettleOrder
+		}
+	case NativeSourceEventEntrenchOrder, NativeSourceEventEntrenchUnit:
+		if _, _, _, err := nativeSourceEntrenchBinding(*state, event); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackEntrenchOrder
+		if event.Kind == NativeSourceEventEntrenchUnit {
+			callback = NativeSourceCallbackEntrenchUnit
+		}
+	case NativeSourceEventCreateBuilding:
+		if err := nativeSourceCreateBuildingInputs(*state, event, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackCreateBuilding
+	case NativeSourceEventCreateUnit:
+		if err := nativeSourceCreateUnitInputs(*state, event, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackCreateUnit
+	case NativeSourceEventCreatedArmy:
+		if err := nativeSourceCreatedArmyInputs(*state, event); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackCreatedArmy
+	case NativeSourceEventZeroProduction:
+		if err := nativeSourceZeroProductionInputs(*state, event); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackZeroProduction
+	case NativeSourceEventBuildFront:
+		if err := nativeSourceUnfundedOrEmptyBuildFrontInputs(*state, event, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackBuildFront
+	case NativeSourceEventBeginProduction:
+		// Admission remains conditional on actual first-pass/contribution/Place
+		// history. A current census cannot initialize missing historical inputs.
+		if err := nativeSourceProductionCityInputs(*state, event, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackBeginProduction
+	case NativeSourceEventWormholeTurn:
+		callback = NativeSourceCallbackWormholeTurn
+	case NativeSourceEventPlayerPatience:
+		callback = NativeSourceCallbackPlayerPatience
+	case NativeSourceEventPeaceMovement:
+		callback = NativeSourceCallbackPeaceMovement
+	case NativeSourceEventPollutionTurn:
+		callback = NativeSourceCallbackPollutionTurn
+	case NativeSourceEventNukeCity:
+		callback = NativeSourceCallbackNukeCity
+	case NativeSourceEventKillTile:
+		callback = NativeSourceCallbackKillTile
+	case NativeSourceEventResetMovement:
+		if !nativeSourcePlayerScriptsExclude(runtime, "ResetAllMovement") {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		callback = NativeSourceCallbackResetMovement
+	case NativeSourceEventBeginAllCities:
+		if runtime.NativeReadiness == nil || runtime.NativeReadiness.Version != rules.NativeReadinessAllCitiesVersion {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		callback = NativeSourceCallbackBeginAllCities
+	default:
+		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	// Own only the changed header/cursor. No world clone/IDs/RNG or supplied
-	// actor-clock proof is needed for this genuine source-pure transition.
+	if event.Kind != NativeSourceEventBeginTurn {
+		initial := len(execution) == 1 && execution[0] != nil && execution[0].state == state && execution[0].permitsInitialCityEvent(event)
+		if event.PlayerRound != *cursor.SourceRound || event.PlayerRound < 1 && !initial {
+			return fmt.Errorf("physical source event rebound selected round")
+		}
+	}
+	if state.NativeSourceTurn.Generation == math.MaxUint64 {
+		return fmt.Errorf("native source frame generation exhausted")
+	}
+	// Entry is atomic across frontier/header/cursor. A Dispatch stage deliberately
+	// cannot carry a Current callback, so no invalid intermediate is validated.
 	next := *state
 	next.NativeSourceTurn = cloneNativeSourceTurn(state.NativeSourceTurn)
-	next.Nations = append([]Nation(nil), state.Nations...)
-	player, _ := playerByIDValue(next, event.Actor)
-	nation := nationForID(&next, player.NationID)
-	nation.NativeParticipant = cursor
-	round := event.PlayerRound
-	cursor.SourceRound = &round
-	frontier := next.NativeSourceTurn.Events
-	frontier.Queue = append([]NativeSourceEvent{}, frontier.Queue[1:]...)
-	frontier.Current = &event
-	if err := enterNativeSourceFrame(&next, NativeSourceStageCallback, event.Actor, runtime); err != nil {
-		return err
+	if event.Kind == NativeSourceEventBeginTurn {
+		if err := beginNativeSourceInvocation(next, cursor, event); err != nil {
+			return err
+		}
+		next.Nations = append([]Nation(nil), state.Nations...)
+		player, _ := playerByIDValue(next, event.Actor)
+		nation := nationForID(&next, player.NationID)
+		nation.NativeParticipant = cursor
+		round := event.PlayerRound
+		cursor.SourceRound = &round
 	}
-	event.Callback = NativeSourceCallbackPlayerBegin
+	header := next.NativeSourceTurn
+	header.Generation++
+	header.Stage, header.Actor = NativeSourceStageCallback, event.Actor
+	if event.Kind == NativeSourceEventBuyFront {
+		header.Actor = p.SelectedActor
+	}
+	header.EnteredRevision, header.EnteredSequence = state.Revision, state.EventSequence
+	frontier := header.Events
+	frontier.Queue = append([]NativeSourceEvent{}, frontier.Queue[1:]...)
+	event.Callback = callback
 	event.CallbackOrdinal = 0
-	event.CallbackFrameGeneration = next.NativeSourceTurn.Generation
+	event.CallbackFrameGeneration = header.Generation
+	frontier.Current = &event
 	if err := validateNativeSourceTurn(next, runtime); err != nil {
 		return err
 	}

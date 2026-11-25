@@ -15,83 +15,105 @@ import (
 const calendarFinalTurn = 48
 
 type RuntimeRules struct {
-	ProductionTimingVersion           string                                `json:"production_timing_version,omitempty"`
-	ProductionQueuePolicy             *RuntimeProductionQueuePolicy         `json:"production_queue_policy,omitempty"`
-	NativeDiplomaticTermsVersion      string                                `json:"native_diplomatic_terms_version,omitempty"`
-	NativeMapSharingVersion           string                                `json:"native_map_sharing_version,omitempty"`
-	DiplomaticCommandsVersion         string                                `json:"diplomatic_commands_version,omitempty"`
-	NativeGoods                       *RuntimeNativeGoods                   `json:"native_goods,omitempty"`
-	NativeUnitResetVersion            string                                `json:"native_unit_reset_version,omitempty"`
-	NativeTradeRoutes                 *RuntimeNativeTradeRoutes             `json:"native_trade_routes,omitempty"`
-	NativeUnitMovementVersion         string                                `json:"native_unit_movement_version,omitempty"`
-	NativeCellObjectsVersion          string                                `json:"native_cell_objects_version,omitempty"`
-	NativeStrategicCityMetricsVersion string                                `json:"native_strategic_city_metrics_version,omitempty"`
-	NativeSourceEventsVersion         string                                `json:"native_source_events_version,omitempty"`
-	NativeUnitHealthVersion           string                                `json:"native_unit_health_version,omitempty"`
-	NativeTurnConstants               *RuntimeNativeTurnConstants           `json:"native_turn_constants,omitempty"`
-	NativeUnitLifecyclePollution      *RuntimeNativeUnitLifecyclePollution  `json:"native_unit_lifecycle_pollution,omitempty"`
-	NativeReadiness                   *RuntimeNativeReadiness               `json:"native_readiness,omitempty"`
-	NativeTurnLifecycleVersion        string                                `json:"native_turn_lifecycle_version,omitempty"`
-	NativeTransitVersion              string                                `json:"native_transit_version,omitempty"`
-	NativeArmyRosterVersion           string                                `json:"native_army_roster_version,omitempty"`
-	NativePhysicalQueueVersion        string                                `json:"native_physical_queue_version,omitempty"`
-	NativePhysicalOrderVersion        string                                `json:"native_physical_order_version,omitempty"`
-	NativeNuclearAttack               *RuntimeNativeNuclearAttack           `json:"native_nuclear_attack,omitempty"`
-	NativeActionContext               *RuntimeNativeActionContext           `json:"native_action_context,omitempty"`
-	PhysicalQueueAdvertisementVersion string                                `json:"physical_queue_advertisement_version,omitempty"`
-	NativePublicWorks                 *RuntimeNativePublicWorks             `json:"native_public_works,omitempty"`
-	NativePersonalities               *RuntimeNativePersonalities           `json:"native_personalities,omitempty"`
-	ManagementTimingVersion           string                                `json:"management_timing_version,omitempty"`
-	FoundingHistoryVersion            FoundingHistoryProfile                `json:"founding_history_version,omitempty"`
-	NativeConnectivity                *RuntimeNativeConnectivity            `json:"native_connectivity,omitempty"`
-	NativeEconomy                     *RuntimeNativeEconomy                 `json:"native_economy,omitempty"`
-	PopulationVersion                 string                                `json:"population_version,omitempty"`
-	ResearchGoalAliasesVersion        string                                `json:"research_goal_aliases_version,omitempty"`
-	NativeController                  *RuntimeNativeController              `json:"native_controller,omitempty"`
-	PlayerFiscalInitialization        *RuntimePlayerFiscalInitialization    `json:"player_fiscal_initialization,omitempty"`
-	PlayerIndexVersion                string                                `json:"player_index_version,omitempty"`
-	ResearchStopsVersion              string                                `json:"research_stops_version,omitempty"`
-	ResearchCommandsVersion           string                                `json:"research_commands_version,omitempty"`
-	ResearchOffers                    *RuntimeResearchOfferPolicy           `json:"research_offers,omitempty"`
-	WarHistoryVersion                 string                                `json:"war_history_version,omitempty"`
-	UnitBuildPolicyVersion            string                                `json:"unit_build_policy_version,omitempty"`
-	OrderBindingsVersion              string                                `json:"order_bindings_version,omitempty"`
-	OrderBindings                     []RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
-	UnitActionStateVersion            string                                `json:"unit_action_state_version,omitempty"`
-	OrderSchemaVersion                string                                `json:"order_schema_version,omitempty"`
-	OrderSourceSHA256                 string                                `json:"order_source_sha256,omitempty"`
-	Orders                            []RuntimeOrderDefinition              `json:"orders,omitempty"`
-	RandomPolicy                      string                                `json:"random_policy,omitempty"`
-	NetworkGame                       bool                                  `json:"network_game,omitempty"`
-	Bloodlust                         bool                                  `json:"bloodlust,omitempty"`
-	Risk                              *RuntimeRisk                          `json:"risk,omitempty"`
-	Family                            string                                `json:"family,omitempty"`
-	CompatibilityVersion              string                                `json:"compatibility_version"`
-	ContentHash                       string                                `json:"content_hash"`
-	Victory                           []RuntimeVictory                      `json:"victory"`
-	Calendar                          RuntimeCalendar                       `json:"calendar"`
-	Constants                         RuntimeConstants                      `json:"constants,omitempty"`
-	Gaia                              RuntimeGaia                           `json:"gaia"`
-	Feats                             []RuntimeFeatDefinition               `json:"feats,omitempty"`
-	Production                        []RuntimeProduction                   `json:"production"`
-	Effects                           []RuntimeEffect                       `json:"effects"`
-	Starter                           RuntimeStarter                        `json:"starter"`
-	Movement                          RuntimeMovement                       `json:"movement"`
-	Ages                              []RuntimeAgeDefinition                `json:"ages,omitempty"`
-	StartAgeID                        string                                `json:"start_age_id,omitempty"`
-	StartingAdvances                  *RuntimeStartingAdvances              `json:"starting_advances,omitempty"`
-	CityNaming                        *RuntimeCityNaming                    `json:"city_naming,omitempty"`
-	CityTerritory                     *RuntimeCityTerritory                 `json:"city_territory,omitempty"`
-	EndAgeID                          string                                `json:"end_age_id,omitempty"`
-	Advances                          []RuntimeAdvanceDefinition            `json:"advances,omitempty"`
-	TerrainImprovements               []RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
-	PollutionSources                  []RuntimePollutionSourceDefinition    `json:"pollution_sources,omitempty"`
-	PollutionTriggers                 []RuntimePollutionTriggerDefinition   `json:"pollution_triggers,omitempty"`
-	PollutionModel                    *RuntimePollutionModel                `json:"pollution_model,omitempty"`
-	PollutionDisabled                 bool                                  `json:"pollution_disabled,omitempty"`
-	Governments                       []RuntimeGovernmentDefinition         `json:"governments,omitempty"`
-	Units                             []RuntimeUnitDefinition               `json:"units"`
-	AI                                *RuntimeAI                            `json:"ai,omitempty"`
+	NativeUnitVision                     *RuntimeNativeUnitVision              `json:"native_unit_vision,omitempty"`
+	NativeBuildingProduction             *RuntimeNativeBuildingProduction      `json:"native_building_production,omitempty"`
+	ProductionQueuePolicy                *RuntimeProductionQueuePolicy         `json:"production_queue_policy,omitempty"`
+	CellCanFightVersion                  string                                `json:"cell_can_fight_version,omitempty"`
+	PairBattleStatsVersion               string                                `json:"pair_battle_stats_version,omitempty"`
+	CombatModifierAbsence                *RuntimeCombatModifierAbsence         `json:"combat_modifier_absence,omitempty"`
+	PositionDefense                      *RuntimePositionDefense               `json:"position_defense,omitempty"`
+	CellCombatAftermath                  *RuntimeCellCombatAftermath           `json:"cell_combat_aftermath,omitempty"`
+	NativeWorldUnion                     *NativeWorldUnion                     `json:"native_world_union,omitempty"`
+	NativeGovernmentTransitions          *RuntimeNativeGovernmentTransitions   `json:"native_government_transitions,omitempty"`
+	NativeTerrainWorkVersion             string                                `json:"native_terrain_work_version,omitempty"`
+	NativeAdvanceKnowledgeVersion        string                                `json:"native_advance_knowledge_version,omitempty"`
+	NativeDiplomaticParticipantVersion   string                                `json:"native_diplomatic_participant_version,omitempty"`
+	NativeDiplomaticTermsVersion         string                                `json:"native_diplomatic_terms_version,omitempty"`
+	NativeInitialCompoundVersion         string                                `json:"native_initial_compound_version,omitempty"`
+	NativeColdwarHistoryVersion          string                                `json:"native_coldwar_history_version,omitempty"`
+	NativeKnownDiplomaticStatesVersion   string                                `json:"native_known_diplomatic_states_version,omitempty"`
+	NativeRobotDiplomaticDeferralVersion string                                `json:"native_robot_diplomatic_deferral_version,omitempty"`
+	NativeHumanDiplomaticDeferralVersion string                                `json:"native_human_diplomatic_deferral_version,omitempty"`
+	NativeFairMotivationsVersion         string                                `json:"native_fair_motivations_version,omitempty"`
+	NativeMapSharingVersion              string                                `json:"native_map_sharing_version,omitempty"`
+	DiplomaticCommandsVersion            string                                `json:"diplomatic_commands_version,omitempty"`
+	NativeGoods                          *RuntimeNativeGoods                   `json:"native_goods,omitempty"`
+	NativeUnitResetVersion               string                                `json:"native_unit_reset_version,omitempty"`
+	NativeTradeRoutes                    *RuntimeNativeTradeRoutes             `json:"native_trade_routes,omitempty"`
+	NativeUnitMovementVersion            string                                `json:"native_unit_movement_version,omitempty"`
+	NativeCellObjectsVersion             string                                `json:"native_cell_objects_version,omitempty"`
+	NativeStrategicCityMetricsVersion    string                                `json:"native_strategic_city_metrics_version,omitempty"`
+	NativePlayerContactsVersion          string                                `json:"native_player_contacts_version,omitempty"`
+	NativeSourceEventsVersion            string                                `json:"native_source_events_version,omitempty"`
+	NativeSourceSchedulerVersion         string                                `json:"native_source_scheduler_version,omitempty"`
+	NativeUnitHealthVersion              string                                `json:"native_unit_health_version,omitempty"`
+	NativeTurnConstants                  *RuntimeNativeTurnConstants           `json:"native_turn_constants,omitempty"`
+	NativeUnitLifecyclePollution         *RuntimeNativeUnitLifecyclePollution  `json:"native_unit_lifecycle_pollution,omitempty"`
+	NativeReadiness                      *RuntimeNativeReadiness               `json:"native_readiness,omitempty"`
+	NativeTurnLifecycleVersion           string                                `json:"native_turn_lifecycle_version,omitempty"`
+	NativeTransitVersion                 string                                `json:"native_transit_version,omitempty"`
+	NativeArmyRosterVersion              string                                `json:"native_army_roster_version,omitempty"`
+	NativePhysicalQueueVersion           string                                `json:"native_physical_queue_version,omitempty"`
+	NativePhysicalOrderVersion           string                                `json:"native_physical_order_version,omitempty"`
+	NativeNuclearAttack                  *RuntimeNativeNuclearAttack           `json:"native_nuclear_attack,omitempty"`
+	NativeNuclearPollution               *NativeNuclearPollution               `json:"native_nuclear_pollution,omitempty"`
+	NativeActionContext                  *RuntimeNativeActionContext           `json:"native_action_context,omitempty"`
+	PhysicalQueueAdvertisementVersion    string                                `json:"physical_queue_advertisement_version,omitempty"`
+	NativePublicWorks                    *RuntimeNativePublicWorks             `json:"native_public_works,omitempty"`
+	NativePersonalities                  *RuntimeNativePersonalities           `json:"native_personalities,omitempty"`
+	CachedBattleStatsVersion             string                                `json:"cached_battle_stats_version,omitempty"`
+	ProductionTimingVersion              string                                `json:"production_timing_version,omitempty"`
+	PlayerFiscalInitialization           *RuntimePlayerFiscalInitialization    `json:"player_fiscal_initialization,omitempty"`
+	ManagementTimingVersion              string                                `json:"management_timing_version,omitempty"`
+	FoundingHistoryVersion               FoundingHistoryProfile                `json:"founding_history_version,omitempty"`
+	NativeConnectivity                   *RuntimeNativeConnectivity            `json:"native_connectivity,omitempty"`
+	NativeEconomy                        *RuntimeNativeEconomy                 `json:"native_economy,omitempty"`
+	PopulationVersion                    string                                `json:"population_version,omitempty"`
+	ResearchGoalAliasesVersion           string                                `json:"research_goal_aliases_version,omitempty"`
+	NativeController                     *RuntimeNativeController              `json:"native_controller,omitempty"`
+	PlayerIndexVersion                   string                                `json:"player_index_version,omitempty"`
+	ResearchStopsVersion                 string                                `json:"research_stops_version,omitempty"`
+	ResearchCommandsVersion              string                                `json:"research_commands_version,omitempty"`
+	ResearchOffers                       *RuntimeResearchOfferPolicy           `json:"research_offers,omitempty"`
+	WarHistoryVersion                    string                                `json:"war_history_version,omitempty"`
+	UnitBuildPolicyVersion               string                                `json:"unit_build_policy_version,omitempty"`
+	OrderBindingsVersion                 string                                `json:"order_bindings_version,omitempty"`
+	OrderBindings                        []RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
+	UnitActionStateVersion               string                                `json:"unit_action_state_version,omitempty"`
+	OrderSchemaVersion                   string                                `json:"order_schema_version,omitempty"`
+	OrderSourceSHA256                    string                                `json:"order_source_sha256,omitempty"`
+	Orders                               []RuntimeOrderDefinition              `json:"orders,omitempty"`
+	RandomPolicy                         string                                `json:"random_policy,omitempty"`
+	NetworkGame                          bool                                  `json:"network_game,omitempty"`
+	Bloodlust                            bool                                  `json:"bloodlust,omitempty"`
+	Risk                                 *RuntimeRisk                          `json:"risk,omitempty"`
+	Family                               string                                `json:"family,omitempty"`
+	CompatibilityVersion                 string                                `json:"compatibility_version"`
+	ContentHash                          string                                `json:"content_hash"`
+	Victory                              []RuntimeVictory                      `json:"victory"`
+	Calendar                             RuntimeCalendar                       `json:"calendar"`
+	Constants                            RuntimeConstants                      `json:"constants,omitempty"`
+	Gaia                                 RuntimeGaia                           `json:"gaia"`
+	Feats                                []RuntimeFeatDefinition               `json:"feats,omitempty"`
+	Production                           []RuntimeProduction                   `json:"production"`
+	Effects                              []RuntimeEffect                       `json:"effects"`
+	Starter                              RuntimeStarter                        `json:"starter"`
+	Movement                             RuntimeMovement                       `json:"movement"`
+	Ages                                 []RuntimeAgeDefinition                `json:"ages,omitempty"`
+	StartAgeID                           string                                `json:"start_age_id,omitempty"`
+	StartingAdvances                     *RuntimeStartingAdvances              `json:"starting_advances,omitempty"`
+	CityNaming                           *RuntimeCityNaming                    `json:"city_naming,omitempty"`
+	CityTerritory                        *RuntimeCityTerritory                 `json:"city_territory,omitempty"`
+	EndAgeID                             string                                `json:"end_age_id,omitempty"`
+	Advances                             []RuntimeAdvanceDefinition            `json:"advances,omitempty"`
+	TerrainImprovements                  []RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
+	PollutionSources                     []RuntimePollutionSourceDefinition    `json:"pollution_sources,omitempty"`
+	PollutionTriggers                    []RuntimePollutionTriggerDefinition   `json:"pollution_triggers,omitempty"`
+	PollutionModel                       *RuntimePollutionModel                `json:"pollution_model,omitempty"`
+	PollutionDisabled                    bool                                  `json:"pollution_disabled,omitempty"`
+	Governments                          []RuntimeGovernmentDefinition         `json:"governments,omitempty"`
+	Units                                []RuntimeUnitDefinition               `json:"units"`
+	AI                                   *RuntimeAI                            `json:"ai,omitempty"`
 }
 
 // RuntimeAdvanceDefinition is the bounded synthetic technology model. It keeps
@@ -138,51 +160,57 @@ type RuntimeFeatDefinition struct {
 }
 
 type RuntimeUnitDefinition struct {
-	NativeMovement               *RuntimeNativeUnitMovement `json:"native_movement,omitempty"`
-	NativeHealth                 *RuntimeNativeUnitHealth   `json:"native_health,omitempty"`
-	NativeActions                *RuntimeNativeUnitActions  `json:"native_actions,omitempty"`
-	OrderAbilities               *RuntimeUnitOrderAbilities `json:"order_abilities,omitempty"`
-	Mobility                     *RuntimeUnitMobility       `json:"mobility,omitempty"`
-	OriginalClass                *RuntimeUnitClass          `json:"original_class,omitempty"`
-	Buildability                 *RuntimeUnitBuildability   `json:"buildability,omitempty"`
-	SourceIndex                  int                        `json:"source_index,omitempty"`
-	ID                           string                     `json:"id"`
-	Role                         string                     `json:"role,omitempty"`
-	Domain                       string                     `json:"domain"`
-	Movement                     int                        `json:"movement"`
-	Attack                       int                        `json:"attack"`
-	Defense                      int                        `json:"defense"`
-	Ranged                       int                        `json:"ranged,omitempty"`
-	BombardRange                 int                        `json:"bombard_range,omitempty"`
-	BombRounds                   int                        `json:"bomb_rounds,omitempty"`
-	ActiveDefenseRange           int                        `json:"active_defense_range,omitempty"`
-	Strength                     int                        `json:"strength"`
-	Armor                        int                        `json:"armor"`
-	Firepower                    int                        `json:"firepower,omitempty"`
-	Health                       int                        `json:"health"`
-	MaxFuel                      int                        `json:"max_fuel,omitempty"`
-	ZOC                          bool                       `json:"zoc"`
-	TransportCapacity            int                        `json:"transport_capacity,omitempty"`
-	CargoDomains                 []string                   `json:"cargo_domains,omitempty"`
-	CargoClasses                 []string                   `json:"cargo_classes,omitempty"`
-	Size                         string                     `json:"size,omitempty"`
-	ProductionCost               int                        `json:"production_cost,omitempty"`
-	PowerPoints                  int                        `json:"power_points,omitempty"`
-	Upkeep                       int                        `json:"upkeep,omitempty"`
-	ShieldHunger                 int                        `json:"shield_hunger,omitempty"`
-	FoodHunger                   int                        `json:"food_hunger,omitempty"`
-	NeedsNoSupport               bool                       `json:"needs_no_support,omitempty"`
-	IsSpecialForces              bool                       `json:"is_special_forces,omitempty"`
-	Prerequisites                []string                   `json:"prerequisites,omitempty"`
-	RequiredGovernmentID         string                     `json:"required_government_id,omitempty"`
-	RequiredGovernmentIDs        []string                   `json:"required_government_ids,omitempty"`
-	NeedsCityGoodID              string                     `json:"needs_city_good_id,omitempty"`
-	SettleCityTypeID             string                     `json:"settle_city_type_id,omitempty"`
-	CityGrowthCoefficientPercent int                        `json:"city_growth_coefficient_percent,omitempty"`
-	ObsoleteBy                   []string                   `json:"obsolete_by,omitempty"`
-	UpgradeTo                    []string                   `json:"upgrade_to,omitempty"`
-	VisibilityRange              int                        `json:"visibility_range,omitempty"`
-	Effects                      []RuntimeStarterEffect     `json:"effects,omitempty"`
+	NativeBegin                  *RuntimeNativeUnitBegin      `json:"native_begin,omitempty"`
+	CanFight                     *RuntimeUnitCanFight         `json:"can_fight,omitempty"`
+	TacticalClass                *RuntimeUnitTacticalClass    `json:"tactical_class,omitempty"`
+	AirDefense                   *RuntimeUnitAirDefense       `json:"air_defense,omitempty"`
+	MountedDefense               *RuntimeMountedDefense       `json:"mounted_defense,omitempty"`
+	NativeSettlement             *RuntimeNativeUnitSettlement `json:"native_settlement,omitempty"`
+	NativeMovement               *RuntimeNativeUnitMovement   `json:"native_movement,omitempty"`
+	NativeHealth                 *RuntimeNativeUnitHealth     `json:"native_health,omitempty"`
+	NativeActions                *RuntimeNativeUnitActions    `json:"native_actions,omitempty"`
+	OrderAbilities               *RuntimeUnitOrderAbilities   `json:"order_abilities,omitempty"`
+	Mobility                     *RuntimeUnitMobility         `json:"mobility,omitempty"`
+	OriginalClass                *RuntimeUnitClass            `json:"original_class,omitempty"`
+	Buildability                 *RuntimeUnitBuildability     `json:"buildability,omitempty"`
+	SourceIndex                  int                          `json:"source_index,omitempty"`
+	ID                           string                       `json:"id"`
+	Role                         string                       `json:"role,omitempty"`
+	Domain                       string                       `json:"domain"`
+	Movement                     int                          `json:"movement"`
+	Attack                       int                          `json:"attack"`
+	Defense                      int                          `json:"defense"`
+	Ranged                       int                          `json:"ranged,omitempty"`
+	BombardRange                 int                          `json:"bombard_range,omitempty"`
+	BombRounds                   int                          `json:"bomb_rounds,omitempty"`
+	ActiveDefenseRange           int                          `json:"active_defense_range,omitempty"`
+	Strength                     int                          `json:"strength"`
+	Armor                        int                          `json:"armor"`
+	Firepower                    int                          `json:"firepower,omitempty"`
+	Health                       int                          `json:"health"`
+	MaxFuel                      int                          `json:"max_fuel,omitempty"`
+	ZOC                          bool                         `json:"zoc"`
+	TransportCapacity            int                          `json:"transport_capacity,omitempty"`
+	CargoDomains                 []string                     `json:"cargo_domains,omitempty"`
+	CargoClasses                 []string                     `json:"cargo_classes,omitempty"`
+	Size                         string                       `json:"size,omitempty"`
+	ProductionCost               int                          `json:"production_cost,omitempty"`
+	PowerPoints                  int                          `json:"power_points,omitempty"`
+	Upkeep                       int                          `json:"upkeep,omitempty"`
+	ShieldHunger                 int                          `json:"shield_hunger,omitempty"`
+	FoodHunger                   int                          `json:"food_hunger,omitempty"`
+	NeedsNoSupport               bool                         `json:"needs_no_support,omitempty"`
+	IsSpecialForces              bool                         `json:"is_special_forces,omitempty"`
+	Prerequisites                []string                     `json:"prerequisites,omitempty"`
+	RequiredGovernmentID         string                       `json:"required_government_id,omitempty"`
+	RequiredGovernmentIDs        []string                     `json:"required_government_ids,omitempty"`
+	NeedsCityGoodID              string                       `json:"needs_city_good_id,omitempty"`
+	SettleCityTypeID             string                       `json:"settle_city_type_id,omitempty"`
+	CityGrowthCoefficientPercent int                          `json:"city_growth_coefficient_percent,omitempty"`
+	ObsoleteBy                   []string                     `json:"obsolete_by,omitempty"`
+	UpgradeTo                    []string                     `json:"upgrade_to,omitempty"`
+	VisibilityRange              int                          `json:"visibility_range,omitempty"`
+	Effects                      []RuntimeStarterEffect       `json:"effects,omitempty"`
 }
 
 type RuntimeTerrainImprovementDefinition struct {
@@ -318,35 +346,36 @@ type RuntimeMovement struct {
 }
 
 type RuntimeTerrain struct {
-	StartScore               int      `json:"start_score,omitempty"`
-	RiverStartScore          int      `json:"river_start_score,omitempty"`
-	CityStartScore           int      `json:"city_start_score,omitempty"`
-	ID                       string   `json:"id"`
-	Cost                     int      `json:"cost"`
-	Domains                  []string `json:"domains"`
-	Food                     int      `json:"food,omitempty"`
-	Production               int      `json:"production,omitempty"`
-	Gold                     int      `json:"gold,omitempty"`
-	CityFood                 int      `json:"city_food,omitempty"`
-	CityProduction           int      `json:"city_production,omitempty"`
-	CityGold                 int      `json:"city_gold,omitempty"`
-	CityCost                 int      `json:"city_cost,omitempty"`
-	RiverFood                int      `json:"river_food,omitempty"`
-	RiverProduction          int      `json:"river_production,omitempty"`
-	RiverGold                int      `json:"river_gold,omitempty"`
-	RiverCost                int      `json:"river_cost,omitempty"`
-	RiverDefenseBonusPercent int      `json:"river_defense_bonus_percent,omitempty"`
-	DefenseBonusPercent      int      `json:"defense_bonus_percent,omitempty"`
-	CanDie                   bool     `json:"can_die,omitempty"`
-	DeadFood                 int      `json:"dead_food,omitempty"`
-	DeadProduction           int      `json:"dead_production,omitempty"`
-	DeadGold                 int      `json:"dead_gold,omitempty"`
-	TransformAddAdvanceID    string   `json:"transform_add_advance_id,omitempty"`
-	TransformAddTime         int      `json:"transform_add_time,omitempty"`
-	TransformAddMaterials    int      `json:"transform_add_materials,omitempty"`
-	TransformRemoveAdvanceID string   `json:"transform_remove_advance_id,omitempty"`
-	TransformRemoveTime      int      `json:"transform_remove_time,omitempty"`
-	TransformRemoveMaterials int      `json:"transform_remove_materials,omitempty"`
+	OriginalDefense          *RuntimeTerrainDefense `json:"original_defense,omitempty"`
+	StartScore               int                    `json:"start_score,omitempty"`
+	RiverStartScore          int                    `json:"river_start_score,omitempty"`
+	CityStartScore           int                    `json:"city_start_score,omitempty"`
+	ID                       string                 `json:"id"`
+	Cost                     int                    `json:"cost"`
+	Domains                  []string               `json:"domains"`
+	Food                     int                    `json:"food,omitempty"`
+	Production               int                    `json:"production,omitempty"`
+	Gold                     int                    `json:"gold,omitempty"`
+	CityFood                 int                    `json:"city_food,omitempty"`
+	CityProduction           int                    `json:"city_production,omitempty"`
+	CityGold                 int                    `json:"city_gold,omitempty"`
+	CityCost                 int                    `json:"city_cost,omitempty"`
+	RiverFood                int                    `json:"river_food,omitempty"`
+	RiverProduction          int                    `json:"river_production,omitempty"`
+	RiverGold                int                    `json:"river_gold,omitempty"`
+	RiverCost                int                    `json:"river_cost,omitempty"`
+	RiverDefenseBonusPercent int                    `json:"river_defense_bonus_percent,omitempty"`
+	DefenseBonusPercent      int                    `json:"defense_bonus_percent,omitempty"`
+	CanDie                   bool                   `json:"can_die,omitempty"`
+	DeadFood                 int                    `json:"dead_food,omitempty"`
+	DeadProduction           int                    `json:"dead_production,omitempty"`
+	DeadGold                 int                    `json:"dead_gold,omitempty"`
+	TransformAddAdvanceID    string                 `json:"transform_add_advance_id,omitempty"`
+	TransformAddTime         int                    `json:"transform_add_time,omitempty"`
+	TransformAddMaterials    int                    `json:"transform_add_materials,omitempty"`
+	TransformRemoveAdvanceID string                 `json:"transform_remove_advance_id,omitempty"`
+	TransformRemoveTime      int                    `json:"transform_remove_time,omitempty"`
+	TransformRemoveMaterials int                    `json:"transform_remove_materials,omitempty"`
 }
 
 func (movement RuntimeMovement) Terrain(id string) (RuntimeTerrain, bool) {
@@ -532,6 +561,7 @@ type RuntimeGaia struct {
 }
 
 type RuntimeProduction struct {
+	OriginalOffense   *RuntimeBuildingOffense `json:"original_offense,omitempty"`
 	OriginalDefense   *RuntimeBuildingDefense `json:"original_defense,omitempty"`
 	ID                string                  `json:"id"`
 	Kind              string                  `json:"kind"`
@@ -660,7 +690,25 @@ func CompileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 }
 
 func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error) {
+	if err := validateNativeGovernmentTransitionsJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativeTerrainWorkJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativeAdvanceKnowledgeJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativeDiplomaticParticipantJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
 	if err := validateNativeDiplomaticTermsJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativeInitialCompoundJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativeFairMotivationsJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
 	if err := validateNativeMapSharingJSON(definitions); err != nil {
@@ -682,6 +730,12 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 		return RuntimeRules{}, err
 	}
 	if err := validateNativeStrategicCityMetricsJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativeSourceSchedulerJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativePlayerContactsJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
 	if err := validateNativeSourceEventsJSON(definitions); err != nil {
@@ -727,6 +781,12 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 		return RuntimeRules{}, err
 	}
 	if err := validateNativeNuclearAttackJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativeWorldUnionJSON(definitions); err != nil {
+		return RuntimeRules{}, err
+	}
+	if err := validateNativeNuclearPollutionJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
 	if err := validateNativeActionContextJSON(definitions); err != nil {
@@ -918,10 +978,38 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 			return errors.New("legacy owner production cadence cannot substitute for native source callbacks")
 		}
 	}
-	if value := runtime.Constants.NonSpaceFuelCost; value != nil && (*value < 0 || int64(*value) > 1<<31-1) {
-		return errors.New("invalid non-space fuel cost")
+	if runtime.CellCanFightVersion != "" && runtime.CellCanFightVersion != CellCanFightVersion {
+		return fmt.Errorf("unsupported cell CanFight policy")
+	}
+	if err := ValidateCombatModifierAbsence(runtime.CombatModifierAbsence); err != nil {
+		return err
+	}
+	if runtime.PairBattleStatsVersion != "" && (runtime.PairBattleStatsVersion != PairBattleStatsVersion || runtime.CachedBattleStatsVersion != CachedBattleStatsVersion || runtime.CombatModifierAbsence == nil) {
+		return fmt.Errorf("unsupported/incomplete source pair battle stats policy")
+	}
+	if runtime.CachedBattleStatsVersion != "" && runtime.CachedBattleStatsVersion != CachedBattleStatsVersion {
+		return fmt.Errorf("unsupported cached battle stats policy")
+	}
+
+	if err := validateNativeGovernmentTransitionsRuntime(runtime); err != nil {
+		return err
+	}
+	if err := validateNativeTerrainWork(runtime); err != nil {
+		return err
+	}
+	if err := validateNativeAdvanceKnowledge(runtime); err != nil {
+		return err
+	}
+	if err := validateNativeDiplomaticParticipant(runtime); err != nil {
+		return err
 	}
 	if err := validateNativeDiplomaticTerms(runtime); err != nil {
+		return err
+	}
+	if err := validateNativeInitialCompound(runtime); err != nil {
+		return err
+	}
+	if err := validateNativeFairMotivations(runtime); err != nil {
 		return err
 	}
 	if err := validateNativeMapSharing(runtime); err != nil {
@@ -936,10 +1024,30 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 	if err := validateNativeStrategicCityMetrics(runtime); err != nil {
 		return err
 	}
+	if err := validateNativeSourceScheduler(runtime); err != nil {
+		return err
+	}
+	if err := validateNativePlayerContacts(runtime); err != nil {
+		return err
+	}
 	if err := validateNativeSourceEvents(runtime); err != nil {
 		return err
 	}
 	if err := validateNativeUnitHealthRuntime(runtime); err != nil {
+		return err
+	}
+	if err := validateRuntimeCityOffense(runtime.Production); err != nil {
+		return err
+	}
+	if err := ValidatePositionDefense(runtime.PositionDefense); err != nil {
+		return err
+	}
+	for _, terrain := range runtime.Movement.Terrains {
+		if err := validateTerrainDefense(terrain.OriginalDefense); err != nil {
+			return err
+		}
+	}
+	if err := ValidateCellCombatAftermath(runtime.CellCombatAftermath); err != nil {
 		return err
 	}
 	if err := ValidateNativeTurnConstants(runtime.NativeTurnConstants); err != nil {
@@ -990,6 +1098,26 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 	if err := validateNativeNuclearRuntime(runtime); err != nil {
 		return err
 	}
+	if runtime.NativeBuildingProduction != nil {
+		if err := ValidateNativeBuildingProduction(runtime.NativeBuildingProduction); err != nil {
+			return err
+		}
+		for _, id := range runtime.NativeBuildingProduction.FeatBuildingIDs {
+			if row, known := runtime.ProductionDefinition(id); !known || row.Kind != "building" {
+				return fmt.Errorf("source building feat references unknown building %s", id)
+			}
+		}
+	}
+	if runtime.NativeWorldUnion != nil {
+		if err := ValidateNativeWorldUnionRuntime(runtime); err != nil {
+			return err
+		}
+	}
+	if runtime.NativeNuclearPollution != nil {
+		if err := ValidateNativeNuclearPollution(runtime.NativeNuclearPollution); err != nil {
+			return err
+		}
+	}
 	if err := validateNativeActionContextReferences(runtime); err != nil {
 		return err
 	}
@@ -1025,6 +1153,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 	}
 	if runtime.RandomPolicy != "" && runtime.RandomPolicy != ctp2rng.Version {
 		return errors.New("unsupported runtime random policy")
+	}
+	if value := runtime.Constants.NonSpaceFuelCost; value != nil && (*value < 0 || int64(*value) > 1<<31-1) {
+		return errors.New("unsafe non-space fuel cost")
 	}
 	if runtime.Movement.CityCenterYieldVersion != "" && runtime.Movement.CityCenterYieldVersion != AdditiveCityCenterYieldVersion {
 		return errors.New("unsupported city-center yield version")
@@ -1077,6 +1208,14 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 		if _, exists := seenUnits[unit.ID]; exists {
 			return fmt.Errorf("runtime unit %q is duplicated", unit.ID)
 		}
+		if err := ValidateNativeUnitSettlement(unit.NativeSettlement, unit.ID); err != nil {
+			return err
+		}
+		// Runtime source ordinals are one-based; optional retained metadata is
+		// zero-based. Legacy absent ordinal0 is unknown, not a conflicting row.
+		if unit.NativeSettlement != nil && unit.SourceIndex != 0 && unit.SourceIndex != unit.NativeSettlement.SourceIndex+1 {
+			return fmt.Errorf("native settlement source unit ordinal mismatch")
+		}
 		if err := ValidateRuntimeNativeUnitActions(unit.NativeActions, unit.ID); err != nil {
 			return err
 		}
@@ -1084,6 +1223,18 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 			return fmt.Errorf("native action source unit ordinal mismatch")
 		}
 		if err := ValidateRuntimeUnitOrderAbilities(unit.OrderAbilities); err != nil {
+			return fmt.Errorf("runtime unit %q: %w", unit.ID, err)
+		}
+		if err := ValidateRuntimeUnitCanFight(unit.CanFight); err != nil {
+			return err
+		}
+		if err := ValidateUnitTacticalClass(unit.TacticalClass); err != nil {
+			return fmt.Errorf("runtime unit %q: %w", unit.ID, err)
+		}
+		if err := ValidateUnitAirDefense(unit.AirDefense); err != nil {
+			return fmt.Errorf("runtime unit %q: %w", unit.ID, err)
+		}
+		if err := ValidateMountedDefense(unit.MountedDefense); err != nil {
 			return fmt.Errorf("runtime unit %q: %w", unit.ID, err)
 		}
 		if err := ValidateRuntimeUnitMobility(unit.Mobility); err != nil {

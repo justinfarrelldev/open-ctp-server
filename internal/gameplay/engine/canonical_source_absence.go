@@ -10,7 +10,7 @@ import (
 // exact_health conservatively covers the independently developed legacy child;
 // unselected old runtimes still use their unchanged ordinary decoding semantics.
 var canonicalSourceChildKeys = []string{
-	"native_trader_position", "native_movement", "native_health", "exact_health",
+	"native_trader_position", "native_movement", "native_health", "native_vision", "exact_health",
 	"native_environment", "native_cell_objects", "native", "native_transit",
 }
 var canonicalSourceAbsenceKeys = func() [][]byte {

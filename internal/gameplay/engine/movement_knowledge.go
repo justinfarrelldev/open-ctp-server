@@ -1,5 +1,7 @@
 package engine
 
+import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+
 // MovementUnitVisible is shared by projection and server routing so an
 // undetected occupant cannot act as an omniscient route-selection oracle.
 func MovementUnitVisible(state State, playerID string, visible map[string]bool, unit Unit) bool {
@@ -8,6 +10,18 @@ func MovementUnitVisible(state State, playerID string, visible map[string]bool, 
 	}
 	if nativeMapUnitDisclosed(state, playerID, unit) {
 		return true
+	}
+	if h := state.NativeSourceTurn; h != nil && h.Version == rules.NativeTurnLifecycleVersion && h.RulesHash == state.Rules.ContentHash && h.Events != nil {
+		viewer, known := playerByIDValue(state, playerID)
+		v := unit.NativeVision
+		if !known || viewer.NativeIndex == nil || *viewer.NativeIndex < 0 || *viewer.NativeIndex >= rules.OriginalMaxPlayers || v == nil || v.Version != nativeUnitVisionVersion {
+			return false
+		}
+		// UnitData::GetVisibility is the actual retained mask, including
+		// Fight's duration0 participant grant even after ordinary LOS is lost.
+		// Missing native history is not permission to infer sight/detection
+		// from live geometry or repair it during this read-only query.
+		return (v.Direct|v.Temporary)&(uint32(1)<<uint(*viewer.NativeIndex)) != 0
 	}
 	if !visible[unit.TileID] {
 		return false

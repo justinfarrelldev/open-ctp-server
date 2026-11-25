@@ -29,10 +29,13 @@ var reviewedAbsenceGuardBodies = map[string][]string{
 	"validateNativeTradeStateJSON":            {"77ebdbf8805746e9a6d13430ecc5ff5380dd28426279fd056eaa840dcdaab667"},
 	"validateNativeTransitStateJSON":          {"a2b9d272a352663debe2eb405c19e14970f78d25f13e15340423e28039a081ed"},
 	"validateNativeUnitHealthStateJSON":       {"165a1b3337b4c58526d7777d7ce0aad2c0f8d0cff991d241db47d229c6e15be5", "7603e66bc99f28c1e11eb79cc9866e285bfc856699bffb2f51c377dbd78e6cf5"},
-	"validateNativeUnitMovementStateJSON":     {"39edb2793c29c91b1e06275c2c651766eef088a7686cddd3369c9f27527fe2bc"},
-	"validateNativeWorldGoodsJSON":            {"900b2e02d13d780d614060ee6380e8ad98f5e4e0508b968e9920c334bf0d1644"},
-	"validateNativeWorldStateJSON":            {"5b10d11319f0a3765354c875eddf455f919774aed5fcf2008021fc5f05866fab"},
-	"validateSourceCellEnvironmentJSON":       {"cf92b85b085fcec61a37caaaf9d284a903f2d3b8b01d646015fb26d3b289be27"},
+	// Vision guards only optional unit child keys; plain typed Unit remains
+	// the container-shape proof. No new custom Unit decoder/legacy parsing.
+	"validateNativeUnitVisionStateJSON":   {"1c0f738c115ba0bd49a3f446d150cf738ce718d0a842b0669ba5d82393b7bd57"},
+	"validateNativeUnitMovementStateJSON": {"39edb2793c29c91b1e06275c2c651766eef088a7686cddd3369c9f27527fe2bc"},
+	"validateNativeWorldGoodsJSON":        {"900b2e02d13d780d614060ee6380e8ad98f5e4e0508b968e9920c334bf0d1644"},
+	"validateNativeWorldStateJSON":        {"5b10d11319f0a3765354c875eddf455f919774aed5fcf2008021fc5f05866fab"},
+	"validateSourceCellEnvironmentJSON":   {"cf92b85b085fcec61a37caaaf9d284a903f2d3b8b01d646015fb26d3b289be27"},
 }
 
 func TestCanonicalSourceAbsenceRawGuardDependencyAudit(t *testing.T) {

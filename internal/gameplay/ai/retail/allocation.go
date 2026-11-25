@@ -33,16 +33,29 @@ type AllocationBid struct {
 	Value           Utility
 }
 type Commitment struct{ GoalID, AgentID string }
+
+// FreshStrengths supplies pure numerical GetArmyStrength results; it does not eagerly
+// overwrite cached CTPAgent strength. Goal::Commit_Agent computes that cache
+// only when the agent actually reaches its commit attempt (including failure).
+type AllocationStrength struct {
+	AgentID  string
+	Strength Strength
+}
+type AllocationStrengthWrite struct {
+	GoalID, AgentID string
+	Before, After   Strength
+}
 type AllocationInput struct {
-	Cities      int
-	Budgets     []rules.OriginalAIGoalElement
-	Goals       []AllocationGoal
-	Squads      []AllocationSquad
-	Bids        []AllocationBid
-	Initial     []Commitment
-	Previous    []AllocationPlan  // reconciled prior match list, including stable agent order
-	ResetPrior  bool              // first turn of war or barbarian actor, as in Sort_Matches
-	PriorDemand *AllocationDemand // nil after Prepare_Matches; carry within matching passes
+	FreshStrengths []AllocationStrength `json:"fresh_strengths,omitempty"`
+	Cities         int
+	Budgets        []rules.OriginalAIGoalElement
+	Goals          []AllocationGoal
+	Squads         []AllocationSquad
+	Bids           []AllocationBid
+	Initial        []Commitment
+	Previous       []AllocationPlan  // reconciled prior match list, including stable agent order
+	ResetPrior     bool              // first turn of war or barbarian actor, as in Sort_Matches
+	PriorDemand    *AllocationDemand // nil after Prepare_Matches; carry within matching passes
 }
 type AllocationDemand struct {
 	Priority Utility
@@ -55,6 +68,7 @@ type AllocationPlan struct {
 	Bids            []AllocationBid
 }
 type Allocation struct {
+	StrengthWrites        []AllocationStrengthWrite `json:"strength_writes,omitempty"`
 	PrunedGoalIDs         []string
 	Plans                 []AllocationPlan
 	Committed             []Commitment
@@ -125,6 +139,7 @@ func allocationPlan(goal AllocationGoal, squad AllocationSquad, previous []Alloc
 }
 
 type allocationIndex struct {
+	fresh   map[string]Strength
 	squads  map[string]AllocationSquad
 	goals   map[string]AllocationGoal
 	agents  map[string]AllocationAgent
@@ -135,7 +150,7 @@ type allocationIndex struct {
 }
 
 func indexAllocation(ctx context.Context, input AllocationInput) (allocationIndex, error) {
-	index := allocationIndex{squads: make(map[string]AllocationSquad), goals: make(map[string]AllocationGoal), agents: make(map[string]AllocationAgent), squadOf: make(map[string]string), classes: make(map[string]Class), bids: make(map[bidPair]Utility)}
+	index := allocationIndex{fresh: make(map[string]Strength), squads: make(map[string]AllocationSquad), goals: make(map[string]AllocationGoal), agents: make(map[string]AllocationAgent), squadOf: make(map[string]string), classes: make(map[string]Class), bids: make(map[bidPair]Utility)}
 	if input.Cities < 0 {
 		return index, fmt.Errorf("invalid city count")
 	}
@@ -194,6 +209,22 @@ func indexAllocation(ctx context.Context, input AllocationInput) (allocationInde
 				index.alive++
 			}
 		}
+	}
+	for _, fresh := range input.FreshStrengths {
+		if err := ctx.Err(); err != nil {
+			return index, err
+		}
+		if _, known := index.agents[fresh.AgentID]; !known {
+			return index, fmt.Errorf("fresh strength references missing agent")
+		}
+		if _, duplicate := index.fresh[fresh.AgentID]; duplicate {
+			return index, fmt.Errorf("duplicate fresh strength")
+		}
+		s := fresh.Strength
+		if !s.valid() || s.Agents < 0 || s.Transport < 0 || s.Defenders < 0 || s.RangedUnits < 0 || s.Attack < 0 || s.Defense < 0 || s.Ranged < 0 || s.Value < 0 || s.LandBombard < 0 || s.WaterBombard < 0 || s.AirBombard < 0 {
+			return index, fmt.Errorf("invalid fresh agent strength")
+		}
+		index.fresh[fresh.AgentID] = s
 	}
 	for _, bid := range input.Bids {
 		if err := ctx.Err(); err != nil {

@@ -115,7 +115,12 @@ func NormalizePhysicalCommandRequest(kind string, raw json.RawMessage) (json.Raw
 			return nil, subjects, err
 		}
 		value = p
-		subjects.ArmyIDs = []string{p.AttackerArmyID}
+		if p.AttackerArmyID != "" {
+			subjects.ArmyIDs = []string{p.AttackerArmyID}
+		}
+		if p.AttackerUnitID != "" {
+			subjects.UnitIDs = []string{p.AttackerUnitID}
+		}
 	case CommandBombard:
 		var p bombardPayload
 		if err := decodePayload(raw, &p); err != nil {

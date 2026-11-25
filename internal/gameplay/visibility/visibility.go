@@ -71,6 +71,7 @@ type UnitFuelProjection struct {
 }
 
 type UnitProjection struct {
+	ExactHealth        *engine.LegacyExactUnitHealth     `json:"exact_health,omitempty"`
 	MapIntelligence    *engine.NativeMapUnitIntelligence `json:"map_intelligence,omitempty"`
 	NativeMovement     *engine.NativeUnitMovement        `json:"native_movement,omitempty"`
 	NativeHealth       *engine.NativeUnitHealth          `json:"native_health,omitempty"`
@@ -182,12 +183,13 @@ type DiplomacyRelationProjection struct {
 }
 
 type DiplomacyProposalProjection struct {
-	AdvanceID    string `json:"advance_id,omitempty"`
-	CreatedTurn  *int   `json:"created_turn,omitempty"`
-	ID           string `json:"id"`
-	FromPlayerID string `json:"from_player_id"`
-	ToPlayerID   string `json:"to_player_id"`
-	Kind         string `json:"kind"`
+	InitialSecond *engine.DiplomaticTerm `json:"initial_second,omitempty"`
+	AdvanceID     string                 `json:"advance_id,omitempty"`
+	CreatedTurn   *int                   `json:"created_turn,omitempty"`
+	ID            string                 `json:"id"`
+	FromPlayerID  string                 `json:"from_player_id"`
+	ToPlayerID    string                 `json:"to_player_id"`
+	Kind          string                 `json:"kind"`
 }
 
 type DiplomacyProjection struct {
@@ -221,47 +223,49 @@ type SetupSettingsProjection struct {
 }
 
 type RulesProjection struct {
-	NativeMapSharingVersion           string                                      `json:"native_map_sharing_version,omitempty"`
-	DiplomaticActiveThreatCapacity    int                                         `json:"diplomatic_active_threat_capacity,omitempty"`
-	DiplomaticCommandsVersion         string                                      `json:"diplomatic_commands_version,omitempty"`
-	NativeStrategicCityMetricsVersion string                                      `json:"native_strategic_city_metrics_version,omitempty"`
-	NativeUnitHealthVersion           string                                      `json:"native_unit_health_version,omitempty"`
-	NativeTransitVersion              string                                      `json:"native_transit_version,omitempty"`
-	NativeArmyRosterVersion           string                                      `json:"native_army_roster_version,omitempty"`
-	NativePhysicalQueueVersion        string                                      `json:"native_physical_queue_version,omitempty"`
-	NativeNuclearAttack               *rules.RuntimeNativeNuclearAttack           `json:"native_nuclear_attack,omitempty"`
-	PhysicalQueueAdvertisementVersion string                                      `json:"physical_queue_advertisement_version,omitempty"`
-	ManagementTimingVersion           string                                      `json:"management_timing_version,omitempty"`
-	ProductionQueueVersion            string                                      `json:"production_queue_version,omitempty"`
-	FoundingHistoryVersion            string                                      `json:"founding_history_version,omitempty"`
-	NativeConnectivity                *rules.RuntimeNativeConnectivity            `json:"native_connectivity,omitempty"`
-	ResearchGoalAliasesVersion        string                                      `json:"research_goal_aliases_version,omitempty"`
-	PlayerIndexVersion                string                                      `json:"player_index_version,omitempty"`
-	ResearchStopsVersion              string                                      `json:"research_stops_version,omitempty"`
-	ResearchCommandsVersion           string                                      `json:"research_commands_version,omitempty"`
-	WarHistoryVersion                 string                                      `json:"war_history_version,omitempty"`
-	UnitBuildPolicyVersion            string                                      `json:"unit_build_policy_version,omitempty"`
-	OrderBindingsVersion              string                                      `json:"order_bindings_version,omitempty"`
-	OrderBindings                     []rules.RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
-	UnitActions                       *UnitActionPolicyProjection                 `json:"unit_actions,omitempty"`
-	OrderSchemaVersion                string                                      `json:"order_schema_version,omitempty"`
-	OrderSourceSHA256                 string                                      `json:"order_source_sha256,omitempty"`
-	Orders                            []rules.RuntimeOrderDefinition              `json:"orders,omitempty"`
-	CityTerritory                     *rules.RuntimeCityTerritory                 `json:"city_territory,omitempty"`
-	Setup                             *SetupSettingsProjection                    `json:"setup,omitempty"`
-	StartingDifficulty                string                                      `json:"starting_difficulty,omitempty"`
-	StartAgeID                        string                                      `json:"start_age_id,omitempty"`
-	Family                            string                                      `json:"family"`
-	ContentHash                       string                                      `json:"content_hash"`
-	GovernorPriorities                []string                                    `json:"governor_priorities,omitempty"`
-	Units                             []rules.RuntimeUnitDefinition               `json:"units,omitempty"`
-	Production                        []rules.RuntimeProduction                   `json:"production,omitempty"`
-	Advances                          []rules.RuntimeAdvanceDefinition            `json:"advances,omitempty"`
-	Governments                       []rules.RuntimeGovernmentDefinition         `json:"governments,omitempty"`
-	TerrainImprovements               []rules.RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
-	PollutionModel                    *rules.RuntimePollutionModel                `json:"pollution_model,omitempty"`
-	Movement                          *rules.RuntimeMovement                      `json:"movement,omitempty"`
-	AI                                *rules.RuntimeAI                            `json:"ai,omitempty"`
+	NativeDiplomaticParticipantVersion string                                      `json:"native_diplomatic_participant_version,omitempty"`
+	NativeInitialCompoundVersion       string                                      `json:"native_initial_compound_version,omitempty"`
+	NativeMapSharingVersion            string                                      `json:"native_map_sharing_version,omitempty"`
+	DiplomaticActiveThreatCapacity     int                                         `json:"diplomatic_active_threat_capacity,omitempty"`
+	DiplomaticCommandsVersion          string                                      `json:"diplomatic_commands_version,omitempty"`
+	NativeStrategicCityMetricsVersion  string                                      `json:"native_strategic_city_metrics_version,omitempty"`
+	NativeUnitHealthVersion            string                                      `json:"native_unit_health_version,omitempty"`
+	NativeTransitVersion               string                                      `json:"native_transit_version,omitempty"`
+	NativeArmyRosterVersion            string                                      `json:"native_army_roster_version,omitempty"`
+	NativePhysicalQueueVersion         string                                      `json:"native_physical_queue_version,omitempty"`
+	NativeNuclearAttack                *rules.RuntimeNativeNuclearAttack           `json:"native_nuclear_attack,omitempty"`
+	PhysicalQueueAdvertisementVersion  string                                      `json:"physical_queue_advertisement_version,omitempty"`
+	ManagementTimingVersion            string                                      `json:"management_timing_version,omitempty"`
+	ProductionQueueVersion             string                                      `json:"production_queue_version,omitempty"`
+	FoundingHistoryVersion             string                                      `json:"founding_history_version,omitempty"`
+	NativeConnectivity                 *rules.RuntimeNativeConnectivity            `json:"native_connectivity,omitempty"`
+	ResearchGoalAliasesVersion         string                                      `json:"research_goal_aliases_version,omitempty"`
+	PlayerIndexVersion                 string                                      `json:"player_index_version,omitempty"`
+	ResearchStopsVersion               string                                      `json:"research_stops_version,omitempty"`
+	ResearchCommandsVersion            string                                      `json:"research_commands_version,omitempty"`
+	WarHistoryVersion                  string                                      `json:"war_history_version,omitempty"`
+	UnitBuildPolicyVersion             string                                      `json:"unit_build_policy_version,omitempty"`
+	OrderBindingsVersion               string                                      `json:"order_bindings_version,omitempty"`
+	OrderBindings                      []rules.RuntimeOrderBinding                 `json:"order_bindings,omitempty"`
+	UnitActions                        *UnitActionPolicyProjection                 `json:"unit_actions,omitempty"`
+	OrderSchemaVersion                 string                                      `json:"order_schema_version,omitempty"`
+	OrderSourceSHA256                  string                                      `json:"order_source_sha256,omitempty"`
+	Orders                             []rules.RuntimeOrderDefinition              `json:"orders,omitempty"`
+	CityTerritory                      *rules.RuntimeCityTerritory                 `json:"city_territory,omitempty"`
+	Setup                              *SetupSettingsProjection                    `json:"setup,omitempty"`
+	StartingDifficulty                 string                                      `json:"starting_difficulty,omitempty"`
+	StartAgeID                         string                                      `json:"start_age_id,omitempty"`
+	Family                             string                                      `json:"family"`
+	ContentHash                        string                                      `json:"content_hash"`
+	GovernorPriorities                 []string                                    `json:"governor_priorities,omitempty"`
+	Units                              []rules.RuntimeUnitDefinition               `json:"units,omitempty"`
+	Production                         []rules.RuntimeProduction                   `json:"production,omitempty"`
+	Advances                           []rules.RuntimeAdvanceDefinition            `json:"advances,omitempty"`
+	Governments                        []rules.RuntimeGovernmentDefinition         `json:"governments,omitempty"`
+	TerrainImprovements                []rules.RuntimeTerrainImprovementDefinition `json:"terrain_improvements,omitempty"`
+	PollutionModel                     *rules.RuntimePollutionModel                `json:"pollution_model,omitempty"`
+	Movement                           *rules.RuntimeMovement                      `json:"movement,omitempty"`
+	AI                                 *rules.RuntimeAI                            `json:"ai,omitempty"`
 }
 
 type ActionProjection struct {
@@ -276,7 +280,9 @@ type ActionProjection struct {
 type Projection struct {
 	// Route-only viewer-authorized facts, never part of the gameplay wire.
 	routeRefuel, routeSourceRefuel, routeUnknownSourceRefuel map[string]bool
+	sourceCombat                                             bool
 	GlobalPollution                                          *engine.GlobalPollutionObservation            `json:"global_pollution"`
+	OwnNativeDiplomaticParticipant                           *engine.NativeDiplomaticParticipant           `json:"-"`
 	NativeStrategicCityMetrics                               *engine.NativeStrategicCityMetricsObservation `json:"native_strategic_city_metrics,omitempty"`
 	NativePhysicalOrder                                      *engine.OwnNativePhysicalOrderObservation     `json:"native_physical_order,omitempty"`
 	NativeLifecycle                                          *engine.NativeLifecycleCursor                 `json:"native_lifecycle,omitempty"`
@@ -455,7 +461,7 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 	if err != nil {
 		return Projection{}, err
 	}
-	result := Projection{Revision: state.Revision, Turn: state.Phase.Turn, PlanningStatus: planningStatus(state, playerID), Rules: rulesProjection(state), World: worldProjection(state), Calendar: inspector.Calendar()}
+	result := Projection{sourceCombat: state.NativeSourceTurn != nil && state.NativeSourceTurn.Events != nil, Revision: state.Revision, Turn: state.Phase.Turn, PlanningStatus: planningStatus(state, playerID), Rules: rulesProjection(state), World: worldProjection(state), Calendar: inspector.Calendar()}
 	result.GlobalPollution, err = inspector.GlobalPollution(ctx)
 	if err != nil {
 		return Projection{}, err
@@ -474,6 +480,12 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 	result.OwnCommandQueue, err = inspector.OwnCommandQueue(ctx, playerID)
 	if err != nil {
 		return Projection{}, err
+	}
+	if controllerInspector != nil {
+		result.OwnNativeDiplomaticParticipant, err = inspector.OwnNativeDiplomaticParticipant(playerID)
+		if err != nil {
+			return Projection{}, err
+		}
 	}
 	result.OwnNativeIdentity, err = inspector.OwnNativePlayerIdentity(playerID)
 	if err != nil {
@@ -616,6 +628,10 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 				projected.ZOC = unit.ZOC
 				projected.Attack, projected.Defense, projected.Ranged, projected.BombardRange, projected.BombRounds, projected.ActiveDefenseRange, projected.Strength, projected.Armor, projected.Firepower = unit.Attack, unit.Defense, unit.Ranged, unit.BombardRange, unit.BombRounds, unit.ActiveDefenseRange, unit.Strength, unit.Armor, unit.Firepower
 				projected.Health, projected.MaxHealth = unit.Health, unit.MaxHealth
+				if unit.ExactHealth != nil {
+					hp := *unit.ExactHealth
+					projected.ExactHealth = &hp
+				}
 				projected.NativeMovement = engine.CloneNativeUnitMovement(unit.NativeMovement)
 				if unit.NativeHealth != nil {
 					hp := *unit.NativeHealth
@@ -737,6 +753,10 @@ func diplomacyProjection(state engine.State, playerID string, nation engine.Nati
 	for _, proposal := range state.Proposals {
 		if proposal.FromPlayerID == playerID || proposal.ToPlayerID == playerID {
 			entry := DiplomacyProposalProjection{ID: proposal.ID, FromPlayerID: proposal.FromPlayerID, ToPlayerID: proposal.ToPlayerID, Kind: proposal.Kind}
+			if proposal.InitialSecond != nil {
+				second := proposal.InitialSecond.Clone()
+				entry.InitialSecond = &second
+			}
 			if projection.DiplomaticHistoryVersion != "" {
 				turn := proposal.CreatedTurn
 				entry.CreatedTurn = &turn
@@ -872,27 +892,29 @@ func rulesProjection(state engine.State) *RulesProjection {
 		queueVersion = runtime.ProductionQueuePolicy.Version
 	}
 	return &RulesProjection{
-		NativeMapSharingVersion:           runtime.NativeMapSharingVersion,
-		DiplomaticActiveThreatCapacity:    diplomaticActiveThreatCapacity(runtime.DiplomaticCommandsVersion),
-		DiplomaticCommandsVersion:         runtime.DiplomaticCommandsVersion,
-		NativeStrategicCityMetricsVersion: runtime.NativeStrategicCityMetricsVersion,
-		NativeUnitHealthVersion:           runtime.NativeUnitHealthVersion,
-		NativeNuclearAttack:               rules.CloneNativeNuclearAttack(runtime.NativeNuclearAttack),
-		NativeTransitVersion:              runtime.NativeTransitVersion,
-		NativeArmyRosterVersion:           runtime.NativeArmyRosterVersion,
-		NativePhysicalQueueVersion:        runtime.NativePhysicalQueueVersion,
-		PhysicalQueueAdvertisementVersion: runtime.PhysicalQueueAdvertisementVersion,
-		ManagementTimingVersion:           runtime.ManagementTimingVersion,
-		ProductionQueueVersion:            queueVersion,
-		NativeConnectivity:                rules.CloneNativeConnectivity(runtime.NativeConnectivity),
-		PlayerIndexVersion:                runtime.PlayerIndexVersion,
-		ResearchStopsVersion:              runtime.ResearchStopsVersion,
-		ResearchCommandsVersion:           runtime.ResearchCommandsVersion,
-		ResearchGoalAliasesVersion:        runtime.ResearchGoalAliasesVersion,
-		WarHistoryVersion:                 runtime.WarHistoryVersion,
-		FoundingHistoryVersion:            string(runtime.FoundingHistoryVersion),
-		UnitBuildPolicyVersion:            runtime.UnitBuildPolicyVersion,
-		OrderSchemaVersion:                runtime.OrderSchemaVersion, OrderSourceSHA256: runtime.OrderSourceSHA256, Orders: append([]rules.RuntimeOrderDefinition(nil), runtime.Orders...),
+		ProductionQueueVersion:             queueVersion,
+		NativeDiplomaticParticipantVersion: runtime.NativeDiplomaticParticipantVersion,
+		NativeInitialCompoundVersion:       runtime.NativeInitialCompoundVersion,
+		NativeMapSharingVersion:            runtime.NativeMapSharingVersion,
+		DiplomaticActiveThreatCapacity:     diplomaticActiveThreatCapacity(runtime.DiplomaticCommandsVersion),
+		DiplomaticCommandsVersion:          runtime.DiplomaticCommandsVersion,
+		NativeStrategicCityMetricsVersion:  runtime.NativeStrategicCityMetricsVersion,
+		NativeUnitHealthVersion:            runtime.NativeUnitHealthVersion,
+		NativeNuclearAttack:                rules.CloneNativeNuclearAttack(runtime.NativeNuclearAttack),
+		NativeTransitVersion:               runtime.NativeTransitVersion,
+		NativeArmyRosterVersion:            runtime.NativeArmyRosterVersion,
+		NativePhysicalQueueVersion:         runtime.NativePhysicalQueueVersion,
+		PhysicalQueueAdvertisementVersion:  runtime.PhysicalQueueAdvertisementVersion,
+		ManagementTimingVersion:            runtime.ManagementTimingVersion,
+		NativeConnectivity:                 rules.CloneNativeConnectivity(runtime.NativeConnectivity),
+		PlayerIndexVersion:                 runtime.PlayerIndexVersion,
+		ResearchStopsVersion:               runtime.ResearchStopsVersion,
+		ResearchCommandsVersion:            runtime.ResearchCommandsVersion,
+		ResearchGoalAliasesVersion:         runtime.ResearchGoalAliasesVersion,
+		WarHistoryVersion:                  runtime.WarHistoryVersion,
+		FoundingHistoryVersion:             string(runtime.FoundingHistoryVersion),
+		UnitBuildPolicyVersion:             runtime.UnitBuildPolicyVersion,
+		OrderSchemaVersion:                 runtime.OrderSchemaVersion, OrderSourceSHA256: runtime.OrderSourceSHA256, Orders: append([]rules.RuntimeOrderDefinition(nil), runtime.Orders...),
 		OrderBindingsVersion: runtime.OrderBindingsVersion, OrderBindings: append([]rules.RuntimeOrderBinding(nil), runtime.OrderBindings...),
 		UnitActions:        projectUnitActionPolicy(runtime),
 		Setup:              setup,
@@ -1011,7 +1033,7 @@ func legalActions(ctx context.Context, state engine.State, projection Projection
 		actions = append(actions, preparedProductionActions(projection, playerID, inspector)...)
 		actions = append(actions, governorActions(projection, playerID)...)
 		actions = append(actions, publicWorksTerrainActions(projection, playerID)...)
-		actions = append(actions, unitActions(projection, playerID, inspector)...)
+		actions = append(actions, unitActionsContext(ctx, projection, playerID, inspector)...)
 	}
 	if projection.PlanningStatus != PlanningStatusQueued || managementTimingEnabled(projection) {
 		sales, err := nativeBuildingSaleActions(ctx, projection, playerID, inspector)
@@ -1021,9 +1043,21 @@ func legalActions(ctx context.Context, state engine.State, projection Projection
 		actions = append(actions, sales...)
 	}
 	filtered := actions[:0]
+	barbarian := engine.IsBarbarianPlayer(state, playerID)
+	var nativeAdvice map[string]bool // local to this exact immutable request/state
 	for _, candidate := range actions {
-		if engine.IsBarbarianPlayer(state, playerID) && !engine.BarbarianCommandAllowed(candidate.Command) {
-			continue
+		if barbarian && !engine.BarbarianCommandAllowed(candidate.Command) {
+			allowed, present := nativeAdvice[candidate.Command]
+			if !present {
+				if nativeAdvice == nil {
+					nativeAdvice = make(map[string]bool)
+				}
+				allowed = engine.NativeBarbarianCountryAdviceAvailable(state, playerID, candidate.Command)
+				nativeAdvice[candidate.Command] = allowed
+			}
+			if !allowed {
+				continue
+			}
 		}
 		if (candidate.Command == engine.CommandProposeAgreement || candidate.Command == engine.CommandEstablishContact) && engine.IsBarbarianPlayer(state, candidate.TargetID) {
 			continue
@@ -1712,6 +1746,11 @@ func projectedCitySuggestion(projection Projection, playerID string) string {
 }
 
 func unitActions(projection Projection, playerID string, prepared ...*engine.Inspector) []ActionProjection {
+	return unitActionsContext(context.Background(), projection, playerID, prepared...)
+}
+
+func unitActionsContext(ctx context.Context, projection Projection, playerID string, prepared ...*engine.Inspector) []ActionProjection {
+	combatSeen := map[string]bool{}
 	var neighborhood *actionNeighborhood
 	tiles := projectedTiles(projection)
 	units := projectedUnits(projection)
@@ -1754,7 +1793,14 @@ func unitActions(projection Projection, playerID string, prepared ...*engine.Ins
 		actions = append(actions, upgradeActions(projection, unit)...)
 		actions = append(actions, moveActions(projection, tiles, unit, neighborhood)...)
 		actions = append(actions, embarkActions(projection, unit, prepared...)...)
-		actions = append(actions, combatActions(projection, tiles, unit)...)
+		combatActor := "unit:" + unit.ID
+		if unit.ArmyID != "" {
+			combatActor = "army:" + unit.ArmyID
+		}
+		if !combatSeen[combatActor] && unit.Attack > 0 {
+			combatSeen[combatActor] = true
+			actions = append(actions, combatActionsContext(ctx, projection, tiles, unit, prepared...)...)
+		}
 		actions = append(actions, bombardActions(projection, tiles, unit)...)
 		actions = append(actions, nuclearAttackActions(cities, unit)...)
 		actions = append(actions, spaceLaunchActions(cities, unit)...)
@@ -2103,6 +2149,49 @@ func combatActions(projection Projection, tiles map[string]TileProjection, attac
 		}
 		seen[defender.ArmyID] = true
 		actions = append(actions, action(engine.CommandCombat, "combat", attacker.ArmyID, defender.ArmyID, map[string]string{"attacker_army_id": attacker.ArmyID, "defender_army_id": defender.ArmyID}, []string{"attacker_army_id", "defender_army_id"}))
+	}
+	return actions
+}
+
+func combatActionsContext(ctx context.Context, projection Projection, tiles map[string]TileProjection, attacker UnitProjection, prepared ...*engine.Inspector) []ActionProjection {
+	if projection.Rules == nil || !projection.sourceCombat {
+		return combatActions(projection, tiles, attacker)
+	}
+	if len(prepared) != 1 || prepared[0] == nil || attacker.Attack < 1 || attacker.Movement <= 0 || attacker.TileID == "" || attacker.InSpace || attacker.TransportID != "" {
+		return nil
+	}
+	origin, ok := tiles[attacker.TileID]
+	if !ok || origin.Stale {
+		return nil
+	}
+	entity, unit := attacker.ArmyID, ""
+	actorField := "attacker_army_id"
+	if entity == "" {
+		entity, unit = attacker.ID, attacker.ID
+		actorField = "attacker_unit_id"
+	}
+	seen := map[string]bool{}
+	actions := make([]ActionProjection, 0)
+	for _, defender := range projection.Units {
+		if defender.OwnerID == attacker.OwnerID || defender.TileID == "" || defender.TransportID != "" || defender.InSpace || seen[defender.TileID] {
+			continue
+		}
+		target, ok := tiles[defender.TileID]
+		if !ok || target.Stale || !projection.adjacent(origin, target) {
+			continue
+		}
+		seen[defender.TileID] = true
+		raw := prepared[0].CellCombatAction(ctx, attacker.OwnerID, attacker.ArmyID, unit, target.ID)
+		if len(raw) == 0 {
+			continue
+		}
+		fields := []string{"combat_version", actorField, "target_tile_id"}
+		var payload map[string]string
+		_ = json.Unmarshal(raw, &payload)
+		if payload["admission_version"] != "" {
+			fields = append(fields, "admission_version")
+		}
+		actions = append(actions, action(engine.CommandCombat, "combat", entity, target.ID, raw, fields))
 	}
 	return actions
 }
@@ -2717,7 +2806,7 @@ func (p Projector) projectSnapshotUncached(viewer events.Viewer, canonical []byt
 		Reason          string `json:"reason"`
 	}{WinningPlayerID: state.Terminal.WinningPlayerID, Reason: state.Terminal.Reason}})
 }
-func (p Projector) ProjectEvent(_ events.Viewer, event events.Event) ([]byte, error) {
+func (p Projector) ProjectEvent(viewer events.Viewer, event events.Event) ([]byte, error) {
 	return json.Marshal(struct {
 		Type     string `json:"type"`
 		Sequence int64  `json:"sequence"`

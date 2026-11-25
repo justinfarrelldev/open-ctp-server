@@ -12,6 +12,16 @@ import (
 // RetailRules.RawFields while supported scalar values are projected for clients,
 // AI, and future engine work.
 func ProjectRetailRuntime(db RetailRules) RuntimeRules {
+	return projectRetailRuntime(db, false)
+}
+
+// ProjectNativeRetailRuntime includes the source-only cell callback dependencies.
+// The alternative rules root still owns all selector and state admission.
+func ProjectNativeRetailRuntime(db RetailRules) RuntimeRules {
+	return projectRetailRuntime(db, true)
+}
+
+func projectRetailRuntime(db RetailRules, source bool) RuntimeRules {
 	runtime := RuntimeRules{
 		NativeConnectivity: projectNativeConnectivity(db),
 		PlayerIndexVersion: OriginalPlayerIndexVersion,
@@ -25,7 +35,7 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 		ContentHash:            "retail-catalog-projection",
 		Victory:                []RuntimeVictory{{ID: "bloodlust_conquest"}, {ID: "diplomatic_world_union"}, {ID: "score_2300"}, {ID: "science_gaia_controller"}},
 		Calendar:               projectRetailCalendar(db.Calendar),
-		Constants:              RuntimeConstants{NonSpaceFuelCost: copyResearchChoiceMinimum(db.Constants.NonSpaceFuelCost), AdvanceChoicesMin: copyResearchChoiceMinimum(db.Constants.AdvanceChoicesMin), MaxDisbandSize: db.Constants.MaxDisbandSize, CityGrowthCoefficient: db.Constants.CityGrowthCoefficient, UnconvertedIndulgenceGold: db.Constants.UnconvertedIndulgenceGold, UnconvertedIndulgenceHappiness: db.Constants.UnconvertedIndulgenceHappiness, ConvertedIndulgenceGold: db.Constants.ConvertedIndulgenceGold, ConvertedIndulgenceHappiness: db.Constants.ConvertedIndulgenceHappiness, OtherFaithIndulgenceGold: db.Constants.OtherFaithIndulgenceGold, OtherFaithIndulgenceHappiness: db.Constants.OtherFaithIndulgenceHappiness, ClericConversionPercent: db.Constants.ClericConversionPercent, TelevangelistConversionPercent: db.Constants.TelevangelistConversionPercent, EmancipationUnhappinessTurns: db.Constants.EmancipationUnhappinessTurns, EmancipationUnhappinessAmount: db.Constants.EmancipationUnhappinessAmount, NukePopulationPercent: db.Constants.NukePopulationPercent, NukeKillTiles: db.Constants.NukeKillTiles, PollutionCausedByNuke: db.Constants.PollutionCausedByNuke, PiracyWastePercent: db.Constants.PiracyWastePercent, VeteranCoefPercent: db.Constants.VeteranCoefPercent, BombardDestroyBuildingPercent: db.Constants.BombardDestroyBuildingPercent, BombardKillPopulationPercent: db.Constants.BombardKillPopulationPercent, SpecialActionMoveCost: db.Constants.SpecialActionMoveCost, CaravanCoefPercent: db.Constants.CaravanCoefPercent},
+		Constants:              RuntimeConstants{NonSpaceFuelCost: copyRuntimeInt(db.Constants.NonSpaceFuelCost), AdvanceChoicesMin: copyRuntimeInt(db.Constants.AdvanceChoicesMin), MaxDisbandSize: db.Constants.MaxDisbandSize, CityGrowthCoefficient: db.Constants.CityGrowthCoefficient, UnconvertedIndulgenceGold: db.Constants.UnconvertedIndulgenceGold, UnconvertedIndulgenceHappiness: db.Constants.UnconvertedIndulgenceHappiness, ConvertedIndulgenceGold: db.Constants.ConvertedIndulgenceGold, ConvertedIndulgenceHappiness: db.Constants.ConvertedIndulgenceHappiness, OtherFaithIndulgenceGold: db.Constants.OtherFaithIndulgenceGold, OtherFaithIndulgenceHappiness: db.Constants.OtherFaithIndulgenceHappiness, ClericConversionPercent: db.Constants.ClericConversionPercent, TelevangelistConversionPercent: db.Constants.TelevangelistConversionPercent, EmancipationUnhappinessTurns: db.Constants.EmancipationUnhappinessTurns, EmancipationUnhappinessAmount: db.Constants.EmancipationUnhappinessAmount, NukePopulationPercent: db.Constants.NukePopulationPercent, NukeKillTiles: db.Constants.NukeKillTiles, PollutionCausedByNuke: db.Constants.PollutionCausedByNuke, PiracyWastePercent: db.Constants.PiracyWastePercent, VeteranCoefPercent: db.Constants.VeteranCoefPercent, BombardDestroyBuildingPercent: db.Constants.BombardDestroyBuildingPercent, BombardKillPopulationPercent: db.Constants.BombardKillPopulationPercent, SpecialActionMoveCost: db.Constants.SpecialActionMoveCost, CaravanCoefPercent: db.Constants.CaravanCoefPercent},
 		Movement:               RuntimeMovement{CityCenterYieldVersion: AdditiveCityCenterYieldVersion, Configured: true, PolicyConfigured: true, OpenAccess: true, ZOCStopsPath: true, RetailMovementVersion: 1},
 		PollutionModel:         projectRetailPollutionModel(db.PollutionModel),
 	}
@@ -59,6 +69,12 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 	projectOriginalOrderBindings(&runtime, db)
 	for index, unit := range db.Units {
 		projected := projectRetailUnit(unit)
+		if source {
+			projected.CanFight = projectOriginalUnitCanFight(unit)
+			projected.TacticalClass = projectOriginalTacticalClass(unit)
+			projected.AirDefense = &RuntimeUnitAirDefense{Version: AirDefenseVersion, Enabled: retailContainsString(unit.Flags, "BonusAirDefense")}
+			projected.MountedDefense = projectMountedDefense(unit)
+		}
 		projected.SourceIndex = index + 1
 		runtime.Units = append(runtime.Units, projected)
 		runtime.Production = append(runtime.Production, RuntimeProduction{ID: unit.ID, Kind: "unit"})
@@ -70,7 +86,12 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 	for buildingIndex, building := range db.Buildings {
 		effects := retailBuildingRuntimeEffects(building)
 		buildingEffects[building.ID] = effects
-		runtime.Production = append(runtime.Production, RuntimeProduction{OriginalDefense: &RuntimeBuildingDefense{Version: OriginalCityDefenseVersion, SourceIndex: buildingIndex + 1, DefendersPercent: building.FloatValues["DefendersPercent"]}, ID: building.ID, Kind: "building", Cost: building.ProductionCost, Upkeep: building.Upkeep, Prerequisites: singleOrEmpty(building.EnableAdvance), RequiredBuildings: append([]string(nil), building.PrerequisiteBuilding...), CantBuildInSea: retailContainsString(building.Flags, "CantBuildInSea"), CantBuildOnLand: retailContainsString(building.Flags, "CantBuildOnLand"), CoastalOnly: retailContainsString(building.Flags, "CoastalBuilding"), ObsoleteBy: append([]string(nil), building.ObsoleteAdvance...), Effects: effects})
+		item := RuntimeProduction{OriginalDefense: &RuntimeBuildingDefense{Version: OriginalCityDefenseVersion, SourceIndex: buildingIndex + 1, DefendersPercent: building.FloatValues["DefendersPercent"]}, ID: building.ID, Kind: "building", Cost: building.ProductionCost, Upkeep: building.Upkeep, Prerequisites: singleOrEmpty(building.EnableAdvance), RequiredBuildings: append([]string(nil), building.PrerequisiteBuilding...), CantBuildInSea: retailContainsString(building.Flags, "CantBuildInSea"), CantBuildOnLand: retailContainsString(building.Flags, "CantBuildOnLand"), CoastalOnly: retailContainsString(building.Flags, "CoastalBuilding"), ObsoleteBy: append([]string(nil), building.ObsoleteAdvance...), Effects: effects}
+		if source {
+			item.OriginalOffense = &RuntimeBuildingOffense{Version: OriginalCityOffenseVersion, SourceIndex: buildingIndex + 1, Land: building.FloatValues["OffenseBonusLand"], Water: building.FloatValues["OffenseBonusWater"], Air: building.FloatValues["OffenseBonusAir"]}
+			item.OriginalDefense.WallPolicy = &RuntimeBuildingWallPolicy{Version: CorrectedCityWallPolicyVersion, CityWalls: retailContainsString(building.Flags, "CityWalls")}
+		}
+		runtime.Production = append(runtime.Production, item)
 		runtime.Effects = append(runtime.Effects, RuntimeEffect{ID: building.ID, Kind: "building"})
 	}
 	for _, wonder := range db.Wonders {
@@ -84,7 +105,11 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 		runtime.Movement.SettlementScoreVersion = CellSettlementScoreVersion
 	}
 	for _, terrain := range db.Terrains {
-		runtime.Movement.Terrains = append(runtime.Movement.Terrains, RuntimeTerrain{ID: terrain.ID, StartScore: terrain.EnvBase.Score, RiverStartScore: terrain.EnvRiver.Score, CityStartScore: terrain.EnvCity.Score, Cost: positiveOrOne(terrain.EnvBase.Movement), Domains: retailDomains(terrain.MovementTypes), Food: terrain.EnvBase.Food, Production: terrain.EnvBase.Shield, Gold: terrain.EnvBase.Gold, CityFood: terrain.EnvCity.Food, CityProduction: terrain.EnvCity.Shield, CityGold: terrain.EnvCity.Gold, CityCost: terrain.EnvCity.Movement, RiverFood: terrain.EnvRiver.Food, RiverProduction: terrain.EnvRiver.Shield, RiverGold: terrain.EnvRiver.Gold, RiverCost: terrain.EnvRiver.Movement, RiverDefenseBonusPercent: percentPoints(terrain.EnvRiver.Defense), DefenseBonusPercent: percentPoints(terrain.EnvBase.Defense), CanDie: terrain.CanDie, DeadFood: terrain.EnvBase.DeadFood, DeadProduction: terrain.EnvBase.DeadShield, DeadGold: terrain.EnvBase.DeadGold, TransformAddAdvanceID: terrain.AddAdvance, TransformAddTime: terrain.TransformAdd.Time, TransformAddMaterials: terrain.TransformAdd.Materials, TransformRemoveAdvanceID: terrain.RemoveAdvance, TransformRemoveTime: terrain.TransformRemove.Time, TransformRemoveMaterials: terrain.TransformRemove.Materials})
+		item := RuntimeTerrain{ID: terrain.ID, StartScore: terrain.EnvBase.Score, RiverStartScore: terrain.EnvRiver.Score, CityStartScore: terrain.EnvCity.Score, Cost: positiveOrOne(terrain.EnvBase.Movement), Domains: retailDomains(terrain.MovementTypes), Food: terrain.EnvBase.Food, Production: terrain.EnvBase.Shield, Gold: terrain.EnvBase.Gold, CityFood: terrain.EnvCity.Food, CityProduction: terrain.EnvCity.Shield, CityGold: terrain.EnvCity.Gold, CityCost: terrain.EnvCity.Movement, RiverFood: terrain.EnvRiver.Food, RiverProduction: terrain.EnvRiver.Shield, RiverGold: terrain.EnvRiver.Gold, RiverCost: terrain.EnvRiver.Movement, RiverDefenseBonusPercent: percentPoints(terrain.EnvRiver.Defense), DefenseBonusPercent: percentPoints(terrain.EnvBase.Defense), CanDie: terrain.CanDie, DeadFood: terrain.EnvBase.DeadFood, DeadProduction: terrain.EnvBase.DeadShield, DeadGold: terrain.EnvBase.DeadGold, TransformAddAdvanceID: terrain.AddAdvance, TransformAddTime: terrain.TransformAdd.Time, TransformAddMaterials: terrain.TransformAdd.Materials, TransformRemoveAdvanceID: terrain.RemoveAdvance, TransformRemoveTime: terrain.TransformRemove.Time, TransformRemoveMaterials: terrain.TransformRemove.Materials}
+		if source {
+			item.OriginalDefense = &RuntimeTerrainDefense{Version: PositionDefenseVersion, Base: terrain.EnvBase.Defense}
+		}
+		runtime.Movement.Terrains = append(runtime.Movement.Terrains, item)
 	}
 	for _, improvement := range db.TerrainImprovements {
 		runtime.TerrainImprovements = append(runtime.TerrainImprovements, projectRetailTerrainImprovement(improvement))
@@ -93,6 +118,9 @@ func ProjectRetailRuntime(db RetailRules) RuntimeRules {
 		var originalDefense *RuntimeGovernmentDefense
 		if _, present := government.FloatValues["DefenseCoef"]; present {
 			originalDefense = &RuntimeGovernmentDefense{Version: OriginalCityDefenseVersion}
+			if source {
+				originalDefense.WallPolicyVersion = CorrectedCityWallPolicyVersion
+			}
 		}
 		maxSciencePercent := percentPoints(government.MaxScienceRate)
 		runtime.Governments = append(runtime.Governments, RuntimeGovernmentDefinition{

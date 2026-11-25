@@ -41,6 +41,12 @@ func validateNativeDiplomaticStructure(ctx context.Context, in ControllerInput, 
 	}
 	seen := map[string]bool{}
 	for _, d := range s.Directions {
+		if _, err := d.Latest.Proposal.EffectiveOrderedTerms(); err != nil {
+			return err
+		}
+		if d.Latest.Proposal.InitialSecond != nil && in.Projection.Rules.NativeInitialCompoundVersion != rules.NativeInitialCompoundVersion {
+			return fmt.Errorf("compound checkpoint lacks pinned capability")
+		}
 		key := d.FromPlayerID + "\x00" + d.ToPlayerID
 		if d.FromPlayerID == d.ToPlayerID || d.FromPlayerID != s.Core.Identity.PlayerID && d.ToPlayerID != s.Core.Identity.PlayerID || seen[key] || d.Generation == 0 || d.Latest.Proposal.ProtocolGeneration != d.Generation || d.Latest.Proposal.FromPlayerID != d.FromPlayerID || d.Latest.Proposal.ToPlayerID != d.ToPlayerID || d.Latest.Proposal.CreatedTurn < 1 || d.Latest.Proposal.CreatedTurn > s.Core.Turn || d.Birth.Sequence < 1 || d.Birth.Sequence > s.Core.Cursor.Sequence || d.Birth.ActorOrdinal < 0 {
 			return fmt.Errorf("invalid native direction highwater/birth")

@@ -1,0 +1,189 @@
+package engine
+
+import (
+	"context"
+	"math"
+	"strconv"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/goalpolicy"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+// Use the existing player-relative route search. It searches known cells and
+// can return an affordable information frontier, not a fabricated hidden route.
+func nativeSourceExploreStep(ctx context.Context, state State, actor string, goal NativeSourceGoal, armyID string, r *rules.RuntimeRules) (Tile, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return Tile{}, false, err
+	}
+	army, known := armyByID(&state, armyID)
+	if !known || army.OwnerID != actor || len(army.UnitIDs) != 1 || !nativeArmyOrdersKnownEmpty(*army) {
+		return Tile{}, false, nil
+	}
+	unit, known := unitByID(state, army.UnitIDs[0])
+	if !known || unit.TransportID != "" || unit.InSpace || !validNativeUnitMovement(unit.NativeMovement) || unit.NativeMovement.Current <= 0 {
+		return Tile{}, false, nil
+	}
+	d, known := r.Unit(unit.TypeID)
+	if !known || d.MaxFuel != 0 || d.TransportCapacity != 0 {
+		return Tile{}, false, nil
+	}
+	order := MovementOrder{PlayerID: actor, UnitID: unit.ID, ArmyID: army.ID, UnitIDs: []string{unit.ID}, TileID: unit.TileID, TargetX: goal.X, TargetY: goal.Y}
+	route, known := prepareMovementRoute(state, order, r, nil)
+	if !known {
+		return Tile{}, false, nil
+	}
+	return nativeSourceExplorePreparedStep(ctx, route)
+}
+
+// Pure search over one owned prepared observation; neither routes nor retained
+// historical observations admit an ordinary movement body.
+func nativeSourceExplorePreparedStep(ctx context.Context, route *preparedMovementRoute) (Tile, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return Tile{}, false, err
+	}
+	state, order, r := route.state, route.order, route.runtime
+	actor := order.PlayerID
+	unit, present := unitByID(state, order.UnitID)
+	if !present {
+		return Tile{}, false, ErrNativeSourceFrameUnavailable
+	}
+	step, known := route.search()
+	if !known {
+		return Tile{}, false, nil
+	}
+	// An unseen destination has no certified complete route. Prefer a legal
+	// known first step that gains more potential observation, while making
+	// progress toward the same real source goal. This is the labeled observer
+	// exploration policy, not hidden terrain/choke/army knowledge. It avoids
+	// repeatedly hugging a world edge solely because an unseen A* endpoint
+	// wins an arbitrary shortest-prefix tie.
+	origin, present := tileByID(state, unit.TileID)
+	if !present {
+		return Tile{}, false, ErrNativeSourceFrameUnavailable
+	}
+	explored := map[string]bool{}
+	for _, seen := range state.Fog {
+		if seen.PlayerID == actor {
+			explored[seen.TileID] = true
+		}
+	}
+	distance := func(tile Tile) float64 {
+		dx, dy := math.Abs(float64(order.TargetX-tile.X)), math.Abs(float64(order.TargetY-tile.Y))
+		if state.Topology.WrapX() {
+			dx = math.Min(dx, float64(state.Topology.Width)-dx)
+		}
+		if state.Topology.WrapY() {
+			dy = math.Min(dy, float64(state.Topology.Height)-dy)
+		}
+		return dx*dx + dy*dy
+	}
+	bestGain, bestDistance := -1, math.Inf(1)
+	for _, candidate := range state.Tiles {
+		if err := ctx.Err(); err != nil {
+			return Tile{}, false, err
+		}
+		if !route.visible[candidate.ID] || !state.adjacent(origin, candidate) || distance(candidate) >= distance(origin) || candidate.OwnerID != "" && candidate.OwnerID != actor {
+			continue
+		}
+		probe := order
+		probe.TargetX, probe.TargetY = candidate.X, candidate.Y
+		prepared := *route
+		prepared.order, prepared.path = probe, nil
+		first, ready := prepared.search()
+		if !ready || first.ID != candidate.ID {
+			continue
+		}
+		cost, ready := terrainCost(state, r, candidate.ID)
+		if !ready {
+			continue
+		}
+		_, affordable, err := unitMovementRemaining(*unit, UnitStepCost(r.Movement.RetailMovementVersion, unit.Domain, cost), unit.FirstMove)
+		if err != nil {
+			return Tile{}, false, err
+		}
+		if !affordable {
+			continue
+		}
+		gain := 0
+		for _, point := range state.Tiles {
+			if !explored[point.ID] && state.TileDistance(candidate, point) <= max(2, unit.VisibilityRange) {
+				gain++
+			}
+		}
+		d := distance(candidate)
+		if gain > bestGain || gain == bestGain && (d < bestDistance || d == bestDistance && candidate.ID < step.ID) {
+			step, bestGain, bestDistance = candidate, gain, d
+		}
+	}
+	if step.OwnerID != "" && step.OwnerID != actor {
+		return Tile{}, false, nil
+	}
+	// A route is a proposal, not mutation authority. Check the actual own
+	// allowance against this observed first step without consuming it.
+	cost, known := terrainCost(state, r, step.ID)
+	if !known {
+		return Tile{}, false, nil
+	}
+	_, admitted, err := unitMovementRemaining(*unit, UnitStepCost(r.Movement.RetailMovementVersion, unit.Domain, cost), unit.FirstMove)
+	if err != nil {
+		return Tile{}, false, err
+	}
+	return step, admitted, ctx.Err()
+}
+
+func nativeSourceExploreBid(ctx context.Context, state State, actor string, goal NativeSourceGoal, squad retail.AllocationSquad, definition goalpolicy.OriginalGoalPolicy, strategy *rules.OriginalAIEffectiveRecord, r *rules.RuntimeRules) (retail.AllocationBid, retail.AllocationStrength, error) {
+	bid := retail.AllocationBid{GoalID: nativeSourceGoalAllocationID(goal), AgentID: squad.ID, Value: retail.BadUtility}
+	var fresh retail.AllocationStrength
+	if goal.Evaluation == nil || goal.Evaluation.Explore == nil || len(squad.Agents) != 1 || squad.Agents[0].Dead || !squad.Agents[0].Executable || squad.Agents[0].Class&definition.RequiredClass == 0 {
+		return bid, fresh, nil
+	}
+	_, known, err := nativeSourceExploreStep(ctx, state, actor, goal, squad.ID, r)
+	if err != nil || !known {
+		return bid, fresh, err
+	}
+	army, _ := armyByID(&state, squad.ID)
+	unit, _ := unitByID(state, army.UnitIDs[0])
+	d, known := r.Unit(unit.TypeID)
+	if !known {
+		return bid, fresh, ErrNativeSourceFrameUnavailable
+	}
+	n := nationForID(&state, nationForPlayer(state, actor))
+	if n == nil {
+		return bid, fresh, ErrNativeSourceFrameUnavailable
+	}
+	obsolete := false
+	for _, advance := range d.ObsoleteBy {
+		obsolete = obsolete || containsString(n.Advances, advance)
+	}
+	from, known := tileByID(state, unit.TileID)
+	if !known {
+		return bid, fresh, ErrNativeSourceFrameUnavailable
+	}
+	dx, dy := math.Abs(float64(goal.X-from.X)), math.Abs(float64(goal.Y-from.Y))
+	if state.Topology.WrapX() {
+		dx = math.Min(dx, float64(state.Topology.Width)-dx)
+	}
+	if state.Topology.WrapY() {
+		dy = math.Min(dy, float64(state.Topology.Height)-dy)
+	}
+	raw, present := strategy.Scalar("DistanceModifierFactor")
+	if !present {
+		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	modifier, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil {
+		return bid, fresh, err
+	}
+	bid.Value, err = retail.MatchingValue(retail.Utility(goal.Evaluation.Explore.Priority), retail.BidWeights{DistanceModifier: retail.Utility(modifier), Obsolete: definition.ObsoleteArmyBonus, Trespassing: definition.TrespassingArmyBonus}, retail.BidFacts{PretestPassed: true, IncursionAllowed: true, TargetOwner: -1, Special: squad.Agents[0].Class&retail.ClassSpecial != 0, Obsolete: obsolete, MinimumMovement: unit.NativeMovement.Current, SquaredDistance: dx*dx + dy*dy})
+	if err != nil {
+		return bid, fresh, err
+	}
+	strength, err := nativeSourceArmyRawStrength(ctx, state, actor, army.ID, r)
+	if err != nil {
+		return bid, fresh, err
+	}
+	strength.Agents = int64(len(army.UnitIDs))
+	fresh = retail.AllocationStrength{AgentID: army.ID, Strength: strength}
+	return bid, fresh, nil
+}

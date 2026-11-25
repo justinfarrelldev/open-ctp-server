@@ -16,6 +16,10 @@ import (
 
 const NativeReadinessVersion = "ctp2-source-readiness-v1"
 
+// Explicit corrected event boundary; old immutable v1 pins keep their declared
+// PlayerBegin compatibility. Import/default activation is deliberately separate.
+const NativeReadinessAllCitiesVersion = "ctp2-source-readiness-all-cities-v2"
+
 type NativeReadinessGovernment struct {
 	ID                  string  `json:"id"`
 	SourceIndex         int     `json:"source_index"`
@@ -130,8 +134,17 @@ func ValidateNativeReadiness(runtime RuntimeRules) error {
 	if err := validateNativeReadinessMaterial(p.Material, runtime); err != nil {
 		return err
 	}
+	switch p.Version {
+	case NativeReadinessVersion:
+	case NativeReadinessAllCitiesVersion:
+		if runtime.NativeSourceEventsVersion != NativeSourceEventsVersion {
+			return fmt.Errorf("corrected readiness requires source event boundary")
+		}
+	default:
+		return fmt.Errorf("invalid native readiness profile/source closure")
+	}
 	hash, err := hex.DecodeString(p.GovernmentSourceHash)
-	if p.Version != NativeReadinessVersion || err != nil || len(hash) != 32 || p.GovernmentSourceHash != strings.ToLower(p.GovernmentSourceHash) || p.Governments == nil || len(p.Governments) == 0 || len(p.Governments) > 16384 || len(p.Governments) != len(runtime.Governments) {
+	if err != nil || len(hash) != 32 || p.GovernmentSourceHash != strings.ToLower(p.GovernmentSourceHash) || p.Governments == nil || len(p.Governments) == 0 || len(p.Governments) > 16384 || len(p.Governments) != len(runtime.Governments) {
 		return fmt.Errorf("invalid native readiness profile/source closure")
 	}
 	actual := map[string]bool{}

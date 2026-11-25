@@ -15,9 +15,13 @@ type DiplomaticStateObservation struct {
 	EffectiveRegard      *int64
 }
 type DiplomaticStateSelection struct {
-	State      string
-	Priority   int64
-	Incomplete bool
+	// DecisionKnown distinguishes a selected policy over legitimate estimated
+	// observations from an unresolved candidate. Incomplete retains its existing
+	// meaning (unknown OR estimated); neither bit grants callback permission.
+	DecisionKnown bool
+	State         string
+	Priority      int64
+	Incomplete    bool
 }
 
 // SelectDiplomaticState ports Init/Default/ProvokeWar/MakeFriend and strict
@@ -38,17 +42,17 @@ func SelectDiplomaticState(ctx context.Context, input DiplomaticStateObservation
 		return DiplomaticStateSelection{}, err
 	}
 	if input.Initialize {
-		return DiplomaticStateSelection{State: "DIPLOMACY_DEFAULT", Priority: 0}, nil
+		return DiplomaticStateSelection{State: "DIPLOMACY_DEFAULT", Priority: 0, DecisionKnown: true}, nil
 	}
 	if !input.Contact {
 		return DiplomaticStateSelection{}, fmt.Errorf("next diplomatic state requires observed contact")
 	}
 	friend := diplomaticMakeFriend(input.Personality, input.Relative)
 	if friend.Known && friend.Value {
-		return DiplomaticStateSelection{State: "DIPLOMACY_MAKE_FRIEND", Priority: 80, Incomplete: friend.Estimated}, nil
+		return DiplomaticStateSelection{State: "DIPLOMACY_MAKE_FRIEND", Priority: 80, Incomplete: friend.Estimated, DecisionKnown: true}, nil
 	}
 	provoke := diplomaticProvoke(input)
-	result := DiplomaticStateSelection{State: "DIPLOMACY_DEFAULT", Priority: 1, Incomplete: !friend.Known || friend.Estimated || !provoke.Known || provoke.Estimated}
+	result := DiplomaticStateSelection{DecisionKnown: friend.Known && provoke.Known, State: "DIPLOMACY_DEFAULT", Priority: 1, Incomplete: !friend.Known || friend.Estimated || !provoke.Known || provoke.Estimated}
 	if provoke.Known && provoke.Value {
 		result.State = "DIPLOMACY_PROVOKE_WAR"
 		result.Priority = 75

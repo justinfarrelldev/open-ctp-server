@@ -129,14 +129,18 @@ type PriorityFacts struct {
 	EnemyValue, MaxEnemyValue, AlliedValue, MaxAlliedValue, Power, MaxPower float64
 	HomeSquaredDistance, EnemySquaredDistance                               float64
 	ChokePoint, Unexplored, Settlement                                      bool
-	SettlementValue, ThreatenBonus                                          Utility
+	// NoEligibleForeigner is a positive absence proof, not missing foreign
+	// intelligence. CTP-MAP-001 excludes the source's ghost/self center fallback.
+	NoEligibleForeigner bool
+	SettlementValue     float64
+	ThreatenBonus       Utility
 }
 
 func RawPriority(w PriorityWeights, f PriorityFacts) (Utility, error) {
 	if f.Complete || !f.CanUseSea && f.TargetWater {
 		return BadUtility, nil
 	}
-	if !finite(f.EnemyValue, f.MaxEnemyValue, f.AlliedValue, f.MaxAlliedValue, f.Power, f.MaxPower, f.HomeSquaredDistance, f.EnemySquaredDistance) || f.HomeSquaredDistance < 0 || f.EnemySquaredDistance < 0 {
+	if !finite(f.EnemyValue, f.MaxEnemyValue, f.AlliedValue, f.MaxAlliedValue, f.Power, f.MaxPower, f.HomeSquaredDistance, f.EnemySquaredDistance, f.SettlementValue) || f.HomeSquaredDistance < 0 || f.EnemySquaredDistance < 0 || f.NoEligibleForeigner && f.EnemySquaredDistance != 0 {
 		return BadUtility, fmt.Errorf("invalid observed retail priority facts")
 	}
 	value := float64(w.Priority)
@@ -159,7 +163,9 @@ func RawPriority(w PriorityWeights, f PriorityFacts) (Utility, error) {
 	}
 	value += power
 	value += math.Sqrt(f.HomeSquaredDistance) * float64(w.DistanceHome)
-	value += math.Sqrt(f.EnemySquaredDistance) * float64(w.DistanceEnemy)
+	if !f.NoEligibleForeigner {
+		value += math.Sqrt(f.EnemySquaredDistance) * float64(w.DistanceEnemy)
+	}
 	if f.ChokePoint {
 		value += float64(w.ChokePoint)
 	}

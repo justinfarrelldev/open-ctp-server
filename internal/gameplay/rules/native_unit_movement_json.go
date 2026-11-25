@@ -24,6 +24,7 @@ func validateNativeUnitMovementJSON(raw []byte) error {
 		return nil
 	}
 	unitArrays := 0
+	noncanonicalUnits := false
 	selector := false
 	found := false
 	records := false
@@ -50,6 +51,7 @@ func validateNativeUnitMovementJSON(raw []byte) error {
 			continue
 		}
 		unitArrays++
+		noncanonicalUnits = noncanonicalUnits || token.(string) != "units"
 		var units []json.RawMessage
 		if json.Unmarshal(value, &units) != nil {
 			continue
@@ -61,6 +63,7 @@ func validateNativeUnitMovementJSON(raw []byte) error {
 				continue
 			}
 			count := 0
+			settlementCount := 0
 			for d.More() {
 				key, err := d.Token()
 				if err != nil {
@@ -69,6 +72,20 @@ func validateNativeUnitMovementJSON(raw []byte) error {
 				var field json.RawMessage
 				if err := d.Decode(&field); err != nil {
 					return err
+				}
+				// Share the existing unit-table envelope traversal rather than add
+				// another full rules JSON scan for independent settlement traits.
+				if strings.EqualFold(key.(string), "native_settlement") {
+					found = true
+					settlementCount++
+					if settlementCount > 1 || key.(string) != "native_settlement" || bytes.Equal(bytes.TrimSpace(field), []byte("null")) {
+						return fmt.Errorf("duplicate/null/noncanonical native settlement profile")
+					}
+					var profile RuntimeNativeUnitSettlement
+					if err := json.Unmarshal(field, &profile); err != nil {
+						return err
+					}
+					continue
 				}
 				if !strings.EqualFold(key.(string), "native_movement") {
 					continue
@@ -84,7 +101,7 @@ func validateNativeUnitMovementJSON(raw []byte) error {
 			}
 		}
 	}
-	if (found || selector) && (unitArrays > 1 || records) {
+	if (found || selector) && (unitArrays > 1 || records || noncanonicalUnits) {
 		return fmt.Errorf("ambiguous native unit source table")
 	}
 	return nil

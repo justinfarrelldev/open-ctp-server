@@ -77,7 +77,7 @@ func nativeAssetEffects(asset rules.NativeEconomyAsset, wonder bool, pipeline ..
 		}
 		// Non-economic fields are explicitly excluded, not treated as unknown yields.
 		switch field.Key {
-		case "Description", "DefaultIcon", "EnableAdvance", "ObsoleteAdvance", "PrerequisiteBuilding", "ProductionCost", "Upkeep", "Sound", "Movie", "CantBuildInSea", "CantBuildOnLand", "CoastalBuilding", "RequiresLandCity", "RequiresWaterCity", "IsReligious", "DefendersPercent", "OffenseBonusLand", "OffenseBonusWater", "OffenseBonusAir", "CityWalls", "ProtectFromNukes", "ProtectFromBioAgents", "ProtectFromNanoVirus", "PreventConversion", "PreventSlavery", "DefendAgainstSpies", "PopulationPollutionPercent", "ProductionPollutionPercent", "PollutionAmount", "PollutionPercent", "LowerPeaceMovement", "RaiseOvercrowdingLevel", "RaiseMaxPopulation":
+		case "NoRushBuyPenalty", "Description", "DefaultIcon", "EnableAdvance", "ObsoleteAdvance", "PrerequisiteBuilding", "ProductionCost", "Upkeep", "Sound", "Movie", "CantBuildInSea", "CantBuildOnLand", "CoastalBuilding", "RequiresLandCity", "RequiresWaterCity", "IsReligious", "DefendersPercent", "OffenseBonusLand", "OffenseBonusWater", "OffenseBonusAir", "CityWalls", "ProtectFromNukes", "ProtectFromBioAgents", "ProtectFromNanoVirus", "PreventConversion", "PreventSlavery", "DefendAgainstSpies", "PopulationPollutionPercent", "ProductionPollutionPercent", "PollutionAmount", "PollutionPercent", "LowerPeaceMovement", "RaiseOvercrowdingLevel", "RaiseMaxPopulation":
 			pollution := len(pipeline) > 0 && pipeline[0] && (field.Key == "PopulationPollutionPercent" || field.Key == "ProductionPollutionPercent" || field.Key == "PollutionAmount" || field.Key == "PollutionPercent")
 			if !pollution && field.Key != "LowerPeaceMovement" && field.Key != "RaiseOvercrowdingLevel" && field.Key != "RaiseMaxPopulation" {
 				continue
@@ -242,9 +242,12 @@ func (i *NativeEconomicInspector) cityEffects(city City, nation Nation) (nativeE
 		if !owned {
 			continue
 		}
-		obsolete := false
-		for _, id := range asset.ObsoleteBy {
-			obsolete = obsolete || knownAdvance[id]
+		// wonderutil_IsObsolete is global ordinary mechanics, unlike the
+		// owner-specific building obsolescence below. Do not silently reuse
+		// the owner's knownAdvance set for source wonder effects.
+		obsolete, err := nativeSourceWonderObsolete(i.state, asset.ObsoleteBy)
+		if err != nil {
+			return result, err
 		}
 		if obsolete {
 			continue

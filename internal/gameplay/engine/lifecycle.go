@@ -67,6 +67,11 @@ func applyLifecycleCommand(state *State, command Command, runtime *rules.Runtime
 		}
 		player.Controller = ControllerAI
 		player.TakeoverPending = false
+		// The last deferred selection is a transient human callback result,
+		// not robot policy or permission to execute an AI effect.
+		if row := nativeDiplomaticParticipantFor(state, player.ID); row != nil && row.PolicyCandidates != nil {
+			row.PolicyCandidates.LastDiplomaticDeferral = nil
+		}
 		return EventControllerChanged, lifecyclePayload(command.ActorPlayerID, ControllerAI), nil
 	case CommandRoundComplete:
 		next, err := RecalculateRound(*state)
@@ -359,6 +364,9 @@ func healUnitFromTerrainImprovements(state *State, unit *Unit) error {
 	if heal < 1 {
 		heal = 1
 	}
+	if unit.ExactHealth != nil {
+		return setLegacyExactHealth(unit, min(float64(unit.MaxHealth), unitCurrentHealth(*unit)+float64(heal)))
+	}
 	unit.Health += heal
 	if unit.Health > unit.MaxHealth {
 		unit.Health = unit.MaxHealth
@@ -583,13 +591,8 @@ func pruneArmiesToExistingUnits(state *State) {
 }
 
 func removeOverlaysOnTile(state *State, tileID string) {
-	overlays := state.Overlays[:0]
-	for _, overlay := range state.Overlays {
-		if overlay.TileID != tileID {
-			overlays = append(overlays, overlay)
-		}
-	}
-	state.Overlays = overlays
+	err := removePhysicalOverlays(state, func(overlay TileOverlay) bool { return overlay.TileID == tileID })
+	noteNativePhysicalMutation(state, err)
 }
 
 func runtimePollutionTrigger(state State, triggers []rules.RuntimePollutionTriggerDefinition) rules.RuntimePollutionTriggerDefinition {
@@ -650,7 +653,7 @@ func refreshedUnitMovement(state State, unit Unit, fallback int) int {
 func LegacyMovementAfterDamage(unit Unit, movement int) int {
 	current := unitCurrentHealth(unit)
 	if !hasEffect(unit.Effects, EffectLossMoveToDmgNone) && current > 0 && unit.MaxHealth > 0 && current < float64(unit.MaxHealth) {
-		if unit.NativeHealth != nil {
+		if unit.NativeHealth != nil || unit.ExactHealth != nil {
 			movement = int(float64(movement) * current / float64(unit.MaxHealth))
 		} else {
 			movement = movement * unit.Health / unit.MaxHealth
@@ -698,6 +701,9 @@ func advanceResearch(state *State, runtime *rules.RuntimeRules) error {
 			cost := researchCost(*state, *nation, advance, runtime)
 			if nation.ResearchProgress < cost {
 				break
+			}
+			if err := recordNativeAdvanceKnowledge(state, nation, advance, runtime); err != nil {
+				return err
 			}
 			nation.ResearchProgress -= cost
 			nation.Advances = append(nation.Advances, advance.ID)
@@ -798,7 +804,7 @@ func advanceTreasury(state *State, runtimes ...*rules.RuntimeRules) error {
 		}
 		for _, player := range state.Players {
 			if player.NationID == nation.ID {
-				otherIncome += wonderGoldForPlayer(*state, player.ID)
+				otherIncome += wonderGoldForPlayerWithRules(*state, player.ID, runtime)
 				otherIncome += piracyGoldForPlayer(*state, player.ID, runtime)
 			}
 		}
@@ -819,11 +825,24 @@ func advanceTreasury(state *State, runtimes ...*rules.RuntimeRules) error {
 }
 
 func wonderGoldForPlayer(state State, playerID string) int {
+	return wonderGoldForPlayerWithRules(state, playerID, nil)
+}
+
+func wonderGoldForPlayerWithRules(state State, playerID string, runtime *rules.RuntimeRules) int {
+	ownedRoutesOnly := runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion
 	gold := ownerWonderEffectSum(state, playerID, EffectBonusGold)
 	waterGold := ownerWonderEffectSum(state, playerID, EffectGoldPerWaterTradeRoute)
 	internationalGold := ownerWonderEffectSum(state, playerID, EffectGoldPerInternationalTradeRoute)
 	if waterGold > 0 || internationalGold > 0 {
 		for _, route := range state.TradeRoutes {
+			// CTP-SUPPORT-001: CalcWonderGold's disabled owner guard lets
+			// unrelated civilizations fund this player's trade-route wonder.
+			if ownedRoutesOnly {
+				source, known := cityByID(state, route.SourceCityID)
+				if !known || source.OwnerID != playerID {
+					continue
+				}
+			}
 			if route.CrossesWater {
 				gold += waterGold
 			}
@@ -968,7 +987,12 @@ func sellHighestUpkeepBuildingsForShortfall(state *State, nationID string, short
 		if !ok {
 			continue
 		}
-		if removeBuildingByID(city, candidate.buildingID) {
+		removed, err := removeBuildingByIDInState(state, city, candidate.buildingID)
+		if err != nil {
+			state.NativePhysicalOrderError = err
+			return
+		}
+		if removed {
 			shortfall -= candidate.upkeep
 		}
 	}
@@ -1106,9 +1130,12 @@ func cityResearchEffects(state State, city City) []Effect {
 	return cityLocalEffects(state, city)
 }
 
-func GrantStartingAgeAdvances(state *State, runtime *rules.RuntimeRules, startAgeID string) {
+func GrantStartingAgeAdvances(state *State, runtime *rules.RuntimeRules, startAgeID string) error {
 	if state == nil || runtime == nil || len(runtime.Ages) == 0 {
-		return
+		return nil
+	}
+	if nativeAdvanceKnowledgeSelected(runtime) {
+		return errors.New("source starting advances require genuine participant construction")
 	}
 	if startAgeID == "" {
 		startAgeID = runtime.StartAgeID
@@ -1120,7 +1147,7 @@ func GrantStartingAgeAdvances(state *State, runtime *rules.RuntimeRules, startAg
 	}
 	startAge, ok := runtime.Age(startAgeID)
 	if !ok {
-		return
+		return nil
 	}
 	for index := range state.Nations {
 		nation := &state.Nations[index]
@@ -1137,6 +1164,7 @@ func GrantStartingAgeAdvances(state *State, runtime *rules.RuntimeRules, startAg
 			nation.ResearchTargetID = nextResearchAdvance(*nation, *runtime)
 		}
 	}
+	return nil
 }
 
 func nextResearchAdvance(nation Nation, runtime rules.RuntimeRules) string {
@@ -1274,7 +1302,13 @@ func evaluateVictory(state State, runtime *rules.RuntimeRules) (string, string) 
 		case "bloodlust_conquest":
 			winner = conquestWinner(state, runtime)
 		case "diplomatic_world_union":
-			winner = unionWinner(state)
+			// Native World Union belongs to its actual source callback and
+			// captured alliance/object/countdown mechanics, for BOTH controllers.
+			// An unavailable source producer is not permission to win through
+			// the legacy instant-embassy heuristic. Old pins retain that path.
+			if runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
+				winner = unionWinner(state)
+			}
 		case "score_2300":
 			winner = scoreWinner(state, runtime)
 		case "science_gaia_controller":

@@ -443,6 +443,10 @@ func (i *Inspector) RushBuy(cityID, actor string) *RushBuyQuote {
 		return nil
 	}
 	quote := &RushBuyQuote{Revision: i.state.Revision, Status: "empty-queue"}
+	if city.PaidRush != nil {
+		quote.Status = "paid"
+		return quote
+	}
 	if len(city.Queue) == 0 {
 		return quote
 	}
@@ -453,6 +457,21 @@ func (i *Inspector) RushBuy(cityID, actor string) *RushBuyQuote {
 	item := city.Queue[0]
 	if item.Kind != ProductionUnit && item.Kind != ProductionBuilding && item.Kind != ProductionWonder {
 		quote.Status = "not-rushable"
+		return quote
+	}
+	if i.runtime != nil && i.runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		productionCost, cost, err := nativeSourceRushBuyPrice(&i.state, actor, city, i.runtime)
+		if err != nil {
+			quote.Status = "unavailable"
+			return quote
+		}
+		quote.Cost = &cost
+		quote.Status = "available"
+		if city.StoredProduction >= productionCost {
+			quote.Status = "completed"
+		} else if nation.Gold < cost {
+			quote.Status = "insufficient-gold"
+		}
 		return quote
 	}
 	price, known := observableProductionCost(i.state, actor, item, i.runtime)

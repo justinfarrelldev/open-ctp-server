@@ -20,20 +20,21 @@ const MaxAIPhysicalReferenceBytes = 4096
 // Absence from OwnAfter NEVER proves consumption: only the removal mutation
 // records RemovedOwnUnitIDs. No foreign roster/raw combat result is copied.
 type AIPhysicalUnitFact struct {
-	NativeMovement *NativeUnitMovement `json:"native_movement,omitempty"`
-	NativeHealth   *NativeUnitHealth   `json:"native_health,omitempty"`
-	UnitID         string              `json:"unit_id"`
-	TypeID         string              `json:"type_id,omitempty"`
-	TileID         string              `json:"tile_id"`
-	ArmyID         string              `json:"army_id,omitempty"`
-	TransportID    string              `json:"transport_id,omitempty"`
-	Movement       int                 `json:"movement"`
-	Health         int                 `json:"health"`
-	InSpace        bool                `json:"in_space,omitempty"`
-	FirstMove      *bool               `json:"first_move,omitempty"`
-	ActionState    *UnitActionState    `json:"action_state,omitempty"`
-	Fortified      bool                `json:"fortified,omitempty"`
-	Asleep         bool                `json:"asleep,omitempty"`
+	ExactHealth    *LegacyExactUnitHealth `json:"exact_health,omitempty"`
+	NativeMovement *NativeUnitMovement    `json:"native_movement,omitempty"`
+	NativeHealth   *NativeUnitHealth      `json:"native_health,omitempty"`
+	UnitID         string                 `json:"unit_id"`
+	TypeID         string                 `json:"type_id,omitempty"`
+	TileID         string                 `json:"tile_id"`
+	ArmyID         string                 `json:"army_id,omitempty"`
+	TransportID    string                 `json:"transport_id,omitempty"`
+	Movement       int                    `json:"movement"`
+	Health         int                    `json:"health"`
+	InSpace        bool                   `json:"in_space,omitempty"`
+	FirstMove      *bool                  `json:"first_move,omitempty"`
+	ActionState    *UnitActionState       `json:"action_state,omitempty"`
+	Fortified      bool                   `json:"fortified,omitempty"`
+	Asleep         bool                   `json:"asleep,omitempty"`
 }
 type AIPhysicalBodyObservation struct {
 	Lifecycle            *AIPhysicalBodyLifecycleSpan `json:"lifecycle,omitempty"`
@@ -52,7 +53,12 @@ type AIPhysicalBodyObservation struct {
 	OwnAfter             []AIPhysicalUnitFact         `json:"own_after"`
 	RemovedOwnUnitIDs    []string                     `json:"removed_own_unit_ids,omitempty"`
 }
+
+// Private identity survives OWNED trial copies but is never serialized or a
+// command admission. It binds finalization to this actual begin/body lineage.
+type aiPhysicalBodyScope struct{ commandID string }
 type aiPhysicalBodyRecorder struct {
+	scope      *aiPhysicalBodyScope
 	fact       AIPhysicalBodyObservation
 	referenced map[string]bool
 	removed    map[string]bool
@@ -208,6 +214,9 @@ func ValidateAIPhysicalBodyObservation(fact AIPhysicalBodyObservation, actor str
 			if unit.NativeMovement != nil && (!validNativeUnitMovement(unit.NativeMovement) || unit.Movement != int(math.Floor(unit.NativeMovement.Current))) {
 				return fmt.Errorf("physical fact exact movement diverged")
 			}
+			if unit.ExactHealth != nil && (unit.NativeHealth != nil || !validLegacyExactHealth(unit.ExactHealth) || unit.Health != int(math.Ceil(unit.ExactHealth.Current))) {
+				return fmt.Errorf("physical fact legacy exact HP diverged")
+			}
 			if unit.NativeHealth != nil && (!validNativeUnitHealth(unit.NativeHealth) || unit.Health != int(math.Ceil(unit.NativeHealth.Current))) {
 				return fmt.Errorf("physical fact exact HP diverged")
 			}
@@ -258,7 +267,7 @@ func ValidateAIPhysicalBodyObservation(fact AIPhysicalBodyObservation, actor str
 	return nil
 }
 func physicalUnitFact(unit Unit) AIPhysicalUnitFact {
-	fact := AIPhysicalUnitFact{NativeMovement: cloneNativeUnitMovement(unit.NativeMovement), NativeHealth: cloneNativeUnitHealth(unit.NativeHealth), UnitID: unit.ID, TypeID: unit.TypeID, TileID: unit.TileID, ArmyID: unit.ArmyID, TransportID: unit.TransportID, Movement: unit.Movement, Health: unit.Health, InSpace: unit.InSpace, ActionState: cloneUnitActionState(unit.ActionState), Fortified: unit.Fortified, Asleep: unit.Asleep}
+	fact := AIPhysicalUnitFact{ExactHealth: cloneLegacyExactHealth(unit.ExactHealth), NativeMovement: cloneNativeUnitMovement(unit.NativeMovement), NativeHealth: cloneNativeUnitHealth(unit.NativeHealth), UnitID: unit.ID, TypeID: unit.TypeID, TileID: unit.TileID, ArmyID: unit.ArmyID, TransportID: unit.TransportID, Movement: unit.Movement, Health: unit.Health, InSpace: unit.InSpace, ActionState: cloneUnitActionState(unit.ActionState), Fortified: unit.Fortified, Asleep: unit.Asleep}
 	if unit.FirstMove != nil {
 		value := *unit.FirstMove
 		fact.FirstMove = &value
@@ -281,7 +290,7 @@ func beginAIPhysicalBody(state *State, command Command, runtime ...*rules.Runtim
 	if referenced == nil {
 		return nil
 	}
-	recorder := &aiPhysicalBodyRecorder{fact: AIPhysicalBodyObservation{ExecutionVersion: executionVersion, Turn: state.Phase.Turn, PlayerID: command.ActorPlayerID, CommandID: command.ID, CommandType: command.Type, CommandPayload: payload, OwnBefore: []AIPhysicalUnitFact{}, OwnAfter: []AIPhysicalUnitFact{}}, referenced: referenced, removed: map[string]bool{}}
+	recorder := &aiPhysicalBodyRecorder{scope: &aiPhysicalBodyScope{commandID: command.ID}, fact: AIPhysicalBodyObservation{ExecutionVersion: executionVersion, Turn: state.Phase.Turn, PlayerID: command.ActorPlayerID, CommandID: command.ID, CommandType: command.Type, CommandPayload: payload, OwnBefore: []AIPhysicalUnitFact{}, OwnAfter: []AIPhysicalUnitFact{}}, referenced: referenced, removed: map[string]bool{}}
 	for _, unit := range state.Units {
 		if unit.OwnerID == command.ActorPlayerID && referenced[unit.ID] {
 			recorder.fact.OwnBefore = append(recorder.fact.OwnBefore, physicalUnitFact(unit))
@@ -317,8 +326,23 @@ func finishAIPhysicalBody(state *State, recorder *aiPhysicalBodyRecorder, eventT
 	if recorder == nil {
 		return nil
 	}
+	if bodyError != nil {
+		// Observation must not replace the actual mechanics failure. An aborted
+		// trial publishes no fact; do not touch an unrelated nested recorder.
+		if state.AIObservationTrace != nil && state.AIObservationTrace.physicalRecorder != nil && state.AIObservationTrace.physicalRecorder.scope == recorder.scope {
+			state.AIObservationTrace.physicalRecorder = nil
+		}
+		return nil
+	}
+	if state.AIObservationTrace == nil || state.AIObservationTrace.physicalRecorder == nil || recorder.scope == nil || state.AIObservationTrace.physicalRecorder.scope != recorder.scope || recorder.scope.commandID != recorder.fact.CommandID || state.AIObservationTrace.physicalRecorder.fact.CommandID != recorder.scope.commandID {
+		return fmt.Errorf("physical body lost actual recorder lineage")
+	}
+	// Source handlers publish complete owned trials. The active owned recorder
+	// contains ACTUAL removal writes; the caller's pre-trial pointer is stale.
+	// Never infer consumption from a unit's absence in the current census.
+	recorder = state.AIObservationTrace.physicalRecorder
 	state.AIObservationTrace.physicalRecorder = nil
-	if bodyError != nil || !physicalBodyEventAllowed(recorder.fact.CommandType, eventType) {
+	if !physicalBodyEventAllowed(recorder.fact.CommandType, eventType) {
 		return nil
 	}
 	fact := recorder.fact
@@ -377,6 +401,7 @@ func cloneAIPhysicalUnits(input []AIPhysicalUnitFact) []AIPhysicalUnitFact {
 	for i := range out {
 		out[i].NativeMovement = cloneNativeUnitMovement(input[i].NativeMovement)
 		out[i].NativeHealth = cloneNativeUnitHealth(input[i].NativeHealth)
+		out[i].ExactHealth = cloneLegacyExactHealth(input[i].ExactHealth)
 		if input[i].FirstMove != nil {
 			value := *input[i].FirstMove
 			out[i].FirstMove = &value
@@ -389,7 +414,7 @@ func cloneAIPhysicalRecorder(input *aiPhysicalBodyRecorder) *aiPhysicalBodyRecor
 	if input == nil {
 		return nil
 	}
-	out := &aiPhysicalBodyRecorder{fact: cloneAIPhysicalBodies([]AIPhysicalBodyObservation{input.fact})[0], referenced: map[string]bool{}, removed: map[string]bool{}}
+	out := &aiPhysicalBodyRecorder{scope: input.scope, fact: cloneAIPhysicalBodies([]AIPhysicalBodyObservation{input.fact})[0], referenced: map[string]bool{}, removed: map[string]bool{}}
 	for id, value := range input.referenced {
 		out.referenced[id] = value
 	}

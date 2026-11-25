@@ -16,6 +16,13 @@ const CellNoncombatPolicyVersion = "ctp2-cell-noncombat-policy-v1"
 // even without a source-class profile. Only absence of any such evidence preserves
 // bare-legacy handling; an unsupported class never falls into legacy guesses.
 func (unit RuntimeUnitDefinition) CellNoncombatOverrun() (eligible, known bool) {
+	if p := unit.TacticalClass; p != nil {
+		// A raw positive (possibly fractional) source attack must not disappear
+		// behind the legacy integer mirror and grant an unarmed overrun.
+		if ValidateUnitTacticalClass(p) != nil || p.Attack > 0 || p.Ranged > 0 {
+			return false, true
+		}
+	}
 	if unit.Attack > 0 || unit.Ranged > 0 || unit.TransportCapacity > 0 {
 		return false, true
 	}
@@ -27,7 +34,7 @@ func (unit RuntimeUnitDefinition) CellNoncombatOverrun() (eligible, known bool) 
 	if unit.OriginalClass == nil {
 		// Without explicit civilian/specialist evidence, known base defense is
 		// not permission to turn a modified zero-stat legacy unit into an overrun.
-		return false, unit.Defense > 0
+		return false, unit.Defense > 0 || unit.TacticalClass != nil || unit.CanFight != nil
 	}
 	if unit.OriginalClass.Version != OriginalUnitClassVersion {
 		return false, true

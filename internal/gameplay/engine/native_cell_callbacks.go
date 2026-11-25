@@ -61,6 +61,46 @@ func (p *nativeCellObjectsContext) setCityRoad(ctx context.Context, tileID, acto
 	return p.insertDBImprovement(ctx, tileID, id)
 }
 
+// AI-103: original RemoveDBImprovement(type) ignores type and removes EVERY DB
+// record, skipping other records' border teardown in CutImprovements. Remove
+// exactly one requested record so each caller can run its own real consequences.
+// This primitive deliberately does not invent SetEnv/movement/cost callbacks.
+func removeNativeCellDBImprovement(ctx context.Context, state *State, runtime *rules.RuntimeRules, tileID, id string) error {
+	if err := nativeCellMutationContext(ctx, state); err != nil {
+		return err
+	}
+	p, err := prepareNativeCellObjects(state, runtime)
+	if err != nil {
+		return err
+	}
+	return p.removeDBImprovement(ctx, tileID, id)
+}
+func (p *nativeCellObjectsContext) removeDBImprovement(ctx context.Context, tileID, id string) error {
+	if err := nativeCellMutationContext(ctx, p.state); err != nil {
+		return err
+	}
+	if _, known := p.records[id]; !known {
+		return fmt.Errorf("native deletion requires actual DB record")
+	}
+	index, err := p.cell(tileID)
+	if err != nil {
+		return err
+	}
+	objects := cloneNativeCellObjects(p.state.Tiles[index].NativeCellObjects)
+	for n := len(objects.Objects) - 1; n >= 0; n-- {
+		object := objects.Objects[n]
+		if object.Kind == NativeCellObjectDBImprovement && object.ID == id {
+			objects.Objects = append(objects.Objects[:n], objects.Objects[n+1:]...)
+			break
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	p.state.Tiles[index].NativeCellObjects = objects
+	return nil
+}
+
 // Actual source AddTradeRoute/DelTradeRoute callbacks for an already-owned
 // ordinary trial. Caller owns route birth/path admission and final publication.
 // For a path batch, prepareNativeCellObjects ONCE and reuse its methods.

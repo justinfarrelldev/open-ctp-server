@@ -1,6 +1,10 @@
 package engine
 
-import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+import (
+	"context"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
 
 // Called only at a real canonical ownership transition. It is NOT a new city
 // or player constructor: birth, population debt, physical crime and ecology
@@ -16,13 +20,33 @@ func transferNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeR
 	if !nativePipeline(runtime) {
 		return
 	}
+	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		invalidateNativeVisibilityHistories(state)
+		invalidateNativePlayerContactHistory(state, oldOwner)
+		invalidateNativePlayerContactHistory(state, city.OwnerID)
+		// UnitData::ResetCityOwner destroys the old Capitol bits for conquest,
+		// revolt AND diplomacy before the new player's first-city insertion.
+		kept, err := nativeBuildingsWithoutCapitols(*city, runtime)
+		if err != nil {
+			noteNativePhysicalMutation(state, err)
+			return
+		}
+		city.Buildings = kept
+	}
 	removeNativeOwnedCity(state, oldOwner, city.ID)
 	appendNativeOwnedCity(state, city.OwnerID, city.ID)
+	if state.NativePhysicalOrderError != nil {
+		return
+	}
 	if city.NativeEconomy == nil {
 		return
 	}
 	p := cloneNativeCityEconomy(city.NativeEconomy)
 	p.OwnerID = city.OwnerID
+	p.SourcePreProduction = nil // old owner's first pass cannot fund the new owner
+	p.SourceCollection = nil    // the new owner must perform actual collection
+	p.TurnState = nil           // source capture reset/counter writers remain unjoined
+	p.Vision = nil              // ownership/reciprocal source DoVision remains unjoined
 	p.OwnerTransition = true
 	p.Evaluated = false
 	p.ProductionKnown = false
@@ -53,4 +77,18 @@ func transferNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeR
 		}
 	}
 	city.NativeEconomy = p
+	if p.Size != nil {
+		// UnitData.cpp2019–2021 unconditionally AddUnitVision after changing
+		// owner, even if the old owner's flag was off. Keep the actual cached
+		// size; never reconstruct a missing record from current population.
+		if err := validateNativeCitySize(*city, runtime); err != nil {
+			noteNativePhysicalMutation(state, err)
+			return
+		}
+		p.Size.VisionAdded = true
+		p.Size.VisionRadius = runtime.NativeEconomy.Sizes[p.Size.Index].VisionRadius
+		if err := addNativeCityVisionExploration(context.Background(), state, *city); err != nil {
+			noteNativePhysicalMutation(state, err)
+		}
+	}
 }

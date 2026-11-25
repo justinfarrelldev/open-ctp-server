@@ -32,7 +32,11 @@ func applyWarStateCommand(state *State, command Command) (string, json.RawMessag
 	return EventWarStateChanged, encoded, nil
 }
 
-func setWarState(state *State, playerAID, playerBID string, atWar bool) {
+func setWarStateInTrial(state *State, playerAID, playerBID string, atWar bool, retainNativeRoutes bool) {
+	if err := recordNativeSourceWarBoundary(state, playerAID, playerBID, playersAtWar(*state, playerAID, playerBID), atWar); err != nil {
+		noteNativePhysicalMutation(state, err)
+		return
+	}
 	if !atWar {
 		cancelNativeNuclearAttempts(state, func(a NativeDiplomaticNuclearAttempt) bool {
 			return a.PlayerID == playerAID && a.TargetPlayerID == playerBID || a.PlayerID == playerBID && a.TargetPlayerID == playerAID
@@ -66,7 +70,9 @@ func setWarState(state *State, playerAID, playerBID string, atWar bool) {
 		filtered = append(filtered, TurnPolicyWar{A: left, B: right})
 		relation.Treaty = ""
 		relation.Trade = false
-		state.TradeRoutes = removeTradeRoutesBetweenPlayers(*state, playerAID, playerBID)
+		if !retainNativeRoutes {
+			state.TradeRoutes = removeTradeRoutesBetweenPlayers(*state, playerAID, playerBID)
+		}
 	} else if relation.Treaty == "" {
 		relation.Treaty = "peace"
 	}

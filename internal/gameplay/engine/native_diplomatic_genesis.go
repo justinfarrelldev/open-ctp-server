@@ -23,6 +23,7 @@ type NativeDiplomaticStaticSource struct {
 	ThreatFollowThrough float64 `json:"threat_follow_through"`
 }
 type NativeDiplomaticGenesisEntry struct {
+	BirthController    *string  `json:"birth_controller,omitempty"`
 	PlayerID           string   `json:"player_id"`
 	NativeIdentityHash string   `json:"native_identity_hash"`
 	PersonalityID      string   `json:"personality_id"`
@@ -275,8 +276,13 @@ func initializeBornNativeDiplomaticGenesis(s *State, actor string, runtime *rule
 		participants = append(participants, player.ID)
 	}
 	sort.Strings(participants)
+	player, known := playerByIDValue(*s, actor)
+	if !known {
+		return fmt.Errorf("actual birth controller unavailable")
+	}
+	controller := player.Controller
 	copy := cloneNativeDiplomaticGenesis(g)
-	copy.Entries = append(copy.Entries, NativeDiplomaticGenesisEntry{PlayerID: actor, NativeIdentityHash: hash, PersonalityID: identity.PersonalityID, Political: identity.NativeIndex != 0, BirthTurn: s.Phase.Turn, BirthRevision: s.Revision, BirthSequence: s.EventSequence, Participants: participants})
+	copy.Entries = append(copy.Entries, NativeDiplomaticGenesisEntry{BirthController: &controller, PlayerID: actor, NativeIdentityHash: hash, PersonalityID: identity.PersonalityID, Political: identity.NativeIndex != 0, BirthTurn: s.Phase.Turn, BirthRevision: s.Revision, BirthSequence: s.EventSequence, Participants: participants})
 	trial := *s
 	trial.NativeDiplomaticGenesis = copy
 	if err := initializeBornNativeDiplomaticProtocol(&trial, actor, runtime); err != nil {
@@ -299,6 +305,7 @@ func cloneNativeDiplomaticGenesis(g *NativeDiplomaticGenesisState) *NativeDiplom
 	copy.Sources = append([]NativeDiplomaticStaticSource{}, g.Sources...)
 	copy.Entries = append([]NativeDiplomaticGenesisEntry{}, g.Entries...)
 	for n := range copy.Entries {
+		copy.Entries[n].BirthController = copyMapValue(g.Entries[n].BirthController)
 		copy.Entries[n].Participants = append([]string{}, g.Entries[n].Participants...)
 	}
 	return &copy
@@ -345,7 +352,7 @@ func (i *Inspector) OwnNativeDiplomaticGenesis(actor string) (*OwnNativeDiplomat
 	}
 	return nativeDiplomaticGenesisFor(i.state, actor, i.runtime)
 }
-func validateNativeDiplomaticGenesis(s State) error {
+func validateNativeDiplomaticGenesis(s State, admitted ...*rules.RuntimeRules) error {
 	g := s.NativeDiplomaticGenesis
 	if g == nil {
 		return nil
@@ -353,7 +360,7 @@ func validateNativeDiplomaticGenesis(s State) error {
 	if s.AIControl == nil || g.Version != NativeDiplomaticGenesisVersion || g.RulesHash != s.Rules.ContentHash || g.CatalogHash != s.AIControl.CatalogHash || g.Sources == nil || g.Entries == nil || len(g.Sources) > 4096 || len(g.Entries) > 32 {
 		return fmt.Errorf("invalid native diplomatic genesis header/bounds")
 	}
-	runtime, err := runtimeRulesForState(s)
+	runtime, err := nativeValidationRuntime(s, admitted)
 	if err != nil {
 		return err
 	}
@@ -381,6 +388,9 @@ func validateNativeDiplomaticGenesis(s State) error {
 	}
 	seen := map[string]bool{}
 	for _, entry := range g.Entries {
+		if entry.BirthController != nil && *entry.BirthController != ControllerHuman && *entry.BirthController != ControllerAI {
+			return fmt.Errorf("invalid historical birth controller")
+		}
 		if seen[entry.PlayerID] || entry.BirthTurn < 1 || entry.BirthTurn > s.Phase.Turn || entry.BirthRevision < 0 || entry.BirthRevision > s.Revision || entry.BirthSequence < 0 || entry.BirthSequence > s.EventSequence || entry.Participants == nil || len(entry.Participants) > 32 {
 			return fmt.Errorf("invalid native diplomatic actual birth frontier")
 		}

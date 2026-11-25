@@ -1,0 +1,512 @@
+package engine
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"reflect"
+	"slices"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/goalpolicy"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+// Human Sort is allocation DATA only, never an executable Schedule checkpoint.
+// The predecessor is retained independently and replayed before accepting it.
+type NativeSourceHumanSort struct {
+	Provenance     *NativeSourceHumanSortProvenance `json:"provenance,omitempty"`
+	Callback       NativeSourceCallbackReference    `json:"callback"`
+	PreviousDigest string                           `json:"previous_digest"`
+	Checkpoint     []byte                           `json:"checkpoint"`
+	Digest         string                           `json:"digest"`
+}
+
+func (p *NativeSourceHumanSort) UnmarshalJSON(raw []byte) error {
+	type plain NativeSourceHumanSort
+	var next plain
+	if err := decodeNativeGenesisObject(raw, &next); err != nil {
+		return err
+	}
+	*p = NativeSourceHumanSort(next)
+	return nil
+}
+func cloneNativeSourceHumanSort(p *NativeSourceHumanSort) *NativeSourceHumanSort {
+	if p == nil {
+		return nil
+	}
+	next := *p
+	next.Provenance = cloneNativeSourceHumanSortProvenance(p.Provenance)
+	next.Checkpoint = append([]byte(nil), p.Checkpoint...)
+	return &next
+}
+func newNativeSourceHumanSort(ctx context.Context, identity retail.ScheduleIdentity, input retail.AllocationInput, ref NativeSourceCallbackReference, previous string) (*NativeSourceHumanSort, error) {
+	allocation, err := retail.SortAllocation(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(nativeSourceHumanAllocation{Identity: identity, Input: input, Allocation: allocation})
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(raw)
+	return &NativeSourceHumanSort{Callback: ref, PreviousDigest: previous, Checkpoint: raw, Digest: hex.EncodeToString(sum[:])}, nil
+}
+func decodeNativeSourceHumanSort(ctx context.Context, p *NativeSourceHumanSort, identity retail.ScheduleIdentity) (nativeSourceHumanAllocation, error) {
+	var cp nativeSourceHumanAllocation
+	if p == nil {
+		return cp, ErrNativeSourceFrameUnavailable
+	}
+	if err := decodeNativeGenesisObject(p.Checkpoint, &cp); err != nil {
+		return cp, err
+	}
+	raw, err := json.Marshal(cp)
+	if err != nil {
+		return cp, err
+	}
+	sum := sha256.Sum256(raw)
+	if cp.Identity != identity || string(raw) != string(p.Checkpoint) || hex.EncodeToString(sum[:]) != p.Digest {
+		return cp, ErrNativeSourceFrameUnavailable
+	}
+	allocation, err := retail.SortAllocation(ctx, cp.Input)
+	if err != nil {
+		return cp, err
+	}
+	if !reflect.DeepEqual(allocation, cp.Allocation) {
+		return cp, ErrNativeSourceFrameUnavailable
+	}
+	return cp, nil
+}
+
+func nativeSourceRetainedHumanBegin(ctx context.Context, state State, actor string, w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference, r *rules.RuntimeRules) (nativeSourceHumanAllocation, error) {
+	var zero nativeSourceHumanAllocation
+	player, known := playerByIDValue(state, actor)
+	if !known || player.Controller != ControllerHuman || w == nil || w.Matching == nil || !w.Matching.Human || ref.Callback != NativeSourceCallbackBeginScheduler || ref.EventKind != NativeSourceEventBeginScheduler || ref.Actor != actor || ref.EventActor != actor || ref.SubjectID != "" || ref.MatchCycle != 0 || ref.FrameStage != NativeSourceStageCallback {
+		return zero, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if err := validateNativeSourceMatchingReference(state, actor, w.Matching, r); err != nil {
+		return zero, err
+	}
+	old := w.Matching.Callback
+	if ref.PlayerRound != old.PlayerRound+1 || ref.ParticipantInvocation != old.ParticipantInvocation+1 || ref.FrameTurn < old.FrameTurn || ref.FrameGeneration <= old.FrameGeneration || ref.EventSerial <= old.EventSerial || ref.NativeIdentityHash != old.NativeIdentityHash || ref.RulesHash != old.RulesHash || ref.ProgramHash != old.ProgramHash {
+		return zero, ErrNativeSourceFrameUnavailable
+	}
+	return decodeNativeSourceHumanMatching(ctx, w.Matching, nativeSourceMatchingIdentity(state, actor, old))
+}
+
+// Source Sort retains cached strength and plan agent order from the actual old
+// allocation. Only ProcessSquadChanges/ResetSquadExecution may update flags.
+func nativeSourceHumanSortPreservesPredecessor(prior, sorted nativeSourceHumanAllocation) bool {
+	if sorted.Input.ResetPrior || sorted.Input.PriorDemand != nil || !reflect.DeepEqual(sorted.Input.Initial, prior.Allocation.Committed) || !reflect.DeepEqual(sorted.Input.Previous, prior.Allocation.Plans) || len(sorted.Allocation.Committed) != 0 || len(sorted.Allocation.StrengthWrites) != 0 {
+		return false
+	}
+	squads := slices.Clone(prior.Input.Squads)
+	for i := range squads {
+		squads[i].Agents = slices.Clone(prior.Input.Squads[i].Agents)
+	}
+	for i := range squads {
+		for j := range squads[i].Agents {
+			a := &squads[i].Agents[j]
+			for _, write := range prior.Allocation.StrengthWrites {
+				if write.AgentID == a.ID {
+					if a.Strength != write.Before {
+						return false
+					}
+					a.Strength = write.After
+				}
+			}
+			a.Executable = true
+			a.NeedsOrders = true
+		}
+	}
+	return reflect.DeepEqual(squads, sorted.Input.Squads)
+}
+
+// Project exactly the prior commitments released by this Begin's goal
+// removal; archived plans remain immutable and foreign/later receipts do not
+// authorize dropping any predecessor plan.
+func nativeSourceHumanPriorAfterGoalRemovals(prior nativeSourceHumanAllocation, w *NativeSourceSchedulerWork, digest string, ref NativeSourceCallbackReference, retained []NativeSourceGoal) (nativeSourceHumanAllocation, error) {
+	if len(w.GoalRemovals) > maxNativeSourceGoals {
+		return prior, ErrNativeSourceFrameUnavailable
+	}
+	removed := map[string]bool{}
+	for _, entry := range w.GoalRemovals {
+		if entry.PreviousDigest != digest {
+			continue
+		}
+		if entry.Callback != ref || removed[entry.GoalID] || !slices.ContainsFunc(prior.Allocation.Plans, func(p retail.AllocationPlan) bool { return p.GoalID == entry.GoalID }) {
+			return prior, ErrNativeSourceFrameUnavailable
+		}
+		removed[entry.GoalID] = true
+	}
+	if len(removed) > 0 {
+		for _, goal := range retained {
+			if removed[nativeSourceGoalAllocationID(goal)] {
+				return prior, ErrNativeSourceFrameUnavailable
+			}
+		}
+		prior.Allocation.Plans = slices.DeleteFunc(slices.Clone(prior.Allocation.Plans), func(p retail.AllocationPlan) bool { return removed[p.GoalID] })
+		prior.Allocation.Committed = slices.DeleteFunc(slices.Clone(prior.Allocation.Committed), func(c retail.Commitment) bool { return removed[c.GoalID] })
+	}
+	return prior, nil
+}
+
+func (s *nativeSourceResolutionSession) sortNativeSourceRetainedHuman(ref NativeSourceCallbackReference, policies *goalpolicy.OriginalGoalPolicies, strategy *rules.OriginalAIEffectiveRecord) error {
+	if !s.processing {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackBeginScheduler, s.actor); err != nil {
+		return err
+	}
+	player, _ := playerByIDValue(*s.state, s.actor)
+	slot := &s.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+	w := slot.Work
+	prior, err := nativeSourceRetainedHumanBegin(s.ctx, *s.state, s.actor, w, ref, s.runtime)
+	if err != nil {
+		return err
+	}
+	prior, err = nativeSourceHumanPriorAfterGoalRemovals(prior, w, w.Matching.Digest, ref, slot.Goals)
+	if err != nil {
+		return err
+	}
+	input, err := s.nativeSourceHumanSortInput(slot, policies, strategy)
+	if err != nil {
+		return err
+	}
+	input.Initial = prior.Allocation.Committed
+	input.Previous = prior.Allocation.Plans
+	identity := nativeSourceMatchingIdentity(*s.state, s.actor, ref)
+	// Private ephemeral Sort precedes queue insertion. Its identity is finalized
+	// from the actual inserted event, never permission from a guessed serial.
+	identity.Pass = ref.EventSerial
+	sorted, err := newNativeSourceHumanSort(s.ctx, identity, input, ref, w.Matching.Digest)
+	if err != nil {
+		return err
+	}
+	cp, err := decodeNativeSourceHumanSort(s.ctx, sorted, identity)
+	if err != nil {
+		return err
+	}
+	if !nativeSourceHumanSortPreservesPredecessor(prior, cp) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	provenance, err := s.observeNativeSourceHumanSort(ref, slot)
+	if err != nil {
+		return err
+	}
+	if err := validateNativeSourceHumanSortProvenance(s.ctx, *s.state, s.actor, provenance, ref, input, s.runtime); err != nil {
+		return fmt.Errorf("human Sort Begin producer replay: %w", err)
+	}
+	sorted.Provenance = provenance
+	if w.HumanSort != nil {
+		if len(w.HumanSortHistory) >= maxNativeSourceGoals {
+			return ErrNativeSourceFrameUnavailable
+		}
+		w.HumanSortHistory = append(w.HumanSortHistory, cloneNativeSourceHumanSort(w.HumanSort))
+	}
+	w.HumanSort = sorted
+	w.Matches = nativeSourceKnownPlans(cp.Allocation.Plans)
+	w.CommittedAgents = int32(len(cp.Allocation.Committed))
+	for id := range w.PrunedCounts {
+		w.PrunedCounts[id] = 0
+	}
+	for _, id := range cp.Allocation.PrunedGoalIDs {
+		for _, g := range input.Goals {
+			if id == g.ID {
+				w.PrunedCounts[g.TypeID]++
+			}
+		}
+	}
+	return nil
+}
+
+func (s *nativeSourceResolutionSession) nativeSourceHumanSortInput(slot *NativeSourceSchedulerSlot, policies *goalpolicy.OriginalGoalPolicies, strategy *rules.OriginalAIEffectiveRecord) (retail.AllocationInput, error) {
+	cities, err := SourceActorCityRoster(*s.state, s.actor)
+	if err != nil {
+		return retail.AllocationInput{}, err
+	}
+	budgets, err := strategy.Goals()
+	if err != nil {
+		return retail.AllocationInput{}, err
+	}
+	input := retail.AllocationInput{Cities: len(cities), Budgets: budgets, Squads: slot.Work.Squads}
+	if len(slot.Work.Squads) > 1 || len(slot.Goals) > 1 {
+		program, err := s.runtime.NativeController.Program()
+		if err != nil {
+			return input, err
+		}
+		for i := range slot.Goals {
+			g := &slot.Goals[i]
+			if g.Evaluation != nil && g.Evaluation.PriorityBounds != nil && g.Evaluation.Settlement != nil {
+				d, known := policies.Goal(g.TypeID)
+				if !known {
+					return input, ErrNativeSourceFrameUnavailable
+				}
+				decision, err := nativeSourceSettlementDecision(g.Evaluation.Settlement, d, program)
+				if err != nil {
+					return input, err
+				}
+				g.Evaluation.SettlementDecision = decision
+			}
+		}
+	}
+
+	for _, g := range slot.Goals {
+		if nativeSourceUnrankedGoal(g) {
+			continue
+		}
+		d, known := policies.Goal(g.TypeID)
+		priority, ok := nativeSourcePriorityFloor(g)
+		if !known || !ok || nativeSourceDecisionNeeded(g) == nil {
+			return input, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		input.Goals = append(input.Goals, retail.AllocationGoal{ID: nativeSourceGoalAllocationID(g), TypeID: g.TypeID, Sequence: g.Sequence, TypeOrder: uint32(g.TypeIndex), Priority: retail.Utility(priority), RequiredClass: d.RequiredClass, Needed: *nativeSourceDecisionNeeded(g), Incremental: d.Incremental})
+		if priority == int64(retail.BadUtility) {
+			continue
+		}
+		for _, squad := range input.Squads {
+			var bid retail.AllocationBid
+			var fresh retail.AllocationStrength
+			if g.Evaluation.Explore != nil {
+				bid, fresh, err = nativeSourceExploreBid(s.ctx, *s.state, s.actor, g, squad, d, strategy, s.runtime)
+			} else if g.Evaluation.Settlement != nil {
+				bid, fresh, err = nativeSourceSettlementBid(s.ctx, *s.state, s.actor, g, squad, d, strategy, s.runtime)
+			} else {
+				bid, fresh, err = nativeSourceCityBid(s.ctx, *s.state, s.actor, g, squad, d, strategy, s.runtime)
+			}
+			if err != nil {
+				return input, err
+			}
+			input.Bids = append(input.Bids, bid)
+			if fresh.AgentID != "" {
+				seen := false
+				for _, old := range input.FreshStrengths {
+					if old.AgentID == fresh.AgentID {
+						if old.Strength != fresh.Strength {
+							return input, ErrNativeSourceFrameUnavailable
+						}
+						seen = true
+					}
+				}
+				if !seen {
+					input.FreshStrengths = append(input.FreshStrengths, fresh)
+				}
+			}
+		}
+	}
+	return input, nil
+}
+
+func nativeSourceHumanSortPending(w *NativeSourceSchedulerWork) bool {
+	return w != nil && w.HumanSort != nil && w.Matching != nil && w.Matching.Human && w.HumanSort.Callback.FrameGeneration > w.Matching.Callback.FrameGeneration
+}
+
+func nativeSourceHumanSortedWaiting(state State, actor string, w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference) bool {
+	player, known := playerByIDValue(state, actor)
+	if !known || player.Controller != ControllerHuman || w == nil || w.HumanSort == nil || w.Matching == nil || !w.Matching.Human || w.HumanSort.PreviousDigest != w.Matching.Digest || w.CommittedAgents != 0 {
+		return false
+	}
+	base := w.HumanSort.Callback
+	return base.Actor == actor && base.EventActor == actor && base.EventKind == NativeSourceEventBeginScheduler && base.Callback == NativeSourceCallbackBeginScheduler && ref.Version == base.Version && ref.Actor == actor && ref.EventActor == actor && ref.EventKind == NativeSourceEventProcessMatches && ref.FrameStage == NativeSourceStageCallback && ref.SubjectID == "" && ref.MatchCycle == 0 && ref.EventSerial > base.EventSerial && ref.FrameGeneration > base.FrameGeneration && ref.PlayerRound == base.PlayerRound && ref.ParticipantInvocation == base.ParticipantInvocation && ref.FrameTurn == base.FrameTurn && ref.NativeIdentityHash == base.NativeIdentityHash && ref.RulesHash == base.RulesHash && ref.ProgramHash == base.ProgramHash && ((ref.Callback == NativeSourceCallbackProcessSquadChanges && ref.CallbackOrdinal == 0) || (ref.Callback == NativeSourceCallbackMatchResources && ref.CallbackOrdinal == 1))
+}
+
+func validateNativeSourceHumanSort(ctx context.Context, state State, actor string, w *NativeSourceSchedulerWork, r *rules.RuntimeRules) (nativeSourceHumanAllocation, error) {
+	var zero nativeSourceHumanAllocation
+	p := w.HumanSort
+	if p == nil || w.Sort != nil {
+		return zero, ErrNativeSourceFrameUnavailable
+	}
+	links, err := nativeSourceHumanSortHistoryLinks(w)
+	if err != nil || len(links) == 0 {
+		return zero, ErrNativeSourceFrameUnavailable
+	}
+	link := links[len(links)-1]
+	return validateNativeSourceHumanSortTransition(ctx, state, actor, w, p, link.previous, link.next, r)
+}
+
+// Explicit predecessor/successor DATA avoids rebinding archived Sort to today's
+// Matching. Only a nil successor may consult the actual current waiting event.
+func validateNativeSourceHumanSortTransition(ctx context.Context, state State, actor string, w *NativeSourceSchedulerWork, p *NativeSourceHumanSort, previous, next *NativeSourceMatchingPass, r *rules.RuntimeRules) (nativeSourceHumanAllocation, error) {
+	var zero nativeSourceHumanAllocation
+	if p == nil || previous == nil || p.PreviousDigest != previous.Digest {
+		return zero, ErrNativeSourceFrameUnavailable
+	}
+	if err := validateNativeSchedulerDataReference(state, p.Callback, actor, r); err != nil {
+		return zero, err
+	}
+	shadow := NativeSourceSchedulerWork{Matching: previous}
+	prior, err := nativeSourceRetainedHumanBegin(ctx, state, actor, &shadow, p.Callback, r)
+	if err != nil {
+		return zero, err
+	}
+	if p.Provenance == nil {
+		return zero, ErrNativeSourceFrameUnavailable
+	}
+	prior, err = nativeSourceHumanPriorAfterGoalRemovals(prior, w, previous.Digest, p.Callback, p.Provenance.Goals)
+	if err != nil {
+		return zero, err
+	}
+	var header nativeSourceHumanAllocation
+	if err := decodeNativeGenesisObject(p.Checkpoint, &header); err != nil {
+		return zero, err
+	}
+	identity := nativeSourceMatchingIdentity(state, actor, p.Callback)
+	identity.Pass = header.Identity.Pass
+	if identity.Pass <= p.Callback.EventSerial || identity.Pass >= state.NativeSourceTurn.Events.NextSerial {
+		return zero, ErrNativeSourceFrameUnavailable
+	}
+	cp, err := decodeNativeSourceHumanSort(ctx, p, identity)
+	if err != nil {
+		return zero, err
+	}
+	if !nativeSourceHumanSortPreservesPredecessor(prior, cp) {
+		return zero, ErrNativeSourceFrameUnavailable
+	}
+	if err := validateNativeSourceHumanSortProvenance(ctx, state, actor, p.Provenance, p.Callback, cp.Input, r); err != nil {
+		return zero, err
+	}
+	if next == nil {
+		// Events carry actor/round, while invocation belongs to the selected
+		// participant cursor. Waiting DATA must bind both actual namespaces.
+		cursor, err := nativeParticipantCursorFor(state, actor, r)
+		if err != nil || cursor == nil || cursor.SourceRound == nil || *cursor.SourceRound != p.Callback.PlayerRound || cursor.Invocation != p.Callback.ParticipantInvocation {
+			return zero, ErrNativeSourceFrameUnavailable
+		}
+		pass, err := nativeSourceHumanSortWaitingPass(state, p.Callback)
+		if err != nil || pass != cp.Identity.Pass {
+			return zero, ErrNativeSourceFrameUnavailable
+		}
+	} else {
+		if !next.Human || next.Callback.FrameGeneration <= p.Callback.FrameGeneration || next.Callback.PlayerRound != p.Callback.PlayerRound || next.Callback.ParticipantInvocation != p.Callback.ParticipantInvocation || next.Callback.FrameTurn != p.Callback.FrameTurn || next.Callback.MatchCycle != 0 || next.Callback.EventSerial != identity.Pass {
+			return zero, ErrNativeSourceFrameUnavailable
+		}
+		if err := validateNativeSourceMatchingReference(state, actor, next, r); err != nil {
+			return zero, err
+		}
+		matched, err := decodeNativeSourceHumanMatching(ctx, next, identity)
+		if err != nil {
+			return zero, err
+		}
+		if !reflect.DeepEqual(matched.Input, cp.Input) {
+			return zero, ErrNativeSourceFrameUnavailable
+		}
+	}
+	return cp, nil
+}
+
+func (s *nativeSourceResolutionSession) prepareNativeSourceHumanSortedMatch(ref NativeSourceCallbackReference) (bool, error) {
+	if !s.processing {
+		return false, ErrNativeSourceFrameUnavailable
+	}
+	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackMatchResources, s.actor); err != nil {
+		return false, err
+	}
+	player, _ := playerByIDValue(*s.state, s.actor)
+	slot := &s.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+	w := slot.Work
+	if !nativeSourceHumanSortedWaiting(*s.state, s.actor, w, ref) {
+		return false, ErrNativeSourceFrameUnavailable
+	}
+	cp, err := validateNativeSourceHumanSort(s.ctx, *s.state, s.actor, w, s.runtime)
+	if err != nil {
+		return false, err
+	}
+	if cp.Identity != nativeSourceMatchingIdentity(*s.state, s.actor, ref) || !reflect.DeepEqual(cp.Input.Squads, w.Squads) || !reflect.DeepEqual(nativeSourceKnownPlans(cp.Allocation.Plans), w.Matches) {
+		return false, ErrNativeSourceFrameUnavailable
+	}
+	pass, err := newNativeSourceHumanMatching(s.ctx, cp.Identity, cp.Input, ref)
+	if err != nil {
+		return false, err
+	}
+	matched, err := decodeNativeSourceHumanMatching(s.ctx, pass, cp.Identity)
+	if err != nil {
+		return false, err
+	}
+	program, err := s.runtime.NativeController.Program()
+	if err != nil {
+		return false, err
+	}
+	cursor, err := nativeParticipantCursorFor(*s.state, s.actor, s.runtime)
+	if err != nil {
+		return false, err
+	}
+	_, strategy, err := program.AdvanceRetainedStrategy(cursor.CurrentStrategy, nil)
+	if err != nil {
+		return false, err
+	}
+	policies, err := goalpolicy.CompileOriginalGoalPolicies(s.ctx, program, goalpolicy.OrderPin{ContentHash: s.state.Rules.ContentHash, OrderSchemaVersion: s.runtime.OrderSchemaVersion, OrderSourceSHA256: s.runtime.OrderSourceSHA256, Orders: s.runtime.Orders})
+	if err != nil {
+		return false, err
+	}
+	// Only the genuine current callback may consume the retained inputs. This
+	// fresh comparison is independent of historical observation replay.
+	live, err := s.nativeSourceHumanSortInput(slot, policies, strategy)
+	if err != nil {
+		return false, err
+	}
+	live.Initial, live.Previous = cp.Input.Initial, cp.Input.Previous
+	if !reflect.DeepEqual(live, cp.Input) {
+		return false, ErrNativeSourceFrameUnavailable
+	}
+	if err := s.validateNativeSourceHumanAllocationGoals(slot.Goals, matched, policies, strategy); err != nil {
+		return false, err
+	}
+	if len(w.MatchingHistory) >= maxNativeSourceGoals {
+		return false, ErrNativeSourceFrameUnavailable
+	}
+	w.MatchingHistory = append(w.MatchingHistory, cloneNativeSourceMatchingPass(w.Matching))
+	w.Matching = pass
+	// Prune counters already belong to this Begin's Sort, not a second pass.
+	w.Matches = nativeSourceKnownPlans(matched.Allocation.Plans)
+	w.CommittedAgents = int32(len(matched.Allocation.Committed))
+	for _, write := range matched.Allocation.StrengthWrites {
+		for i := range w.Squads {
+			for j := range w.Squads[i].Agents {
+				a := &w.Squads[i].Agents[j]
+				if a.ID == write.AgentID {
+					if a.Strength != write.Before {
+						return false, ErrNativeSourceFrameUnavailable
+					}
+					a.Strength = write.After
+				}
+			}
+		}
+	}
+	return false, nil
+}
+
+func (s *nativeSourceResolutionSession) validateNativeSourceHumanAllocationGoals(goals []NativeSourceGoal, cp nativeSourceHumanAllocation, policies *goalpolicy.OriginalGoalPolicies, strategy *rules.OriginalAIEffectiveRecord) error {
+	for _, goal := range goals {
+		if !nativeSourceUnrankedGoal(goal) {
+			continue
+		}
+		if len(cp.Allocation.Committed) != len(cp.Input.Squads) {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		ceiling := retail.MaxUtility
+		for _, plan := range cp.Allocation.Plans {
+			for _, c := range cp.Allocation.Committed {
+				if c.GoalID == plan.GoalID && c.AgentID == plan.SquadID {
+					ceiling = min(ceiling, plan.Utility)
+				}
+			}
+		}
+		d, known := policies.Goal(goal.TypeID)
+		if !known {
+			return ErrNativeSourceFrameUnavailable
+		}
+		below, err := nativeSourceUnknownGoalBelow(goal, ceiling, d, strategy, s.state.Topology.Width, s.state.Topology.Height)
+		if err != nil {
+			return err
+		}
+		if !below {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+	}
+	if cp.Allocation.ReleasedGoalID != "" || cp.Allocation.HighestUndercommitted != retail.BadUtility {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	return nil
+}

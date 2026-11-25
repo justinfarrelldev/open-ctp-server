@@ -167,7 +167,7 @@ func (i *Inspector) OwnNativePlayerIdentity(actor string) (*NativePlayerIdentity
 	return nativeIdentityFor(i.state, actor, i.runtime)
 }
 
-func validateNativeIdentities(state State) error {
+func validateNativeIdentities(state State, admitted ...*rules.RuntimeRules) error {
 	var runtime *rules.RuntimeRules
 	for _, nation := range state.Nations {
 		if nation.NativeIdentity == nil {
@@ -178,7 +178,7 @@ func validateNativeIdentities(state State) error {
 		}
 		if runtime == nil {
 			var err error
-			runtime, err = runtimeRulesForState(state)
+			runtime, err = nativeValidationRuntime(state, admitted)
 			if err != nil {
 				return err
 			}
@@ -241,11 +241,18 @@ func initializeNativeBornIdentity(state *State, actor, gender string, runtime *r
 	if err != nil {
 		return err
 	}
-	nation.NativeIdentity = &identity
-	if err := initializeBornNativeDiplomaticGenesis(state, actor, runtime); err != nil {
-		nation.NativeIdentity = nil
+	// Identity, source genesis/protocol, and cache enrollment are one birth.
+	candidate := *state
+	candidate.Nations = append([]Nation(nil), state.Nations...)
+	born := nationForID(&candidate, player.NationID)
+	born.NativeIdentity = &identity
+	born.NativeParticipant = cursor
+	if err := initializeBornNativeDiplomaticGenesis(&candidate, actor, runtime); err != nil {
 		return err
 	}
-	nation.NativeParticipant = cursor
+	if err := initializeBornNativeDiplomaticParticipant(&candidate, actor, runtime); err != nil {
+		return err
+	}
+	*state = candidate
 	return nil
 }

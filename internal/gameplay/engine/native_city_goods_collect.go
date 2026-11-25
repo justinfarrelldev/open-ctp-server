@@ -19,30 +19,9 @@ func (i *NativeEconomicInspector) terrainCollectionRings(city City, workers int)
 	if workers < 0 || total < 0 || total > math.MaxInt32 || total > int64(city.Population) || len(sizes) == 0 {
 		return nativeTerrainCollectionRings{}, fmt.Errorf("invalid native terrain-working population")
 	}
-	full, partial := -1, 0
-	for n, size := range sizes {
-		if total >= int64(size.MaxWorkers) {
-			full = n
-			partial = n + 1
-		}
-	}
-	result := nativeTerrainCollectionRings{radius: sizes[min(partial, len(sizes)-1)].IntRadius}
-	fullWorkers := 0
-	if full >= 0 {
-		result.fullRadius = sizes[full].SquaredRadius
-		fullWorkers = sizes[full].MaxWorkers
-	}
-	if partial < len(sizes) {
-		result.partialRadius = sizes[partial].SquaredRadius
-		if num := int(total) - fullWorkers; num > 0 {
-			span := sizes[partial].MaxWorkers - fullWorkers
-			if span <= 0 {
-				return nativeTerrainCollectionRings{}, fmt.Errorf("native partial radius has zero worker span")
-			}
-			result.ratio = float64(num) / float64(span)
-		}
-	}
-	return result, nil
+	return sourceTerrainCollectionRings(int(total), city.Population, len(sizes), func(n int) (int, int, int) {
+		return sizes[n].MaxWorkers, sizes[n].IntRadius, sizes[n].SquaredRadius
+	})
 }
 
 // collectGoods is a pure current-snapshot calculation. Only the actual ordinary

@@ -145,7 +145,7 @@ func (m schedulerRuntimeMap) priority(ctx context.Context, goal OriginalGoalPoli
 	if values.ValueIncomplete || maximum.ValueIncomplete {
 		return retail.BadUtility, false, nil
 	}
-	facts := retail.PriorityFacts{CanUseSea: true, TargetWater: !site.Land, Threat: int32(values.Threat), MaxThreat: int32(maximum.Threat), EnemyValue: float64(values.EnemyValue), MaxEnemyValue: float64(maximum.EnemyValue), AlliedValue: float64(values.AlliedValue), MaxAlliedValue: float64(maximum.AlliedValue), Power: float64(values.Power), MaxPower: float64(maximum.Power), ChokePoint: m.choke[point], Settlement: true, SettlementValue: retail.Utility(site.Value)}
+	facts := retail.PriorityFacts{CanUseSea: true, TargetWater: !site.Land, Threat: int32(values.Threat), MaxThreat: int32(maximum.Threat), EnemyValue: float64(values.EnemyValue), MaxEnemyValue: float64(maximum.EnemyValue), AlliedValue: float64(values.AlliedValue), MaxAlliedValue: float64(maximum.AlliedValue), Power: float64(values.Power), MaxPower: float64(maximum.Power), ChokePoint: m.choke[point], Settlement: true, SettlementValue: site.Value}
 	if weights.DistanceHome != 0 {
 		b, err := retail.RestoreEmpireBounds(history.State.Bounds)
 		if err != nil {

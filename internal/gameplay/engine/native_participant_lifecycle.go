@@ -26,18 +26,27 @@ type NativeParticipantGenesis struct {
 // the single retained composition. Human source policy has the same authority
 // but never forces ROBOT-only country/governor choices onto manual users.
 type NativeParticipantCursor struct {
+	// Actual Player::m_contactedPlayers. Nil old/unjoined history is unknown.
+	ContactedPlayers      *uint32                       `json:"contacted_players,omitempty"`
+	ArmyBegin             *NativePlayerArmyBegin        `json:"army_begin,omitempty"`
+	GovernorNeededFreight *float64                      `json:"governor_needed_freight,omitempty"`
+	GovernorDemand        *NativeGovernorDemandState    `json:"governor_demand,omitempty"`
+	GoodsTrade            *NativeGovernorTrade          `json:"goods_trade,omitempty"`
+	MapAnalysis           *NativeParticipantMapAnalysis `json:"map_analysis,omitempty"`
+	Strengths             *NativeParticipantStrengths   `json:"strengths,omitempty"`
 	// Actual Player.m_current_round; distinct from logical/birth Turn. Nil old
 	// history is unknown. Only genuine constructor0 / BeginTurn old+1 write it.
-	SourceRound        *int32                           `json:"source_round,omitempty"`
-	Version            string                           `json:"version"`
-	PlayerID           string                           `json:"player_id"`
-	NativeIdentityHash string                           `json:"native_identity_hash"`
-	Genesis            NativeParticipantGenesis         `json:"genesis"`
-	Turn               int                              `json:"turn"`
-	Invocation         uint64                           `json:"invocation"`
-	Phase              NativeParticipantPhase           `json:"phase"`
-	CurrentStrategy    rules.OriginalAIRetainedStrategy `json:"current_strategy"`
-	Pending            *NativeParticipantPending        `json:"pending,omitempty"`
+	SourceRound               *int32                           `json:"source_round,omitempty"`
+	Version                   string                           `json:"version"`
+	PlayerID                  string                           `json:"player_id"`
+	NativeIdentityHash        string                           `json:"native_identity_hash"`
+	Genesis                   NativeParticipantGenesis         `json:"genesis"`
+	Turn                      int                              `json:"turn"`
+	Invocation                uint64                           `json:"invocation"`
+	Phase                     NativeParticipantPhase           `json:"phase"`
+	CurrentStrategy           rules.OriginalAIRetainedStrategy `json:"current_strategy"`
+	RetainedStrategySelection *NativeRetainedStrategySelection `json:"retained_strategy_selection,omitempty"`
+	Pending                   *NativeParticipantPending        `json:"pending,omitempty"`
 }
 
 func (g *NativeParticipantGenesis) UnmarshalJSON(raw []byte) error {
@@ -85,6 +94,14 @@ func cloneNativeParticipantCursor(c *NativeParticipantCursor) *NativeParticipant
 		return nil
 	}
 	next := *c
+	next.ContactedPlayers = copyMapValue(c.ContactedPlayers)
+	next.ArmyBegin = cloneNativePlayerArmyBegin(c.ArmyBegin)
+	next.GovernorNeededFreight = copyMapValue(c.GovernorNeededFreight)
+	next.GovernorDemand = cloneNativeGovernorDemand(c.GovernorDemand)
+	next.GoodsTrade = cloneNativeGovernorTrade(c.GoodsTrade)
+	next.MapAnalysis = cloneNativeParticipantMap(c.MapAnalysis)
+	next.RetainedStrategySelection = cloneNativeRetainedStrategySelection(c.RetainedStrategySelection)
+	next.Strengths = cloneNativeStrengths(c.Strengths)
 	if c.SourceRound != nil {
 		round := *c.SourceRound
 		next.SourceRound = &round
@@ -128,6 +145,13 @@ func prepareBornNativeParticipantCursor(state State, identity NativePlayerIdenti
 	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
 		round := int32(0)
 		cursor.SourceRound = &round
+		if runtime.NativePlayerContactsVersion == rules.NativePlayerContactsVersion {
+			contacts := uint32(0) // Player.cpp489, before any actual DoVision.
+			cursor.ContactedPlayers = &contacts
+		}
+		cursor.Strengths = &NativeParticipantStrengths{Version: NativeParticipantStrengthsVersion, Records: []NativeStrengthRecord{}}
+		freight := float64(0)
+		cursor.GovernorNeededFreight = &freight
 	}
 	return cloneNativeParticipantCursor(cursor), nil
 }
@@ -151,6 +175,9 @@ func nativeParticipantCursorFor(state State, actor string, runtime *rules.Runtim
 	}
 	if !selected || cursor.Version != rules.NativeParticipantLifecycleVersion || cursor.PlayerID != actor || cursor.Genesis.Turn < 1 || cursor.Genesis.Turn > state.Phase.Turn || cursor.Genesis.Revision < 0 || cursor.Genesis.Revision > state.Revision || cursor.Genesis.Sequence < 0 || cursor.Genesis.Sequence > state.EventSequence || cursor.Turn < cursor.Genesis.Turn || cursor.Turn > state.Phase.Turn || cursor.Invocation == 0 {
 		return nil, fmt.Errorf("invalid/unpinned native participant source cursor")
+	}
+	if cursor.ContactedPlayers != nil && (runtime.NativePlayerContactsVersion != rules.NativePlayerContactsVersion || player.NativeIndex == nil || *player.NativeIndex < 0 || *player.NativeIndex >= rules.OriginalMaxPlayers || *cursor.ContactedPlayers&(uint32(1)<<uint(*player.NativeIndex)) != 0) {
+		return nil, fmt.Errorf("unbound/self source contact bits")
 	}
 	if cursor.SourceRound != nil {
 		if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || *cursor.SourceRound < 0 {
@@ -178,7 +205,22 @@ func nativeParticipantCursorFor(state State, actor string, runtime *rules.Runtim
 	if !reflect.DeepEqual(expected, cursor.Genesis.InitialStrategy) {
 		return nil, fmt.Errorf("native participant immutable constructor policy changed")
 	}
-	if err := validateNativeCountryCursor(state, cursor); err != nil {
+	if err := validateNativePlayerArmyBegin(state, cursor, runtime); err != nil {
+		return nil, err
+	}
+	if err := validateNativeGovernorDemand(state, cursor, runtime); err != nil {
+		return nil, err
+	}
+	if err := validateNativeGovernorTrade(state, cursor, runtime); err != nil {
+		return nil, err
+	}
+	if err := validateNativeParticipantMapWithRuntime(state, cursor, runtime); err != nil {
+		return nil, err
+	}
+	if err := validateNativeStrengths(state, cursor, runtime); err != nil {
+		return nil, err
+	}
+	if err := validateNativeCountryCursor(state, cursor, runtime); err != nil {
 		return nil, err
 	}
 	return cloneNativeParticipantCursor(cursor), nil
@@ -196,7 +238,7 @@ func (i *Inspector) OwnNativeParticipantCursor(actor string) (*NativeParticipant
 	}
 	return nativeParticipantCursorFor(i.state, actor, i.runtime)
 }
-func validateNativeParticipantCursors(state State) error {
+func validateNativeParticipantCursors(state State, admitted ...*rules.RuntimeRules) error {
 	var runtime *rules.RuntimeRules
 	for _, nation := range state.Nations {
 		if nation.NativeParticipant == nil {
@@ -204,7 +246,7 @@ func validateNativeParticipantCursors(state State) error {
 		}
 		if runtime == nil {
 			var err error
-			runtime, err = runtimeRulesForState(state)
+			runtime, err = nativeValidationRuntime(state, admitted)
 			if err != nil {
 				return err
 			}

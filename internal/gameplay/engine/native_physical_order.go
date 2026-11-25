@@ -224,7 +224,7 @@ func physicalOrderHeader(state State) error {
 	}
 	return nil
 }
-func validateNativePhysicalOrder(state State) error {
+func validateNativePhysicalOrder(state State, admitted ...*rules.RuntimeRules) error {
 	if state.NativePhysicalOrderError != nil {
 		return state.NativePhysicalOrderError
 	}
@@ -233,7 +233,7 @@ func validateNativePhysicalOrder(state State) error {
 	if state.NativePhysicalOrder == nil {
 		return nil
 	}
-	rt, err := runtimeRulesForState(state)
+	rt, err := nativeValidationRuntime(state, admitted)
 	if err != nil {
 		return err
 	}

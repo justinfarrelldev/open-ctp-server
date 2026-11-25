@@ -288,21 +288,58 @@ func BeginNativeMapUnitVision(ctx context.Context, s *State, frame NativeSourceE
 	if err != nil {
 		return err
 	}
+	if r.NativeSourceEventsVersion != "" {
+		return ErrNativeSourceFrameUnavailable
+	}
+	return beginNativeMapUnitVision(ctx, s, frame.Actor(), frame.Generation(), r)
+}
+
+// BeginNativeMapUnitVisionAtCallback is the typed source-event adapter for the
+// actual Player::BeginTurn -> UnitData::BeginTurnVision callsite. It expires
+// only this viewer's grants and does NOT complete PlayerBegin or advance events.
+func BeginNativeMapUnitVisionAtCallback(ctx context.Context, s *State, ref NativeSourceCallbackReference) error {
+	if ctx == nil || s == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := ValidateNativeSourceCallbackReference(*s, ref, NativeSourceCallbackPlayerBegin, ref.Actor); err != nil {
+		return err
+	}
+	r, err := runtimeRulesForState(*s)
+	if err != nil {
+		return err
+	}
+	return beginNativeMapUnitVision(ctx, s, ref.Actor, ref.FrameGeneration, r)
+}
+
+func beginNativeMapUnitVision(ctx context.Context, s *State, actor string, generation uint64, r *rules.RuntimeRules) error {
 	if r.NativeMapSharingVersion == "" {
 		return nil
 	}
-	row := nativeMapRecipient(s, frame.Actor())
+	row := nativeMapRecipient(s, actor)
 	if row == nil {
 		return fmt.Errorf("map viewer source baseline unavailable")
 	}
-	if row.LastBeginGeneration >= frame.header.Generation {
+	if row.LastBeginGeneration >= generation {
 		return fmt.Errorf("map viewer begin callback replayed")
 	}
+	candidate := *s
+	candidate.NativeMapIntelligence = cloneNativeMapIntelligence(s.NativeMapIntelligence)
+	row = nativeMapRecipient(&candidate, actor)
 	row.Grants = nativeMapUnitGrants{}
-	row.LastBeginGeneration = frame.header.Generation
+	row.LastBeginGeneration = generation
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.NativeMapIntelligence = candidate.NativeMapIntelligence
 	return nil
 }
 func invalidateNativeMapUnit(s *State, id string) {
+	// Unjoined movement/ownership/type/cargo effects can change reciprocal LOS.
+	// Never reconstruct another unit's historical masks from a current census.
+	invalidateNativeVisibilityHistories(s)
 	if s.NativeMapIntelligence != nil {
 		for n := range s.NativeMapIntelligence.Recipients {
 			delete(s.NativeMapIntelligence.Recipients[n].Grants, id)
@@ -434,6 +471,18 @@ func enactNativeMapTerm(s *State, p DiplomaticProposal, t DiplomaticTerm) error 
 			}
 			if d.OriginalClass.VisionStandard {
 				row.Grants[id] = NativeMapUnitGrant{UnitID: id, OwnerID: unit.OwnerID, TypeID: unit.TypeID, GrantedTurn: s.Phase.Turn}
+				if unit.NativeVision != nil {
+					viewer, known := playerByIDValue(*s, to)
+					if !known || viewer.NativeIndex == nil || *viewer.NativeIndex < 0 || *viewer.NativeIndex >= 32 {
+						return ErrNativeSourceFrameUnavailable
+					}
+					// Actual ForceVisibleDuration(viewer,1); missing old unit
+					// history remains unknown, never initialized by this grant.
+					index := uint(*viewer.NativeIndex)
+					bit := uint32(1) << index
+					unit.NativeVision.Temporary |= bit
+					unit.NativeVision.Duration[(unit.NativeVision.Indices>>index)&1] |= bit
+				}
 			}
 		}
 	}

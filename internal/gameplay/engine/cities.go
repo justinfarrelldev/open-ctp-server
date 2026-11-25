@@ -273,7 +273,7 @@ func applyCityCommand(state *State, command Command, runtime *rules.RuntimeRules
 	return applyCityCommandContext(context.Background(), state, command, runtime)
 }
 
-func applyCityCommandContext(ctx context.Context, state *State, command Command, runtime *rules.RuntimeRules) (string, error) {
+func applyCityCommandContext(ctx context.Context, state *State, command Command, runtime *rules.RuntimeRules, sourceOptions ...Sources) (string, error) {
 	if ctx == nil {
 		return "", errors.New("city command requires context")
 	}
@@ -293,7 +293,23 @@ func applyCityCommandContext(ctx context.Context, state *State, command Command,
 		if state.AIObservationTrace != nil {
 			first = len(state.AIObservationTrace.cities)
 		}
-		if err := foundCityContext(ctx, state, command.ActorPlayerID, payload, runtime); err != nil {
+		var sources *Sources
+		if len(sourceOptions) != 0 {
+			sources = &sourceOptions[0]
+		}
+		if sources != nil {
+			matched, err := nativeSourceMatchedFoundingAdmission(*state, command, runtime, *sources)
+			if err != nil {
+				return "", err
+			}
+			if matched {
+				if err := applyNativeSourceMatchedFounding(state, command, runtime, *sources); err != nil {
+					return "", err
+				}
+				return "city.founded", annotateActualAIFounding(state, command, payload, runtime, first)
+			}
+		}
+		if err := foundCityWithSourcesContext(ctx, state, command.ActorPlayerID, payload, sources, runtime); err != nil {
 			return "", err
 		}
 		return "city.founded", annotateActualAIFounding(state, command, payload, runtime, first)
@@ -308,7 +324,7 @@ func applyCityCommandContext(ctx context.Context, state *State, command Command,
 		if err := decodePayload(command.Payload, &payload); err != nil {
 			return "", err
 		}
-		return "city.disbanded", disbandCity(state, command.ActorPlayerID, payload, runtime)
+		return "city.disbanded", disbandCityContext(ctx, state, command.ActorPlayerID, payload, runtime)
 	case CommandQueueProduction:
 		var payload QueueProductionPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
@@ -357,6 +373,20 @@ func applyCityCommandContext(ctx context.Context, state *State, command Command,
 		}
 		return EventSpecialistsChanged, setSpecialistsContext(ctx, state, command.ActorPlayerID, payload, runtime)
 	case CommandCreateTradeRoute:
+		if nativeRouteLifecycleSelected(runtime) {
+			var payload CreateNativeTradeRoutePayload
+			if err := decodePayload(command.Payload, &payload); err != nil {
+				return "", err
+			}
+			return EventTradeRouteCreated, createNativeResourceRouteContext(ctx, state, command.ActorPlayerID, payload, runtime)
+		}
+		var raw map[string]json.RawMessage
+		if err := json.Unmarshal(command.Payload, &raw); err != nil {
+			return "", err
+		}
+		if _, present := raw["good_id"]; present {
+			return "", errors.New("explicit resource trade requires native lifecycle profile")
+		}
 		var payload CreateTradeRoutePayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
 			return "", err
@@ -672,6 +702,9 @@ func foundCity(state *State, actor string, payload FoundCityPayload, runtimeOpti
 }
 
 func foundCityContext(ctx context.Context, state *State, actor string, payload FoundCityPayload, runtimeOptions ...*rules.RuntimeRules) error {
+	return foundCityWithSourcesContext(ctx, state, actor, payload, nil, runtimeOptions...)
+}
+func foundCityWithSourcesContext(ctx context.Context, state *State, actor string, payload FoundCityPayload, sources *Sources, runtimeOptions ...*rules.RuntimeRules) error {
 	if ctx == nil {
 		return errors.New("founding requires context")
 	}
@@ -714,12 +747,27 @@ func foundCityContext(ctx context.Context, state *State, actor string, payload F
 	tileID := unit.TileID
 	cityTypeID := unit.SettleCityTypeID
 	population, buildings := foundedCitySeed(unit.Effects)
+	initialPopulation := population
+	if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		if err := nativeSourceCityInitializationInputs(*state, actor, population, buildings, runtime, sources); err != nil {
+			return err
+		}
+		// CityData's constructor is zero-population. Initialize queues MakePop;
+		// neither founding nor the constructor may apply those tails inline.
+		population = 0
+		if !nativeSourceCityCtorBound(state, actor, payload.CityID, runtime, sources) {
+			return queueNativeSourceFounding(ctx, state, actor, payload, runtime, sources)
+		}
+	} else {
+		removeUnitAndCargo(state, unit.ID)
+	}
+	// Native Settle's CreateCity runs BEFORE its separately queued KillUnit.
+	// The founder remains live through the real constructor and CreateCity POST.
 	city := City{ID: payload.CityID, TypeID: cityTypeID, Name: payload.Name, OwnerID: actor, FounderID: actor, TileID: tileID, Population: population, Buildings: buildings, Goods: initialCityGoods(*state, tileID, runtime)}
+	seedStartingAgeCityBuildings(*state, &city, runtime)
 	if err := recordProductionTurnBaseline(state, &city, runtime); err != nil {
 		return err
 	}
-	removeUnitAndCargo(state, unit.ID)
-	seedStartingAgeCityBuildings(*state, &city, runtime)
 	state.Cities = append(state.Cities, city)
 	recordAICityObservation(state, AICityCreated, city, 0)
 	for index := range state.Tiles {
@@ -729,7 +777,13 @@ func foundCityContext(ctx context.Context, state *State, actor string, payload F
 		}
 	}
 	initializeCityTerritory(state, city, runtime)
-	return initializeNativeCityEconomyContext(ctx, state, city.ID, runtime)
+	if err := initializeNativeCityEconomyContext(ctx, state, city.ID, runtime, sources); err != nil {
+		return err
+	}
+	if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		return queueNativeSourceInitialCityPopulation(ctx, state, actor, city.ID, initialPopulation, runtime, sources)
+	}
+	return nil
 }
 
 func cityGoodsInRadius(state State, tileID string) []string {
@@ -863,6 +917,7 @@ func queueProductionPrepared(state *State, actor string, payload QueueProduction
 	if err != nil {
 		return err
 	}
+	invalidateNativeCityWonderQueueHistory(&identified, city.Queue, identified.Queue)
 	*city = identified
 	return nil
 }
@@ -1237,8 +1292,9 @@ func cancelProduction(state *State, actor string, payload CancelProductionPayloa
 		return errors.New("production item is not queued")
 	}
 	if selected == 0 && identified.PaidRush != nil {
-		return errors.New("paid production front cannot be removed")
+		return productionFailure("paid_front", "paid production front cannot be removed")
 	}
+	invalidateNativeCityWonderQueueHistory(&identified, city.Queue, nil)
 	identified.Queue = append(identified.Queue[:selected], identified.Queue[selected+1:]...)
 	// The unselected policy resets stock on actual head removal only.
 	if selected == 0 && !sourceProductionQueuePolicy(runtime) {
@@ -1252,6 +1308,9 @@ func rushBuyProduction(state *State, actor string, payload RushBuyPayload, runti
 	city, ok := cityByID(*state, payload.CityID)
 	if !ok || city.OwnerID != actor || len(city.Queue) == 0 {
 		return errors.New("production item is not owned by actor")
+	}
+	if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		return payNativeSourceBuyFront(state, actor, city, runtime)
 	}
 	nation := nationForID(state, nationForPlayer(*state, actor))
 	if nation == nil {
@@ -1279,6 +1338,14 @@ func rushBuyProduction(state *State, actor string, payload RushBuyPayload, runti
 	cost := rushBuyCost(*city, item, rushBuyTypeCoefficient(*state, actor, item, runtime))
 	if cost < 1 || nation.Gold < cost {
 		return errors.New("insufficient gold for rush buy")
+	}
+	if ownerProductionCadence(runtime) {
+		if city.PaidRush != nil || item.EntryID == "" {
+			return errors.New("production purchase is already paid or unavailable")
+		}
+		nation.Gold -= cost
+		city.PaidRush = &PaidRushPurchase{Version: rules.OwnerProductionCadenceVersion, OwnerID: actor, EntryID: item.EntryID, ProductionID: item.ID, Kind: item.Kind, Gold: cost, ProductionCost: item.Cost, PaidTurn: state.Phase.Turn}
+		return nil
 	}
 	nation.Gold -= cost
 	if ownerProductionCadence(runtime) {
@@ -2813,13 +2880,15 @@ func completeProduction(state *State, city *City, runtime *rules.RuntimeRules, a
 		}
 		production, publicWorks = allocateProduction(production, percent)
 	}
-	if sourceQueue && (production > math.MaxInt32-city.StoredProduction || (nation != nil && nation.PublicWorks > math.MaxInt-publicWorks)) {
+	if sourceQueue && (production > math.MaxInt32-city.StoredProduction || (nation != nil && (nation.PublicWorks < 0 || nation.PublicWorks > math.MaxInt-publicWorks))) {
 		return productionFailure("production_range", "production allocation would overflow")
 	}
 	if nation != nil {
 		nation.PublicWorks += publicWorks
 	}
 	city.StoredProduction += production
+	// AddShieldsToBuilding is independent of queue occupancy. New selected
+	// source-list games still collect ordinary shields/PW while choosing a head.
 	if len(city.Queue) == 0 {
 		return nil
 	}
@@ -2865,6 +2934,12 @@ func completeProduction(state *State, city *City, runtime *rules.RuntimeRules, a
 		return recordProductionNotification(state, *city, item, unitID)
 	case ProductionBuilding:
 		city.Buildings = append(city.Buildings, Building{ID: item.ID, Upkeep: item.Upkeep, ObsoletedBy: item.ObsoletedBy, Effects: item.Effects})
+		if err := registerNativeCapitalBuilding(state, city.OwnerID, city.ID, item.ID, runtime); err != nil {
+			return err
+		}
+		if err := recordNativeGaiaBuildingChange(state, city, item.ID, 1, runtime); err != nil {
+			return err
+		}
 		applyBuildingTriggerFeats(state, city.OwnerID, item.ID, runtime)
 		return recordProductionNotification(state, *city, item, "")
 	case ProductionWonder:
@@ -2873,6 +2948,9 @@ func completeProduction(state *State, city *City, runtime *rules.RuntimeRules, a
 			return nil
 		}
 		state.Wonders = append(state.Wonders, Wonder{ID: item.ID, OwnerID: city.OwnerID, CityID: city.ID, Scope: item.Scope, ObsoletedBy: item.ObsoletedBy, Effects: item.Effects})
+		if err := recordNativeGaiaWonderChange(state, city.OwnerID, item.ID, 1, runtime); err != nil {
+			return err
+		}
 		if err := applyWonderCompletionEffects(state, state.Wonders[len(state.Wonders)-1], runtime); err != nil {
 			return err
 		}
@@ -3122,6 +3200,11 @@ func applyWonderCompletionEffects(state *State, wonder Wonder, runtime *rules.Ru
 						return err
 					}
 					unit.MaxHealth = int(maximum)
+				} else if unit.ExactHealth != nil {
+					unit.MaxHealth += effect.Value
+					if err := setLegacyExactHealth(unit, unitCurrentHealth(*unit)+float64(effect.Value)); err != nil {
+						return err
+					}
 				} else {
 					unit.Health += effect.Value
 					unit.MaxHealth += effect.Value
@@ -3222,6 +3305,11 @@ func applyTemporaryFullHappiness(state *State, ownerID, sourceID string, turns i
 }
 
 func upsertCityEffect(city *City, effect Effect) {
+	// Legacy special-effect writers do not own the raw CityData turn/counter
+	// history. Until their exact native setters join, never retain known0.
+	if city.NativeEconomy != nil {
+		city.NativeEconomy.TurnState = nil
+	}
 	for index := range city.Effects {
 		if city.Effects[index].Kind == effect.Kind && city.Effects[index].ID == effect.ID {
 			if effect.Value > city.Effects[index].Value {
@@ -3263,10 +3351,19 @@ func convertPollutedCitiesToParks(state *State, ownerID, excludedCityID string, 
 	if limit > len(candidates) {
 		limit = len(candidates)
 	}
+	runtime, err := runtimeRulesForState(*state)
+	if err != nil {
+		noteNativePhysicalMutation(state, err)
+		return
+	}
 	removedCities := make(map[string]bool, limit)
 	parkedTiles := make(map[string]bool, limit)
 	for _, candidate := range candidates[:limit] {
 		city := state.Cities[candidate.cityIndex]
+		if err := recordNativeGaiaCityBuildingsChange(state, &city, -1, runtime); err != nil {
+			noteNativePhysicalMutation(state, err)
+			return
+		}
 		recordAICityObservation(state, AICityLost, city, city.Population)
 		removedCities[candidate.cityID] = true
 		parkedTiles[candidate.tileID] = true
@@ -3287,10 +3384,16 @@ func convertPollutedCitiesToParks(state *State, ownerID, excludedCityID string, 
 	}
 	for index := range state.Wonders {
 		if removedCities[state.Wonders[index].CityID] {
-			state.Wonders[index].Destroyed = true
+			if err := destroyWonderAt(state, index, runtime); err != nil {
+				noteNativePhysicalMutation(state, err)
+				return
+			}
 		}
 	}
-	state.Overlays = filterOverlaysNotOnTiles(state.Overlays, parkedTiles)
+	if err := removePhysicalOverlays(state, func(overlay TileOverlay) bool { return parkedTiles[overlay.TileID] }); err != nil {
+		noteNativePhysicalMutation(state, err)
+		return
+	}
 	for _, candidate := range candidates[:limit] {
 		state.Overlays = append(state.Overlays, TileOverlay{ID: "park:" + ownerID + ":" + candidate.tileID, TileID: candidate.tileID, Kind: "park", OwnerID: ownerID})
 	}
@@ -3338,6 +3441,7 @@ func emancipateSlaves(state *State, wonderOwnerID string, runtime *rules.Runtime
 			continue
 		}
 		delete(state.Cities[index].Specialists, "POP_SLAVE")
+		clearNativeSlaveOriginsIfEmpty(&state.Cities[index])
 		if state.Cities[index].OwnerID != wonderOwnerID {
 			state.Cities[index].Effects = append(state.Cities[index].Effects, Effect{ID: "emancipation", Kind: EffectHappiness, Value: amount, Turns: turns})
 		}
@@ -3402,6 +3506,10 @@ func removeWarsWithPlayer(state *State, playerID string) {
 }
 
 func completeUnitProduction(state *State, city *City, item ProductionItem, runtime *rules.RuntimeRules, sourceSeed ...string) error {
+	return completeUnitProductionContext(state, city, item, runtime, nil, sourceSeed...)
+}
+
+func completeUnitProductionContext(state *State, city *City, item ProductionItem, runtime *rules.RuntimeRules, execution *nativeSourceResolutionSession, sourceSeed ...string) error {
 	seed := "production:" + item.EntryID
 	if runtime != nil && runtime.NativeArmyRosterVersion != "" {
 		if len(sourceSeed) > 1 || len(sourceSeed) == 0 && !physicalBodyToken(item.EntryID) {
@@ -3482,7 +3590,7 @@ func completeUnitProduction(state *State, city *City, item ProductionItem, runti
 		if err := NativeTraderUnitAppended(state, unit.ID, city.TileID); err != nil {
 			return err
 		}
-	} else if err := NativePhysicalUnitAppended(state, unit.ID, seed); err != nil {
+	} else if err := nativePhysicalUnitAppendedWithExecution(state, unit.ID, execution, seed); err != nil {
 		return err
 	}
 	if hasEffect(unit.Effects, EffectBuildingRemovesPopulation) && city.Population > 1 {
@@ -3547,11 +3655,6 @@ func cityYield(state State, city City) (Yield, error) {
 func cityYieldWithRuntime(state State, city City, runtime *rules.RuntimeRules) (Yield, error) {
 	yield, _, _, err := cityYieldAndFranchiseLossWithRuntime(state, city, runtime)
 	return yield, err
-}
-
-func cityYieldAndFranchiseLossWithRuntime(state State, city City, runtime *rules.RuntimeRules) (Yield, string, int, error) {
-	result, err := cityEconomicYieldWithRuntime(state, city, runtime)
-	return result.yield, result.franchiseOwnerID, result.franchiseLoss, err
 }
 
 func cityEconomicYieldWithRuntime(state State, city City, runtime *rules.RuntimeRules) (economicYield, error) {
@@ -3675,6 +3778,11 @@ func collectWorkedTileYields(state State, city City, runtime *rules.RuntimeRules
 		yield = addYield(yield, worked)
 	}
 	return yield, nil
+}
+
+func cityYieldAndFranchiseLossWithRuntime(state State, city City, runtime *rules.RuntimeRules) (Yield, string, int, error) {
+	result, err := cityEconomicYieldWithRuntime(state, city, runtime)
+	return result.yield, result.franchiseOwnerID, result.franchiseLoss, err
 }
 
 func cityFranchiseOwnerID(city City) string {

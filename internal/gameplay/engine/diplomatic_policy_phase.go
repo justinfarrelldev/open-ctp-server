@@ -20,6 +20,7 @@ type NativeDiplomaticThreatReference struct {
 	CreatedTurn  int    `json:"created_turn"`
 }
 type NativeDiplomaticPolicyPhase struct {
+	Source          *NativeSourceCallbackReference    `json:"source,omitempty"`
 	Version         string                            `json:"version"`
 	PlayerID        string                            `json:"player_id"`
 	Turn            int                               `json:"turn"`
@@ -53,6 +54,7 @@ func cloneNativeDiplomaticPolicyPhase(p *NativeDiplomaticPolicyPhase) *NativeDip
 		return nil
 	}
 	copy := *p
+	copy.Source = copyMapValue(p.Source)
 	copy.Eligible = append([]NativeDiplomaticThreatReference{}, p.Eligible...)
 	copy.ConsumedTargets = append([]string{}, p.ConsumedTargets...)
 	return &copy
@@ -173,6 +175,26 @@ func validateNativeDiplomaticPolicyPhase(s State, actor string, p *NativeDiploma
 	}
 	if p.Version != NativeDiplomaticPolicyPhaseVersion || p.PlayerID != actor || p.Generation == 0 || p.Turn < 1 || p.Turn > s.Phase.Turn || p.Revision < 0 || p.Revision > s.Revision || p.Sequence < 0 || p.Sequence > s.EventSequence || p.Eligible == nil || p.ConsumedTargets == nil || len(p.Eligible) > 93 || len(p.ConsumedTargets) > 31 {
 		return fmt.Errorf("invalid native policy phase owner/frontier/closed scope")
+	}
+	if p.Source != nil {
+		runtime, err := runtimeRulesForState(s)
+		if err != nil {
+			return err
+		}
+		row := nativeDiplomaticParticipantFor(&s, actor)
+		if row == nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		cursor, err := nativeParticipantCursorFor(s, actor, runtime)
+		if err != nil {
+			return err
+		}
+		if err := validateNativeDiplomaticEventReference(s, *row, cursor, runtime, p.Source); err != nil {
+			return err
+		}
+		if p.Source.FrameTurn != p.Turn {
+			return fmt.Errorf("source policy phase turn rebound")
+		}
 	}
 	seen := map[string]bool{}
 	targets := map[string]bool{}

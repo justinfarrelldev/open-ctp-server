@@ -92,25 +92,61 @@ func cancelMovementForUnit(state *State, id string) {
 // Manual commands replace intent even when their successful result stays on the
 // same tile (sleep/fortify/upgrade/attack). Failed trials are discarded by Apply.
 func cancelManualMovementOrders(state *State, command Command) {
-	if command.Type == CommandSetMovementOrder || command.Type == CommandCancelMovementOrder {
+	if len(state.MovementOrders) == 0 {
 		return
 	}
-	var target struct {
-		UnitID         string `json:"unit_id"`
-		ArmyID         string `json:"army_id"`
-		AttackerArmyID string `json:"attacker_army_id"`
+	var unitID, armyID string
+	switch command.Type {
+	case CommandCombat:
+		var target struct {
+			AttackerArmyID string `json:"attacker_army_id"`
+		}
+		_ = json.Unmarshal(command.Payload, &target)
+		armyID = target.AttackerArmyID
+	case CommandArmyJoin:
+		var target struct {
+			UnitID string `json:"unit_id"`
+			ArmyID string `json:"army_id"`
+		}
+		_ = json.Unmarshal(command.Payload, &target)
+		unitID, armyID = target.UnitID, target.ArmyID
+	default:
+		if !manualUnitMovementOverride(command.Type) {
+			return
+		}
+		var target struct {
+			UnitID string `json:"unit_id"`
+		}
+		_ = json.Unmarshal(command.Payload, &target)
+		unitID = target.UnitID
 	}
-	_ = json.Unmarshal(command.Payload, &target)
-	if target.UnitID != "" {
-		cancelMovementForUnit(state, target.UnitID)
+	if unitID != "" {
+		cancelMovementForUnit(state, unitID)
 	}
-	for _, id := range []string{target.ArmyID, target.AttackerArmyID} {
-		if army, ok := armyByID(state, id); ok {
+	if armyID != "" {
+		if army, ok := armyByID(state, armyID); ok {
 			for _, unitID := range army.UnitIDs {
 				cancelMovementForUnit(state, unitID)
 			}
 		}
 	}
+}
+
+// Only fields belonging to this actual physical command may cancel movement.
+// A permissively decoded extra unit_id/army_id on a management command must
+// not become cross-command authority, or trigger needless target decoding.
+func manualUnitMovementOverride(kind string) bool {
+	if kind == CommandCancelTerraform {
+		return false
+	}
+	if isSpecialCommand(kind) {
+		return true
+	}
+	switch kind {
+	case CommandMoveUnit, CommandDisband, CommandFortify, CommandSleep, CommandWake, CommandUpgradeUnit, CommandEmbark, CommandDisembark, CommandGiftUnit, CommandPirateTrade, CommandSpaceLaunch, CommandArmyLeave, CommandFoundCity, CommandBombard, CommandNuclearAttack:
+		return true
+	}
+	return false
 }
 
 func movementOrderValid(state State, order MovementOrder) bool {

@@ -36,7 +36,17 @@ func (p *PaidRushPurchase) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func validPaidRushPurchase(p *PaidRushPurchase) bool {
-	return p != nil && p.Version == rules.OwnerProductionCadenceVersion && p.OwnerID != "" && p.EntryID != "" && p.ProductionID != "" && (p.Kind == ProductionUnit || p.Kind == ProductionBuilding || p.Kind == ProductionWonder) && p.Gold > 0 && p.ProductionCost > 0 && p.PaidTurn > 0 && p.FundedProduction >= 0 && p.FundedProduction <= p.ProductionCost
+	if p == nil || p.OwnerID == "" || p.EntryID == "" || p.ProductionID == "" || (p.Kind != ProductionUnit && p.Kind != ProductionBuilding && p.Kind != ProductionWonder) || p.ProductionCost <= 0 || p.PaidTurn <= 0 {
+		return false
+	}
+	switch p.Version {
+	case rules.OwnerProductionCadenceVersion:
+		return p.Gold > 0 && p.FundedProduction >= 0 && p.FundedProduction <= p.ProductionCost
+	case rules.NativeSourceRushBuyVersion:
+		return p.Gold >= 0 && p.FundedProduction == 0
+	default:
+		return false
+	}
 }
 func ownerProductionCadence(runtime *rules.RuntimeRules) bool {
 	return runtime != nil && runtime.ProductionTimingVersion == rules.OwnerProductionCadenceVersion
@@ -179,27 +189,29 @@ func discardRushIfFrontRemoved(city *City) {
 	}
 }
 
-func validateStatePaidRushPurchases(state State) error {
-	for _, city := range state.Cities {
-		if city.PaidRush != nil {
-			runtime, err := runtimeRulesForState(state)
-			if err != nil {
-				return err
-			}
-			return validatePaidRushPurchases(state, runtime)
-		}
-	}
-	return nil
-}
-
 func validatePaidRushPurchases(s State, runtime *rules.RuntimeRules) error {
 	for _, city := range s.Cities {
 		p := city.PaidRush
 		if p == nil {
 			continue
 		}
-		if !ownerProductionCadence(runtime) || !validPaidRushPurchase(p) || p.OwnerID != city.OwnerID || p.PaidTurn > s.Phase.Turn || len(city.Queue) == 0 || city.Queue[0].EntryID != p.EntryID || city.Queue[0].ID != p.ProductionID || city.Queue[0].Kind != p.Kind {
+		if !validPaidRushPurchase(p) || p.OwnerID != city.OwnerID || p.PaidTurn > s.Phase.Turn || len(city.Queue) == 0 || city.Queue[0].EntryID != p.EntryID || city.Queue[0].ID != p.ProductionID || city.Queue[0].Kind != p.Kind {
 			return fmt.Errorf("invalid paid rush purchase binding")
+		}
+		if p.Version == rules.NativeSourceRushBuyVersion {
+			if !nativeSourceTurnSelected(runtime) || !sourceProductionQueuePolicy(runtime) || city.NativeEconomy == nil || city.NativeEconomy.TurnState == nil {
+				return fmt.Errorf("invalid source paid rush purchase binding")
+			}
+			history := city.NativeEconomy.TurnState
+			pending := history.BuyFront && history.BuyFrontEventSerial == 0
+			queued := !history.BuyFront && history.BuyFrontEventSerial != 0 && nativePaidFrontEventBound(s, city)
+			if !pending && !queued {
+				return fmt.Errorf("source paid rush purchase lacks its BuyFront callback")
+			}
+			continue
+		}
+		if !ownerProductionCadence(runtime) {
+			return fmt.Errorf("invalid paid rush production clock")
 		}
 		if p.FundedProduction > 0 && (!sourceProductionQueuePolicy(runtime) || city.StoredProduction < p.ProductionCost) {
 			return fmt.Errorf("invalid funded production binding")

@@ -1,0 +1,162 @@
+package engine
+
+import (
+	"fmt"
+	"math"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+// Actual m_frontWhenBuilt binding plus actual CreateUnit result/child serials.
+// This is retained event data, NEVER execution authority or a body factory.
+type NativeSourceUnitBuild struct {
+	Producer          NativeSourceCallbackReference `json:"producer"`
+	CreateSerial      uint64                        `json:"create_serial"`
+	EntryID           string                        `json:"entry_id"`
+	UnitTypeID        string                        `json:"unit_type_id"`
+	Cost              int                           `json:"cost"`
+	UnitID            string                        `json:"unit_id"`
+	ArmyID            string                        `json:"army_id"`
+	CreatedArmySerial uint64                        `json:"created_army_serial"`
+	ZeroSerials       [2]uint64                     `json:"zero_serials"`
+	ZerosConsumed     uint8                         `json:"zeros_consumed"`
+	Completed         bool                          `json:"completed"`
+}
+
+func (p *NativeSourceUnitBuild) UnmarshalJSON(raw []byte) error {
+	var next NativeSourceUnitBuild
+	var zeros []uint64
+	if err := decodeDiplomaticRequiredObject(raw, map[string]any{"producer": &next.Producer, "create_serial": &next.CreateSerial, "entry_id": &next.EntryID, "unit_type_id": &next.UnitTypeID, "cost": &next.Cost, "unit_id": &next.UnitID, "army_id": &next.ArmyID, "created_army_serial": &next.CreatedArmySerial, "zero_serials": &zeros, "zeros_consumed": &next.ZerosConsumed, "completed": &next.Completed}); err != nil {
+		return fmt.Errorf("%w: production record: %v", ErrNativeSourceFrameUnavailable, err)
+	}
+	if len(zeros) != 2 {
+		return ErrNativeSourceFrameUnavailable
+	}
+	copy(next.ZeroSerials[:], zeros)
+	if next.CreateSerial == 0 || !physicalBodyToken(next.EntryID) || !physicalBodyToken(next.UnitTypeID) || next.Cost < 1 || next.Cost > math.MaxInt32 || next.ZerosConsumed > 3 {
+		return ErrNativeSourceFrameUnavailable
+	}
+	*p = NativeSourceUnitBuild(next)
+	return nil
+}
+func validateNativeSourceUnitBuild(state State, city City, r *rules.RuntimeRules) error {
+	b := city.NativeEconomy.TurnState.UnitBuild
+	if b == nil {
+		return nil
+	}
+	h := state.NativeSourceTurn
+	ref := b.Producer
+	if h == nil || h.Events == nil || ref.Actor != city.OwnerID || ref.EventActor != ref.Actor || ref.SubjectID != "" || ref.EventKind != NativeSourceEventBuildFront || ref.Callback != NativeSourceCallbackBuildFront || ref.CallbackOrdinal != 0 || ref.MatchCycle != 0 || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || ref.FrameStage != NativeSourceStageCallback || ref.FrameTurn < city.NativeEconomy.CreatedTurn || ref.FrameTurn > state.Phase.Turn || ref.PlayerRound < 1 || ref.EventSerial == 0 || ref.FrameGeneration == 0 || ref.FrameGeneration > h.Generation || b.CreateSerial <= ref.EventSerial || b.CreateSerial >= h.Events.NextSerial || !physicalBodyToken(b.EntryID) || !physicalBodyToken(b.UnitTypeID) || b.Cost < 1 || b.Cost > math.MaxInt32 || b.ZerosConsumed > 3 {
+		return ErrNativeSourceFrameUnavailable
+	}
+	cursor, err := nativeParticipantCursorFor(state, ref.Actor, r)
+	if err != nil {
+		return err
+	}
+	if cursor == nil || cursor.SourceRound == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err = validateNativeAllCitiesReferenceHistory(h, r, cursor, &ref); err != nil {
+		return err
+	}
+	if _, known := r.Unit(b.UnitTypeID); !known {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if b.Completed {
+		if !physicalBodyToken(b.UnitID) || !physicalBodyToken(b.ArmyID) || b.CreatedArmySerial <= b.CreateSerial || b.CreatedArmySerial >= h.Events.NextSerial || b.ZeroSerials[0] <= b.CreatedArmySerial || b.ZeroSerials[1] <= b.ZeroSerials[0] || b.ZeroSerials[1] >= h.Events.NextSerial || b.ZerosConsumed == 2 {
+			return ErrNativeSourceFrameUnavailable
+		}
+		for n, serial := range b.ZeroSerials {
+			pending := false
+			for _, e := range h.Events.Queue {
+				if e.Serial == serial && e.Kind == NativeSourceEventZeroProduction && e.Actor == city.OwnerID && e.SubjectID == city.ID && e.PlayerRound == ref.PlayerRound && e.Turn == ref.FrameTurn {
+					pending = true
+				}
+			}
+			if e := h.Events.Current; e != nil && e.Serial == serial && e.Kind == NativeSourceEventZeroProduction && e.Actor == city.OwnerID && e.SubjectID == city.ID && e.PlayerRound == ref.PlayerRound && e.Turn == ref.FrameTurn {
+				pending = true
+			}
+			if (b.ZerosConsumed&(1<<n) == 0) != pending {
+				return ErrNativeSourceFrameUnavailable
+			}
+		}
+	}
+	if !b.Completed {
+		if b.UnitID != "" && (h.Events.Current == nil || h.Events.Current.Serial != b.CreateSerial || h.Events.Current.Kind != NativeSourceEventCreateUnit) {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if len(city.Queue) == 0 || city.Queue[0].EntryID != b.EntryID || city.Queue[0].ID != b.UnitTypeID || city.Queue[0].Cost != b.Cost || city.Queue[0].Kind != ProductionUnit {
+			return fmt.Errorf("source production front lost actual node")
+		}
+		if b.UnitID == "" {
+			found := false
+			for _, e := range append(append([]NativeSourceEvent{}, h.Events.Queue...), nativeCurrentEventSlice(h.Events.Current)...) {
+				if e.Serial == b.CreateSerial && e.Kind == NativeSourceEventCreateUnit && e.SubjectID == city.ID && e.Actor == city.OwnerID {
+					found = true
+				}
+			}
+			if !found {
+				return ErrNativeSourceFrameUnavailable
+			}
+		}
+	} else if b.UnitID == "" || b.ArmyID == "" || b.CreatedArmySerial == 0 || b.ZeroSerials[0] == 0 || b.ZeroSerials[1] == 0 {
+		return ErrNativeSourceFrameUnavailable
+	}
+	return nil
+}
+func nativeCurrentEventSlice(e *NativeSourceEvent) []NativeSourceEvent {
+	if e == nil {
+		return nil
+	}
+	return []NativeSourceEvent{*e}
+}
+
+func nativeSourceFundedUnitInputs(state State, event NativeSourceEvent, r *rules.RuntimeRules) error {
+	c, known := cityByID(state, event.SubjectID)
+	if !known || c.OwnerID != event.Actor || c.NativeEconomy == nil || c.NativeEconomy.TurnState == nil || c.NativeEconomy.TurnState.LastBegin == nil || len(c.Queue) == 0 || c.PaidRush != nil || c.NativeEconomy.TurnState.PendingAIRush != nil {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if b := c.NativeEconomy.TurnState.BuildingBuild; b != nil && (!b.Completed || !b.ZeroConsumed) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	head := c.Queue[0]
+	if head.Kind != ProductionUnit || head.Cost < 1 || head.Cost > math.MaxInt32 || c.StoredProduction < head.Cost || c.StoredProduction > math.MaxInt32 || !physicalBodyToken(head.EntryID) {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	d, known := r.Unit(head.ID)
+	if !known || d.SourceIndex < 1 || d.Domain != DomainLand || d.TransportCapacity != 0 || d.MaxFuel != 0 || d.NativeBegin == nil || runtimeUnitDefinitionHasEffect(d, EffectIsTrader) || runtimeUnitDefinitionHasEffect(d, EffectBuildingRemovesPopulation) {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if !nativeSourceScriptsExcludeEvent(r, "CreateUnit") || !nativeSourceScriptsExcludeEvent(r, "ZeroProduction") || !nativeSourcePlayerScriptsExclude(r, "CreatedArmy") || !nativeSourceUnitCompletionMessagesClosed(r) {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if stackCount(state, c.TileID) >= maxArmySize {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	for _, u := range state.Units {
+		if u.OwnerID != event.Actor {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+	}
+	for _, city := range state.Cities {
+		if city.OwnerID != event.Actor {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+	}
+	return nil
+}
+
+func (s *nativeSourceResolutionSession) queueNativeSourceUnitBuild(ref NativeSourceCallbackReference, city *City) error {
+	current := *s.state.NativeSourceTurn.Events.Current
+	if err := nativeSourceFundedUnitInputs(*s.state, current, s.runtime); err != nil {
+		return err
+	}
+	if city.NativeEconomy.TurnState.UnitBuild != nil && !city.NativeEconomy.TurnState.UnitBuild.Completed {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	head := city.Queue[0]
+	d, _ := s.runtime.Unit(head.ID)
+	b := &NativeSourceUnitBuild{Producer: ref, CreateSerial: s.state.NativeSourceTurn.Events.NextSerial, EntryID: head.EntryID, UnitTypeID: head.ID, Cost: head.Cost}
+	city.NativeEconomy.TurnState.UnitBuild = b
+	return s.insert(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventCreateUnit, Actor: s.actor, SubjectID: city.ID, UnitSourceIndex: d.SourceIndex})
+}

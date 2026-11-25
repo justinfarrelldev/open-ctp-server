@@ -13,8 +13,20 @@ func admitActorDiplomaticFactV3(raw []byte, actor string, ordinal, turn int) (en
 	return admitDiplomaticFact(raw, actor, ordinal, turn, engine.ValidateAIDiplomaticObservationV3)
 }
 func (g *AIGateway) DiplomaticObservationHistoryV3(ctx context.Context, gameID int64, actor string, through int64, after ai.DiplomaticHistoryCursor, limit int) (ai.DiplomaticHistoryPage, error) {
-	family := actorHistoryFamily[engine.AIDiplomaticObservation]{schema: engine.AIDiplomaticObservationVersion3, gap: ai.ErrDiplomaticHistoryGap, admit: admitActorDiplomaticFactV3,
+	version := ""
+	family := actorHistoryFamily[engine.AIDiplomaticObservation]{schema: engine.AIDiplomaticObservationVersion3, gap: ai.ErrDiplomaticHistoryGap, admit: func(raw []byte, actor string, ordinal, turn int) (engine.AIDiplomaticObservation, error) {
+		f, err := admitActorDiplomaticFactV3(raw, actor, ordinal, turn)
+		if err != nil {
+			return f, err
+		}
+		return f, engine.ValidateInitialCompoundEvidenceCapability(f, version)
+	},
 		authorize: func(s engine.State) error {
+			runtime, err := rules.CompileRuntime(s.Rules.Definitions, s.Rules.ContentHash)
+			if err != nil {
+				return err
+			}
+			version = runtime.NativeInitialCompoundVersion
 			if s.AIControl == nil || s.AIControl.DiplomaticHistoryVersion != engine.AIDiplomaticObservationVersion3 || s.DiplomaticProtocol == nil || s.DiplomaticProtocol.Version != rules.OriginalDiplomaticCommandsVersion {
 				return fmt.Errorf("actual native V3 history unavailable")
 			}

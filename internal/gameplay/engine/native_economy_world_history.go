@@ -16,26 +16,28 @@ const nativePollutionHistoryLength = 1000
 const nativeEventPollutionLength = 5
 
 type NativePlayerEcology struct {
-	Version          string  `json:"version"`
-	OwnerID          string  `json:"owner_id"`
-	RulesHash        string  `json:"rules_hash"`
-	CreatedTurn      int     `json:"created_turn"`
-	Turn             int     `json:"turn"`
-	Begun            bool    `json:"begun"`
-	Ended            bool    `json:"ended"`
-	PollutionHistory []int64 `json:"pollution_history"`
-	EventHistory     []int64 `json:"event_history"`
+	SourceBegin      *NativeSourceCallbackReference `json:"source_begin,omitempty"`
+	Version          string                         `json:"version"`
+	OwnerID          string                         `json:"owner_id"`
+	RulesHash        string                         `json:"rules_hash"`
+	CreatedTurn      int                            `json:"created_turn"`
+	Turn             int                            `json:"turn"`
+	Begun            bool                           `json:"begun"`
+	Ended            bool                           `json:"ended"`
+	PollutionHistory []int64                        `json:"pollution_history"`
+	EventHistory     []int64                        `json:"event_history"`
 }
 type NativeWorldEcologyCache struct {
-	Version               string   `json:"version"`
-	RulesHash             string   `json:"rules_hash"`
-	CreatedTurn           int      `json:"created_turn"`
-	BeginTurn             int      `json:"begin_turn"`
-	BeginActors           []string `json:"begin_actors"`
-	EndTurn               int      `json:"end_turn"`
-	EventTriggered        bool     `json:"event_triggered"`
-	EventTriggerNextRound int      `json:"event_trigger_next_round"`
-	NextLevel             int      `json:"next_level"`
+	SourceEnd             *NativeSourceCallbackReference `json:"source_end,omitempty"`
+	Version               string                         `json:"version"`
+	RulesHash             string                         `json:"rules_hash"`
+	CreatedTurn           int                            `json:"created_turn"`
+	BeginTurn             int                            `json:"begin_turn"`
+	BeginActors           []string                       `json:"begin_actors"`
+	EndTurn               int                            `json:"end_turn"`
+	EventTriggered        bool                           `json:"event_triggered"`
+	EventTriggerNextRound int                            `json:"event_trigger_next_round"`
+	NextLevel             int                            `json:"next_level"`
 }
 
 func decodeNativeHistoryArray(raw []byte, key string, length int, min, max int64) error {
@@ -138,6 +140,10 @@ func cloneNativeWorldPollution(p *PollutionState) *PollutionState {
 	if p.Native != nil {
 		native := *p.Native
 		native.BeginActors = append([]string{}, p.Native.BeginActors...)
+		if p.Native.SourceEnd != nil {
+			ref := *p.Native.SourceEnd
+			native.SourceEnd = &ref
+		}
 		next.Native = &native
 	}
 	return &next
@@ -147,6 +153,10 @@ func cloneNativePlayerEcology(p *NativePlayerEcology) *NativePlayerEcology {
 		return nil
 	}
 	next := *p
+	if p.SourceBegin != nil {
+		ref := *p.SourceBegin
+		next.SourceBegin = &ref
+	}
 	next.PollutionHistory = append([]int64{}, p.PollutionHistory...)
 	next.EventHistory = append([]int64{}, p.EventHistory...)
 	return &next
@@ -160,6 +170,11 @@ func validateNativePlayerEcology(state State, p *NativePlayerEcology, owner stri
 	}
 	if p.Version != NativePlayerEcologyVersion || p.OwnerID != owner || p.RulesHash != state.Rules.ContentHash || p.CreatedTurn < 0 || p.Turn < p.CreatedTurn || p.Turn > state.Phase.Turn || len(p.PollutionHistory) != nativePollutionHistoryLength || len(p.EventHistory) != nativeEventPollutionLength || (p.Ended && !p.Begun) {
 		return fmt.Errorf("invalid native player ecology binding")
+	}
+	if ref := p.SourceBegin; ref != nil {
+		if ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || ref.Actor != owner || ref.EventActor != owner || ref.EventKind != NativeSourceEventPollutionTurn || ref.Callback != NativeSourceCallbackPollutionTurn || ref.CallbackOrdinal != 0 || ref.FrameStage != NativeSourceStageCallback || ref.FrameGeneration == 0 || ref.EventSerial == 0 || ref.PlayerRound < 1 || ref.FrameTurn != p.Turn || !p.Begun {
+			return fmt.Errorf("invalid actual source pollution begin")
+		}
 	}
 	for _, v := range p.PollutionHistory {
 		if v < 0 || v > math.MaxUint32 {
@@ -229,6 +244,11 @@ func validateNativeWorldEcologyCache(state State, runtime *rules.RuntimeRules) e
 	}
 	if !nativeWorldEcologyEnabled(runtime) || p.Version != NativeWorldEcologyCacheVersion || p.RulesHash != state.Rules.ContentHash || p.CreatedTurn < 0 || p.CreatedTurn > state.Phase.Turn || p.BeginTurn < p.CreatedTurn || p.BeginTurn > state.Phase.Turn || p.EndTurn < p.CreatedTurn-1 || p.EndTurn > state.Phase.Turn || p.BeginActors == nil || p.NextLevel < 0 || p.NextLevel > math.MaxInt32 || p.EventTriggerNextRound < math.MinInt32 || p.EventTriggerNextRound > math.MaxInt32 || len(state.Pollution.History) != 5 {
 		return fmt.Errorf("invalid native world ecology binding")
+	}
+	if p.SourceEnd != nil {
+		if err := validateNativeSourceWorldEndHistory(state, *p.SourceEnd, runtime); err != nil {
+			return err
+		}
 	}
 	seen := map[string]bool{}
 	for _, id := range p.BeginActors {
@@ -342,7 +362,7 @@ func nativePlayerEcologyForCallback(ctx context.Context, state *State, actor str
 // BeginNativeEconomyPlayerEcology is actual Player::BeginTurnPollution7163:
 // shift EVENT history only. Ordinary year orchestration calls once pre-cities.
 func BeginNativeEconomyPlayerEcology(ctx context.Context, state *State, actor string) error {
-	p, _, err := nativePlayerEcologyForCallback(ctx, state, actor)
+	p, runtime, err := nativePlayerEcologyForCallback(ctx, state, actor)
 	if err != nil {
 		return err
 	}
@@ -352,7 +372,19 @@ func BeginNativeEconomyPlayerEcology(ctx context.Context, state *State, actor st
 	if p.Turn != state.Phase.Turn && (state.Phase.Turn-p.Turn != 1 || (p.Begun && !p.Ended)) {
 		return fmt.Errorf("native player pollution missing source year")
 	}
+	var sourceBegin *NativeSourceCallbackReference
+	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		ref, err := CurrentNativeSourceCallbackReference(*state, actor, NativeSourceCallbackPollutionTurn)
+		if err != nil {
+			return err
+		}
+		if ref.PlayerRound < 1 || p.SourceBegin == nil && ref.PlayerRound != 1 || p.SourceBegin != nil && int64(ref.PlayerRound) != int64(p.SourceBegin.PlayerRound)+1 {
+			return fmt.Errorf("source pollution begin missing/repeated actual player round")
+		}
+		sourceBegin = &ref
+	}
 	next := cloneNativePlayerEcology(p)
+	next.SourceBegin = sourceBegin
 	copy(next.EventHistory[1:], next.EventHistory[:len(next.EventHistory)-1])
 	next.EventHistory[0] = 0
 	next.Turn = state.Phase.Turn
