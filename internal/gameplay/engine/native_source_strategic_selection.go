@@ -7,13 +7,14 @@ import (
 	"reflect"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/diplomacy"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 // Positive owned cities/arsenal use the actual current own Map result. Unknown
 // settled-continent observations remain unknown. Foreign identities/contact/war membership
-// come from the complete own diplomatic roster. Detected foreign weapons are
-// lower bounds, never a complete foreign arsenal.
+// come from the complete own diplomatic roster; observed foreign weapons are
+// lower bounds, never complete arsenals.
 func nativeSourceStrategicObservation(ctx context.Context, state State, actor string, runtime *rules.RuntimeRules) (retail.StrategicObservation, error) {
 	var result retail.StrategicObservation
 	if ctx == nil {
@@ -73,6 +74,8 @@ func nativeSourceStrategicObservation(ctx context.Context, state State, actor st
 	if len(cities) > 0 {
 		result.AverageSettledContinentSize = copyMapValue(cursor.MapAnalysis.AverageSettledContinentSize)
 	}
+	result.Offense, result.Defense, result.Ranged = priorNativeStrategicDemand(cursor.GovernorDemand, *row.PolicyCandidates.LastStrategicReset)
+	var incursions []retail.StrategicWarIncursion
 	eligibleContact := false
 	for _, other := range cohort {
 		if other.ID == actor {
@@ -82,25 +85,61 @@ func nativeSourceStrategicObservation(ctx context.Context, state State, actor st
 		if err != nil {
 			return retail.StrategicObservation{}, err
 		}
-		opponent := retail.StrategicOpponent{PlayerID: other.ID, Contact: contact, Barbarian: *other.NativeIndex == 0}
-		if contact && !opponent.Barbarian {
+		barbarian := *other.NativeIndex == 0
+		opponent := retail.StrategicOpponent{PlayerID: other.ID, Contact: contact, Barbarian: barbarian}
+		if contact && !barbarian {
 			eligibleContact = true
 			opponent.NuclearCount = nativeStrategicObservedArsenal(cursor.MapAnalysis, *cursor.SourceRound, other.ID)
 		}
 		result.Opponents = append(result.Opponents, opponent)
+		if !barbarian && playersAtWar(state, actor, other.ID) {
+			fact := retail.StrategicWarIncursion{PlayerID: other.ID}
+			if peer := diplomacy.ParticipantPeerFor(&row.Core, other.ID); peer != nil {
+				fact.LastRound = peer.LastIncursion
+			}
+			incursions = append(incursions, fact)
+		}
 	}
 	count, err := nativeSourceOwnAtWarCount(ctx, state, actor, runtime)
 	if err != nil {
 		return retail.StrategicObservation{}, err
 	}
 	result.AtWarCount = count
+	if count > 0 {
+		result.RecentWarIncursion, err = nativeStrategicIncursion(result.Round, incursions)
+		if err != nil {
+			return retail.StrategicObservation{}, err
+		}
+	}
 	// A complete own cohort with no eligible contact/war proves no
 	// qualifying enemy contribution, independent of hidden world contents.
-	// Otherwise don't replace the unknown maximum with observed strength.
+	// Otherwise don't replace the missing maximum with observed strength.
 	if count == 0 && !eligibleContact {
 		result.MaximumThreat = &zero
 	}
 	return result, nil
+}
+
+// The cursor already validated the retained writer. Join it only to a later
+// strategic reset of the same participant and immutable catalog; current and
+// missing demand cannot stand in for a completed previous finish callback.
+func priorNativeStrategicDemand(demand *NativeGovernorDemandState, reset NativeSourceCallbackReference) (offense, defense, ranged *retail.StrategicUnitDemand) {
+	if demand == nil {
+		return nil, nil, nil
+	}
+	previous := demand.Callback
+	if previous.Callback != NativeSourceCallbackAIFinishBegin || previous.EventKind != NativeSourceEventAIFinishBegin ||
+		previous.Actor != reset.Actor || previous.EventActor != reset.Actor || previous.NativeIdentityHash != reset.NativeIdentityHash ||
+		previous.RulesHash != reset.RulesHash || previous.ProgramHash != reset.ProgramHash ||
+		previous.PlayerRound < 1 || previous.PlayerRound >= reset.PlayerRound || previous.ParticipantInvocation >= reset.ParticipantInvocation ||
+		previous.FrameGeneration >= reset.FrameGeneration || previous.EventSerial >= reset.EventSerial {
+		return nil, nil, nil
+	}
+	role := func(key retail.UnitRole) *retail.StrategicUnitDemand {
+		value := demand.Demand.Roles[key]
+		return &retail.StrategicUnitDemand{BestAvailable: value.BestID != "", Desired: value.Desired, Maximum: value.Maximum}
+	}
+	return role(retail.RoleOffense), role(retail.RoleDefense), role(retail.RoleRanged)
 }
 
 func nativeStrategicObservedArsenal(frame *NativeParticipantMapAnalysis, round int32, peer string) *int64 {
@@ -113,6 +152,14 @@ func nativeStrategicObservedArsenal(frame *NativeParticipantMapAnalysis, round i
 		}
 	}
 	return nil
+}
+
+func nativeStrategicIncursion(round int64, facts []retail.StrategicWarIncursion) (*bool, error) {
+	observed, err := retail.ObserveStrategicWarIncursions(round, facts)
+	if err != nil || !observed.Known {
+		return nil, err
+	}
+	return &observed.Recent, nil
 }
 
 func validateNativeStrategicSelection(state State, row NativeDiplomaticParticipant, runtime *rules.RuntimeRules, cursor *NativeParticipantCursor) error {

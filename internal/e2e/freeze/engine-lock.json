@@ -787,7 +787,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/strategy_state.go",
-      "sha256": "bc2d105f2bb7c592f76969893adadf372fa80b416660b0828a680c431557f4e8"
+      "sha256": "f80a445bdeb213a382a292e27f02152d16b45d38245ea307f2a75d5205f2f59e"
     },
     {
       "path": "internal/gameplay/ai/retail/unit_strength.go",
@@ -2367,7 +2367,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_strategic_selection.go",
-      "sha256": "957449e1f41ce6695aefe3dfbde594c7f2c6bd4f647bd32efbab6ad15358e7c1"
+      "sha256": "b6cedc45a525bd6ff007440bcf890c49bddaa42429f143fa259622254f08a86a"
     },
     {
       "path": "internal/gameplay/engine/native_source_strength_getter.go",

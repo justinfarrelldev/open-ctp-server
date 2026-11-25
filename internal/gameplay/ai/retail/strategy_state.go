@@ -126,7 +126,7 @@ func validateStrategicObservation(ctx context.Context, input StrategicObservatio
 type StrategicWarIncursion struct {
 	PlayerID  string
 	Barbarian bool
-	LastRound *int64
+	LastRound *int64 // nil is unknown; -1 is the source's never-incurred sentinel.
 }
 type StrategicIncursionKnowledge struct{ Recent, Known bool }
 
@@ -141,7 +141,7 @@ func ObserveStrategicWarIncursions(round int64, incursions []StrategicWarIncursi
 			return StrategicIncursionKnowledge{}, fmt.Errorf("invalid/duplicate strategic war opponent")
 		}
 		seen[incursion.PlayerID] = true
-		if incursion.LastRound != nil && (*incursion.LastRound < math.MinInt32 || *incursion.LastRound > round) {
+		if incursion.LastRound != nil && (*incursion.LastRound < -1 || *incursion.LastRound > round) {
 			return StrategicIncursionKnowledge{}, fmt.Errorf("invalid/future strategic incursion")
 		}
 		if incursion.Barbarian {
@@ -151,7 +151,7 @@ func ObserveStrategicWarIncursions(round int64, incursions []StrategicWarIncursi
 			result.Known = false
 			continue
 		}
-		if round-*incursion.LastRound < 15 {
+		if *incursion.LastRound != -1 && round-*incursion.LastRound < 15 {
 			result.Recent = true
 		}
 	}

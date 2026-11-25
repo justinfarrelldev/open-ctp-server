@@ -1,0 +1,55 @@
+package engine
+
+import (
+	"context"
+	"testing"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+)
+
+func TestNativeStrategicSelectionUsesPriorGovernorDemandAndOwnIncursion(t *testing.T) {
+	reset := NativeSourceCallbackReference{Actor: "own", EventActor: "own", NativeIdentityHash: "own-birth", ProgramHash: "catalog", RulesHash: "rules", PlayerRound: 5, ParticipantInvocation: 5, FrameGeneration: 60, EventSerial: 15}
+	previous := reset
+	previous.Callback, previous.EventKind = NativeSourceCallbackAIFinishBegin, NativeSourceEventAIFinishBegin
+	previous.PlayerRound, previous.ParticipantInvocation, previous.FrameGeneration, previous.EventSerial = 4, 4, 52, 13
+	demand := NativeGovernorDemandState{Callback: previous}
+	for _, role := range []retail.UnitRole{retail.RoleOffense, retail.RoleDefense, retail.RoleRanged} {
+		demand.Demand.Roles[role] = retail.UnitRoleDemand{BestID: "type", Maximum: 3, Desired: 1}
+	}
+	offense, defense, ranged := priorNativeStrategicDemand(&demand, reset)
+	if offense == nil || defense == nil || ranged == nil || offense.Maximum != 3 || offense.Desired != 1 || !defense.BestAvailable {
+		t.Fatal("prior governor callback did not supply actual roles", offense, defense, ranged)
+	}
+	stamp := int64(4)
+	recent, err := nativeStrategicIncursion(5, []retail.StrategicWarIncursion{{PlayerID: "enemy", LastRound: &stamp}, {PlayerID: "unknown"}})
+	if err != nil || recent == nil || !*recent {
+		t.Fatal("positive observation lost amid missing input", recent, err)
+	}
+	selection, err := retail.SelectStrategicStates(context.Background(), retail.StrategicObservation{ViewerID: "own", Round: 5, AtWarCount: 1, Opponents: []retail.StrategicOpponent{{PlayerID: "enemy"}}, RecentWarIncursion: recent, Offense: offense, Defense: defense, Ranged: ranged})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range selection.States {
+		if state.Strategy == "STRATEGY_ATTACK" {
+			return
+		}
+	}
+	t.Fatal("known actual demand and recent event did not admit the strategic candidate", selection)
+}
+
+func TestNativeStrategicSelectionKeepsNeverAndForeignDemandDistinct(t *testing.T) {
+	never := int64(-1)
+	recent, err := nativeStrategicIncursion(2, []retail.StrategicWarIncursion{{PlayerID: "enemy", LastRound: &never}})
+	if err != nil || recent == nil || *recent {
+		t.Fatal("never-incursion constructor sentinel was treated as a dated event", recent, err)
+	}
+	reset := NativeSourceCallbackReference{Actor: "own", PlayerRound: 3, ParticipantInvocation: 3, FrameGeneration: 30, EventSerial: 30}
+	for _, invalid := range []NativeSourceCallbackReference{
+		{Actor: "peer", PlayerRound: 2, ParticipantInvocation: 2, FrameGeneration: 20, EventSerial: 20},
+		reset,
+	} {
+		if o, d, r := priorNativeStrategicDemand(&NativeGovernorDemandState{Callback: invalid}, reset); o != nil || d != nil || r != nil {
+			t.Fatal("foreign or same-invocation demand became evidence")
+		}
+	}
+}
