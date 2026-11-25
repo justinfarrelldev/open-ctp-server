@@ -81,6 +81,16 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreateUnit() error {
 	}
 	player, _ := playerByIDValue(*trial.state, s.actor)
 	definition, _ := trial.runtime.Unit(head.ID)
+	if runtimeUnitDefinitionHasEffect(definition, EffectBuildingRemovesPopulation) {
+		previous := city.Population
+		if err = payNativeSettlerPopulation(city, trial.runtime.Constants.CityGrowthCoefficient); err != nil {
+			return err
+		}
+		recordAICityPopulation(trial.state, *city, previous)
+		if err = trial.adjustOrCollectMakePopCity(city.ID, previous); err != nil {
+			return err
+		}
+	}
 	if player.Controller == ControllerAI || city.NativeEconomy.TurnState.UseGovernor || len(city.Queue) > 1 || runtimeUnitDefinitionHasEffect(definition, EffectOnlyBuildOne) {
 		city.Queue = append([]ProductionItem{}, city.Queue[1:]...)
 	}

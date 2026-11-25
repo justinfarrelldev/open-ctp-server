@@ -3593,7 +3593,8 @@ func completeUnitProductionContext(state *State, city *City, item ProductionItem
 	} else if err := nativePhysicalUnitAppendedWithExecution(state, unit.ID, execution, seed); err != nil {
 		return err
 	}
-	if hasEffect(unit.Effects, EffectBuildingRemovesPopulation) && city.Population > 1 {
+	// Native CreateUnit pays at the subsequent CityCreateUnit callback.
+	if execution == nil && hasEffect(unit.Effects, EffectBuildingRemovesPopulation) && city.Population > 1 {
 		previous := city.Population
 		city.Population--
 		recordAICityPopulation(state, *city, previous)

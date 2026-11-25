@@ -124,7 +124,7 @@ func nativeSourceFundedUnitInputs(state State, event NativeSourceEvent, r *rules
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	d, known := r.Unit(head.ID)
-	if !known || d.SourceIndex < 1 || d.Domain != DomainLand || d.TransportCapacity != 0 || d.MaxFuel != 0 || d.NativeBegin == nil || runtimeUnitDefinitionHasEffect(d, EffectIsTrader) || runtimeUnitDefinitionHasEffect(d, EffectBuildingRemovesPopulation) {
+	if !known || d.SourceIndex < 1 || d.Domain != DomainLand || d.TransportCapacity != 0 || d.MaxFuel != 0 || d.NativeBegin == nil || runtimeUnitDefinitionHasEffect(d, EffectIsTrader) {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	if !nativeSourceScriptsExcludeEvent(r, "CreateUnit") || !nativeSourceScriptsExcludeEvent(r, "ZeroProduction") || !nativeSourcePlayerScriptsExclude(r, "CreatedArmy") || !nativeSourceUnitCompletionMessagesClosed(r) {
@@ -136,6 +136,39 @@ func nativeSourceFundedUnitInputs(state State, event NativeSourceEvent, r *rules
 	if !nativeSourceFundedUnitVisionClosed(state, event.Actor, c.TileID, r) {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
+	if runtimeUnitDefinitionHasEffect(d, EffectBuildingRemovesPopulation) {
+		if d.NativeSettlement == nil || !d.NativeSettlement.Land || r.NativeEconomy == nil || len(r.NativeEconomy.Sizes) == 0 || r.NativeGoods == nil {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		candidate := *c // The payment only changes scalars.
+		if err := payNativeSettlerPopulation(&candidate, r.Constants.CityGrowthCoefficient); err != nil {
+			return err
+		}
+		oldIndex := nativeSizeIndex(r.NativeEconomy, c.Population)
+		nextIndex := nativeSizeIndex(r.NativeEconomy, candidate.Population)
+		if c.NativeEconomy.Size == nil && (oldIndex != nextIndex || nextIndex == 0) {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+	}
+	return nil
+}
+
+// FinishCreatingUnit subtracts accumulated food and removes one worker before
+// queue finalization. Do not port the robot exemption or let a build kill its
+// own city. Removing an assigned specialist needs the separate source order.
+func payNativeSettlerPopulation(c *City, foodCost int) error {
+	if c == nil || c.Population < 2 || c.Population > math.MaxInt16 || c.StoredFood < 0 || c.StoredFood > math.MaxInt32 || foodCost <= 0 || foodCost > math.MaxInt32 {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	workers := c.Population
+	for _, count := range c.Specialists {
+		if count < 0 || count >= workers {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		workers -= count
+	}
+	c.Population--
+	c.StoredFood = max(0, c.StoredFood-foodCost)
 	return nil
 }
 

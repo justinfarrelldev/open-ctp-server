@@ -370,6 +370,10 @@ Two further server observation/preview requests are also required (no client edi
   - [x] Admit ordinary city-funded unit completion with geographically separated
     foreign units and cities. Prove the `DoVision` search is closed before the
     birth; do not erase unaffected foreign visibility or admit unresolved contact.
+  - [x] Bind funded land settler completion to a real worker and accumulated
+    food debit at `CityCreateUnit`. Reuse actual city size and goods writers,
+    retain both real `ZeroProduction` events, and exclude the population
+    exemption and last-citizen failure (`CTP-PRODUCTION-004`).
 - [ ] Full diplomacy/personality/regard/proposal/threat/reaction behavior.
   - [x] Join a published source-winning AI-to-AI End Embargo offer to the
     recipient's own policy and ordinary response. Bind the locked body to the

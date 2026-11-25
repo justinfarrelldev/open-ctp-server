@@ -1115,7 +1115,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "b3af8af42dc867b20e449aebe42776f3621b88a08af12eb204c964030b328fbc"
+      "sha256": "6a3e0d85c714be7eb208fd38b496eb06987c3a3fbfc6e029412dbb7cf4173cf1"
     },
     {
       "path": "internal/gameplay/engine/city_center_yield.go",
@@ -1959,7 +1959,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_create_unit.go",
-      "sha256": "9f846c59db0ed41a373efc706b4ef178f1d77967d07305fbd6e4dd1767001134"
+      "sha256": "3ddb8f3cc4dcb22cc5070ec7760faf69502d1ba236a0ac8b78ca44dc7159cf23"
     },
     {
       "path": "internal/gameplay/engine/native_source_created_army.go",
@@ -2411,7 +2411,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_unit_build.go",
-      "sha256": "6d3a5fc889ea2ae6480451dd88177b6a917d7ee51d5fa0c22247ec2407415321"
+      "sha256": "dc7facaa6ac72e8f6fbfd123006b91ec1d88765faa24fcc68bc29094283c8be2"
     },
     {
       "path": "internal/gameplay/engine/native_source_unit_end.go",
