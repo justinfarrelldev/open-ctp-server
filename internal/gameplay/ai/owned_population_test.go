@@ -9,6 +9,45 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
+type populationQuoteSource func(engine.OwnEconomicForecastRequest) *engine.OwnEconomicForecast
+
+func (s populationQuoteSource) EconomicForecast(_ context.Context, _ ControllerIdentity, request engine.OwnEconomicForecastRequest) (*engine.OwnEconomicForecast, error) {
+	return s(request), nil
+}
+
+func TestNativePopulationPlansFromAuthenticatedBoundsAndKnownProduction(t *testing.T) {
+	_, input, _ := economicInputFixture(t)
+	production := float64(10)
+	knownProduction := true
+	source := populationQuoteSource(func(r engine.OwnEconomicForecastRequest) *engine.OwnEconomicForecast {
+		if r.Version != engine.NativeEconomicForecastVersion {
+			t.Fatalf("wrong economic version %q", r.Version)
+		}
+		counts := r.Specialists
+		if counts == nil {
+			counts = map[string]int{"POP_SLAVE": 1}
+		}
+		city := engine.OwnEconomicCityForecast{ID: r.CityID, Population: 3, Specialists: counts,
+			NativePopulation: &engine.NativePopulationForecast{MaximumWorkers: 3, FoodWorkersFeasible: true, Available: [5]bool{false, false, true}},
+		}
+		if knownProduction {
+			v := production + 3*float64(counts["POP_LABORER"])
+			city.NativeMetrics.GrossProduction = &v
+		}
+		return &engine.OwnEconomicForecast{Request: r, Cities: []engine.OwnEconomicCityForecast{city}}
+	})
+	rule := retail.SpecialistRule{Fraction: .5, Percent: [5]float64{0, 0, 1}}
+	got, err := PlanOwnedNativePopulation(context.Background(), input, source, "city", rule)
+	if err != nil || !got.Known || got.Command == nil || got.Assignment.Counts[retail.SpecialistLaborer] != 1 {
+		t.Fatal("owned native quote did not yield ordinary specialist change", got, err)
+	}
+	knownProduction = false
+	got, err = PlanOwnedNativePopulation(context.Background(), input, source, "city", rule)
+	if err != nil || got.Known || got.Command != nil {
+		t.Fatal("unknown production certified a native specialist assignment", got, err)
+	}
+}
+
 func TestOwnedPopulationIgnoresIrrelevantUnknownOtherCity(t *testing.T) {
 	_, input, source := economicInputFixture(t)
 	input.Projection.Cities = append(input.Projection.Cities, visibility.CityProjection{ID: "other-unknown", OwnerID: "own", Stale: true})

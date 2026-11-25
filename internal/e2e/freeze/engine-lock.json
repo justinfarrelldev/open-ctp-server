@@ -443,7 +443,7 @@
     },
     {
       "path": "internal/gameplay/ai/owned_population.go",
-      "sha256": "451891f351fec7d8bf246187f2f7e55fb86dc49d6f3186a5bdee3442242bbb07"
+      "sha256": "11186179a729251cfd58fcd9cf92f5ac4e762d1440c520f4e59ad7a4724d0bc8"
     },
     {
       "path": "internal/gameplay/ai/owned_public_works.go",

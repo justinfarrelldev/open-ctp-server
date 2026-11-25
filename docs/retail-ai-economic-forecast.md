@@ -4,7 +4,7 @@
 
 **Bounded integration checkpoints, explicitly approved by the parent; NOT complete native default-game support, a complete governor, or activated controller.** Shared-v1 remains an intermediate with cash unavailable. The separate opt-in native core below imports actual source numeric tables and shares implemented arithmetic with ordinary human/AI execution. Required ecology, player fractional history, capital paths and starvation/shortage callbacks remain unfinished; no default native activation is appropriate.
 
-Parent integration adds the authenticated prepared service source described below. The primary fresh-economic/population requirement remains open: this shared intermediate is not native numerical parity or an activated governor.
+The shared intermediate is not native numerical parity or an activated governor. `PlanOwnedNativePopulation` uses the authenticated prepared service source to obtain native bounds and absolute candidate benefits for the same owned city, turn and revision. It uses native gross production/commerce only when explicitly known, preserves slaves, and emits only an ordinary advertised specialist command candidate. Full governor sequencing and policy activation remain separate.
 
 ## Shared-v1 cash correctness follow-up
 

@@ -3,7 +3,9 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
@@ -46,25 +48,40 @@ func populationCounts(counts retail.SpecialistCounts, slaves int) map[string]int
 // It emits only the ordinary absolute set-specialists body. Real acceptance and
 // command/work CAS remain authoritative; proposing is never population progress.
 func PlanOwnedPopulation(ctx context.Context, input ControllerInput, source EconomicForecastSource, cityID string, bounds *OwnedPopulationBounds, rule retail.SpecialistRule) (OwnedPopulationDecision, error) {
+	return planOwnedPopulation(ctx, input, source, cityID, bounds, rule, engine.SharedEconomicForecastVersion)
+}
+
+// PlanOwnedNativePopulation obtains both the assignment bounds and candidate
+// benefits from the same authenticated, revision-bound native economy source.
+func PlanOwnedNativePopulation(ctx context.Context, input ControllerInput, source EconomicForecastSource, cityID string, rule retail.SpecialistRule) (OwnedPopulationDecision, error) {
+	decision, err := planOwnedPopulation(ctx, input, source, cityID, nil, rule, engine.NativeEconomicForecastVersion)
+	if errors.Is(err, ErrEconomicForecastUnavailable) {
+		return OwnedPopulationDecision{}, nil
+	}
+	return decision, err
+}
+
+func planOwnedPopulation(ctx context.Context, input ControllerInput, source EconomicForecastSource, cityID string, bounds *OwnedPopulationBounds, rule retail.SpecialistRule, version string) (OwnedPopulationDecision, error) {
 	var zero OwnedPopulationDecision
-	if err := validateOwnedTransportInput(ctx, input); err != nil {
-		return zero, err
-	}
-	if bounds == nil {
-		return zero, nil
-	}
 	reader, err := prepareOwnedEconomicReader(ctx, input, source)
-	if err != nil {
+	if err != nil || reader == nil || cityID == "" || version == engine.SharedEconomicForecastVersion && bounds == nil {
 		return zero, err
 	}
+	reader.version = version
 	quote, err := reader.query(ctx, cityID, nil, nil)
 	if err != nil || quote == nil {
 		return zero, err
 	}
-	if cityID == "" || len(quote.Cities) != 1 {
-		return zero, fmt.Errorf("population assignment requires one current owned city")
-	}
+	// The reader admitted exactly one city matching this request.
 	city := quote.Cities[0]
+	if version == engine.NativeEconomicForecastVersion {
+		p := city.NativePopulation
+		if p == nil || !p.FoodWorkersFeasible {
+			return zero, nil
+		}
+		bounds = &OwnedPopulationBounds{MinimumWorkers: p.MinimumWorkers, MaximumWorkers: p.MaximumWorkers,
+			Entertainers: retail.EntertainerBounds{Minimum: p.EntertainerMinimum, Maximum: p.EntertainerMaximum}, Available: p.Available}
+	}
 	facts := retail.SpecialistFacts{Population: int64(city.Population), Slaves: int64(city.Specialists["POP_SLAVE"]), MinimumWorkers: bounds.MinimumWorkers, MaximumWorkers: bounds.MaximumWorkers, Entertainers: bounds.Entertainers, Available: bounds.Available}
 	for index, name := range ownedSpecialistNames {
 		facts.Existing[index] = int64(city.Specialists[name])
@@ -77,22 +94,13 @@ func PlanOwnedPopulation(ctx context.Context, input ControllerInput, source Econ
 		if candidate == nil {
 			return 0, ErrEconomicForecastUnavailable
 		}
-		switch metric {
-		case retail.SpecialistFood:
-			return float64(candidate.Cities[0].ProducedFood), nil
-		case retail.SpecialistProduction:
-			return float64(candidate.Cities[0].GrossProduction), nil
-		case retail.SpecialistCommerce:
-			return float64(candidate.Cities[0].GrossGold), nil
-		default:
-			return 0, fmt.Errorf("unsupported specialist forecast metric")
-		}
+		return specialistBenefit(candidate.Cities[0], metric, version)
 	}
 	assignment, err := retail.AssignSpecialists(ctx, facts, rule, evaluate)
 	if err != nil {
 		return zero, err
 	}
-	decision := OwnedPopulationDecision{Known: true, Version: engine.SharedEconomicForecastVersion, Assignment: assignment}
+	decision := OwnedPopulationDecision{Known: true, Version: version, Assignment: assignment}
 	next := populationCounts(assignment.Counts, int(facts.Slaves))
 	if !assignment.Feasible || sameOwnedSpecialists(city.Specialists, next) {
 		return decision, nil
@@ -120,4 +128,31 @@ func PlanOwnedPopulation(ctx context.Context, input ControllerInput, source Econ
 	}
 	// A computed preference without an ordinary advertisement is not permission.
 	return zero, nil
+}
+
+func specialistBenefit(city engine.OwnEconomicCityForecast, metric retail.SpecialistMetric, version string) (float64, error) {
+	var native *float64
+	switch metric {
+	case retail.SpecialistFood:
+		return float64(city.ProducedFood), nil
+	case retail.SpecialistProduction:
+		if version == engine.SharedEconomicForecastVersion {
+			return float64(city.GrossProduction), nil
+		}
+		native = city.NativeMetrics.GrossProduction
+	case retail.SpecialistCommerce:
+		if version == engine.SharedEconomicForecastVersion {
+			return float64(city.GrossGold), nil
+		}
+		native = city.NativeMetrics.GrossGold
+	default:
+		return 0, fmt.Errorf("unsupported specialist forecast metric")
+	}
+	if native == nil {
+		return 0, ErrEconomicForecastUnavailable
+	}
+	if math.IsNaN(*native) || math.IsInf(*native, 0) || math.Abs(*native) > 1<<53 {
+		return 0, fmt.Errorf("invalid native specialist benefit")
+	}
+	return *native, nil
 }
