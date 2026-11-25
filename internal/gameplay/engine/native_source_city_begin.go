@@ -81,6 +81,10 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 	if p.WatchfulTurns > 0 {
 		p.WatchfulTurns--
 	}
+	// ResetCityOwner clears franchise ownership and leaves its timer at zero.
+	if p.FranchiseTurns == 0 {
+		p.FranchiseTurns = -1
+	}
 	p.CapitalizationGold, p.InfrastructurePW = 0, 0
 	// Retained last governor receipts remain historical. Rebind the current
 	// Begin entry BEFORE inserting its new child, so validating the owned trial

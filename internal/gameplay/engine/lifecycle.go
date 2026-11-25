@@ -45,7 +45,9 @@ func applyLifecycleCommand(state *State, command Command, runtime *rules.Runtime
 		if _, ok := playerByID(state, command.ActorPlayerID); !ok {
 			return "", nil, errors.New("owner is not a game player")
 		}
-		endOwnerGame(state, command.ActorPlayerID)
+		if err := endOwnerGame(state, command.ActorPlayerID); err != nil {
+			return "", nil, err
+		}
 		return EventTerminal, terminalPayload(state), nil
 	case CommandLeaveGame:
 		player, ok := playerByID(state, command.ActorPlayerID)
@@ -536,7 +538,7 @@ func removeFloodedOccupants(state *State, tileID string) {
 		if city.TileID != tileID {
 			cities = append(cities, city)
 		} else {
-			removeNativeOwnedCity(state, city.OwnerID, city.ID)
+			removeNativeOwnedCity(state, city.OwnerID, city.ID, "")
 			recordAICityObservation(state, AICityLost, city, city.Population)
 		}
 	}
@@ -742,7 +744,7 @@ func applyRuntimeFeat(state *State, nation *Nation, feat rules.RuntimeFeatDefini
 		}
 		state.AchievedFeatIDs = append(state.AchievedFeatIDs, feat.ID)
 		sort.Strings(state.AchievedFeatIDs)
-		recordNativeScoreFeat(nation, feat.ID)
+		recordNativeScoreFeat(nation)
 	}
 	for _, effect := range feat.Effects {
 		if effect.Kind == "" {
@@ -1274,8 +1276,12 @@ func currentNationAge(nation Nation, runtime rules.RuntimeRules) rules.RuntimeAg
 	return age
 }
 
-func endOwnerGame(state *State, owner string) {
+func endOwnerGame(state *State, owner string) error {
 	setTerminal(state, owner, "owner_ended")
+	if state.NativeSourceTurn != nil && state.NativeSourceTurn.Events != nil {
+		return cancelNativeTerminalFrontier(state)
+	}
+	return nil
 }
 
 func setTerminal(state *State, winner, reason string) {
@@ -1292,6 +1298,19 @@ func setTerminal(state *State, winner, reason string) {
 	state.Phase.ResolutionLocked = true
 	state.Deadlines = nil
 	state.Phase.DeadlineID = ""
+	state.Policy.Deadline = nil
+	state.Policy.Queue = nil
+	state.Policy.EarlyEnds = nil
+	if h := state.NativeSourceTurn; h != nil && h.Scheduler != nil {
+		// Preserve immutable birth archives and allocation history, not tasks.
+		for i := range h.Scheduler.Slots {
+			clearRetiredSourceSlot(&h.Scheduler.Slots[i])
+		}
+	}
+}
+
+func clearRetiredSourceSlot(slot *NativeSourceSchedulerSlot) {
+	slot.Goals, slot.NewGoals, slot.Work = []NativeSourceGoal{}, []NativeSourceGoal{}, nil
 }
 
 func evaluateVictory(state State, runtime *rules.RuntimeRules) (string, string) {
@@ -1302,8 +1321,10 @@ func evaluateVictory(state State, runtime *rules.RuntimeRules) (string, string) 
 	for _, evaluator := range evaluators {
 		var winner string
 		switch evaluator {
-		case "bloodlust_conquest":
-			winner = conquestWinner(state, runtime)
+		case sourceConquestVictory:
+			if runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
+				winner = conquestWinner(state, runtime)
+			}
 		case "diplomatic_world_union":
 			// Native World Union belongs to its actual source callback and
 			// captured alliance/object/countdown mechanics, for BOTH controllers.

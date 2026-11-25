@@ -1071,7 +1071,7 @@ func removeCityByID(state *State, cityID string) {
 				noteNativePhysicalMutation(state, err)
 				return
 			}
-			removeNativeOwnedCity(state, state.Cities[index].OwnerID, cityID)
+			removeNativeOwnedCity(state, state.Cities[index].OwnerID, cityID, "")
 			recordAICityObservation(state, AICityLost, state.Cities[index], state.Cities[index].Population)
 			state.Cities = append(state.Cities[:index], state.Cities[index+1:]...)
 			state.TradeRoutes = removeTradeRoutesTouchingCity(state.TradeRoutes, cityID)

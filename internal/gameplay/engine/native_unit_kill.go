@@ -252,10 +252,17 @@ func killNativeUnitInTrial(ctx context.Context, state *State, id string, cause N
 				return state.NativePhysicalOrderError
 			}
 		}
+		owner := unit.OwnerID
 		for n := range state.Units {
 			if state.Units[n].ID == step.id {
 				state.Units = append(state.Units[:n], state.Units[n+1:]...)
 				break
+			}
+		}
+		if !step.trader {
+			recordNativePlayerAssetLoss(state, runtime, owner, step.killer, step.id, false)
+			if state.NativePhysicalOrderError != nil {
+				return state.NativePhysicalOrderError
 			}
 		}
 	}

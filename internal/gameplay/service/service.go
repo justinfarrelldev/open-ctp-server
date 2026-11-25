@@ -160,7 +160,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		}
 		return Result{}, err
 	}
-	if game.Status != "started" {
+	if game.Status != "started" && game.Status != "ended" {
 		return Result{}, commandError(409, "game is not accepting gameplay commands")
 	}
 	player, err := lockActor(tx)
@@ -196,6 +196,10 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return Result{}, err
+	}
+	// An ended game may replay its authenticated, immutable receipt, but cannot append.
+	if game.Status == "ended" {
+		return Result{}, commandError(409, "game is not accepting gameplay commands")
 	}
 	aggregate, err := store.LoadAggregateForUpdate(tx, request.GameID)
 	if err != nil {

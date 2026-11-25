@@ -11,6 +11,7 @@ import (
 // NativeNationEconomyState retains PlayHap's source doubles, never shared centis.
 // Constructor-only zero history is explicit; nil is unknown, not zero.
 type NativeNationEconomyState struct {
+	PlayerDeath          *NativePlayerDeath               `json:"player_death,omitempty"`
 	TurnFlags            *NativePlayerTurnFlags           `json:"turn_flags,omitempty"`
 	GovernmentTransition *NativeGovernmentTransitionState `json:"government_transition,omitempty"`
 	LegacyAgreements     *NativeLegacyAgreementRoster     `json:"legacy_agreements,omitempty"`
@@ -55,6 +56,11 @@ func cloneNativeNationEconomy(p *NativeNationEconomyState) *NativeNationEconomyS
 		return nil
 	}
 	next := *p
+	if p.PlayerDeath != nil {
+		death := *p.PlayerDeath
+		death.Removed = copyMapValue(death.Removed)
+		next.PlayerDeath = &death
+	}
 	next.TurnFlags = cloneNativePlayerTurnFlags(p.TurnFlags)
 	next.Gaia = copyMapValue(p.Gaia)
 	next.TerrainWork = copyMapValue(p.TerrainWork)

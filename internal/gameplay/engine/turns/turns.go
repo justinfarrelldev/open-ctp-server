@@ -400,6 +400,10 @@ func actionPriority(class string) int {
 		return 3
 	}
 }
+
+// WarComponents returns connected eligible war parties in stable policy order.
+func (s State) WarComponents() [][]string { return warComponents(s) }
+
 func warComponents(s State) [][]string {
 	adj := map[string][]string{}
 	for _, w := range s.Wars {

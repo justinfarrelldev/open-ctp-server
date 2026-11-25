@@ -89,3 +89,14 @@ func TestNativeControllerCountryRejectsForeignBirthPendingAndUnpinnedInputs(t *t
 		})
 	}
 }
+
+func TestWorldUnionResolutionProposalUsesOriginalWork(t *testing.T) {
+	in, p := nativeControllerInputFixture(t)
+	in.NativeSourceEventsVersion = rules.NativeSourceEventsVersion
+	in.Projection.OwnNativeParticipant.Phase = engine.NativeParticipantPhaseMap
+	in.SourceCallback = &engine.NativeSourceCallbackReference{EventKind: engine.NativeSourceEventBeginTurn, Callback: engine.NativeSourceCallbackDiplomatWorldUnion, EventSerial: 1, FrameGeneration: 2}
+	step, err := PlanNativeParticipant(context.Background(), in, p)
+	if err != nil || step.Command == nil || step.Command.Type != engine.CommandResolveWorldUnion || string(step.Command.Payload) != "{}" || step.Work == nil || step.Work.ExpectedSequence != 0 || step.Work.Next.Sequence != 1 {
+		t.Fatal(step, err)
+	}
+}

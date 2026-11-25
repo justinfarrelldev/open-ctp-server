@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"math"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
@@ -20,6 +21,20 @@ func (s *nativeSourceResolutionSession) finishNativeSourceScoreEnd(ref NativeSou
 	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackStartNewYear, s.actor); err != nil {
 		return err
 	}
+	return s.finishNativeSourceTerminalEnd()
+}
+
+func (s *nativeSourceResolutionSession) finishNativeSourceConquestEnd(ref NativeSourceCallbackReference) error {
+	if !s.state.Terminal.Ended || s.state.Terminal.Reason != sourceConquestVictory {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackRemoveDeadPlayers, s.actor); err != nil {
+		return err
+	}
+	return s.finishNativeSourceTerminalEnd()
+}
+
+func (s *nativeSourceResolutionSession) finishNativeSourceTerminalEnd() error {
 	if err := s.finishCurrentSourceEvent(); err != nil {
 		return err
 	}
@@ -50,6 +65,9 @@ func (s *nativeSourceResolutionSession) finishNativeSourceTerminalCityWork() err
 func validateNativeSourceScoreState(state State, runtime *rules.RuntimeRules) error {
 	source := runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion
 	for _, n := range state.Nations {
+		if !source && nativePlayerDeath(&n) != nil {
+			return ErrNativeSourceFrameUnavailable
+		}
 		if n.NativeScoreHistory == nil {
 			continue
 		}
@@ -60,7 +78,28 @@ func validateNativeSourceScoreState(state State, runtime *rules.RuntimeRules) er
 			return ErrNativeSourceFrameUnavailable
 		}
 	}
-	if !source || state.Terminal.Reason != sourceCalendarVictory {
+	if !source {
+		return nil
+	}
+	if state.Terminal.Ended {
+		if state.Policy.Deadline != nil || len(state.Policy.Queue) != 0 || len(state.Policy.EarlyEnds) != 0 {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if h := state.NativeSourceTurn; h != nil && h.Scheduler != nil {
+			for _, slot := range h.Scheduler.Slots {
+				if len(slot.Goals) != 0 || len(slot.NewGoals) != 0 || slot.Work != nil {
+					return ErrNativeSourceFrameUnavailable
+				}
+			}
+		}
+	}
+	if err := validateNativePlayerDeaths(state, runtime); err != nil {
+		return err
+	}
+	if state.Terminal.Reason == sourceConquestVictory {
+		return validateNativeSourceConquestTerminal(state, runtime)
+	}
+	if state.Terminal.Reason != sourceCalendarVictory {
 		return nil
 	}
 	h := state.NativeSourceTurn
@@ -104,5 +143,30 @@ func validateNativeSourceScoreState(state State, runtime *rules.RuntimeRules) er
 	if err != nil || winner != state.Terminal.WinningPlayerID || state.Victory != (VictoryState{WinnerNationID: nationForPlayer(state, winner), Reason: sourceCalendarVictory}) {
 		return ErrNativeSourceFrameUnavailable
 	}
+	return nil
+}
+
+// Only an actual terminal writer may cancel a live FIFO. Never increase
+// Consumed for work the server will not execute, including a suspended event.
+func cancelNativeTerminalFrontier(s *State) error {
+	h := s.NativeSourceTurn
+	if !s.Terminal.Ended || h == nil || h.Events == nil || h.Director == nil || h.Generation == math.MaxUint64 {
+		return ErrNativeSourceFrameUnavailable
+	}
+	f := h.Events
+	f.TerminalCancelled = uint64(len(f.Queue))
+	if f.Current != nil {
+		f.TerminalCancelled++
+	}
+	f.Queue, f.Current, f.Pause = []NativeSourceEvent{}, nil, ""
+	f.Combat, f.Founding = nil, nil
+	h.Generation++
+	h.Stage, h.Actor = NativeSourceStageDispatch, f.SelectedActor
+	h.EnteredRevision, h.EnteredSequence = s.Revision, s.EventSequence
+	h.Director.Queue, h.Director.End, h.Director.Held = []NativeSourceBeginSchedulerAction{}, nil, nil
+	if h.Director.GameActions != nil {
+		*h.Director.GameActions = NativeSourceGameActions{}
+	}
+	attachAIWork(s, Command{})
 	return nil
 }

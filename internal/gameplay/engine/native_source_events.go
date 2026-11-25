@@ -219,6 +219,7 @@ type NativeSourceEventFrontier struct {
 	LegacyTriggerLinkVersion string              `json:"legacy_trigger_link_version,omitempty"`
 	Version                  string              `json:"version"`
 	NextSerial               uint64              `json:"next_serial"`
+	TerminalCancelled        uint64              `json:"terminal_cancelled,omitempty"`
 	Consumed                 uint64              `json:"consumed"`
 	SelectedActor            string              `json:"selected_actor"`
 	Current                  *NativeSourceEvent  `json:"current,omitempty"`
@@ -525,6 +526,12 @@ func validateNativeSourceEvents(state State, runtime *rules.RuntimeRules) error 
 		outstanding++
 	} else if p.Pause != "" {
 		return fmt.Errorf("source pause without current event")
+	}
+	if p.TerminalCancelled != 0 {
+		if !state.Terminal.Ended || (state.Terminal.Reason != nativeWorldUnionVictory && state.Terminal.Reason != "owner_ended") || outstanding != 0 {
+			return ErrNativeSourceFrameUnavailable
+		}
+		outstanding = p.TerminalCancelled
 	}
 	if p.Consumed > math.MaxUint64-outstanding || p.NextSerial-1 != p.Consumed+outstanding {
 		return fmt.Errorf("source event frontier lost/duplicated events")

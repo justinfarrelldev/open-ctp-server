@@ -955,7 +955,7 @@ func changeCityOwnerAt(ctx context.Context, state *State, actorID, tileID string
 			if err := removeNativeCityTradeRoutesInTrial(ctx, state, cityID, NativeRouteRemovedOwnerChanged, runtime); err != nil {
 				return "", err
 			}
-			if conquest {
+			if conquest && (runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion) {
 				applyConqueredByForceFeat(state, actorID, defeatedOwnerID, defeatedCityCount, runtime)
 			}
 			if recapturedByFounder {

@@ -3436,7 +3436,7 @@ func convertPollutedCitiesToParks(state *State, ownerID, excludedCityID string, 
 		if !removedCities[city.ID] {
 			cities = append(cities, city)
 		} else {
-			removeNativeOwnedCity(state, city.OwnerID, city.ID)
+			removeNativeOwnedCity(state, city.OwnerID, city.ID, "")
 		}
 	}
 	state.Cities = cities

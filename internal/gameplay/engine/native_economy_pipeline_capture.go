@@ -32,8 +32,16 @@ func transferNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeR
 			return
 		}
 		city.Buildings = kept
+		if err := resetNativeCapturedCityTurn(city); err != nil {
+			noteNativePhysicalMutation(state, err)
+			return
+		}
 	}
-	removeNativeOwnedCity(state, oldOwner, city.ID)
+	killer := ""
+	if conquest {
+		killer = city.OwnerID
+	}
+	removeNativeOwnedCity(state, oldOwner, city.ID, killer)
 	appendNativeOwnedCity(state, city.OwnerID, city.ID)
 	if state.NativePhysicalOrderError != nil {
 		return
@@ -45,10 +53,12 @@ func transferNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeR
 		return
 	}
 	p := cloneNativeCityEconomy(city.NativeEconomy)
+	if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
+		p.TurnState = nil
+	}
 	p.OwnerID = city.OwnerID
 	p.SourcePreProduction = nil // old owner's first pass cannot fund the new owner
 	p.SourceCollection = nil    // the new owner must perform actual collection
-	p.TurnState = nil           // source capture reset/counter writers remain unjoined
 	p.Vision = nil              // ownership/reciprocal source DoVision remains unjoined
 	p.OwnerTransition = true
 	p.Evaluated = false
@@ -94,4 +104,31 @@ func transferNativeCityEconomy(state *State, city *City, runtime *rules.RuntimeR
 			noteNativePhysicalMutation(state, err)
 		}
 	}
+}
+
+// CityData::ResetCityOwner calls BuildQueue::ResetOwner/Clear; the city itself
+// is not reconstructed. Retire old-owner callback authority and keep fields
+// that the capture does not reset. Live wonder and in-flight build tails need
+// their own source transition and cannot be erased by capture.
+func resetNativeCapturedCityTurn(city *City) error {
+	for _, item := range city.Queue {
+		if item.Kind == ProductionWonder {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+	}
+	city.Queue = nil
+	if city.NativeEconomy == nil || city.NativeEconomy.TurnState == nil {
+		return nil
+	}
+	next := cloneNativeCityEconomy(city.NativeEconomy)
+	p := next.TurnState
+	if p.WonderStarted != 0 || p.WonderStopped != 0 || p.WonderComplete != 0 || p.BuildingBuild != nil || p.UnitBuild != nil || p.PendingAIRush != nil || p.BuyFrontEventSerial != 0 {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	p.Captured, p.UprisingPending, p.HappinessAttacked, p.WallsNullified = true, false, false, false
+	p.WatchfulTurns, p.FranchiseTurns, p.LastCelebration = 0, 0, -1
+	p.BuyFront = false
+	p.LastBegin, p.LastEnd, p.LastBuildFront, p.LastGarrison, p.LastPopulationAssignment = nil, nil, nil, nil, nil
+	city.NativeEconomy = next
+	return nil
 }

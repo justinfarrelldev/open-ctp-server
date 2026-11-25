@@ -94,10 +94,10 @@ func nativeParticipantPolicy(ctx context.Context, in ControllerInput, program *r
 	}
 	if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && in.SourceCallback != nil {
 		switch in.SourceCallback.Callback {
-		case engine.NativeSourceCallbackNewProposal, engine.NativeSourceCallbackRejectProposal, engine.NativeSourceCallbackDiplomaticSelect:
-			return zero, nil
+		case engine.NativeSourceCallbackNewProposal, engine.NativeSourceCallbackRejectProposal, engine.NativeSourceCallbackDiplomaticSelect, engine.NativeSourceCallbackDiplomatWorldUnion:
+			return zero, nil // Neither a diplomatic response nor a mechanical victory reads fiscal choices.
 		}
-	} // Diplomacy callbacks do not read the early fiscal policy.
+	}
 	if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && in.SourceCallback != nil && in.SourceCallback.EventKind == engine.NativeSourceEventProcessMatches && in.SourceCallback.Callback == engine.NativeSourceCallbackMatchResources {
 		// An independently admitted physical task does not read tax/research/
 		// government choices. Retained birth/strategy/work validation above is
@@ -337,7 +337,7 @@ func planNativeCountryCallback(ctx context.Context, in ControllerInput, program 
 	}
 	callbacks := map[engine.NativeParticipantPhase]engine.NativeSourceCallbackKind{engine.NativeParticipantPhaseGovernment: engine.NativeSourceCallbackGovernment, engine.NativeParticipantPhasePublicWorks: engine.NativeSourceCallbackPublicWorks, engine.NativeParticipantPhaseScience: engine.NativeSourceCallbackScience, engine.NativeParticipantPhaseResearch: engine.NativeSourceCallbackResearch, engine.NativeParticipantPhaseMap: engine.NativeSourceCallbackBeginReadiness}
 	required, ok := callbacks[cursor.Phase]
-	if cursor.Phase == engine.NativeParticipantPhaseMap && (in.SourceCallback.Callback == engine.NativeSourceCallbackBeginSliders || in.SourceCallback.Callback == engine.NativeSourceCallbackSliderSearch || in.SourceCallback.Callback == engine.NativeSourceCallbackDiplomaticSelect || in.SourceCallback.Callback == engine.NativeSourceCallbackPlayerEnd) {
+	if cursor.Phase == engine.NativeParticipantPhaseMap && (in.SourceCallback.Callback == engine.NativeSourceCallbackBeginSliders || in.SourceCallback.Callback == engine.NativeSourceCallbackSliderSearch || in.SourceCallback.Callback == engine.NativeSourceCallbackDiplomaticSelect || in.SourceCallback.Callback == engine.NativeSourceCallbackPlayerEnd || in.SourceCallback.Callback == engine.NativeSourceCallbackDiplomatWorldUnion) {
 		required, ok = in.SourceCallback.Callback, true
 	}
 	if !ok || required != in.SourceCallback.Callback {
@@ -364,6 +364,10 @@ func planNativeCountryCallback(ctx context.Context, in ControllerInput, program 
 		d, e := PlanOwnedResearch(ctx, in, &OriginalResearchPolicy{hash: in.CatalogHash, personalityID: in.Projection.OwnNativeIdentity.PersonalityID, order: policy.Research, trust: policy.Trust})
 		known, command, err = d.Known, d.Command, e
 	case engine.NativeParticipantPhaseMap:
+		if in.SourceCallback.Callback == engine.NativeSourceCallbackDiplomatWorldUnion && in.SourceCallback.EventKind == engine.NativeSourceEventBeginTurn {
+			known, command = true, &Candidate{Type: engine.CommandResolveWorldUnion, Payload: json.RawMessage(`{}`)}
+			break
+		}
 		if in.SourceCallback.Callback == engine.NativeSourceCallbackPlayerEnd {
 			// Proposal only. Engine admission independently requires the actual
 			// final-match Director cause and its real current EndTurn GEV.

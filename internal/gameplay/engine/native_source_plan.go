@@ -715,13 +715,43 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				return nil, ErrNativeSourceTurnCallbacksUnavailable
 			}
 		case NativeSourceCallbackDiplomatWorldUnion:
-			complete, err := session.checkWorldUnion()
+			// Keep the exact live callback available to the locked factory until
+			// the ordinary terminal-resolution submission matches its work CAS.
+			trial := *state
+			bound := *session
+			bound.state = &trial
+			complete, err := bound.checkWorldUnion()
 			if err != nil {
 				return nil, err
 			}
 			if !complete {
 				return nil, ErrNativeSourceTurnCallbacksUnavailable
 			}
+			if trial.Terminal.Ended {
+				p, ok := playerByIDValue(*state, actor)
+				if !ok {
+					return nil, ErrNativeSourceFrameUnavailable
+				}
+				if p.Controller == ControllerAI {
+					a, err := requestNativeSourcePolicy(*state, actor, command, runtime, sources, purpose)
+					if err != nil {
+						return nil, err
+					}
+					if a == nil || a.proposal == nil || a.proposal.Type != CommandResolveWorldUnion {
+						return nil, ErrNativeSourceFrameUnavailable
+					}
+					if purpose == nativeParticipantExecute {
+						*state = trial
+					}
+					return a, nil
+				}
+				if purpose != nativeParticipantExecute {
+					return nil, ErrNativeSourceFrameUnavailable
+				}
+				*state = trial
+				return nil, nil
+			}
+			*state = trial
 		case NativeSourceCallbackDiplomatAgreements:
 			complete, err := session.checkPersistentAgreements()
 			if err != nil {

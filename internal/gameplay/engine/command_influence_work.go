@@ -24,7 +24,7 @@ func CommandCityInfluenceWork(kind string) (CityInfluenceWork, bool) {
 		CommandSetWar, CommandEstablishContact, CommandCancelResearchStop, CommandProposeAgreement, CommandRespondAgreement, CommandCounterAgreement, CommandThreatenAgreement, CommandRespondThreat, CommandSetEmbargo, CommandDiplomaticFollowThrough,
 		CommandEstablishEmbassy, CommandSoothsaying, CommandCauseUnhappiness, CommandInciteRevolution, CommandIndulgenceSales, CommandSlaveUprising, CommandStealTechnology, CommandConvertCity, CommandSlaveRaid, CommandSettlerSlaveRaid, CommandCreateFranchise, CommandInvestigateCity, CommandAdvertise, CommandThrowParty, CommandAssassinateRuler, CommandExpel, CommandInjoin, CommandReform, CommandUndergroundRailway, CommandSue, CommandPirateTrade, CommandCreateTradeRoute:
 		return CityInfluenceDependencyChecked, true
-	case CommandFoundCity, CommandDisbandCity, CommandCombat, CommandBombard, CommandNuclearAttack, CommandPlantNuke, CommandBioTerror, CommandNanoTerror, CommandPlague, CommandCreatePark, CommandPillage, CommandTerraform, CommandBuildImprovement, CommandCancelTerraform, CommandPass, CommandRoundComplete, CommandEndGame, CommandLeaveGame, CommandTakeoverAI:
+	case CommandFoundCity, CommandDisbandCity, CommandCombat, CommandBombard, CommandNuclearAttack, CommandPlantNuke, CommandBioTerror, CommandNanoTerror, CommandPlague, CommandCreatePark, CommandPillage, CommandTerraform, CommandBuildImprovement, CommandCancelTerraform, CommandPass, CommandRoundComplete, CommandEndGame, CommandResolveWorldUnion, CommandLeaveGame, CommandTakeoverAI:
 		return CityInfluenceDependencyChecked, true
 	default:
 		return CityInfluenceConservativeWorld, false

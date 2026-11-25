@@ -159,9 +159,15 @@ func continueNativeSourcePlanningYear(state *State, before, after turns.State, r
 			if err := drainNativePlanningHumanBegin(state, actor, runtime, sources); err != nil {
 				return fmt.Errorf("source planning Begin %s: %w", actor, err)
 			}
+			if state.Terminal.Ended {
+				return nil
+			}
 		}
 		if err := runNativeSourceEndHandoff(sources.context, state, actor, order[i+1], before.Turn, runtime, sources); err != nil {
 			return err
+		}
+		if state.Terminal.Ended {
+			return nil
 		}
 	}
 	// The last human End actually ran StartNewYear and enqueued neutral Begin.
@@ -183,6 +189,9 @@ func drainNativePlanningHumanBegin(state *State, actor string, runtime *rules.Ru
 		admitted, err := begin.runInline()
 		if err != nil {
 			return err
+		}
+		if admitted == nil && state.Terminal.Ended && state.Terminal.Reason == nativeWorldUnionVictory {
+			return nil
 		}
 		if admitted != nil || state.Terminal.Ended || nativeSourceHasPendingOutcome(*state) {
 			return ErrNativeSourceTurnCallbacksUnavailable

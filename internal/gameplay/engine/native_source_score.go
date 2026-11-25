@@ -12,8 +12,8 @@ const sourceCalendarVictory = "score_2300"
 
 // NativeScoreHistory is written from the real constructor and score-producing
 // mutations, not reconstructed from surviving cities, feats or timed effects.
-// Nil is unknown. Opponents conquered is known zero only on the closed live
-// roster: the native EndTurn path has no StartDeath/RemoveDeadPlayers producer.
+// Nil is unknown. Opponents conquered is counted from retained StartDeath
+// records, so no current roster census can award or double-count a conquest.
 type NativeScoreHistory struct {
 	Feats            int32 `json:"feats"`
 	CitiesRecaptured int32 `json:"cities_recaptured"`
@@ -32,12 +32,11 @@ func (h *NativeScoreHistory) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-func recordNativeScoreFeat(n *Nation, featID string) {
+func recordNativeScoreFeat(n *Nation) {
 	if n.NativeScoreHistory == nil {
 		return
 	}
-	// The legacy final-city feat is not Player::StartDeath's CheckConquerFeat.
-	if featID == "FEAT_CONQUERED_BY_FORCE" || n.NativeScoreHistory.Feats == math.MaxInt32 {
+	if n.NativeScoreHistory.Feats == math.MaxInt32 {
 		n.NativeScoreHistory = nil
 		return
 	}
@@ -70,9 +69,7 @@ func recordNativeScoreCityTransfer(state *State, city City, oldOwner string, con
 	n.NativeScoreHistory.CitiesRecaptured++
 }
 
-// Removal of the last city, or the last unit before founding, can enter
-// Player::StartDeath in retail. Until that producer is joined, do not certify
-// the unchanged server Lifecycle flag as a complete score history.
+// Unjoined loss writers must not certify an incomplete score history.
 func invalidateNativeScoreAfterAssetLoss(state *State, owner string) {
 	if isBarbarianPlayer(*state, owner) {
 		return
@@ -101,11 +98,12 @@ func nativeSourceScoreWinner(ctx context.Context, state State, runtime *rules.Ru
 	var slots [rules.OriginalMaxPlayers]*nativePlayerScoreFacts
 	byOwner := make(map[string]*nativePlayerScoreFacts, len(state.Players))
 	var population, strength, feats int64
+	conquered := make(map[string]int64)
 	for _, p := range state.Players {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		if p.Lifecycle != PlayerActive || p.NativeIndex == nil || *p.NativeIndex < 0 || *p.NativeIndex >= len(slots) || slots[*p.NativeIndex] != nil || byOwner[p.ID] != nil {
+		if p.NativeIndex == nil || *p.NativeIndex < 0 || *p.NativeIndex >= len(slots) || slots[*p.NativeIndex] != nil || byOwner[p.ID] != nil {
 			return "", fmt.Errorf("incomplete live score roster: %w", ErrNativeSourceTurnCallbacksUnavailable)
 		}
 		n := nationForID(&state, p.NationID)
@@ -115,7 +113,16 @@ func nativeSourceScoreWinner(ctx context.Context, state State, runtime *rules.Ru
 		}
 		fact := &nativePlayerScoreFacts{player: p, nation: n}
 		slot := *p.NativeIndex
-		slots[slot], byOwner[p.ID] = fact, fact
+		death := nativePlayerDeath(n)
+		if (p.Lifecycle != PlayerActive && p.Lifecycle != PlayerLeft) || (p.Lifecycle == PlayerLeft) != (death != nil) || death != nil && death.Removed == nil {
+			return "", fmt.Errorf("incomplete score death roster: %w", ErrNativeSourceTurnCallbacksUnavailable)
+		}
+		slots[slot] = fact
+		if death == nil {
+			byOwner[p.ID] = fact
+		} else if death.KillerID != "" {
+			conquered[death.KillerID]++
+		}
 		if n.NativeScoreHistory == nil || n.NativeScoreHistory.Feats < 0 || n.NativeScoreHistory.CitiesRecaptured < 0 {
 			return "", fmt.Errorf("missing cumulative score or live roster proof: %w", ErrNativeSourceTurnCallbacksUnavailable)
 		}
@@ -182,7 +189,7 @@ func nativeSourceScoreWinner(ctx context.Context, state State, runtime *rules.Ru
 	}
 	winner, best := "", int64(-1)
 	for _, fact := range slots[1:] {
-		if fact == nil {
+		if fact == nil || fact.player.Lifecycle != PlayerActive {
 			continue
 		}
 		n := fact.nation
@@ -209,8 +216,8 @@ func nativeSourceScoreWinner(ctx context.Context, state State, runtime *rules.Ru
 			return "", err
 		}
 		score += popShare + rankShare
-		// Victory type is still game-in-progress, and the live roster has no
-		// conquered players. Both of those source categories contribute zero.
+		score += nativeScorePoints(conquered[fact.player.ID], f.OpponentsConquered)
+		// Victory type is still game-in-progress.
 		if score > math.MaxInt32 {
 			return "", ErrNativeSourceTurnCallbacksUnavailable
 		}

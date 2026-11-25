@@ -9,6 +9,9 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
+const CommandResolveWorldUnion = "resolve-world-union"
+const nativeWorldUnionVictory = "diplomatic_world_union"
+
 const nativeDiplomaticWorldUnionVersion = "ctp2-source-diplomatic-world-union-v1"
 
 type NativeDiplomaticWorldUnion struct {
@@ -111,7 +114,7 @@ func nativeWorldUnionCoverage(ctx context.Context, s State, actor string, popula
 	}
 	allies := map[string]bool{actor: true}
 	for _, p := range cohort {
-		if p.ID != actor && *own.NativeIndex > 0 && *p.NativeIndex > 0 && NativeDiplomaticPactActive(s, actor, p.ID, "alliance") {
+		if p.Lifecycle == PlayerActive && p.ID != actor && *own.NativeIndex > 0 && *p.NativeIndex > 0 && NativeDiplomaticPactActive(s, actor, p.ID, "alliance") {
 			allies[p.ID] = true
 		}
 	}
@@ -123,6 +126,9 @@ func nativeWorldUnionCoverage(ctx context.Context, s State, actor string, popula
 	for _, p := range cohort {
 		if err := ctx.Err(); err != nil {
 			return "", 0, err
+		}
+		if p.Lifecycle != PlayerActive {
+			continue
 		}
 		population, err := populationFor(p.ID)
 		if err != nil {
@@ -220,9 +226,11 @@ func (session *nativeSourceResolutionSession) checkWorldUnion() (bool, error) {
 	target.CompletionRound = next
 	target.LastCheck = copyMapValue(&ref)
 	if won {
-		setTerminal(&candidate, session.actor, "diplomatic_world_union")
-	}
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackBeginRoads); err != nil {
+		endGame(&candidate, session.actor, nativeWorldUnionVictory)
+		if err := finishNativeWorldUnionFrontier(&candidate, ref); err != nil {
+			return false, err
+		}
+	} else if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackBeginRoads); err != nil {
 		return false, err
 	}
 	if err := validateNativeDiplomaticParticipants(candidate); err != nil {
@@ -233,4 +241,48 @@ func (session *nativeSourceResolutionSession) checkWorldUnion() (bool, error) {
 	}
 	*s = candidate
 	return true, nil
+}
+
+// BeginTurn ended the game inline. Later FIFO entries were never dispatched:
+// distinguish terminal cancellation from ordinary consumption in the serial ledger.
+func finishNativeWorldUnionFrontier(s *State, ref NativeSourceCallbackReference) error {
+	h := s.NativeSourceTurn
+	if h == nil || h.Events == nil || h.Events.Combat != nil || h.Events.Founding != nil || h.Director == nil || h.Director.Held != nil || h.Director.End != nil || h.Events.Pause != "" || h.Events.Current == nil || h.Events.Current.Serial != ref.EventSerial || h.Generation == math.MaxUint64 || h.Events.Consumed == math.MaxUint64 {
+		return ErrNativeSourceFrameUnavailable
+	}
+	h.Events.Consumed++
+	h.Events.Current = nil // This BeginTurn really entered its winning callback.
+	return cancelNativeTerminalFrontier(s)
+}
+
+func validateNativeWorldUnionTerminal(s State, r *rules.RuntimeRules) error {
+	if r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || s.Terminal.Reason != nativeWorldUnionVictory {
+		return nil
+	}
+	winner := s.Terminal.WinningPlayerID
+	h := s.NativeSourceTurn
+	if !s.Terminal.Ended || !s.Phase.ResolutionLocked || s.Policy.Deadline != nil || len(s.Deadlines) != 0 || h == nil || h.Events == nil || h.Events.Current != nil || len(h.Events.Queue) != 0 || h.Stage != NativeSourceStageDispatch || h.Events.SelectedActor != winner || s.Victory != (VictoryState{WinnerNationID: nationForPlayer(s, winner), Reason: nativeWorldUnionVictory}) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	row := nativeDiplomaticParticipantFor(&s, winner)
+	if row == nil || row.WorldUnion == nil || row.WorldUnion.LastCheck == nil || row.LastAgreementCheck == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	ref := row.WorldUnion.LastCheck
+	prior := row.LastAgreementCheck
+	if row.WorldUnion.CompletionRound <= 0 || row.WorldUnion.CompletionRound > ref.PlayerRound || ref.FrameTurn != s.Phase.Turn || ref.FrameGeneration != h.Generation-1 || prior.EventSerial != ref.EventSerial || prior.FrameGeneration != ref.FrameGeneration-1 || prior.PlayerRound != ref.PlayerRound || prior.ParticipantInvocation != ref.ParticipantInvocation {
+		return ErrNativeSourceFrameUnavailable
+	}
+	leader, coverage, err := nativeWorldUnionMechanicalCoverage(context.Background(), s, winner)
+	if err != nil {
+		return err
+	}
+	if r.NativeWorldUnion != nil && leader == winner {
+		for _, o := range r.NativeWorldUnion.Objects {
+			if o.ID == "ENDGAME_WORLD_UNION" && o.MinCoverage != nil && coverage >= *o.MinCoverage {
+				return nil
+			}
+		}
+	}
+	return ErrNativeSourceFrameUnavailable
 }

@@ -62,7 +62,7 @@ func appendNativeOwnedCity(state *State, owner, id string) {
 		noteNativePhysicalMutation(state, err)
 	}
 }
-func removeNativeOwnedCity(state *State, owner, id string) {
+func removeNativeOwnedCity(state *State, owner, id, killer string) {
 	nation := nationForID(state, nationForPlayer(*state, owner))
 	if nation == nil || nation.NativeEconomy == nil || nation.NativeEconomy.CityOrder == nil {
 		return
@@ -73,7 +73,12 @@ func removeNativeOwnedCity(state *State, owner, id string) {
 			order.IDs = append(order.IDs[:n], order.IDs[n+1:]...)
 			clearNativeCapitalForRemovedCity(state, owner, id)
 			if len(order.IDs) == 0 {
-				invalidateNativeScoreAfterAssetLoss(state, owner)
+				runtime, err := runtimeRulesForState(*state)
+				if err != nil {
+					noteNativePhysicalMutation(state, err)
+					return
+				}
+				recordNativePlayerAssetLoss(state, runtime, owner, killer, id, true)
 			}
 			return
 		}

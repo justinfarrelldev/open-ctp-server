@@ -29,6 +29,9 @@ func nativeSourcePendingWrapBegin(state State, event NativeSourceEvent) bool {
 		return false
 	}
 	for _, p := range state.Players {
+		if p.Lifecycle != PlayerActive {
+			continue
+		}
 		if p.NativeIndex == nil {
 			return false
 		}

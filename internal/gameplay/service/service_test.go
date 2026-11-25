@@ -137,6 +137,8 @@ func TestExecuteCommandRejectsPostCombatCityMoveWhenGameEnded(t *testing.T) {
 
 	mock.ExpectBegin()
 	mock.ExpectQuery(regexp.QuoteMeta(lockGameQuery)).WithArgs(int64(44)).WillReturnRows(sqlmock.NewRows([]string{"id", "status", "owner_account_id"}).AddRow(44, "ended", 9))
+	mock.ExpectQuery(regexp.QuoteMeta(lockPlayerQuery)).WithArgs(int64(44), int64(9)).WillReturnRows(sqlmock.NewRows([]string{"id", "controller_kind"}).AddRow(7, "human"))
+	mock.ExpectQuery(regexp.QuoteMeta(receiptQuery)).WithArgs(int64(44), int64(7), move.IdempotencyKey).WillReturnError(sql.ErrNoRows)
 	mock.ExpectRollback()
 
 	_, err := svc.ExecuteCommand(context.Background(), testSession(), move)

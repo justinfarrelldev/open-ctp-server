@@ -751,6 +751,9 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
+	if command.Type == CommandResolveWorldUnion && command.AI == nil {
+		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
+	}
 	if nativeSourceTurnSelected(runtime) && state.NativeSourceTurn == nil {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
@@ -800,6 +803,14 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 	}
 	if err != nil {
 		return State{}, nil, Result{}, err
+	}
+	if next.Terminal.Ended && next.Terminal.Reason == nativeWorldUnionVictory {
+		// The dispatcher resolved BeginTurn before the submitted body. Its
+		// original actor/key/CAS owns the sole receipt; do not apply another action.
+		return finalizeApply(next, command, EventTerminal, terminalPayload(&next), nil, sources)
+	}
+	if command.Type == CommandResolveWorldUnion {
+		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
 	sources.nativeParticipantProgress = admitted
 	if err := applyNativeParticipantPureProgress(&next, admitted); err != nil {
@@ -1048,6 +1059,9 @@ func finalizeApply(next State, command Command, eventType string, eventPayload j
 	}
 	if err := finishNativeSourceCountryContinuation(&next, sources); err != nil {
 		return State{}, nil, Result{}, err
+	}
+	if next.Terminal.Ended && next.Terminal.Reason == nativeWorldUnionVictory {
+		eventType, eventPayload = EventTerminal, terminalPayload(&next)
 	}
 	if err := finishNativeSourceSlidersContinuation(&next, sources); err != nil {
 		return State{}, nil, Result{}, err
@@ -1798,6 +1812,9 @@ func ValidateState(state State) error {
 		return errors.New("terminal state must have complete metadata exactly when ended")
 	}
 	if err := validateNativeSourceScoreState(state, runtime); err != nil {
+		return err
+	}
+	if err := validateNativeWorldUnionTerminal(state, runtime); err != nil {
 		return err
 	}
 	if err := validateNativeSourceGaiaTerminal(state, runtime); err != nil {

@@ -116,7 +116,7 @@ func runNativeSourceEndHandoff(ctx context.Context, state *State, actor, nextAct
 		return ErrNativeSourceTurnCallbacksUnavailable // source-order selection unavailable
 	}
 	for _, p := range state.Players {
-		if p.Lifecycle != PlayerActive || p.NativeIndex == nil {
+		if p.NativeIndex == nil {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}
@@ -185,10 +185,31 @@ func runNativeSourceEndHandoff(ctx context.Context, state *State, actor, nextAct
 				return nil
 			}
 		case NativeSourceCallbackRemoveDeadPlayers:
-			// The complete actual live-player roster was checked above. No dead
-			// player/removal, score or ownership callback is silently omitted.
+			nextActor, err = session.removeNativeSourceDeadPlayers(ref, nextActor)
+			if err != nil {
+				return fmt.Errorf("source RemoveDeadPlayers: %w", err)
+			}
+			if trial.Terminal.Ended {
+				if err := session.finishNativeSourceConquestEnd(ref); err != nil {
+					return fmt.Errorf("source conquest game over: %w", err)
+				}
+				if err := ValidateState(trial); err != nil {
+					return err
+				}
+				*state = trial
+				return nil
+			}
+			nextPlayer, known = playerByIDValue(trial, nextActor)
+			if !known || nextPlayer.NativeIndex == nil || nextPlayer.Lifecycle != PlayerActive {
+				return ErrNativeSourceTurnCallbacksUnavailable
+			}
 		case NativeSourceCallbackChooseNextPlayer:
-			players := append([]Player{}, trial.Players...)
+			players := make([]Player, 0, len(trial.Players))
+			for _, p := range trial.Players {
+				if p.Lifecycle == PlayerActive {
+					players = append(players, p)
+				}
+			}
 			sort.Slice(players, func(i, j int) bool { return *players[i].NativeIndex < *players[j].NativeIndex })
 			chosen := ""
 			for _, p := range players {

@@ -402,6 +402,9 @@ func NativePhysicalUnitRemoving(state *State, id string) error {
 	if err != nil {
 		return err
 	}
+	if row, ok := physicalActorRow(state.NativePhysicalOrder, u.OwnerID); ok && len(state.NativePhysicalOrder.Actors[row].UnitIDs) == 0 {
+		invalidateNativeScoreAfterAssetLoss(state, u.OwnerID)
+	}
 	return nativePhysicalUnitDepartureFinished(state, departure)
 }
 
@@ -448,9 +451,6 @@ func nativePhysicalUnitDeparting(state *State, id string) (*nativePhysicalUnitDe
 	departure := &nativePhysicalUnitDeparture{state: state, id: id, typeID: u.TypeID, owner: u.OwnerID, tile: u.TileID, transport: u.TransportID, army: u.ArmyID, capacity: u.CargoCapacity, inSpace: u.InSpace}
 	n, _ := physicalActorRow(p, u.OwnerID)
 	p.Actors[n].UnitIDs = physicalStableDelete(p.Actors[n].UnitIDs, id)
-	if len(p.Actors[n].UnitIDs) == 0 {
-		invalidateNativeScoreAfterAssetLoss(state, u.OwnerID)
-	}
 	if physicalOnMap(*u) {
 		n, _ := physicalCellRow(p, u.TileID)
 		p.Cells[n].UnitIDs = physicalStableDelete(p.Cells[n].UnitIDs, id)

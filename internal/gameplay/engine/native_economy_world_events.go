@@ -42,6 +42,9 @@ func nativeRetainedPlayerPollution(ctx context.Context, state State) (int64, err
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
+		if player.Lifecycle == PlayerLeft && nativePlayerDeath(nationForID(&state, player.NationID)) != nil {
+			continue // World pollution no longer reads the removed g_player slot.
+		}
 		nation := nationForID(&state, player.NationID)
 		if nation == nil || nation.NativeEconomy == nil || nation.NativeEconomy.Ecology == nil {
 			return 0, ErrNativeEconomyUnavailable

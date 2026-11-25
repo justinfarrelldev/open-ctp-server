@@ -105,7 +105,7 @@ func NormalizeNativeSourceBodyPayload(kind string, raw json.RawMessage) (json.Ra
 		// The service canonicalizes objects by key. Produce that SAME byte
 		// representation before exact locked-factory command comparison.
 		return json.Marshal(map[string]string{"unit_id": p.UnitID, "city_id": p.CityID, "name": p.Name})
-	case CommandPass:
+	case CommandPass, CommandResolveWorldUnion:
 		var empty struct{}
 		if err := decodeNativeGenesisObject(raw, &empty); err != nil {
 			return nil, err

@@ -19,7 +19,13 @@ func nativePlanningRoster(state State) (neutral string, humans, ais int) {
 	}
 	order := state.Phase.ActivePlayerOrder
 	neutral = state.Barbarians.PlayerID
-	if len(order) < 2 || len(order) != len(state.Players) || order[len(order)-1] != neutral {
+	live := 0
+	for _, p := range state.Players {
+		if p.Lifecycle == PlayerActive {
+			live++
+		}
+	}
+	if len(order) < 2 || len(order) != live || order[len(order)-1] != neutral {
 		return "", 0, 0
 	}
 	last := 0
@@ -55,7 +61,19 @@ func nativeMixedPlanning(state State) bool {
 		return false
 	}
 	_, humans, ais := nativePlanningRoster(state)
-	return humans != 0 && ais != 0
+	if humans != 0 && ais != 0 {
+		return true
+	}
+	// Finish an already locked mixed window if its final human or country AI
+	// was retired. A game that never had that controller is not a mixed replay.
+	if state.Policy.Stage == turns.StageSourceReplay && (humans != 0 || ais != 0) {
+		for _, p := range state.Players {
+			if p.Lifecycle == PlayerLeft && (humans == 0 && p.Controller == ControllerHuman || ais == 0 && p.Controller == ControllerAI) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func nativeMixedPlanningHumanInput(state State, command Command, runtime *rules.RuntimeRules) (deferSource bool, err error) {
@@ -96,7 +114,7 @@ func validateNativeMixedPlanningReplay(state State, runtime *rules.RuntimeRules)
 	}
 	humans := make(map[string]bool, len(state.Policy.EarlyEnds))
 	for _, player := range state.Players {
-		if player.Controller == ControllerHuman {
+		if player.Controller == ControllerHuman && player.Lifecycle == PlayerActive {
 			humans[player.ID] = false
 		}
 	}

@@ -458,7 +458,7 @@ Two further server observation/preview requests are also required (no client edi
     CTP2 RNG stream, rather than accepting a structurally valid arbitrary RNG
     replacement. Preserve legacy generators and controller-neutral costs.
     [Gateway and limits](native-gateway-rng-continuation.md).
-- [ ] Source-backed complete-game scenarios, server restart/replay/RNG equality and terminal cleanup. Independent retail trace comparison is deferred.
+- [x] Source-backed complete-game scenarios, server restart/replay/RNG equality and terminal cleanup. Two generated short campaigns and a fresh-process resume reached byte-equal terminal state and RNG; the complete event histories and resumed terminal event matched. [Victory writers, rollback, evidence and limits](../../docs/native-terminal-lifecycle.md). Independent retail trace comparison is deferred.
   - [x] Run the native annual pre-deadline callbacks: real bounded barbarian
     births with army registration and vision, pollution EndRound and its
     subsequent Begin read, and the once-only calendar warning surviving reload.

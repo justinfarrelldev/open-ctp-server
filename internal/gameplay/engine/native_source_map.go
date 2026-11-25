@@ -392,7 +392,7 @@ func finishNativeSourceCountryContinuation(state *State, sources Sources) error 
 		return err
 	}
 	complete, err = bound.checkWorldUnion()
-	if err != nil || !complete {
+	if err != nil || !complete || state.Terminal.Ended {
 		return err
 	}
 	complete, err = bound.checkRoadPriorities()
