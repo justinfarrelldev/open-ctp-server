@@ -1293,6 +1293,9 @@ func setTerminal(state *State, winner, reason string) {
 		}
 	}
 	cancelNativeNuclearAttempts(state, func(NativeDiplomaticNuclearAttempt) bool { return true })
+	if d := state.Policy.Deadline; d != nil && d.PlanningTurn != 0 {
+		state.Policy.Deadline = nil
+	}
 	state.Terminal = TerminalState{Ended: true, Reason: reason, WinningPlayerID: winner}
 	state.Phase.ResolutionLocked = true
 	state.Deadlines = nil

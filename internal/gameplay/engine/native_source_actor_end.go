@@ -221,6 +221,13 @@ func runNativeSourceEndHandoff(ctx context.Context, state *State, actor, nextAct
 				return ErrNativeSourceTurnCallbacksUnavailable
 			}
 			trial.NativeSourceTurn.Events.SelectedActor = chosen
+			if trial.Policy.Stage == turns.StageSourceReplay {
+				index := trial.Phase.ActivePlayerIndex + 1
+				if index >= len(trial.Phase.ActivePlayerOrder) || trial.Phase.ActivePlayerOrder[index] != chosen {
+					return ErrNativeSourceTurnCallbacksUnavailable
+				}
+				trial.Phase.ActivePlayerIndex = index
+			}
 			session.actor = chosen
 			// Headless server humans are externally controlled. Pause source
 			// automation at the next external participant, independently of the

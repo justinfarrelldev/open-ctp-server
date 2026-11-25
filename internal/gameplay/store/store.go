@@ -62,6 +62,20 @@ WHERE state_schema_version = 1
 	AND (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint <= $1
 ORDER BY deadline_at ASC, game_id ASC`
 
+// The epoch marker is written only by native mixed planning. Older saves and
+// other planning modes are never timed out merely because a timestamp exists.
+const DueGameplayDeadlinesQuery = `SELECT game_id, revision,
+ canonical_state_json #>> '{policy,deadline,player_id}' AS player_id,
+ (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint AS deadline_at,
+ COALESCE((canonical_state_json #>> '{policy,deadline,planning_turn}')::int,0) AS planning_turn
+ FROM world_turn_states WHERE state_schema_version = 1
+ AND COALESCE(canonical_state_json #>> '{terminal,ended}','false') = 'false'
+ AND (canonical_state_json #>> '{phase,mode}' = 'long_turn' OR
+ (canonical_state_json #>> '{phase,mode}' IN ('hybrid','simultaneous') AND
+ canonical_state_json #>> '{policy,deadline,planning_turn}' = canonical_state_json #>> '{phase,turn}'))
+ AND (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint <= $1
+ ORDER BY deadline_at, game_id`
+
 // Discovery transfers scheduling metadata only, never terrain, fog, rules or
 // unit/city state for unrelated games. The AI still fetches its full authorized
 // projection before choosing a command; these fields confer no execution rights.
@@ -70,12 +84,14 @@ const aiSchedulingSelect = `SELECT
 	state.revision,
 	jsonb_build_object(
 		'players', state.canonical_state_json->'players',
+ 'barbarians',jsonb_build_object('player_id',state.canonical_state_json #> '{barbarians,player_id}'),
 		'phase', state.canonical_state_json->'phase',
 		'policy', jsonb_build_object(
 			'stage', state.canonical_state_json #> '{policy,stage}',
 			'early_ends', state.canonical_state_json #> '{policy,early_ends}'),
 		'terminal', state.canonical_state_json->'terminal'
-	)::text AS canonical_state_json
+	)::text AS canonical_state_json,
+ COALESCE(state.canonical_state_json #>> '{native_source_turn,events,selected_actor}','') AS native_selected_actor
 FROM world_turn_states AS state
 JOIN games ON games.id = state.game_id
 WHERE state.state_schema_version = 1
@@ -147,17 +163,19 @@ type PendingTakeover struct {
 
 // DueDeadline is a long-turn deadline discovered from canonical policy state.
 type DueDeadline struct {
-	GameID     int64  `db:"game_id"`
-	Revision   int64  `db:"revision"`
-	PlayerID   string `db:"player_id"`
-	DeadlineAt int64  `db:"deadline_at"`
+	PlanningTurn int    `db:"planning_turn"`
+	GameID       int64  `db:"game_id"`
+	Revision     int64  `db:"revision"`
+	PlayerID     string `db:"player_id"`
+	DeadlineAt   int64  `db:"deadline_at"`
 }
 
 // StartedAggregate is the minimal canonical gameplay state needed by autonomous workers.
 type StartedAggregate struct {
-	GameID             int64  `db:"game_id"`
-	Revision           int64  `db:"revision"`
-	CanonicalStateJSON []byte `db:"canonical_state_json"`
+	NativeSelectedActor string `db:"native_selected_actor"`
+	GameID              int64  `db:"game_id"`
+	Revision            int64  `db:"revision"`
+	CanonicalStateJSON  []byte `db:"canonical_state_json"`
 }
 
 type CommandReceipt struct {
@@ -226,11 +244,17 @@ func (s *Store) FindPendingTakeovers() ([]PendingTakeover, error) {
 // FindDueLongTurnDeadlines reads due long-turn deadlines from canonical policy state.
 // Callers must submit the pass through the command gateway; this query never mutates state.
 func (s *Store) FindDueLongTurnDeadlines(nowUnix int64) ([]DueDeadline, error) {
+	return s.findDueDeadlines(DueLongTurnDeadlinesQuery, nowUnix)
+}
+func (s *Store) FindDueGameplayDeadlines(nowUnix int64) ([]DueDeadline, error) {
+	return s.findDueDeadlines(DueGameplayDeadlinesQuery, nowUnix)
+}
+func (s *Store) findDueDeadlines(query string, nowUnix int64) ([]DueDeadline, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("gameplay store requires a database")
 	}
 	var deadlines []DueDeadline
-	if err := s.db.Select(&deadlines, DueLongTurnDeadlinesQuery, nowUnix); err != nil {
+	if err := s.db.Select(&deadlines, query, nowUnix); err != nil {
 		return nil, fmt.Errorf("reading due long-turn deadlines: %w", err)
 	}
 	return deadlines, nil

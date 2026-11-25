@@ -18,6 +18,7 @@ const (
 	ModeHybrid        = "hybrid"
 	StagePlanning     = "planning"
 	StageConflict     = "conflict"
+	StageSourceReplay = "source-replay-v1"
 	CommandAction     = "action"
 	CommandManagement = "management"
 	CommandPass       = "pass"
@@ -33,8 +34,9 @@ type War struct {
 	B string
 }
 type Deadline struct {
-	PlayerID string
-	AtUnix   int64
+	PlanningTurn int
+	PlayerID     string
+	AtUnix       int64
 }
 type Command struct {
 	// Opaque server-minted physical guard, never interpreted by turn policy.
@@ -66,6 +68,10 @@ type State struct {
 	Components       [][]string
 	ComponentIndex   int
 	Recalculations   int
+
+	// SourceOrderedPlanning is an engine projection, not a persisted mode.
+	// The source dispatcher, not this policy, advances the locked replay.
+	SourceOrderedPlanning bool
 }
 type Result struct {
 	Immediate        bool
@@ -134,7 +140,7 @@ func (p policy) Start(s State, now time.Time) (State, Result, error) {
 	if s.Stage == "" {
 		s.Stage = StagePlanning
 	}
-	if p.needsDeadline() && s.Deadline == nil {
+	if p.needsDeadline() && s.Deadline == nil && s.Stage != StageSourceReplay {
 		p.setDeadline(&s, now)
 	}
 	return s, Result{}, nil
@@ -166,7 +172,7 @@ func (p policy) Expire(s State, now time.Time) (State, Result, error) {
 	if err := p.validate(s); err != nil {
 		return State{}, Result{}, err
 	}
-	if s.Deadline == nil || now.Unix() < s.Deadline.AtUnix {
+	if s.SourceOrderedPlanning || s.Stage == StageSourceReplay || s.Deadline == nil || now.Unix() < s.Deadline.AtUnix {
 		return s, Result{}, nil
 	}
 	if p.mode == ModeLongTurn {
@@ -227,7 +233,22 @@ func (p policy) resolvePlanning(s State, now time.Time, hybrid bool) (State, Res
 	}
 	s.ResolutionLocked = true
 	commands := append([]Command(nil), s.Queue...)
-	sortCommands(commands)
+	SortCommands(commands)
+	if s.SourceOrderedPlanning {
+		if hybrid {
+			// All live source slots participate in wars, but only humans close planning.
+			ring := s
+			ring.Players = append([]Player(nil), s.Players...)
+			for i := range ring.Players {
+				ring.Players[i].Eligible = true
+			}
+			s.Components = warComponents(ring)
+		}
+		s.Stage = StageSourceReplay
+		s.Deadline = nil
+		s.Queue = commands
+		return s, Result{Resolved: true}, nil
+	}
 	s.Queue = nil
 	s.EarlyEnds = nil
 	if hybrid {
@@ -350,7 +371,9 @@ func (s State) currentComponent() []string {
 	}
 	return s.Components[s.ComponentIndex]
 }
-func sortCommands(commands []Command) {
+
+// SortCommands restores policy resolution order after canonical receipt-order storage.
+func SortCommands(commands []Command) {
 	sort.SliceStable(commands, func(i, j int) bool {
 		a, b := commands[i], commands[j]
 		if a.ActionClass != b.ActionClass {

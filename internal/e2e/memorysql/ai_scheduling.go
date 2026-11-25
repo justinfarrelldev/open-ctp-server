@@ -13,16 +13,21 @@ import (
 const aiSchedulingSQL = `SELECT state.game_id, state.revision,
  jsonb_build_object(
  'players', state.canonical_state_json->'players',
+ 'barbarians',jsonb_build_object('player_id',state.canonical_state_json #> '{barbarians,player_id}'),
  'phase', state.canonical_state_json->'phase',
  'policy', jsonb_build_object(
  'stage', state.canonical_state_json #> '{policy,stage}',
  'early_ends', state.canonical_state_json #> '{policy,early_ends}'),
  'terminal', state.canonical_state_json->'terminal'
- )::text AS canonical_state_json
+ )::text AS canonical_state_json,
+ COALESCE(state.canonical_state_json #>> '{native_source_turn,events,selected_actor}','') AS native_selected_actor
  FROM world_turn_states AS state JOIN games ON games.id = state.game_id
  WHERE state.state_schema_version = 1 AND games.status = 'started'`
 
 type aiSchedulingJSON struct {
+	Barbarians struct {
+		PlayerID string `json:"player_id"`
+	} `json:"barbarians"`
 	Players json.RawMessage `json:"players"`
 	Phase   json.RawMessage `json:"phase"`
 	Policy  struct {
@@ -48,12 +53,22 @@ func (c *conn) aiSchedulingRows(targeted bool, args []driver.NamedValue) (driver
 		if err := json.Unmarshal([]byte(canonical), &metadata); err != nil {
 			return nil, err
 		}
+		var selection struct {
+			Turn struct {
+				Events struct {
+					SelectedActor string `json:"selected_actor"`
+				} `json:"events"`
+			} `json:"native_source_turn"`
+		}
+		if err := json.Unmarshal([]byte(canonical), &selection); err != nil {
+			return nil, err
+		}
 		raw, err := json.Marshal(metadata)
 		if err != nil {
 			return nil, err
 		}
-		values = append(values, []driver.Value{int64(gameID), turn[10], string(raw)})
+		values = append(values, []driver.Value{int64(gameID), turn[10], string(raw), selection.Turn.Events.SelectedActor})
 	}
 	sort.Slice(values, func(i, j int) bool { return intArgFromValue(values[i][0]) < intArgFromValue(values[j][0]) })
-	return &rows{columns: []string{"game_id", "revision", "canonical_state_json"}, values: values}, nil
+	return &rows{columns: []string{"game_id", "revision", "canonical_state_json", "native_selected_actor"}, values: values}, nil
 }

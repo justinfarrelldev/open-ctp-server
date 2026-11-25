@@ -82,36 +82,18 @@ func nativePlanningStage(state State) bool {
 // from this projection's quorum, never from the canonical source actor order.
 // A hybrid war involving neutral cannot be projected as a human-only conflict.
 func nativePlanningQuorumNeutral(state State) string {
-	if !nativePlanningStage(state) || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil || state.Barbarians == nil {
+	if !nativePlanningStage(state) {
 		return ""
 	}
-	neutral := state.Barbarians.PlayerID
+	neutral, humans, ais := nativePlanningRoster(state)
+	if humans == 0 || ais != 0 {
+		return ""
+	}
 	if state.Phase.Mode == turns.ModeHybrid {
 		for _, war := range state.Policy.Wars {
 			if war.A == neutral || war.B == neutral {
 				return ""
 			}
-		}
-	}
-	order := state.Phase.ActivePlayerOrder
-	if len(order) < 2 || len(order) != len(state.Players) || order[len(order)-1] != neutral {
-		return ""
-	}
-	last := 0
-	for i, id := range order {
-		p, known := playerByIDValue(state, id)
-		if !known || p.Lifecycle != PlayerActive || p.TakeoverPending || p.NativeIndex == nil {
-			return ""
-		}
-		if i == len(order)-1 {
-			if *p.NativeIndex != 0 || p.Controller != ControllerAI {
-				return ""
-			}
-		} else {
-			if *p.NativeIndex <= last || p.Controller != ControllerHuman {
-				return ""
-			}
-			last = *p.NativeIndex
 		}
 	}
 	return neutral
@@ -126,13 +108,20 @@ func nativePlanningYearNeutral(state State) string {
 
 func nativePlanningPolicyState(state State, runtime *rules.RuntimeRules) turns.State {
 	policy := state.AsTurnPolicyState()
-	if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
-		if neutral := nativePlanningQuorumNeutral(state); neutral != "" {
-			for i := range policy.Players {
-				if policy.Players[i].ID == neutral {
-					policy.Players[i].Eligible = false
-					break
-				}
+	if runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
+		return policy
+	}
+	if nativePlanningStage(state) && nativeMixedPlanning(state) {
+		policy.SourceOrderedPlanning = true
+		for i := range policy.Players {
+			player, _ := playerByIDValue(state, policy.Players[i].ID)
+			policy.Players[i].Eligible = player.Controller == ControllerHuman
+		}
+	} else if neutral := nativePlanningQuorumNeutral(state); neutral != "" {
+		for i := range policy.Players {
+			if policy.Players[i].ID == neutral {
+				policy.Players[i].Eligible = false
+				break
 			}
 		}
 	}
@@ -205,10 +194,30 @@ func drainNativePlanningHumanBegin(state *State, actor string, runtime *rules.Ru
 	return ErrNativeSourceTurnCallbacksUnavailable
 }
 
-// NativePlanningAIWorkerActor distinguishes an all-human native planning
-// window (no AI due) from the independently selected neutral source turn.
-// This is only a scheduling hint, never command admission.
+// NativePlanningAIWorkerActor reports only an actual selected source AI after
+// human planning closes. This is a scheduling hint, never body admission.
 func NativePlanningAIWorkerActor(state State) (actor string, handled bool) {
+	if state.Policy.Stage == turns.StageSourceReplay {
+		if !state.Phase.ResolutionLocked || !nativeMixedPlanning(state) {
+			return "", true
+		}
+		index := state.Phase.ActivePlayerIndex
+		order := state.Phase.ActivePlayerOrder
+		selected := state.NativeSourceTurn.Events.SelectedActor
+		player, known := playerByIDValue(state, selected)
+		if index < 0 || index >= len(order) || order[index] != selected || !known || player.Controller != ControllerAI {
+			return "", true
+		}
+		return selected, true
+	}
+	if state.Phase.ResolutionLocked {
+		return "", false
+	}
+	if nativePlanningStage(state) {
+		if _, humans, ais := nativePlanningRoster(state); humans != 0 && ais != 0 {
+			return "", true
+		}
+	}
 	if nativePlanningQuorumNeutral(state) == "" {
 		return "", false
 	}

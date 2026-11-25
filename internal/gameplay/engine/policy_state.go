@@ -15,7 +15,7 @@ func (state State) AsTurnPolicyState() turns.State {
 		policy.Queue = append(policy.Queue, turns.Command{NativePhysicalBinding: marshalNativePhysicalBinding(command.NativePhysicalBinding), Kind: command.Kind, ActorID: command.ActorID, ActionClass: command.ActionClass, UnitOrArmyID: command.UnitOrArmyID, ReceiptSequence: command.ReceiptSequence, Hostile: command.Hostile, TargetPlayerID: command.TargetPlayerID, CommandID: command.CommandID, IdempotencyKey: command.IdempotencyKey, Payload: append([]byte(nil), command.Payload...)})
 	}
 	if state.Policy.Deadline != nil {
-		policy.Deadline = &turns.Deadline{PlayerID: state.Policy.Deadline.PlayerID, AtUnix: state.Policy.Deadline.AtUnix}
+		policy.Deadline = &turns.Deadline{PlanningTurn: state.Policy.Deadline.PlanningTurn, PlayerID: state.Policy.Deadline.PlayerID, AtUnix: state.Policy.Deadline.AtUnix}
 	}
 	for _, war := range state.Policy.Wars {
 		policy.Wars = append(policy.Wars, turns.War{A: war.A, B: war.B})
@@ -56,7 +56,7 @@ func (state State) WithTurnPolicyState(policy turns.State) State {
 	if policy.Deadline == nil {
 		state.Policy.Deadline = nil
 	} else {
-		state.Policy.Deadline = &TurnPolicyDeadline{PlayerID: policy.Deadline.PlayerID, AtUnix: policy.Deadline.AtUnix}
+		state.Policy.Deadline = &TurnPolicyDeadline{PlanningTurn: policy.Deadline.PlanningTurn, PlayerID: policy.Deadline.PlayerID, AtUnix: policy.Deadline.AtUnix}
 	}
 	return state
 }

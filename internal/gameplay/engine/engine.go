@@ -522,8 +522,9 @@ type TurnPolicyWar struct {
 }
 
 type TurnPolicyDeadline struct {
-	PlayerID string `json:"player_id"`
-	AtUnix   int64  `json:"at_unix"`
+	PlanningTurn int    `json:"planning_turn,omitempty"`
+	PlayerID     string `json:"player_id"`
+	AtUnix       int64  `json:"at_unix"`
 }
 
 type TurnPolicyState struct {
@@ -760,17 +761,38 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
+	if AllowsNativeSourceProposalResponse(next, command.ActorPlayerID, command.Type, command.Payload) {
+		return applyNativeSourceProposalResponse(ctx, next, command, runtime, sources)
+	}
+	mixedReplay := next.Policy.Stage == turns.StageSourceReplay
+	deferSource := false
+	if mixedReplay {
+		if NativePlanningConflictActor(next, command.ActorPlayerID) && command.AI == nil {
+			return applyNativePlanningConflictHuman(next, command, runtime, sources)
+		}
+		actor, _ := NativePlanningAIWorkerActor(next)
+		if actor == "" || actor != command.ActorPlayerID || command.AI == nil || command.Type == CommandNoop || command.Type == CommandRoundComplete {
+			return State{}, nil, Result{}, ErrNativeSourceTurnCallbacksUnavailable
+		}
+	} else if nativeSourceTurnSelected(runtime) && nativePlanningStage(next) && nativeMixedPlanning(next) {
+		refreshNativePlanningDeadline(&next, sources.Clock.Now())
+		deferSource, err = nativeMixedPlanningHumanInput(next, command, runtime)
+		if err != nil {
+			return State{}, nil, Result{}, err
+		}
+		if command.Type == CommandNoop {
+			return finalizeApply(next, command, "command.accepted", canonicalPayload(command.Payload), nil, sources)
+		}
+	}
 	neutral := nativePlanningNeutralActiveActor(next)
 	if neutral != "" && !nativePlanningNeutralCommandAllowed(next, neutral, command) {
 		return State{}, nil, Result{}, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if AllowsNativeSourceProposalResponse(next, command.ActorPlayerID, command.Type, command.Payload) {
-		return applyNativeSourceProposalResponse(ctx, next, command, runtime, sources)
-	}
+
 	var admitted *NativeParticipantProgressAdmission
 	if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && command.Type != CommandNoop {
-		sources.nativeSourceSession = &nativeSourceResolutionSession{ctx: ctx, state: &next, runtime: runtime, sources: sources, purpose: nativeParticipantExecute, actor: command.ActorPlayerID, command: &command}
-		if !nativeUnselectedEarlyEnd(next, command) {
+		if !deferSource && !nativeUnselectedEarlyEnd(next, command) {
+			sources.nativeSourceSession = &nativeSourceResolutionSession{ctx: ctx, state: &next, runtime: runtime, sources: sources, purpose: nativeParticipantExecute, actor: command.ActorPlayerID, command: &command}
 			admitted, err = runNativeParticipantSource(ctx, &next, command.ActorPlayerID, &command, runtime, sources, nativeParticipantExecute)
 		}
 	} else {
@@ -786,6 +808,9 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 	next, err = WithQueueIdentities(next)
 	if err != nil {
 		return State{}, nil, Result{}, err
+	}
+	if mixedReplay {
+		return applyNativeMixedPlanningAI(next, command, runtime, sources)
 	}
 	if neutral != "" {
 		return applyNativeSourcePlanningNeutral(next, command, runtime, sources)
@@ -1064,29 +1089,9 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 			return State{}, nil, Result{}, err
 		}
 	}
-	resolverCommand := policyEnvelope(command, next.EventSequence+1)
-	if command.Type == CommandCombat {
-		target, err := prepareArmyCombatTarget(&next, command, runtime)
-		if err != nil {
-			return State{}, nil, Result{}, err
-		}
-		resolverCommand.TargetPlayerID = target.defenderOwner
-	}
-	if command.Type == CommandNuclearAttack && runtime != nil && runtime.NativeNuclearAttack != nil {
-		var request NativeNuclearAttackRequest
-		if err := decodePayload(command.Payload, &request); err != nil {
-			return State{}, nil, Result{}, err
-		}
-		if err := PreflightNativeNuclearAttack(sources.context, next, command.ActorPlayerID, request); err != nil {
-			return State{}, nil, Result{}, err
-		}
-		city, known := cityByID(next, request.TargetCityID)
-		if !known {
-			return State{}, nil, Result{}, ErrNativeNuclearAttackUnavailable
-		}
-		resolverCommand.Hostile = true
-		resolverCommand.ActionClass = "hostile"
-		resolverCommand.TargetPlayerID = city.OwnerID
+	resolverCommand, err := ordinaryPolicyEnvelope(next, command, runtime, sources)
+	if err != nil {
+		return State{}, nil, Result{}, err
 	}
 	if next.Phase.Mode == turns.ModeLongTurn && command.Type == CommandRoundComplete {
 		resolverCommand.Kind = turns.CommandPass
@@ -1123,6 +1128,19 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 		}
 	} else {
 		next = next.WithTurnPolicyState(resolvedPolicy)
+	}
+	if resolverState.SourceOrderedPlanning && nativePlanningStage(next) {
+		refreshNativePlanningDeadline(&next, now)
+	}
+	if resolvedPolicy.Stage == turns.StageSourceReplay {
+		if err := validateNativeMixedPlanningReplay(next, runtime); err != nil {
+			return State{}, nil, Result{}, err
+		}
+		battles, err := advanceNativePlanningHumans(&next, runtime, sources)
+		if err != nil {
+			return State{}, nil, Result{}, err
+		}
+		return finalizeNativePlanningReplay(next, command, "turn.resolved", battles, sources)
 	}
 	if nativeSourceTurnSelected(runtime) {
 		advancesActor := !resolved.Immediate && !resolved.Resolved && resolvedPolicy.ActiveIndex != resolverState.ActiveIndex
@@ -1270,6 +1288,59 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 	return applied, emitted, result, nil
 }
 
+func ordinaryPolicyEnvelope(next State, command Command, runtime *rules.RuntimeRules, sources Sources) (turns.Command, error) {
+	resolverCommand := policyEnvelope(command, next.EventSequence+1)
+	if command.Type == CommandCombat {
+		target, err := prepareArmyCombatTarget(&next, command, runtime)
+		if err != nil {
+			return turns.Command{}, err
+		}
+		resolverCommand.TargetPlayerID = target.defenderOwner
+	}
+	if command.Type == CommandBombard && next.Phase.Mode == turns.ModeHybrid && nativeMixedPlanning(next) {
+		var p bombardPayload
+		if err := decodePayload(command.Payload, &p); err != nil {
+			return turns.Command{}, err
+		}
+		unit, err := ownedUnit(&next, command.ActorPlayerID, p.UnitID)
+		if err != nil {
+			return turns.Command{}, err
+		}
+		targets := bombardEligibleTargets(*unit, bombardTargets(next, command.ActorPlayerID, p.TargetTileID))
+		owner := ""
+		if len(targets) > 0 {
+			owner = targets[0].OwnerID
+			for _, target := range targets[1:] {
+				if target.OwnerID != owner {
+					return turns.Command{}, ErrPhaseRestricted
+				}
+			}
+		} else if city, known := cityByTile(next, p.TargetTileID); known {
+			owner = city.OwnerID
+		}
+		resolverCommand.TargetPlayerID = owner
+		resolverCommand.ActionClass = "hostile"
+		resolverCommand.Hostile = true
+	}
+	if command.Type == CommandNuclearAttack && runtime != nil && runtime.NativeNuclearAttack != nil {
+		var request NativeNuclearAttackRequest
+		if err := decodePayload(command.Payload, &request); err != nil {
+			return turns.Command{}, err
+		}
+		if err := PreflightNativeNuclearAttack(sources.context, next, command.ActorPlayerID, request); err != nil {
+			return turns.Command{}, err
+		}
+		city, known := cityByID(next, request.TargetCityID)
+		if !known {
+			return turns.Command{}, ErrNativeNuclearAttackUnavailable
+		}
+		resolverCommand.Hostile = true
+		resolverCommand.ActionClass = "hostile"
+		resolverCommand.TargetPlayerID = city.OwnerID
+	}
+	return resolverCommand, nil
+}
+
 func policyEnvelope(command Command, receiptSequence int64) turns.Command {
 	if command.Type == CommandPass {
 		return turns.Command{Kind: turns.CommandPass, ActorID: command.ActorPlayerID}
@@ -1286,23 +1357,28 @@ func policyEnvelope(command Command, receiptSequence int64) turns.Command {
 		persisted.IdempotencyKey = persisted.ID
 	}
 	payload, _ := json.Marshal(persisted)
+	class, unitOrArmyID, target := planningOrderMetadata(command)
+	return turns.Command{Kind: turns.CommandAction, ActorID: command.ActorPlayerID, ActionClass: class, UnitOrArmyID: unitOrArmyID, ReceiptSequence: receiptSequence, Hostile: class == "hostile", TargetPlayerID: target, CommandID: persisted.ID, IdempotencyKey: persisted.IdempotencyKey, Payload: payload}
+}
+
+func planningOrderMetadata(command Command) (class, unitOrArmyID, target string) {
 	var metadata struct {
 		UnitID         string `json:"unit_id"`
 		ArmyID         string `json:"army_id"`
 		TargetPlayerID string `json:"target_player_id"`
 	}
 	_ = json.Unmarshal(command.Payload, &metadata)
-	unitOrArmyID := metadata.UnitID
+	unitOrArmyID = metadata.UnitID
 	if unitOrArmyID == "" {
 		unitOrArmyID = metadata.ArmyID
 	}
-	class := "non_hostile"
+	class = "non_hostile"
 	if command.Type == CommandCombat {
 		class = "hostile"
 	} else if command.Type == CommandFoundCity || command.Type == CommandRenameCity || command.Type == CommandDisbandCity || command.Type == CommandQueueProduction || command.Type == CommandCancelProduction || command.Type == CommandEditProduction || command.Type == CommandRushBuy || command.Type == CommandSellBuilding || command.Type == CommandSetGovernor {
 		class = "economic"
 	}
-	return turns.Command{Kind: turns.CommandAction, ActorID: command.ActorPlayerID, ActionClass: class, UnitOrArmyID: unitOrArmyID, ReceiptSequence: receiptSequence, Hostile: class == "hostile", TargetPlayerID: metadata.TargetPlayerID, CommandID: persisted.ID, IdempotencyKey: persisted.IdempotencyKey, Payload: payload}
+	return class, unitOrArmyID, metadata.TargetPlayerID
 }
 
 func decodeQueuedCommand(queued turns.Command) (Command, error) {
@@ -1322,6 +1398,10 @@ func decodeQueuedCommand(queued turns.Command) (Command, error) {
 // preflightPlanningCommand validates mechanics before storing an intent. Every
 // eligible planner can act in this isolated trial, not just ActivePlayerIndex.
 func preflightPlanningCommand(state State, command Command, runtime *rules.RuntimeRules, sources Sources) error {
+	// The isolated mechanics trial has no live planning timer.
+	if state.Policy.Deadline != nil && state.Policy.Deadline.PlanningTurn != 0 {
+		state.Policy.Deadline = nil
+	}
 	if command.Type == CommandNuclearAttack && runtime != nil && runtime.NativeNuclearAttack != nil {
 		var request NativeNuclearAttackRequest
 		if err := decodePayload(command.Payload, &request); err != nil {
@@ -1467,6 +1547,12 @@ func ValidateState(state State) error {
 		return err
 	}
 	if err := validateNativeSourceTurn(state, runtime); err != nil {
+		return err
+	}
+	if d := state.Policy.Deadline; d != nil && d.PlanningTurn != 0 && (d.PlanningTurn != state.Phase.Turn || !nativePlanningStage(state) || !nativeMixedPlanning(state) || nextNativePlanningHuman(state) != d.PlayerID || state.Phase.ResolutionLocked) {
+		return errors.New("invalid native planning deadline")
+	}
+	if err := validateNativeMixedPlanningReplay(state, runtime); err != nil {
 		return err
 	}
 	if err := validateSourceCellEnvironments(state); err != nil {
@@ -1738,7 +1824,7 @@ func validateTradeRoutes(state State) error {
 }
 
 func validateTurnPolicyState(policy TurnPolicyState, players map[string]bool) error {
-	if policy.Stage != "" && policy.Stage != turns.StagePlanning && policy.Stage != turns.StageConflict {
+	if policy.Stage != "" && policy.Stage != turns.StagePlanning && policy.Stage != turns.StageConflict && policy.Stage != turns.StageSourceReplay {
 		return fmt.Errorf("unsupported turn policy stage %q", policy.Stage)
 	}
 	if policy.ComponentIndex < 0 || policy.Recalculations < 0 {

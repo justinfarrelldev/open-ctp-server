@@ -685,7 +685,18 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 			city.ProductionOptions = inspector.ProductionOptions(city.ID, playerID, canEdit)
 		}
 	}
-	result.LegalActions, err = legalActions(ctx, state, result, playerID, inspector)
+	// Locked replay stays closed to public planning. Only the controller-only
+	// projection at the selected AI's actual callback needs ordinary body advice
+	// to compute its source policy result; advice is not command admission.
+	sourceReplayAdvice := false
+	if controllerInspector != nil && state.Policy.Stage == turns.StageSourceReplay {
+		actor, _ := engine.NativePlanningAIWorkerActor(state)
+		if actor == playerID {
+			frontier := state.NativeSourceTurn.Events
+			sourceReplayAdvice = frontier.Current != nil && frontier.Pause != engine.NativeSourcePauseAwaitOutcome
+		}
+	}
+	result.LegalActions, err = legalActions(ctx, state, result, playerID, inspector, sourceReplayAdvice)
 	if err != nil {
 		return Projection{}, err
 	}
@@ -1009,8 +1020,8 @@ func projectionAdvanceAvailable(nation engine.Nation, runtime rules.RuntimeRules
 	return engine.CanResearchAdvance(nation, runtime, advanceID)
 }
 
-func legalActions(ctx context.Context, state engine.State, projection Projection, playerID string, inspector *engine.Inspector) ([]ActionProjection, error) {
-	if !viewerCanAct(state, projection, playerID) {
+func legalActions(ctx context.Context, state engine.State, projection Projection, playerID string, inspector *engine.Inspector, sourceReplayAdvice bool) ([]ActionProjection, error) {
+	if !sourceReplayAdvice && !viewerCanAct(state, projection, playerID) {
 		return nil, nil
 	}
 	actions := make([]ActionProjection, 0)
@@ -1019,7 +1030,7 @@ func legalActions(ctx context.Context, state engine.State, projection Projection
 		if projection.PlanningStatus == PlanningStatusQueued && !managementTimingEnabled(projection) && !physicalQueueAdvertisementEnabled(projection) {
 			return actions, nil
 		}
-	} else {
+	} else if !sourceReplayAdvice {
 		actions = append(actions, action(engine.CommandPass, "pass", playerID, "", map[string]any{}, nil))
 	}
 	if projection.PlanningStatus == PlanningStatusQueued {
@@ -1154,7 +1165,10 @@ func ProductionEditsAuthorized(state engine.State, playerID string) bool {
 }
 
 func viewerCanAct(state engine.State, projection Projection, playerID string) bool {
-	if state.Terminal.Ended || state.Phase.ResolutionLocked || playerID == "" {
+	if state.Phase.ResolutionLocked {
+		return engine.NativePlanningConflictActor(state, playerID)
+	}
+	if state.Terminal.Ended || playerID == "" {
 		return false
 	}
 	eligible := false

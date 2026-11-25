@@ -233,43 +233,8 @@ func TestNativeSourcePlanningNeutralDirectorEndQueuesFirstHumanBeginInNextYear(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	positionNativeSourcePlanningAfterBegin(t, &state, "neutral")
-	// Position a component fixture at the last matching callback; matching and
-	// AI policy are not under test. Use the real Director request/dispatch and
-	// run the ordinary engine admission and End chain from that frontier.
-	ctx := context.Background()
-	runtime := mustNativeBirthRuntime(t, state)
-	cycles, err := nativeSourceMatchingCycles(runtime)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := state.NativeSourceTurn
-	cursor := nationForID(&state, "nation-barbarian").NativeParticipant
-	cursor.Phase = NativeParticipantPhaseMap
 	nationForID(&state, "nation-planner").NativeParticipant.Phase = NativeParticipantPhaseMap
-	h.Generation++
-	h.Stage = NativeSourceStageCallback
-	h.Events.Current = &NativeSourceEvent{Serial: h.Events.NextSerial, Kind: NativeSourceEventProcessMatches, Actor: "neutral", Turn: 1, PlayerRound: 1, MatchCycle: cycles - 1, Callback: NativeSourceCallbackMatchResources, CallbackOrdinal: 1, CallbackFrameGeneration: h.Generation}
-	h.Events.NextSerial++
-	cause, err := CurrentNativeSourceCallbackReference(state, "neutral", NativeSourceCallbackMatchResources)
-	if err != nil {
-		t.Fatal(err)
-	}
-	session := nativeSourceResolutionSession{ctx: ctx, state: &state, actor: "neutral", runtime: runtime, processing: true, purpose: nativeParticipantExecute}
-	if err := session.requestSourceDirectorEnd(cause); err != nil {
-		t.Fatal(err)
-	}
-	if err := session.finishCurrentSourceEvent(); err != nil {
-		t.Fatal(err)
-	}
-	work, err := NewAIPlayerWork("neutral", 1, 1, []byte(`{"schema":"ctp2-2003-ai-controller-v1"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	command := Command{SchemaVersion: CommandSchemaV1, ID: "director-end", IdempotencyKey: "director-end", ActorPlayerID: "neutral", Type: CommandPass, Payload: []byte(`{}`), AI: &AIWorkTransition{Next: work}}
-	sources.PrepareNativeParticipantProgress = func(_ State, r NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
-		return NewNativeParticipantPolicyAdmission(r, NativeParticipantPolicyProposeBody, &NativeParticipantPolicyBody{Type: CommandPass, Payload: command.Payload, CommandID: command.ID, Work: command.AI})
-	}
+	command, cause := positionNativePlanningDirectorSubmission(t, &state, "neutral", &sources)
 	next, events, _, err := Apply(state, command, state.Rules, sources)
 	if err != nil || len(events) != 1 || events[0].Type != EventNativeActorEnded || events[0].CommandID != command.ID || events[0].ActorPlayerID != "neutral" {
 		t.Fatalf("real Director End did not emit its own receipt: %v %v", err, events)
@@ -696,4 +661,45 @@ func positionNativeSourcePlanningAfterBegin(t *testing.T, state *State, actor st
 	if err := session.runPollutionTurnEvent(); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func positionNativePlanningDirectorSubmission(t *testing.T, state *State, actor string, sources *Sources) (Command, NativeSourceCallbackReference) {
+	t.Helper()
+	positionNativeSourcePlanningAfterBegin(t, state, actor)
+	// Position a component fixture at the last matching callback; matching and
+	// AI policy are not under test. Use the real Director request/dispatch and
+	// run the ordinary engine admission and End chain from that frontier.
+	ctx := context.Background()
+	runtime := mustNativeBirthRuntime(t, *state)
+	cycles, err := nativeSourceMatchingCycles(runtime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := state.NativeSourceTurn
+	cursor := nationForID(state, nationForPlayer(*state, actor)).NativeParticipant
+	cursor.Phase = NativeParticipantPhaseMap
+	h.Generation++
+	h.Stage = NativeSourceStageCallback
+	h.Events.Current = &NativeSourceEvent{Serial: h.Events.NextSerial, Kind: NativeSourceEventProcessMatches, Actor: actor, Turn: state.Phase.Turn, PlayerRound: 1, MatchCycle: cycles - 1, Callback: NativeSourceCallbackMatchResources, CallbackOrdinal: 1, CallbackFrameGeneration: h.Generation}
+	h.Events.NextSerial++
+	cause, err := CurrentNativeSourceCallbackReference(*state, actor, NativeSourceCallbackMatchResources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := nativeSourceResolutionSession{ctx: ctx, state: state, actor: actor, runtime: runtime, processing: true, purpose: nativeParticipantExecute}
+	if err := session.requestSourceDirectorEnd(cause); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.finishCurrentSourceEvent(); err != nil {
+		t.Fatal(err)
+	}
+	work, err := NewAIPlayerWork(actor, state.Phase.Turn, 1, []byte(`{"schema":"ctp2-2003-ai-controller-v1"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := Command{SchemaVersion: CommandSchemaV1, ID: "director-end", IdempotencyKey: "director-end", ActorPlayerID: actor, Type: CommandPass, Payload: []byte(`{}`), AI: &AIWorkTransition{Next: work}}
+	sources.PrepareNativeParticipantProgress = func(_ State, r NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
+		return NewNativeParticipantPolicyAdmission(r, NativeParticipantPolicyProposeBody, &NativeParticipantPolicyBody{Type: CommandPass, Payload: command.Payload, CommandID: command.ID, Work: command.AI})
+	}
+	return command, cause
 }

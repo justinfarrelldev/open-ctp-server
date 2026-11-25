@@ -135,6 +135,9 @@ func PrepareNativeParticipantSource(ctx context.Context, state State, actor stri
 	if !known || player.Controller != ControllerAI || player.Lifecycle != PlayerActive || state.Terminal.Ended {
 		return State{}, nil, ErrNativeSourceFrameUnavailable
 	}
+	if due, handled := NativePlanningAIWorkerActor(state); handled && due != actor {
+		return State{}, nil, ErrPhaseRestricted
+	}
 	next, err := canonicalClone(state)
 	if err != nil {
 		return State{}, nil, err

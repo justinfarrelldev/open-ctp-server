@@ -114,7 +114,7 @@ func TestPlanningDeadlineAndHybridConflictBranches(t *testing.T) {
 		action("player-a", "economic", "unit-1", 8),
 		action("player-a", "economic", "unit-1", 7),
 	}
-	sortCommands(commands)
+	SortCommands(commands)
 	if commands[0].ReceiptSequence != 7 {
 		t.Fatalf("receipt sequence tie-break = %#v", commands)
 	}

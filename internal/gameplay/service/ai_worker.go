@@ -114,7 +114,7 @@ func (w *AIWorker) findDuePlayers() ([]dueAIPlayer, error) {
 			if err := json.Unmarshal(aggregate.CanonicalStateJSON, &state); err != nil {
 				return nil, err
 			}
-			state.Revision = aggregate.Revision
+			applySchedulingHints(&state, aggregate)
 			if due := dueAIPlayersForState(gameID, state); len(due) > 0 {
 				return due, nil
 			}
@@ -134,14 +134,23 @@ func (w *AIWorker) findDuePlayers() ([]dueAIPlayer, error) {
 		if err := json.Unmarshal(aggregate.CanonicalStateJSON, &state); err != nil {
 			return nil, fmt.Errorf("decoding started gameplay state for AI worker game %d: %w", aggregate.GameID, err)
 		}
-		state.Revision = aggregate.Revision
+		applySchedulingHints(&state, aggregate)
 		due = append(due, dueAIPlayersForState(aggregate.GameID, state)...)
 	}
 	return due, nil
 }
 
+// Scheduling projections carry the selected id, not the private event graph.
+// This hint is never passed to command execution or canonical restore.
+func applySchedulingHints(state *engine.State, a gameplaystore.StartedAggregate) {
+	state.Revision = a.Revision
+	if state.NativeSourceTurn == nil && a.NativeSelectedActor != "" {
+		state.NativeSourceTurn = &engine.NativeSourceTurnState{Events: &engine.NativeSourceEventFrontier{SelectedActor: a.NativeSelectedActor}}
+	}
+}
+
 func dueAIPlayersForState(gameID int64, state engine.State) []dueAIPlayer {
-	if gameID < 1 || state.Terminal.Ended || state.Phase.ResolutionLocked {
+	if gameID < 1 || state.Terminal.Ended {
 		return nil
 	}
 	activeAI := activeAIPlayers(state)
@@ -153,6 +162,9 @@ func dueAIPlayersForState(gameID int64, state engine.State) []dueAIPlayer {
 			return nil
 		}
 		return []dueAIPlayer{{GameID: gameID, Revision: state.Revision, PlayerID: actor}}
+	}
+	if state.Phase.ResolutionLocked {
+		return nil
 	}
 	mode := state.Phase.Mode
 	if mode == "sequential" || mode == "long_turn" {

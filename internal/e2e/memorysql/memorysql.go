@@ -15,6 +15,18 @@ import (
 	"time"
 )
 
+const dueGameplayDeadlinesSQL = `SELECT game_id, revision,
+ canonical_state_json #>> '{policy,deadline,player_id}' AS player_id,
+ (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint AS deadline_at,
+ COALESCE((canonical_state_json #>> '{policy,deadline,planning_turn}')::int,0) AS planning_turn
+ FROM world_turn_states WHERE state_schema_version = 1
+ AND COALESCE(canonical_state_json #>> '{terminal,ended}','false') = 'false'
+ AND (canonical_state_json #>> '{phase,mode}' = 'long_turn' OR
+ (canonical_state_json #>> '{phase,mode}' IN ('hybrid','simultaneous') AND
+ canonical_state_json #>> '{policy,deadline,planning_turn}' = canonical_state_json #>> '{phase,turn}'))
+ AND (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint <= $1
+ ORDER BY deadline_at, game_id`
+
 const DriverName = "e2e-memory"
 
 var (
@@ -191,18 +203,28 @@ func (c *conn) query(query string, args []driver.NamedValue) (driver.Rows, error
 			return values[i][2].(string) < values[j][2].(string)
 		})
 		return &rows{columns: []string{"game_id", "revision", "player_id"}, values: values}, nil
-	case "select game_id, revision, canonical_state_json #>> '{policy,deadline,player_id}' as player_id, (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint as deadline_at from world_turn_states where state_schema_version = 1 and canonical_state_json #>> '{phase,mode}' = 'long_turn' and (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint <= $1 order by deadline_at asc, game_id asc":
+	case normalize(dueGameplayDeadlinesSQL), "select game_id, revision, canonical_state_json #>> '{policy,deadline,player_id}' as player_id, (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint as deadline_at from world_turn_states where state_schema_version = 1 and canonical_state_json #>> '{phase,mode}' = 'long_turn' and (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint <= $1 order by deadline_at asc, game_id asc":
+		gameplay := normalized == normalize(dueGameplayDeadlinesSQL)
+		columns := []string{"game_id", "revision", "player_id", "deadline_at"}
+		if gameplay {
+			columns = append(columns, "planning_turn")
+		}
 		now := intArg(args, 0)
 		values := make([][]driver.Value, 0)
 		for gameID, turn := range c.store.turns {
 			var state struct {
+				Terminal struct {
+					Ended bool `json:"ended"`
+				} `json:"terminal"`
 				Phase struct {
+					Turn int    `json:"turn"`
 					Mode string `json:"mode"`
 				} `json:"phase"`
 				Policy struct {
 					Deadline *struct {
-						PlayerID string `json:"player_id"`
-						AtUnix   int64  `json:"at_unix"`
+						PlanningTurn int    `json:"planning_turn"`
+						PlayerID     string `json:"player_id"`
+						AtUnix       int64  `json:"at_unix"`
 					} `json:"deadline"`
 				} `json:"policy"`
 			}
@@ -210,15 +232,24 @@ func (c *conn) query(query string, args []driver.NamedValue) (driver.Rows, error
 			if !ok {
 				canonical = string(turn[12].([]byte))
 			}
-			if json.Unmarshal([]byte(canonical), &state) != nil || state.Phase.Mode != "long_turn" || state.Policy.Deadline == nil || state.Policy.Deadline.AtUnix > int64(now) {
+			if json.Unmarshal([]byte(canonical), &state) != nil || state.Policy.Deadline == nil || state.Policy.Deadline.AtUnix > int64(now) {
 				continue
 			}
-			values = append(values, []driver.Value{int64(gameID), turn[10], state.Policy.Deadline.PlayerID, state.Policy.Deadline.AtUnix})
+			d := state.Policy.Deadline
+			planning := gameplay && d.PlanningTurn > 0 && d.PlanningTurn == state.Phase.Turn && (state.Phase.Mode == "hybrid" || state.Phase.Mode == "simultaneous")
+			if gameplay && state.Terminal.Ended || state.Phase.Mode != "long_turn" && !planning {
+				continue
+			}
+			row := []driver.Value{int64(gameID), turn[10], d.PlayerID, d.AtUnix}
+			if gameplay {
+				row = append(row, int64(d.PlanningTurn))
+			}
+			values = append(values, row)
 		}
 		sort.Slice(values, func(i, j int) bool {
 			return intArgFromValue(values[i][3]) < intArgFromValue(values[j][3]) || intArgFromValue(values[i][3]) == intArgFromValue(values[j][3]) && intArgFromValue(values[i][0]) < intArgFromValue(values[j][0])
 		})
-		return &rows{columns: []string{"game_id", "revision", "player_id", "deadline_at"}, values: values}, nil
+		return &rows{columns: columns, values: values}, nil
 	case "select state.game_id, state.revision, state.canonical_state_json::text as canonical_state_json from world_turn_states as state join games on games.id = state.game_id where state.state_schema_version = 1 and games.status = 'started' order by state.game_id asc":
 		values := make([][]driver.Value, 0)
 		for gameID, turn := range c.store.turns {

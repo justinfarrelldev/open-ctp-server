@@ -8,6 +8,7 @@ import (
 
 	gameplayai "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
 	gameplaystore "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
 )
 
@@ -186,4 +187,28 @@ func (d *fakeAIDriver) Drive(ctx context.Context, gameID int64, playerID string,
 		return gameplayai.Result{}, d.err
 	}
 	return d.result, nil
+}
+
+func TestNativeMixedPlanningSchedulesOnlyTheLockedSourceActor(t *testing.T) {
+	human, first, second, neutral := 1, 2, 3, 0
+	state := aiWorkerState("simultaneous", 0, &engine.TurnPolicyState{Stage: "planning"}, []engine.Player{
+		{ID: "human", Controller: engine.ControllerHuman, Lifecycle: engine.PlayerActive, NativeIndex: &human},
+		{ID: "first", Controller: engine.ControllerAI, Lifecycle: engine.PlayerActive, NativeIndex: &first},
+		{ID: "second", Controller: engine.ControllerAI, Lifecycle: engine.PlayerActive, NativeIndex: &second},
+		{ID: "neutral", Controller: engine.ControllerAI, Lifecycle: engine.PlayerActive, NativeIndex: &neutral},
+	}, []string{"human", "first", "second", "neutral"})
+	state.Barbarians = &engine.BarbarianState{PlayerID: "neutral"}
+	state.NativeSourceTurn = &engine.NativeSourceTurnState{Events: &engine.NativeSourceEventFrontier{SelectedActor: "human"}}
+	if due := dueAIPlayersForState(44, state); len(due) != 0 {
+		t.Fatalf("AI drove before the human closed planning: %v", due)
+	}
+	state.Phase.ResolutionLocked = true
+	state.Policy.Stage = turns.StageSourceReplay
+	for i, actor := range []string{"first", "second", "neutral"} {
+		state.Phase.ActivePlayerIndex = i + 1
+		state.NativeSourceTurn.Events.SelectedActor = actor
+		if due := dueAIPlayersForState(44, state); len(due) != 1 || due[0].PlayerID != actor {
+			t.Fatalf("want only selected AI %q, got %v", actor, due)
+		}
+	}
 }

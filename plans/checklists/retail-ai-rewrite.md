@@ -367,7 +367,7 @@ Two further server observation/preview requests are also required (no client edi
 ## Full replacement — not covered by navigation compatibility tests
 - [x] Actual native participant constructor foundation RED/GREEN/refactor/review: optional closed base64 canonical source catalog/government-order capability with full external reference closure, same shared-source RNG and source InitPlayer advances/offers/research BEFORE each actual gender, literal source government1/eligible/no-eligible/science/material20/WAR initialization, source0 explicit male and validated actual creation slots. Human/AI use shared controller-neutral ordinary setup; actual late neutral errors propagate through ruin/annual transaction without copied live history or partial state/RNG/IDs/events. Full/selected/actual-PG/seven-package race/vet/freeze410 pass. Actual game startup/source cursor/all-family authority/default activation and whole native games remain OPEN. [Evidence](../../docs/retail-ai-native-controller.md).
 - [x] Integrate the admitted/pinned complete retail AI schemas and reference closure into the opt-in activated controller. The generated-world Driver committed an ordinary command under the selected catalog and locked work CAS. [Activation and evidence](../../docs/native-catalog-activation.md). Default activation and complete gameplay remain separate.
-- [ ] Versioned persistent AI memory, complete action sequencing and save/replay migration policy.
+- [x] Versioned persistent AI memory, complete action sequencing and save/replay migration policy. Source-ordered simultaneous/hybrid replay retains queued human actions and commits each AI body with its original work receipt. [Replay, migration boundaries and verification](native-mixed-planning-replay.md).
   - [x] Join the supported same-year hybrid entry after ordinary planning
     replay: end the actual selected human who is outside the conflict, then
     retain the next source actor's real Begin without fabricating a PASS or
@@ -379,7 +379,7 @@ Two further server observation/preview requests are also required (no client edi
     new-year callbacks, with neutral excluded only from the human quorum.
     The worker schedules neutral only after the real handoff; the neutral's
     own Director PASS advances to the new human Begin. Mixed-controller
-    planning and unsupported intervening Begin chains remain open.
+    planning is now covered by the versioned replay stage above.
   - [x] Advance to the next hybrid conflict component when the actual
     source End picks its first human and earlier members have ended this year.
     Keep neutral out of the human quorum without skipping its source slot.

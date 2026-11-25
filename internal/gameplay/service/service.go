@@ -38,6 +38,7 @@ const (
 )
 
 type CommandRequest struct {
+	deadline *store.DueDeadline
 	// Internal AI gateway only; unavailable to HTTP/JSON command envelopes.
 	AI               *engine.AIWorkTransition `json:"-"`
 	GameID           int64
@@ -222,6 +223,9 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		if _, exists := statePlayer(state, canonicalActor); exists {
 			actorID = canonicalActor
 		}
+	}
+	if d := request.deadline; d != nil && !deadlineMatches(state, actorID, request.Type, *d, s.sources.Clock.Now()) {
+		return Result{}, commandError(409, "gameplay deadline changed")
 	}
 	if err := validateAuthority(state, actorID, controller, request.Type); err != nil {
 		actor, known := statePlayer(state, actorID)
