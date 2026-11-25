@@ -156,7 +156,7 @@ func (i *Inspector) currentCityYield(cityID, actor string) (Yield, error) {
 			}
 		}
 	} else {
-		value, err = cityYieldWithRuntime(i.state, *city, i.runtime)
+		value, err = cityYieldForProduction(i.state, *city, i.runtime)
 	}
 	if err != nil {
 		return Yield{}, err

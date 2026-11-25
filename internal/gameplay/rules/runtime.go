@@ -1044,6 +1044,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 	if err := ValidateCityTerritory(runtime.CityTerritory); err != nil {
 		return err
 	}
+	if runtime.CityTerritory != nil && runtime.CityTerritory.Collection != nil && runtime.Movement.CityCenterYieldVersion != AdditiveCityCenterYieldVersion {
+		return errors.New("source city collection requires additive cell yields")
+	}
 	if err := validateRuntimeProjectionVictory(runtime.Victory); err != nil {
 		return err
 	}

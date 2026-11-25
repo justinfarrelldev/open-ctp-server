@@ -1,6 +1,8 @@
 package rules
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
@@ -13,6 +15,7 @@ type RuntimeCityTerritory struct {
 	BorderIntRadius     int                        `json:"border_int_radius"`
 	BorderSquaredRadius int                        `json:"border_squared_radius"`
 	Sizes               []RuntimeCityInfluenceSize `json:"sizes"`
+	Collection          *RuntimeCityCollection     `json:"collection,omitempty"`
 }
 
 type RuntimeCityInfluenceSize struct {
@@ -34,9 +37,28 @@ func (p RuntimeCityTerritory) SizeForPopulation(population int) RuntimeCityInflu
 	return RuntimeCityInfluenceSize{}
 }
 
+func (p *RuntimeCityTerritory) UnmarshalJSON(raw []byte) error {
+	var next RuntimeCityTerritory
+	required := map[string]any{"version": &next.Version, "border_int_radius": &next.BorderIntRadius, "border_squared_radius": &next.BorderSquaredRadius, "sizes": &next.Sizes}
+	if err := decodeRuntimeObject(raw, required, map[string]any{"collection": &next.Collection}, "city territory"); err != nil {
+		return err
+	}
+	if err := ValidateCityTerritory(&next); err != nil {
+		return err
+	}
+	*p = next
+	return nil
+}
+
 func ValidateCityTerritory(p *RuntimeCityTerritory) error {
 	if p == nil {
 		return nil
+	}
+	if err := validateCityCollection(p.Collection); err != nil {
+		return err
+	}
+	if p.Collection != nil && len(p.Collection.MaxWorkers) != len(p.Sizes) {
+		return errors.New("source worker thresholds must correspond to city-size rows")
 	}
 	validRadius := func(i, s int) bool { return i >= 0 && i <= 64 && s >= 0 && s <= 2*i*i }
 	if p.Version != CityTerritoryVersion || p.BorderIntRadius < 1 || !validRadius(p.BorderIntRadius, p.BorderSquaredRadius) || len(p.Sizes) == 0 {
@@ -91,11 +113,12 @@ func loadRetailCityTerritory(directory string) (*RuntimeCityTerritory, error) {
 		return nil, err
 	}
 	p := &RuntimeCityTerritory{Version: CityTerritoryVersion, BorderIntRadius: values["BORDER_INT_RADIUS"], BorderSquaredRadius: values["BORDER_SQUARED_RADIUS"]}
+	workers := make([]int, 0, len(records))
 	for _, record := range records {
 		values := map[string]int{}
 		for _, field := range record.Fields {
 			switch field.Key {
-			case "Population", "IntRadius", "SquaredRadius":
+			case "Population", "IntRadius", "SquaredRadius", "MaxWorkers":
 				if _, seen := values[field.Key]; seen || len(field.Values) != 1 || len(field.Fields) != 0 {
 					return nil, errors.New("city influence radius is malformed or duplicated")
 				}
@@ -106,10 +129,20 @@ func loadRetailCityTerritory(directory string) (*RuntimeCityTerritory, error) {
 				values[field.Key] = value
 			}
 		}
+		if workersForSize, present := values["MaxWorkers"]; present {
+			workers = append(workers, workersForSize)
+			delete(values, "MaxWorkers")
+		}
 		if len(values) != 3 {
 			return nil, errors.New("city influence radius/threshold is missing")
 		}
 		p.Sizes = append(p.Sizes, RuntimeCityInfluenceSize{ID: record.ID, Population: values["Population"], IntRadius: values["IntRadius"], SquaredRadius: values["SquaredRadius"]})
+	}
+	// A custom catalog with no worker fields has no collection policy; a
+	// partially specified family is rejected by the row-correspondence check.
+	if len(workers) != 0 {
+		sum := sha256.Sum256(data)
+		p.Collection = &RuntimeCityCollection{Version: SourceCityCollectionVersion, CitySizeSHA256: hex.EncodeToString(sum[:]), MaxWorkers: workers}
 	}
 	if err := ValidateCityTerritory(p); err != nil {
 		return nil, err
@@ -122,6 +155,7 @@ func cloneCityTerritory(p *RuntimeCityTerritory) *RuntimeCityTerritory {
 		return nil
 	}
 	clone := *p
+	clone.Collection = cloneCityCollection(p.Collection)
 	clone.Sizes = append([]RuntimeCityInfluenceSize(nil), p.Sizes...)
 	return &clone
 }

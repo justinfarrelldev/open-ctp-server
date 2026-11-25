@@ -83,15 +83,12 @@ Two further server observation/preview requests are also required (no client edi
   startup, including nonnative path; actual caps/effects/defaults, all modes/
   controllers and first-turn/spending/accrual/receipt/reconnect/privacy evidence.
   See [player fiscal initialization](../../docs/player-fiscal-initialization.md).
-- [ ] Source resource collection beyond additive city center on playable new-game
+- [x] Source resource collection beyond additive city center on playable new-game
   economy; actual radii/worker/slave/specialist/overlap/modifiers/goods/support/PW,
   effective server city rates/prices/forecasts and execution/privacy agreement.
-  WORKING source terrain collection now selects actual worker/radius tables on
-  fresh retail startup without activating native economy/events. Real ordinary
-  founding, source full/partial ceil utilization, slaves/specialists/physical
-  overlap, forecasts/production and four-mode HTTP/TEMP SQL PW/accrual/replay
-  pass. Goods, complete modifiers/support/privacy/rollback, whole performance,
-  native/Driver and coherent publication remain open; [details](source-city-collection.md).
+  Fresh retail games use source worker thresholds and actual city claims. The
+  shared owner quote and production debit support before public works. Full native
+  economy and whole-turn performance remain separate. [Details](source-city-collection.md).
 
 - [x] Queue-independent authoritative effective production/candidate forecasts:
   actual adjusted prices, full-cost versus head-stock, stalled/unknown states,

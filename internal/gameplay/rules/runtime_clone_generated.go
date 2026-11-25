@@ -513,6 +513,20 @@ var _ = func(v RuntimeCalendarPeriod) {
 		YearsPerTurn int
 	}(v)
 }
+var _ = func(v RuntimeCityCollection) {
+	_ = struct {
+		Version        string
+		CitySizeSHA256 string
+		MaxWorkers     []int
+	}(v)
+}
+
+func runtimeOwnRuntimeCityCollection(v RuntimeCityCollection) RuntimeCityCollection {
+	out := v
+	out.MaxWorkers = runtimeOwnBulkSlice(v.MaxWorkers)
+	return out
+}
+
 var _ = func(v RuntimeCityInfluenceSize) {
 	_ = struct {
 		ID            string
@@ -541,12 +555,14 @@ var _ = func(v RuntimeCityTerritory) {
 		BorderIntRadius     int
 		BorderSquaredRadius int
 		Sizes               []RuntimeCityInfluenceSize
+		Collection          *RuntimeCityCollection
 	}(v)
 }
 
 func runtimeOwnRuntimeCityTerritory(v RuntimeCityTerritory) RuntimeCityTerritory {
 	out := v
 	out.Sizes = runtimeOwnBulkSlice(v.Sizes)
+	out.Collection = runtimeOwnPointer(v.Collection, runtimeOwnRuntimeCityCollection)
 	return out
 }
 

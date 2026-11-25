@@ -939,7 +939,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "379f0ee216a6d8fef79265f23ab83e866b942be2deb80e1cf87e2e20aa01f994"
+      "sha256": "950b1e06f5ecae4f5584d6d6f8d54f5b375d542f1bf5750bdf2c7a3927c53799"
     },
     {
       "path": "internal/gameplay/engine/city_center_yield.go",
@@ -1071,7 +1071,7 @@
     },
     {
       "path": "internal/gameplay/engine/economic_forecast.go",
-      "sha256": "944f85a63d4fdcb1973c5a94cade304aad8a198b080263ec4bf63a121540497d"
+      "sha256": "46f7d272f2df2df730c548818ef1dffcf7d21b8bb02511e1a85cea111f293297"
     },
     {
       "path": "internal/gameplay/engine/engine.go",
@@ -1091,7 +1091,7 @@
     },
     {
       "path": "internal/gameplay/engine/forecasts.go",
-      "sha256": "0e5ebc772194e2db475510251fbfd56dd50b7d9c5f4793a1828d198cfa91732f"
+      "sha256": "642dc8ceb824894a4931d843a2e3cc48765145baf4e3885562c21de2907183aa"
     },
     {
       "path": "internal/gameplay/engine/global_pollution_observation.go",
@@ -1583,7 +1583,7 @@
     },
     {
       "path": "internal/gameplay/engine/ruins.go",
-      "sha256": "68e6ccf0810b1fd88a0c1865c2341a93c7005a4a6adf97f20465366a787b5572"
+      "sha256": "8184b603e7b22f131c38b3c83c08d52026db9027cf4e38ed9417fa18d093537f"
     },
     {
       "path": "internal/gameplay/engine/settlement_site.go",
@@ -1600,6 +1600,14 @@
     {
       "path": "internal/gameplay/engine/source_cell_stack_movement.go",
       "sha256": "ebaa282ebe6ec1ff73179bb6063b2dc4986755daa0615eb8b1b026c62ff66d64"
+    },
+    {
+      "path": "internal/gameplay/engine/source_city_collection.go",
+      "sha256": "e44e460d0295704ee71e180b73b09bfba06c79e9f361dd22378dd6e6cfadae5a"
+    },
+    {
+      "path": "internal/gameplay/engine/source_city_production.go",
+      "sha256": "1515409dd48a2af034a7d84abd428cbfadf3d2113fda0562107d4af748b93c3b"
     },
     {
       "path": "internal/gameplay/engine/source_movement_permission.go",
@@ -1702,6 +1710,10 @@
       "sha256": "cf6b4035ad1cb7a46ecdfd2d2699e89ba78f3b602d9cc32b95b30120f662e998"
     },
     {
+      "path": "internal/gameplay/rules/city_collection.go",
+      "sha256": "5455de5db2cbb2975736b2cba13aa78f150764f96b27c8656c2e8173278b88c5"
+    },
+    {
       "path": "internal/gameplay/rules/city_defense.go",
       "sha256": "015b18deeb7d018b5f20dd402a6c3a70ebb7fa21915d3098e6bb4eb4d3d385c2"
     },
@@ -1711,7 +1723,7 @@
     },
     {
       "path": "internal/gameplay/rules/city_territory.go",
-      "sha256": "839bf5bd44b42f1aaaab4619b83caf5dab515486fe544e3181eeacb2ba4c24ee"
+      "sha256": "5ebb4c7badbdbb009c4917003983e9eb5a4ec95beed2aecc449a57bb53846b3d"
     },
     {
       "path": "internal/gameplay/rules/definitions.go",
@@ -1983,7 +1995,7 @@
     },
     {
       "path": "internal/gameplay/rules/required_object.go",
-      "sha256": "c1d4fd088ee801aa9d66833b32c22144fb0751aef3d0ae887ed04983aa9ae58b"
+      "sha256": "9fc1d55c108fc84851478c57fce317e765b95908aadc363e61532dbc16dcc44d"
     },
     {
       "path": "internal/gameplay/rules/research_goal_aliases.go",
@@ -2031,11 +2043,11 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "05e31e2fd61eb56fdc5d81775ca6f61f37ecede2ab03ee6832289234fa284f00"
+      "sha256": "b3b2ea01f03a0e900205adaece47ccce20f59665e768b2f1f0331997348e2318"
     },
     {
       "path": "internal/gameplay/rules/runtime_clone_generated.go",
-      "sha256": "fb19979d26456abcbc9312d80fff0bfd1ef172bdbe8ea796511cdf6525c2da83"
+      "sha256": "f375f7fcf675b170b189feea21bcc4d5dab41e35e4df94cba8dee02d311b0143"
     },
     {
       "path": "internal/gameplay/rules/runtime_policy_profiles_json.go",

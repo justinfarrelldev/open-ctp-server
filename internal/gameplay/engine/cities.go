@@ -614,7 +614,7 @@ func setSpecialistsContext(ctx context.Context, state *State, actor string, payl
 	if !ok || city.OwnerID != actor {
 		return errors.New("city is unavailable")
 	}
-	if runtime != nil && (runtime.PopulationVersion == rules.SharedPopulationVersion || runtime.NativeEconomy != nil) {
+	if runtime != nil && (runtime.PopulationVersion == rules.SharedPopulationVersion || runtime.NativeEconomy != nil || sourceCityCollectionSelected(runtime)) {
 		if _, err := conservedPopulation(*city, payload.Specialists); err != nil {
 			return err
 		}
@@ -714,7 +714,7 @@ func foundCityContext(ctx context.Context, state *State, actor string, payload F
 	tileID := unit.TileID
 	cityTypeID := unit.SettleCityTypeID
 	population, buildings := foundedCitySeed(unit.Effects)
-	city := City{ID: payload.CityID, TypeID: cityTypeID, Name: payload.Name, OwnerID: actor, FounderID: actor, TileID: tileID, Population: population, Buildings: buildings, Goods: cityGoodsInRadius(*state, tileID)}
+	city := City{ID: payload.CityID, TypeID: cityTypeID, Name: payload.Name, OwnerID: actor, FounderID: actor, TileID: tileID, Population: population, Buildings: buildings, Goods: initialCityGoods(*state, tileID, runtime)}
 	if err := recordProductionTurnBaseline(state, &city, runtime); err != nil {
 		return err
 	}
@@ -1396,7 +1396,8 @@ func recalculateRoundForCompletedTurn(state State, completedTurn int) (State, er
 		}
 	}
 	var legacyGoods *legacyCityGoods
-	if annual == nil {
+	sourceCollection := sourceCityCollectionSelected(runtime)
+	if annual == nil && !sourceCollection {
 		legacyGoods = prepareLegacyCityGoods(next)
 	}
 	for _, cityID := range cityOrder {
@@ -1406,10 +1407,12 @@ func recalculateRoundForCompletedTurn(state State, completedTurn int) (State, er
 		}
 		if annual != nil {
 			city.Goods = annual.cityGoods(city.TileID)
-		} else if legacyGoods != nil {
-			city.Goods = legacyGoods.goods(next, city.TileID)
-		} else {
-			city.Goods = cityGoodsInRadius(next, city.TileID)
+		} else if !sourceCollection {
+			if legacyGoods != nil {
+				city.Goods = legacyGoods.goods(next, city.TileID)
+			} else {
+				city.Goods = cityGoodsInRadius(next, city.TileID)
+			}
 		}
 		if !ownerProductionCadence(runtime) {
 			if err := beginCityProduction(&next, cityID, runtime, annual); err != nil {
@@ -1426,14 +1429,16 @@ func recalculateRoundForCompletedTurn(state State, completedTurn int) (State, er
 			}
 			continue
 		}
-		var franchiseOwnerID string
-		var franchiseLoss int
-		city.Yields, franchiseOwnerID, franchiseLoss, err = cityYieldAndFranchiseLossWithRuntime(next, *city, runtime)
+		economy, err := cityEconomicYieldWithRuntime(next, *city, runtime)
 		if err != nil {
 			return State{}, err
 		}
-		if franchiseLoss > 0 {
-			addFranchiseProduction(&next, franchiseOwnerID, franchiseLoss)
+		city.Yields = economy.yield
+		if sourceCollection {
+			city.Goods = economy.collectedGoods
+		}
+		if economy.franchiseLoss > 0 {
+			addFranchiseProduction(&next, economy.franchiseOwnerID, economy.franchiseLoss)
 		}
 		city.Happiness = cityHappiness(next, *city)
 		applyCityRiotState(&next, city)
@@ -1539,21 +1544,7 @@ func applyReadinessSupportTaxOrdered(state *State, runtime *rules.RuntimeRules, 
 			if !ok {
 				continue
 			}
-			paid := 0
-			if index == len(ownedCityIDs)-1 {
-				paid = cost - paidTotal
-			} else {
-				paid = int(math.Ceil(float64(city.Yields.Production) * percent))
-				if paid > cost-paidTotal {
-					paid = cost - paidTotal
-				}
-			}
-			if paid < 0 {
-				paid = 0
-			}
-			if paid > city.Yields.Production {
-				paid = city.Yields.Production
-			}
+			paid := readinessProductionShare(city.Yields.Production, cost-paidTotal, percent, index == len(ownedCityIDs)-1)
 			city.Yields.Production -= paid
 			paidTotal += paid
 		}
@@ -2800,7 +2791,7 @@ func completeProduction(state *State, city *City, runtime *rules.RuntimeRules, a
 	if len(annualContexts) > 0 && annualContexts[0] != nil {
 		yield, err = annualContexts[0].cityYield(*city)
 	} else {
-		yield, err = cityYieldWithRuntime(*state, *city, runtime)
+		yield, err = cityYieldForProduction(*state, *city, runtime)
 	}
 	if err != nil {
 		return err
@@ -3567,35 +3558,17 @@ func cityEconomicYieldWithRuntime(state State, city City, runtime *rules.Runtime
 	if runtime != nil && runtime.NativeEconomy != nil {
 		return nativeEconomicYield(state, city, runtime)
 	}
-	yield, err := cityTileYieldWithRuntime(state, city.TileID, runtime)
+	var metrics economicYield
+	var yield Yield
+	var err error
+	if sourceCityCollectionSelected(runtime) {
+		yield, metrics.collectedGoods, err = collectSourceCityResources(state, city, runtime)
+		city.Goods = metrics.collectedGoods
+	} else {
+		yield, err = collectWorkedTileYields(state, city, runtime)
+	}
 	if err != nil {
 		return economicYield{}, err
-	}
-	seen := map[string]bool{city.TileID: true}
-	workedLimit := len(city.WorkedTileIDs)
-	if city.Population > 0 && city.Population < workedLimit {
-		workedLimit = city.Population
-	}
-	if runtime != nil && runtime.PopulationVersion == rules.SharedPopulationVersion {
-		workers, err := conservedPopulation(city, city.Specialists)
-		if err != nil {
-			return economicYield{}, err
-		}
-		workedLimit = min(workedLimit, workers)
-	}
-	for index, tileID := range city.WorkedTileIDs {
-		if seen[tileID] {
-			return economicYield{}, errors.New("worked tile is duplicated")
-		}
-		seen[tileID] = true
-		if index >= workedLimit {
-			continue
-		}
-		worked, err := terrainYieldWithRuntime(state, tileID, runtime)
-		if err != nil {
-			return economicYield{}, err
-		}
-		yield = addYield(yield, worked)
 	}
 	yield = addYield(yield, specialistYield(city))
 	effects := cityEffects(state, city)
@@ -3636,7 +3609,7 @@ func cityEconomicYieldWithRuntime(state State, city City, runtime *rules.Runtime
 		yield.GrossGoldBeforeCosts = max(0, yield.Gold)
 		yield.GoldCrimePercent = cityCrimeLossPercent(city)
 	}
-	metrics := economicYield{grossGold: yield.Gold}
+	metrics.grossGold = yield.Gold
 	applySocialPolicyEconomy(state, city, &yield)
 	metrics.wages = metrics.grossGold - yield.Gold
 	metrics.grossProduction = yield.Production
@@ -3668,6 +3641,40 @@ func cityEconomicYieldWithRuntime(state State, city City, runtime *rules.Runtime
 	}
 	metrics.yield, metrics.franchiseOwnerID, metrics.franchiseLoss = yield, franchiseOwnerID, franchiseLoss
 	return metrics, nil
+}
+
+func collectWorkedTileYields(state State, city City, runtime *rules.RuntimeRules) (Yield, error) {
+	yield, err := cityTileYieldWithRuntime(state, city.TileID, runtime)
+	if err != nil {
+		return Yield{}, err
+	}
+	seen := map[string]bool{city.TileID: true}
+	workedLimit := len(city.WorkedTileIDs)
+	if city.Population > 0 && city.Population < workedLimit {
+		workedLimit = city.Population
+	}
+	if runtime != nil && runtime.PopulationVersion == rules.SharedPopulationVersion {
+		workers, err := conservedPopulation(city, city.Specialists)
+		if err != nil {
+			return Yield{}, err
+		}
+		workedLimit = min(workedLimit, workers)
+	}
+	for index, tileID := range city.WorkedTileIDs {
+		if seen[tileID] {
+			return Yield{}, errors.New("worked tile is duplicated")
+		}
+		seen[tileID] = true
+		if index >= workedLimit {
+			continue
+		}
+		worked, err := terrainYieldWithRuntime(state, tileID, runtime)
+		if err != nil {
+			return Yield{}, err
+		}
+		yield = addYield(yield, worked)
+	}
+	return yield, nil
 }
 
 func cityFranchiseOwnerID(city City) string {

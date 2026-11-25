@@ -87,6 +87,7 @@ type OwnEconomicForecast struct {
 
 type economicYield struct {
 	yield                                                             Yield
+	collectedGoods                                                    []string
 	franchiseOwnerID                                                  string
 	franchiseLoss, grossProduction, grossGold, netGold, wages, upkeep int
 }
