@@ -732,13 +732,17 @@ func ApplyContext(ctx context.Context, state State, command Command, pin RulesPi
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
+	neutral := nativePlanningNeutralActiveActor(next)
+	if neutral != "" && !nativePlanningNeutralCommandAllowed(next, neutral, command) {
+		return State{}, nil, Result{}, ErrNativeSourceTurnCallbacksUnavailable
+	}
 	if AllowsNativeSourceProposalResponse(next, command.ActorPlayerID, command.Type, command.Payload) {
 		return applyNativeSourceProposalResponse(ctx, next, command, runtime, sources)
 	}
 	var admitted *NativeParticipantProgressAdmission
 	if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && command.Type != CommandNoop {
 		sources.nativeSourceSession = &nativeSourceResolutionSession{ctx: ctx, state: &next, runtime: runtime, sources: sources, purpose: nativeParticipantExecute, actor: command.ActorPlayerID, command: &command}
-		if !nativeHybridUnselectedEarlyEnd(next, command) {
+		if !nativeUnselectedEarlyEnd(next, command) {
 			admitted, err = runNativeParticipantSource(ctx, &next, command.ActorPlayerID, &command, runtime, sources, nativeParticipantExecute)
 		}
 	} else {
@@ -754,6 +758,9 @@ func ApplyContext(ctx context.Context, state State, command Command, pin RulesPi
 	next, err = WithQueueIdentities(next)
 	if err != nil {
 		return State{}, nil, Result{}, err
+	}
+	if neutral != "" {
+		return applyNativeSourcePlanningNeutral(next, command, runtime, sources)
 	}
 	if immediateManagement(runtime, command) {
 		return applyManagementCommand(next, command, runtime, sources)
@@ -1017,7 +1024,7 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
-	resolverState := next.AsTurnPolicyState()
+	resolverState := nativePlanningPolicyState(next, runtime)
 	// Policy may sort or clear its copy in place. Retain the accepted intents
 	// from the owned old snapshot, not the resolver's working slice.
 	retainedEarlyEnds := next.Policy.EarlyEnds
@@ -1191,7 +1198,9 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 		if err := continueNativeSourcePlanningReplay(&next, resolverState, resolvedPolicy, retainedEarlyEnds, command, runtime, sources); err != nil {
 			return State{}, nil, Result{}, err
 		}
-		next.Phase.ResolutionLocked = false
+		if !next.Terminal.Ended {
+			next.Phase.ResolutionLocked = false
+		}
 	} else {
 		if err := applyOwnerProductionEnds(&next, resolverState, resolvedPolicy, runtime); err != nil {
 			return State{}, nil, Result{}, err
@@ -1215,7 +1224,10 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 	}
 	if resolved.Resolved {
 		eventType = "turn.resolved"
-		if len(resolvedDisconnectPayload) > 0 {
+		if next.Terminal.Ended && nativeSourceTurnSelected(runtime) {
+			eventType = EventTerminal
+			eventPayload = terminalPayload(&next)
+		} else if len(resolvedDisconnectPayload) > 0 {
 			eventType = EventPlayerDisconnected
 			eventPayload = resolvedDisconnectPayload
 		}

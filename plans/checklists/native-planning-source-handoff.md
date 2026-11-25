@@ -14,4 +14,11 @@ Joined: hybrid planning -> conflict at the next source slot when the selected hu
 - [x] Admit only a same-component human PASS with the actual next positive source slot; keep phase selection and source handoff separate.
 - [x] Check that an intervening live source slot and the last conflict PASS still fail atomically; rerun old-year replay and sequential/long-turn regressions.
 
-Still unjoined: cross-component conflict handoffs, conflict exit to next-year planning, and simultaneous or no-conflict hybrid planning completion. The planning quorum still counts active slot 0 and AI players without a source-bound intent producer. Planning timeout and the pending AI queued-outcome consumer are also unjoined.
+## Human planning to the next source year
+
+- [x] Verify `NewTurnCount::StartNextPlayer` and `TurnCntEvent` order: End the last normal actor, select neutral 0, run StartNewYear, queue neutral Begin; only neutral's own End queues the first human Begin in the next server epoch.
+- [x] Reproduce the neutral-quorum stall in simultaneous and no-conflict hybrid after accepted ordinary intents.
+- [x] In an all-human civilization roster, honor real human close intents after locked old-year replay; retain the original receipt. Neutral keeps its source turn and requires independent source-bound AI work.
+- [x] Check old-year execution/rejection history, canonical resume, neutral Director End, and atomic rejection of stale human inputs, unbound PASS, missing peer Begin and pending AI outcomes.
+
+Still unjoined: mixed human/AI civilization planning, unselected ordinary-body admission, planning expiry, the queued AI outcome consumer, cross-component conflict handoffs, and conflict exit to next-year planning. The supported multi-human handoff still depends on every intervening source Begin having a joined callback graph; the positive basic fixture covers one human civilization plus real neutral slot 0.

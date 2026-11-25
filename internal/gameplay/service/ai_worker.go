@@ -148,6 +148,12 @@ func dueAIPlayersForState(gameID int64, state engine.State) []dueAIPlayer {
 	if len(activeAI) == 0 {
 		return nil
 	}
+	if actor, handled := engine.NativePlanningAIWorkerActor(state); handled {
+		if !activeAI[actor] {
+			return nil
+		}
+		return []dueAIPlayer{{GameID: gameID, Revision: state.Revision, PlayerID: actor}}
+	}
 	mode := state.Phase.Mode
 	if mode == "sequential" || mode == "long_turn" {
 		return dueActiveAI(gameID, state, activeAI)

@@ -1,17 +1,19 @@
 package engine
 
 import (
+	"fmt"
+	"math"
 	"slices"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-// A non-selected human can submit an early-end intent at a quiescent hybrid
-// planning frontier. It does not run the selected actor's callbacks or grant
-// authority for any ordinary body. The policy still checks eligibility.
-func nativeHybridUnselectedEarlyEnd(state State, command Command) bool {
-	if state.Phase.Mode != turns.ModeHybrid || (state.Policy.Stage != "" && state.Policy.Stage != turns.StagePlanning) || command.Type != CommandRoundComplete || command.AI != nil {
+// An unselected human can submit an intent at a quiescent planning frontier.
+// Intent acceptance runs neither the selected actor's callbacks nor a body for
+// the submitting actor. The policy still checks eligibility.
+func nativeUnselectedEarlyEnd(state State, command Command) bool {
+	if !nativePlanningStage(state) || command.Type != CommandRoundComplete || command.AI != nil || (state.Phase.Mode != turns.ModeHybrid && nativePlanningYearNeutral(state) == "") {
 		return false
 	}
 	h := state.NativeSourceTurn
@@ -27,21 +29,19 @@ func nativeHybridUnselectedEarlyEnd(state State, command Command) bool {
 }
 
 // The ordinary queue has been replayed at the old source year, with each body
-// either executed or rejected. This branch joins only a same-year handoff from
-// a human who has no conflict subturn to the next source slot (also human).
+// either executed or rejected. Only real retained End intents may continue it.
 func continueNativeSourcePlanningReplay(state *State, before, after turns.State, retainedEarlyEnds []string, command Command, runtime *rules.RuntimeRules, sources Sources) error {
-	if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || before.Mode != turns.ModeHybrid || before.Stage != turns.StagePlanning || after.Stage != turns.StageConflict || after.Turn != before.Turn || state.Phase.Turn != before.Turn || state.Terminal.Ended || !state.Phase.ResolutionLocked || len(state.Policy.Queue) != 0 || sources.nativeParticipantProgress != nil {
+	if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || before.Stage != turns.StagePlanning || state.Phase.Turn != before.Turn || state.Terminal.Ended || !state.Phase.ResolutionLocked || len(state.Policy.Queue) != 0 || sources.nativeParticipantProgress != nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if trace := state.AIObservationTrace; trace == nil || trace.physicalQueue == nil || len(trace.physicalQueue) != 0 {
+	if trace := state.AIObservationTrace; trace == nil || trace.physicalQueue == nil || len(trace.physicalQueue) != 0 || nativePlanningHasPendingOutcome(*state) {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	for _, n := range state.Nations {
-		// A queued intent cannot be completed merely because replay removed it
-		// from the policy queue. Its source-specific outcome consumer is unjoined.
-		if n.NativeParticipant != nil && n.NativeParticipant.Pending != nil {
-			return ErrNativeSourceTurnCallbacksUnavailable
-		}
+	if after.Stage == turns.StagePlanning && after.Turn == before.Turn+1 {
+		return continueNativeSourcePlanningYear(state, before, after, retainedEarlyEnds, command, runtime, sources)
+	}
+	if before.Mode != turns.ModeHybrid || after.Stage != turns.StageConflict || after.Turn != before.Turn {
+		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	h := state.NativeSourceTurn
 	if h == nil || h.Events == nil {
@@ -55,7 +55,7 @@ func continueNativeSourcePlanningReplay(state *State, before, after turns.State,
 	// Read the selected human's early-end intent, not the identity of the final
 	// closer or the policy's old ActiveIndex. Leave also adds an early-end
 	// marker; a queued departure is not the source End request joined here.
-	if from.TakeoverPending || (!slices.Contains(retainedEarlyEnds, actor) && (command.ActorPlayerID != actor || command.Type != CommandRoundComplete)) {
+	if from.TakeoverPending || !nativePlanningRoundComplete(retainedEarlyEnds, actor, command) {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	for _, component := range after.Components {
@@ -72,4 +72,182 @@ func continueNativeSourcePlanningReplay(state *State, before, after turns.State,
 	// any older End tails) for the selected human's next Apply, which must drain
 	// them before it may execute their conflict command.
 	return runNativeSourceEndHandoff(sources.context, state, actor, nextActor, before.Turn, runtime, sources)
+}
+
+func nativePlanningStage(state State) bool {
+	return (state.Phase.Mode == turns.ModeSimultaneous || state.Phase.Mode == turns.ModeHybrid) && (state.Policy.Stage == "" || state.Policy.Stage == turns.StagePlanning)
+}
+
+// Neutral 0 has a real source turn but no human planning intent. Remove it only
+// from this projection's quorum, never from the canonical source actor order.
+// Mixed-controller and hybrid conflict planning are left to their existing paths.
+func nativePlanningYearNeutral(state State) string {
+	if !nativePlanningStage(state) || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil || state.Barbarians == nil || state.Phase.Mode == turns.ModeHybrid && len(state.Policy.Wars) != 0 {
+		return ""
+	}
+	order := state.Phase.ActivePlayerOrder
+	if len(order) < 2 || len(order) != len(state.Players) || order[len(order)-1] != state.Barbarians.PlayerID {
+		return ""
+	}
+	last := 0
+	for i, id := range order {
+		p, known := playerByIDValue(state, id)
+		if !known || p.Lifecycle != PlayerActive || p.TakeoverPending || p.NativeIndex == nil {
+			return ""
+		}
+		if i == len(order)-1 {
+			if *p.NativeIndex != 0 || p.Controller != ControllerAI {
+				return ""
+			}
+		} else {
+			if *p.NativeIndex <= last || p.Controller != ControllerHuman {
+				return ""
+			}
+			last = *p.NativeIndex
+		}
+	}
+	return state.Barbarians.PlayerID
+}
+
+func nativePlanningPolicyState(state State, runtime *rules.RuntimeRules) turns.State {
+	policy := state.AsTurnPolicyState()
+	if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		if neutral := nativePlanningYearNeutral(state); neutral != "" {
+			for i := range policy.Players {
+				if policy.Players[i].ID == neutral {
+					policy.Players[i].Eligible = false
+					break
+				}
+			}
+		}
+	}
+	return policy
+}
+
+func nativePlanningHasPendingOutcome(state State) bool {
+	for _, n := range state.Nations {
+		// Dequeuing a policy intent does not consume its source outcome.
+		if n.NativeParticipant != nil && n.NativeParticipant.Pending != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func nativePlanningRoundComplete(retainedEarlyEnds []string, actor string, command Command) bool {
+	return slices.Contains(retainedEarlyEnds, actor) || (command.ActorPlayerID == actor && command.Type == CommandRoundComplete && command.AI == nil)
+}
+
+func continueNativeSourcePlanningYear(state *State, before, after turns.State, retainedEarlyEnds []string, command Command, runtime *rules.RuntimeRules, sources Sources) error {
+	neutral := nativePlanningYearNeutral(*state)
+	h := state.NativeSourceTurn
+	order := state.Phase.ActivePlayerOrder
+	if neutral == "" || before.Turn >= math.MaxInt32 || command.Type != CommandRoundComplete || command.AI != nil || after.ActiveIndex != 0 || h == nil || h.Events == nil || h.Events.SelectedActor != order[0] {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	for _, actor := range order[:len(order)-1] {
+		if !nativePlanningRoundComplete(retainedEarlyEnds, actor, command) {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+	}
+	for i, actor := range order[:len(order)-1] {
+		if i != 0 {
+			if err := drainNativePlanningHumanBegin(state, actor, runtime, sources); err != nil {
+				return fmt.Errorf("source planning Begin %s: %w", actor, err)
+			}
+		}
+		if err := runNativeSourceEndHandoff(sources.context, state, actor, order[i+1], before.Turn, runtime, sources); err != nil {
+			return err
+		}
+	}
+	// The last human End actually ran StartNewYear and enqueued neutral Begin.
+	// Keep this epoch until neutral's own source-produced End (no simulated PASS).
+	state.Policy.Recalculations = before.Recalculations
+	state.Phase.ActivePlayerIndex = len(order) - 1
+	return nil
+}
+
+// Drain a selected human's actual Begin and its queued tails without lending
+// the closer's command or work to another actor. The observer factory may
+// compute pure results but cannot admit an ordinary body without a submission.
+func drainNativePlanningHumanBegin(state *State, actor string, runtime *rules.RuntimeRules, sources Sources) error {
+	sources.nativeSourceSession = nil
+	begin := nativeSourceResolutionSession{ctx: sources.context, state: state, actor: actor, runtime: runtime, sources: sources, purpose: nativeParticipantExecute}
+	// With no command, the dispatcher returns at the end of CtpAi::BeginTurn.
+	// Re-enter to drain its global tails and deferred Director work in order.
+	for pass := 0; pass < 2; pass++ {
+		admitted, err := begin.runInline()
+		if err != nil {
+			return err
+		}
+		if admitted != nil || state.Terminal.Ended || nativePlanningHasPendingOutcome(*state) {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if len(state.NativeSourceTurn.Events.Queue) == 0 {
+			return nil
+		}
+	}
+	return ErrNativeSourceTurnCallbacksUnavailable
+}
+
+// NativePlanningAIWorkerActor distinguishes an all-human native planning
+// window (no AI due) from the independently selected neutral source turn.
+// This is only a scheduling hint, never command admission.
+func NativePlanningAIWorkerActor(state State) (actor string, handled bool) {
+	if nativePlanningYearNeutral(state) == "" {
+		return "", false
+	}
+	return nativePlanningNeutralActiveActor(state), true
+}
+
+func nativePlanningNeutralActiveActor(state State) string {
+	h := state.NativeSourceTurn
+	order := state.Phase.ActivePlayerOrder
+	if !nativePlanningStage(state) || h == nil || h.Events == nil || state.Barbarians == nil || state.Phase.ActivePlayerIndex < 0 || state.Phase.ActivePlayerIndex >= len(order) {
+		return ""
+	}
+	actor := h.Events.SelectedActor
+	if actor == state.Barbarians.PlayerID && actor == order[state.Phase.ActivePlayerIndex] {
+		return actor
+	}
+	return ""
+}
+
+// The replay lock is released after the closing receipt so the existing source
+// AI worker can resume neutral 0, but a new planning window is not open yet.
+// This guard only allows an attempt; Apply still requires the original work CAS
+// and an exact source callback admission for every neutral body.
+func nativePlanningNeutralCommandAllowed(state State, neutral string, command Command) bool {
+	if command.ActorPlayerID != neutral || command.AI == nil || command.Type == CommandRoundComplete || command.Type == CommandNoop || nativePlanningYearNeutral(state) != neutral || state.Phase.ResolutionLocked || state.Policy.Deadline != nil || len(state.Policy.Queue)+len(state.Policy.EarlyEnds) != 0 || nativePlanningHasPendingOutcome(state) {
+		return false
+	}
+	if state.Pollution == nil || state.Pollution.Native == nil || state.Pollution.Native.SourceEnd == nil {
+		return false
+	}
+	end := state.Pollution.Native.SourceEnd
+	order := state.Phase.ActivePlayerOrder
+	return end.FrameTurn == state.Phase.Turn && end.Actor == neutral && end.EventActor == order[len(order)-2]
+}
+
+func applyNativeSourcePlanningNeutral(state State, command Command, runtime *rules.RuntimeRules, sources Sources) (State, []Event, Result, error) {
+	admitted := sources.nativeParticipantProgress
+	if admitted == nil || !admitted.callbackBody || admitted.disposition != NativeParticipantPolicyProposeBody {
+		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
+	}
+	if command.Type == CommandPass {
+		nextActor := state.Phase.ActivePlayerOrder[0]
+		if err := runNativeSourceEndHandoff(sources.context, &state, command.ActorPlayerID, nextActor, state.Phase.Turn+1, runtime, sources); err != nil {
+			return State{}, nil, Result{}, err
+		}
+		state.Phase.ActivePlayerIndex = 0
+		state.Policy.Recalculations++
+		return finalizeNativeSourceActorEnd(state, command, sources)
+	}
+	// The source-selected neutral is not a planner. Its exact admitted body
+	// returns to the originating callback on this receipt, not to a policy queue.
+	event, payload, combat, err := applyValidatedMutation(&state, command, runtime, sources)
+	if err != nil {
+		return State{}, nil, Result{}, err
+	}
+	return finalizeApply(state, command, event, payload, combat, sources)
 }

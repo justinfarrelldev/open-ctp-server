@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
@@ -74,6 +75,223 @@ func TestNativeSourceHybridPlanningReplayEndsSelectedHumanAndQueuesConflictBegin
 	ref, err := CurrentNativeSourceCallbackReference(resumed, "conflict-first", NativeSourceCallbackPlayerBegin)
 	if err != nil || ref.EventSerial != begin.Serial || ref.PlayerRound != 1 || ref.FrameTurn != 1 {
 		t.Fatalf("handoff did not retain a callable Begin after reload: %+v (%v)", ref, err)
+	}
+}
+
+func TestNativeSourcePlanningReplayRunsStartNewYearBeforeNeutralBegin(t *testing.T) {
+	for _, mode := range []string{turns.ModeSimultaneous, turns.ModeHybrid} {
+		t.Run(mode, func(t *testing.T) {
+			state := nativeSourcePlanningFixture(t, []string{"planner"}, true)
+			state.Phase.Mode = mode
+			sources := fixtureSources()
+			consumed := state.NativeSourceTurn.Events.Consumed
+			apply := func(id, kind string, payload []byte) []Event {
+				t.Helper()
+				next, events, _, err := Apply(state, Command{SchemaVersion: CommandSchemaV1, ActorPlayerID: "planner", ID: id, Type: kind, Payload: payload}, state.Rules, sources)
+				if err != nil {
+					t.Fatalf("%s: %v", id, err)
+				}
+				state = next
+				return events
+			}
+			move := []byte(`{"unit_id":"mover","path":["t1"]}`)
+			apply("move", CommandMoveUnit, move)
+			apply("invalidated", CommandMoveUnit, move)
+			events := apply("human-ready", CommandRoundComplete, nil)
+			if len(events) != 1 || events[0].Type != "turn.resolved" || events[0].CommandID != "human-ready" || events[0].ActorPlayerID != "planner" || events[0].Sequence != 3 {
+				t.Fatalf("closeout must publish only its original receipt: %+v", events)
+			}
+			if batch := events[0].AIObservations; batch == nil || len(batch.Lifecycle) != 1 || batch.Lifecycle[0].Turn != 1 || state.Units[0].TileID != "t1" {
+				t.Fatalf("ordinary replay lost its old-year chronology: %+v", batch)
+			}
+			if len(state.Notifications) != 1 || state.Notifications[0].Kind != "order.rejected" || state.Notifications[0].CommandID != "invalidated" || state.Notifications[0].Turn != 1 {
+				t.Fatalf("rejection lost its old-year chronology: %+v", state.Notifications)
+			}
+			if state.Phase.Turn != 1 || state.Phase.ResolutionLocked || state.Policy.Stage != turns.StagePlanning || len(state.Policy.Queue)+len(state.Policy.EarlyEnds) != 0 || state.AsTurnPolicyState().ActivePlayer() != "neutral" || state.Policy.Recalculations != 0 {
+				t.Fatalf("neutral source turn is still owed before the next planning year: %+v %+v", state.Phase, state.Policy)
+			}
+			frontier := state.NativeSourceTurn.Events
+			end := nationForID(&state, "nation-planner").NativeEconomy.TurnFlags.LastEnd
+			annual := state.Pollution.Native.SourceEnd
+			if end == nil || annual == nil || end.Actor != "planner" || end.FrameTurn != 1 || annual.EventSerial != end.EventSerial || annual.Callback != NativeSourceCallbackStartNewYear || annual.Actor != "neutral" || annual.PlayerRound != 0 || state.Pollution.Native.EndTurn != 1 {
+				t.Fatalf("annual callback must follow the actual human End in the same event: %+v %+v", end, annual)
+			}
+			if frontier.SelectedActor != "neutral" || frontier.Current != nil || frontier.Consumed != consumed+1 || len(frontier.Queue) != 1 {
+				t.Fatalf("invalid neutral Begin frontier: %+v", frontier)
+			}
+			begin := frontier.Queue[0]
+			if begin.Kind != NativeSourceEventBeginTurn || begin.Actor != "neutral" || begin.PlayerRound != 1 || begin.Turn != 1 || begin.Serial <= annual.EventSerial || *nationForID(&state, "nation-barbarian").NativeParticipant.SourceRound != 0 {
+				t.Fatalf("neutral Begin was omitted or advanced without entry: %+v", begin)
+			}
+			raw, err := CanonicalStateJSON(state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			state, err = DecodeCanonicalStateJSON(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, command := range []Command{
+				{ActorPlayerID: "planner", Type: CommandRoundComplete},
+				{ActorPlayerID: "planner", Type: CommandNoop},
+				{ActorPlayerID: "neutral", Type: CommandPass},
+			} {
+				command.SchemaVersion, command.ID = CommandSchemaV1, "not-an-admitted-neutral-body"
+				_, events, _, err := Apply(state, command, state.Rules, sources)
+				if !errors.Is(err, ErrNativeSourceTurnCallbacksUnavailable) || len(events) != 0 {
+					t.Fatalf("ordinary planning or unbound PASS crossed neutral's frontier: %s %v %v", command.Type, err, events)
+				}
+			}
+			if err := beginNativeSourceEvent(&state); err != nil {
+				t.Fatal(err)
+			}
+			ref, err := CurrentNativeSourceCallbackReference(state, "neutral", NativeSourceCallbackPlayerBegin)
+			if err != nil || ref.EventSerial != begin.Serial || ref.PlayerRound != 1 {
+				t.Fatalf("source Begin cannot resume after reload: %+v %v", ref, err)
+			}
+		})
+	}
+}
+
+func TestNativeSourcePlanningReplayScoreTerminalUsesOriginalCloseoutReceipt(t *testing.T) {
+	state := nativeSourcePlanningFixture(t, []string{"planner"}, true, func(runtime *rules.RuntimeRules) {
+		runtime.DifficultyEffects().Score = &rules.DifficultyScoreFactors{CitiesRecaptured: 50}
+		runtime.NativeTurnConstants.NewYear.EarlyWarningYear = 2100
+		runtime.NativeTurnConstants.NewYear.EndYear = 2100
+		var err error
+		runtime.CombatModifierAbsence, err = rules.CompileCombatModifierAbsence("script.slc", func(string) ([]byte, error) { return []byte(sourceYearWarningScript), nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+	next, events, _, err := Apply(state, Command{SchemaVersion: CommandSchemaV1, ID: "human-close", ActorPlayerID: "planner", Type: CommandRoundComplete}, state.Rules, fixtureSources())
+	if err != nil || len(events) != 1 || events[0].Type != EventTerminal || events[0].ActorPlayerID != "planner" || events[0].CommandID != "human-close" || !bytes.Equal(events[0].Payload, terminalPayload(&next)) {
+		t.Fatalf("the actual score deadline did not use the original receipt: %v %v", err, events)
+	}
+	frontier := next.NativeSourceTurn.Events
+	if !next.Terminal.Ended || next.Terminal.WinningPlayerID != "planner" || next.Phase.Turn != 1 || !next.Phase.ResolutionLocked || frontier.SelectedActor != "neutral" || frontier.Current != nil || len(frontier.Queue) != 0 {
+		t.Fatalf("terminal source End must not queue neutral Begin or open another year: %+v %+v", next.Terminal, frontier)
+	}
+}
+
+func TestNativeSourcePlanningYearWaitsForHumansAndCannotSkipTheirBegin(t *testing.T) {
+	state := nativeSourcePlanningFixture(t, []string{"planner", "peer"}, true)
+	state.Phase.Mode = turns.ModeSimultaneous
+	sources := fixtureSources()
+	state, events, _, err := Apply(state, Command{SchemaVersion: CommandSchemaV1, ID: "peer-ready", ActorPlayerID: "peer", Type: CommandRoundComplete}, state.Rules, sources)
+	if err != nil || len(events) != 1 || events[0].Type != "command.queued" || state.NativeSourceTurn.Events.SelectedActor != "planner" || !state.AsTurnPolicyState().HasEarlyEnd("peer") {
+		t.Fatalf("one unselected human intent should not close planning: %v %v", err, events)
+	}
+	before, err := CanonicalStateJSON(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldIDs := sources.IDs.(*sequenceIDs).next
+	_, events, _, err = Apply(state, Command{SchemaVersion: CommandSchemaV1, ID: "close", ActorPlayerID: "planner", Type: CommandRoundComplete}, state.Rules, sources)
+	// The second human has a real Begin, but this small fixture lacks inputs
+	// for its full country/body graph. Do not skip that Begin or publish the
+	// first human's End independently of the failed original closeout.
+	if !errors.Is(err, ErrNativeSourceTurnCallbacksUnavailable) || !strings.Contains(err.Error(), "source planning Begin peer") || len(events) != 0 {
+		t.Fatalf("missing peer Begin was skipped or the human quorum did not resolve: %v %v", err, events)
+	}
+	after, err := CanonicalStateJSON(state)
+	if err != nil || !bytes.Equal(before, after) || sources.IDs.(*sequenceIDs).next != oldIDs {
+		t.Fatal("unjoined peer Begin leaked state or a receipt", err)
+	}
+}
+
+func TestNativeSourcePlanningReplayCannotOmitPendingAIOutcome(t *testing.T) {
+	state := nativeSourcePlanningFixture(t, []string{"planner"}, true)
+	sources := fixtureSources()
+	state, _, _, err := Apply(state, Command{SchemaVersion: CommandSchemaV1, ID: "move", ActorPlayerID: "planner", Type: CommandMoveUnit, Payload: []byte(`{"unit_id":"mover","path":["t1"]}`)}, state.Rules, sources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor := nationForID(&state, "nation-barbarian").NativeParticipant
+	cursor.Phase = NativeParticipantPhaseGovernment
+	cursor.Pending = &NativeParticipantPending{Phase: cursor.Phase, CommandID: "prior-ai-order", IdempotencyKey: "prior-ai-order", CommandType: CommandSetGovernment, Payload: []byte(`{}`), Turn: 1, Revision: state.Revision, Sequence: state.EventSequence, WorkSequence: 1}
+	before, err := CanonicalStateJSON(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldIDs := sources.IDs.(*sequenceIDs).next
+	_, events, _, err := Apply(state, Command{SchemaVersion: CommandSchemaV1, ID: "close", ActorPlayerID: "planner", Type: CommandRoundComplete}, state.Rules, sources)
+	if !errors.Is(err, ErrNativeSourceTurnCallbacksUnavailable) || len(events) != 0 {
+		t.Fatalf("unconsumed AI outcome unlocked the next year: %v %v", err, events)
+	}
+	after, err := CanonicalStateJSON(state)
+	if err != nil || !bytes.Equal(before, after) || sources.IDs.(*sequenceIDs).next != oldIDs {
+		t.Fatal("rejected closeout changed its inputs or allocated a receipt", err)
+	}
+}
+
+func TestNativeSourcePlanningNeutralDirectorEndQueuesFirstHumanBeginInNextYear(t *testing.T) {
+	state := nativeSourcePlanningFixture(t, []string{"planner"}, true)
+	state.Phase.Mode = turns.ModeSimultaneous
+	sources := fixtureSources()
+	state, _, _, err := Apply(state, Command{SchemaVersion: CommandSchemaV1, ID: "close", ActorPlayerID: "planner", Type: CommandRoundComplete}, state.Rules, sources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	positionNativeSourcePlanningAfterBegin(t, &state, "neutral")
+	// Position a component fixture at the last matching callback; matching and
+	// AI policy are not under test. Use the real Director request/dispatch and
+	// run the ordinary engine admission and End chain from that frontier.
+	ctx := context.Background()
+	runtime := mustNativeBirthRuntime(t, state)
+	cycles, err := nativeSourceMatchingCycles(runtime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := state.NativeSourceTurn
+	cursor := nationForID(&state, "nation-barbarian").NativeParticipant
+	cursor.Phase = NativeParticipantPhaseMap
+	nationForID(&state, "nation-planner").NativeParticipant.Phase = NativeParticipantPhaseMap
+	h.Generation++
+	h.Stage = NativeSourceStageCallback
+	h.Events.Current = &NativeSourceEvent{Serial: h.Events.NextSerial, Kind: NativeSourceEventProcessMatches, Actor: "neutral", Turn: 1, PlayerRound: 1, MatchCycle: cycles - 1, Callback: NativeSourceCallbackMatchResources, CallbackOrdinal: 1, CallbackFrameGeneration: h.Generation}
+	h.Events.NextSerial++
+	cause, err := CurrentNativeSourceCallbackReference(state, "neutral", NativeSourceCallbackMatchResources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := nativeSourceResolutionSession{ctx: ctx, state: &state, actor: "neutral", runtime: runtime, processing: true, purpose: nativeParticipantExecute}
+	if err := session.requestSourceDirectorEnd(cause); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.finishCurrentSourceEvent(); err != nil {
+		t.Fatal(err)
+	}
+	work, err := NewAIPlayerWork("neutral", 1, 1, []byte(`{"schema":"ctp2-2003-ai-controller-v1"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := Command{SchemaVersion: CommandSchemaV1, ID: "director-end", IdempotencyKey: "director-end", ActorPlayerID: "neutral", Type: CommandPass, Payload: []byte(`{}`), AI: &AIWorkTransition{Next: work}}
+	sources.PrepareNativeParticipantProgress = func(_ State, r NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
+		return NewNativeParticipantPolicyAdmission(r, NativeParticipantPolicyProposeBody, &NativeParticipantPolicyBody{Type: CommandPass, Payload: command.Payload, CommandID: command.ID, Work: command.AI})
+	}
+	next, events, _, err := Apply(state, command, state.Rules, sources)
+	if err != nil || len(events) != 1 || events[0].Type != EventNativeActorEnded || events[0].CommandID != command.ID || events[0].ActorPlayerID != "neutral" {
+		t.Fatalf("real Director End did not emit its own receipt: %v %v", err, events)
+	}
+	if next.Phase.Turn != 2 || next.Phase.ResolutionLocked || next.Policy.Stage != turns.StagePlanning || next.Policy.Recalculations != 1 || next.AsTurnPolicyState().ActivePlayer() != "planner" {
+		t.Fatalf("neutral End did not reopen next-year planning: %+v %+v", next.Phase, next.Policy)
+	}
+	frontier := next.NativeSourceTurn.Events
+	end := nationForID(&next, "nation-barbarian").NativeEconomy.TurnFlags.LastEnd
+	if end == nil || end.FrameTurn != 1 || end.EventSerial <= cause.EventSerial || next.Pollution.Native.SourceEnd.EventActor != "planner" || frontier.SelectedActor != "planner" || frontier.Current != nil || len(frontier.Queue) != 1 {
+		t.Fatalf("wrong source End/Begin order or annual callback repeated: end=%+v frontier=%+v", end, frontier)
+	}
+	begin := frontier.Queue[0]
+	if begin.Actor != "planner" || begin.Kind != NativeSourceEventBeginTurn || begin.PlayerRound != 2 || begin.Turn != 2 || begin.Serial <= end.EventSerial {
+		t.Fatalf("wrong source Begin after neutral End: %+v", begin)
+	}
+	if err := beginNativeSourceEvent(&next); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := CurrentNativeSourceCallbackReference(next, "planner", NativeSourceCallbackPlayerBegin)
+	if err != nil || ref.PlayerRound != 2 || ref.ParticipantInvocation != 2 || ref.FrameTurn != 2 {
+		t.Fatalf("real Begin did not enter the next invocation: %+v %v", ref, err)
 	}
 }
 
@@ -223,6 +441,15 @@ func TestNativeSourceSequentialAndLongTurnPassStillQueueNextBegin(t *testing.T) 
 // concerns End and the pending Begin handoff, not the full country/Begin graph.
 func nativeSourcePlanningHandoffFixture(t *testing.T, betweenConflictActors ...string) State {
 	t.Helper()
+	actors := append([]string{"planner", "conflict-first"}, betweenConflictActors...)
+	actors = append(actors, "conflict-peer")
+	state := nativeSourcePlanningFixture(t, actors, false)
+	state.Policy.Wars = []TurnPolicyWar{{A: "conflict-first", B: "conflict-peer"}}
+	return state
+}
+
+func nativeSourcePlanningFixture(t *testing.T, actors []string, neutral bool, configure ...func(*rules.RuntimeRules)) State {
+	t.Helper()
 	ctx := context.Background()
 	state := nativeParticipantLifecycleFixture(t)
 	runtime := mustNativeBirthRuntime(t, state)
@@ -232,6 +459,13 @@ func nativeSourcePlanningHandoffFixture(t *testing.T, betweenConflictActors ...s
 	runtime.NativeSourceEventsVersion = rules.NativeSourceEventsVersion
 	runtime.NativeUnitHealthVersion = rules.NativeUnitHealthVersion
 	runtime.PollutionDisabled = true
+	if neutral {
+		_, annual := barbarianFixture(t)
+		runtime.Risk = annual.Risk
+		runtime.Risk.FirstTurn = 1
+		startYear := 2100
+		runtime.Calendar = rules.RuntimeCalendar{StartYear: &startYear, EpochTurn: 1, Periods: []rules.RuntimeCalendarPeriod{{YearsPerTurn: 1}}}
+	}
 	runtime.NativeEconomy.GoldStatsVersion = rules.NativeGoldStatsVersion
 	runtime.NativeEconomy.PipelineVersion = rules.NativeEconomicPipelineV1
 	for _, g := range runtime.NativeEconomy.Governments {
@@ -258,6 +492,12 @@ func nativeSourcePlanningHandoffFixture(t *testing.T, betweenConflictActors ...s
 	if err != nil {
 		t.Fatal(err)
 	}
+	if neutral {
+		runtime.NativeTurnConstants, err = rules.CompileNativeTurnConstants([]byte("CITY_HEAL_RATE 1 NORMAL_HEAL_RATE 1 END_OF_GAME_YEAR_EARLY_WARNING 2200 END_OF_GAME_YEAR 2300"))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	runtime.NativeWorldUnion, err = rules.CompileNativeWorldUnion([]byte(`ENDGAME_PROCESSING_TOWER { TerrainImprovement TILEIMP_TEST }
 ENDGAME_GAIA_COMPUTER {}
 ENDGAME_POWER_SATELLITE {}`))
@@ -265,6 +505,9 @@ ENDGAME_POWER_SATELLITE {}`))
 		t.Fatal(err)
 	}
 	runtime.TerrainImprovements = append(runtime.TerrainImprovements, rules.RuntimeTerrainImprovementDefinition{ID: "TILEIMP_TEST"})
+	for _, configureRuntime := range configure {
+		configureRuntime(runtime)
+	}
 	raw, hash, err := rules.CanonicalRuntimeDefinitions(*runtime)
 	if err != nil {
 		t.Fatal(err)
@@ -273,8 +516,14 @@ ENDGAME_POWER_SATELLITE {}`))
 	runtime = mustNativeBirthRuntime(t, state)
 	state.Phase.Mode = turns.ModeHybrid
 	state.Tiles = []Tile{{ID: "t0", X: 0, Terrain: "TERRAIN_PLAINS", Open: true}, {ID: "t1", X: 1, Terrain: "TERRAIN_PLAINS", Open: true}}
-	actors := append([]string{"planner", "conflict-first"}, betweenConflictActors...)
-	actors = append(actors, "conflict-peer")
+	if neutral {
+		state.Barbarians = &BarbarianState{PlayerID: "neutral"}
+		state, err = ConstructNativeParticipant(ctx, state, NativeParticipantSetup{PlayerID: "neutral", NationID: "nation-barbarian", CivilizationID: "BARBARIAN", NativeIndex: 0, Controller: ControllerAI, Gender: rules.NativeGenderMale})
+		if err != nil {
+			t.Fatal(err)
+		}
+		state.Pollution = &PollutionState{History: make([]int64, 5), Native: &NativeWorldEcologyCache{Version: NativeWorldEcologyCacheVersion, RulesHash: hash, CreatedTurn: 1, BeginTurn: 1, BeginActors: []string{}}}
+	}
 	for i, actor := range actors {
 		state, err = ConstructNativeParticipant(ctx, state, NativeParticipantSetup{PlayerID: actor, NationID: "nation-" + actor, CivilizationID: "CIV", NativeIndex: i + 1, Controller: ControllerHuman})
 		if err != nil {
@@ -306,7 +555,6 @@ ENDGAME_POWER_SATELLITE {}`))
 	if err = InitializeNativeLifecycleJournal(&state, "planner"); err != nil {
 		t.Fatal(err)
 	}
-	state.Policy.Wars = []TurnPolicyWar{{A: "conflict-first", B: "conflict-peer"}}
 	return state
 }
 

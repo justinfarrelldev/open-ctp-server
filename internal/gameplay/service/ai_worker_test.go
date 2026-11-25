@@ -55,6 +55,24 @@ func TestDueAIPlayersForStateCoversTurnModes(t *testing.T) {
 	}
 }
 
+func TestNativePlanningNeutralIsDueOnlyAfterSourceHandoff(t *testing.T) {
+	human, neutral := 1, 0
+	state := aiWorkerState("simultaneous", 0, &engine.TurnPolicyState{Stage: "planning"}, []engine.Player{
+		{ID: "human", Controller: engine.ControllerHuman, Lifecycle: engine.PlayerActive, NativeIndex: &human},
+		{ID: "neutral", Controller: engine.ControllerAI, Lifecycle: engine.PlayerActive, NativeIndex: &neutral},
+	}, []string{"human", "neutral"})
+	state.Barbarians = &engine.BarbarianState{PlayerID: "neutral"}
+	state.NativeSourceTurn = &engine.NativeSourceTurnState{Events: &engine.NativeSourceEventFrontier{SelectedActor: "human"}}
+	if due := dueAIPlayersForState(44, state); len(due) != 0 {
+		t.Fatalf("neutral cannot plan during the human phase: %#v", due)
+	}
+	state.Phase.ActivePlayerIndex = 1
+	state.NativeSourceTurn.Events.SelectedActor = "neutral"
+	if due := dueAIPlayersForState(44, state); len(due) != 1 || due[0].PlayerID != "neutral" {
+		t.Fatalf("neutral's actual source turn is not scheduled: %#v", due)
+	}
+}
+
 func TestAIWorkerDrivesDuePlayersAndDispatchesAfterCommands(t *testing.T) {
 	state := aiWorkerState("sequential", 0, nil, []engine.Player{{ID: "account-2", Lifecycle: engine.PlayerActive, Controller: engine.ControllerAI}}, []string{"account-2"})
 	body, err := json.Marshal(state)

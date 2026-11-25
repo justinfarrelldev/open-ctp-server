@@ -1259,7 +1259,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "cd8100a36ee0812d03bbd061b9b49a3873f734b2118bc4a9dfc2f878de5b2c66"
+      "sha256": "5b6dc7125f642eced8b5abfd4acf95520524e2660265a1d5edfee172c7ad2398"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -2239,7 +2239,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_planning.go",
-      "sha256": "e78e2029762f94313561250b7d886987e58dbc142378bff5efcb60af29557597"
+      "sha256": "d369855a70657c0be398d1d55b03a74317d142b29d05edb78426531f3a342ce9"
     },
     {
       "path": "internal/gameplay/engine/native_source_player_begin.go",
@@ -3359,7 +3359,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_worker.go",
-      "sha256": "1913f9b4851d77149a386579a4d17f00e20ef90802b876507239c407817f2af1"
+      "sha256": "95ef3e0d419590c2126918835457086b47e9fc289b8772a5032b7302624044e9"
     },
     {
       "path": "internal/gameplay/service/ai_worker_rejections.go",
