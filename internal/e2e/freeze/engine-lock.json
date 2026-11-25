@@ -39,7 +39,7 @@
     },
     {
       "path": "internal/game/native_runtime_profile.go",
-      "sha256": "c09dc60c181f0608722cdca875953f95719d3db7a45be86ab7b60c221097447c"
+      "sha256": "79746341fd60f31ae4b0a300b831dbc6def21afe519f019a11bfbdca404dda5f"
     },
     {
       "path": "internal/game/native_startup.go",

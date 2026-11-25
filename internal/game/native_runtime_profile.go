@@ -56,6 +56,14 @@ func nativeProductionRuntimePin(directory string, options []string) (engine.Rule
 		return engine.RulesPin{}, err
 	}
 	read := func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(directory, name)) }
+	featSource, err := read("feat.txt")
+	if err != nil {
+		return engine.RulesPin{}, err
+	}
+	runtime.NativeBuildingProduction, err = rules.CompileNativeBuildingProduction(featSource)
+	if err != nil {
+		return engine.RulesPin{}, err
+	}
 	civilizations, err := read("civilisation.txt")
 	if err != nil {
 		return engine.RulesPin{}, err

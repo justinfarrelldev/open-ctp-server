@@ -360,6 +360,10 @@ Two further server observation/preview requests are also required (no client edi
 - [ ] Retail goals, agents, squads, matching/pruning/rally scheduler and failure handling.
 - [x] Source-first explicit early V2 expired-invocation reconciliation RED/GREEN/refactor/review: actual immutable EXPIRED invocation/retained CURRENT, exact max5 outstanding scalar origins, monotone generation/highwater, conservative UNKNOWN tombstones/compaction, old-reference real history recovery, actual locked canonical queue absence and strict-new-birth reserved namespace prevent token reuse/resurrection. Actual PG every5 phases×4 modes×proof/UNKNOWN40 cases, same-turn hybrid drain, late rejected research after theft, eight-round rotation/restart/replay/stale CAS/forgery/RNG/privacy pass; old v1 unchanged/unmigrated. Full/race/vet/freeze384 and parent authority/source review pass. This does NOT authenticate other scheduler/diplomatic/source families, select the actual fresh whole-controller profile, or prove whole-game parity. [Evidence](../../docs/retail-ai-early-reconciliation.md).
 - [ ] Full governor/economy/research/readiness/roads/public works/trade/endgame behavior.
+  - [x] Import and pin the actual building feat catalog in the opt-in native
+    retail profile. A generated AI city completed its funded ordinary Granary
+    through `BuildFront → CreateBuilding → ZeroProduction` on a retained year.
+    [Probe and bounds](native-runtime-funded-building.md).
 - [ ] Full diplomacy/personality/regard/proposal/threat/reaction behavior.
   - [x] Transport the genuine Peace, ordered Map, and End Embargo winners to
     human peers. Keep directional generations, response windows, generation
