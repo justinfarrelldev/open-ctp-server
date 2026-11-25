@@ -203,7 +203,10 @@ func nativeSourceMoveRecord(state *State, actor string) (*NativeSourceMatchedMov
 	return w.Matching.Move, nil
 }
 func (s *nativeSourceResolutionSession) nativeSourceMoveEventInputs(event NativeSourceEvent) error {
-	if s == nil || s.matchedMove == nil || s.command == nil || s.command.Type != CommandMoveUnit || event.Actor != s.actor {
+	if s != nil && s.refuelMove.ref.Callback != "" {
+		return s.nativeSourceRefuelMoveEventInputs(event)
+	}
+	if s == nil || s.matchedMove == nil || s.command == nil || s.command.Type != CommandMoveUnit || event.Actor != s.actor || event.Kind == NativeSourceEventFinishMove {
 		return ErrNativeSourceFrameUnavailable
 	}
 	p, err := nativeSourceMoveRecord(s.state, s.actor)
@@ -226,6 +229,9 @@ func (s *nativeSourceResolutionSession) nativeSourceMoveEventInputs(event Native
 	return nil
 }
 func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
+	if s.refuelMove.ref.Callback != "" {
+		return s.runNativeSourceRefuelMoveEvent()
+	}
 	trial, unchanged, err := s.ownedCallbackTrial()
 	if err != nil {
 		return err

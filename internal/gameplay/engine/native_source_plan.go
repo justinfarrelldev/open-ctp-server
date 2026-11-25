@@ -312,6 +312,9 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := nativeSourceDirectorEndBody(*state, ref, runtime); err != nil {
 				return nil, err
 			}
+			if session.refuelMove.complete {
+				return nil, nil // The next real PASS owns this retained EndTurn.
+			}
 			if session.matchedMove != nil {
 				if err := finishNativeSourceMatchedMoveBody(*state, sources.nativeParticipantProgress); err != nil {
 					return nil, err
@@ -351,7 +354,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runUnrankedSquadChanges(); err != nil {
 				return nil, err
 			}
-		case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders:
+		case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackFinishMove, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders:
 			if err := session.runNativeSourceMoveEvent(); err != nil {
 				return nil, err
 			}
@@ -399,8 +402,9 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				}
 				return admitted, nil
 			}
-			if err := session.runUnrankedMatchingCycle(); err != nil {
-				return nil, err
+			admitted, err := session.runUnrankedMatchingCycle()
+			if err != nil || admitted != nil {
+				return admitted, err
 			}
 		case NativeSourceCallbackBeginScheduler:
 			if err := session.runUnrankedSchedulerPrimary(); err != nil {
@@ -597,13 +601,15 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			// pure prefix; yielding here would strand the AI at a nonquiescent
 			// frontier. A proposed source PASS must likewise reach the actual
 			// Director-produced EndTurn before the locked factory can admit it;
-			// this grants no PASS/body authority itself. Other executing AI inline
-			// bodies still yield; human bodies wait for the older queue to drain.
+			// this grants no PASS/body authority itself. Replay a proposed final
+			// refuel through the same prefix, still without granting its body.
+			// Other AI inline bodies yield; human bodies drain the older queue.
 			player, known := playerByIDValue(*state, actor)
 			drainAIRead := purpose == nativeParticipantReadPlan && known && player.Controller == ControllerAI
 			drainProposedSourceEnd := command != nil && command.AI != nil && command.Type == CommandPass
 			drainHumanInput := command != nil && command.AI == nil && known && player.Controller == ControllerHuman
-			if drainAIRead || drainProposedSourceEnd || drainHumanInput {
+			drainProposedRefuel := known && player.Controller == ControllerAI && isNativeSourceRefuelSubmission(command)
+			if drainAIRead || drainProposedSourceEnd || drainHumanInput || drainProposedRefuel {
 				continue
 			}
 			return nil, nil

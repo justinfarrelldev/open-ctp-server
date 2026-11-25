@@ -98,7 +98,11 @@ func (s *nativeSourceResolutionSession) finishSourceMatchingActions(ref NativeSo
 		}
 		return nil
 	}
-	if err := nativeSourceIdleNuclearFinalInputs(*s.state, s.actor, s.runtime); err != nil {
+	if s.refuelMove.ref == ref {
+		if err := s.queueNativeSourceRefuelMove(ref); err != nil {
+			return err
+		}
+	} else if err := nativeSourceIdleNuclearFinalInputs(*s.state, s.actor, s.runtime); err != nil {
 		if err = s.queueNativeSourceEntrench(ref, armies); err != nil {
 			return err
 		}

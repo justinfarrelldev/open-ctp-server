@@ -174,9 +174,15 @@ func participantInputFromSnapshot(ctx context.Context, state engine.State, gameI
 		}
 	}
 	if input.SourceCallback != nil && input.SourceCallback.Callback == engine.NativeSourceCallbackMatchResources {
-		input.NativeMatchingTask, err = engine.OwnNativeSourceMatchingTask(state, playerID)
+		input.NativeRefuelOpportunity, err = engine.OwnNativeSourceRefuelOpportunity(state, playerID)
 		if err != nil {
 			return ai.ControllerInput{}, err
+		}
+		if input.NativeRefuelOpportunity == nil {
+			input.NativeMatchingTask, err = engine.OwnNativeSourceMatchingTask(state, playerID)
+			if err != nil {
+				return ai.ControllerInput{}, err
+			}
 		}
 	}
 	if input.SourceCallback != nil && (input.SourceCallback.Callback == engine.NativeSourceCallbackNewProposal || input.SourceCallback.Callback == engine.NativeSourceCallbackRejectProposal) {

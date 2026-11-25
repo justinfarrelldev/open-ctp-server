@@ -39,7 +39,10 @@ func beginNativeArmyBody(state *State, command Command, rt *rules.RuntimeRules, 
 	matched := false
 	if len(sourceOptions) == 1 {
 		var err error
-		if command.Type == CommandMoveUnit {
+		if a := sourceOptions[0].nativeParticipantProgress; a != nil && a.refuelOffer != nil && command.Type == CommandMoveUnit {
+			err = validateNativeSourceRefuelMoveAdmission(*state, command, rt, sourceOptions[0])
+			matched = err == nil
+		} else if command.Type == CommandMoveUnit {
 			matched, err = nativeSourceMatchedMoveAdmission(*state, command, rt, sourceOptions[0])
 		} else {
 			matched, err = nativeSourceMatchedFoundingAdmission(*state, command, rt, sourceOptions[0])

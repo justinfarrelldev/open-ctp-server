@@ -890,7 +890,11 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 	switch command.Type {
 	case CommandMoveUnit:
 		if sources.nativeParticipantProgress != nil && sources.nativeParticipantProgress.callbackBody {
-			err = applyNativeSourceMatchedMove(state, command, runtime, sources)
+			if sources.nativeParticipantProgress.refuelOffer != nil {
+				err = applyNativeSourceRefuelMove(state, command, runtime, sources)
+			} else {
+				err = applyNativeSourceMatchedMove(state, command, runtime, sources)
+			}
 			eventType = EventUnitMoved
 		} else if sources.context != nil {
 			eventType, err = applyUnitCommandContext(sources.context, state, command, runtime)

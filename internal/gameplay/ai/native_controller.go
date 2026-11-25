@@ -119,6 +119,9 @@ func PlanNativeParticipant(ctx context.Context, in ControllerInput, program *rul
 		if in.SourceCallback != nil {
 			switch in.SourceCallback.Callback {
 			case engine.NativeSourceCallbackMatchResources:
+				if in.NativeRefuelOpportunity != nil {
+					return planNativeSourceRefuelOpportunity(ctx, in, in.NativeRefuelOpportunity)
+				}
 				return planNativeSourceMatchingTask(ctx, in, program, in.NativeMatchingTask)
 			case engine.NativeSourceCallbackNewProposal, engine.NativeSourceCallbackRejectProposal:
 				return planNativeSourceProposalTask(ctx, in, in.NativeProposalTask)
@@ -224,13 +227,24 @@ func NewNativeParticipantProgressFactory(ctx context.Context, in ControllerInput
 			var step NativeParticipantStep
 			var err error
 			if in.SourceCallback.Callback == engine.NativeSourceCallbackMatchResources {
-				var task *engine.NativeSourceMatchingTask
-				task, err = request.NativeSourceMatchingTask()
-				if err == nil && !reflect.DeepEqual(task, in.NativeMatchingTask) {
-					err = fmt.Errorf("native matching input differs from sealed source task")
-				}
-				if err == nil {
-					step, err = planNativeSourceMatchingTask(ctx, in, program, task)
+				if in.NativeRefuelOpportunity != nil {
+					var offer *engine.NativeSourceRefuelOpportunity
+					offer, err = request.NativeSourceRefuelOpportunity()
+					if err == nil && !reflect.DeepEqual(offer, in.NativeRefuelOpportunity) {
+						err = fmt.Errorf("native refuel input differs from sealed source opportunity")
+					}
+					if err == nil {
+						step, err = PlanNativeParticipant(ctx, in, program)
+					}
+				} else {
+					var task *engine.NativeSourceMatchingTask
+					task, err = request.NativeSourceMatchingTask()
+					if err == nil && !reflect.DeepEqual(task, in.NativeMatchingTask) {
+						err = fmt.Errorf("native matching input differs from sealed source task")
+					}
+					if err == nil {
+						step, err = planNativeSourceMatchingTask(ctx, in, program, task)
+					}
 				}
 			} else if in.SourceCallback.Callback == engine.NativeSourceCallbackNewProposal || in.SourceCallback.Callback == engine.NativeSourceCallbackRejectProposal {
 				var task *engine.NativeSourceProposalTask

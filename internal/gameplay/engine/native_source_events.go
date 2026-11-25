@@ -338,6 +338,8 @@ func nativeSourceCallbackOrdinal(event NativeSourceEventKind, callback NativeSou
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackMoveOrder}
 	case NativeSourceEventMoveArmy:
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackMoveArmy}
+	case NativeSourceEventFinishMove:
+		kinds = []NativeSourceCallbackKind{NativeSourceCallbackFinishMove}
 	case NativeSourceEventMoveUnits:
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders}
 	case NativeSourceEventCombatMoveArmy:
@@ -515,7 +517,7 @@ func validateNativeSourceEvents(state State, runtime *rules.RuntimeRules) error 
 			if err := validateNativeProposalLifecycleEvent(state, event); err != nil {
 				return err
 			}
-		case NativeSourceEventFearMotivation, NativeSourceEventDesireMotivation, NativeSourceEventReactionMotivation, NativeSourceEventBattle, NativeSourceEventStartCombat, NativeSourceEventRunCombat, NativeSourceEventCombatKill, NativeSourceEventBattleAftermath, NativeSourceEventVictoryMove, NativeSourceEventCombatMoveArmy, NativeSourceEventCombatMoveUnits, NativeSourceEventMoveOrder, NativeSourceEventMoveArmy, NativeSourceEventMoveUnits, NativeSourceEventClearOrders, NativeSourceEventSettleOrder, NativeSourceEventSettle, NativeSourceEventCreateCity, NativeSourceEventKillFounder, NativeSourceEventEntrenchOrder, NativeSourceEventEntrenchUnit, NativeSourceEventCreateBuilding, NativeSourceEventCreateUnit, NativeSourceEventCreatedArmy, NativeSourceEventZeroProduction, NativeSourceEventCityInfluenceChanged, NativeSourceEventMakePop, NativeSourceEventOpenInitialCityInterface, NativeSourceEventBuyFront, NativeSourceEventSellBuilding, NativeSourceEventKillTradeRoute, NativeSourceEventSendGood, NativeSourceEventNextDiplomaticState, NativeSourceEventNextStrategicState, NativeSourceEventNukeCity, NativeSourceEventKillTile, NativeSourceEventBeginTurn, NativeSourceEventEndTurn, NativeSourceEventComputeMotivations, NativeSourceEventBeginScheduler, NativeSourceEventProcessMatches,
+		case NativeSourceEventFearMotivation, NativeSourceEventDesireMotivation, NativeSourceEventReactionMotivation, NativeSourceEventBattle, NativeSourceEventStartCombat, NativeSourceEventRunCombat, NativeSourceEventCombatKill, NativeSourceEventBattleAftermath, NativeSourceEventVictoryMove, NativeSourceEventCombatMoveArmy, NativeSourceEventCombatMoveUnits, NativeSourceEventMoveOrder, NativeSourceEventMoveArmy, NativeSourceEventFinishMove, NativeSourceEventMoveUnits, NativeSourceEventClearOrders, NativeSourceEventSettleOrder, NativeSourceEventSettle, NativeSourceEventCreateCity, NativeSourceEventKillFounder, NativeSourceEventEntrenchOrder, NativeSourceEventEntrenchUnit, NativeSourceEventCreateBuilding, NativeSourceEventCreateUnit, NativeSourceEventCreatedArmy, NativeSourceEventZeroProduction, NativeSourceEventCityInfluenceChanged, NativeSourceEventMakePop, NativeSourceEventOpenInitialCityInterface, NativeSourceEventBuyFront, NativeSourceEventSellBuilding, NativeSourceEventKillTradeRoute, NativeSourceEventSendGood, NativeSourceEventNextDiplomaticState, NativeSourceEventNextStrategicState, NativeSourceEventNukeCity, NativeSourceEventKillTile, NativeSourceEventBeginTurn, NativeSourceEventEndTurn, NativeSourceEventComputeMotivations, NativeSourceEventBeginScheduler, NativeSourceEventProcessMatches,
 			NativeSourceEventWormholeTurn, NativeSourceEventPlayerPatience, NativeSourceEventPeaceMovement, NativeSourceEventPollutionTurn, NativeSourceEventBeginAllCities, NativeSourceEventCityPreProduction, NativeSourceEventBeginProduction, NativeSourceEventCityBegin, NativeSourceEventBuildFront, NativeSourceEventBeginSupport, NativeSourceEventBeginImprovements, NativeSourceEventUnitVision, NativeSourceEventCityVision, NativeSourceEventBeginAgreements, NativeSourceEventResetMovement, NativeSourceEventAttemptRevolt, NativeSourceEventBeginEndGame, NativeSourceEventBeginUnit, NativeSourceEventBeginArmy, NativeSourceEventBeginTurnExecute, NativeSourceEventBeginGovernment, NativeSourceEventFinishBegin, NativeSourceEventFinishBuildPhase, NativeSourceEventStartNegotiations, NativeSourceEventStartMovePhase, NativeSourceEventAIFinishBegin:
 		default:
 			return fmt.Errorf("unknown source event kind")
@@ -606,8 +608,8 @@ func validateNativeSourceEvents(state State, runtime *rules.RuntimeRules) error 
 		if (event.Kind == NativeSourceEventCityBegin || event.Kind == NativeSourceEventBuildFront || event.Kind == NativeSourceEventBuyFront || event.Kind == NativeSourceEventOpenInitialCityInterface) && !physicalBodyToken(event.SubjectID) {
 			return fmt.Errorf("source city event lacks actual subject")
 		}
-		if event.Kind == NativeSourceEventBeginTurnExecute && !physicalBodyToken(event.SubjectID) {
-			return fmt.Errorf("source army execution event lacks actual army argument")
+		if (event.Kind == NativeSourceEventBeginTurnExecute || event.Kind == NativeSourceEventFinishMove) && !physicalBodyToken(event.SubjectID) {
+			return fmt.Errorf("source army event lacks actual army argument")
 		}
 		if (event.Kind == NativeSourceEventWormholeTurn || event.Kind == NativeSourceEventPlayerPatience || event.Kind == NativeSourceEventPeaceMovement || event.Kind == NativeSourceEventPollutionTurn || event.Kind == NativeSourceEventBeginAllCities) && event.SubjectID != "" {
 			return fmt.Errorf("source player event has unrelated subject")
@@ -740,7 +742,7 @@ func CurrentNativeSourceCallbackReference(state State, actor string, required Na
 		return zero, err
 	}
 	subject := ""
-	if nativeNegotiationEvent(current.Kind) || nativeProposalLifecycleEvent(current.Kind) || nativeCombatCallback(current.Kind) != "" || current.Kind == NativeSourceEventMoveOrder || current.Kind == NativeSourceEventMoveArmy || current.Kind == NativeSourceEventMoveUnits || current.Kind == NativeSourceEventClearOrders || current.Kind == NativeSourceEventSettleOrder || current.Kind == NativeSourceEventNextDiplomaticState || current.Kind == NativeSourceEventBuyFront || current.Kind == NativeSourceEventCreateCity || current.Kind == NativeSourceEventKillFounder {
+	if nativeNegotiationEvent(current.Kind) || nativeProposalLifecycleEvent(current.Kind) || nativeCombatCallback(current.Kind) != "" || current.Kind == NativeSourceEventMoveOrder || current.Kind == NativeSourceEventMoveArmy || current.Kind == NativeSourceEventFinishMove || current.Kind == NativeSourceEventMoveUnits || current.Kind == NativeSourceEventClearOrders || current.Kind == NativeSourceEventSettleOrder || current.Kind == NativeSourceEventNextDiplomaticState || current.Kind == NativeSourceEventBuyFront || current.Kind == NativeSourceEventCreateCity || current.Kind == NativeSourceEventKillFounder {
 		subject = current.SubjectID
 	}
 	return NativeSourceCallbackReference{SubjectID: subject, Version: rules.NativeSourceEventsVersion, RulesHash: state.Rules.ContentHash, ProgramHash: program.ContentHash(), NativeIdentityHash: cursor.NativeIdentityHash, Actor: actor, EventActor: current.Actor, FrameTurn: state.Phase.Turn, PlayerRound: *cursor.SourceRound, FrameGeneration: current.CallbackFrameGeneration, FrameStage: NativeSourceStageCallback, EventSerial: current.Serial, EventKind: current.Kind, Callback: current.Callback, CallbackOrdinal: current.CallbackOrdinal, MatchCycle: current.MatchCycle, ParticipantInvocation: cursor.Invocation}, nil

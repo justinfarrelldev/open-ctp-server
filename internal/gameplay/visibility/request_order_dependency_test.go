@@ -25,6 +25,9 @@ func TestRetainedOrderObservationReviewedSelectorInventory(t *testing.T) {
 	// callback publishes native roots, which remain in the exact comparison;
 	// neither it nor its callers produce fog/LOS/tile observation data.
 	want := []string{"engine/engine.go:cloneStateForNormalization", "engine/engine.go:normalizeState", "engine/movement_pruning_preparation.go:prepareMovementOrderValidator", "engine/native_source_neutral_uncertainty.go:nativeSourceIdleWarConsumerFactsWithHistory", "engine/retained_movement.go:applyMovementOrder", "engine/retained_movement.go:cancelMovementForUnit", "engine/retained_movement.go:advanceMovementOrdersForActor", "engine/retained_movement.go:pruneMovementOrders", "engine/retained_movement.go:validateMovementOrders", "visibility/request_update.go:unchangedLocalObservationInputs", "visibility/visibility.go:projectContextPrepared", "visibility/visibility.go:legalActions"}
+	// Refuel selection uses the actor's own order only to deny a second path;
+	// this private callback chooser is not an input to tile/city/fog updates.
+	want = append(want, "engine/native_source_refuel.go:nativeSourceRefuelOfferAtCallback")
 	sort.Strings(want)
 	seen := map[string]bool{}
 	fset := token.NewFileSet()

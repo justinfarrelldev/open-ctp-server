@@ -76,6 +76,7 @@ type NativeParticipantProgressAdmission struct {
 	completed    []NativeParticipantPhase
 	bodyPhase    NativeParticipantPhase
 	callbackBody bool
+	refuelOffer  *nativeSourceRefuelOffer // exact distinct final opportunity, never a matched goal
 }
 
 func nativeCountryPhaseIndex(phase NativeParticipantPhase) int {
@@ -295,6 +296,13 @@ func finishNativeParticipantBody(state *State, admitted *NativeParticipantProgre
 		}
 		if scope.SourceCallback != nil && scope.SourceCallback.Callback == NativeSourceCallbackMatchResources {
 			if scope.Command.Type == CommandMoveUnit && eventType == EventUnitMoved {
+				if admitted.refuelOffer != nil {
+					runtime, err := runtimeRulesForState(*state)
+					if err != nil {
+						return err
+					}
+					return finishNativeSourceRefuelMoveBody(*state, admitted, runtime)
+				}
 				return finishNativeSourceMatchedMoveBody(*state, admitted)
 			}
 			return finishNativeSourceMatchedFoundingBody(*state, admitted, eventType)

@@ -27,6 +27,7 @@ type nativeSourceResolutionSession struct {
 	clearOnlyPrepared string                       // private actual bid/task producer; never recovered from stored receipts
 	clearOnlyTask     string                       // private current handler lineage, never serialized permission
 	matchedMove       *nativeSourceMatchedMoveBody // private accepted movement task
+	refuelMove        nativeSourceRefuelMove       // private accepted final opportunity
 	matchedBody       *nativeSourceMatchedBody     // private admitted source-task continuation
 	initialCityID     string                       // private fresh game constructor scope, never serialized
 	unitCtorID        string                       // private active CreateUnit constructor scope, never serialized

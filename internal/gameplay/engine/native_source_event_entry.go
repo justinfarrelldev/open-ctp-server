@@ -245,18 +245,21 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 			return err
 		}
 		callback = NativeSourceCallbackCityBegin
-	case NativeSourceEventMoveOrder, NativeSourceEventMoveArmy, NativeSourceEventMoveUnits:
+	case NativeSourceEventMoveOrder, NativeSourceEventMoveArmy, NativeSourceEventFinishMove, NativeSourceEventMoveUnits:
 		if len(execution) != 1 || execution[0] == nil {
 			return ErrNativeSourceFrameUnavailable
 		}
 		if err := execution[0].nativeSourceMoveEventInputs(event); err != nil {
 			return err
 		}
-		callback = NativeSourceCallbackMoveOrder
-		if event.Kind == NativeSourceEventMoveArmy {
+		switch event.Kind {
+		case NativeSourceEventMoveOrder:
+			callback = NativeSourceCallbackMoveOrder
+		case NativeSourceEventMoveArmy:
 			callback = NativeSourceCallbackMoveArmy
-		}
-		if event.Kind == NativeSourceEventMoveUnits {
+		case NativeSourceEventFinishMove:
+			callback = NativeSourceCallbackFinishMove
+		case NativeSourceEventMoveUnits:
 			callback = NativeSourceCallbackMoveUnits
 		}
 	case NativeSourceEventClearOrders, NativeSourceEventSettleOrder:

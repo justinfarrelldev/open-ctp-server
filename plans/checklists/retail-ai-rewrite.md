@@ -359,6 +359,10 @@ Two further server observation/preview requests are also required (no client edi
     receipts, and independent per-peer continuation/rejection in source order.
     [Negotiation checks and remaining families](native-source-peace-map-negotiation.md).
 - [ ] Opportunity/escort/transport/air/refuel/bombardment/special/space actions.
+  - [x] Join the isolated one-aircraft, one-edge owned-airfield refuel
+    opportunity to actual final matching callbacks and ordinary movement/fuel.
+    Keep offers observer-scoped and recheck real obstructions and interception
+    under the lock. [Focused tests and limits](native-source-airfield-opportunity.md).
 - [ ] Versioned authoritative gateway integration, no-cheat bonuses policy and deterministic RNG parity.
 - [ ] Source-backed complete-game scenarios, server restart/replay/RNG equality and terminal cleanup. Independent retail trace comparison is deferred.
   - [x] Run the native annual pre-deadline callbacks: real bounded barbarian
