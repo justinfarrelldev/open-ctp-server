@@ -9,6 +9,7 @@ import (
 )
 
 type ownedOrderTargetIndex struct {
+	routeTiles   map[string]bool
 	currentTiles map[string]retail.GoalDecision // actual current territorial ownership
 	cities       map[string]string              // current known city -> owner, keyed by physical tile
 	armies       map[string]bool                // positive current detected/owned top-level presence only
@@ -67,6 +68,35 @@ func prepareOwnedOrderTargets(ctx context.Context, projection visibility.Project
 		}
 		result.armies[unit.TileID] = true
 	}
+	if len(projection.TradeRoutes) > retail.MaxAnalysisGridCells {
+		return ownedOrderTargetIndex{}, fmt.Errorf("oversized order trade roster")
+	}
+	for _, route := range projection.TradeRoutes {
+		if err := ctx.Err(); err != nil {
+			return ownedOrderTargetIndex{}, err
+		}
+		if len(route.PathTileIDs) == 0 {
+			continue
+		}
+		routes, err := ObserveAnalysisRoutes(ctx, projection)
+		if err != nil {
+			return ownedOrderTargetIndex{}, err
+		}
+		result.routeTiles = map[string]bool{}
+		for i, observed := range routes {
+			if observed.Path == nil {
+				continue
+			}
+			// TradeRouteData inserts the origin in GetPath but adds cell objects only after it.
+			for _, tile := range projection.TradeRoutes[i].PathTileIDs[1:] {
+				if err := ctx.Err(); err != nil {
+					return ownedOrderTargetIndex{}, err
+				}
+				result.routeTiles[tile] = true
+			}
+		}
+		break
+	}
 	return result, nil
 }
 func (index ownedOrderTargetIndex) at(tileID string) retail.OrderTargetObservation {
@@ -76,12 +106,15 @@ func (index ownedOrderTargetIndex) at(tileID string) retail.OrderTargetObservati
 	} else if _, current := index.currentTiles[tileID]; current {
 		facts.City = retail.GoalDecision{Known: true}
 	}
+	if index.routeTiles[tileID] {
+		facts.TradeRoute = retail.GoalDecision{Value: true, Known: true}
+	}
 	if index.armies[tileID] {
 		facts.Army = retail.GoalDecision{Value: true, Known: true}
 	}
 	// No detections is NOT absence of hidden troops. Nor can the canonical native
 	// first-unit traits be reconstructed from a sorted partial visible roster.
-	// Trade paths and native DB-improvement presence need their explicit producers.
+	// Unseen trade routes and native DB-improvement presence remain unknown.
 	return facts
 }
 

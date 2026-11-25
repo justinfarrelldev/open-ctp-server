@@ -1,10 +1,12 @@
 package engine
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"reflect"
 
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
@@ -67,6 +69,7 @@ func (p *NativeObservedActorTotals) UnmarshalJSON(raw []byte) error {
 // This is ONE canonical participant's produced observer analysis, not a second
 // private strategic brain or an actual hidden-world maximum certificate.
 type NativeParticipantMapAnalysis struct {
+	OwnCityRanks []NativeObservedCityRank `json:"own_city_ranks,omitempty"`
 	// Produced only by the actual Map callback over a single OWN city.
 	// Proves zero own ranges, not absolute economics or hidden global ranges.
 	// AI-001 excludes the source's hidden-global rank fallback.
@@ -122,6 +125,7 @@ func cloneNativeParticipantMap(p *NativeParticipantMapAnalysis) *NativeParticipa
 		return nil
 	}
 	next := *p
+	next.OwnCityRanks = append([]NativeObservedCityRank(nil), p.OwnCityRanks...)
 	next.PeerRisks = append([]NativeObservedDiplomaticRisk(nil), p.PeerRisks...)
 	for n := range next.PeerRisks {
 		next.PeerRisks[n].Percent = copyMapValue(next.PeerRisks[n].Percent)
@@ -161,6 +165,9 @@ func validateNativeParticipantMapWithRuntime(state State, cursor *NativeParticip
 	p := cursor.MapAnalysis
 	if p == nil {
 		return nil
+	}
+	if err := p.validateObservedCityRanks(); err != nil {
+		return err
 	}
 	if p.SingletonRankCityID != "" && (!physicalBodyToken(p.SingletonRankCityID) || p.OwnCityCount == nil || *p.OwnCityCount != 1) {
 		return ErrNativeSourceFrameUnavailable
@@ -254,6 +261,24 @@ func NewNativeParticipantMapAdmission(request NativeParticipantProgressRequest, 
 	r, err := runtimeRulesForState(origin.state)
 	if err != nil {
 		return nil, err
+	}
+	if len(analysis.OwnCityRanks) > 0 {
+		cities, e := SourceActorCityRoster(origin.state, request.Cursor.PlayerID)
+		if e != nil {
+			return nil, e
+		}
+		owners := make(map[string]bool, len(cities))
+		for _, id := range cities {
+			owners[id] = true
+		}
+		if len(cities) != len(analysis.OwnCityRanks) {
+			return nil, ErrNativeSourceFrameUnavailable
+		}
+		for _, row := range analysis.OwnCityRanks {
+			if !owners[row.CityID] {
+				return nil, ErrNativeSourceFrameUnavailable
+			}
+		}
 	}
 	analysis.OwnPiracyLoss, err = nativeSourceMapOwnPiracyLoss(origin.state, request.Cursor.PlayerID, r)
 	if err != nil {
@@ -418,5 +443,66 @@ func applyNativeSourceMap(state *State, admitted *NativeParticipantProgressAdmis
 		return err
 	}
 	*state = candidate
+	return nil
+}
+
+type NativeObservedCityRank struct {
+	CityID string           `json:"city_id"`
+	Ranks  retail.CityRanks `json:"ranks"`
+}
+
+func (p *NativeParticipantMapAnalysis) ObservedOwnCityRanks(cityID string) (retail.CityRanks, bool) {
+	if p != nil {
+		for _, row := range p.OwnCityRanks {
+			if row.CityID == cityID {
+				return row.Ranks, true
+			}
+		}
+	}
+	return retail.CityRanks{}, false
+}
+func (p *NativeParticipantMapAnalysis) validateObservedCityRanks() error {
+	if p.OwnCityRanks == nil {
+		return nil
+	}
+	if p.OwnCityCount == nil || int64(len(p.OwnCityRanks)) != *p.OwnCityCount || len(p.OwnCityRanks) > MaxAIPhysicalBodyUnits {
+		return ErrNativeSourceFrameUnavailable
+	}
+	seen := map[string]bool{}
+	for _, row := range p.OwnCityRanks {
+		if !physicalBodyToken(row.CityID) || seen[row.CityID] {
+			return ErrNativeSourceFrameUnavailable
+		}
+		seen[row.CityID] = true
+		r := row.Ranks
+		for _, v := range []float64{r.Production, r.Growth, r.Commerce, r.Happiness, r.Threat, r.Power} {
+			if math.IsNaN(v) || v < 0 || v > 1 {
+				return ErrNativeSourceFrameUnavailable
+			}
+		}
+	}
+	return nil
+}
+
+func (row *NativeObservedCityRank) UnmarshalJSON(raw []byte) error {
+	var wire struct {
+		CityID string          `json:"city_id"`
+		Ranks  json.RawMessage `json:"ranks"`
+	}
+	if err := decodeNativeGenesisObject(raw, &wire); err != nil {
+		return err
+	}
+	var metrics struct {
+		Production float64 `json:"Production"`
+		Growth     float64 `json:"Growth"`
+		Commerce   float64 `json:"Commerce"`
+		Happiness  float64 `json:"Happiness"`
+		Threat     float64 `json:"Threat"`
+		Power      float64 `json:"Power"`
+	}
+	if err := decodeNativeGenesisObject(wire.Ranks, &metrics); err != nil {
+		return err
+	}
+	*row = NativeObservedCityRank{CityID: wire.CityID, Ranks: retail.CityRanks(metrics)}
 	return nil
 }

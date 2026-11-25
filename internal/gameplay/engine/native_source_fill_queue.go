@@ -8,6 +8,22 @@ import (
 // Actual FillEmptyBuildQueues after ComputeDesiredUnits. Currently the rank
 // reader is joined for the actual OWN singleton only (AI-001/016 corrected),
 // not an inferred foreign/global maximum. Busy queues remain untouched.
+// Use the owner's Map snapshot for this Begin, never a global city census.
+// Old singleton snapshots attest tied ranges without storing absolute metrics.
+func nativeSourceProductionRanks(cursor *NativeParticipantCursor, cityID string) (retail.CityRanks, bool) {
+	if cursor == nil || cursor.SourceRound == nil || cursor.MapAnalysis == nil || cityID == "" {
+		return retail.CityRanks{}, false
+	}
+	m := cursor.MapAnalysis
+	if m.Callback.Actor != cursor.PlayerID || m.Callback.PlayerRound != *cursor.SourceRound || m.Callback.ParticipantInvocation != cursor.Invocation {
+		return retail.CityRanks{}, false
+	}
+	if m.OwnCityRanks == nil {
+		return retail.CityRanks{}, m.SingletonRankCityID == cityID
+	}
+	return m.ObservedOwnCityRanks(cityID)
+}
+
 func (s *nativeSourceResolutionSession) fillNativeSourceEmptyQueues(input retail.GovernorDemandInput, demand *retail.GovernorDemand) error {
 	empty := false
 	for _, facts := range input.Cities {
@@ -45,7 +61,8 @@ func (s *nativeSourceResolutionSession) fillNativeSourceEmptyQueues(input retail
 		if len(city.Queue) > 0 {
 			continue
 		}
-		if len(input.Cities) != 1 || cursor.MapAnalysis == nil || cursor.MapAnalysis.SingletonRankCityID != city.ID || cursor.MapAnalysis.Callback.PlayerRound != *cursor.SourceRound {
+		ranks, ok := nativeSourceProductionRanks(cursor, city.ID)
+		if !ok {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 		inspector := &Inspector{state: *s.state, runtime: s.runtime}
@@ -76,7 +93,7 @@ func (s *nativeSourceResolutionSession) fillNativeSourceEmptyQueues(input retail
 				build.CanCapitalization = legal
 			}
 		}
-		decision, err := policy.ChooseCityBuild(build, retail.CityRanks{})
+		decision, err := policy.ChooseCityBuild(build, ranks)
 		if err != nil {
 			return err
 		}

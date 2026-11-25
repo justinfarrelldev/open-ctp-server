@@ -111,3 +111,20 @@ func TestObserveAnalysisRoutesRejectsStaleOrContradictoryFacts(t *testing.T) {
 		t.Fatalf("route cancellation=%v", err)
 	}
 }
+
+func TestObservedParticipantPathFeedsTradeRisk(t *testing.T) {
+	p := observedRouteFixture()
+	p.Cities[0].TileID = "a"
+	p.Cities[1].TileID = "b"
+	p.Tiles = append(p.Tiles, visibility.TileProjection{ID: "a", X: -2, Y: -1}, visibility.TileProjection{ID: "b", X: 0, Y: -1})
+	p.TradeRoutes[0].PathTileIDs = []string{"a", "pirate-tile", "b"}
+	routes, err := ObserveAnalysisRoutes(context.Background(), p)
+	if err != nil || routes[0].Path == nil || (*routes[0].Path)[1] != [2]int{1, 1} {
+		t.Fatalf("path %+v %v", routes, err)
+	}
+	p.Cities[0].OwnerID = "other"
+	routes, err = ObserveAnalysisRoutes(context.Background(), p)
+	if err != nil || routes[0].Path != nil {
+		t.Fatal("foreign path admitted", err)
+	}
+}

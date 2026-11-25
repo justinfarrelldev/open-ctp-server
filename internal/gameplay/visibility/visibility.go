@@ -165,17 +165,19 @@ type ResearchProjection struct {
 }
 
 type TradeRouteProjection struct {
-	ID                string  `json:"id"`
-	SourceCityID      string  `json:"source_city_id"`
-	DestinationCityID string  `json:"destination_city_id"`
-	CrossesWater      bool    `json:"crosses_water,omitempty"`
-	PiratingArmyID    string  `json:"pirating_army_id,omitempty"`
-	TransportCost     int     `json:"transport_cost,omitempty"`
-	GoodID            *string `json:"good_id,omitempty"`
-	Gold              *int    `json:"gold,omitempty"`
+	PathTileIDs       []string `json:"path_tile_ids,omitempty"`
+	ID                string   `json:"id"`
+	SourceCityID      string   `json:"source_city_id"`
+	DestinationCityID string   `json:"destination_city_id"`
+	CrossesWater      bool     `json:"crosses_water,omitempty"`
+	PiratingArmyID    string   `json:"pirating_army_id,omitempty"`
+	TransportCost     int      `json:"transport_cost,omitempty"`
+	GoodID            *string  `json:"good_id,omitempty"`
+	Gold              *int     `json:"gold,omitempty"`
 }
 
 type DiplomacyRelationProjection struct {
+	AlliedPact     bool   `json:"allied_pact,omitempty"`
 	TargetPlayerID string `json:"target_player_id"`
 	Treaty         string `json:"treaty,omitempty"`
 	Trade          bool   `json:"trade,omitempty"`
@@ -574,6 +576,12 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 		if visible[tile.ID] {
 			projected := TileProjection{ID: tile.ID, X: tile.X, Y: tile.Y, Terrain: inspector.EffectiveTerrain(tile.ID), River: copyValue(&tile.River), GoodID: copyValue(&tile.GoodID), Ruin: ruinPresence(tile), OwnerID: copyValue(&tile.OwnerID), InfluenceCityID: copyValue(&tile.InfluenceCityID), Observed: state.Phase.Turn, Planning: planning[tile.ID]}
 			applyInspection(&projected, inspector.Tile(tile.ID))
+			if inspector.UsesNativeCellConnectivity() {
+				projected.NativeConnectivity, err = inspector.CurrentNativeConnectivity(tile.ID)
+				if err != nil {
+					return Projection{}, err
+				}
+			}
 			result.Tiles = append(result.Tiles, projected)
 			continue
 		}
@@ -586,8 +594,8 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 			}
 		}
 	}
-	if result.Rules != nil {
-		if err := ProjectNativeConnectivity(context.Background(), result.Tiles, result.Turn, result.Rules.NativeConnectivity); err != nil {
+	if result.Rules != nil && !inspector.UsesNativeCellConnectivity() {
+		if err := ProjectNativeConnectivity(ctx, result.Tiles, result.Turn, result.Rules.NativeConnectivity); err != nil {
 			return Projection{}, err
 		}
 	}
@@ -725,6 +733,20 @@ func tradeRouteProjection(state engine.State, playerID string, visible map[strin
 		if source.OwnerID == playerID || destination.OwnerID == playerID {
 			projected.GoodID = copyValue(&route.GoodID)
 			projected.Gold = copyValue(&route.Gold)
+			// Reveal only an entire current participant corridor. Missing a single
+			// intermediate cell must not disclose its ID, count or direction.
+			if n := route.Native; n != nil && n.Version == rules.NativeTradeLifecycleVersion && n.OwnerID == source.OwnerID && len(n.Path) >= 2 && len(n.Path) <= engine.MaxAIPhysicalBodyUnits && n.Path[0] == source.TileID && n.Path[len(n.Path)-1] == destination.TileID {
+				current := true
+				for _, id := range n.Path {
+					if !visible[id] {
+						current = false
+						break
+					}
+				}
+				if current {
+					projected.PathTileIDs = append([]string(nil), n.Path...)
+				}
+			}
 		}
 		projection = append(projection, projected)
 	}
@@ -764,7 +786,7 @@ func diplomacyProjection(state engine.State, playerID string, nation engine.Nati
 		if target == playerID {
 			target = relation.PlayerBID
 		}
-		projection.Relations = append(projection.Relations, DiplomacyRelationProjection{TargetPlayerID: target, Treaty: relation.Treaty, Trade: relation.Trade, Regard: diplomaticRegard(state, playerID, target, relation)})
+		projection.Relations = append(projection.Relations, DiplomacyRelationProjection{TargetPlayerID: target, AlliedPact: engine.NativeDiplomaticPactActive(state, playerID, target, "alliance") || engine.NativeDiplomaticPactActive(state, playerID, target, "military-pact"), Treaty: relation.Treaty, Trade: relation.Trade, Regard: diplomaticRegard(state, playerID, target, relation)})
 	}
 	for _, proposal := range state.Proposals {
 		if proposal.FromPlayerID == playerID || proposal.ToPlayerID == playerID {

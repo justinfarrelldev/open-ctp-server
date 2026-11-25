@@ -792,7 +792,13 @@ func projectedEstablishContactCandidates(projection visibility.Projection) []Can
 
 func combatCandidates(projection visibility.Projection, playerID string) []Candidate {
 	tiles := projectionTiles(projection)
-	seen := map[string]bool{}
+	indices := map[string]int{}
+	definitions := map[string]rules.RuntimeUnitDefinition{}
+	if projection.Rules != nil {
+		for _, d := range projection.Rules.Units {
+			definitions[d.ID] = d
+		}
+	}
 	candidates := make([]Candidate, 0)
 	for _, attacker := range projection.Units {
 		if attacker.OwnerID != playerID || attacker.ArmyID == "" || attacker.TransportID != "" || attacker.TileID == "" || attacker.Attack <= 0 {
@@ -811,11 +817,19 @@ func combatCandidates(projection visibility.Projection, playerID string) []Candi
 				continue
 			}
 			key := attacker.ArmyID + "\x00" + defender.ArmyID
-			if seen[key] {
+			score := 700
+			// A known type counter breaks ties only. It neither supplies combat
+			// odds nor excludes an ordinary attack. Mixed armies retain their
+			// best observed pairing, independent of DTO member order.
+			if observedPairDefenseCounter(definitions[attacker.TypeID], definitions[defender.TypeID]) {
+				score--
+			}
+			if index, ok := indices[key]; ok {
+				candidates[index].Score = max(candidates[index].Score, score)
 				continue
 			}
-			seen[key] = true
-			candidates = append(candidates, candidate(engine.CommandCombat, attacker.ArmyID, defender.ArmyID, 700, map[string]string{"attacker_army_id": attacker.ArmyID, "defender_army_id": defender.ArmyID}))
+			indices[key] = len(candidates)
+			candidates = append(candidates, candidate(engine.CommandCombat, attacker.ArmyID, defender.ArmyID, score, map[string]string{"attacker_army_id": attacker.ArmyID, "defender_army_id": defender.ArmyID}))
 		}
 	}
 	return candidates

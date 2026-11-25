@@ -45,3 +45,20 @@ func TestNativeSourceMapRiskUsesSameObservedModelAndNeverCertifiesUnknownArsenal
 		t.Fatal("risk result aliases later source input/model")
 	}
 }
+
+func TestObservedCityRankCohortIncompleteIsUnavailable(t *testing.T) {
+	f := StrategicFrame{Empire: StrategicEmpireSummary{CityCount: 2, CityCountKnown: true}, Analysis: retail.AnalysisObservation{ViewerID: "me", Grid: retail.AnalysisGridConfig{Width: 2, Height: 1, Resolution: 1}, Relations: []retail.AnalysisRelation{{PlayerID: "me", Allied: true, Neutral: true}}, Cities: []retail.AnalysisCity{{ID: "home", OwnerID: "me", Metrics: &retail.AnalysisCityMetrics{Production: 1}}, {ID: "port", OwnerID: "me", X: 1, Metrics: &retail.AnalysisCityMetrics{Production: 4}}}}}
+	model, err := retail.NewObserverAnalysis(context.Background(), f.Analysis)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := observedOwnCityRanks(context.Background(), f, model)
+	if err != nil || len(rows) != 2 || rows[1].Ranks.Production != 1 {
+		t.Fatalf("%+v %v", rows, err)
+	}
+	f.Empire.CityCount++
+	rows, err = observedOwnCityRanks(context.Background(), f, model)
+	if err != nil || rows != nil {
+		t.Fatal("partial own cohort ranked")
+	}
+}

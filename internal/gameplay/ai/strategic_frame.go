@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/diplomacy"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
@@ -60,6 +61,11 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 		return zero, err
 	}
 	f.Analysis = retail.AnalysisObservation{ViewerID: p.ViewerPlayerID, Grid: force.Grid, Forces: force.Forces, Weapons: weapons}
+	f.Analysis.Routes, err = ObserveAnalysisRoutes(ctx, p)
+	if err != nil {
+		return zero, err
+	}
+	alliedPacts := map[string]bool{}
 	contacts := make(map[string]bool)
 	war := make(map[string]bool)
 	actors := make(map[string]bool, len(p.Players))
@@ -78,6 +84,7 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 				return zero, fmt.Errorf("invalid strategic contact roster")
 			}
 			contacts[r.TargetPlayerID] = true
+			alliedPacts[r.TargetPlayerID] = r.AlliedPact
 		}
 		if wars := p.Diplomacy.OwnWars; wars != nil {
 			if p.Rules.WarHistoryVersion != rules.OriginalWarHistoryVersion || wars.Version != rules.OriginalWarHistoryVersion || len(wars.Wars) > 63 {
@@ -101,9 +108,20 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 	for _, w := range weapons {
 		byWeapon[w.PlayerID] = w
 	}
-	hostile := make(map[string]bool)
+	hostile := map[string]bool{}
 	regardUnknown := false
-	var directed *NativeDirectedEffectiveRegardObservation
+	var directed NativeDirectedEffectiveRegardObservation
+	var incursions []retail.StrategicWarIncursion
+	ownerCache := p.OwnNativeDiplomaticParticipant
+	if ownerCache != nil && in.NativeProgram != nil {
+		if p.Rules.NativeDiplomaticParticipantVersion != rules.NativeDiplomaticParticipantVersion {
+			return zero, fmt.Errorf("unbound strategic diplomatic profile")
+		}
+		directed, err = prepareCanonicalDirectedEffectiveRegard(ctx, in, in.NativeProgram)
+		if err != nil {
+			return zero, err
+		}
+	}
 	for _, a := range p.Players {
 		if err := ctx.Err(); err != nil {
 			return zero, err
@@ -115,37 +133,29 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 			continue
 		}
 		f.Facts.Opponents = append(f.Facts.Opponents, retail.StrategicOpponent{PlayerID: a.ID, Contact: contacts[a.ID], Barbarian: a.IsBarbarian, NuclearCount: w.NuclearCount, Complete: w.Complete})
-		hostile[a.ID] = war[a.ID]
-		if contacts[a.ID] && !war[a.ID] {
-			known := false
-			if directed == nil && f.WarCountKnown && in.NativeProgram != nil && p.OwnNativeDiplomaticParticipant != nil && p.Rules.NativeDiplomaticParticipantVersion == rules.NativeDiplomaticParticipantVersion {
-				q, err := prepareCanonicalDirectedEffectiveRegard(ctx, in, in.NativeProgram)
-				if err != nil {
-					return zero, err
-				}
-				directed = &q
-			}
-			if directed != nil && f.WarCountKnown {
-				value, ok, err := directed.ForPeer(in, a.ID)
-				if err != nil {
-					return zero, err
-				}
-				if ok {
-					atWar := false
-					neutral, err := retail.TestEffectiveRegard(ctx, retail.DiplomaticNeutralRegard, retail.EffectiveRegardFacts{Regard: &value, War: &atWar})
-					if err != nil {
-						return zero, err
-					}
-					known = neutral.Known
-					hostile[a.ID] = known && !neutral.Value
-				}
-			}
-			regardUnknown = regardUnknown || !known
-			f.AnalysisIncomplete = f.AnalysisIncomplete || !known
+		var regard *int64
+		if value, ok := directed.values[a.ID]; ok {
+			regard = &value
 		}
-		// Contact admits observed types, not a war declaration. A peaceful
-		// contact's detected arsenal still matters to nuclear readiness.
-		f.Analysis.Relations = append(f.Analysis.Relations, retail.AnalysisRelation{PlayerID: a.ID, Contact: contacts[a.ID], Neutral: !hostile[a.ID]})
+		relation, known, err := strategicMapRelation(ctx, a.ID, contacts[a.ID], f.WarCountKnown, war[a.ID], regard, alliedPacts[a.ID])
+		if err != nil {
+			return zero, err
+		}
+		if contacts[a.ID] && !known {
+			regardUnknown = true
+			f.AnalysisIncomplete = true
+		}
+		hostile[a.ID] = relation.Contact && !relation.Neutral
+		f.Analysis.Relations = append(f.Analysis.Relations, relation)
+		if war[a.ID] {
+			row := retail.StrategicWarIncursion{PlayerID: a.ID, Barbarian: a.IsBarbarian}
+			if directed.values != nil {
+				if peer := diplomacy.ParticipantPeerFor(&ownerCache.Core, a.ID); peer != nil {
+					row.LastRound = peer.LastIncursion
+				}
+			}
+			incursions = append(incursions, row)
+		}
 	}
 	if cache != nil {
 		if err := validateStrategicDemandInput(ctx, *cache, in); err != nil {
@@ -290,7 +300,7 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 	// prove a nonwar contact ineligible for the native enemy-threat sum.
 	// Only an explicitly present, empty own contact/war roster independently
 	// proves that the source has no qualifying enemy contribution.
-	if p.Diplomacy != nil && len(contacts) == 0 && len(war) == 0 {
+	if f.WarCountKnown && p.Diplomacy != nil && len(contacts) == 0 && len(war) == 0 {
 		f.Facts.MaximumThreat = &threat
 	} else {
 		f.Missing = append(f.Missing, "complete-authorized-hostile-force-intelligence")
@@ -305,10 +315,22 @@ func ObserveStrategicFrame(ctx context.Context, in ControllerInput, cache *Strat
 		f.Missing = append(f.Missing, "observed-force-public-type-estimate")
 		f.Facts.Incomplete = true
 	}
-	if f.Facts.AtWarCount == 0 && f.WarCountKnown {
-		recent := false
-		f.Facts.RecentWarIncursion = &recent
-	} else {
+	if f.WarCountKnown {
+		// Native LastIncursion is a player round, not the displayed game turn.
+		if len(incursions) == 0 {
+			recent := false
+			f.Facts.RecentWarIncursion = &recent
+		} else if directed.values != nil && in.SourceCallback != nil && in.SourceCallback.Actor == p.ViewerPlayerID && in.SourceCallback.NativeIdentityHash == directed.nativeIdentityHash {
+			recent, e := retail.ObserveStrategicWarIncursions(int64(in.SourceCallback.PlayerRound), incursions)
+			if e != nil {
+				return zero, e
+			}
+			if recent.Known {
+				f.Facts.RecentWarIncursion = &recent.Recent
+			}
+		}
+	}
+	if f.Facts.RecentWarIncursion == nil {
 		f.Missing = append(f.Missing, "own-border-incursion-history")
 	}
 	return f, ctx.Err()
@@ -336,4 +358,19 @@ func ComposeObservedStrategicPolicy(ctx context.Context, in ControllerInput, pro
 	}
 	policy, err := ComposeOriginalStrategicPolicy(ctx, program, personality, frame.Facts)
 	return policy, err == nil && !policy.Selection.Incomplete, err
+}
+
+// Contact permits peer-specific queries; neutral/ally gates independently
+// control contributions to the aggregate. Never treat missing regard as war.
+func strategicMapRelation(ctx context.Context, id string, contact, warComplete, atWar bool, regard *int64, alliedPact bool) (retail.AnalysisRelation, bool, error) {
+	f := retail.EffectiveRegardFacts{Regard: regard}
+	if warComplete || atWar {
+		f.War = &atWar
+	}
+	neutral, err := retail.TestEffectiveRegard(ctx, retail.DiplomaticNeutralRegard, f)
+	if err != nil {
+		return retail.AnalysisRelation{}, false, err
+	}
+	ally, err := retail.TestEffectiveRegard(ctx, retail.DiplomaticAlliedRegard, f)
+	return retail.AnalysisRelation{PlayerID: id, Contact: contact, Neutral: !neutral.Known || neutral.Value, Allied: alliedPact || ally.Known && ally.Value}, neutral.Known && (alliedPact || ally.Known), err
 }

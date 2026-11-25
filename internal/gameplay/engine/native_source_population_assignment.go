@@ -79,10 +79,8 @@ func nativeSourcePopulationRule(strategy *rules.OriginalAIEffectiveRecord, ranks
 	return value, nil
 }
 
-// Ranks are0 for the actual retained Map callback's corrected own-singleton
-// ranges. AI-001 excludes the source hidden-global fallback; AI-016 excludes
-// finite extrema sentinels. This is not current-census repair or a claim that
-// missing absolute production/growth/gold/maxima were0.
+// Population and queue selection share the same owned Map ranks. Neither
+// rebuilds missing ranges from foreign cities or a newer census (AI-001).
 func nativeSourcePopulationPlan(ctx context.Context, state State, actor, cityID string, r *rules.RuntimeRules) (retail.SpecialistAssignment, error) {
 	if ctx == nil || r == nil || r.NativeController == nil {
 		return retail.SpecialistAssignment{}, ErrNativeSourceFrameUnavailable
@@ -91,7 +89,8 @@ func nativeSourcePopulationPlan(ctx context.Context, state State, actor, cityID 
 	if err != nil {
 		return retail.SpecialistAssignment{}, err
 	}
-	if cursor == nil || cursor.MapAnalysis == nil || cursor.MapAnalysis.SingletonRankCityID != cityID || cursor.SourceRound == nil || cursor.MapAnalysis.Callback.PlayerRound != *cursor.SourceRound {
+	ranks, ok := nativeSourceProductionRanks(cursor, cityID)
+	if !ok {
 		return retail.SpecialistAssignment{}, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	program, err := r.NativeController.Program()
@@ -102,7 +101,7 @@ func nativeSourcePopulationPlan(ctx context.Context, state State, actor, cityID 
 	if err != nil {
 		return retail.SpecialistAssignment{}, err
 	}
-	rule, err := nativeSourcePopulationRule(strategy, retail.CityRanks{})
+	rule, err := nativeSourcePopulationRule(strategy, ranks)
 	if err != nil {
 		return retail.SpecialistAssignment{}, err
 	}

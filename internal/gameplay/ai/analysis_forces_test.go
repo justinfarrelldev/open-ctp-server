@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
@@ -110,5 +111,17 @@ func TestObserveAnalysisForcesMissingDataAndSpace(t *testing.T) {
 	snapshot, err := ObserveAnalysisForces(context.Background(), p, 1)
 	if err != nil || len(snapshot.Forces) != 1 || snapshot.Forces[0].ID != "visible-enemy" {
 		t.Fatalf("space units in ground field=%+v %v", snapshot, err)
+	}
+}
+
+func TestObserveAnalysisForcesTracksDisclosedUnitWithoutTerrainSight(t *testing.T) {
+	p := observedForceFixture()
+	p.Turn = 4
+	p.Rules.NativeMapSharingVersion = rules.NativeMapSharingVersion
+	p.Tiles = p.Tiles[:1]
+	p.Units[2].MapIntelligence = &engine.NativeMapUnitIntelligence{Version: rules.NativeMapSharingVersion, GrantedTurn: 3, X: p.World.MinX + 2, Y: p.World.MinY + 1}
+	f, err := ObserveAnalysisForces(context.Background(), p, 1)
+	if err != nil || !f.Forces[1].Estimated || f.Forces[1].X != 2 || f.Forces[1].Y != 1 {
+		t.Fatal(f, err)
 	}
 }

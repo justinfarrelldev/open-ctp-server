@@ -91,11 +91,11 @@
     },
     {
       "path": "internal/gameplay/ai/ai.go",
-      "sha256": "0ded9c8c1fdf758774b30c98c44c55d973b852996c427d6eea2042ee21be89dc"
+      "sha256": "14df6169deff6358b76cfcacab7d9a6bdef0fdddeabfa231db1b236382b9c3e1"
     },
     {
       "path": "internal/gameplay/ai/analysis_forces.go",
-      "sha256": "f4f81deeb8b828eb37a9070cb48ed4d43862a211bcf73b46f29393d46adf1b38"
+      "sha256": "1699113c185e129aca85882687642a126b121b5904795f98454c0c6956761eb6"
     },
     {
       "path": "internal/gameplay/ai/analysis_geography.go",
@@ -103,7 +103,7 @@
     },
     {
       "path": "internal/gameplay/ai/analysis_routes.go",
-      "sha256": "7446c912f36811e6d85d12325b8f2b20e306347c53bf648ae17be1e405ff7281"
+      "sha256": "ab52e47cf3584c7dc949d2c215d26cadb7649bf8603fbb97863bdce6008bc026"
     },
     {
       "path": "internal/gameplay/ai/analysis_weapons.go",
@@ -355,7 +355,7 @@
     },
     {
       "path": "internal/gameplay/ai/native_source_map.go",
-      "sha256": "2bd3d6f56104b081f42c4cf63156a9acc0028eb410f6db1895deb7bb54818c19"
+      "sha256": "86dd532cad4381256ba40d8a397181182654a9d3b3320b92dd7fa735f20452e3"
     },
     {
       "path": "internal/gameplay/ai/native_source_matching_task.go",
@@ -380,6 +380,10 @@
     {
       "path": "internal/gameplay/ai/native_strategic_city_metrics.go",
       "sha256": "85da1d381642ebf82bc4cec4bdc6d89bec5f42c98f5755bf9099f9b8228ddffc"
+    },
+    {
+      "path": "internal/gameplay/ai/observed_combat_modifiers.go",
+      "sha256": "2423f8c99ed3f7bd559ac48de13f48cbdf66f11208053b3e27aaa6bcf4bbb874"
     },
     {
       "path": "internal/gameplay/ai/observed_player_indices.go",
@@ -483,7 +487,7 @@
     },
     {
       "path": "internal/gameplay/ai/owned_order_targets.go",
-      "sha256": "dda8ab2fa8f999d0b553a0ded3722b411324e8fb1815d827f493fd1f8fac6838"
+      "sha256": "f1f28d6a0756b765a93c552b01b1e175fbf58cb03371f7e654392ec6c1d2def9"
     },
     {
       "path": "internal/gameplay/ai/owned_player_buildability.go",
@@ -519,7 +523,7 @@
     },
     {
       "path": "internal/gameplay/ai/owned_rally_planner.go",
-      "sha256": "9ecc527d28fe07f0ab23d60d7b65e7fd4cce88dc03589e79d67e561b567a995e"
+      "sha256": "f58823326be28f796c3fd7286d7f67c17554fa52c1ce80304672215ffddfc89a"
     },
     {
       "path": "internal/gameplay/ai/owned_readiness_policy.go",
@@ -899,7 +903,7 @@
     },
     {
       "path": "internal/gameplay/ai/strategic_frame.go",
-      "sha256": "1a60b16e78aec10a690c1055573a0777e8d071d58f9bc9c863eb79d84877382a"
+      "sha256": "1e446e7ea6ba44f504d335469be3ea857fcc06d98fd94a308f161950274eef71"
     },
     {
       "path": "internal/gameplay/ai/strategic_observation_geography.go",
@@ -1463,7 +1467,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_connectivity.go",
-      "sha256": "4d23a2c6f2bac8e3151a626b2bca26dfa38e2d97adb515d2eb2f00bec6f0bcb5"
+      "sha256": "c614b611efa9199051a94502ff54ada510a0f1ff41fe3331faea0000bb085250"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_agreement_clock.go",
@@ -2063,7 +2067,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_fill_queue.go",
-      "sha256": "508622b91765f50bccbd231de7afa0efd54466dfba0f73d05c8e730cc9d6e706"
+      "sha256": "fcbe4c9f90d7ff9f3a5c9d3225d70afe4eeed8a5399d5260d0a4f7389429a705"
     },
     {
       "path": "internal/gameplay/engine/native_source_finish_begin.go",
@@ -2139,7 +2143,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_map.go",
-      "sha256": "23afb783c389b633f6ec34868b90326ffe8482d3febbe88196fc499d439fae13"
+      "sha256": "de7dd4722a746cf60473a46fa6958c8784bc813d9f4b11f83f3729ef7761fc06"
     },
     {
       "path": "internal/gameplay/engine/native_source_map_exchange.go",
@@ -2147,7 +2151,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_map_piracy.go",
-      "sha256": "a3add611e2a35b50182a8d83591522ac6091b481a092d52b710fa79c333bc608"
+      "sha256": "44af6f11eda251298a9daa1c791300f189490a3544c117c07e386ff7c5a41ddd"
     },
     {
       "path": "internal/gameplay/engine/native_source_match_cycles.go",
@@ -2295,7 +2299,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_population_assignment.go",
-      "sha256": "8bf87da9c68edb7db4710b052d1034768e01de8955eccb1e1dae3752c10e5ac0"
+      "sha256": "36b53e5d3616423d38da062c678cd18807c035cc3aec5bcb29d1313475233f89"
     },
     {
       "path": "internal/gameplay/engine/native_source_produced_after.go",
@@ -3615,7 +3619,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "fd0bba71844f30f9aa475b78ee06bbeba85c06cad4d67fa782582641a1742e9a"
+      "sha256": "7bbf808d769fbcd9d1f30bfc8db3bcebe996bd12d0627012c80e243f8fe5e653"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

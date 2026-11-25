@@ -48,11 +48,6 @@ func produceNativeSourceMap(ctx context.Context, in ControllerInput, ref engine.
 	if err != nil {
 		return zero, err
 	}
-	routes, err := ObserveAnalysisRoutes(ctx, in.Projection)
-	if err != nil {
-		return zero, err
-	}
-	frame.Analysis.Routes = routes
 	model, err := retail.NewObserverAnalysis(ctx, frame.Analysis)
 	if err != nil {
 		return zero, err
@@ -60,7 +55,12 @@ func produceNativeSourceMap(ctx context.Context, in ControllerInput, ref engine.
 	convert := func(v retail.AnalysisValues) engine.NativeObservedAnalysisValues {
 		return engine.NativeObservedAnalysisValues{Threat: v.Threat, Power: v.Power, EnemyValue: v.EnemyValue, AlliedValue: v.AlliedValue, ValueIncomplete: v.ValueIncomplete, Estimated: v.Estimated}
 	}
-	out := engine.NativeParticipantMapAnalysis{Version: engine.NativeObserverStrategyVersion, Callback: ref, Incomplete: true, ActualMaximumKnown: false, ObservedThreatEstimate: frame.ObservedThreatEstimate, ObservedSettledContinentSize: frame.ObservedSettledContinentSize, Maxima: convert(model.Maxima()), Cells: []engine.NativeObservedAnalysisCell{}, Missing: append([]string{}, frame.Missing...)}
+	out := engine.NativeParticipantMapAnalysis{Version: engine.NativeObserverStrategyVersion, Callback: ref, Incomplete: true, ActualMaximumKnown: false, ObservedThreatEstimate: frame.ObservedThreatEstimate, Maxima: convert(model.Maxima()), Cells: []engine.NativeObservedAnalysisCell{}, Missing: append([]string{}, frame.Missing...)}
+	out.ObservedSettledContinentSize = frame.ObservedSettledContinentSize
+	out.OwnCityRanks, err = observedOwnCityRanks(ctx, frame, model)
+	if err != nil {
+		return zero, err
+	}
 	out.Missing = append(out.Missing, "observer-estimate-not-actual-foreign-maximum")
 	out.PeerRisks, err = produceNativeMapDiplomaticRisks(ctx, model, frame.Analysis.Relations, in.Projection.ViewerPlayerID)
 	if err != nil {
@@ -134,4 +134,30 @@ func produceNativeSourceMap(ctx context.Context, in ControllerInput, ref engine.
 		out.Cells = append(out.Cells, engine.NativeObservedAnalysisCell{TileID: tile.ID, X: x, Y: y, Values: convert(values)})
 	}
 	return out, ctx.Err()
+}
+
+// Suppress the whole table if even one own city lacks a current location or
+// native rank inputs. A partial cohort silently changes every relative rank.
+func observedOwnCityRanks(ctx context.Context, frame StrategicFrame, model *retail.ObserverAnalysis) ([]engine.NativeObservedCityRank, error) {
+	if !frame.Empire.CityCountKnown {
+		return nil, nil
+	}
+	var rows []engine.NativeObservedCityRank
+	for _, c := range frame.Analysis.Cities {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if c.OwnerID != frame.Analysis.ViewerID {
+			continue
+		}
+		r, ok := model.CityRanks(c.ID)
+		if !ok {
+			return nil, nil
+		}
+		rows = append(rows, engine.NativeObservedCityRank{CityID: c.ID, Ranks: r})
+	}
+	if int64(len(rows)) != frame.Empire.CityCount {
+		return nil, nil
+	}
+	return rows, nil
 }

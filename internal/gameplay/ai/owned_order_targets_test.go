@@ -101,3 +101,15 @@ func TestOwnedOrderObservedSelfTargetUsesKnownOwnRosterWithoutHiddenWorldOrEntry
 		t.Fatalf("owner-only actual city roster or explicit missing entry/load facts lost %+v/%v", facts, err)
 	}
 }
+
+func TestObservedOrderTradePresenceSkipsRouteOrigin(t *testing.T) {
+	p := observedRouteFixture()
+	p.Cities[0].TileID = "a"
+	p.Cities[1].TileID = "b"
+	p.Tiles = append(p.Tiles, visibility.TileProjection{ID: "a", Terrain: "land"}, visibility.TileProjection{ID: "b", Terrain: "land"})
+	p.TradeRoutes[0].PathTileIDs = []string{"a", "pirate-tile", "b"}
+	idx, err := prepareOwnedOrderTargets(context.Background(), p)
+	if err != nil || idx.at("a").TradeRoute.Known || !idx.at("b").TradeRoute.Value {
+		t.Fatal("route presence", idx, err)
+	}
+}

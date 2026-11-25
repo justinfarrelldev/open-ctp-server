@@ -17,11 +17,14 @@ type ownedRallyAgentFacts struct {
 // per immutable viewer snapshot, rather than a whole-map scan per goal/query.
 // Neither canonical continent IDs nor unknown cells/foreign private stats exist
 // in this read-only prepared object. Query outputs own all mutable fields.
+type rallyContinents interface {
+	Continent(int, int) (retail.ObservedContinent, bool)
+}
 type OwnedRallyPlanner struct {
 	grid      retail.AnalysisGridConfig
 	agents    map[string]ownedRallyAgentFacts
 	positions map[string]retail.RallyPosition
-	geography *retail.ObservedGeography
+	geography rallyContinents
 }
 type OwnedRallyEligibility struct {
 	Observation           OwnedRallyObservation
@@ -52,11 +55,16 @@ func NewOwnedRallyPlanner(ctx context.Context, projection visibility.Projection)
 	if err != nil {
 		return nil, err
 	}
-	snapshot, err := ObserveAnalysisGeography(ctx, projection, 1)
-	if err != nil {
-		return nil, err
+	var geography rallyContinents
+	if projection.Rules.NativeConnectivity != nil {
+		geography, err = ObserveStrategicGeography(ctx, projection)
+	} else {
+		snapshot, e := ObserveAnalysisGeography(ctx, projection, 1)
+		if e != nil {
+			return nil, e
+		}
+		geography, err = retail.NewObservedGeography(ctx, snapshot.Grid, snapshot.Cells)
 	}
-	geography, err := retail.NewObservedGeography(ctx, snapshot.Grid, snapshot.Cells)
 	if err != nil {
 		return nil, err
 	}

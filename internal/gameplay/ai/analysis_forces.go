@@ -104,24 +104,21 @@ func ObserveAnalysisForces(ctx context.Context, projection visibility.Projection
 		if own && unit.InSpace || loaded[unit.ID] {
 			continue
 		}
-		tileID := unit.TileID
+		located := unit
 		if unit.TransportID != "" {
 			if carrier, ok := units[unit.TransportID]; ok {
 				if carrier.OwnerID == projection.ViewerPlayerID && carrier.InSpace {
 					continue
 				}
-				tileID = carrier.TileID
+				located = carrier
 			}
 		}
-		tile, exists := tiles[tileID]
-		if !exists {
-			return ObservedForceSnapshot{}, fmt.Errorf("observed unit position is unavailable")
+		tile, exists := tiles[located.TileID]
+		point, err := observedUnitPoint(projection, located, tile, exists)
+		if err != nil {
+			return ObservedForceSnapshot{}, err
 		}
-		x, xok := observerCoordinate(tile.X, world.MinX, world.Width)
-		y, yok := observerCoordinate(tile.Y, world.MinY, world.Height)
-		if !xok || !yok {
-			return ObservedForceSnapshot{}, fmt.Errorf("observed unit position is outside public geometry")
-		}
+		x, y := point[0], point[1]
 		definition, exists := definitions[unit.TypeID]
 		if !exists {
 			return ObservedForceSnapshot{}, fmt.Errorf("observed unit public type is unavailable")
@@ -184,4 +181,24 @@ func observedStrength(attack, health, firepower int) (int64, error) {
 		result *= int64(factor)
 	}
 	return result, nil
+}
+
+// A map-sharing grant discloses a current unit position, NOT the terrain or
+// ownership at that position. Do not synthesize a visible tile to locate it.
+func observedUnitPoint(p visibility.Projection, u visibility.UnitProjection, tile visibility.TileProjection, hasTile bool) ([2]int, error) {
+	x, y := tile.X, tile.Y
+	if intel := u.MapIntelligence; u.OwnerID != p.ViewerPlayerID && intel != nil {
+		if p.Rules == nil || p.Rules.NativeMapSharingVersion != rules.NativeMapSharingVersion || intel.Version != rules.NativeMapSharingVersion || intel.GrantedTurn < 1 || intel.GrantedTurn > p.Turn || u.TransportID != "" || hasTile && (x != intel.X || y != intel.Y) {
+			return [2]int{}, fmt.Errorf("invalid disclosed unit position")
+		}
+		x, y = intel.X, intel.Y
+	} else if !hasTile {
+		return [2]int{}, fmt.Errorf("observed unit position is unavailable")
+	}
+	x, xok := observerCoordinate(x, p.World.MinX, p.World.Width)
+	y, yok := observerCoordinate(y, p.World.MinY, p.World.Height)
+	if !xok || !yok {
+		return [2]int{}, fmt.Errorf("observed unit position is outside public geometry")
+	}
+	return [2]int{x, y}, nil
 }

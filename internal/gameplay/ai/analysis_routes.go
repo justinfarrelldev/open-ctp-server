@@ -49,8 +49,7 @@ func ObserveAnalysisRoutes(ctx context.Context, projection visibility.Projection
 		}
 		tiles[tile.ID] = tile
 	}
-	type armyPosition struct{ ownerID, tileID string }
-	armies := make(map[string]armyPosition)
+	armies := make(map[string]visibility.UnitProjection)
 	unitIDs := make(map[string]bool, len(projection.Units))
 	for _, unit := range projection.Units {
 		if err := ctx.Err(); err != nil {
@@ -63,14 +62,14 @@ func ObserveAnalysisRoutes(ctx context.Context, projection visibility.Projection
 		if unit.ArmyID == "" {
 			continue
 		}
-		position := armyPosition{unit.OwnerID, unit.TileID}
-		if previous, exists := armies[unit.ArmyID]; exists && previous != position {
+		if previous, exists := armies[unit.ArmyID]; exists && (previous.OwnerID != unit.OwnerID || previous.TileID != unit.TileID) {
 			return nil, fmt.Errorf("contradictory observed pirate army")
 		}
-		armies[unit.ArmyID] = position
+		armies[unit.ArmyID] = unit
 	}
 	ids := make(map[string]bool, len(projection.TradeRoutes))
 	result := make([]retail.AnalysisTradeRoute, 0, len(projection.TradeRoutes))
+	remainingPathCells := retail.MaxAnalysisGridCells
 	for _, route := range projection.TradeRoutes {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -82,28 +81,46 @@ func ObserveAnalysisRoutes(ctx context.Context, projection visibility.Projection
 		}
 		ids[route.ID] = true
 		observed := retail.AnalysisTradeRoute{ID: route.ID, OwnerID: source.OwnerID, PiracyKnown: route.PiratingArmyID == ""}
-		if route.Gold != nil && (source.OwnerID == projection.ViewerPlayerID || destination.OwnerID == projection.ViewerPlayerID) {
+		participant := source.OwnerID == projection.ViewerPlayerID || destination.OwnerID == projection.ViewerPlayerID
+		if route.Gold != nil && participant {
 			if *route.Gold < 0 || *route.Gold > math.MaxInt32 {
 				return nil, fmt.Errorf("invalid observed route amount")
 			}
 			value := int64(*route.Gold)
 			observed.Value = &value
 		}
-		// This DTO intentionally does not contain path geography. Never infer it
-		// from hidden terrain or silently substitute a guessed straight-line path.
+		// Require complete currently visible endpoint-to-endpoint geography. No
+		// canonical routing or straight-line fallback is available here.
+		if ids := route.PathTileIDs; ids != nil && participant {
+			if len(ids) < 2 || len(ids) > remainingPathCells || ids[0] != source.TileID || ids[len(ids)-1] != destination.TileID {
+				return nil, fmt.Errorf("invalid observed route path")
+			}
+			remainingPathCells -= len(ids)
+			path := make([][2]int, 0, len(ids))
+			for _, id := range ids {
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+				t, ok := tiles[id]
+				x, xok := observerCoordinate(t.X, projection.World.MinX, projection.World.Width)
+				y, yok := observerCoordinate(t.Y, projection.World.MinY, projection.World.Height)
+				if !ok || t.Stale || t.Observed != projection.Turn || !xok || !yok {
+					return nil, fmt.Errorf("non-current observed route path")
+				}
+				path = append(path, [2]int{x, y})
+			}
+			observed.Path = &path
+		}
 		if route.PiratingArmyID != "" {
 			if army, visible := armies[route.PiratingArmyID]; visible {
-				tile, known := tiles[army.tileID]
-				if !known {
-					return nil, fmt.Errorf("visible pirate position is missing")
+				tile, known := tiles[army.TileID]
+				point, err := observedUnitPoint(projection, army, tile, known)
+				if err != nil {
+					return nil, err
 				}
-				x, xok := observerCoordinate(tile.X, projection.World.MinX, projection.World.Width)
-				y, yok := observerCoordinate(tile.Y, projection.World.MinY, projection.World.Height)
-				if !xok || !yok {
-					return nil, fmt.Errorf("visible pirate is outside public geometry")
-				}
+				x, y := point[0], point[1]
 				observed.PiracyKnown = true
-				observed.Pirate = &retail.AnalysisPirate{PlayerID: army.ownerID, X: x, Y: y}
+				observed.Pirate = &retail.AnalysisPirate{PlayerID: army.OwnerID, X: x, Y: y}
 			}
 		}
 		result = append(result, observed)

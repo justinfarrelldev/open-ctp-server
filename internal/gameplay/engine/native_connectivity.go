@@ -51,3 +51,34 @@ func validateNativeConnectivityOverlays(state State) error {
 	}
 	return nil
 }
+
+// UsesNativeCellConnectivity selects retained Cell::CalcMovementType history
+// instead of reconstructing a cleared canal bit from surviving installations.
+func (i *Inspector) UsesNativeCellConnectivity() bool {
+	return i != nil && i.runtime != nil && i.runtime.NativeCellObjectsVersion == rules.NativeCellObjectsVersion
+}
+
+// CurrentNativeConnectivity must only be called for a currently visible tile.
+// Never project the object roster (including private trade membership).
+func (i *Inspector) CurrentNativeConnectivity(tileID string) (*rules.NativeConnectivityCell, error) {
+	if !i.UsesNativeCellConnectivity() {
+		return nil, nil
+	}
+	tile, ok := i.inspectionTile(tileID)
+	if !ok {
+		return nil, ErrNativeEconomyUnavailable
+	}
+	if tile.NativeEnvironment == nil {
+		// Older snapshots need not have a current environment observation.
+		// Do not reconstruct one from a surviving historic improvement.
+		return nil, nil
+	}
+	env, err := sourceCellEnvironmentPrepared(i.state, tile, i.runtime)
+	if err != nil {
+		return nil, err
+	}
+	if env.Categories == nil {
+		return nil, nil
+	}
+	return &rules.NativeConnectivityCell{Version: rules.OriginalNativeConnectivityVersion, Movement: env.Movement &^ rules.NativeMoveTrade, CanalTunnel: env.Categories.CanalTunnel}, nil
+}

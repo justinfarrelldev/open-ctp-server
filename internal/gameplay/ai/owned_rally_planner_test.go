@@ -116,3 +116,28 @@ func TestOwnedRallyPlannerOwnsPreparedFactsAndUsesTroopNotArmyExpenseCount(t *te
 		t.Fatal("caller mutated reusable prepared current movement")
 	}
 }
+
+func TestOwnedRallyPlannerHonorsNativeTunnel(t *testing.T) {
+	in := ownedRallyPlannerFixture()
+	p := &in.Projection
+	p.Rules.NativeConnectivity = &rules.RuntimeNativeConnectivity{Version: rules.OriginalNativeConnectivityVersion}
+	p.Units[1].TileID = "t3"
+	for i := range p.Tiles {
+		tile := &p.Tiles[i]
+		tile.Observed = p.Turn
+		tile.NativeConnectivity = &rules.NativeConnectivityCell{Version: rules.OriginalNativeConnectivityVersion, Movement: rules.NativeMoveLand}
+		if i == 1 || i == 2 {
+			tile.Terrain = engine.TerrainOcean
+			tile.NativeConnectivity.Movement |= rules.NativeMoveSea
+			tile.NativeConnectivity.CanalTunnel = true
+		}
+	}
+	planner, err := NewOwnedRallyPlanner(context.Background(), *p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := planner.Assess(context.Background(), []string{"unit:a", "unit:b"}, "t0", retail.GoalStrengthObservation{})
+	if err != nil || !got.Allowed.Value || !got.Allowed.Known {
+		t.Fatalf("tunnel not considered: %+v %v", got.Allowed, err)
+	}
+}

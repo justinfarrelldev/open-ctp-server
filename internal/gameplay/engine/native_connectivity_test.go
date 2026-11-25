@@ -52,3 +52,16 @@ func TestNativeConnectivityOrdinaryOverlayPersistsAndRejectsSubstitution(t *test
 		t.Fatal("substituted tunnel state admitted")
 	}
 }
+
+func TestObservedNativeCellUsesCurrentCategoryNotSurvivingOverlay(t *testing.T) {
+	tile := Tile{ID: "t", Terrain: "sea", NativeEnvironment: &NativeCellEnvironment{Version: NativeCellEnvironmentVersion, TileID: "t", TerrainID: "sea", Movement: rules.NativeMoveSea, CanalTunnelCleared: true, Categories: &NativeCellCategories{Version: rules.NativeCellObjectsVersion}}}
+	i := Inspector{state: State{Tiles: []Tile{tile}}, runtime: &rules.RuntimeRules{NativeCellObjectsVersion: rules.NativeCellObjectsVersion, NativeConnectivity: &rules.RuntimeNativeConnectivity{Version: rules.OriginalNativeConnectivityVersion}, Movement: rules.RuntimeMovement{Terrains: []rules.RuntimeTerrain{{ID: "sea"}}}}}
+	c, err := i.CurrentNativeConnectivity("t")
+	if err != nil || c == nil || c.CanalTunnel || c.Movement != rules.NativeMoveSea {
+		t.Fatal(c, err)
+	}
+	i.state.Tiles[0].NativeEnvironment = nil
+	if c, err = i.CurrentNativeConnectivity("t"); err != nil || c != nil {
+		t.Fatalf("missing save data should withhold connectivity, not break the viewer: %v %v", c, err)
+	}
+}
