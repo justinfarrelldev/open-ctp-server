@@ -45,11 +45,13 @@ type NativeObservedActorTotals struct {
 	// Public type costs of actually observed forces only. Nil is an older or
 	// unavailable producer, not zero. This is never complete foreign strength.
 	UnitCostLowerBound *int64 `json:"unit_cost_lower_bound,omitempty"`
-	PlayerID           string `json:"player_id"`
-	Threat             int64  `json:"threat"`
-	Value              int64  `json:"value"`
-	ValueIncomplete    bool   `json:"value_incomplete"`
-	Estimated          bool   `json:"estimated"`
+	// Public detected weapon types, never a complete foreign arsenal.
+	ObservedNuclearWeapons *int64 `json:"observed_nuclear_weapons,omitempty"`
+	PlayerID               string `json:"player_id"`
+	Threat                 int64  `json:"threat"`
+	Value                  int64  `json:"value"`
+	ValueIncomplete        bool   `json:"value_incomplete"`
+	Estimated              bool   `json:"estimated"`
 }
 
 func (p *NativeObservedActorTotals) UnmarshalJSON(raw []byte) error {
@@ -126,6 +128,7 @@ func cloneNativeParticipantMap(p *NativeParticipantMapAnalysis) *NativeParticipa
 	next.PeerTotals = append([]NativeObservedActorTotals(nil), p.PeerTotals...)
 	for i := range next.PeerTotals {
 		next.PeerTotals[i].UnitCostLowerBound = copyMapValue(next.PeerTotals[i].UnitCostLowerBound)
+		next.PeerTotals[i].ObservedNuclearWeapons = copyMapValue(next.PeerTotals[i].ObservedNuclearWeapons)
 	}
 	next.Cells = append([]NativeObservedAnalysisCell{}, p.Cells...)
 	next.Missing = append([]string{}, p.Missing...)
@@ -183,6 +186,9 @@ func validateNativeParticipantMapWithRuntime(state State, cursor *NativeParticip
 	for _, total := range p.PeerTotals {
 		if total.UnitCostLowerBound != nil && (*total.UnitCostLowerBound < 0 || *total.UnitCostLowerBound > math.MaxInt32) {
 			return fmt.Errorf("invalid observed force-cost lower bound")
+		}
+		if count := total.ObservedNuclearWeapons; count != nil && (*count < 0 || *count > math.MaxInt32 || total.PlayerID == cursor.PlayerID) {
+			return fmt.Errorf("invalid observed foreign weapon count")
 		}
 		player, known := playerByIDValue(state, total.PlayerID)
 		if !known || player.NativeIndex == nil || actors[total.PlayerID] || total.Threat < 0 || total.Threat > math.MaxInt32 || total.Value < 0 || total.Value > math.MaxInt32 || total.PlayerID != cursor.PlayerID && !total.Estimated {

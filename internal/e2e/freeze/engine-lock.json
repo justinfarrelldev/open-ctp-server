@@ -347,7 +347,7 @@
     },
     {
       "path": "internal/gameplay/ai/native_source_map.go",
-      "sha256": "4e5102526b740de40f532b42190ca6e8d5df41d912f6d2000e7f6917d3139590"
+      "sha256": "4f20da1cc6f2e05738fa90023d732e9cfa9b3b7f316ca5656f16c84d397abde9"
     },
     {
       "path": "internal/gameplay/ai/native_source_matching_task.go",
@@ -2083,7 +2083,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_map.go",
-      "sha256": "45067d83bf639a4feee6e56c14ab58e5d52ca1e952eb60c9d52feb0f941d5f2a"
+      "sha256": "98d4fd04d915b2f6bce1fc58b80f10e39ad598c455bb069a37f9b4b1986031f6"
     },
     {
       "path": "internal/gameplay/engine/native_source_map_exchange.go",
@@ -2331,7 +2331,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_strategic_selection.go",
-      "sha256": "d7ef83d9a66e9530cc74da495b3897816037cbd154dabfeaedbe1eb9333b2a31"
+      "sha256": "957449e1f41ce6695aefe3dfbde594c7f2c6bd4f647bd32efbab6ad15358e7c1"
     },
     {
       "path": "internal/gameplay/engine/native_source_strength_getter.go",

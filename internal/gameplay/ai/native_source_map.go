@@ -78,6 +78,13 @@ func produceNativeSourceMap(ctx context.Context, in ControllerInput, ref engine.
 		}
 		observedCosts[force.OwnerID] += force.Value
 	}
+	arsenals := make(map[string]*int64, len(frame.Facts.Opponents))
+	for _, opponent := range frame.Facts.Opponents {
+		if opponent.Contact && !opponent.Barbarian && opponent.NuclearCount != nil {
+			count := *opponent.NuclearCount
+			arsenals[opponent.PlayerID] = &count
+		}
+	}
 	for _, relation := range frame.Analysis.Relations {
 		if err := ctx.Err(); err != nil {
 			return zero, err
@@ -87,7 +94,7 @@ func produceNativeSourceMap(ctx context.Context, in ControllerInput, ref engine.
 			continue
 		}
 		lower := observedCosts[relation.PlayerID]
-		out.PeerTotals = append(out.PeerTotals, engine.NativeObservedActorTotals{PlayerID: relation.PlayerID, Threat: total.Threat, Value: total.Value, ValueIncomplete: total.ValueIncomplete, Estimated: total.Estimated, UnitCostLowerBound: &lower})
+		out.PeerTotals = append(out.PeerTotals, engine.NativeObservedActorTotals{PlayerID: relation.PlayerID, Threat: total.Threat, Value: total.Value, ValueIncomplete: total.ValueIncomplete, Estimated: total.Estimated, UnitCostLowerBound: &lower, ObservedNuclearWeapons: arsenals[relation.PlayerID]})
 	}
 	out.OwnNuclearWeapons, err = sourceOwnerNuclearCount(ctx, in)
 	if err != nil {

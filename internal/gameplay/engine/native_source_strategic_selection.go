@@ -12,7 +12,8 @@ import (
 
 // Positive owned cities/arsenal use the actual current own Map result. Unknown
 // settled-continent observations remain unknown. Foreign identities/contact/war membership
-// come from the complete own diplomatic roster; foreign arsenals stay unknown.
+// come from the complete own diplomatic roster. Detected foreign weapons are
+// lower bounds, never a complete foreign arsenal.
 func nativeSourceStrategicObservation(ctx context.Context, state State, actor string, runtime *rules.RuntimeRules) (retail.StrategicObservation, error) {
 	var result retail.StrategicObservation
 	if ctx == nil {
@@ -72,6 +73,7 @@ func nativeSourceStrategicObservation(ctx context.Context, state State, actor st
 	if len(cities) > 0 {
 		result.AverageSettledContinentSize = copyMapValue(cursor.MapAnalysis.AverageSettledContinentSize)
 	}
+	eligibleContact := false
 	for _, other := range cohort {
 		if other.ID == actor {
 			continue
@@ -80,18 +82,37 @@ func nativeSourceStrategicObservation(ctx context.Context, state State, actor st
 		if err != nil {
 			return retail.StrategicObservation{}, err
 		}
-		result.Opponents = append(result.Opponents, retail.StrategicOpponent{PlayerID: other.ID, Contact: contact, Barbarian: *other.NativeIndex == 0})
-
+		opponent := retail.StrategicOpponent{PlayerID: other.ID, Contact: contact, Barbarian: *other.NativeIndex == 0}
+		if contact && !opponent.Barbarian {
+			eligibleContact = true
+			opponent.NuclearCount = nativeStrategicObservedArsenal(cursor.MapAnalysis, *cursor.SourceRound, other.ID)
+		}
+		result.Opponents = append(result.Opponents, opponent)
 	}
 	count, err := nativeSourceOwnAtWarCount(ctx, state, actor, runtime)
 	if err != nil {
 		return retail.StrategicObservation{}, err
 	}
 	result.AtWarCount = count
-	// MapAnalysis.cpp229 initializes own settled-continent size to0, then only
-	// adds terms while visiting own cities. No cities therefore proves0. It does
-	// NOT prove an actual global maximum threat: retain unknown/Incomplete there.
+	// A complete own cohort with no eligible contact/war proves no
+	// qualifying enemy contribution, independent of hidden world contents.
+	// Otherwise don't replace the unknown maximum with observed strength.
+	if count == 0 && !eligibleContact {
+		result.MaximumThreat = &zero
+	}
 	return result, nil
+}
+
+func nativeStrategicObservedArsenal(frame *NativeParticipantMapAnalysis, round int32, peer string) *int64 {
+	if frame == nil || frame.Callback.PlayerRound != round {
+		return nil
+	}
+	for _, total := range frame.PeerTotals {
+		if total.PlayerID == peer {
+			return copyMapValue(total.ObservedNuclearWeapons)
+		}
+	}
+	return nil
 }
 
 func validateNativeStrategicSelection(state State, row NativeDiplomaticParticipant, runtime *rules.RuntimeRules, cursor *NativeParticipantCursor) error {
