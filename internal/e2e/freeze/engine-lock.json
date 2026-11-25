@@ -359,7 +359,7 @@
     },
     {
       "path": "internal/gameplay/ai/native_source_refuel.go",
-      "sha256": "31d55f6640c39fa12ec5ae1ca7766068d78f7f58d1a1eadfab1c31bac94fcbec"
+      "sha256": "f68cc69f66f29b64b42f77a92acbb18ed0661394b37880d7288e6e79914697a0"
     },
     {
       "path": "internal/gameplay/ai/native_source_retained_policy.go",
@@ -2299,7 +2299,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_refuel.go",
-      "sha256": "b19b0bd597b6ffc2f1544e2dd42f6ea9f7c6c2711de6174d4ba7773043044087"
+      "sha256": "e411b667f29e50befcd9f052c139f01f29c719827865efd6cdb5c5d0ffa2ab05"
     },
     {
       "path": "internal/gameplay/engine/native_source_refuel_move.go",

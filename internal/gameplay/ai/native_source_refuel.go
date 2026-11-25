@@ -27,12 +27,19 @@ func planNativeSourceRefuelOpportunity(ctx context.Context, in ControllerInput, 
 			return step, nil
 		}
 	}
-	begin, err := BeginOwnedRefuelMission(ctx, in, "native-airfield-opportunity", "army:"+offer.ArmyID)
+	begin, err := BeginOwnedRefuelMission(ctx, in, "native-refuel-opportunity", "army:"+offer.ArmyID)
 	if err != nil {
 		return step, err
 	}
 	mission := begin.Mission
-	if !begin.Known || mission == nil || mission.TargetKind != RefuelAirfield || mission.PassengerArmyID != offer.ArmyID || len(mission.UnitIDs) != 1 || mission.UnitIDs[0] != offer.UnitID {
+	if !begin.Known || mission == nil || mission.PassengerArmyID != offer.ArmyID || len(mission.UnitIDs) != 1 || mission.UnitIDs[0] != offer.UnitID {
+		return step, nil
+	}
+	if offer.CityID == "" {
+		if mission.TargetKind != RefuelAirfield {
+			return step, nil
+		}
+	} else if mission.TargetKind != RefuelCity || mission.TargetID != offer.CityID {
 		return step, nil
 	}
 	move, err := NextOwnedRefuelCommand(ctx, in, *mission)

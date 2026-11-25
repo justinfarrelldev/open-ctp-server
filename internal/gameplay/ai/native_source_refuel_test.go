@@ -7,16 +7,25 @@ import (
 	"testing"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
 func TestNativeSourceRefuelPlansOnlyFullyAffordableObservedArrival(t *testing.T) {
 	ctx := context.Background()
+	ownedCity := func(in *ControllerInput) {
+		in.Projection.Installations = nil
+		in.Projection.Cities = []visibility.CityProjection{{ID: "home-base", OwnerID: "own", TileID: "t1"}}
+	}
 	for _, tc := range []struct {
 		name   string
 		change func(*ControllerInput)
+		cityID string
 		want   bool
 	}{
 		{name: "owned airfield", want: true},
+		{name: "owned city", change: ownedCity, cityID: "home-base", want: true},
+		{name: "rebound city", change: ownedCity, cityID: "other-base"},
+		{name: "city cannot satisfy an airfield offer", change: ownedCity},
 		{name: "unknown airfield", change: func(in *ControllerInput) { in.Projection.Tiles[1].Planning = nil }},
 		{name: "first move overrun", change: func(in *ControllerInput) {
 			first := true
@@ -49,7 +58,7 @@ func TestNativeSourceRefuelPlansOnlyFullyAffordableObservedArrival(t *testing.T)
 			if tc.change != nil {
 				tc.change(&in)
 			}
-			step, err := planNativeSourceRefuelOpportunity(ctx, in, &engine.NativeSourceRefuelOpportunity{ArmyID: "stack", UnitID: "a"})
+			step, err := planNativeSourceRefuelOpportunity(ctx, in, &engine.NativeSourceRefuelOpportunity{ArmyID: "stack", UnitID: "a", CityID: tc.cityID})
 			if err != nil {
 				t.Fatal(err)
 			}

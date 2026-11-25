@@ -415,6 +415,9 @@ Two further server observation/preview requests are also required (no client edi
     opportunity to actual final matching callbacks and ordinary movement/fuel.
     Keep offers observer-scoped and recheck real obstructions and interception
     under the lock. [Focused tests and limits](native-source-airfield-opportunity.md).
+  - [x] Extend the bounded refuel opportunity to the actor's sole adjacent
+    owned city. Bind its identity in read and locked planning and reuse the
+    ordinary fuel and movement callbacks. [Scope](native-source-owned-city-refuel.md).
 - [ ] Versioned authoritative gateway integration, no-cheat bonuses policy and deterministic RNG parity.
 - [ ] Source-backed complete-game scenarios, server restart/replay/RNG equality and terminal cleanup. Independent retail trace comparison is deferred.
   - [x] Run the native annual pre-deadline callbacks: real bounded barbarian

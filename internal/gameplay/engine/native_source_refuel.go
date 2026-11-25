@@ -12,8 +12,8 @@ import (
 )
 
 // NativeSourceRefuelOpportunity is own actor data, not a scheduler task or
-// a grant to move. Facility selection still requires current observer facts.
-type NativeSourceRefuelOpportunity struct{ ArmyID, UnitID string }
+// a grant to move. An empty CityID selects the existing airfield branch.
+type NativeSourceRefuelOpportunity struct{ ArmyID, UnitID, CityID string }
 
 const nativeSourceRefuelCommandPrefix = "native-refuel:"
 
@@ -98,7 +98,7 @@ func nativeSourceRefuelOfferAtCallback(state State, ref NativeSourceCallbackRefe
 	if err != nil {
 		return nil, err
 	}
-	if len(armies) != 1 || len(units) != 1 || len(cities) != 0 {
+	if len(armies) != 1 || len(units) != 1 || len(cities) > 1 {
 		return nil, nil
 	}
 	army, armyKnown := armyByID(&state, armies[0])
@@ -191,15 +191,32 @@ func nativeSourceLockedRefuelArrival(state State, actor string, unit Unit, runti
 	return offer, nil
 }
 
-// Only a single completed owned airport, empty airspace, and one fully paid
-// edge. In the ordinary kernel an airport refills only on fuel exhaustion.
+// Only one owned facility, an unoccupied destination, and one fully paid
+// edge. The ordinary move refills only when the fuel debit would exhaust fuel.
 func nativeSourceRefuelArrivalOnKnownTiles(state State, actor string, unit Unit, runtime *rules.RuntimeRules, tileKnown func(string) bool) (*nativeSourceRefuelOffer, error) {
 	if !tileKnown(unit.TileID) || runtime.NativeNuclearAttack == nil || !hasEffect(unit.Effects, EffectNoFuelThenCrash) || unit.Fuel <= 0 || unit.Fuel >= unit.MaxFuel || unit.Fuel > int(runtime.NativeNuclearAttack.NonSpaceFuelCost) {
 		return nil, nil
 	}
-	var airport *TileOverlay
+	var cityID, airportID, destination string
+	for _, city := range state.Cities {
+		if city.TileID == unit.TileID { // RefuelAirplane returns immediately in a city.
+			return nil, nil
+		}
+		if city.OwnerID == actor {
+			if cityID != "" || !tileKnown(city.TileID) {
+				return nil, nil
+			}
+			cityID, destination = city.ID, city.TileID
+		}
+	}
 	for _, overlay := range state.Overlays {
-		if overlay.OwnerID != actor || overlay.Kind != "improvement" || overlay.Remaining > 0 || !tileKnown(overlay.TileID) {
+		if overlay.OwnerID != actor || overlay.Kind != "improvement" || overlay.Remaining > 0 {
+			continue
+		}
+		if !tileKnown(overlay.TileID) {
+			if cityID != "" {
+				return nil, nil // Cannot rule out a competing airfield without current terrain.
+			}
 			continue
 		}
 		ready, err := nativeAirportCanRefuel(overlay, EffectiveTerrain(state, overlay.TileID), runtime)
@@ -207,24 +224,24 @@ func nativeSourceRefuelArrivalOnKnownTiles(state State, actor string, unit Unit,
 			return nil, err
 		}
 		if ready {
-			if airport != nil {
+			// Join the sole-city path without running the city/carrier/airfield
+			// distance comparison. Carrier absence is proven at MatchResources.
+			if cityID != "" || airportID != "" {
 				return nil, nil
 			}
-			airport = &overlay
+			airportID, destination = overlay.ID, overlay.TileID
 		}
 	}
-	if airport == nil {
+	if destination == "" {
 		return nil, nil
 	}
 	from, fromKnown := tileByID(state, unit.TileID)
-	to, toKnown := tileByID(state, airport.TileID)
+	to, toKnown := tileByID(state, destination)
 	if !fromKnown || !toKnown || from.ID == to.ID || !state.adjacent(from, to) || to.Ruin != nil || (to.OwnerID != "" && to.OwnerID != actor) {
 		return nil, nil
 	}
-	for _, city := range state.Cities {
-		if city.TileID == from.ID || city.TileID == to.ID {
-			return nil, nil
-		}
+	if city, exists := cityByTile(state, to.ID); exists && (cityID == "" || city.ID != cityID || city.OwnerID != actor) {
+		return nil, nil
 	}
 	for _, occupant := range state.Units {
 		if occupant.TileID == to.ID {
@@ -248,8 +265,8 @@ func nativeSourceRefuelArrivalOnKnownTiles(state State, actor string, unit Unit,
 		return nil, nil
 	}
 	return &nativeSourceRefuelOffer{
-		NativeSourceRefuelOpportunity: NativeSourceRefuelOpportunity{ArmyID: unit.ArmyID, UnitID: unit.ID},
-		from:                          from.ID, to: to.ID, airportID: airport.ID, unitType: unit.TypeID,
+		NativeSourceRefuelOpportunity: NativeSourceRefuelOpportunity{ArmyID: unit.ArmyID, UnitID: unit.ID, CityID: cityID},
+		from:                          from.ID, to: to.ID, airportID: airportID, unitType: unit.TypeID,
 		fuel: unit.Fuel, capacity: unit.MaxFuel, movementAfter: current - float64(step),
 	}, nil
 }
