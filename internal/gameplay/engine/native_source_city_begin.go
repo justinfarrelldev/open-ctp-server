@@ -145,6 +145,9 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 	if result == nil || !result.ProductionKnown {
 		return ErrNativeEconomyUnavailable
 	}
+	if err = trial.queueUnsupportedCityExports(city, ref); err != nil {
+		return err
+	}
 	result.ProducedFood, result.FoodConsumed, result.FoodDelta, result.GrowthRate = beforeFood.ProducedFood, beforeFood.FoodConsumed, beforeFood.FoodDelta, beforeFood.GrowthRate
 	// CityBegin does not run the unrelated second annual happiness/crime pass.
 	result.Happiness, result.NextCrime = city.NativeEconomy.Happiness, city.NativeEconomy.Crime

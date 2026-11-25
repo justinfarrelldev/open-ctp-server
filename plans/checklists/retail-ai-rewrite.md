@@ -386,6 +386,10 @@ Two further server observation/preview requests are also required (no client edi
     food debit at `CityCreateUnit`. Reuse actual city size and goods writers,
     retain both real `ZeroProduction` events, and exclude the population
     exemption and last-citizen failure (`CTP-PRODUCTION-004`).
+  - [x] Queue unsupported annual resource exports from actual city collection
+    and retained source order. Real `KillTradeRoute` handles endpoint and cell
+    cleanup, freight release, and the payer's first-trader death rule.
+    [Trade chronology](native-annual-export-removal.md).
 - [ ] Full diplomacy/personality/regard/proposal/threat/reaction behavior.
   - [x] Join a published source-winning AI-to-AI End Embargo offer to the
     recipient's own policy and ordinary response. Bind the locked body to the

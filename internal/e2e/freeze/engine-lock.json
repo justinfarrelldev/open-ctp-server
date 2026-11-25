@@ -1891,7 +1891,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_city_begin.go",
-      "sha256": "4ce392196cc0d3e46b6f71f15ba63b4986783ed2828604e88c0f21cc15499705"
+      "sha256": "bfb2e52699e54eace7198345aaefd7b68e327acb7b39fe8504bb2e5444b5f5f2"
     },
     {
       "path": "internal/gameplay/engine/native_source_city_collection.go",
@@ -1936,6 +1936,10 @@
     {
       "path": "internal/gameplay/engine/native_source_city_size.go",
       "sha256": "8d35aac9aa170992ee2ec43c03540125101b73950302f1f31a70c6f2ad2e00b8"
+    },
+    {
+      "path": "internal/gameplay/engine/native_source_city_trade.go",
+      "sha256": "6119add3da61348693194a113ce2472d49a544a23bcb80322d90bd7a4717b6db"
     },
     {
       "path": "internal/gameplay/engine/native_source_city_turn_state.go",
