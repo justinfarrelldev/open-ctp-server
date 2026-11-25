@@ -114,7 +114,7 @@ func observeNativeColdwarOutcome(state *State, r *rules.RuntimeRules, victim, at
 	}
 	slot := *other.NativeIndex
 	mask := uint32(1) << uint(slot)
-	if stamp, exact := nativeColdwarOutcomeRound(*state, r); exact {
+	if stamp, exact := nativeDiplomaticOutcomeRound(*state, r); exact {
 		row.Coldwar.Known |= mask
 		row.Coldwar.Attacks[slot] = stamp
 	} else {
@@ -123,7 +123,7 @@ func observeNativeColdwarOutcome(state *State, r *rules.RuntimeRules, victim, at
 	}
 }
 
-func nativeColdwarOutcomeRound(state State, r *rules.RuntimeRules) (int32, bool) {
+func nativeDiplomaticOutcomeRound(state State, r *rules.RuntimeRules) (int32, bool) {
 	if clock, err := CurrentNativeSourceClock(state); err == nil {
 		return clock.PlayerRound(), true
 	}

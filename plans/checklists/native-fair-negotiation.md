@@ -34,3 +34,5 @@ Source references: `ctp2_source_code/ctp2_code/ai/diplomacy/{diplomat.cpp,npropo
 - [x] Merged mixed source replay discovery with private reply precedence. A TEMP PostgreSQL resume from the unmodified Ghandi checkpoint produced a proposal in year 2; the real scheduling query selected the human off turn, their accepted command replayed idempotently, the sender then moved and ended, and the neutral entered its next policy. This is a sequential replay, not a mixed campaign or a birth-to-victory run. Review found an unjoined move could erase established contact after the response: directional bits already set cannot change in `Player::ContactMade`; a country with no relevant foreign object cannot make first contact. Other unknown discovery stays unknown. Retail defects AI-060/061 remain excluded.
 
 Native route-removal restrictions can veto war. Source receipt bound is 128 generations/direction. Third-party pact cancellation does not synthesize historical violation callbacks.
+
+For the short generated negotiation, process restart, terminal result and scope, see [Diplomacy completion](diplomacy-complete-game.md).

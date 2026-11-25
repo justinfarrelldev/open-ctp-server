@@ -462,18 +462,8 @@ func endNativeDiplomaticPactsForWar(s *State, a, b string) {
 		return
 	}
 	a, b = sortedPlayers(a, b)
-	if NativeDiplomaticPactActive(*s, a, b, "ceasefire") && s.NativeDiplomacy != nil {
-		// Source LogViolationEvent(CEASEFIRE) writes m_hotwarAttackedMe.
-		// The actual global date/violation callback is not joined here: lose
-		// the constructor sentinel for BOTH affected parties, never invent a
-		// date from the server year or silently preserve "never attacked".
-		for _, pair := range [][2]string{{a, b}, {b, a}} {
-			other, known := playerByIDValue(*s, pair[1])
-			if row := nativeDiplomaticParticipantFor(s, pair[0]); row != nil && row.Hotwar != nil && known && other.NativeIndex != nil && *other.NativeIndex >= 0 && *other.NativeIndex < len(row.Hotwar.Attacks) {
-				row.Hotwar.Attacks[*other.NativeIndex] = nil
-			}
-		}
-	}
+	// DeclareWar cancels pacts. Only an actual attack writes the victim’s
+	// Hotwar history (BattleAftermathRegardEvent), not the declaration.
 	for n := range s.DiplomaticProtocol.Pacts {
 		pact := &s.DiplomaticProtocol.Pacts[n]
 		if pact.A == a && pact.B == b && pact.EndedTurn == nil {
@@ -486,6 +476,13 @@ func endNativeDiplomaticPactsForWar(s *State, a, b string) {
 	}
 	endNativeWithdrawCommitments(s, a, b)
 	if fullNativeTermsSelected(*s) {
+		// Diplomat::DeclareWar closes both actual embassies. Wonder-derived
+		// access remains a separate predicate, not a permanent embassy bit.
+		left, right := nationForID(s, nationForPlayer(*s, a)), nationForID(s, nationForPlayer(*s, b))
+		if left != nil && right != nil {
+			left.Embassies = removeString(left.Embassies, right.ID)
+			right.Embassies = removeString(right.Embassies, left.ID)
+		}
 		return
 	}
 	// The absent full-terms profile retains its earlier V3 stop cancellation. Only a

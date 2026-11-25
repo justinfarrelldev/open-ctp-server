@@ -91,3 +91,14 @@ func TestCanonicalAllowsAlliedPublicWorksActualPactAuthority(t *testing.T) {
 		})
 	}
 }
+
+func TestNativeDeclarationClosesOnlyBilateralEmbassies(t *testing.T) {
+	s := fullNativeTermsFixture(t)
+	addReciprocalEmbassies(&s, "player-a", "player-b")
+	a := nationForID(&s, nationForPlayer(s, "player-a"))
+	a.Embassies = append(a.Embassies, "other")
+	setWarState(&s, "player-a", "player-b", true)
+	if HasEffectiveEmbassyWith(s, "player-a", "player-b") || HasEffectiveEmbassyWith(s, "player-b", "player-a") || !containsString(a.Embassies, "other") {
+		t.Fatal("declaration left bilateral embassy access or removed unrelated access")
+	}
+}

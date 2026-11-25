@@ -421,3 +421,37 @@ func TestNativeOrdinaryInboxSelectsOnlyActorInitiative(t *testing.T) {
 		t.Fatal("mailbox interrupted a source callback")
 	}
 }
+
+func TestNativeNegotiationReleaseAfterTerminalWorkCleanup(t *testing.T) {
+	s := nativeSourceAIRecipientWindowFixture()
+	h := s.NativeSourceTurn
+	h.Generation = 20
+	h.Director = &NativeSourceDirectorState{}
+	h.Scheduler = newNativeSourceScheduler()
+	h.Scheduler.Slots[1].Work = nil
+	cause := NativeSourceCallbackReference{Actor: "sender", EventSerial: 2, FrameGeneration: 11}
+	post := cause
+	post.EventActor = cause.Actor
+	post.EventKind = NativeSourceEventBeginScheduler
+	post.FrameStage = NativeSourceStageCallback
+	post.EventSerial = 5
+	post.FrameGeneration = 14
+	post.Callback = NativeSourceCallbackDirectorReleaseScheduler
+	post.CallbackOrdinal, _ = nativeSourceCallbackOrdinal(post.EventKind, post.Callback)
+	primary := post
+	primary.FrameGeneration--
+	primary.Callback = NativeSourceCallbackBeginScheduler
+	primary.CallbackOrdinal, _ = nativeSourceCallbackOrdinal(primary.EventKind, primary.Callback)
+	n := NativeSourceNegotiations{Callback: cause, Traversal: &NativeNegotiationTraversal{Complete: true, Released: &post, ReleasePrimary: &primary}}
+	if validateNativeNegotiationRelease(s, &n, nil) == nil {
+		t.Fatal("archive replaced live work")
+	}
+	s.Terminal.Ended = true
+	if err := validateNativeNegotiationRelease(s, &n, nil); err != nil {
+		t.Fatal(err)
+	}
+	primary.NativeIdentityHash = "other"
+	if validateNativeNegotiationRelease(s, &n, nil) == nil {
+		t.Fatal("archive borrowed another primary")
+	}
+}

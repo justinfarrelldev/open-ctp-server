@@ -67,7 +67,11 @@ func diplomaticPairEvidence(s State, a, b string) *DiplomaticEventEvidence {
 	return e
 }
 func recordDiplomaticHotAttack(s *State, attacker, victim string) {
-	if !detailedDiplomaticHistory(s) || isBarbarianPlayer(*s, attacker) || isBarbarianPlayer(*s, victim) {
+	if isBarbarianPlayer(*s, attacker) || isBarbarianPlayer(*s, victim) {
+		return
+	}
+	observeNativeHotwarAttack(s, victim, attacker)
+	if !detailedDiplomaticHistory(s) {
 		return
 	}
 	recordAIDiplomaticObservation(s, AIDiplomaticObservation{Kind: "hot-attack", FromPlayerID: attacker, ToPlayerID: victim, Evidence: diplomaticPairEvidence(*s, attacker, victim)})

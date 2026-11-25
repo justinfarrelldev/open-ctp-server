@@ -21,11 +21,12 @@ const (
 // Traversal is produced history, not callback or ordinary-body authority. Each
 // eligible peer has one outstanding cycle, including the extra end reaction.
 type NativeNegotiationTraversal struct {
-	Motivation NativeSourceCallbackReference  `json:"motivation"`
-	Visits     []NativeNegotiationVisit       `json:"visits"`
-	Cycles     []NativeNegotiationCycle       `json:"cycles"`
-	Complete   bool                           `json:"complete"`
-	Released   *NativeSourceCallbackReference `json:"released,omitempty"`
+	ReleasePrimary *NativeSourceCallbackReference `json:"release_primary,omitempty"`
+	Motivation     NativeSourceCallbackReference  `json:"motivation"`
+	Visits         []NativeNegotiationVisit       `json:"visits"`
+	Cycles         []NativeNegotiationCycle       `json:"cycles"`
+	Complete       bool                           `json:"complete"`
+	Released       *NativeSourceCallbackReference `json:"released,omitempty"`
 }
 type NativeNegotiationVisit struct {
 	PeerID      string `json:"peer_id"`
@@ -79,6 +80,7 @@ func cloneNativeNegotiations(n *NativeSourceNegotiations) *NativeSourceNegotiati
 		t.Visits = append([]NativeNegotiationVisit{}, t.Visits...)
 		t.Cycles = append([]NativeNegotiationCycle{}, t.Cycles...)
 		t.Released = copyMapValue(t.Released)
+		t.ReleasePrimary = copyMapValue(t.ReleasePrimary)
 		for i := range t.Cycles {
 			t.Cycles[i].MotivationResult = copyMapValue(t.Cycles[i].MotivationResult)
 			t.Cycles[i].ReactionResult = copyMapValue(t.Cycles[i].ReactionResult)
@@ -589,6 +591,9 @@ func validateNativeNegotiationTraversal(s State, row NativeDiplomaticParticipant
 	if r == nil || r.NativeFairMotivationsVersion != rules.NativeFairMotivationsVersion || n.Callback.EventKind != NativeSourceEventStartNegotiations || n.Callback.Callback != NativeSourceCallbackStartNegotiations || t == nil || caches == nil || caches.MotivationEvaluation == nil || caches.MotivationEvaluation.PolicyVersion != r.NativeFairMotivationsVersion || t.Visits == nil || t.Cycles == nil || len(t.Visits) > 31 || len(t.Cycles) > 31*(len(caches.Motivations)+1) || !reflect.DeepEqual(t.Motivation, caches.MotivationEvaluation.Callback) {
 		return fmt.Errorf("invalid negotiation traversal producer")
 	}
+	if t.ReleasePrimary != nil && r.NativeActorEventsVersion != rules.NativeActorEventsVersion {
+		return fmt.Errorf("negotiation PRIMARY archive outside retained-event profile")
+	}
 	if err := validateNativeNegotiationReference(s, n.Callback, row.PlayerID, r); err != nil {
 		return err
 	}
@@ -897,6 +902,15 @@ func validateNativeNegotiationCycles(s State, row NativeDiplomaticParticipant, r
 	return nil
 }
 
+func nativeNegotiationReleaseSlot(s State, actor string) (*NativeSourceSchedulerSlot, error) {
+	p, known := playerByIDValue(s, actor)
+	scheduler := s.NativeSourceTurn.Scheduler
+	if !known || p.NativeIndex == nil || scheduler == nil || *p.NativeIndex < 0 || *p.NativeIndex >= len(scheduler.Slots) {
+		return nil, fmt.Errorf("negotiation release lost scheduler")
+	}
+	return &scheduler.Slots[*p.NativeIndex], nil
+}
+
 // A terminal traversal owns one Director action from queue through release.
 // The remembered POST is history, not a second dispatch authority.
 func validateNativeNegotiationRelease(s State, n *NativeSourceNegotiations, live map[uint64]bool) error {
@@ -928,19 +942,36 @@ func validateNativeNegotiationRelease(s State, n *NativeSourceNegotiations, live
 			return fmt.Errorf("rebound held negotiation release")
 		}
 	}
+	if t.ReleasePrimary != nil && t.Released == nil {
+		return fmt.Errorf("orphan negotiation release PRIMARY")
+	}
 	if post := t.Released; post != nil {
 		actions++
 		ordinal, ok := nativeSourceCallbackOrdinal(NativeSourceEventBeginScheduler, NativeSourceCallbackDirectorReleaseScheduler)
 		if !ok || post.CallbackOrdinal != ordinal || post.EventKind != NativeSourceEventBeginScheduler || post.Callback != NativeSourceCallbackDirectorReleaseScheduler || post.Version != cause.Version || post.FrameStage != NativeSourceStageCallback || post.SubjectID != "" || post.MatchCycle != 0 || post.Actor != cause.Actor || post.EventActor != cause.Actor || post.RulesHash != cause.RulesHash || post.ProgramHash != cause.ProgramHash || post.NativeIdentityHash != cause.NativeIdentityHash || post.ParticipantInvocation != cause.ParticipantInvocation || post.PlayerRound != cause.PlayerRound || post.FrameTurn != cause.FrameTurn || post.FrameGeneration <= cause.FrameGeneration || post.FrameGeneration > s.NativeSourceTurn.Generation || post.EventSerial <= cause.EventSerial || post.EventSerial >= s.NativeSourceTurn.Events.NextSerial || live[post.EventSerial] {
 			return fmt.Errorf("unbound negotiation release reference")
 		}
-		player, known := playerByIDValue(s, cause.Actor)
-		scheduler := s.NativeSourceTurn.Scheduler
-		if !known || player.NativeIndex == nil || scheduler == nil || *player.NativeIndex < 0 || *player.NativeIndex >= len(scheduler.Slots) {
-			return fmt.Errorf("negotiation release lost scheduler")
+		slot, err := nativeNegotiationReleaseSlot(s, cause.Actor)
+		if err != nil {
+			return err
 		}
-		work := scheduler.Slots[*player.NativeIndex].Work
-		if work == nil || work.LastGoalChanges == nil || work.LastGoalChanges.EventSerial != post.EventSerial || work.LastGoalChanges.FrameGeneration >= post.FrameGeneration || work.LastGoalChanges.FrameGeneration <= cause.FrameGeneration {
+		work := slot.Work
+		// Live work is authoritative until game over. Terminal cleanup retires
+		// that work; the POST writer retained its actual PRIMARY, not a new grant.
+		primary := t.ReleasePrimary
+		if work != nil {
+			if primary != nil && (work.LastGoalChanges == nil || *primary != *work.LastGoalChanges) {
+				return fmt.Errorf("negotiation PRIMARY differs from scheduler")
+			}
+			primary = work.LastGoalChanges
+		} else if !s.Terminal.Ended {
+			return fmt.Errorf("negotiation release lost live scheduler work")
+		}
+		expected := *post
+		expected.Callback = NativeSourceCallbackBeginScheduler
+		expected.CallbackOrdinal, _ = nativeSourceCallbackOrdinal(expected.EventKind, expected.Callback)
+		expected.FrameGeneration--
+		if primary == nil || *primary != expected || primary.FrameGeneration <= cause.FrameGeneration {
 			return fmt.Errorf("negotiation release has no prior scheduler PRIMARY")
 		}
 	}

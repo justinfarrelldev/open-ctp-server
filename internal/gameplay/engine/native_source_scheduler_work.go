@@ -702,6 +702,17 @@ func (s *nativeSourceResolutionSession) releaseDirectorSchedulerPost() error {
 		if !traversal.Complete || traversal.Released != nil {
 			return ErrNativeSourceFrameUnavailable
 		}
+		if s.runtime.NativeActorEventsVersion == rules.NativeActorEventsVersion {
+			slot, err := nativeNegotiationReleaseSlot(*trial.state, s.actor)
+			if err != nil {
+				return err
+			}
+			work := slot.Work
+			if work == nil || work.LastGoalChanges == nil {
+				return ErrNativeSourceFrameUnavailable
+			}
+			traversal.ReleasePrimary = copyMapValue(work.LastGoalChanges)
+		}
 		traversal.Released = &ref
 	}
 	trial.state.NativeSourceTurn.Director.Held = nil

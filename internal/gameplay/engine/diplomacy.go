@@ -76,9 +76,14 @@ func establishContact(state *State, actorID string, payload contactPayload) (str
 	}
 	relation := ensureRelation(state, actorID, payload.TargetPlayerID)
 	relation.Contact = true
-	// No actual source DoVision/contact-trigger provenance in this writer.
-	invalidateNativePlayerContactHistory(state, actorID)
-	invalidateNativePlayerContactHistory(state, payload.TargetPlayerID)
+	// An ordinary introduction is not a DoVision receipt. Rediscovery is a
+	// no-op in each direction whose ContactMade bit was already set.
+	if !nativeDirectionalContactEstablished(*state, actorID, payload.TargetPlayerID) {
+		invalidateNativePlayerContactHistory(state, actorID)
+	}
+	if !nativeDirectionalContactEstablished(*state, payload.TargetPlayerID, actorID) {
+		invalidateNativePlayerContactHistory(state, payload.TargetPlayerID)
+	}
 	if relation.EstablishedAt == 0 {
 		relation.EstablishedAt = state.Phase.Turn
 	}

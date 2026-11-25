@@ -77,6 +77,30 @@ func validateNativeDiplomaticHotwarValues(p *NativeDiplomaticHotwarHistory) erro
 	return nil
 }
 
+// The accepted hostile body identifies the victim and attacker. Without a
+// selected source date, only that victim's incoming date becomes unknown.
+func observeNativeHotwarAttack(s *State, victim, attacker string) {
+	row := nativeDiplomaticParticipantFor(s, victim)
+	if s.NativeSourcePreflight || row == nil || row.Hotwar == nil {
+		return
+	}
+	target, ok := playerByIDValue(*s, victim)
+	if !ok || target.NativeIndex == nil || *target.NativeIndex <= 0 {
+		return
+	}
+	p, ok := playerByIDValue(*s, attacker)
+	if !ok || p.NativeIndex == nil || *p.NativeIndex <= 0 || *p.NativeIndex >= len(row.Hotwar.Attacks) {
+		return
+	}
+	var stamp *int32
+	if r, err := runtimeRulesForState(*s); err == nil {
+		if round, known := nativeDiplomaticOutcomeRound(*s, r); known {
+			stamp = &round
+		}
+	}
+	row.Hotwar.Attacks[*p.NativeIndex] = stamp
+}
+
 // Literal9999 for retained source -1 is independent of the current clock.
 // Dated attacks use the selected GLOBAL source actor, not the victim's local
 // turn, the server logical year, a combat census, or an observer estimate.

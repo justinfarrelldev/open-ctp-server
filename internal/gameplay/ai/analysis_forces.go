@@ -192,6 +192,11 @@ func observedUnitPoint(p visibility.Projection, u visibility.UnitProjection, til
 			return [2]int{}, fmt.Errorf("invalid disclosed unit position")
 		}
 		x, y = intel.X, intel.Y
+	} else if pos := u.DetectedPosition; pos != nil {
+		if u.OwnerID == p.ViewerPlayerID || u.TransportID != "" || hasTile && (x != pos[0] || y != pos[1]) {
+			return [2]int{}, fmt.Errorf("invalid detected unit position")
+		}
+		x, y = pos[0], pos[1]
 	} else if !hasTile {
 		return [2]int{}, fmt.Errorf("observed unit position is unavailable")
 	}

@@ -125,3 +125,13 @@ func TestObserveAnalysisForcesTracksDisclosedUnitWithoutTerrainSight(t *testing.
 		t.Fatal(f, err)
 	}
 }
+
+func TestObserveAnalysisForcesLocatesDetectedUnitWithoutTerrain(t *testing.T) {
+	p := observedForceFixture()
+	p.Tiles = p.Tiles[:1]
+	p.Units[2].DetectedPosition = &[2]int{0, 0}
+	f, err := ObserveAnalysisForces(context.Background(), p, 1)
+	if err != nil || !f.Forces[1].Estimated || f.Forces[1].X != 2 || f.Forces[1].Y != 1 {
+		t.Fatal(f, err)
+	}
+}

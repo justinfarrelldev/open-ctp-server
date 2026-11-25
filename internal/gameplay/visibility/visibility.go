@@ -71,6 +71,7 @@ type UnitFuelProjection struct {
 }
 
 type UnitProjection struct {
+	DetectedPosition   *[2]int                           `json:"detected_position,omitempty"`
 	ExactHealth        *engine.LegacyExactUnitHealth     `json:"exact_health,omitempty"`
 	MapIntelligence    *engine.NativeMapUnitIntelligence `json:"map_intelligence,omitempty"`
 	NativeMovement     *engine.NativeUnitMovement        `json:"native_movement,omitempty"`
@@ -627,6 +628,11 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 				if intel, ok := mapIntelligence[unit.ID]; ok {
 					copy := intel
 					projected.MapIntelligence = &copy
+				} else if !visible[unit.TileID] && unit.TransportID == "" && !unit.InSpace {
+					// A retained detection mask discloses this unit's position, not the tile.
+					if t, ok := tileByID(state.Tiles, unit.TileID); ok {
+						projected.DetectedPosition = &[2]int{t.X, t.Y}
+					}
 				}
 			}
 			if unit.OwnerID == playerID {

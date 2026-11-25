@@ -57,3 +57,33 @@ func TestNativeFieldBattleDistinguishesKnownEmptyObligations(t *testing.T) {
 		t.Fatal("missing older pact data treated as complete empty history")
 	}
 }
+
+func TestEndingCeasefireDoesNotRecordAnAttack(t *testing.T) {
+	s := nativeSourceAIRecipientWindowFixture()
+	s.DiplomaticProtocol.Pacts = []DiplomaticPact{{A: "recipient", B: "sender", Kind: "ceasefire"}}
+	for i := range s.NativeDiplomacy.Actors {
+		s.NativeDiplomacy.Actors[i].Hotwar = newNativeDiplomaticHotwarHistory()
+	}
+	endNativeDiplomaticPactsForWar(&s, "sender", "recipient")
+	if NativeDiplomaticPactActive(s, "sender", "recipient", "ceasefire") {
+		t.Fatal("still active")
+	}
+	for _, pair := range [][2]string{{"sender", "recipient"}, {"recipient", "sender"}} {
+		row := nativeDiplomaticParticipantFor(&s, pair[0])
+		if age := nativeSourceLastHotwarAttackAge(s, *row, pair[1]); age == nil || *age != 9999 {
+			t.Fatal("declaration changed actual attack history", pair)
+		}
+	}
+}
+
+func TestOrdinaryHotAttackWithoutClockInvalidatesOnlyVictimDate(t *testing.T) {
+	s := nativeSourceAIRecipientWindowFixture()
+	for i := range s.NativeDiplomacy.Actors {
+		s.NativeDiplomacy.Actors[i].Hotwar = newNativeDiplomaticHotwarHistory()
+	}
+	recordDiplomaticHotAttack(&s, "sender", "recipient")
+	victim := nativeDiplomaticParticipantFor(&s, "recipient")
+	if victim.Hotwar.Attacks[1] != nil || *nativeDiplomaticParticipantFor(&s, "sender").Hotwar.Attacks[2] != -1 {
+		t.Fatal("a real attack without a selected clock left false or reciprocal attack history")
+	}
+}
