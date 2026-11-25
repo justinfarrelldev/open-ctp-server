@@ -25,7 +25,7 @@ func nativeSourceCityBeginInputs(s State, event NativeSourceEvent, r *rules.Runt
 	}
 	// These positive branches need their actual SLIC/encounter/removal writers.
 	// Refusing them does not invent a successful false outcome or new history.
-	if city.NativeEconomy.Infection.BioTurns > 0 || city.NativeEconomy.Infection.NanoTurns > 0 || cityFranchiseOwnerID(*city) != "" || city.NativeEconomy.TurnState.FranchiseTurns >= 0 || hasEffect(city.Effects, EffectInjunction) || city.Specialists["POP_SLAVE"] != 0 || city.NativeEconomy.Happiness >= float64(r.NativeEconomy.Constants.VeryHappyThreshold) || len(s.Wonders) != 0 || len(s.Overlays) != 0 {
+	if city.NativeEconomy.Infection.BioTurns > 0 || city.NativeEconomy.Infection.NanoTurns > 0 || cityFranchiseOwnerID(*city) != "" || city.NativeEconomy.TurnState.FranchiseTurns >= 0 || hasEffect(city.Effects, EffectInjunction) || city.Specialists["POP_SLAVE"] != 0 || city.NativeEconomy.Happiness >= float64(r.NativeEconomy.Constants.VeryHappyThreshold) || len(s.Wonders) != 0 || !nativeSourcePlainWorldImprovements(s, r) {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	// CityData::ImprovementHealUnitsInCity2743 and Refuel2764 are

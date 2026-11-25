@@ -78,7 +78,7 @@ func (v *NativeUnitVision) begin(viewer uint, radar, standard bool) {
 // players present, provided the search cannot reach their units or cities and
 // there are no installations or global vision modifiers.
 func nativeSourceFundedUnitVisionClosed(s State, actor, tileID string, r *rules.RuntimeRules) bool {
-	if r == nil || tileID == "" || len(s.Wonders) != 0 || len(s.Overlays) != 0 {
+	if r == nil || tileID == "" || len(s.Wonders) != 0 || !nativeSourcePlainWorldImprovements(s, r) {
 		return false
 	}
 	for _, tile := range s.Tiles {

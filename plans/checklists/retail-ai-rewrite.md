@@ -410,6 +410,9 @@ Two further server observation/preview requests are also required (no client edi
   - [x] Select the versioned projected freight-distance quote for governor
     offers on fresh opt-in native retail pins. Keep execution path quotes
     and existing rules pins unchanged.
+  - [x] Start paid native terrain work in source order, advance it only via
+    retained AddTurn/Complete events, and install plain road/resource
+    improvements in the real cell. [Chronology and scope](native-terrain-work-turns.md).
 - [ ] Full diplomacy/personality/regard/proposal/threat/reaction behavior.
   - [x] Join a published source-winning AI-to-AI End Embargo offer to the
     recipient's own policy and ordinary response. Bind the locked body to the

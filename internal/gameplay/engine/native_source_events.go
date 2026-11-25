@@ -45,6 +45,8 @@ const (
 	NativeSourceEventEntrenchUnit             NativeSourceEventKind = "entrench-unit"
 	NativeSourceEventBeginSupport             NativeSourceEventKind = "begin-support"
 	NativeSourceEventBeginImprovements        NativeSourceEventKind = "begin-improvements"
+	NativeSourceEventImprovementAddTurn       NativeSourceEventKind = "improvement-add-turn"
+	NativeSourceEventImprovementComplete      NativeSourceEventKind = "improvement-complete"
 	NativeSourceEventUnitVision               NativeSourceEventKind = "unit-vision"
 	NativeSourceEventCityVision               NativeSourceEventKind = "city-vision"
 	NativeSourceEventBeginAgreements          NativeSourceEventKind = "begin-agreements"
@@ -144,6 +146,8 @@ const (
 	NativeSourceCallbackBeginEndGame              NativeSourceCallbackKind = "begin-endgame"
 	NativeSourceCallbackBeginAgreements           NativeSourceCallbackKind = "begin-agreements"
 	NativeSourceCallbackBeginImprovements         NativeSourceCallbackKind = "begin-improvements"
+	NativeSourceCallbackImprovementAddTurn        NativeSourceCallbackKind = "improvement-add-turn"
+	NativeSourceCallbackImprovementComplete       NativeSourceCallbackKind = "improvement-complete"
 	NativeSourceCallbackBeginSupport              NativeSourceCallbackKind = "begin-support"
 	NativeSourceCallbackBeginProduction           NativeSourceCallbackKind = "begin-production"
 	NativeSourceCallbackCityPreProduction         NativeSourceCallbackKind = "city-pre-production"
@@ -436,6 +440,10 @@ func nativeSourceCallbackOrdinal(event NativeSourceEventKind, callback NativeSou
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackBeginAgreements}
 	case NativeSourceEventBeginImprovements:
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackBeginImprovements}
+	case NativeSourceEventImprovementAddTurn:
+		kinds = []NativeSourceCallbackKind{NativeSourceCallbackImprovementAddTurn}
+	case NativeSourceEventImprovementComplete:
+		kinds = []NativeSourceCallbackKind{NativeSourceCallbackImprovementComplete}
 	case NativeSourceEventBeginSupport:
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackBeginSupport}
 	case NativeSourceEventBeginProduction:
@@ -513,6 +521,15 @@ func validateNativeSourceEvents(state State, runtime *rules.RuntimeRules) error 
 			return ErrNativeSourceFrameUnavailable
 		}
 		switch event.Kind {
+		case NativeSourceEventImprovementAddTurn, NativeSourceEventImprovementComplete:
+			if !physicalBodyToken(event.SubjectID) || event.Actor != p.SelectedActor || event.Turn != state.Phase.Turn {
+				return ErrNativeSourceFrameUnavailable
+			}
+			if !current {
+				if _, err := sourceImprovementForEvent(&state, event, runtime); err != nil {
+					return err
+				}
+			}
 		case NativeSourceEventProposalReady, NativeSourceEventProposalShown, NativeSourceEventToggleInitiative, NativeSourceEventProposalRejected, NativeSourceEventContinueDiplomacy:
 			if err := validateNativeProposalLifecycleEvent(state, event); err != nil {
 				return err
@@ -742,7 +759,7 @@ func CurrentNativeSourceCallbackReference(state State, actor string, required Na
 		return zero, err
 	}
 	subject := ""
-	if nativeNegotiationEvent(current.Kind) || nativeProposalLifecycleEvent(current.Kind) || nativeCombatCallback(current.Kind) != "" || current.Kind == NativeSourceEventMoveOrder || current.Kind == NativeSourceEventMoveArmy || current.Kind == NativeSourceEventFinishMove || current.Kind == NativeSourceEventMoveUnits || current.Kind == NativeSourceEventClearOrders || current.Kind == NativeSourceEventSettleOrder || current.Kind == NativeSourceEventNextDiplomaticState || current.Kind == NativeSourceEventBuyFront || current.Kind == NativeSourceEventCreateCity || current.Kind == NativeSourceEventKillFounder {
+	if nativeNegotiationEvent(current.Kind) || nativeProposalLifecycleEvent(current.Kind) || nativeCombatCallback(current.Kind) != "" || current.Kind == NativeSourceEventMoveOrder || current.Kind == NativeSourceEventMoveArmy || current.Kind == NativeSourceEventFinishMove || current.Kind == NativeSourceEventMoveUnits || current.Kind == NativeSourceEventClearOrders || current.Kind == NativeSourceEventSettleOrder || current.Kind == NativeSourceEventNextDiplomaticState || current.Kind == NativeSourceEventBuyFront || current.Kind == NativeSourceEventCreateCity || current.Kind == NativeSourceEventKillFounder || current.Kind == NativeSourceEventImprovementAddTurn || current.Kind == NativeSourceEventImprovementComplete {
 		subject = current.SubjectID
 	}
 	return NativeSourceCallbackReference{SubjectID: subject, Version: rules.NativeSourceEventsVersion, RulesHash: state.Rules.ContentHash, ProgramHash: program.ContentHash(), NativeIdentityHash: cursor.NativeIdentityHash, Actor: actor, EventActor: current.Actor, FrameTurn: state.Phase.Turn, PlayerRound: *cursor.SourceRound, FrameGeneration: current.CallbackFrameGeneration, FrameStage: NativeSourceStageCallback, EventSerial: current.Serial, EventKind: current.Kind, Callback: current.Callback, CallbackOrdinal: current.CallbackOrdinal, MatchCycle: current.MatchCycle, ParticipantInvocation: cursor.Invocation}, nil

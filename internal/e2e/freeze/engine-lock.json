@@ -1895,7 +1895,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_city_begin.go",
-      "sha256": "74d2e388733197eb14672e98c7d87b5edbdcedf4e758de7f011742be824d77fc"
+      "sha256": "77c5b3f385682954ad7dc6478e1170551e816dfe3f65360dcfa8456ce7f99b27"
     },
     {
       "path": "internal/gameplay/engine/native_source_city_collection.go",
@@ -2015,11 +2015,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_event_entry.go",
-      "sha256": "ffcaa3c5d693eda82cd0bd6b453890927d9c64e954a220b9c08b6f485d58a7c0"
+      "sha256": "bddf1cb449edd6819b3d1a5376d8194b9bcc52179c490e04f62439007970a647"
     },
     {
       "path": "internal/gameplay/engine/native_source_events.go",
-      "sha256": "aa76a3c9d4147ff4c19422ccad12caca3b09826550525de3faefd8dc351ff8f6"
+      "sha256": "ff4caa7956ac75f8224f27a12e5854f9034abe6c9df49b57c1ca4dd300dcd5b5"
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_bid.go",
@@ -2079,7 +2079,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_improvements.go",
-      "sha256": "46f850a73d378142b64509e9afe5fc18143a172836c8f5dd9f10e2011e0a80c0"
+      "sha256": "e0edbab1f797f313f72cc96a875ce884d1300e27e3b50f7c315723893491a507"
     },
     {
       "path": "internal/gameplay/engine/native_source_incursion.go",
@@ -2239,7 +2239,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_plan.go",
-      "sha256": "f6ec140c84ca97fba88c8fd4e74c7fe78aaf4761532dd322fb416c87455e5205"
+      "sha256": "20d1faa697f6d082a8314e1de8ab97df0378a2d5d76570ab27cc5bd5e1cf6e0e"
     },
     {
       "path": "internal/gameplay/engine/native_source_planning.go",
@@ -2479,7 +2479,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_terrain_work.go",
-      "sha256": "4a553a0df5148c2c2ed353d355786531d9b978aaa11ddc56797726cacb1db8f5"
+      "sha256": "9fa26c37a4972996e88828a75e7aca7fe6069298983e29e6d136709396cb64b3"
     },
     {
       "path": "internal/gameplay/engine/native_trade_cancellation.go",
@@ -2567,7 +2567,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_unit_vision.go",
-      "sha256": "da45e61fd86ae5c093c8af201bacfa3cdb38030ced4dba5914735796f5860b3c"
+      "sha256": "4ca308cb95b68ad7e003d95efe5f15f36a1742d59d301d4f282c6bb16ade1ac7"
     },
     {
       "path": "internal/gameplay/engine/native_unit_vision_retirement.go",

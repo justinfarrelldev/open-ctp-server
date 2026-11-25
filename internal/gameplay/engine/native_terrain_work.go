@@ -22,11 +22,13 @@ type NativeTerrainWorkPool struct {
 // Pending stays true until ImprovementComplete, even when AddTurn reaches zero.
 // Completed physical installations retain identity, not pending work authority.
 type NativeTerrainWorkState struct {
-	Version      string `json:"version"`
-	Serial       uint64 `json:"serial"`
-	MaterialCost int32  `json:"material_cost"`
-	Started      bool   `json:"started"`
-	Pending      bool   `json:"pending"`
+	Version        string `json:"version"`
+	Serial         uint64 `json:"serial"`
+	MaterialCost   int32  `json:"material_cost"`
+	Started        bool   `json:"started"`
+	Pending        bool   `json:"pending"`
+	AddTurnSerial  uint64 `json:"add_turn_serial,omitempty"`
+	CompleteSerial uint64 `json:"complete_serial,omitempty"`
 }
 
 func (p *NativeTerrainWorkPool) UnmarshalJSON(raw []byte) error {
@@ -147,10 +149,33 @@ func validateNativeTerrainWork(state State, n Nation) error {
 			}
 			continue
 		}
-		if o.Kind != "improvement" || o.ID != nativeTerrainWorkID(p.OwnerID, w.Serial) || w.Version != rules.NativeTerrainWorkVersion || w.Serial == 0 || w.Serial >= p.NextSerial || w.MaterialCost < 0 || seen[w.Serial] || (!w.Pending && o.Remaining > 0) || (!w.Pending && !w.Started) {
+		if o.Kind != "improvement" || o.ID != nativeTerrainWorkID(p.OwnerID, w.Serial) || w.Version != rules.NativeTerrainWorkVersion || w.Serial == 0 || w.Serial >= p.NextSerial || w.MaterialCost < 0 || seen[w.Serial] || (!w.Pending && o.Remaining > 0) || (!w.Pending && !w.Started) || (w.AddTurnSerial != 0 && (!w.Pending || w.CompleteSerial != 0 || o.Remaining <= 0)) || (w.CompleteSerial != 0 && (!w.Started || !w.Pending || o.Remaining != 0)) {
 			return fmt.Errorf("unbound native pending improvement")
+		}
+		if w.AddTurnSerial != 0 && !nativeTerrainWorkEventLinked(state, o, w.AddTurnSerial, NativeSourceEventImprovementAddTurn) ||
+			w.CompleteSerial != 0 && !nativeTerrainWorkEventLinked(state, o, w.CompleteSerial, NativeSourceEventImprovementComplete) {
+			return fmt.Errorf("native improvement lost its pending source event")
 		}
 		seen[w.Serial] = true
 	}
 	return nil
+}
+
+func nativeTerrainWorkEventLinked(s State, o TileOverlay, serial uint64, kind NativeSourceEventKind) bool {
+	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Events == nil {
+		return false
+	}
+	f := s.NativeSourceTurn.Events
+	matches := func(e NativeSourceEvent) bool {
+		return e.Serial == serial && e.Kind == kind && e.Actor == o.OwnerID && e.SubjectID == o.ID && e.Turn == s.Phase.Turn
+	}
+	if f.Current != nil && matches(*f.Current) {
+		return true
+	}
+	for _, e := range f.Queue {
+		if matches(e) {
+			return true
+		}
+	}
+	return false
 }

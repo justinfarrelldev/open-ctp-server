@@ -231,10 +231,15 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 		}
 		callback = NativeSourceCallbackBeginAgreements
 	case NativeSourceEventBeginImprovements:
-		if err := nativeSourceEmptyImprovementInputs(*state, event.Actor, runtime); err != nil {
+		if _, _, err := nativeSourceImprovementPool(state, event.Actor, runtime); err != nil {
 			return err
 		}
 		callback = NativeSourceCallbackBeginImprovements
+	case NativeSourceEventImprovementAddTurn, NativeSourceEventImprovementComplete:
+		if _, err := sourceImprovementForEvent(state, event, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackKind(event.Kind)
 	case NativeSourceEventBeginSupport:
 		if err := nativeSourceSupportInputs(*state, event.Actor, runtime); err != nil {
 			return err
