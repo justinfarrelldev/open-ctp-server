@@ -96,7 +96,7 @@ func (s *nativeSourceResolutionSession) runMotivationsEvent() error {
 	}
 	// The public environmental producer must actually be bound. Nil foreign ranks
 	// mean unavailable intelligence; nil unjoined own/public readers do not.
-	if facts.RoundsToDisaster == nil && !facts.PollutionDisasterInactive {
+	if facts.RoundsToDisaster == nil && !facts.PollutionDisasterInactive && s.runtime.NativeFairMotivationsVersion != rules.NativeFairMotivationsVersion {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	cursor, err := nativeParticipantCursorFor(*trial.state, s.actor, s.runtime)

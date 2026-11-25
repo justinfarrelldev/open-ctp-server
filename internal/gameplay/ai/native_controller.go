@@ -30,7 +30,7 @@ func (d *Driver) driveNativeParticipant(ctx context.Context, gameID int64, actor
 	if in.GameID != gameID || in.Projection.ViewerPlayerID != actor || in.NativeProfile != rules.NativeParticipantLifecycleVersion || in.NativeProgram == nil {
 		return Result{}, fmt.Errorf("native driver controller input is unavailable or rebound")
 	}
-	if in.NativeProposalWaiting && in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && in.SourceCallback == nil {
+	if in.NativeProposalWaiting && in.NativeProposalResponseTask == nil && in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && in.SourceCallback == nil {
 		return Result{Revision: in.Projection.Revision}, nil
 	}
 	step, err := PlanNativeParticipant(ctx, in, in.NativeProgram)
@@ -92,6 +92,12 @@ func nativeParticipantPolicy(ctx context.Context, in ControllerInput, program *r
 	if _, present := root[strategicCheckpointWorkKey]; present {
 		return zero, fmt.Errorf("native canonical source cursor cannot import private strategic authority")
 	}
+	if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && in.SourceCallback != nil {
+		switch in.SourceCallback.Callback {
+		case engine.NativeSourceCallbackNewProposal, engine.NativeSourceCallbackRejectProposal, engine.NativeSourceCallbackDiplomaticSelect:
+			return zero, nil
+		}
+	} // Diplomacy callbacks do not read the early fiscal policy.
 	if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && in.SourceCallback != nil && in.SourceCallback.EventKind == engine.NativeSourceEventProcessMatches && in.SourceCallback.Callback == engine.NativeSourceCallbackMatchResources {
 		// An independently admitted physical task does not read tax/research/
 		// government choices. Retained birth/strategy/work validation above is

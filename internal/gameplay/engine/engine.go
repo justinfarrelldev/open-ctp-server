@@ -1888,6 +1888,14 @@ func CanonicalStateJSON(state State) ([]byte, error) {
 	if err := normalizeState(&state); err != nil {
 		return nil, err
 	}
+	// Scheduling metadata is storage-only: State has no corresponding field,
+	// so restore and gameplay hashing cannot grant it authority.
+	if actor := NativeDiplomaticReplyActor(state); actor != "" {
+		return json.Marshal(struct {
+			State
+			ReplyActor string `json:"diplomatic_reply_actor"`
+		}{state, actor})
+	}
 	return json.Marshal(state)
 }
 

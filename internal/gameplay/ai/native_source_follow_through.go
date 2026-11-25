@@ -18,6 +18,10 @@ func planNativeSourceFollowThrough(in ControllerInput) (bool, *Candidate, error)
 	if phase == nil || phase.Source == nil || phase.PlayerID != ref.Actor || phase.Turn != ref.FrameTurn || phase.Source.PlayerRound != ref.PlayerRound || phase.Source.Actor != ref.Actor || phase.Source.RulesHash != ref.RulesHash || phase.Source.ProgramHash != ref.ProgramHash || phase.Source.NativeIdentityHash != ref.NativeIdentityHash || phase.Source.EventSerial > ref.EventSerial || phase.Source.EventKind != engine.NativeSourceEventNextDiplomaticState || phase.Source.Callback != engine.NativeSourceCallbackDiplomaticSelect || phase.Source.Version != ref.Version || phase.Source.FrameTurn != ref.FrameTurn || phase.Source.FrameGeneration > ref.FrameGeneration {
 		return false, nil, nil
 	}
+	if in.NativeWarDeclaration {
+		raw, err := json.Marshal(map[string]any{"target_player_id": ref.SubjectID, "at_war": true})
+		return true, &Candidate{Type: engine.CommandSetWar, Payload: raw}, err
+	}
 	for _, target := range phase.ConsumedTargets {
 		if target == ref.SubjectID {
 			return true, nil, nil

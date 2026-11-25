@@ -51,6 +51,7 @@ type AIObservationBatch struct {
 // execution. Initial Apply cloning discards any caller-supplied trace. Internal
 // trial/round clones explicitly copy entries, sharing only immutable geometry.
 type aiObservationTrace struct {
+	nativeReplyDate     *NativeSourceWarDate // immutable only during ordinary reply execution; never persisted
 	nuclearExecution    *nativeNuclearExecution
 	nativeArmyCommandID string
 	nativeArmyMints     map[nativeArmyMintKey]uint64

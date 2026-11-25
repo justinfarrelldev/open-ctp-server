@@ -189,6 +189,17 @@ func (d *fakeAIDriver) Drive(ctx context.Context, gameID int64, playerID string,
 	return d.result, nil
 }
 
+func TestDiplomaticReplyDispatchPrecedesLockedCountry(t *testing.T) {
+	s := aiWorkerState("simultaneous", 0, &engine.TurnPolicyState{Stage: "source-replay-v1"}, []engine.Player{{ID: "a", Controller: engine.ControllerHuman, Lifecycle: engine.PlayerActive}, {ID: "b", Controller: engine.ControllerAI, Lifecycle: engine.PlayerActive}}, []string{"a", "b"})
+	s.Phase.ResolutionLocked = true
+	rows := dueAIPlayersForDiplomaticHint(44, s, "b")
+	if len(rows) != 1 || rows[0].PlayerID != "b" {
+		t.Fatal(rows)
+	}
+	if rows := dueAIPlayersForDiplomaticHint(44, s, "a"); len(rows) != 0 {
+		t.Fatal(rows)
+	}
+}
 func TestNativeMixedPlanningSchedulesOnlyTheLockedSourceActor(t *testing.T) {
 	human, first, second, neutral := 1, 2, 3, 0
 	state := aiWorkerState("simultaneous", 0, &engine.TurnPolicyState{Stage: "planning"}, []engine.Player{

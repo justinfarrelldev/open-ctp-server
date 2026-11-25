@@ -55,6 +55,8 @@ func nativeSourceDiplomaticStatePriority(r *rules.RuntimeRules, id string) (int3
 	switch id {
 	case "DIPLOMACY_DEFAULT":
 		return 1, true
+	case "DIPLOMACY_PROVOKE_WAR":
+		return 75, r.NativeFairMotivationsVersion == rules.NativeFairMotivationsVersion
 	case "DIPLOMACY_MAKE_FRIEND":
 		return 80, r.NativeKnownDiplomaticStatesVersion == rules.NativeKnownDiplomaticStatesVersion
 	default:
@@ -89,11 +91,11 @@ func nativeSourceDiplomaticSelection(state State, event NativeSourceEvent, runti
 	if cursor == nil || cursor.SourceRound == nil || row.PolicyCandidates.LastDiplomaticSchedule.PlayerRound != event.PlayerRound {
 		return zero, 0, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	contact, err := nativeSourceHasContactWith(context.Background(), state, event.Actor, event.SubjectID, runtime)
+	contact, err := nativeFairDiplomaticContact(context.Background(), state, event.Actor, event.SubjectID, runtime)
 	if err != nil {
 		return zero, 0, err
 	}
-	reverse, err := nativeSourceHasContactWith(context.Background(), state, event.SubjectID, event.Actor, runtime)
+	reverse, err := nativeFairDiplomaticContact(context.Background(), state, event.SubjectID, event.Actor, runtime)
 	if err != nil {
 		return zero, 0, err
 	}
@@ -108,6 +110,12 @@ func nativeSourceDiplomaticSelection(state State, event NativeSourceEvent, runti
 	if err != nil {
 		return zero, 0, err
 	}
+	fair := actor.Controller == ControllerAI && runtime.NativeFairMotivationsVersion == rules.NativeFairMotivationsVersion
+	// SelectDiplomaticState retains the best observable candidate even when a
+	// higher-priority predicate lacks intelligence. Keep its estimate marker.
+	if fair {
+		selected.DecisionKnown = true
+	}
 	deferred, err := nativeSourceCanDeferDiplomaticSelection(state, runtime, actor, peer, selected)
 	if err != nil {
 		return zero, 0, err
@@ -120,14 +128,14 @@ func nativeSourceDiplomaticSelection(state State, event NativeSourceEvent, runti
 		return zero, 0, err
 	}
 	priority, supported := nativeSourceDiplomaticStatePriority(runtime, selected.State)
-	if !supported || selected.Priority != int64(priority) || !selected.DecisionKnown || selected.State != "DIPLOMACY_DEFAULT" && selected.Incomplete {
+	if !supported || selected.Priority != int64(priority) || !selected.DecisionKnown || !fair && selected.State != "DIPLOMACY_DEFAULT" && selected.Incomplete {
 		return zero, 0, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	definition, known := program.Record("Diplomacy", selected.State)
 	if !known {
 		return zero, 0, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if actor.Controller == ControllerAI && !playersAtWar(state, event.Actor, event.SubjectID) {
+	if !fair && actor.Controller == ControllerAI && !playersAtWar(state, event.Actor, event.SubjectID) {
 		absent, err := nativeSourcePeacefulRobotEffectsAbsent(state, event, selected, runtime)
 		if err != nil {
 			return zero, 0, err
@@ -307,7 +315,7 @@ func validateNativeDiplomaticSelection(state State, row NativeDiplomaticParticip
 	}
 	priority, supported := nativeSourceDiplomaticStatePriority(runtime, peer.PolicyID)
 	definition, known := program.Record("Diplomacy", peer.PolicyID)
-	if !known || !supported || peer.PolicyID != "DIPLOMACY_DEFAULT" && p.DiplomaticIncomplete {
+	if !known || !supported || runtime.NativeFairMotivationsVersion != rules.NativeFairMotivationsVersion && peer.PolicyID != "DIPLOMACY_DEFAULT" && p.DiplomaticIncomplete {
 		return ErrNativeSourceFrameUnavailable
 	}
 	expected := &NativeDiplomaticAIState{Priority: priority, DBIndex: int32(definition.Ordinal), SpyStringID: -1, AdviceStringID: -1, NewsStringID: -1, Estimated: p.DiplomaticIncomplete}
@@ -441,6 +449,20 @@ func (s *nativeSourceResolutionSession) runDiplomaticSetStatePrimary(selected di
 	}
 	if err := validateNativeDiplomaticPolicyPhase(*s.state, s.actor, phase); err != nil {
 		return nil, err
+	}
+	declare, err := OwnNativeSourceWarDeclaration(s.ctx, *s.state, ref)
+	if err != nil {
+		return nil, err
+	}
+	if declare && !HasActiveWonderEffect(*s.state, ref.SubjectID, EffectCloseEmbassies) {
+		admitted, err := requestNativeSourcePolicy(*s.state, s.actor, s.command, s.runtime, s.sources, s.purpose)
+		if err != nil {
+			return nil, err
+		}
+		if admitted.disposition != NativeParticipantPolicyProposeBody || admitted.proposal == nil || admitted.proposal.Type != CommandSetWar {
+			return nil, ErrNativeSourceFrameUnavailable
+		}
+		return admitted, nil
 	}
 	for _, target := range phase.ConsumedTargets {
 		if target == ref.SubjectID {

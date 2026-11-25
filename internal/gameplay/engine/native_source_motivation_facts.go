@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/diplomacy"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
@@ -68,14 +69,19 @@ func nativeSourceOwnMotivationFacts(ctx context.Context, state State, actor stri
 	// A known empty agent list proves unsatisfied independently of the still
 	// unavailable city priority/force. Pending owner-city births do not count.
 	defenseRisk, defenseCity, err := nativeSourceOwnCityDefenseRisk(ctx, state, actor, slot, runtime)
-	if err != nil {
+	fair := runtime.NativeFairMotivationsVersion == rules.NativeFairMotivationsVersion
+	if err == nil {
+		facts.CityDefenseAtRisk = &defenseRisk
+		facts.DefenseCityID = defenseCity
+	} else if !fair || !errors.Is(err, ErrNativeSourceTurnCallbacksUnavailable) {
 		return facts, err
 	}
-	var ownValue, ownThreat int64
 	if len(units) == 0 && len(cities) == 0 {
 		if err := nativeSourceEmptyPreMapActor(state, actor, runtime); err != nil {
 			return facts, err
 		}
+		zero := int64(0)
+		facts.OwnPower, facts.OwnTotalValue = &zero, &zero
 	} else {
 		if err := nativeSourcePreMapRosterInputs(state, actor, runtime); err != nil {
 			return facts, err
@@ -87,11 +93,11 @@ func nativeSourceOwnMotivationFacts(ctx context.Context, state State, actor stri
 		known := false
 		for _, total := range analysis.PeerTotals {
 			if total.PlayerID == actor && !total.Estimated && !total.ValueIncomplete {
-				ownValue, ownThreat, known = total.Value, total.Threat, true
+				facts.OwnTotalValue, facts.OwnPower, known = copyMapValue(&total.Value), copyMapValue(&total.Threat), true
 				break
 			}
 		}
-		if !known {
+		if !known && !fair {
 			return facts, ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}
@@ -99,12 +105,6 @@ func nativeSourceOwnMotivationFacts(ctx context.Context, state State, actor stri
 	// Gold.h44 GetIncome reads income_this_turn, NOT gross income or an estimate.
 	facts.Income = number(int64(nation.NativeEconomy.GoldStats.IncomeThisTurn))
 	facts.Gold = number(int64(nation.Gold))
-	// Own map totals and current target value have different source writers;
-	// neither substitutes for the other or reads a foreign maximum/census.
-	facts.CityDefenseAtRisk = number(defenseRisk)
-	facts.DefenseCityID = defenseCity
-	facts.OwnTotalValue = number(ownValue)
-	facts.OwnPower = number(ownThreat)
 	if len(cities) == 0 {
 		facts.PiracyLoss = number(0)
 	} else if mapOutput := cursor.MapAnalysis; mapOutput != nil && mapOutput.Callback.PlayerRound == *cursor.SourceRound {

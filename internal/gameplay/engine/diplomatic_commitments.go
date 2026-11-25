@@ -116,11 +116,14 @@ func cloneNativeCommitments(p *NativeDiplomaticCommitments) *NativeDiplomaticCom
 }
 func nativeCommitmentTerm(kind string) bool {
 	switch kind {
-	case "offer-withdraw-troops", "request-withdraw-troops", "offer-reduce-pollution", "request-reduce-pollution", "offer-honor-pollution-agreement", "request-honor-pollution-agreement":
+	case "offer-stop-piracy", "request-stop-piracy", "offer-withdraw-troops", "request-withdraw-troops", "offer-reduce-pollution", "request-reduce-pollution", "offer-honor-pollution-agreement", "request-honor-pollution-agreement":
 		return true
 	}
 	return false
 }
+
+const nativeCommitmentCapacity = rules.OriginalMaxPlayers * (rules.OriginalMaxPlayers - 1) * 4 // one slot per directed promise family
+
 func nativeCommitmentKind(kind string) string {
 	kind = strings.TrimPrefix(kind, "offer-")
 	return strings.TrimPrefix(kind, "request-")
@@ -135,6 +138,14 @@ func enactNativeCommitment(s *State, p DiplomaticProposal, t DiplomaticTerm) err
 	if err != nil {
 		return err
 	}
+	if nativeCommitmentKind(t.Kind) == "stop-piracy" {
+		for i := range s.TradeRoutes {
+			r := &s.TradeRoutes[i]
+			if army, ok := armyByID(s, r.PiratingArmyID); r.PiratingArmyID != "" && ok && army.OwnerID == from && tradeRouteSourceOwner(*s, *r) == to {
+				r.PiratingArmyID = ""
+			}
+		}
+	}
 	row := NativeDiplomaticCommitment{SourceClock: clock, ProposalID: p.ID, Generation: p.ProtocolGeneration, FromPlayerID: p.FromPlayerID, ToPlayerID: p.ToPlayerID, PromisorID: from, BeneficiaryID: to, Term: t.Clone(), StartedTurn: s.Phase.Turn}
 	for n, old := range store.Rows {
 		if old.PromisorID == from && old.BeneficiaryID == to && nativeCommitmentKind(old.Term.Kind) == nativeCommitmentKind(t.Kind) {
@@ -142,7 +153,7 @@ func enactNativeCommitment(s *State, p DiplomaticProposal, t DiplomaticTerm) err
 			return nil
 		}
 	}
-	if len(store.Rows) >= rules.OriginalMaxPlayers*(rules.OriginalMaxPlayers-1)*3 {
+	if len(store.Rows) >= nativeCommitmentCapacity {
 		return fmt.Errorf("native commitment slot capacity exhausted")
 	}
 	store.Rows = append(store.Rows, row)
@@ -175,7 +186,7 @@ func validateNativeCommitments(s State, r *rules.RuntimeRules) error {
 		}
 		return nil
 	}
-	if store == nil || store.Version != rules.NativeDiplomaticTermsVersion || store.Rows == nil || len(store.Rows) > rules.OriginalMaxPlayers*(rules.OriginalMaxPlayers-1)*3 {
+	if store == nil || store.Version != rules.NativeDiplomaticTermsVersion || store.Rows == nil || len(store.Rows) > nativeCommitmentCapacity {
 		return fmt.Errorf("native commitment baseline unavailable/unbounded")
 	}
 	seen := map[string]bool{}

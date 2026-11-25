@@ -10,6 +10,16 @@ import (
 // source-family payloads separate from the legacy early-scalar evidence schema.
 func NormalizeNativeSourceBodyPayload(kind string, raw json.RawMessage) (json.RawMessage, error) {
 	switch kind {
+	case CommandSetWar:
+		var id string
+		var atWar bool
+		if err := decodeDiplomaticRequiredObject(raw, map[string]any{"target_player_id": &id, "at_war": &atWar}); err != nil {
+			return nil, err
+		}
+		if id == "" || !atWar {
+			return nil, fmt.Errorf("invalid source declaration")
+		}
+		return sortedSourceBody(map[string]any{"target_player_id": id, "at_war": true})
 	case CommandProposeAgreement:
 		var p proposeAgreementPayload
 		if err := decodeDiplomaticObject(raw, map[string]any{"proposal_id": &p.ProposalID, "target_player_id": &p.TargetPlayerID, "kind": &p.Kind}, map[string]any{"advance_id": &p.AdvanceID, "argument": &p.Argument, "initial_second": &p.InitialSecond}); err != nil {
@@ -39,7 +49,27 @@ func NormalizeNativeSourceBodyPayload(kind string, raw json.RawMessage) (json.Ra
 			body["initial_second"] = p.InitialSecond
 		}
 		return sortedSourceBody(body)
-	case CommandRespondAgreement:
+	case CommandCounterAgreement:
+		var id string
+		var second DiplomaticTerm
+		if err := decodeDiplomaticRequiredObject(raw, map[string]any{"proposal_id": &id, "second": &second}); err != nil {
+			return nil, err
+		}
+		if id == "" || ValidateNativeDiplomaticTermShape(second) != nil {
+			return nil, fmt.Errorf("invalid counter body")
+		}
+		return sortedSourceBody(map[string]any{"proposal_id": id, "second": second})
+	case CommandThreatenAgreement:
+		var id string
+		var threat DiplomaticThreatDetail
+		if err := decodeDiplomaticRequiredObject(raw, map[string]any{"proposal_id": &id, "threat": &threat}); err != nil {
+			return nil, err
+		}
+		if id == "" || !validDiplomaticThreatKind(threat.Kind) || (threat.Kind == "destroy-city") != (threat.CityID != "") {
+			return nil, fmt.Errorf("invalid threat body")
+		}
+		return sortedSourceBody(map[string]any{"proposal_id": id, "threat": threat})
+	case CommandRespondThreat, CommandRespondAgreement:
 		var p respondAgreementPayload
 		if err := decodeDiplomaticRequiredObject(raw, map[string]any{"proposal_id": &p.ProposalID, "accept": &p.Accept}); err != nil {
 			return nil, err

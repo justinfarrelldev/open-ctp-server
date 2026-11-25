@@ -236,12 +236,15 @@ func proposeNativeAgreement(s *State, c Command) (string, json.RawMessage, error
 	if err := validateNativeDiplomaticTerm(*s, DiplomaticTerm{Kind: payload.Kind, AdvanceID: payload.AdvanceID, Argument: payload.Argument}); err != nil {
 		return "", nil, err
 	}
-	authored := DiplomaticProposal{Kind: payload.Kind, AdvanceID: payload.AdvanceID, Argument: payload.Argument, InitialSecond: payload.InitialSecond}
+	authored := DiplomaticProposal{FromPlayerID: from.ID, ToPlayerID: to.ID, Kind: payload.Kind, AdvanceID: payload.AdvanceID, Argument: payload.Argument, InitialSecond: payload.InitialSecond}
 	terms, err := authored.EffectiveOrderedTerms()
 	if err != nil {
 		return "", nil, err
 	}
 	for _, term := range terms {
+		if err := validateDiplomaticTermReference(*s, c.ActorPlayerID, authored, term); err != nil {
+			return "", nil, err
+		}
 		if term.Kind == "offer-give-advance" {
 			n := nationForID(s, from.NationID)
 			if n == nil || !containsString(n.Advances, term.AdvanceID) {
@@ -288,6 +291,9 @@ func counterNativeAgreement(s *State, c Command) (string, json.RawMessage, error
 		return "", nil, fmt.Errorf("counter lacks actual receiver initiative/birth")
 	}
 	if err := validateNativeDiplomaticTerm(*s, second); err != nil {
+		return "", nil, err
+	}
+	if err := validateDiplomaticTermReference(*s, c.ActorPlayerID, n.Proposal, second); err != nil {
 		return "", nil, err
 	}
 	n.Proposal.Counter = &DiplomaticCounter{Second: second, CreatedTurn: s.Phase.Turn}
@@ -342,6 +348,7 @@ func respondNativeAgreement(s *State, c Command) (string, json.RawMessage, error
 				return "", nil, err
 			}
 		}
+		_, n = nativeNegotiation(s.DiplomaticProtocol, payload.ProposalID)
 		n.Stage = diplomaticAccepted
 		round := s.Phase.Turn
 		n.ResolvedTurn = &round
@@ -390,7 +397,7 @@ func enactNativeDiplomaticTerm(s *State, proposal DiplomaticProposal, term Diplo
 		return setNativeDiplomaticEmbargo(s, from, to, false)
 	}
 	if extendedNativeTermKind(term.Kind) {
-		return fmt.Errorf("actual native term effect unavailable")
+		return enactDiplomaticCountryTerm(s, proposal, term)
 	}
 	if nativeMapTerm(term.Kind) {
 		return enactNativeMapTerm(s, proposal, term)

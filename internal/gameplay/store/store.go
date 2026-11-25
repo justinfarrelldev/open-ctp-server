@@ -82,6 +82,11 @@ const DueGameplayDeadlinesQuery = `SELECT game_id, revision,
 const aiSchedulingSelect = `SELECT
 	state.game_id,
 	state.revision,
+	COALESCE(state.canonical_state_json->>'diplomatic_reply_actor', '') AS diplomatic_reply_actor,
+	COALESCE(NOT (state.canonical_state_json ? 'diplomatic_reply_actor')
+		AND state.canonical_state_json #>> '{native_source_turn,stage}' = 'source-dispatch'
+		AND ((state.canonical_state_json->'diplomatic_proposals'->0) IS NOT NULL
+			OR jsonb_path_exists(state.canonical_state_json, '$.native_diplomacy.actors[*].negotiations ? (@.outstanding_proposals > 0)')), false) AS recover_diplomatic_reply,
 	jsonb_build_object(
 		'players', state.canonical_state_json->'players',
  'barbarians',jsonb_build_object('player_id',state.canonical_state_json #> '{barbarians,player_id}'),
@@ -172,10 +177,12 @@ type DueDeadline struct {
 
 // StartedAggregate is the minimal canonical gameplay state needed by autonomous workers.
 type StartedAggregate struct {
-	NativeSelectedActor string `db:"native_selected_actor"`
-	GameID              int64  `db:"game_id"`
-	Revision            int64  `db:"revision"`
-	CanonicalStateJSON  []byte `db:"canonical_state_json"`
+	NativeSelectedActor    string `db:"native_selected_actor"`
+	DiplomaticReplyActor   string `db:"diplomatic_reply_actor"`
+	RecoverDiplomaticReply bool   `db:"recover_diplomatic_reply"`
+	GameID                 int64  `db:"game_id"`
+	Revision               int64  `db:"revision"`
+	CanonicalStateJSON     []byte `db:"canonical_state_json"`
 }
 
 type CommandReceipt struct {

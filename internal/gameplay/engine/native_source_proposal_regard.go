@@ -10,15 +10,10 @@ import (
 )
 
 func nativeSourceOfferTermRecord(kind string) string {
-	switch kind {
-	case "request-end-embargo":
-		return nativeEndEmbargoRecord
-	case "peace":
-		return "PROPOSAL_TREATY_PEACE"
-	case "request-map":
-		return "PROPOSAL_REQUEST_MAP"
-	case "offer-map":
-		return "PROPOSAL_OFFER_MAP"
+	for _, def := range rules.NativeDiplomaticTermDefinitions() {
+		if def.Kind == kind {
+			return def.RecordID
+		}
 	}
 	return ""
 }
@@ -119,32 +114,58 @@ func scaleNativeAgreementRegard(values [2]int64, age int64) ([2]int64, error) {
 	}
 }
 
-// Execute_Agreement applies regard before registering the new agreement.
-func logSourceOfferRegard(ctx context.Context, state *State, sender, receiver string, round int32, terms nativeSourceOfferTerms, r *rules.RuntimeRules) error {
-	if round < 1 {
-		return ErrNativeSourceTurnCallbacksUnavailable
-	}
-	row := nativeDiplomaticParticipantFor(state, sender)
-	if row == nil {
-		return ErrNativeDiplomaticParticipantUnavailable
-	}
-	age := nativeSourceAcceptedRecipeAge(row.SourceOfferHistory, receiver, terms, int64(round))
-	if age == nil {
-		return ErrNativeSourceTurnCallbacksUnavailable
-	}
-	values, known, err := invariantSourceOfferRegardAtAge(r, terms, *age)
+// Settlement runs after ordinary acceptance. Each party's own disposition is
+// updated from its policy; neither coefficient enters the other party's plan.
+func logNativeNegotiatedRegard(ctx context.Context, state *State, p DiplomaticProposal, round int32, age int64, r *rules.RuntimeRules) error {
+	terms, err := p.EffectiveOrderedTerms()
 	if err != nil {
 		return err
 	}
-	if !known {
-		return ErrNativeSourceTurnCallbacksUnavailable
+	program, err := r.NativeController.Program()
+	if err != nil {
+		return err
 	}
-	for i, pair := range [][2]string{{sender, receiver}, {receiver, sender}} {
+	for i, pair := range [][2]string{{p.FromPlayerID, p.ToPlayerID}, {p.ToPlayerID, p.FromPlayerID}} {
 		row := nativeDiplomaticParticipantFor(state, pair[0])
 		if row == nil {
 			return ErrNativeDiplomaticParticipantUnavailable
 		}
-		if delta := values[i]; delta != 0 {
+		peer := diplomacy.ParticipantPeerFor(&row.Core, pair[1])
+		if peer == nil {
+			return ErrNativeDiplomaticParticipantUnavailable
+		}
+		policy, err := program.Diplomacy(peer.PolicyID)
+		if err != nil {
+			return err
+		}
+		var delta int64
+		for _, term := range terms {
+			elem, ok := nativeSourceProposalElement(program, policy, nativeSourceOfferTermRecord(term.Kind))
+			if !ok {
+				continue
+			}
+			field := "ReceiverRegardResult"
+			if i == 1 {
+				field = "SenderRegardResult"
+			}
+			raw := elem.FirstValue(field)
+			if raw == "" {
+				continue
+			}
+			value, err := strconv.ParseInt(raw, 10, 32)
+			if err != nil {
+				return err
+			}
+			if !validNativePactKind(term.Kind) {
+				v, err := scaleNativeAgreementRegard([2]int64{value, 0}, age)
+				if err != nil {
+					return err
+				}
+				value = v[0]
+			}
+			delta += value
+		}
+		if delta != 0 {
 			row.Core, err = diplomacy.LogParticipantRegard(ctx, row.Core, pair[1], diplomacy.RegardDiplomacy, int64(round), delta, -1, sourceOfferRegardExplanation(i == 0, delta))
 			if err != nil {
 				return err

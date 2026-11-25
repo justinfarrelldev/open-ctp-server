@@ -152,8 +152,12 @@ func TestNativeSourceAIProposalRecipientUsesPublishedShownGeneration(t *testing.
 		t.Fatal("compound Peace scheduled")
 	}
 	direction.Latest.Proposal.Kind, cycle.Offer.Terms = "request-map", &nativeMapTerms
-	if NativeSourceAIProposalRecipient(s) != "" {
-		t.Fatal("unsupported AI Map scheduled")
+	if NativeSourceAIProposalRecipient(s) != "recipient" || !AllowsNativeSourceProposalResponse(s, "recipient", CommandRespondAgreement, valid) {
+		t.Fatal("exact ordered AI Map not scheduled")
+	}
+	direction.Latest.Proposal.InitialSecond = nil
+	if NativeSourceAIProposalRecipient(s) != "" || AllowsNativeSourceProposalResponse(s, "recipient", CommandRespondAgreement, valid) {
+		t.Fatal("bare request-map rebound the published compound")
 	}
 }
 
@@ -335,4 +339,85 @@ func nativeSourceAIRecipientWindowFixture() State {
 	outgoing.Latest = &DiplomaticNegotiation{Proposal: DiplomaticProposal{ID: "dip:1:2:2", ProtocolGeneration: 2, Kind: nativeEndEmbargoTerms.Kind, FromPlayerID: sender, ToPlayerID: recipient, CreatedTurn: 2}, Stage: diplomaticAwaitReceiver}
 	nativeDirection(s.DiplomaticProtocol, recipient, sender, true).Embargo = true
 	return s
+}
+
+func TestNativeNegotiationWindowCounterAndThreatInitiative(t *testing.T) {
+	s := nativeSourceAIRecipientWindowFixture()
+	d := nativeDirection(s.DiplomaticProtocol, "sender", "recipient", false)
+	id := d.Latest.Proposal.ID
+	counter := []byte(`{"proposal_id":"` + id + `","second":{"kind":"peace"}}`)
+	if !AllowsNativeSourceProposalResponse(s, "recipient", CommandCounterAgreement, counter) {
+		t.Fatal("published recipient cannot counter")
+	}
+	s.Proposals = []DiplomaticProposal{d.Latest.Proposal}
+	if event, _, err := applyNativeDiplomacyCommand(&s, Command{Type: CommandCounterAgreement, ActorPlayerID: "recipient", Payload: counter}); err != nil || event != EventAgreementCountered {
+		t.Fatalf("ordinary counter: %s %v", event, err)
+	}
+	if NativeSourceAIProposalRecipient(s) != "sender" {
+		t.Fatal("counter failed to return initiative")
+	}
+	r := releasedNativeResponseRules(t)
+	r.NativeFairMotivationsVersion = rules.NativeFairMotivationsVersion
+	sender := nativeDiplomaticParticipantFor(&s, "sender")
+	sender.Core.Peers = []diplomacy.ParticipantPeer{{PlayerID: "recipient", PolicyID: "DIPLOMACY_DEFAULT", RegardComplete: true}}
+	task, err := nativeSourceProposalResponseTask(s, "sender", r)
+	if err != nil || task.Action != CommandThreatenAgreement || task.Term != "trade-embargo" {
+		t.Fatalf("locked source selection after counter: %+v %v", task, err)
+	}
+	_, threat, err := task.OrdinaryBody()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !AllowsNativeSourceProposalResponse(s, "sender", CommandThreatenAgreement, threat) || AllowsNativeSourceProposalResponse(s, "recipient", CommandThreatenAgreement, threat) {
+		t.Fatal("threat initiative mismatch")
+	}
+	if _, _, err := applyNativeDiplomacyCommand(&s, Command{Type: CommandThreatenAgreement, ActorPlayerID: "sender", Payload: threat}); err != nil {
+		t.Fatal(err)
+	}
+	response := []byte(`{"proposal_id":"` + id + `","accept":false}`)
+	if NativeSourceAIProposalRecipient(s) != "recipient" || !AllowsNativeSourceProposalResponse(s, "recipient", CommandRespondThreat, response) {
+		t.Fatal("threat failed to return initiative")
+	}
+	if _, _, err := applyNativeDiplomacyCommand(&s, Command{Type: CommandRespondThreat, ActorPlayerID: "recipient", Payload: response}); err != nil {
+		t.Fatal(err)
+	}
+	n := nativeNegotiationsFor(s, "sender")
+	if !nativeOfferTerminal(d.Latest, n, n.Traversal.Cycles[0]) || len(d.ActiveThreats) != 1 {
+		t.Fatal("ordinary rejected threat not available to continuation/follow-through")
+	}
+
+}
+
+func TestFairSourceProposalMotivesAndTypedGold(t *testing.T) {
+	for _, tc := range []struct {
+		kind string
+		m    diplomacy.DiplomaticMotivationKind
+	}{{"request-withdraw-troops", diplomacy.MotivationDesireAttack}, {"request-give-gold", diplomacy.MotivationDesireGold}, {"research-pact", diplomacy.MotivationDesireMakeFriend}, {"ceasefire", diplomacy.MotivationFearCityDefense}} {
+		if !nativeFairOfferMotivation(tc.kind, tc.m) {
+			t.Fatal(tc)
+		}
+	}
+	if priority, ok := nativeSourceDiplomaticStatePriority(&rules.RuntimeRules{NativeFairMotivationsVersion: rules.NativeFairMotivationsVersion}, "DIPLOMACY_PROVOKE_WAR"); !ok || priority != 75 {
+		t.Fatal("selected provoke-war not dispatchable")
+	}
+	terms := nativeSourceOfferTerms{Kind: "request-give-gold", Gold: 12}
+	v := 13
+	if !terms.valid() || terms.matches(DiplomaticProposal{Kind: terms.Kind, Argument: &DiplomaticTermArgument{Gold: &v}}) {
+		t.Fatal("gold amount not bound to issued generation")
+	}
+}
+
+func TestNativeOrdinaryInboxSelectsOnlyActorInitiative(t *testing.T) {
+	s := nativeSourceAIRecipientWindowFixture()
+	s.Players[0].Controller = ControllerHuman
+	s.NativeDiplomacy.Actors[0].Negotiations = nil
+	s.Phase.ActivePlayerIndex = 1
+	s.NativeSourceTurn.Events.SelectedActor = "recipient"
+	if NativeSourceAIProposalRecipient(s) != "recipient" {
+		t.Fatal("human's ordinary proposal ignored on recipient's active turn")
+	}
+	s.NativeSourceTurn.Events.Current = &NativeSourceEvent{}
+	if NativeSourceAIProposalRecipient(s) != "" {
+		t.Fatal("mailbox interrupted a source callback")
+	}
 }

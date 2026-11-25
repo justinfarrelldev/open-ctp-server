@@ -875,6 +875,10 @@ func captureCityAt(state *State, actorID, tileID string, runtimes ...*rules.Runt
 }
 
 func captureCityAtContext(ctx context.Context, state *State, actorID, tileID string, runtimes ...*rules.RuntimeRules) (string, error) {
+	return changeCityOwnerAt(ctx, state, actorID, tileID, true, runtimes...)
+}
+
+func changeCityOwnerAt(ctx context.Context, state *State, actorID, tileID string, conquest bool, runtimes ...*rules.RuntimeRules) (string, error) {
 	if ctx == nil || state == nil {
 		return "", ErrNativeSourceFrameUnavailable
 	}
@@ -930,14 +934,16 @@ func captureCityAtContext(ctx context.Context, state *State, actorID, tileID str
 			state.Cities[i].OwnerID = actorID
 			discardPaidRush(&state.Cities[i])
 			state.Cities[i].ProductionBaseline = nil
-			transferNativeCityEconomy(state, &state.Cities[i], runtime, true, defeatedOwnerID)
+			transferNativeCityEconomy(state, &state.Cities[i], runtime, conquest, defeatedOwnerID)
 			if state.NativePhysicalOrderError != nil {
 				return "", state.NativePhysicalOrderError
 			}
 			recordAICityObservation(state, AICityCaptured, state.Cities[i], 0)
 			state.Cities[i].Governor = nil
 			normalizeCityConversionOwner(&state.Cities[i])
-			state.Cities[i].ConquestDistress = conquestDistressForOwner(*state, actorID)
+			if conquest {
+				state.Cities[i].ConquestDistress = conquestDistressForOwner(*state, actorID)
+			}
 			if !nativeRouteLifecycleSelected(runtime) {
 				state.TradeRoutes = removeTradeRoutesTouchingCity(state.TradeRoutes, cityID)
 			}
@@ -949,7 +955,9 @@ func captureCityAtContext(ctx context.Context, state *State, actorID, tileID str
 			if err := removeNativeCityTradeRoutesInTrial(ctx, state, cityID, NativeRouteRemovedOwnerChanged, runtime); err != nil {
 				return "", err
 			}
-			applyConqueredByForceFeat(state, actorID, defeatedOwnerID, defeatedCityCount, runtime)
+			if conquest {
+				applyConqueredByForceFeat(state, actorID, defeatedOwnerID, defeatedCityCount, runtime)
+			}
 			if recapturedByFounder {
 				applyCityRecapturedFeat(state, actorID, runtime)
 			}

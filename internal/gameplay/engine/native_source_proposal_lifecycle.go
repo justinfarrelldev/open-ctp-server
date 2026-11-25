@@ -141,7 +141,7 @@ func nativeSourceOfferParties(s State, actor, receiver string) (Player, Player, 
 }
 
 func nativeSourceRecipientSupportsTerms(receiver Player, terms nativeSourceOfferTerms) bool {
-	return receiver.Controller == ControllerHuman && terms.valid() || receiver.Controller == ControllerAI && (terms == nativeEndEmbargoTerms || terms == nativePeaceTerms)
+	return (receiver.Controller == ControllerHuman || receiver.Controller == ControllerAI) && terms.valid()
 }
 
 func nativeIssuedNegotiation(s State, actor, receiver, id string, generation uint64, terms nativeSourceOfferTerms) *DiplomaticNegotiation {
@@ -154,7 +154,7 @@ func nativeIssuedNegotiation(s State, actor, receiver, id string, generation uin
 		return nil
 	}
 	d := nativeDirection(s.DiplomaticProtocol, actor, receiver, false)
-	if d == nil || d.Generation != generation || d.Latest == nil || len(d.ActiveThreats) != 0 || len(d.Threats) != 0 {
+	if d == nil || d.Generation != generation || d.Latest == nil {
 		return nil
 	}
 	p := d.Latest.Proposal
@@ -222,7 +222,7 @@ func validateNativeNegotiationOffer(s State, n *NativeSourceNegotiations, c Nati
 		generation, previousSerial = closed.FrameGeneration, rejection.RejectSerial
 	}
 	if o.ContinueSerial == 0 {
-		if o.Continued != nil || negotiation.Stage != diplomaticAwaitReceiver || o.Shown && (p.Current != nil || p.Pause != "" || s.NativeSourceTurn.Stage != NativeSourceStageDispatch || p.SelectedActor != n.Callback.Actor) {
+		if o.Continued != nil || nativeReplyActor(negotiation) == "" || !o.Shown && negotiation.Stage != diplomaticAwaitReceiver || o.Shown && (p.Current != nil || p.Pause != "" || s.NativeSourceTurn.Stage != NativeSourceStageDispatch || p.SelectedActor != n.Callback.Actor) {
 			return fmt.Errorf("invalid pending source offer")
 		}
 		return nil
@@ -298,7 +298,7 @@ func validateNoEndEmbargoOutcome(s State, row NativeDiplomaticParticipant, r *ru
 		// After the sender's ordinary close, the only valid interval before
 		// publication of the durable receipt is a live awaiting Continue.
 		c := nativeProposalCycleByOffer(row.Negotiations, n.Proposal.ID)
-		if c == nil || c.Offer.Rejection == nil || c.Offer.Rejection.Closed == nil || c.Offer.ContinueSerial == 0 || c.Offer.Continued != nil {
+		if c == nil || (!nativeChangedNegotiationTerminal(n, n.Proposal.CreatedTurn) && (c.Offer.Rejection == nil || c.Offer.Rejection.Closed == nil)) || c.Offer.ContinueSerial == 0 || c.Offer.Continued != nil {
 			return fmt.Errorf("terminal source rejection lost timeout outcome")
 		}
 	}
@@ -324,12 +324,19 @@ func nativeOfferTerminal(negotiation *DiplomaticNegotiation, n *NativeSourceNego
 	if c.Offer.Rejection != nil {
 		return c.Offer.Rejection.Closed != nil && nativeSenderRejected(negotiation, n.Callback.Actor, n.Callback.FrameTurn)
 	}
-	return nativeOfferAccepted(negotiation, c.PeerID, n.Callback.FrameTurn)
+	return nativeOfferAccepted(negotiation, c.PeerID, n.Callback.FrameTurn) || nativeChangedNegotiationTerminal(negotiation, n.Callback.FrameTurn)
 }
 
 func nativeOfferEffectMatches(s State, n *NativeSourceNegotiations, c NativeNegotiationCycle) bool {
 	sender := n.Callback.Actor
 	terms := c.Offer.terms()
+	if live := c.liveOffer(s, sender); nativeChangedNegotiationTerminal(live, n.Callback.FrameTurn) {
+		// A rejected counter/threat enacts neither FIRST nor SECOND. Acceptance
+		// is checked against the original FIRST effect below (not reversed parties).
+		if !*live.ResponseAccept {
+			return true
+		}
+	}
 	if c.Offer.Rejection != nil {
 		// The ordinary rejection body never enacts terms. In the embargo
 		// case the existing embargo is also a prerequisite to the offer.
@@ -353,8 +360,11 @@ func nativeOfferEffectMatches(s State, n *NativeSourceNegotiations, c NativeNego
 		// Accepted is published by the ordinary response only after both
 		// map transfers run. A transfer may disclose zero new tiles or units.
 		return nativeOfferAccepted(c.liveOffer(s, sender), c.PeerID, n.Callback.FrameTurn) && nativeMapRecipient(&s, sender) != nil && nativeMapRecipient(&s, c.PeerID) != nil
+	case nativeSourceOfferTerms{Kind: "ceasefire"}, nativeSourceOfferTerms{Kind: "trade"}, nativeSourceOfferTerms{Kind: "research-pact"}, nativeSourceOfferTerms{Kind: "alliance"}, nativeSourceOfferTerms{Kind: "military-pact"}:
+		return NativeDiplomaticPactActive(s, sender, c.PeerID, terms.Kind)
 	default:
-		return false
+		live := c.liveOffer(s, sender)
+		return terms.valid() && (nativeOfferAccepted(live, c.PeerID, n.Callback.FrameTurn) || nativeChangedNegotiationTerminal(live, n.Callback.FrameTurn) && *live.ResponseAccept)
 	}
 }
 
@@ -397,8 +407,10 @@ func nativeSourceCompletedOfferTo(s State, receiver string, direction Diplomatic
 // NativeSourceProposalWaiting is owner-scoped planner data. It cannot admit
 // a response or stand in for a source callback.
 func NativeSourceProposalWaiting(s State, actor string) bool {
-	_, c := nativeSourceResponseCycle(s, actor)
-	return c != nil
+	if actor == "" || actor != nativeSourceActiveProposalSender(s) {
+		return false
+	}
+	return NativeDiplomaticReplyActor(s) != ""
 }
 
 // The actual Shown callback opens the sole receiver response window. Queued
@@ -409,7 +421,7 @@ func nativeSourceResponseCycle(s State, sender string) (*NativeSourceNegotiation
 		return nil, nil
 	}
 	n := nativeNegotiationsFor(s, sender)
-	if n == nil || n.OutstandingProposals < 1 || n.Callback.FrameTurn != s.Phase.Turn {
+	if n == nil || n.Traversal == nil || n.OutstandingProposals < 1 || n.Callback.FrameTurn != s.Phase.Turn {
 		return n, nil
 	}
 	var result *NativeNegotiationCycle
@@ -419,7 +431,7 @@ func nativeSourceResponseCycle(s State, sender string) (*NativeSourceNegotiation
 			continue
 		}
 		latest := c.liveOffer(s, sender)
-		if result != nil || latest == nil || latest.Stage != diplomaticAwaitReceiver || latest.Proposal.CreatedTurn != n.Callback.FrameTurn {
+		if result != nil || latest == nil || nativeReplyActor(latest) == "" || latest.Proposal.CreatedTurn != n.Callback.FrameTurn {
 			return n, nil
 		}
 		result = c
@@ -432,8 +444,24 @@ func (c *NativeNegotiationCycle) awaitingSourceResponse() bool {
 	return c.ReactionResult != nil && o != nil && o.Ready && o.Shown && o.Rejection == nil && o.ContinueSerial == 0 && o.Continued == nil
 }
 
+// Locked replay is a selected country dispatch, never an open planning window.
+func nativeDiplomaticDispatchPhase(s State) bool {
+	switch s.Phase.Mode {
+	case turns.ModeSequential, turns.ModeLongTurn:
+		return !s.Phase.ResolutionLocked
+	case turns.ModeHybrid:
+		if s.Policy.Stage == turns.StageConflict {
+			return !s.Phase.ResolutionLocked
+		}
+		fallthrough
+	case turns.ModeSimultaneous:
+		return s.Phase.ResolutionLocked && s.Policy.Stage == turns.StageSourceReplay
+	}
+	return false
+}
+
 func nativeSourceActiveProposalSender(s State) string {
-	if s.Terminal.Ended || s.NativeSourcePreflight || s.Phase.Mode != turns.ModeSequential || s.Phase.ResolutionLocked || s.NativeSourceTurn == nil || s.NativeSourceTurn.Events == nil || s.NativeSourceTurn.Stage != NativeSourceStageDispatch {
+	if s.Terminal.Ended || s.NativeSourcePreflight || !nativeDiplomaticDispatchPhase(s) || s.NativeSourceTurn == nil || s.NativeSourceTurn.Events == nil || s.NativeSourceTurn.Stage != NativeSourceStageDispatch {
 		return ""
 	}
 	sender := s.NativeSourceTurn.Events.SelectedActor
@@ -447,19 +475,14 @@ func nativeSourceActiveProposalSender(s State) string {
 // turn. This is timing only; an AI body also needs locked source admission.
 func AllowsNativeSourceProposalResponse(s State, actor, kind string, raw json.RawMessage) bool {
 	sender := nativeSourceActiveProposalSender(s)
-	if kind != CommandRespondAgreement || sender == "" {
+	if sender == "" {
 		return false
 	}
 	_, c := nativeSourceResponseCycle(s, sender)
-	if c == nil || c.PeerID != actor {
-		return false
+	if c == nil {
+		return nativeReplyAllowed(nativeOrdinaryInbox(s), actor, kind, raw)
 	}
-	var response respondAgreementPayload
-	if err := decodeDiplomaticRequiredObject(raw, map[string]any{"proposal_id": &response.ProposalID, "accept": &response.Accept}); err != nil || response.ProposalID != c.Offer.ProposalID {
-		return false
-	}
-	return (c.Offer.terms() != nativeEndEmbargoTerms || nativeDiplomaticEmbargo(s, actor, sender)) &&
-		(response.Accept || nativeSourceNoThreatReject(s, sender, c.Offer.terms()))
+	return nativeReplyAllowed(c.liveOffer(s, sender), actor, kind, raw)
 }
 
 func finishNativeSourceProposalBody(state *State, admitted *NativeParticipantProgressAdmission, eventType string, sources Sources) error {
@@ -479,9 +502,9 @@ func finishNativeSourceProposalBody(state *State, admitted *NativeParticipantPro
 	}
 	n := nativeNegotiationsFor(*state, s.actor)
 	c := n.cycleForEvent(*state.NativeSourceTurn.Events.Current)
-	terms := nativeSourceOfferTerms{Kind: task.Kind, SecondKind: task.SecondKind}
+	terms := task.terms()
 	offer := nativeIssuedNegotiation(*state, s.actor, ref.SubjectID, task.ProposalID, task.Generation, terms)
-	if c == nil || c.ReactionSerial != ref.EventSerial || c.MotivationResult == nil || c.ReactionResult != nil || task.ReceiverID != ref.SubjectID || c.Offer != nil || offer == nil || offer.Stage != diplomaticAwaitReceiver || offer.Proposal.CreatedTurn != ref.FrameTurn {
+	if c == nil || c.ReactionSerial != ref.EventSerial || c.MotivationResult == nil && task.Kind != "request-withdraw-troops" || c.ReactionResult != nil || task.ReceiverID != ref.SubjectID || c.Offer != nil || offer == nil || offer.Stage != diplomaticAwaitReceiver || offer.Proposal.CreatedTurn != ref.FrameTurn {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if task.legacyEndEmbargo != nil {
@@ -596,7 +619,9 @@ func (s *nativeSourceResolutionSession) runNativeProposalLifecycleEvent() error 
 		}
 		// Insertion validates the still-live Continue. Queue its successor
 		// before publishing the receipt that marks this callback consumed.
-		if o.Rejection == nil {
+		end := int(c.Index) == len(row.BeginCaches.Motivations)
+		stop := end || terminal.ResponseAccept == nil || !*terminal.ResponseAccept
+		if !stop {
 			if err := s.chooseNativeProposal(c.PeerID, c.Index+1); err != nil {
 				return err
 			}
@@ -607,7 +632,7 @@ func (s *nativeSourceResolutionSession) runNativeProposalLifecycleEvent() error 
 		o.Continued = &ref
 		row.SourceOfferHistory = append(row.SourceOfferHistory, nativeSourceOfferReceipt{ProposalID: o.ProposalID, Generation: o.generation(), Terms: o.terms(), Stage: terminal.Stage, Continued: ref})
 		n.OutstandingProposals--
-		if o.Rejection != nil {
+		if stop {
 			// ContinueDiplomacy advances the stored iterator but does not
 			// call ChooseNewProposal after the receiver's real REJECT.
 			peer, known := playerByIDValue(*s.state, c.PeerID)
@@ -641,29 +666,99 @@ func applyNativeSourceProposalResponse(ctx context.Context, state State, command
 	}
 	sender := state.NativeSourceTurn.Events.SelectedActor
 	n, c := nativeSourceResponseCycle(state, sender)
+	// No new player Begin or event is minted by an off-turn response. Bind
+	// clocked ordinary effects to the actual selected-player source window.
+	var replyDate *NativeSourceWarDate
+	if c != nil {
+		replyDate = &NativeSourceWarDate{SelectedActor: sender, Round: n.Callback.PlayerRound, EventSerial: c.Offer.ShownSerial, FrameGeneration: state.NativeSourceTurn.Generation, Revision: state.Revision, Sequence: state.EventSequence}
+	} else if row := nativeDiplomaticParticipantFor(&state, sender); row != nil && row.BeginCaches != nil && row.BeginCaches.LastReset != nil {
+		ref := row.BeginCaches.LastReset
+		if ref.FrameTurn == state.Phase.Turn {
+			replyDate = &NativeSourceWarDate{SelectedActor: sender, Round: ref.PlayerRound, EventSerial: ref.EventSerial, FrameGeneration: state.NativeSourceTurn.Generation, Revision: state.Revision, Sequence: state.EventSequence}
+		}
+	}
+	inbox := nativeOrdinaryInbox(state)
+	initialStage := ""
+	if inbox != nil {
+		initialStage = inbox.Stage
+	}
+	if state.AIObservationTrace == nil {
+		state.AIObservationTrace = &aiObservationTrace{}
+	}
+	state.AIObservationTrace.nativeReplyDate = replyDate
 	event, payload, err := applyNativeDiplomacyCommand(&state, command)
+	state.AIObservationTrace.nativeReplyDate = nil
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
-	if event != EventAgreementResponded {
+	if c == nil {
+		if replyDate != nil && inbox != nil {
+			_, outcome := nativeNegotiation(state.DiplomaticProtocol, inbox.Proposal.ID)
+			if outcome != nil && outcome.ResponseAccept != nil {
+				if *outcome.ResponseAccept {
+					err = logNativeNegotiatedRegard(ctx, &state, outcome.Proposal, replyDate.Round, -1, r)
+				} else if outcome.Stage != diplomaticSenderRejected || initialStage != diplomaticReceiverRejected {
+					err = logSourceOfferRejection(ctx, &state, outcome.Proposal.FromPlayerID, outcome.Proposal.ToPlayerID, replyDate.Round, nativeSourceOfferTerms{Kind: outcome.Proposal.Kind}, r)
+				}
+				if err != nil {
+					return State{}, nil, Result{}, err
+				}
+			}
+		}
+		return finalizeApply(state, command, event, payload, nil, sources)
+	}
+	// A physical term (war/route removal) may replace the trial graph. Bind
+	// continuation to the post-body cycle, not the previous graph's pointer.
+	n = nativeNegotiationsFor(state, sender)
+	if n == nil {
+		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
+	}
+	c = nativeProposalCycleByOffer(n, c.Offer.ProposalID)
+	if c == nil {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
 	outcome := c.liveOffer(state, sender)
-	accepted := nativeOfferAccepted(outcome, c.PeerID, state.Phase.Turn)
+	if outcome == nil {
+		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
+	}
+	if outcome.Stage == diplomaticReceiverRejected && r.NativeFairMotivationsVersion == rules.NativeFairMotivationsVersion {
+		program, err := r.NativeController.Program()
+		if err != nil {
+			return State{}, nil, Result{}, err
+		}
+		reaction := NativeSourceProposalResponseTask{ReceiverID: sender}
+		if nativeFairNegotiationReply(state, outcome, &reaction, program) && reaction.Action == CommandThreatenAgreement {
+			return finalizeApply(state, command, event, payload, nil, sources)
+		}
+	}
+	if outcome.Stage == diplomaticAwaitSender || outcome.Stage == diplomaticThreatPending {
+		return finalizeApply(state, command, event, payload, nil, sources)
+	}
+	changed := nativeChangedNegotiationTerminal(outcome, state.Phase.Turn)
+	accepted := nativeOfferAccepted(outcome, c.PeerID, state.Phase.Turn) || changed && *outcome.ResponseAccept
 	if accepted {
 		if !nativeOfferEffectMatches(state, n, *c) {
 			return State{}, nil, Result{}, fmt.Errorf("ordinary acceptance did not produce the admitted source terms")
 		}
-		if err := logSourceOfferRegard(ctx, &state, sender, c.PeerID, n.Callback.PlayerRound, c.Offer.terms(), r); err != nil {
+		age := nativeSourceAcceptedRecipeAge(nativeDiplomaticParticipantFor(&state, sender).SourceOfferHistory, c.PeerID, c.Offer.terms(), int64(n.Callback.PlayerRound))
+		if age == nil {
+			return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
+		}
+		if err := logNativeNegotiatedRegard(ctx, &state, outcome.Proposal, n.Callback.PlayerRound, *age, r); err != nil {
 			return State{}, nil, Result{}, err
 		}
-	} else if !nativeReceiverRejected(outcome, c.PeerID) || (c.Offer.terms() == nativeEndEmbargoTerms && !nativeDiplomaticEmbargo(state, c.PeerID, sender)) {
+	} else if !changed && (!nativeReceiverRejected(outcome, c.PeerID) || (c.Offer.terms() == nativeEndEmbargoTerms && !nativeDiplomaticEmbargo(state, c.PeerID, sender))) {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
 	// Enqueue the actual response callbacks on the sender's TAIL. The
 	// off-turn receiver body neither selects the actor nor runs a new Begin.
 	s := nativeSourceResolutionSession{state: &state, runtime: r, ctx: ctx, purpose: nativeParticipantExecute, actor: sender, processing: true}
-	if accepted {
+	if changed && !accepted {
+		if err := logSourceOfferRejection(ctx, &state, sender, c.PeerID, n.Callback.PlayerRound, c.Offer.terms(), r); err != nil {
+			return State{}, nil, Result{}, err
+		}
+	}
+	if accepted || changed {
 		err = s.enqueueNativeProposalContinuation(c)
 	} else {
 		serial := state.NativeSourceTurn.Events.NextSerial

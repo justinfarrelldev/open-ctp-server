@@ -43,7 +43,7 @@ func planNativeSourceProposalTask(ctx context.Context, in ControllerInput, task 
 func planNativeSourceProposalResponse(ctx context.Context, in ControllerInput, task *engine.NativeSourceProposalResponseTask) (NativeParticipantStep, error) {
 	var step NativeParticipantStep
 	if in.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || in.SourceCallback != nil || task == nil ||
-		task.ReceiverID != in.Projection.ViewerPlayerID || task.ProposalID == "" || task.Generation == 0 || task.ShownSerial == 0 {
+		task.ReceiverID != in.Projection.ViewerPlayerID || task.ProposalID == "" || task.Generation == 0 || task.ShownSerial == 0 && task.Stage == "" {
 		return step, engine.ErrNativeSourceFrameUnavailable
 	}
 	root, err := controllerWorkRoot(ctx, in)
@@ -54,18 +54,27 @@ func planNativeSourceProposalResponse(ctx context.Context, in ControllerInput, t
 	if err != nil {
 		return step, err
 	}
-	payload, err := json.Marshal(map[string]any{"proposal_id": task.ProposalID, "accept": task.Accept})
+	kind, payload, err := task.OrdinaryBody()
 	if err != nil {
 		return step, err
 	}
 	step.CommandID = task.CommandID()
-	step.Command = &Candidate{Type: engine.CommandRespondAgreement, Payload: payload}
+	step.Command = &Candidate{Type: kind, Payload: payload}
 	step.SourceDisposition = engine.NativeParticipantPolicyProposeBody
 	return step, nil
 }
 
 func nativeSourceProposalPayload(task engine.NativeSourceProposalTask) (json.RawMessage, error) {
 	payload := map[string]any{"proposal_id": task.ProposalID, "target_player_id": task.ReceiverID, "kind": task.Kind}
+	if task.AdvanceID != "" {
+		payload["advance_id"] = task.AdvanceID
+	}
+	if task.Pollution != 0 {
+		payload["argument"] = engine.DiplomaticTermArgument{Pollution: &task.Pollution}
+	}
+	if task.Gold != 0 {
+		payload["argument"] = engine.DiplomaticTermArgument{Gold: &task.Gold}
+	}
 	if task.SecondKind != "" {
 		payload["initial_second"] = engine.DiplomaticTerm{Kind: task.SecondKind}
 	}

@@ -11,6 +11,11 @@ import (
 // until this adapter implements its exact semantics. Discovery reveals only
 // scheduling fields; returning whole worlds would mask privacy/performance bugs.
 const aiSchedulingSQL = `SELECT state.game_id, state.revision,
+ COALESCE(state.canonical_state_json->>'diplomatic_reply_actor', '') AS diplomatic_reply_actor,
+ COALESCE(NOT (state.canonical_state_json ? 'diplomatic_reply_actor')
+ AND state.canonical_state_json #>> '{native_source_turn,stage}' = 'source-dispatch'
+ AND ((state.canonical_state_json->'diplomatic_proposals'->0) IS NOT NULL
+ OR jsonb_path_exists(state.canonical_state_json, '$.native_diplomacy.actors[*].negotiations ? (@.outstanding_proposals > 0)')), false) AS recover_diplomatic_reply,
  jsonb_build_object(
  'players', state.canonical_state_json->'players',
  'barbarians',jsonb_build_object('player_id',state.canonical_state_json #> '{barbarians,player_id}'),
@@ -54,7 +59,17 @@ func (c *conn) aiSchedulingRows(targeted bool, args []driver.NamedValue) (driver
 			return nil, err
 		}
 		var selection struct {
+			Reply     *string           `json:"diplomatic_reply_actor"`
+			Proposals []json.RawMessage `json:"diplomatic_proposals"`
+			Diplomacy struct {
+				Actors []struct {
+					Negotiations struct {
+						Outstanding int `json:"outstanding_proposals"`
+					} `json:"negotiations"`
+				} `json:"actors"`
+			} `json:"native_diplomacy"`
 			Turn struct {
+				Stage  string `json:"stage"`
 				Events struct {
 					SelectedActor string `json:"selected_actor"`
 				} `json:"events"`
@@ -67,8 +82,17 @@ func (c *conn) aiSchedulingRows(targeted bool, args []driver.NamedValue) (driver
 		if err != nil {
 			return nil, err
 		}
-		values = append(values, []driver.Value{int64(gameID), turn[10], string(raw), selection.Turn.Events.SelectedActor})
+		reply := ""
+		if selection.Reply != nil {
+			reply = *selection.Reply
+		}
+		pending := len(selection.Proposals) > 0
+		for _, actor := range selection.Diplomacy.Actors {
+			pending = pending || actor.Negotiations.Outstanding > 0
+		}
+		recoverReply := selection.Reply == nil && selection.Turn.Stage == "source-dispatch" && pending
+		values = append(values, []driver.Value{int64(gameID), turn[10], reply, recoverReply, string(raw), selection.Turn.Events.SelectedActor})
 	}
 	sort.Slice(values, func(i, j int) bool { return intArgFromValue(values[i][0]) < intArgFromValue(values[j][0]) })
-	return &rows{columns: []string{"game_id", "revision", "canonical_state_json", "native_selected_actor"}, values: values}, nil
+	return &rows{columns: []string{"game_id", "revision", "diplomatic_reply_actor", "recover_diplomatic_reply", "canonical_state_json", "native_selected_actor"}, values: values}, nil
 }

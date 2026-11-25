@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"bytes"
 	"context"
+
 	"fmt"
 	"reflect"
 	"strconv"
@@ -13,18 +15,33 @@ import (
 // NativeSourceProposalResponseTask is recipient-owned planner data. It carries
 // no sender policy, cannot select the source actor, and grants no body authority.
 type NativeSourceProposalResponseTask struct {
-	ProposalID, ReceiverID  string
-	Generation, ShownSerial uint64
-	Accept                  bool
+	ProposalID, ReceiverID      string
+	Generation, ShownSerial     uint64
+	Accept                      bool
+	Action, Term, Stage, CityID string
 }
 
 // NativeSourceAIProposalRecipient is a scheduling hint for the sole published
 // response window. An unresolved response still holds the sender's frontier.
 func NativeSourceAIProposalRecipient(s State) string {
-	if _, c := nativeSourceAIProposalWindow(s); c != nil {
-		return c.PeerID
+	actor := NativeDiplomaticReplyActor(s)
+	if p, ok := playerByIDValue(s, actor); ok && p.Controller == ControllerAI && p.Lifecycle == PlayerActive {
+		return actor
 	}
 	return ""
+}
+
+// NativeDiplomaticReplyActor is a discovery hint, not timing or command authority.
+// Publish a human's initiative too: discovery must not resume their AI peer.
+func NativeDiplomaticReplyActor(s State) string {
+	sender := nativeSourceActiveProposalSender(s)
+	if sender == "" {
+		return ""
+	}
+	if _, c := nativeSourceResponseCycle(s, sender); c != nil {
+		return nativeReplyActor(c.liveOffer(s, sender))
+	}
+	return nativeReplyActor(nativeOrdinaryInbox(s))
 }
 
 func nativeSourceAIProposalWindow(s State) (*NativeSourceNegotiations, *NativeNegotiationCycle) {
@@ -32,7 +49,7 @@ func nativeSourceAIProposalWindow(s State) (*NativeSourceNegotiations, *NativeNe
 		n, c := nativeSourceResponseCycle(s, sender)
 		// The live ordinary offer already checks the recipient's supported terms.
 		if c != nil && c.Offer.Generation != 0 && n.Callback.Actor == sender {
-			if p, ok := playerByIDValue(s, c.PeerID); ok && p.Controller == ControllerAI {
+			if p, ok := playerByIDValue(s, nativeReplyActor(c.liveOffer(s, sender))); ok && p.Controller == ControllerAI {
 				return n, c
 			}
 		}
@@ -56,7 +73,7 @@ func OwnNativeSourceProposalResponseTask(ctx context.Context, s State, actor str
 
 func nativeSourceProposalResponseTask(s State, actor string, r *rules.RuntimeRules) (*NativeSourceProposalResponseTask, error) {
 	n, c := nativeSourceAIProposalWindow(s)
-	if c == nil || c.PeerID != actor || r == nil || r.NativeController == nil ||
+	if r == nil || r.NativeController == nil ||
 		r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || r.NativeDiplomaticTermsVersion != rules.NativeDiplomaticTermsVersion ||
 		!nativeProposalNotificationsSupported(r) {
 		return nil, ErrNativeSourceFrameUnavailable
@@ -65,7 +82,30 @@ func nativeSourceProposalResponseTask(s State, actor string, r *rules.RuntimeRul
 	if err != nil {
 		return nil, err
 	}
+	if c == nil {
+		pending := nativeOrdinaryInbox(s)
+		if pending == nil || nativeReplyActor(pending) != actor || r.NativeFairMotivationsVersion != rules.NativeFairMotivationsVersion {
+			return nil, ErrNativeSourceFrameUnavailable
+		}
+		task := &NativeSourceProposalResponseTask{ProposalID: pending.Proposal.ID, ReceiverID: actor, Generation: pending.Proposal.ProtocolGeneration, Stage: pending.Stage}
+		if !nativeFairNegotiationReply(s, pending, task, program) {
+			return nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		return task, nil
+	}
+	if nativeReplyActor(c.liveOffer(s, n.Callback.Actor)) != actor {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
 	sender := n.Callback.Actor
+	live := c.liveOffer(s, sender)
+	task := &NativeSourceProposalResponseTask{ProposalID: c.Offer.ProposalID, ReceiverID: actor, Generation: c.Offer.generation(), ShownSerial: c.Offer.ShownSerial}
+	if live.Stage != diplomaticAwaitReceiver {
+		task.Stage = live.Stage
+		if !nativeFairNegotiationReply(s, live, task, program) {
+			return nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		return task, nil
+	}
 	var accept, known bool
 	switch c.Offer.terms() {
 	case nativeEndEmbargoTerms:
@@ -74,11 +114,17 @@ func nativeSourceProposalResponseTask(s State, actor string, r *rules.RuntimeRul
 		// Shown belongs to the sender's retained traversal: NewTurnCount
 		// has not switched to the off-turn recipient or the logical year.
 		accept, known = nativeSourcePeaceReply(s, sender, actor, n.Callback.PlayerRound, program)
+	case nativeMapTerms:
+		accept, known = nativeSourceMapReply(s, n, c, r, program)
+	}
+	if !known && r.NativeFairMotivationsVersion == rules.NativeFairMotivationsVersion && nativeFairNegotiationReply(s, live, task, program) {
+		return task, nil
 	}
 	if !known {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	return &NativeSourceProposalResponseTask{ProposalID: c.Offer.ProposalID, ReceiverID: actor, Generation: c.Offer.generation(), ShownSerial: c.Offer.ShownSerial, Accept: accept}, nil
+	task.Accept = accept
+	return task, nil
 }
 
 // EndEmbargo_ProposalResponseEvent enters its ordinary ACCEPT branch only
@@ -210,19 +256,23 @@ func nativeSourcePeaceResponseWinner(accept, reject int64, eligible, counter dip
 }
 
 func (task NativeSourceProposalResponseTask) CommandID() string {
+	if task.Stage != "" {
+		return fmt.Sprintf("native-proposal-response:%s:%d:%s", task.ProposalID, task.ShownSerial, task.Stage)
+	}
 	return fmt.Sprintf("native-proposal-response:%s:%d", task.ProposalID, task.ShownSerial)
 }
 
 func (task NativeSourceProposalResponseTask) matchesCommand(command Command) bool {
-	var response respondAgreementPayload
-	id := task.CommandID()
-	return command.ID == id && command.IdempotencyKey == id && command.ActorPlayerID == task.ReceiverID && command.Type == CommandRespondAgreement &&
-		decodeDiplomaticRequiredObject(command.Payload, map[string]any{"proposal_id": &response.ProposalID, "accept": &response.Accept}) == nil &&
-		response.ProposalID == task.ProposalID && response.Accept == task.Accept
+	kind, raw, err := task.OrdinaryBody()
+	if err != nil {
+		return false
+	}
+	actual, err := NormalizeNativeSourceBodyPayload(kind, command.Payload)
+	return err == nil && command.ID == task.CommandID() && command.IdempotencyKey == task.CommandID() && command.ActorPlayerID == task.ReceiverID && command.Type == kind && bytes.Equal(raw, actual)
 }
 
 func (request NativeParticipantProgressRequest) sealedNativeSourceProposalResponse() bool {
-	if request.origin == nil || request.origin.scope.Command.Type != CommandRespondAgreement || request.origin.purpose != nativeParticipantExecute || request.SourceCallback != nil || request.Command.AI == nil {
+	if request.origin == nil || !nativeReplyKind(request.origin.scope.Command.Type) || request.origin.purpose != nativeParticipantExecute || request.SourceCallback != nil || request.Command.AI == nil {
 		return false
 	}
 	scope := cloneNativeProgressRequest(request)

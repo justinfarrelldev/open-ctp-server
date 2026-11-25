@@ -42,7 +42,7 @@ func (session *nativeSourceResolutionSession) nextDiplomaticPolicies() (bool, er
 		if *peer.NativeIndex <= 0 || peer.ID == session.actor {
 			continue
 		}
-		contact, err := nativeSourceHasContactWith(session.ctx, *state, session.actor, peer.ID, session.runtime)
+		contact, err := nativeFairDiplomaticContact(session.ctx, *state, session.actor, peer.ID, session.runtime)
 		if errors.Is(err, errNativeWonderEffectUnavailable) {
 			return false, nil
 		}
@@ -52,7 +52,7 @@ func (session *nativeSourceResolutionSession) nextDiplomaticPolicies() (bool, er
 		if !contact {
 			continue
 		}
-		reverse, err := nativeSourceHasContactWith(session.ctx, *state, peer.ID, session.actor, session.runtime)
+		reverse, err := nativeFairDiplomaticContact(session.ctx, *state, peer.ID, session.actor, session.runtime)
 		if errors.Is(err, errNativeWonderEffectUnavailable) {
 			return false, nil
 		}

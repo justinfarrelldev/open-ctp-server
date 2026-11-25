@@ -1,0 +1,9 @@
+# Native source AI-recipient Map Exchange
+
+- [x] Audit released Trade, Research, Ceasefire and Map callbacks against the retail proposal tables and ordinary term effects.
+- [x] Use the approved Map fallback. Trade's `TradePact_NewProposalEvent` has an impossible motivation guard and an unguarded trade-share division (AI-060); its reverse operand is the peer's cached `UpdateAttributes` value, not observable current trade. Research needs private projected science; its Fear branch is not registered. Bare Ceasefire still needs exact historical strength and strategic city risk.
+- [x] Run unit RED/GREEN for the exact ordered, published Map and recipient-policy accept/reject arbitration. `GiveMap_ProposalResponseEvent` asks for `OFFER_MAP`; for the genuine argument-free pair, `ConsiderCounterResponse` detects identical SECOND and produces ACCEPT. No expanded counter transport.
+- [x] Use actual bilateral pact, war and prior terminal Map history when those facts decide the answer. Unjoined recently seen Map profit, incomplete history and unknown priorities stay unresolved when they could change the answer.
+- [x] Reuse the ordinary response and sender notification/continuation path. The existing ordinary-effect tests cover mutual disclosure on acceptance and no disclosure on rejection; source generation and Shown serial still bind the exact response. No new AI integration or E2E tests.
+- [x] Review the patch; run focused/race tests, vet and unstaged patch checks. Default broad suites fail only in the engine's existing installation-dependent unit-end/economic asset tests. Explicit bundled installation also exercises existing decoder failures; baseline checks reproduce those failure classes.
+- [ ] Driver/store/playthrough verification of a live AI-to-AI Map exchange remains unverified.

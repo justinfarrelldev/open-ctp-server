@@ -179,6 +179,8 @@ func respondNativeThreat(s *State, c Command) (string, json.RawMessage, error) {
 		if err := enactNativeDiplomaticTerm(s, n.Proposal, first); err != nil {
 			return "", nil, err
 		}
+		d, n = nativeNegotiation(s.DiplomaticProtocol, payload.ProposalID)
+		slot = threatSlot(d, n.Proposal.Threat.Kind, false)
 		n.Stage = diplomaticThreatAccepted
 		endDiplomaticThreat(slot.Latest, s.Phase.Turn, threatAccepted)
 	} else {

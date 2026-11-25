@@ -5,7 +5,6 @@ import (
 	"reflect"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/diplomacy"
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
@@ -18,6 +17,9 @@ const (
 // The locked factory derives the same task again from its sealed callback.
 type NativeSourceProposalTask struct {
 	ProposalID, ReceiverID, Kind, SecondKind string
+	AdvanceID                                string
+	Pollution                                int
+	Gold                                     int
 	Generation                               uint64
 	Reject                                   bool
 	legacyEndEmbargo                         *nativeSourceOfferReceipt
@@ -63,12 +65,16 @@ func nativeSourceProposalTransportSupports(candidate *diplomacy.OriginalProposal
 		return false
 	}
 	terms := nativeSourceOfferTerms{Kind: candidate.Kind, SecondKind: candidate.SecondKind}
-	return terms.valid() && (terms == nativePeaceTerms && candidate.Tone == "kind" || terms != nativePeaceTerms && candidate.Tone == "equal")
+	return (terms == nativeMapTerms || terms == nativeEndEmbargoTerms || terms == nativePeaceTerms) && (terms == nativePeaceTerms && candidate.Tone == "kind" || terms != nativePeaceTerms && candidate.Tone == "equal")
+}
+
+func (task NativeSourceProposalTask) terms() nativeSourceOfferTerms {
+	return nativeSourceOfferTerms{Kind: task.Kind, SecondKind: task.SecondKind, Gold: task.Gold, Pollution: task.Pollution, AdvanceID: task.AdvanceID}
 }
 
 // SupportsOrderedTerms checks shape only; it does not confer body authority.
 func (task NativeSourceProposalTask) SupportsOrderedTerms() bool {
-	return (nativeSourceOfferTerms{Kind: task.Kind, SecondKind: task.SecondKind}).valid()
+	return task.terms().valid()
 }
 
 func (task *NativeSourceProposalTask) matchesCommand(c *Command) bool {
@@ -80,11 +86,11 @@ func (task *NativeSourceProposalTask) matchesCommand(c *Command) bool {
 		return c.Type == CommandRespondAgreement && decodeDiplomaticRequiredObject(c.Payload, map[string]any{"proposal_id": &p.ProposalID, "accept": &p.Accept}) == nil && p.ProposalID == task.ProposalID && !p.Accept
 	}
 	var p proposeAgreementPayload
-	if c.Type != CommandProposeAgreement || decodeDiplomaticObject(c.Payload, map[string]any{"proposal_id": &p.ProposalID, "target_player_id": &p.TargetPlayerID, "kind": &p.Kind}, map[string]any{"initial_second": &p.InitialSecond}) != nil {
+	if c.Type != CommandProposeAgreement || decodeDiplomaticObject(c.Payload, map[string]any{"proposal_id": &p.ProposalID, "target_player_id": &p.TargetPlayerID, "kind": &p.Kind}, map[string]any{"initial_second": &p.InitialSecond, "argument": &p.Argument, "advance_id": &p.AdvanceID}) != nil {
 		return false
 	}
-	terms := nativeSourceOfferTerms{Kind: task.Kind, SecondKind: task.SecondKind}
-	return p.ProposalID == task.ProposalID && p.TargetPlayerID == task.ReceiverID && terms.matches(DiplomaticProposal{Kind: p.Kind, InitialSecond: p.InitialSecond})
+	terms := task.terms()
+	return p.ProposalID == task.ProposalID && p.TargetPlayerID == task.ReceiverID && terms.matches(DiplomaticProposal{Kind: p.Kind, Argument: p.Argument, AdvanceID: p.AdvanceID, InitialSecond: p.InitialSecond})
 }
 
 func nativeSourceArbitrateProposal(assessments ...diplomacy.OriginalProposalAssessment) (*diplomacy.OriginalProposalCandidate, error) {
@@ -107,7 +113,7 @@ func nativeSourceProposalTaskForEvent(ctx context.Context, state State, event Na
 		if err != nil {
 			return nil, err
 		}
-		if _, complete := diplomacy.ChooseOriginalProposalCandidate(assessment); !complete {
+		if _, complete := diplomacy.ChooseOriginalProposalCandidate(assessment); !complete && r.NativeFairMotivationsVersion != rules.NativeFairMotivationsVersion {
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
 		return nil, nil // complete PRE, not yet a transport decision
@@ -128,43 +134,52 @@ func nativeSourceProposalTaskForEvent(ctx context.Context, state State, event Na
 	if err != nil {
 		return nil, err
 	}
-	winner, err := nativeSourceArbitrateProposal(assessment, reaction)
-	if err != nil || winner == nil {
-		return nil, err
+	var terms nativeSourceOfferTerms
+	fair := r.NativeFairMotivationsVersion == rules.NativeFairMotivationsVersion
+	if fair {
+		terms, err = nativeFairOffer(ctx, state, event, r, assessment, reaction)
+		if err != nil || !terms.valid() {
+			return nil, err
+		}
+	} else {
+		winner, err := nativeSourceArbitrateProposal(assessment, reaction)
+		if err != nil || winner == nil {
+			return nil, err
+		}
+		terms = nativeSourceOfferTerms{Kind: winner.Kind, SecondKind: winner.SecondKind}
 	}
 	from, to, parties := nativeSourceOfferParties(state, event.Actor, event.SubjectID)
-	terms := nativeSourceOfferTerms{Kind: winner.Kind, SecondKind: winner.SecondKind}
-	if state.Phase.Mode != turns.ModeSequential || !parties || !nativeSourceRecipientSupportsTerms(to, terms) || state.Phase.ResolutionLocked || !nativeProposalNotificationsSupported(r) {
+	if !nativeDiplomaticDispatchPhase(state) || !parties || !nativeSourceRecipientSupportsTerms(to, terms) || !nativeProposalNotificationsSupported(r) {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	prefix, known := nativeSourceOfferPrefix(state, from.ID, to.ID)
-	if !known || !nativeSourceIncomingHistoryKnown(state, from.ID, to.ID) || !nativeSourceNoThreatReject(state, from.ID, terms) {
+	if !known || !fair && (!nativeSourceIncomingHistoryKnown(state, from.ID, to.ID) || !nativeSourceNoThreatReject(state, from.ID, terms)) {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	if len(prefix) >= nativeSourceOffersPerDirectionLimit {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if terms == nativeMapTerms {
-		if r.NativeMapSharingVersion != rules.NativeMapSharingVersion || validateInitialCompoundState(state) != nil || nativeMapRecipient(&state, from.ID) == nil || nativeMapRecipient(&state, to.ID) == nil {
-			return nil, ErrNativeSourceTurnCallbacksUnavailable
-		}
+	if terms == nativeMapTerms && !nativeSourceMapOfferSupported(state, r, from.ID, to.ID) {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	regardAge := nativeSourceAcceptedRecipeAge(prefix, to.ID, terms, int64(event.PlayerRound))
 	if regardAge == nil {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if _, known, err := invariantSourceOfferRegardAtAge(r, terms, *regardAge); err != nil || !known {
-		if err != nil {
-			return nil, err
+	if !fair {
+		if _, known, err := invariantSourceOfferRegardAtAge(r, terms, *regardAge); err != nil || !known {
+			if err != nil {
+				return nil, err
+			}
+			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
-		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	generation := uint64(len(prefix)) + 1
 	id, err := NativeDiplomaticProposalID(*from.NativeIndex, *to.NativeIndex, generation)
 	if err != nil {
 		return nil, err
 	}
-	task := &NativeSourceProposalTask{ProposalID: id, ReceiverID: to.ID, Kind: terms.Kind, SecondKind: terms.SecondKind, Generation: generation}
+	task := &NativeSourceProposalTask{ProposalID: id, ReceiverID: to.ID, Kind: terms.Kind, SecondKind: terms.SecondKind, Gold: terms.Gold, Pollution: terms.Pollution, AdvanceID: terms.AdvanceID, Generation: generation}
 	if len(row.SourceOfferHistory) == 0 && row.EndEmbargoOutcome != nil {
 		legacy, ok := nativeLegacyEndEmbargoReceipt(state, *row)
 		if !ok {

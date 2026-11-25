@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/diplomacy"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -12,6 +13,9 @@ import (
 const nativeSourceOffersPerDirectionLimit = 128
 
 type nativeSourceOfferTerms struct {
+	AdvanceID  string `json:"advance_id,omitempty"`
+	Pollution  int    `json:"pollution,omitempty"`
+	Gold       int    `json:"gold,omitempty"`
 	Kind       string `json:"kind"`
 	SecondKind string `json:"second_kind,omitempty"`
 }
@@ -28,11 +32,35 @@ func (t *nativeSourceOfferTerms) UnmarshalJSON(raw []byte) error {
 }
 
 func (t nativeSourceOfferTerms) valid() bool {
+	if t.AdvanceID != "" {
+		return (nativeAdvanceTerm(t.Kind) || isResearchStopKind(t.Kind)) && len(t.AdvanceID) <= 512 && t.SecondKind == "" && t.Gold == 0 && t.Pollution == 0
+	}
+	if t.Pollution != 0 {
+		return (t.Kind == "pollution-pact" || t.Kind == "request-reduce-pollution" || t.Kind == "request-honor-pollution-agreement") && t.SecondKind == "" && t.Gold == 0 && t.Pollution > 0 && t.Pollution <= math.MaxInt32
+	}
+	if nativeGoldTerm(t.Kind) {
+		return t.Gold > 0 && t.Gold <= math.MaxInt32 && t.SecondKind == ""
+	}
+	if t.SecondKind == "" && t.Gold == 0 {
+		switch t.Kind {
+		case "ceasefire", "trade", "research-pact", "alliance", "military-pact", "request-withdraw-troops", "request-stop-piracy":
+			return true
+		}
+	}
 	return t == nativeEndEmbargoTerms || t == nativePeaceTerms || t == nativeMapTerms
 }
 
+func (t nativeSourceOfferTerms) matchesArgument(arg *DiplomaticTermArgument) bool {
+	if t.Pollution != 0 {
+		return arg != nil && arg.Pollution != nil && nativeArgumentCount(arg) == 1 && *arg.Pollution == t.Pollution
+	}
+	if t.Gold == 0 {
+		return arg == nil
+	}
+	return arg != nil && arg.Gold != nil && nativeArgumentCount(arg) == 1 && *arg.Gold == t.Gold
+}
 func (t nativeSourceOfferTerms) matches(p DiplomaticProposal) bool {
-	if !t.valid() || p.Kind != t.Kind || p.Argument != nil || p.AdvanceID != "" || p.Counter != nil || p.Threat != nil {
+	if !t.valid() || p.Kind != t.Kind || !t.matchesArgument(p.Argument) || p.AdvanceID != t.AdvanceID {
 		return false
 	}
 	if t.SecondKind == "" {
@@ -58,7 +86,7 @@ func (o *nativeSourceOfferReceipt) UnmarshalJSON(raw []byte) error {
 
 func (o nativeSourceOfferReceipt) matches(n *DiplomaticNegotiation) bool {
 	return n != nil && n.Proposal.ID == o.ProposalID && n.Proposal.ProtocolGeneration == o.Generation && n.Proposal.FromPlayerID == o.Continued.Actor && n.Proposal.ToPlayerID == o.Continued.SubjectID && n.Proposal.CreatedTurn == o.Continued.FrameTurn && o.Terms.matches(n.Proposal) && n.Stage == o.Stage &&
-		(nativeOfferAccepted(n, o.Continued.SubjectID, o.Continued.FrameTurn) || nativeSenderRejected(n, o.Continued.Actor, o.Continued.FrameTurn))
+		(nativeOfferAccepted(n, o.Continued.SubjectID, o.Continued.FrameTurn) || nativeSenderRejected(n, o.Continued.Actor, o.Continued.FrameTurn) || nativeChangedNegotiationTerminal(n, o.Continued.FrameTurn))
 }
 
 // Legacy End Embargo had an implicit first generation and no stored stage.
@@ -97,6 +125,24 @@ func nativeSourceOfferPrefix(s State, actor, peer string) ([]nativeSourceOfferRe
 		return nil, false
 	}
 	d := nativeDirection(s.DiplomaticProtocol, actor, peer, false)
+	prefix, known := nativeSourceTerminalOfferReceipts(s, actor, peer)
+	if !known {
+		return nil, false
+	}
+	if d == nil {
+		return nil, len(prefix) == 0
+	}
+	if d.Generation != uint64(len(prefix)) {
+		return nil, false
+	}
+	if len(prefix) == 0 {
+		return nil, d.Latest == nil
+	}
+	return prefix, prefix[len(prefix)-1].matches(d.Latest)
+}
+
+// Retired generations, before matching them to a terminal or pending Latest.
+func nativeSourceTerminalOfferReceipts(s State, actor, peer string) ([]nativeSourceOfferReceipt, bool) {
 	row := nativeDiplomaticParticipantFor(&s, actor)
 	if row == nil {
 		return nil, false
@@ -117,16 +163,7 @@ func nativeSourceOfferPrefix(s State, actor, peer string) ([]nativeSourceOfferRe
 			return nil, false
 		}
 	}
-	if d == nil {
-		return nil, len(prefix) == 0
-	}
-	if len(d.ActiveThreats) != 0 || len(d.Threats) != 0 || d.Generation != uint64(len(prefix)) {
-		return nil, false
-	}
-	if len(prefix) == 0 {
-		return nil, d.Latest == nil
-	}
-	return prefix, prefix[len(prefix)-1].matches(d.Latest)
+	return prefix, true
 }
 
 func nativeSourceIncomingHistoryKnown(s State, actor, peer string) bool {
@@ -157,7 +194,7 @@ func nativeSourceAcceptedRecipeAge(history []nativeSourceOfferReceipt, peer stri
 	age := int64(-1)
 	for i := len(history) - 1; i >= 0; i-- {
 		o := history[i]
-		if (peer == "" || o.Continued.SubjectID == peer) && o.Terms == terms && o.Stage == diplomaticAccepted {
+		if (peer == "" || o.Continued.SubjectID == peer) && o.Terms == terms && (o.Stage == diplomaticAccepted || o.Stage == diplomaticThreatAccepted) {
 			age = round - int64(o.Continued.PlayerRound)
 			if age < 0 {
 				return nil
@@ -205,7 +242,7 @@ func validateNativeSourceOfferHistory(s State, row NativeDiplomaticParticipant, 
 			return fmt.Errorf("invalid retired source offer parties")
 		}
 		id, err := NativeDiplomaticProposalID(*from.NativeIndex, *to.NativeIndex, o.Generation)
-		if err != nil || o.ProposalID != id || !o.Terms.valid() || o.Generation != last[to.ID]+1 || o.Generation > nativeSourceOffersPerDirectionLimit || (o.Stage != diplomaticAccepted && o.Stage != diplomaticSenderRejected) ||
+		if err != nil || o.ProposalID != id || !o.Terms.valid() || o.Generation != last[to.ID]+1 || o.Generation > nativeSourceOffersPerDirectionLimit || (o.Stage != diplomaticAccepted && o.Stage != diplomaticSenderRejected && o.Stage != diplomaticThreatAccepted && o.Stage != diplomaticThreatRejected) ||
 			ref.EventSerial <= previous.EventSerial || ref.FrameGeneration <= previous.FrameGeneration || ref.ParticipantInvocation < previous.ParticipantInvocation || ref.PlayerRound < previous.PlayerRound || ref.FrameTurn < previous.FrameTurn ||
 			ref.ParticipantInvocation == previous.ParticipantInvocation && (ref.PlayerRound != previous.PlayerRound || ref.FrameTurn != previous.FrameTurn) {
 			return fmt.Errorf("invalid retired source offer lineage")
@@ -225,7 +262,7 @@ func validateNativeSourceOfferHistory(s State, row NativeDiplomaticParticipant, 
 		}
 		if n := row.Negotiations; n != nil && n.Callback.ParticipantInvocation == ref.ParticipantInvocation {
 			cycle := nativeProposalCycleByOffer(n, o.ProposalID)
-			if cycle == nil || cycle.PeerID != to.ID || cycle.Offer.Continued == nil || *cycle.Offer.Continued != ref || cycle.Offer.generation() != o.Generation || cycle.Offer.terms() != o.Terms || (cycle.Offer.Rejection == nil) != (o.Stage == diplomaticAccepted) {
+			if cycle == nil || cycle.PeerID != to.ID || cycle.Offer.Continued == nil || *cycle.Offer.Continued != ref || cycle.Offer.generation() != o.Generation || cycle.Offer.terms() != o.Terms || cycle.Offer.Rejection != nil && o.Stage != diplomaticSenderRejected {
 				return fmt.Errorf("source offer receipt differs from live traversal")
 			}
 		}

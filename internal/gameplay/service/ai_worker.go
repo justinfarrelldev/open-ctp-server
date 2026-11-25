@@ -57,7 +57,7 @@ func (w *AIWorker) RunOnce(ctx context.Context) error {
 	// synthetic pass or starving other due games behind it.
 	rejected := make(map[dueAIPlayer]bool)
 	for drive := 0; drive < budget; drive++ {
-		due, err := w.findDuePlayers()
+		due, err := w.findDuePlayers(ctx)
 		if err != nil {
 			return err
 		}
@@ -100,7 +100,7 @@ func (w *AIWorker) RunOnce(ctx context.Context) error {
 	return nil
 }
 
-func (w *AIWorker) findDuePlayers() ([]dueAIPlayer, error) {
+func (w *AIWorker) findDuePlayers(ctx context.Context) ([]dueAIPlayer, error) {
 	if targeted, ok := w.store.(targetedAggregateFinder); ok {
 		for gameID := w.takePending(); gameID > 0; gameID = w.takePending() {
 			aggregate, err := targeted.FindGameplaySchedulingAggregate(gameID)
@@ -110,12 +110,11 @@ func (w *AIWorker) findDuePlayers() ([]dueAIPlayer, error) {
 			if aggregate.GameID == 0 {
 				continue
 			} // removed/ended between notification and read
-			var state engine.State
-			if err := json.Unmarshal(aggregate.CanonicalStateJSON, &state); err != nil {
+			due, err := w.diplomaticSchedulingPlayers(ctx, aggregate)
+			if err != nil {
 				return nil, err
 			}
-			applySchedulingHints(&state, aggregate)
-			if due := dueAIPlayersForState(gameID, state); len(due) > 0 {
+			if len(due) > 0 {
 				return due, nil
 			}
 			// A completed human turn needs no scan of unrelated worlds.
@@ -130,18 +129,49 @@ func (w *AIWorker) findDuePlayers() ([]dueAIPlayer, error) {
 	}
 	due := make([]dueAIPlayer, 0)
 	for _, aggregate := range aggregates {
-		var state engine.State
-		if err := json.Unmarshal(aggregate.CanonicalStateJSON, &state); err != nil {
-			return nil, fmt.Errorf("decoding started gameplay state for AI worker game %d: %w", aggregate.GameID, err)
+		players, err := w.diplomaticSchedulingPlayers(ctx, aggregate)
+		if err != nil {
+			return nil, err
 		}
-		applySchedulingHints(&state, aggregate)
-		due = append(due, dueAIPlayersForState(aggregate.GameID, state)...)
+		due = append(due, players...)
 	}
 	return due, nil
 }
 
-// Scheduling projections carry the selected id, not the private event graph.
-// This hint is never passed to command execution or canonical restore.
+// A missing scalar in an older pending save is recovered from that one
+// revision, never by transferring private event graphs in durable discovery.
+func (w *AIWorker) diplomaticSchedulingPlayers(ctx context.Context, aggregate gameplaystore.StartedAggregate) ([]dueAIPlayer, error) {
+	var state engine.State
+	if err := json.Unmarshal(aggregate.CanonicalStateJSON, &state); err != nil {
+		return nil, fmt.Errorf("decoding scheduling state for game %d: %w", aggregate.GameID, err)
+	}
+	applySchedulingHints(&state, aggregate)
+	hint := aggregate.DiplomaticReplyActor
+	if hint == "" && aggregate.RecoverDiplomaticReply {
+		if reader, ok := w.store.(interface {
+			ReadAggregateContext(context.Context, int64) (gameplaystore.Aggregate, error)
+		}); ok {
+			full, err := reader.ReadAggregateContext(ctx, aggregate.GameID)
+			if err != nil {
+				return nil, err
+			}
+			if full.Revision != aggregate.Revision {
+				return nil, nil
+			}
+			world, err := engine.DecodeCanonicalStateJSON(full.CanonicalStateJSON)
+			if err != nil {
+				return nil, err
+			}
+			hint = engine.NativeDiplomaticReplyActor(world)
+		}
+	}
+	if hint != "" {
+		return dueAIPlayersForDiplomaticHint(aggregate.GameID, state, hint), nil
+	}
+	return dueAIPlayersForState(aggregate.GameID, state), nil
+}
+
+// These discovery-only fields never enter canonical restore or command admission.
 func applySchedulingHints(state *engine.State, a gameplaystore.StartedAggregate) {
 	state.Revision = a.Revision
 	if state.NativeSourceTurn == nil && a.NativeSelectedActor != "" {
@@ -149,7 +179,17 @@ func applySchedulingHints(state *engine.State, a gameplaystore.StartedAggregate)
 	}
 }
 
+func dueAIPlayersForDiplomaticHint(gameID int64, state engine.State, actor string) []dueAIPlayer {
+	if gameID < 1 || state.Terminal.Ended || !activeAIPlayers(state)[actor] {
+		return nil
+	}
+	return []dueAIPlayer{{GameID: gameID, Revision: state.Revision, PlayerID: actor}}
+}
+
 func dueAIPlayersForState(gameID int64, state engine.State) []dueAIPlayer {
+	if actor := engine.NativeDiplomaticReplyActor(state); actor != "" {
+		return dueAIPlayersForDiplomaticHint(gameID, state, actor)
+	}
 	if gameID < 1 || state.Terminal.Ended {
 		return nil
 	}
@@ -188,9 +228,6 @@ func dueActiveAI(gameID int64, state engine.State, activeAI map[string]bool) []d
 		return nil
 	}
 	playerID := state.Phase.ActivePlayerOrder[state.Phase.ActivePlayerIndex]
-	if engine.NativeSourceProposalWaiting(state, playerID) {
-		playerID = engine.NativeSourceAIProposalRecipient(state)
-	}
 	if !activeAI[playerID] {
 		return nil
 	}

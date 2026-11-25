@@ -153,7 +153,7 @@ func nativeDiplomaticFollowThroughBonuses(s State, r *rules.RuntimeRules, actor,
 		}
 		for _, promise := range s.DiplomaticProtocol.Commitments.Rows {
 			kind := nativeCommitmentKind(promise.Term.Kind)
-			if promise.EndedTurn != nil || promise.PromisorID != peer || promise.BeneficiaryID != actor || kind != "withdraw-troops" && kind != "reduce-pollution" {
+			if promise.EndedTurn != nil || promise.PromisorID != peer || promise.BeneficiaryID != actor || kind != "withdraw-troops" && kind != "reduce-pollution" && kind != "stop-piracy" {
 				continue
 			}
 			if err := check(kind, promise.SourceClock); err != nil {
@@ -174,7 +174,5 @@ func nativeDiplomaticFollowThroughBonuses(s State, r *rules.RuntimeRules, actor,
 			}
 		}
 	}
-	// Stop-piracy's ordinary global-tail EnactStopPiracy/SetPiratingArmy family is
-	// not yet supported by the term backend; no active such promise is fabricated.
 	return count, complete, nil
 }

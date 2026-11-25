@@ -199,6 +199,12 @@ func participantInputFromSnapshot(ctx context.Context, state engine.State, gameI
 			}
 		}
 	}
+	if input.SourceCallback != nil && input.SourceCallback.Callback == engine.NativeSourceCallbackDiplomaticSelect {
+		input.NativeWarDeclaration, err = engine.OwnNativeSourceWarDeclaration(ctx, state, *input.SourceCallback)
+		if err != nil {
+			return ai.ControllerInput{}, err
+		}
+	}
 	if input.SourceCallback != nil && (input.SourceCallback.Callback == engine.NativeSourceCallbackNewProposal || input.SourceCallback.Callback == engine.NativeSourceCallbackRejectProposal) {
 		input.NativeProposalTask, err = engine.OwnNativeSourceProposalTask(ctx, state, playerID)
 		if err != nil {

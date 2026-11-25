@@ -252,7 +252,7 @@ func nativeCompletedNegotiationCause(n *NativeSourceNegotiations) (NativeSourceC
 	var last NativeSourceCallbackReference
 	for _, c := range t.Cycles {
 		var terminal *NativeSourceCallbackReference
-		if c.Offer != nil && c.Offer.Rejection != nil {
+		if c.Offer != nil {
 			terminal = c.Offer.Continued
 		} else if c.MotivationSerial == 0 {
 			terminal = c.ReactionResult
@@ -334,11 +334,22 @@ func nativeSourceClosedNegotiationPeers(ctx context.Context, state State, actor 
 		return nil, err
 	}
 	visited := []Player{}
+	owner, _ := playerByIDValue(state, actor)
+	humanChoice := runtime != nil && runtime.NativeFairMotivationsVersion == rules.NativeFairMotivationsVersion && owner.Controller == ControllerHuman && state.NativeSourceTurn != nil && state.NativeSourceTurn.HostContext != nil
+	if humanChoice {
+		if err := validateNativeSourceHostContext(state, runtime); err != nil {
+			return nil, err
+		}
+	}
 	for _, other := range cohort {
 		if other.ID == actor || *other.NativeIndex == 0 {
 			continue
 		}
-		contact, err := nativeSourceHasContactWith(ctx, state, actor, other.ID, runtime)
+		if humanChoice {
+			visited = append(visited, other)
+			continue
+		} // The headless host never selects an outgoing offer for a human.
+		contact, err := nativeFairDiplomaticContact(ctx, state, actor, other.ID, runtime)
 		if err != nil {
 			return nil, err
 		}

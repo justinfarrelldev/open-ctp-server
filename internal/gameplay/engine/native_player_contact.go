@@ -7,27 +7,46 @@ func invalidateNativeContactsForUnjoinedVision(state *State, actor string) {
 	if state == nil {
 		return
 	}
-	foreign := false
+	// Player::ContactMade only updates an unset directional bit. Discovery
+	// between already acquainted owners cannot change either contact history.
+	foreign := make(map[string]bool)
 	for _, u := range state.Units {
 		if u.OwnerID != actor {
-			foreign = true
-			break
+			foreign[u.OwnerID] = true
 		}
 	}
-	if !foreign {
-		for _, c := range state.Cities {
-			if c.OwnerID != actor {
-				foreign = true
-				break
+	for _, c := range state.Cities {
+		if c.OwnerID != actor {
+			foreign[c.OwnerID] = true
+		}
+	}
+	uncertain := make(map[string]bool)
+	for peer := range foreign {
+		a, b := nativeDirectionalContactEstablished(*state, actor, peer), nativeDirectionalContactEstablished(*state, peer, actor)
+		if !a {
+			uncertain[actor] = true
+		}
+		if !b {
+			uncertain[peer] = true
+		}
+		// The last directional discovery can trigger either party's greeting.
+		if !a || !b {
+			for _, id := range []string{actor, peer} {
+				if row := nativeDiplomaticParticipantFor(state, id); row != nil {
+					row.Greetings = nil
+				}
 			}
 		}
 	}
-	if !foreign {
-		return
+	for owner := range uncertain {
+		invalidateNativePlayerContactHistory(state, owner)
 	}
-	for _, p := range state.Players {
-		invalidateNativePlayerContactHistory(state, p.ID)
-	}
+}
+
+func nativeDirectionalContactEstablished(s State, observer, peer string) bool {
+	p, ok := playerByIDValue(s, peer)
+	n := nationForID(&s, nationForPlayer(s, observer))
+	return ok && p.NativeIndex != nil && *p.NativeIndex >= 0 && *p.NativeIndex < 32 && n != nil && n.NativeParticipant != nil && n.NativeParticipant.ContactedPlayers != nil && *n.NativeParticipant.ContactedPlayers&(1<<uint(*p.NativeIndex)) != 0
 }
 
 // An ordinary relation boolean is not evidence of Player::ContactMade's

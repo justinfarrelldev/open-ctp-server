@@ -38,11 +38,11 @@ func nativeSourceRejectTask(state State, e NativeSourceEvent, r *rules.RuntimeRu
 		return nil, ErrNativeSourceFrameUnavailable
 	}
 	o := c.Offer
-	if !o.Shown || o.Rejection == nil || !o.Rejection.Toggled || o.Rejection.Closed != nil || o.ContinueSerial != 0 || !nativeProposalNotificationsSupported(r) || !nativeReceiverRejected(c.liveOffer(state, e.Actor), c.PeerID) || !nativeSourceNoThreatReject(state, e.Actor, o.terms()) {
+	if !o.Shown || o.Rejection == nil || !o.Rejection.Toggled || o.Rejection.Closed != nil || o.ContinueSerial != 0 || !nativeProposalNotificationsSupported(r) || !nativeReceiverRejected(c.liveOffer(state, e.Actor), c.PeerID) || r.NativeFairMotivationsVersion != rules.NativeFairMotivationsVersion && !nativeSourceNoThreatReject(state, e.Actor, o.terms()) {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
 	terms := o.terms()
-	return &NativeSourceProposalTask{ProposalID: o.ProposalID, ReceiverID: c.PeerID, Kind: terms.Kind, SecondKind: terms.SecondKind, Generation: o.generation(), Reject: true}, nil
+	return &NativeSourceProposalTask{ProposalID: o.ProposalID, ReceiverID: c.PeerID, Kind: terms.Kind, SecondKind: terms.SecondKind, Gold: terms.Gold, Pollution: terms.Pollution, AdvanceID: terms.AdvanceID, Generation: o.generation(), Reject: true}, nil
 }
 
 func nativeReceiverRejected(n *DiplomaticNegotiation, receiver string) bool {
@@ -73,7 +73,7 @@ func finishNativeSourceRejectionBody(state *State, a *NativeParticipantProgressA
 		return err
 	}
 	n, c := nativeProposalLifecycleCycle(*state, *state.NativeSourceTurn.Events.Current)
-	if c == nil || c.PeerID != task.ReceiverID || c.Offer.generation() != task.Generation || c.Offer.terms() != (nativeSourceOfferTerms{Kind: task.Kind, SecondKind: task.SecondKind}) || c.Offer.Rejection == nil || !c.Offer.Rejection.Toggled || c.Offer.Rejection.Closed != nil || c.Offer.ProposalID != payload.ProposalID || !nativeSenderRejected(c.liveOffer(*state, s.actor), s.actor, state.Phase.Turn) || !nativeOfferEffectMatches(*state, n, *c) {
+	if c == nil || c.PeerID != task.ReceiverID || c.Offer.generation() != task.Generation || c.Offer.terms() != task.terms() || c.Offer.Rejection == nil || !c.Offer.Rejection.Toggled || c.Offer.Rejection.Closed != nil || c.Offer.ProposalID != payload.ProposalID || !nativeSenderRejected(c.liveOffer(*state, s.actor), s.actor, state.Phase.Turn) || !nativeOfferEffectMatches(*state, n, *c) {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if err := logSourceOfferRejection(s.ctx, state, s.actor, c.PeerID, ref.PlayerRound, c.Offer.terms(), s.runtime); err != nil {
@@ -107,6 +107,9 @@ func logSourceOfferRejection(ctx context.Context, state *State, sender, receiver
 		return err
 	}
 	elem, ok := nativeSourceProposalElement(program, policy, nativeSourceOfferTermRecord(terms.Kind))
+	if (!ok || elem.FirstValue("ViolationRegardCost") == "") && r.NativeFairMotivationsVersion == rules.NativeFairMotivationsVersion {
+		return ctx.Err()
+	} // no penalty configured for this proposal
 	if !ok {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}

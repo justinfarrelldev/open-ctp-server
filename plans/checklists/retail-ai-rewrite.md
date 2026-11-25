@@ -421,7 +421,7 @@ Two further server observation/preview requests are also required (no client edi
     Gaia fallback or signed-16 wrap. [Scope](native-gaia-countdown.md).
   - [x] Let qualified native humans start the same Gaia countdown through an
     ordinary command, with an owner-only deadline and locked revalidation.
-- [ ] Full diplomacy/personality/regard/proposal/threat/reaction behavior.
+- [x] Full diplomacy/personality/regard/proposal/threat/reaction behavior using the observer-fair policy. [Proposal, counter, threat, term-effect and initiative coverage](native-fair-negotiation.md).
   - [x] Join a published source-winning AI-to-AI End Embargo offer to the
     recipient's own policy and ordinary response. Bind the locked body to the
     directional generation, `Shown` serial and recipient work without selecting

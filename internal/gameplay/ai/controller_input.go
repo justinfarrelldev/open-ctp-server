@@ -24,6 +24,7 @@ type ControllerInput struct {
 	NativeRefuelOpportunity    *engine.NativeSourceRefuelOpportunity    `json:"-"`
 	NativeProposalTask         *engine.NativeSourceProposalTask         `json:"-"`
 	NativeProposalResponseTask *engine.NativeSourceProposalResponseTask `json:"-"`
+	NativeWarDeclaration       bool                                     `json:"-"`
 	NativeProposalWaiting      bool                                     `json:"-"`
 	diplomaticAdmission        *diplomaticSourceAdmission
 	// NativeProgram is owned static source only; it contains no live state or

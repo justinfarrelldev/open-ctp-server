@@ -184,7 +184,7 @@ func nativePositiveNegotiationVisits(ctx context.Context, s State, actor string,
 		return nil, fmt.Errorf("positive negotiation missing current participant caches: %w", ErrNativeSourceTurnCallbacksUnavailable)
 	}
 	e := row.BeginCaches.MotivationEvaluation
-	if e.PolicyVersion != r.NativeFairMotivationsVersion || len(e.Unavailable) != 0 || e.Callback.ParticipantInvocation != cursor.Invocation || e.Callback.PlayerRound != *cursor.SourceRound || e.Callback.FrameTurn != s.Phase.Turn {
+	if e.PolicyVersion != r.NativeFairMotivationsVersion || e.Callback.ParticipantInvocation != cursor.Invocation || e.Callback.PlayerRound != *cursor.SourceRound || e.Callback.FrameTurn != s.Phase.Turn {
 		return nil, fmt.Errorf("positive negotiation unresolved enabled motives %v / current invocation: %w", e.Unavailable, ErrNativeSourceTurnCallbacksUnavailable)
 	}
 	if err := validateNativeMotivationEvaluation(s, *row, r, cursor); err != nil {
@@ -206,10 +206,6 @@ func nativePositiveNegotiationVisits(ctx context.Context, s State, actor string,
 	visits, err := nativeNegotiationVisitCohort(ctx, s, row, *cursor.SourceRound, r)
 	if err != nil {
 		return nil, err
-	}
-	birth, err := nativeNegotiationBirthVisits(s, row.PlayerID, *cursor.SourceRound, r)
-	if err != nil || !reflect.DeepEqual(visits, birth) {
-		return nil, fmt.Errorf("live negotiation visits no longer match the supported birth cohort: %w", ErrNativeSourceTurnCallbacksUnavailable)
 	}
 	return visits, nil
 }
@@ -257,12 +253,15 @@ func nativeNegotiationVisitCohort(ctx context.Context, s State, row *NativeDiplo
 	visits := []NativeNegotiationVisit{}
 	for _, p := range cohort {
 		if p.Lifecycle != PlayerActive {
-			return nil, ErrNativeSourceTurnCallbacksUnavailable
+			continue
 		}
 		if p.ID == actor || *p.NativeIndex == 0 {
 			continue
 		}
-		contact, err := nativeSourceHasContactWith(ctx, s, actor, p.ID, r)
+		contact := nativeProposalOrdinaryContact(s, actor, p.ID, s.Phase.Turn)
+		if !contact {
+			contact, err = nativeSourceHasContactWith(ctx, s, actor, p.ID, r)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -277,7 +276,7 @@ func nativeNegotiationVisitCohort(ctx context.Context, s State, row *NativeDiplo
 		if !found {
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
-		visits = append(visits, NativeNegotiationVisit{PeerID: p.ID, NativeIndex: *p.NativeIndex, Eligible: contact && greeted})
+		visits = append(visits, NativeNegotiationVisit{PeerID: p.ID, NativeIndex: *p.NativeIndex, Eligible: contact && (greeted || nativeProposalOrdinaryContact(s, actor, p.ID, s.Phase.Turn))})
 	}
 	return visits, nil
 }
@@ -587,7 +586,7 @@ func validateNativeNegotiationTraversal(s State, row NativeDiplomaticParticipant
 	n := row.Negotiations
 	t := n.Traversal
 	caches := row.BeginCaches
-	if r == nil || r.NativeFairMotivationsVersion != rules.NativeFairMotivationsVersion || n.Callback.EventKind != NativeSourceEventStartNegotiations || n.Callback.Callback != NativeSourceCallbackStartNegotiations || t == nil || caches == nil || caches.MotivationEvaluation == nil || caches.MotivationEvaluation.PolicyVersion != r.NativeFairMotivationsVersion || t.Visits == nil || t.Cycles == nil || len(t.Visits) > 31 || len(t.Cycles) > 31*(len(caches.Motivations)+1) || !reflect.DeepEqual(t.Motivation, caches.MotivationEvaluation.Callback) || len(caches.MotivationEvaluation.Unavailable) != 0 {
+	if r == nil || r.NativeFairMotivationsVersion != rules.NativeFairMotivationsVersion || n.Callback.EventKind != NativeSourceEventStartNegotiations || n.Callback.Callback != NativeSourceCallbackStartNegotiations || t == nil || caches == nil || caches.MotivationEvaluation == nil || caches.MotivationEvaluation.PolicyVersion != r.NativeFairMotivationsVersion || t.Visits == nil || t.Cycles == nil || len(t.Visits) > 31 || len(t.Cycles) > 31*(len(caches.Motivations)+1) || !reflect.DeepEqual(t.Motivation, caches.MotivationEvaluation.Callback) {
 		return fmt.Errorf("invalid negotiation traversal producer")
 	}
 	if err := validateNativeNegotiationReference(s, n.Callback, row.PlayerID, r); err != nil {
@@ -599,6 +598,20 @@ func validateNativeNegotiationTraversal(s State, row NativeDiplomaticParticipant
 		visits, err = nativeNegotiationBirthVisits(s, row.PlayerID, n.Callback.PlayerRound, r)
 	} else {
 		visits, err = nativeNegotiationVisitCohort(context.Background(), s, &row, n.Callback.PlayerRound, r)
+	}
+	if t.Complete && (err != nil || !reflect.DeepEqual(visits, t.Visits)) {
+		// Later contacts are dated by the ordinary bilateral relation, not
+		// inferred from a foreign roster or backdated into an older traversal.
+		visits, err = nativeNegotiationVisitCohort(context.Background(), s, &row, n.Callback.PlayerRound, r)
+		for i, v := range visits {
+			if v.Eligible && !nativeProposalOrdinaryContact(s, row.PlayerID, v.PeerID, n.Callback.FrameTurn) {
+				for _, g := range row.Greetings.Peers {
+					if g.PlayerID == v.PeerID && g.Stamp == nil {
+						visits[i].Eligible = false
+					}
+				}
+			}
+		}
 	}
 	if err != nil || !reflect.DeepEqual(visits, t.Visits) {
 		return fmt.Errorf("negotiation history lost actual visited cohort")
@@ -750,11 +763,14 @@ func validateNativeNegotiationCycles(s State, row NativeDiplomaticParticipant, r
 		completion := c.ReactionResult
 		rejected := false
 		if o := c.Offer; o != nil {
-			if end || c.MotivationResult == nil || c.ReactionResult == nil || !o.terms().valid() {
+			if (!end && c.MotivationResult == nil) || c.ReactionResult == nil || !o.terms().valid() {
 				return fmt.Errorf("unsupported source offer cycle")
 			}
-			motivation := caches.Motivations[c.Index].Kind
-			if o.terms() == nativeEndEmbargoTerms && motivation != diplomacy.MotivationDesireGold || o.terms() != nativeEndEmbargoTerms && motivation != diplomacy.MotivationDesireMakeFriend {
+			var motivation diplomacy.DiplomaticMotivationKind
+			if !end {
+				motivation = caches.Motivations[c.Index].Kind
+			}
+			if !nativeFairOfferMotivation(o.terms().Kind, motivation) {
 				return fmt.Errorf("source offer differs from its producing motivation")
 			}
 			if err := validateNativeNegotiationOffer(s, n, c, c.ReactionResult.FrameGeneration, live, r); err != nil {
@@ -794,6 +810,9 @@ func validateNativeNegotiationCycles(s State, row NativeDiplomaticParticipant, r
 				births = append(births, nativeNegotiationTailBirth{o.ContinueSerial, reply})
 			}
 			if o.Continued != nil {
+				if receipt := nativeSourceReceiptFor(row, o.ProposalID); receipt != nil {
+					rejected = receipt.Stage == diplomaticSenderRejected || receipt.Stage == diplomaticThreatRejected
+				}
 				results = append(results, o.Continued)
 			}
 			if c.awaitingSourceResponse() {
@@ -960,11 +979,23 @@ func nativeSourceOwnAtWarCount(ctx context.Context, s State, actor string, r *ru
 			return 0, err
 		}
 		if p.Lifecycle != PlayerActive {
-			return 0, ErrNativeSourceTurnCallbacksUnavailable
+			continue
 		}
 		if *owner.NativeIndex > 0 && p.ID != actor && *p.NativeIndex > 0 && playersAtWar(s, actor, p.ID) {
 			count++
 		}
 	}
 	return count, nil
+}
+
+func nativeProposalOrdinaryContact(s State, actor, peer string, turn int) bool {
+	rel := relationForPlayers(s, actor, peer)
+	return rel != nil && rel.Contact && rel.EstablishedAt > 0 && rel.EstablishedAt <= turn
+}
+
+func nativeFairDiplomaticContact(ctx context.Context, s State, actor, peer string, r *rules.RuntimeRules) (bool, error) {
+	if r != nil && r.NativeFairMotivationsVersion == rules.NativeFairMotivationsVersion && nativeProposalOrdinaryContact(s, actor, peer, s.Phase.Turn) {
+		return true, ctx.Err()
+	}
+	return nativeSourceHasContactWith(ctx, s, actor, peer, r)
 }

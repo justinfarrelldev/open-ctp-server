@@ -212,6 +212,9 @@ func currentNativeSourceWarDate(s State, r *rules.RuntimeRules) (NativeSourceWar
 	if s.NativeSourcePreflight || r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 		return out, ErrNativeSourceFrameUnavailable
 	}
+	if trace := s.AIObservationTrace; trace != nil && trace.nativeReplyDate != nil {
+		return *trace.nativeReplyDate, validateNativeSourceDiplomaticDate(s, r, *trace.nativeReplyDate)
+	}
 	if err := validateNativeSourceTurn(s, r); err != nil {
 		return out, err
 	}
