@@ -2219,7 +2219,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_owned_callback.go",
-      "sha256": "1e8f0b2ae41a466314277cd664bcc9190ae2b8df9510449050560fc1c511aa8a"
+      "sha256": "d5fa6a49ae859c05a6da274e8de470dc10f9311e0ad5040cedbc55d8be5f236c"
     },
     {
       "path": "internal/gameplay/engine/native_source_peace_movement.go",
@@ -2787,7 +2787,7 @@
     },
     {
       "path": "internal/gameplay/jsoncopy/copy.go",
-      "sha256": "70e13e2c51e51803f0321f846be21931d837d4fdf62721129674c4184a825fc9"
+      "sha256": "63b94c06341d1e0aa93a8c68cb3848e420e5d0c3fefab55163de25949d55c669"
     },
     {
       "path": "internal/gameplay/jsoncopy/integral_array.go",

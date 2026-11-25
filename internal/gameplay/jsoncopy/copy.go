@@ -31,15 +31,26 @@ type Copier struct {
 // still run. Future custom encoders automatically disable that exception.
 func New(fieldsOnly []reflect.Type, transform Transform) *Copier {
 	c := &Copier{transform: transform}
-	if len(fieldsOnly) > 0 {
-		c.fieldsOnly = make(map[reflect.Type]bool, len(fieldsOnly))
-		for _, typ := range fieldsOnly {
-			if !hasEncoder(typ) {
-				c.fieldsOnly[typ] = true
-			}
+	if len(fieldsOnly) == 0 {
+		return c
+	}
+	return c.WithFieldsOnly(fieldsOnly...)
+}
+
+// WithFieldsOnly derives a copier with additional audited decoder exceptions,
+// without mutating the original policy or changing its transforms.
+func (c *Copier) WithFieldsOnly(types ...reflect.Type) *Copier {
+	next := *c
+	next.fieldsOnly = make(map[reflect.Type]bool, len(c.fieldsOnly)+len(types))
+	for typ := range c.fieldsOnly {
+		next.fieldsOnly[typ] = true
+	}
+	for _, typ := range types {
+		if !hasEncoder(typ) {
+			next.fieldsOnly[typ] = true
 		}
 	}
-	return c
+	return &next
 }
 
 // NewTyped binds pure transforms to exact structured model types. It owns the

@@ -411,3 +411,7 @@ Two further server observation/preview requests are also required (no client edi
     replay, terminal status/event, and canonical AI-work/deadline cleanup for the
     known-score case. [Score and limits](native-annual-score-terminal.md).
 - [ ] Final source audit, full test/race/vet/freeze/normal-hook validation, atomic commits and huge-map acceptance.
+  - [x] Reduce redundant typed state copying in one owned source callback;
+    preserve nested codecs, copy independence and the publication checks.
+    Benchmark a retained real year-three checkpoint; this does not close
+    full plan or whole-round performance.
