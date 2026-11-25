@@ -47,8 +47,11 @@ All six remain required alongside the existing AI/performance/combat gates.
   reports and forecasts, distinct wonder costs and old-pin compatibility.
 - [ ] Implement authoritative exact-army/group and applicable adjacent boarding,
   with capacity allocation, atomic membership/costs/visibility and receipts.
-- [ ] Publish revision-bound public global pollution level/next-trigger/status,
+- [x] Publish revision-bound public global pollution level/next-trigger/status,
   distinguishing zero, disabled and unavailable without private-data leakage.
+  The normal gameplay snapshot publishes the versioned aggregate and feature
+  flag; the shared world calculation excludes globally obsolete wonders.
+  See [snapshot contract](../../docs/global-pollution-observation.md).
 - [ ] Publish viewer/candidate/revision/rules-bound read-only research forecasts
   with exact switch-progress/rate semantics, stale protection and privacy.
 - [ ] Trace and correct proved rush-buy/hostile-movement scheduler ordering;

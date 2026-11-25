@@ -860,8 +860,11 @@ func TestTask8ProjectionShowsOnlyVisiblePollution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Contains(encoded, []byte("9,9")) || bytes.Contains(encoded, []byte("9")) && bytes.Contains(encoded, []byte("pollution")) {
-		t.Fatalf("hidden pollution leaked: %s", encoded)
+	if bytes.Contains(encoded, []byte("9,9")) || bytes.Contains(encoded, []byte(`"pollution":9`)) {
+		t.Fatalf("hidden tile pollution leaked: %s", encoded)
+	}
+	if projection.GlobalPollution == nil || projection.GlobalPollution.Status != "unavailable" || projection.GlobalPollution.Level != nil {
+		t.Fatal("legacy tile pollution became a global meter")
 	}
 }
 

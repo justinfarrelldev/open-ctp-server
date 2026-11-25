@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-func nativeWorldHistoryState(t *testing.T) (State, *rules.RuntimeRules) {
+func nativeWorldHistoryState(t *testing.T, configure ...func(*rules.RuntimeRules)) (State, *rules.RuntimeRules) {
 	t.Helper()
 	state, runtime := nativeEcologyState(t)
 	root := os.Getenv("CTP_ORIGINAL_AI_INSTALLATION")
@@ -38,6 +38,9 @@ func nativeWorldHistoryState(t *testing.T) (State, *rules.RuntimeRules) {
 	runtime.NativePublicWorks, err = rules.ImportNativePublicWorks(pwRecords)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, apply := range configure {
+		apply(runtime)
 	}
 	repinNativePipeline(t, &state, runtime)
 	cities := state.Cities

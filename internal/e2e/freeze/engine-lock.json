@@ -1082,6 +1082,10 @@
       "sha256": "86cd7cbadaacda17bbb7f10abc3770a13701034b56801d0ec5154299c066b594"
     },
     {
+      "path": "internal/gameplay/engine/global_pollution_observation.go",
+      "sha256": "3bdbf4c0e9bec6d9d558d31e790a282f078c0d6612335bf891935d8947459df0"
+    },
+    {
       "path": "internal/gameplay/engine/government.go",
       "sha256": "45552ca30df9f7e1e5d03c73367635cd58216edc6f9a0297d20ce0579b2ba909"
     },
@@ -1291,7 +1295,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_world_events.go",
-      "sha256": "bfc251b2433cf84d375aa3a33d957f230bcf08e0f18a0a1b2ac3e2d585fa0ad7"
+      "sha256": "befff031cb1474016d0b010e9f582f1b0db27ae12aa80f8be36ad2aa422009be"
     },
     {
       "path": "internal/gameplay/engine/native_economy_world_history.go",
@@ -2183,7 +2187,7 @@
     },
     {
       "path": "internal/gameplay/visibility/metadata.go",
-      "sha256": "de791ac1ad628f4ad0087da35182e9e39c34522bcb9b459c1de1f71359eb67f0"
+      "sha256": "c4eb8be9ef237910765d3bb1b7a87a551949e73a68aa574af763664687637188"
     },
     {
       "path": "internal/gameplay/visibility/movement.go",
@@ -2263,7 +2267,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "133901871871722aa5363420045b5a602bcf089a5646ee15efef488e51b2d835"
+      "sha256": "979681f46f0bd7c300074f32313286527e0d06288e70b3f2585cdec1a71aaf3b"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

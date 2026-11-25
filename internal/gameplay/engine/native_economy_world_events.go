@@ -71,6 +71,13 @@ func nativeWorldPollutionReduction(state State, runtime *rules.RuntimeRules) (in
 		if !known {
 			return 0, ErrNativeEconomyUnavailable
 		}
+		obsolete, err := nativeSourceWonderObsolete(state, asset.ObsoleteBy)
+		if err != nil {
+			return 0, err
+		}
+		if obsolete {
+			continue
+		}
 		fields, err := asset.Fields()
 		if err != nil {
 			return 0, err

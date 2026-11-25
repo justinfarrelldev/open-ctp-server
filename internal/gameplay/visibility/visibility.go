@@ -272,6 +272,7 @@ type ActionProjection struct {
 }
 
 type Projection struct {
+	GlobalPollution            *engine.GlobalPollutionObservation            `json:"global_pollution"`
 	NativeStrategicCityMetrics *engine.NativeStrategicCityMetricsObservation `json:"native_strategic_city_metrics,omitempty"`
 	NativePhysicalOrder        *engine.OwnNativePhysicalOrderObservation     `json:"native_physical_order,omitempty"`
 	NativeLifecycle            *engine.NativeLifecycleCursor                 `json:"native_lifecycle,omitempty"`
@@ -451,6 +452,10 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 		return Projection{}, err
 	}
 	result := Projection{Revision: state.Revision, Turn: state.Phase.Turn, PlanningStatus: planningStatus(state, playerID), Rules: rulesProjection(state), World: worldProjection(state), Calendar: inspector.Calendar()}
+	result.GlobalPollution, err = inspector.GlobalPollution(ctx)
+	if err != nil {
+		return Projection{}, err
+	}
 	result.ViewerPlayerID = playerID
 	if state.NativePhysicalOrder != nil {
 		result.NativePhysicalOrder, err = inspector.OwnNativePhysicalOrder(playerID)
