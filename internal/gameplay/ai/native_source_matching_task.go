@@ -43,7 +43,7 @@ func planNativeSourceMatchingTask(ctx context.Context, in ControllerInput, progr
 	if err != nil {
 		return step, err
 	}
-	work, err := prepareControllerRootWork(in, root)
+	work, err := prepareNativeCommandWork(in, root)
 	if err != nil {
 		return step, err
 	}

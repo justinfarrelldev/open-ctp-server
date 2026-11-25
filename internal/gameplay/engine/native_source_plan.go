@@ -131,6 +131,11 @@ func PrepareNativeParticipantSource(ctx context.Context, state State, actor stri
 	if runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 		return State{}, nil, ErrNativeSourceFrameUnavailable
 	}
+	if runtime.NativeActorEventsVersion == rules.NativeActorEventsVersion {
+		if err := validateNativeActorEventProducers(state); err != nil {
+			return State{}, nil, err
+		}
+	}
 	player, known := playerByIDValue(state, actor)
 	if !known || player.Controller != ControllerAI || player.Lifecycle != PlayerActive || state.Terminal.Ended {
 		return State{}, nil, ErrNativeSourceFrameUnavailable

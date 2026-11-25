@@ -11,7 +11,12 @@ import (
 // controller. Old three-stage frame profiles do not acquire callback authority.
 const NativeSourceEventsVersion = "ctp2-source-event-frontier-v1"
 
+const NativeActorEventsVersion = "ctp2-actor-events-v1"
+
 func validateNativeSourceEvents(runtime RuntimeRules) error {
+	if runtime.NativeActorEventsVersion != "" && (runtime.NativeActorEventsVersion != NativeActorEventsVersion || runtime.NativeSourceEventsVersion != NativeSourceEventsVersion || runtime.NativePhysicalQueueVersion != NativePhysicalQueueVersion || runtime.NativeInitialCompoundVersion != NativeInitialCompoundVersion) {
+		return fmt.Errorf("native actor events require source events, physical queue and V3 diplomacy")
+	}
 	if runtime.NativeSourceEventsVersion == "" {
 		return nil
 	}
@@ -29,7 +34,7 @@ func validateNativeSourceEventsJSON(raw []byte) error {
 	if token != json.Delim('{') {
 		return nil
 	}
-	seen := false
+	seen := map[string]bool{}
 	for d.More() {
 		key, err := d.Token()
 		if err != nil {
@@ -39,14 +44,17 @@ func validateNativeSourceEventsJSON(raw []byte) error {
 		if err := d.Decode(&value); err != nil {
 			return err
 		}
-		if !strings.EqualFold(key.(string), "native_source_events_version") {
+		name, want := "native_source_events_version", NativeSourceEventsVersion
+		if strings.EqualFold(key.(string), "native_actor_events_version") {
+			name, want = "native_actor_events_version", NativeActorEventsVersion
+		} else if !strings.EqualFold(key.(string), name) {
 			continue
 		}
 		var version string
-		if seen || key.(string) != "native_source_events_version" || json.Unmarshal(value, &version) != nil || version != NativeSourceEventsVersion {
+		if seen[name] || key.(string) != name || json.Unmarshal(value, &version) != nil || version != want {
 			return fmt.Errorf("ambiguous/unsupported native source event selector")
 		}
-		seen = true
+		seen[name] = true
 	}
 	return nil
 }

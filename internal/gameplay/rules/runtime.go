@@ -44,6 +44,7 @@ type RuntimeRules struct {
 	NativeCellObjectsVersion             string                                `json:"native_cell_objects_version,omitempty"`
 	NativeStrategicCityMetricsVersion    string                                `json:"native_strategic_city_metrics_version,omitempty"`
 	NativePlayerContactsVersion          string                                `json:"native_player_contacts_version,omitempty"`
+	NativeActorEventsVersion             string                                `json:"native_actor_events_version,omitempty"`
 	NativeSourceEventsVersion            string                                `json:"native_source_events_version,omitempty"`
 	NativeSourceSchedulerVersion         string                                `json:"native_source_scheduler_version,omitempty"`
 	NativeUnitHealthVersion              string                                `json:"native_unit_health_version,omitempty"`

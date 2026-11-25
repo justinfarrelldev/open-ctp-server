@@ -19,7 +19,7 @@ func planNativeSourceProposalTask(ctx context.Context, in ControllerInput, task 
 	if err != nil {
 		return step, err
 	}
-	step.Work, err = prepareControllerRootWork(in, root)
+	step.Work, err = prepareNativeCommandWork(in, root)
 	if err != nil {
 		return step, err
 	}
@@ -50,7 +50,7 @@ func planNativeSourceProposalResponse(ctx context.Context, in ControllerInput, t
 	if err != nil {
 		return step, err
 	}
-	step.Work, err = prepareControllerRootWork(in, root)
+	step.Work, err = prepareNativeCommandWork(in, root)
 	if err != nil {
 		return step, err
 	}

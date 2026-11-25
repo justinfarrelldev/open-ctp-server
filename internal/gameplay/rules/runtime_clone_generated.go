@@ -1527,6 +1527,7 @@ var _ = func(v RuntimeRules) {
 		NativeCellObjectsVersion             string
 		NativeStrategicCityMetricsVersion    string
 		NativePlayerContactsVersion          string
+		NativeActorEventsVersion             string
 		NativeSourceEventsVersion            string
 		NativeSourceSchedulerVersion         string
 		NativeUnitHealthVersion              string

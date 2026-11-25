@@ -26,6 +26,7 @@ type NativeParticipantGenesis struct {
 // the single retained composition. Human source policy has the same authority
 // but never forces ROBOT-only country/governor choices onto manual users.
 type NativeParticipantCursor struct {
+	ActorEvents *NativeActorEvents `json:"actor_events,omitempty"`
 	// Actual Player::m_contactedPlayers. Nil old/unjoined history is unknown.
 	ContactedPlayers      *uint32                       `json:"contacted_players,omitempty"`
 	ArmyBegin             *NativePlayerArmyBegin        `json:"army_begin,omitempty"`
@@ -94,6 +95,7 @@ func cloneNativeParticipantCursor(c *NativeParticipantCursor) *NativeParticipant
 		return nil
 	}
 	next := *c
+	next.ActorEvents = copyMapValue(c.ActorEvents)
 	next.ContactedPlayers = copyMapValue(c.ContactedPlayers)
 	next.ArmyBegin = cloneNativePlayerArmyBegin(c.ArmyBegin)
 	next.GovernorNeededFreight = copyMapValue(c.GovernorNeededFreight)
@@ -142,6 +144,9 @@ func prepareBornNativeParticipantCursor(state State, identity NativePlayerIdenti
 		return nil, err
 	}
 	cursor := &NativeParticipantCursor{Version: rules.NativeParticipantLifecycleVersion, PlayerID: identity.PlayerID, NativeIdentityHash: hash, Genesis: NativeParticipantGenesis{Turn: state.Phase.Turn, Revision: state.Revision, Sequence: state.EventSequence, InitialStrategy: initial}, Turn: state.Phase.Turn, Invocation: 1, Phase: NativeParticipantPhaseBegin, CurrentStrategy: initial}
+	if runtime.NativeActorEventsVersion == rules.NativeActorEventsVersion {
+		cursor.ActorEvents = &NativeActorEvents{}
+	}
 	if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
 		round := int32(0)
 		cursor.SourceRound = &round
@@ -175,6 +180,9 @@ func nativeParticipantCursorFor(state State, actor string, runtime *rules.Runtim
 	}
 	if !selected || cursor.Version != rules.NativeParticipantLifecycleVersion || cursor.PlayerID != actor || cursor.Genesis.Turn < 1 || cursor.Genesis.Turn > state.Phase.Turn || cursor.Genesis.Revision < 0 || cursor.Genesis.Revision > state.Revision || cursor.Genesis.Sequence < 0 || cursor.Genesis.Sequence > state.EventSequence || cursor.Turn < cursor.Genesis.Turn || cursor.Turn > state.Phase.Turn || cursor.Invocation == 0 {
 		return nil, fmt.Errorf("invalid/unpinned native participant source cursor")
+	}
+	if err := validateNativeActorEvents(state, cursor, runtime); err != nil {
+		return nil, err
 	}
 	if cursor.ContactedPlayers != nil && (runtime.NativePlayerContactsVersion != rules.NativePlayerContactsVersion || player.NativeIndex == nil || *player.NativeIndex < 0 || *player.NativeIndex >= rules.OriginalMaxPlayers || *cursor.ContactedPlayers&(uint32(1)<<uint(*player.NativeIndex)) != 0) {
 		return nil, fmt.Errorf("unbound/self source contact bits")

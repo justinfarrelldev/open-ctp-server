@@ -126,3 +126,30 @@ func TestNativeNoCheatPinRejectsMissingDifficultyValueAndAlternatePhysicalStarte
 		t.Fatal("selected pin treated a missing source threshold as known zero")
 	}
 }
+
+func TestNativeProductionPinSelectsActorEventRetentionOnlyAtStart(t *testing.T) {
+	runtime, dir := nativeProductionTestRuntime(t)
+	if runtime.NativeActorEventsVersion != rules.NativeActorEventsVersion {
+		t.Fatal("new native pin did not select retained actor event policy")
+	}
+	// An older content pin is immutable even when this server would now start a
+	// native game with actor events. Compile reads no startup environment flags.
+	runtime.NativeActorEventsVersion = ""
+	old, hash, err := rules.CanonicalRuntimeDefinitions(runtime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(nativeProductionProfileEnv, nativeProductionProfileSourceV1)
+	restored, err := rules.CompileRuntime(old, hash)
+	if err != nil || restored.NativeActorEventsVersion != "" {
+		t.Fatal("older explicit source pin repinned", err)
+	}
+	t.Setenv(nativeProductionProfileEnv, "")
+	classic, err := retailRuntimePin(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(classic.Definitions), "native_actor_events_version") {
+		t.Fatal("unselected retail start acquired native event retention")
+	}
+}

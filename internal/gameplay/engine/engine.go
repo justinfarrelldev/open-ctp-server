@@ -216,6 +216,7 @@ type Sources struct {
 	nativeParticipantProgress        *NativeParticipantProgressAdmission
 	context                          context.Context
 	nativeSourceSession              *nativeSourceResolutionSession
+	retainActorEvents                bool
 	nativePreflight                  bool
 }
 
@@ -754,6 +755,12 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 	if command.Type == CommandResolveWorldUnion && command.AI == nil {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
+	sources.retainActorEvents = runtime != nil && runtime.NativeActorEventsVersion == rules.NativeActorEventsVersion
+	if sources.retainActorEvents {
+		if err := validateNativeActorEventProducers(state); err != nil {
+			return State{}, nil, Result{}, err
+		}
+	}
 	if nativeSourceTurnSelected(runtime) && state.NativeSourceTurn == nil {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
@@ -1075,7 +1082,13 @@ func finalizeApply(next State, command Command, eventType string, eventPayload j
 			return State{}, nil, Result{}, err
 		}
 	}
-	event := Event{AIObservations: takeAIObservationBatch(&next), SchemaVersion: EventSchemaV1, ID: sources.IDs.Next(), Sequence: next.EventSequence, Ordinal: 0, Type: eventType, ActorPlayerID: command.ActorPlayerID, CommandID: command.ID, Payload: eventPayload, AuditAt: next.Audit.UpdatedAt}
+	batch := takeAIObservationBatch(&next)
+	if sources.retainActorEvents {
+		if err := publishNativeActorEvents(sources.context, &next, batch); err != nil {
+			return State{}, nil, Result{}, err
+		}
+	}
+	event := Event{AIObservations: batch, SchemaVersion: EventSchemaV1, ID: sources.IDs.Next(), Sequence: next.EventSequence, Ordinal: 0, Type: eventType, ActorPlayerID: command.ActorPlayerID, CommandID: command.ID, Payload: eventPayload, AuditAt: next.Audit.UpdatedAt}
 	if err := CheckInvariants(next); err != nil {
 		return State{}, nil, Result{}, err
 	}

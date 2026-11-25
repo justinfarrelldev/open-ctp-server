@@ -89,6 +89,7 @@ func nativeProductionRuntimePin(directory string, options []string) (engine.Rule
 	runtime.NativePhysicalQueueVersion = rules.NativePhysicalQueueVersion
 	runtime.NativeTransitVersion = rules.NativeTransitVersion
 	runtime.NativeTurnLifecycleVersion = rules.NativeTurnLifecycleVersion
+	runtime.NativeActorEventsVersion = rules.NativeActorEventsVersion
 	runtime.NativeSourceEventsVersion = rules.NativeSourceEventsVersion
 	runtime.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion
 	runtime.NativeAdvanceKnowledgeVersion = rules.NativeAdvanceKnowledgeVersion

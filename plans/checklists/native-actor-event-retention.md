@@ -1,0 +1,5 @@
+- [x] Pin actor-event retention only for new opt-in native games; initialize empty heads at genuine participant birth.
+- [x] Fold accepted actor-scoped city, production, rejection, ordinary body, physical body, lifecycle and diplomatic facts; never use public batch ordinals or a roster census.
+- [x] Check and advance the previous bound receipt on a real ordinary native body through the existing original-work CAS and locked source re-plan. No standalone bookkeeping commands.
+- [x] Verify old-pin omission, strict selector shape, private projection, owner isolation, receipt continuation and canceled fold with basic tests.
+- [x] Review the new-game selector, participant birth, accepted-event publication and all current native command-work producers. Keep other source decision lanes and master/freeze files unchanged.

@@ -416,6 +416,17 @@ func ProjectContextWithControllerRules(ctx context.Context, state engine.State, 
 	return projection, metadata, nil
 }
 
+// The source cursor is an owned DTO; its observer commitments are for the
+// private native driver only, not part of the player's public snapshot.
+func publicParticipantCursor(cursor *engine.NativeParticipantCursor) *engine.NativeParticipantCursor {
+	if cursor == nil || cursor.ActorEvents == nil {
+		return cursor
+	}
+	public := *cursor
+	public.ActorEvents = nil
+	return &public
+}
+
 func projectContextPrepared(ctx context.Context, state engine.State, playerID string, controllerInspector **engine.Inspector) (Projection, error) {
 	if ctx == nil {
 		return Projection{}, errors.New("projection requires context")
@@ -497,6 +508,9 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 	result.OwnNativeParticipant, err = inspector.OwnNativeParticipantCursor(playerID)
 	if err != nil {
 		return Projection{}, err
+	}
+	if controllerInspector == nil {
+		result.OwnNativeParticipant = publicParticipantCursor(result.OwnNativeParticipant)
 	}
 	result.OwnDiplomaticGenesis, err = inspector.OwnNativeDiplomaticGenesis(playerID)
 	if err != nil {

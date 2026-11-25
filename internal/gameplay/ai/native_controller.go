@@ -194,7 +194,7 @@ func PlanNativeParticipant(ctx context.Context, in ControllerInput, program *rul
 			if err != nil {
 				return zero, err
 			}
-			work, err := prepareControllerRootWork(in, root)
+			work, err := prepareNativeCommandWork(in, root)
 			if err != nil {
 				return zero, err
 			}
@@ -412,7 +412,7 @@ func planNativeCountryCallback(ctx context.Context, in ControllerInput, program 
 	if err != nil {
 		return NativeParticipantStep{}, err
 	}
-	work, err := prepareControllerRootWork(in, root)
+	work, err := prepareNativeCommandWork(in, root)
 	if err != nil {
 		return NativeParticipantStep{}, err
 	}
