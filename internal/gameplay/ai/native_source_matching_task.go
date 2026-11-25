@@ -18,7 +18,15 @@ func planNativeSourceMatchingTask(ctx context.Context, in ControllerInput, progr
 		return step, nil
 	}
 	definition, known := program.Record("Goal", task.GoalTypeID)
-	if !known || definition.Record.FirstValue("Execute") != task.OrderID {
+	if !known {
+		return step, nil
+	}
+	if task.ApproachSettlement {
+		target := definition.Record.FirstValue("TargetType")
+		if task.OrderID != "ORDER_MOVE" || definition.Record.FirstValue("Execute") != "ORDER_SETTLE" || (target != "SettleLand" && target != "SettleSea") {
+			return step, nil
+		}
+	} else if definition.Record.FirstValue("Execute") != task.OrderID {
 		return step, nil
 	}
 	own := false

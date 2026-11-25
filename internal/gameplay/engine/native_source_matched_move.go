@@ -125,8 +125,9 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
 		return err
 	}
 	player, _ := playerByIDValue(*trial.state, s.actor)
-	w := trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
-	if w == nil || w.Matching == nil || w.Matching.Move != nil {
+	slot := trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+	w := slot.Work
+	if w == nil || w.Matching == nil || w.Matching.Callback != ref || w.Matching.Move != nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	schedule, err := nativeSourceMatchingSchedule(trial.ctx, *trial.state, s.actor, w.Matching, trial.runtime)
@@ -154,11 +155,13 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
 	// CTPAgent::Follow_Path queues the real MoveOrder at GLOBAL TAIL, marks
 	// the agent nonexecutable, and returns IN_PROGRESS before any move executes.
 	beforeResolve := schedule.Checkpoint()
-	schedule, witness, err := resolveNativeSourceMatchingNoActionTail(trial.ctx, schedule, retail.ExecutionOutcome{TaskID: task.ID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: unit.ArmyID, Executable: false}}}, ref)
+	schedule, witness, err := resolveNativeSourceMatchedMoveTail(trial.ctx, schedule, ref, slot.Goals, trial.state.NativeSourceTurn.Events.NextSerial+1)
 	if err != nil {
 		return err
 	}
-	w = trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
+	if err := nativeSourceCheckMovedExplorationGoal(*trial.state, s.actor, slot.Goals, schedule.Checkpoint(), s.matchedMove.toTileID); err != nil {
+		return err
+	}
 	if err := installNativeSourceMatchingNoActionResult(w, beforeResolve, schedule, witness); err != nil {
 		return err
 	}
@@ -391,8 +394,22 @@ func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *Nati
 	}
 	return nil
 }
-func nativeSourceMovedCycles(state State, actor string, w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference) bool {
-	return w != nil && w.Matching != nil && w.Matching.Move != nil && w.Matching.Move.Complete && w.Matching.Callback.PlayerRound == ref.PlayerRound && w.Matching.Callback.ParticipantInvocation == ref.ParticipantInvocation && ref.MatchCycle > w.Matching.Callback.MatchCycle && w.TotalAgents == 1 && w.CommittedAgents == 1
+
+// Classify a later callback, not its outcome. MatchResources must still replay
+// the retained traversal; the existence of a completed move is not exhaustion.
+func nativeSourceMovedCycles(actor string, w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference) bool {
+	if w == nil || w.Matching == nil || w.Matching.Move == nil || !w.Matching.Move.Complete || len(w.Matching.Move.Steps) != 4 || ref.Actor != actor || (ref.Callback != NativeSourceCallbackProcessSquadChanges && ref.Callback != NativeSourceCallbackMatchResources) {
+		return false
+	}
+	base := w.Matching.Callback
+	if ref.MatchCycle <= base.MatchCycle || ref.EventSerial <= base.EventSerial || ref.FrameGeneration <= w.Matching.Move.Steps[3].FrameGeneration {
+		return false
+	}
+	base.MatchCycle, base.EventSerial, base.FrameGeneration = ref.MatchCycle, ref.EventSerial, ref.FrameGeneration
+	if ref.Callback == NativeSourceCallbackProcessSquadChanges {
+		base.Callback, base.CallbackOrdinal = NativeSourceCallbackProcessSquadChanges, 0
+	}
+	return base == ref
 }
 func finishNativeSourceMatchedMoveBody(state State, a *NativeParticipantProgressAdmission) error {
 	if a == nil || a.origin == nil {

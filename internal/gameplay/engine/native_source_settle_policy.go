@@ -10,6 +10,20 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
+// SettleMap195/HandleCityGrowth149 explicitly initialize these scalars to zero
+// before optional getters. Unknown or malformed geometry is still not zero.
+func nativeSettlementScalar(strategy *rules.OriginalAIEffectiveRecord, key string) (int64, error) {
+	raw, present := strategy.Scalar(key)
+	if !present {
+		return 0, nil
+	}
+	value, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil {
+		return 0, fmt.Errorf("invalid source settlement scalar %s", key)
+	}
+	return value, nil
+}
+
 // Source positive GetSettleTargets/GoalElement consumer under the explicitly
 // selected canonical scheduler. AI001 uses only authorized observed scores and
 // AI020/021 corrected scoring/selection/public geometry; unknown observations
@@ -81,24 +95,11 @@ func (s *nativeSourceResolutionSession) observedSettleTargets(checkpoint retail.
 	if err != nil || !known {
 		return nil, false, err
 	}
-	// SettleMap195/HandleCityGrowth149 explicitly initialize BOTH values to0
-	// before optional getters. This is a justified source default, not nil→0.
-	scalar := func(key string) (int64, error) {
-		raw, present := strategy.Scalar(key)
-		if !present {
-			return 0, nil
-		}
-		value, err := strconv.ParseInt(raw, 10, 32)
-		if err != nil {
-			return 0, fmt.Errorf("invalid source settlement scalar %s", key)
-		}
-		return value, nil
-	}
-	score, err := scalar("MinSettleScore")
+	score, err := nativeSettlementScalar(strategy, "MinSettleScore")
 	if err != nil {
 		return nil, false, err
 	}
-	distance, err := scalar("MinSettleDistance")
+	distance, err := nativeSettlementScalar(strategy, "MinSettleDistance")
 	if err != nil {
 		return nil, false, err
 	}

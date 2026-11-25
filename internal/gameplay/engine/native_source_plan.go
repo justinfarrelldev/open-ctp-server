@@ -400,6 +400,11 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				if admitted == nil || admitted.disposition != NativeParticipantPolicyProposeBody {
 					return nil, ErrNativeSourceTurnCallbacksUnavailable
 				}
+				if admitted.proposal != nil && admitted.proposal.Type == CommandMoveUnit {
+					if err := session.checkNativeSourceMatchedMoveOffer(admitted.proposal); err != nil {
+						return nil, err
+					}
+				}
 				return admitted, nil
 			}
 			admitted, err := session.runUnrankedMatchingCycle()

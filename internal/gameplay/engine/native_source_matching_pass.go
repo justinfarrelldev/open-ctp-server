@@ -152,35 +152,49 @@ func nativeSourceUnknownGoalBelow(goal NativeSourceGoal, ceiling retail.Utility,
 	return false, ErrNativeSourceFrameUnavailable
 }
 
-// Actual first settlement bid over a current own singleton already AT target.
-// Remote path/transport/garrison/foreign incursion families remain unavailable.
-// The final ordinary body must still revalidate its own source task and site.
+// Settlement bids use an owned singleton and a currently observed neutral
+// site. A distant site needs a complete observed path and an affordable next
+// step. The ordinary body still revalidates the task/site under the lock.
 func nativeSourceSettlementBid(ctx context.Context, state State, actor string, goal NativeSourceGoal, squad retail.AllocationSquad, definition goalpolicy.OriginalGoalPolicy, strategy *rules.OriginalAIEffectiveRecord, r *rules.RuntimeRules) (retail.AllocationBid, retail.AllocationStrength, error) {
 	bid := retail.AllocationBid{GoalID: nativeSourceGoalAllocationID(goal), AgentID: squad.ID, Value: retail.BadUtility}
 	var fresh retail.AllocationStrength
 	priorityFloor, priorityKnown := nativeSourcePriorityFloor(goal)
-	if len(squad.Agents) != 1 || squad.Agents[0].Dead || !squad.Agents[0].Executable || !priorityKnown || definition.Order.ID != "ORDER_SETTLE" {
+	if !priorityKnown || definition.Order.ID != "ORDER_SETTLE" {
 		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if !nativeSourceSettlementAgentCanBid(squad, definition.RequiredClass) {
+		return bid, fresh, nil
 	}
 	army, known := armyByID(&state, squad.ID)
 	if !known || len(army.UnitIDs) != 1 || !nativeArmyOrdersKnownEmpty(*army) {
 		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	unit, known := unitByID(state, army.UnitIDs[0])
-	if !known || unit.OwnerID != actor || !validNativeUnitMovement(unit.NativeMovement) || unit.NativeMovement.Current <= 0 || !foundingUnitEligiblePrepared(&state, *unit, r, army) {
-		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
-	}
-	tile, known := tileByID(state, unit.TileID)
-	if !known || tile.X != goal.X || tile.Y != goal.Y || tile.OwnerID != "" || !foundingSiteAvailable(state, tile) {
+	if !known || unit.OwnerID != actor || !validNativeUnitMovement(unit.NativeMovement) {
 		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	d, known := r.Unit(unit.TypeID)
-	if !known || d.NativeSettlement == nil || !d.NativeSettlement.Land || d.MaxFuel != 0 || d.TransportCapacity != 0 || d.OriginalClass == nil || d.TacticalClass == nil {
+	if !known || d.NativeSettlement == nil || d.OriginalClass == nil || d.TacticalClass == nil {
 		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if unit.FirstMove == nil {
+	if unit.NativeMovement.Current <= 0 || !foundingUnitEligiblePrepared(&state, *unit, r, army) || !nativeSourceSettlementCapability(d.NativeSettlement, definition.Targets) || d.MaxFuel != 0 || d.TransportCapacity != 0 {
+		return bid, fresh, nil
+	}
+	origin, originKnown := tileByID(state, unit.TileID)
+	target, targetKnown := nativeSourceSettlementPosition(state, goal)
+	if !originKnown || !targetKnown || unit.FirstMove == nil {
 		return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
 	}
+	if origin.ID != target.ID {
+		_, ready, err := nativeSourceSettlementApproach(ctx, state, *unit, *army, target, r)
+		if err != nil || !ready {
+			return bid, fresh, err
+		}
+	} else if target.OwnerID != "" || !nativeObservedFoundingSite(state, MovementSight(state, actor, true), actor, target) {
+		return bid, fresh, nil
+	}
+	dx, dy := state.TileDelta(origin, target)
+	distance := float64(dx)*float64(dx) + float64(dy)*float64(dy)
 	// UnitData::CanPerformSpecialAction5803–5818 returns TRUE immediately
 	// for FIRST_MOVE. That branch does not consume a missing cost getter or
 	// fabricate action flags; later actions need the complete exact predicate.
@@ -208,7 +222,7 @@ func nativeSourceSettlementBid(ctx context.Context, state State, actor string, g
 	if err != nil {
 		return bid, fresh, err
 	}
-	value, err := retail.MatchingValue(retail.Utility(priorityFloor), retail.BidWeights{DistanceModifier: retail.Utility(modifier), Obsolete: definition.ObsoleteArmyBonus, Trespassing: definition.TrespassingArmyBonus}, retail.BidFacts{PretestPassed: true, IncursionAllowed: true, TargetOwner: -1, Special: squad.Agents[0].Class&retail.ClassSpecial != 0, Obsolete: obsolete, MinimumMovement: unit.NativeMovement.Current})
+	value, err := retail.MatchingValue(retail.Utility(priorityFloor), retail.BidWeights{DistanceModifier: retail.Utility(modifier), Obsolete: definition.ObsoleteArmyBonus, Trespassing: definition.TrespassingArmyBonus}, retail.BidFacts{PretestPassed: true, IncursionAllowed: true, TargetOwner: -1, Special: squad.Agents[0].Class&retail.ClassSpecial != 0, Obsolete: obsolete, MinimumMovement: unit.NativeMovement.Current, SquaredDistance: distance})
 	if err != nil {
 		return bid, fresh, err
 	}
@@ -279,8 +293,8 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 	if nativeSourceSortedWaiting(*s.state, s.actor, slot.Work, ref) {
 		return s.prepareNativeSourceSortedMatch(ref)
 	}
-	if nativeSourceMovedCycles(*s.state, s.actor, slot.Work, ref) {
-		return false, nil
+	if nativeSourceMovedCycles(s.actor, slot.Work, ref) {
+		return false, nil // the actual cycle must prove its retained traversal exhausted
 	}
 	if slot.Work != nil && slot.Work.Matching != nil && slot.Work.Matching.ClearOnly != nil && slot.Work.Matching.ClearOnly.ClearCallback != nil && slot.Work.Matching.Callback.PlayerRound == ref.PlayerRound && slot.Work.Matching.Callback.ParticipantInvocation == ref.ParticipantInvocation && ref.MatchCycle > slot.Work.Matching.Callback.MatchCycle {
 		return false, nil // actual completed same-position task; continue real cycles
@@ -606,7 +620,10 @@ func validateNativeSourceMatchingWork(state State, actor string, work *NativeSou
 
 // A bounded OWN pending task from the sealed engine request, not an executable
 // capability and never a way for a caller to choose another callback or subject.
-type NativeSourceMatchingTask struct{ TaskID, GoalID, GoalTypeID, OrderID, UnitID, CityName, NextTileID string }
+type NativeSourceMatchingTask struct {
+	TaskID, GoalID, GoalTypeID, OrderID, UnitID, CityName, NextTileID string
+	ApproachSettlement                                                bool
+}
 
 func (request NativeParticipantProgressRequest) NativeSourceMatchingTask() (*NativeSourceMatchingTask, error) {
 	if request.origin == nil || request.SourceCallback == nil {
@@ -666,6 +683,21 @@ func OwnNativeSourceMatchingTask(state State, actor string) (*NativeSourceMatchi
 				return &NativeSourceMatchingTask{TaskID: task.ID, GoalID: task.GoalID, GoalTypeID: goal.TypeID, OrderID: "ORDER_MOVE", UnitID: army.UnitIDs[0], NextTileID: step.ID}, nil
 			}
 			if goal.Evaluation.Settlement != nil {
+				unit, alive := unitByID(state, army.UnitIDs[0])
+				target, siteKnown := nativeSourceSettlementPosition(state, goal)
+				if !alive || !siteKnown {
+					return nil, ErrNativeSourceFrameUnavailable
+				}
+				if unit.TileID != target.ID {
+					step, ready, err := nativeSourceSettlementApproach(context.Background(), state, *unit, *army, target, r)
+					if err != nil {
+						return nil, err
+					}
+					if !ready {
+						return nil, ErrNativeSourceTurnCallbacksUnavailable
+					}
+					return &NativeSourceMatchingTask{TaskID: task.ID, GoalID: task.GoalID, GoalTypeID: goal.TypeID, OrderID: "ORDER_MOVE", UnitID: unit.ID, NextTileID: step.ID, ApproachSettlement: true}, nil
+				}
 				goalType = goal.TypeID
 			}
 		}

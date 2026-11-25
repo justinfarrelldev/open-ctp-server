@@ -135,7 +135,11 @@ func (s *nativeSourceResolutionSession) processNativeSourceSquads(ref NativeSour
 	if work == nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if (len(work.Matches) != 0 || work.CommittedAgents != 0) && !nativeSourceMatchingFounded(*s.state, s.actor, work) && !nativeSourceClearOnlyCycles(*s.state, s.actor, work, ref) && !nativeSourceMovedCycles(*s.state, s.actor, work, ref) && !nativeSourceHumanSortedWaiting(*s.state, s.actor, work, ref) && !nativeSourceSortedWaiting(*s.state, s.actor, work, ref) && !nativeSourceHumanMatchingCycles(*s.state, s.actor, work, ref) {
+	moved := nativeSourceMovedCycles(s.actor, work, ref)
+	if moved && len(work.NewSquads) != 0 {
+		return ErrNativeSourceTurnCallbacksUnavailable // new squads require new matches
+	}
+	if (len(work.Matches) != 0 || work.CommittedAgents != 0) && !nativeSourceMatchingFounded(*s.state, s.actor, work) && !nativeSourceClearOnlyCycles(*s.state, s.actor, work, ref) && !moved && !nativeSourceHumanSortedWaiting(*s.state, s.actor, work, ref) && !nativeSourceSortedWaiting(*s.state, s.actor, work, ref) && !nativeSourceHumanMatchingCycles(*s.state, s.actor, work, ref) {
 		var err error
 		if player.Controller == ControllerHuman && work.Matching != nil && work.Matching.Human {
 			_, err = nativeSourceRetainedHumanBegin(s.ctx, *s.state, s.actor, work, ref, s.runtime)
@@ -208,6 +212,10 @@ func (s *nativeSourceResolutionSession) processNativeSourceSquads(ref NativeSour
 		class, err := nativeSourceRecordedArmyClass(s.ctx, input, s.runtime)
 		if err != nil {
 			return err
+		}
+		if moved && class != squad.Agents[0].Class {
+			// Process_Squad_Changes would remove and rebuild this squad's plans.
+			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 		squad.Agents[0].Class = class
 		if ref.Callback == NativeSourceCallbackBeginScheduler {

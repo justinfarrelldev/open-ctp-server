@@ -192,16 +192,25 @@ func (v *nativeSchedulerReferenceValidator) validate(ref NativeSourceCallbackRef
 		if err != nil {
 			return err
 		}
-		if cursor == nil || cursor.SourceRound == nil {
+		if !v.bindValidatedCursor(cursor) {
 			return fmt.Errorf("unbound source goal processing clock")
 		}
-		v.identity, v.round, v.invocation, v.birthTurn = cursor.NativeIdentityHash, *cursor.SourceRound, cursor.Invocation, cursor.Genesis.Turn
-		v.resolved = true
 	}
 	if v.identity != ref.NativeIdentityHash || ref.PlayerRound < 1 || ref.PlayerRound > v.round || ref.ParticipantInvocation == 0 || ref.ParticipantInvocation > v.invocation || ref.FrameTurn < v.birthTurn || ref.FrameTurn > state.Phase.Turn || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation {
 		return fmt.Errorf("unbound source goal processing clock")
 	}
 	return nil
+}
+
+// The caller has validated this actor's cursor against the same read-only state
+// and runtime. Keep only the scalar bounds needed by historical references.
+func (v *nativeSchedulerReferenceValidator) bindValidatedCursor(cursor *NativeParticipantCursor) bool {
+	if cursor == nil || cursor.SourceRound == nil {
+		return false
+	}
+	v.identity, v.round, v.invocation, v.birthTurn = cursor.NativeIdentityHash, *cursor.SourceRound, cursor.Invocation, cursor.Genesis.Turn
+	v.resolved = true
+	return true
 }
 
 // Physical changes outside the joined pre-Begin army birth writer make this
@@ -472,7 +481,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 			kept = append(kept, goal)
 			continue
 		}
-		if known && definition.Targets == retail.GoalTargetSettleLand {
+		if known && nativeSourceSettlementGoalKind(definition.Targets) {
 			evaluation, invalid, err := trial.evaluateNativeSourceSettlementGoal(ref, goal, definition)
 			if err != nil {
 				return err

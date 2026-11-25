@@ -310,15 +310,18 @@ func (s *nativeSourceResolutionSession) observeNativeSourceHumanSort(ref NativeS
 // participant factory, scheduler work, resource roster or command origin.
 func (p *NativeSourceHumanSortProvenance) routeObservation(state State, actor string) (State, map[string]bool, error) {
 	out := State{Rules: state.Rules, Topology: &p.Grid, Players: state.Players, Phase: PhaseState{Turn: p.Callback.FrameTurn}}
-	seen := map[string]bool{}
-	points := map[string]nativeHumanSortPoint{}
-	coords := map[[2]int]bool{}
 	if err := p.Grid.Validate(); err != nil {
 		return out, nil, err
 	}
-	if len(p.Geometry) != p.Grid.Width*p.Grid.Height {
+	n := len(p.Geometry)
+	// Check exact rectangular coverage without multiplying untrusted dimensions.
+	if n/p.Grid.Width != p.Grid.Height || n%p.Grid.Width != 0 {
 		return out, nil, ErrNativeSourceFrameUnavailable
 	}
+	out.Tiles = make([]Tile, 0, n)
+	seen := make(map[string]bool, len(p.Cells))
+	points := make(map[string]nativeHumanSortPoint, n)
+	coords := make(map[[2]int]bool, n)
 	for _, g := range p.Geometry {
 		if !physicalBodyToken(g.ID) || points[g.ID].ID != "" || coords[[2]int{g.X, g.Y}] || g.X < 0 || g.Y < 0 || g.X >= p.Grid.Width || g.Y >= p.Grid.Height {
 			return out, nil, ErrNativeSourceFrameUnavailable
@@ -327,7 +330,7 @@ func (p *NativeSourceHumanSortProvenance) routeObservation(state State, actor st
 		coords[[2]int{g.X, g.Y}] = true
 		out.Tiles = append(out.Tiles, Tile{ID: g.ID, X: g.X, Y: g.Y})
 	}
-	cells := map[string]Tile{}
+	cells := make(map[string]Tile, len(p.Cells))
 	for _, v := range p.Cells {
 		t := Tile(v)
 		g, ok := points[t.ID]
@@ -441,7 +444,25 @@ func nativeSourceHumanSortWaitingPass(state State, ref NativeSourceCallbackRefer
 	return serial, nil
 }
 
-func nativeSourceHumanObservedBid(ctx context.Context, observation State, visible map[string]bool, p *NativeSourceHumanSortProvenance, goal NativeSourceGoal, squad retail.AllocationSquad, d goalpolicy.OriginalGoalPolicy, strategy *rules.OriginalAIEffectiveRecord, r *rules.RuntimeRules) (retail.AllocationBid, retail.AllocationStrength, error) {
+// A background Sort replay has one immutable viewer observation, actor and
+// rules. Reuse its spatial facts, not route results: each group still checks
+// movement permissions, budgets and paths independently. The cache is private
+// to this synchronous call; caller-controlled contexts get fresh facts.
+type nativeHumanSortRoutePreparation struct {
+	index *movementSpatialIndex
+}
+
+func (p *nativeHumanSortRoutePreparation) spatialIndex(observation State, actor string, r *rules.RuntimeRules) *movementSpatialIndex {
+	if p == nil {
+		return prepareMovementSpatialIndex(observation, actor, r)
+	}
+	if p.index == nil {
+		p.index = prepareMovementSpatialIndex(observation, actor, r)
+	}
+	return p.index
+}
+
+func nativeSourceHumanObservedBid(ctx context.Context, observation State, visible map[string]bool, p *NativeSourceHumanSortProvenance, goal NativeSourceGoal, squad retail.AllocationSquad, d goalpolicy.OriginalGoalPolicy, strategy *rules.OriginalAIEffectiveRecord, r *rules.RuntimeRules, routing *nativeHumanSortRoutePreparation) (retail.AllocationBid, retail.AllocationStrength, error) {
 	bid := retail.AllocationBid{GoalID: nativeSourceGoalAllocationID(goal), AgentID: squad.ID, Value: retail.BadUtility}
 	var fresh retail.AllocationStrength
 	if len(squad.Agents) != 1 {
@@ -449,6 +470,9 @@ func nativeSourceHumanObservedBid(ctx context.Context, observation State, visibl
 	}
 	a := squad.Agents[0]
 	if goal.Evaluation.Explore != nil && (a.Dead || !a.Executable || a.Class&d.RequiredClass == 0) {
+		return bid, fresh, nil
+	}
+	if goal.Evaluation.Settlement != nil && !nativeSourceSettlementAgentCanBid(squad, d.RequiredClass) {
 		return bid, fresh, nil
 	}
 	if a.Dead || !a.Executable {
@@ -462,11 +486,23 @@ func nativeSourceHumanObservedBid(ctx context.Context, observation State, visibl
 		return bid, fresh, ErrNativeSourceFrameUnavailable
 	}
 	unit, ok := unitByID(observation, army.UnitIDs[0])
-	if !ok || unit.OwnerID != p.Callback.Actor || unit.TransportID != "" || unit.InSpace || !validNativeUnitMovement(unit.NativeMovement) || unit.NativeMovement.Current <= 0 {
+	if !ok || unit.OwnerID != p.Callback.Actor || !validNativeUnitMovement(unit.NativeMovement) {
+		return bid, fresh, ErrNativeSourceFrameUnavailable
+	}
+	if unit.TransportID != "" || unit.InSpace || unit.NativeMovement.Current <= 0 {
+		if goal.Evaluation.Settlement != nil {
+			return bid, fresh, nil
+		}
 		return bid, fresh, ErrNativeSourceFrameUnavailable
 	}
 	def, ok := r.Unit(unit.TypeID)
-	if !ok || def.MaxFuel != 0 || def.TransportCapacity != 0 || def.TacticalClass == nil || def.OriginalClass == nil {
+	if !ok || def.TacticalClass == nil || def.OriginalClass == nil {
+		return bid, fresh, ErrNativeSourceFrameUnavailable
+	}
+	if def.MaxFuel != 0 || def.TransportCapacity != 0 {
+		if goal.Evaluation.Settlement != nil && def.NativeSettlement != nil {
+			return bid, fresh, nil
+		}
 		return bid, fresh, ErrNativeSourceFrameUnavailable
 	}
 	priority, ok := nativeSourcePriorityFloor(goal)
@@ -474,16 +510,18 @@ func nativeSourceHumanObservedBid(ctx context.Context, observation State, visibl
 		return bid, fresh, ErrNativeSourceFrameUnavailable
 	}
 	facts := retail.BidFacts{PretestPassed: true, IncursionAllowed: true, TargetOwner: -1, Special: a.Class&retail.ClassSpecial != 0, MinimumMovement: unit.NativeMovement.Current}
-	switch {
-	case goal.Evaluation.Explore != nil:
+	preparedRoute := func() *preparedMovementRoute {
 		order := MovementOrder{PlayerID: p.Callback.Actor, UnitID: unit.ID, ArmyID: army.ID, UnitIDs: slices.Clone(army.UnitIDs), TileID: unit.TileID, TargetX: goal.X, TargetY: goal.Y}
 		allowance := def.Movement
 		if allowance < 1 {
 			allowance = r.Starter.Movement
 		}
 		group := movementRouteGroup{movers: []*Unit{unit}, domains: movementDomains(observation, *unit), armyMax: max(1, allowance), allAir: unit.Domain == DomainAir, pretty: true}
-		route := &preparedMovementRoute{state: observation, known: observation, order: order, runtime: r, visible: visible, spatial: prepareMovementSpatialIndex(observation, p.Callback.Actor, r), group: group}
-		_, known, err := nativeSourceExplorePreparedStep(ctx, route)
+		return &preparedMovementRoute{state: observation, known: observation, order: order, runtime: r, visible: visible, spatial: routing.spatialIndex(observation, p.Callback.Actor, r), group: group}
+	}
+	switch {
+	case goal.Evaluation.Explore != nil:
+		_, known, err := nativeSourceExplorePrepared(ctx, preparedRoute(), true)
 		if err != nil || !known {
 			return bid, fresh, err
 		}
@@ -494,10 +532,27 @@ func nativeSourceHumanObservedBid(ctx context.Context, observation State, visibl
 		dx, dy := observation.TileDelta(from, Tile{X: goal.X, Y: goal.Y})
 		facts.SquaredDistance = float64(dx*dx + dy*dy)
 	case goal.Evaluation.Settlement != nil:
-		tile, ok := tileByID(observation, unit.TileID)
-		if !ok || !visible[tile.ID] || tile.X != goal.X || tile.Y != goal.Y || tile.OwnerID != "" || !foundingSiteAvailable(observation, tile) || !hasEffect(unit.Effects, EffectSettler) || def.NativeSettlement == nil || !def.NativeSettlement.Land || d.Order.ID != "ORDER_SETTLE" || unit.FirstMove == nil {
+		if def.NativeSettlement == nil || d.Order.ID != "ORDER_SETTLE" {
 			return bid, fresh, ErrNativeSourceFrameUnavailable
 		}
+		if !nativeSourceSettlementCapability(def.NativeSettlement, d.Targets) || !hasEffect(unit.Effects, EffectSettler) {
+			return bid, fresh, nil
+		}
+		origin, originKnown := tileByID(observation, unit.TileID)
+		target, targetKnown := nativeSourceSettlementPosition(observation, goal)
+		if !originKnown || !targetKnown || unit.FirstMove == nil {
+			return bid, fresh, ErrNativeSourceFrameUnavailable
+		}
+		if origin.ID != target.ID {
+			_, ready, err := nativeSourceSettlementRoute(ctx, preparedRoute(), target)
+			if err != nil || !ready {
+				return bid, fresh, err
+			}
+		} else if !visible[target.ID] || target.OwnerID != "" || !nativeObservedFoundingSite(observation, visible, p.Callback.Actor, target) {
+			return bid, fresh, nil
+		}
+		dx, dy := observation.TileDelta(origin, target)
+		facts.SquaredDistance = float64(dx)*float64(dx) + float64(dy)*float64(dy)
 		if !*unit.FirstMove {
 			if err := validateNativeExecutingArmyReadiness(&observation, unit, r); err != nil {
 				return bid, fresh, err
@@ -612,6 +667,18 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 	if err != nil {
 		return fmt.Errorf("human Sort route observation: %w", err)
 	}
+	var replayRefs *nativeSchedulerReferenceValidator
+	var explore *nativeExploreStaticPreparation
+	var routing *nativeHumanSortRoutePreparation
+	// Background replay has no caller callbacks between goals. A live context
+	// can run caller code (even via Err), so retain its fresh per-goal reads.
+	if ctx == context.Background() {
+		replayRefs = newNativeSchedulerReferenceValidator(state, actor, r)
+		replayRefs.bindValidatedCursor(cursor)
+		explore = &nativeExploreStaticPreparation{runtime: r, rulesHash: state.Rules.ContentHash, program: program, goalPolicies: policies}
+		explore.bindComposedStrategy(program, p.Strategy, strategy)
+		routing = &nativeHumanSortRoutePreparation{}
+	}
 	var goals []retail.AllocationGoal
 	var bids []retail.AllocationBid
 	var strengths []retail.AllocationStrength
@@ -629,24 +696,28 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 		if nativeSourceUnrankedGoal(g) {
 			continue
 		}
+		refs := replayRefs
+		if refs == nil {
+			refs = newNativeSchedulerReferenceValidator(state, actor, r)
+		}
 		var mapRef NativeSourceCallbackReference
 		var retained rules.OriginalAIRetainedStrategy
 		switch {
 		case e.Explore != nil:
 			mapRef = e.Explore.MapCallback
 			retained = e.Explore.Strategy
-			err = validateNativeSourceExploreDecision(state, actor, g, r)
+			err = validateNativeSourceExploreDecisionWithRefs(g, explore, refs)
 		case e.Settlement != nil:
 			mapRef = e.Settlement.MapCallback
 			retained = e.Settlement.Strategy
-			err = validateNativeSourceSettlementEvaluation(state, actor, g, r)
+			err = validateNativeSourceSettlementEvaluationWithRefs(g, refs)
 			if err == nil {
 				err = validateNativeSourceSettlementDecision(state, g, r)
 			}
 		case e.City != nil:
 			mapRef = e.City.MapCallback
 			retained = e.City.Strategy
-			err = validateNativeSourceCityEvaluation(state, actor, g, r)
+			err = validateNativeSourceCityEvaluationWithRefs(g, refs)
 		default:
 			return ErrNativeSourceFrameUnavailable
 		}
@@ -670,7 +741,7 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 			continue
 		}
 		for _, squad := range input.Squads {
-			bid, fresh, err := nativeSourceHumanObservedBid(ctx, observation, visible, p, g, squad, d, strategy, r)
+			bid, fresh, err := nativeSourceHumanObservedBid(ctx, observation, visible, p, g, squad, d, strategy, r, routing)
 			if err != nil {
 				return fmt.Errorf("retained human source bid %s/%s: %w", g.TypeID, squad.ID, err)
 			}

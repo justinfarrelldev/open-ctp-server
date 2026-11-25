@@ -6,10 +6,12 @@ import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 // not change tile identity/coordinates/order. Replacing the slice rebuilds these
 // integer handles. NEVER retain this across commands, loaders or world edits.
 type movementRouteGeometry struct {
-	ambiguous   bool // legacy duplicate IDs/coordinates require ordinary semantics
-	tiles       []Tile
-	byID        map[string]int
-	coordinates map[[2]int]int
+	ambiguous           bool // legacy duplicate IDs/coordinates require ordinary semantics
+	negativeCoordinates bool
+	maxX, maxY          int
+	tiles               []Tile
+	byID                map[string]int
+	coordinates         map[[2]int]int
 }
 
 func prepareMovementRouteGeometry(s State, previous *movementRouteGeometry) *movementRouteGeometry {
@@ -17,7 +19,10 @@ func prepareMovementRouteGeometry(s State, previous *movementRouteGeometry) *mov
 		return previous
 	}
 	result := &movementRouteGeometry{tiles: s.Tiles, byID: make(map[string]int, len(s.Tiles)), coordinates: make(map[[2]int]int, len(s.Tiles))}
-	for n, tile := range s.Tiles {
+	for n := range s.Tiles {
+		tile := &s.Tiles[n]
+		result.maxX, result.maxY = max(result.maxX, tile.X), max(result.maxY, tile.Y)
+		result.negativeCoordinates = result.negativeCoordinates || tile.X < 0 || tile.Y < 0
 		if _, exists := result.byID[tile.ID]; exists {
 			result.ambiguous = true
 		} else {
@@ -42,14 +47,15 @@ type movementRouteGroup struct {
 // Prepared for ONE current step: budgets/detection/ownership/ZOC are never
 // borrowed from the previous step's preparation, even on a cached direct prefix.
 type preparedMovementRoute struct {
-	path    []string // actual full-search target path; never a command/permission
-	state   State
-	order   MovementOrder
-	runtime *rules.RuntimeRules
-	visible map[string]bool
-	known   State
-	spatial *movementSpatialIndex
-	group   movementRouteGroup
+	avoidForeignTerritory bool     // own/neutral settlement routing; not a movement authority rule
+	path                  []string // actual full-search target path; never a command/permission
+	state                 State
+	order                 MovementOrder
+	runtime               *rules.RuntimeRules
+	visible               map[string]bool
+	known                 State
+	spatial               *movementSpatialIndex
+	group                 movementRouteGroup
 }
 
 func prepareMovementRoute(s State, order MovementOrder, runtime *rules.RuntimeRules, geometry *movementRouteGeometry) (*preparedMovementRoute, bool) {

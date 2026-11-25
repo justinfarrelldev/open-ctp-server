@@ -229,15 +229,22 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 	}
 	player, _ := playerByIDValue(*trial.state, s.actor)
 	slot := &trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+	moved := nativeSourceMovedCycles(s.actor, slot.Work, ref)
+	clearOnly := nativeSourceClearOnlyCycles(*trial.state, s.actor, slot.Work, ref)
+	written := nativeSourceHumanMatchingCurrent(*trial.state, s.actor, slot.Work, ref) || nativeSourceRetainedFoundingCurrent(*trial.state, s.actor, slot.Work, ref)
 	for _, goal := range slot.Goals {
 		// A ranked target is not an empty allocation. Its positive producer
 		// must route through actual bids/commit/task execution, never disappear
 		// through this no-ranked-goal compatibility branch.
-		if !nativeSourceUnrankedGoal(goal) && !nativeSourceClearOnlyCycles(*trial.state, s.actor, slot.Work, ref) && !nativeSourceMovedCycles(*trial.state, s.actor, slot.Work, ref) && !nativeSourceHumanMatchingCurrent(*trial.state, s.actor, slot.Work, ref) && !nativeSourceRetainedFoundingCurrent(*trial.state, s.actor, slot.Work, ref) && !(nativeSourceMatchingFounded(*trial.state, s.actor, slot.Work) && slot.Work.TotalAgents == 0 && slot.Work.CommittedAgents == 0 && len(slot.Work.Squads) == 0 && len(slot.Work.NewSquads) == 0 && len(slot.Work.Matches) == 0) {
+		if !nativeSourceUnrankedGoal(goal) && !clearOnly && !moved && !written && !(nativeSourceMatchingFounded(*trial.state, s.actor, slot.Work) && slot.Work.TotalAgents == 0 && slot.Work.CommittedAgents == 0 && len(slot.Work.Squads) == 0 && len(slot.Work.NewSquads) == 0 && len(slot.Work.Matches) == 0) {
 			return false, fmt.Errorf("ranked source MatchResources task execution: %w", ErrNativeSourceTurnCallbacksUnavailable)
 		}
 	}
-	if !nativeSourceClearOnlyCycles(*trial.state, s.actor, slot.Work, ref) && !nativeSourceMovedCycles(*trial.state, s.actor, slot.Work, ref) && !nativeSourceHumanMatchingCurrent(*trial.state, s.actor, slot.Work, ref) && !nativeSourceRetainedFoundingCurrent(*trial.state, s.actor, slot.Work, ref) {
+	if moved {
+		if err := trial.replayNativeSourceMovedCycle(slot, ref); err != nil {
+			return false, err
+		}
+	} else if !clearOnly && !written {
 		// Actual source Match_Resources(isRobot): no plans/eligible ranked
 		// goals means no commitments or undercommitted-goal release.
 		allocation, err := retail.Allocate(s.ctx, retail.AllocationInput{Goals: []retail.AllocationGoal{}, Squads: slot.Work.Squads, Previous: slot.Work.Matches})
@@ -247,7 +254,7 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 		if len(allocation.Plans) != 0 || len(allocation.Committed) != 0 || allocation.Needed != (retail.Strength{}) {
 			return false, ErrNativeSourceFrameUnavailable
 		}
-	} else if nativeSourceHumanMatchingCurrent(*trial.state, s.actor, slot.Work, ref) || nativeSourceRetainedFoundingCurrent(*trial.state, s.actor, slot.Work, ref) {
+	} else if written {
 		if err := validateNativeSourceMatchingWork(*trial.state, s.actor, slot.Work, s.runtime); err != nil {
 			return false, err
 		}

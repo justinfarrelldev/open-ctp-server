@@ -147,6 +147,9 @@ func (p *preparedMovementRoute) search() (Tile, bool) {
 		sort.Strings(neighbors)
 		for _, id := range neighbors {
 			to := tiles[id]
+			if p.avoidForeignTerritory && to.OwnerID != "" && to.OwnerID != order.PlayerID {
+				continue
+			}
 			if !spatial.canEnter(known, runtime, order.PlayerID, movers, domains, to) {
 				continue
 			}

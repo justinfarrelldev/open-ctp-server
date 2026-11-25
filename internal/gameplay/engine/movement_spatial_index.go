@@ -8,6 +8,7 @@ import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 type movementSpatialIndex struct {
 	sourceCells *SourceMovementCellReader
 	sourceError error
+	geometry    *movementRouteGeometry
 	legacy      bool
 	actor       string
 	tiles       []Tile
@@ -24,7 +25,7 @@ func prepareMovementSpatialIndex(state State, actor string, runtime *rules.Runti
 }
 
 func prepareMovementSpatialIndexWithGeometry(state State, actor string, runtime *rules.RuntimeRules, geometry *movementRouteGeometry) *movementSpatialIndex {
-	index := &movementSpatialIndex{legacy: geometry.ambiguous, actor: actor, tiles: state.Tiles, byID: geometry.byID, coordinates: geometry.coordinates, enemies: map[string]bool{}, occupants: map[string]int{}, cityOwners: map[string]string{}, zoc: map[string]bool{}}
+	index := &movementSpatialIndex{geometry: geometry, legacy: geometry.ambiguous, actor: actor, tiles: state.Tiles, byID: geometry.byID, coordinates: geometry.coordinates, enemies: map[string]bool{}, occupants: map[string]int{}, cityOwners: map[string]string{}, zoc: map[string]bool{}}
 	index.sourceCells, index.sourceError = PrepareSourceMovementCells(state, runtime, actor)
 	for _, city := range state.Cities {
 		if _, exists := index.cityOwners[city.TileID]; !exists {

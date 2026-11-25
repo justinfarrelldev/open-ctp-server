@@ -39,6 +39,10 @@ func nativeSourceExploreStep(ctx context.Context, state State, actor string, goa
 // Pure search over one owned prepared observation; neither routes nor retained
 // historical observations admit an ordinary movement body.
 func nativeSourceExplorePreparedStep(ctx context.Context, route *preparedMovementRoute) (Tile, bool, error) {
+	return nativeSourceExplorePrepared(ctx, route, false)
+}
+
+func nativeSourceExplorePrepared(ctx context.Context, route *preparedMovementRoute, reachabilityOnly bool) (Tile, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return Tile{}, false, err
 	}
@@ -61,6 +65,15 @@ func nativeSourceExplorePreparedStep(ctx context.Context, route *preparedMovemen
 	origin, present := tileByID(state, unit.TileID)
 	if !present {
 		return Tile{}, false, ErrNativeSourceFrameUnavailable
+	}
+	// A historical bid needs only a yes/no. Once one valid prefix exists,
+	// preference cannot change that result: every replacement is subject to
+	// the same ownership and movement checks. This shortcut never chooses a
+	// physical move and only executes within an immutable background replay.
+	if reachabilityOnly && ctx == context.Background() {
+		if admitted, err := nativeExploreStepAllowed(state, r, *unit, step); err == nil && admitted {
+			return step, true, nil
+		}
 	}
 	explored := map[string]bool{}
 	for _, seen := range state.Fog {
@@ -105,12 +118,7 @@ func nativeSourceExplorePreparedStep(ctx context.Context, route *preparedMovemen
 		if !affordable {
 			continue
 		}
-		gain := 0
-		for _, point := range state.Tiles {
-			if !explored[point.ID] && state.TileDistance(candidate, point) <= max(2, unit.VisibilityRange) {
-				gain++
-			}
-		}
+		gain := nativeExplorationGain(state, route.spatial, candidate, explored, max(2, unit.VisibilityRange))
 		d := distance(candidate)
 		if gain > bestGain || gain == bestGain && (d < bestDistance || d == bestDistance && candidate.ID < step.ID) {
 			step, bestGain, bestDistance = candidate, gain, d
@@ -125,11 +133,61 @@ func nativeSourceExplorePreparedStep(ctx context.Context, route *preparedMovemen
 	if !known {
 		return Tile{}, false, nil
 	}
-	_, admitted, err := unitMovementRemaining(*unit, UnitStepCost(r.Movement.RetailMovementVersion, unit.Domain, cost), unit.FirstMove)
+	admitted, err := nativeExploreMovementAllowance(r, *unit, cost)
 	if err != nil {
 		return Tile{}, false, err
 	}
 	return step, admitted, ctx.Err()
+}
+
+func nativeExploreStepAllowed(state State, r *rules.RuntimeRules, unit Unit, step Tile) (bool, error) {
+	if step.OwnerID != "" && step.OwnerID != unit.OwnerID {
+		return false, nil
+	}
+	cost, known := terrainCost(state, r, step.ID)
+	if !known {
+		return false, nil
+	}
+	return nativeExploreMovementAllowance(r, unit, cost)
+}
+
+func nativeExploreMovementAllowance(r *rules.RuntimeRules, unit Unit, cost int) (bool, error) {
+	_, admitted, err := unitMovementRemaining(unit, UnitStepCost(r.Movement.RetailMovementVersion, unit.Domain, cost), unit.FirstMove)
+	return admitted, err
+}
+
+// Count known exploration geometry within Manhattan vision range. Large
+// radii, duplicate coordinates and tiny wrapped axes retain the exact scan.
+func nativeExplorationGain(state State, spatial *movementSpatialIndex, candidate Tile, explored map[string]bool, radius int) int {
+	grid := state.Topology
+	if spatial != nil && spatial.geometry != nil && grid != nil && radius >= 0 && radius <= 8 {
+		g := spatial.geometry
+		if len(g.tiles) == len(state.Tiles) && len(state.Tiles) > 2*radius*(radius+1)+1 && &g.tiles[0] == &state.Tiles[0] &&
+			!g.ambiguous && !g.negativeCoordinates && g.maxX < grid.Width && g.maxY < grid.Height &&
+			candidate.X >= 0 && candidate.X < grid.Width && candidate.X <= math.MaxInt-radius &&
+			candidate.Y >= 0 && candidate.Y < grid.Height && candidate.Y <= math.MaxInt-radius &&
+			(!grid.WrapX() || grid.Width > 2*radius) && (!grid.WrapY() || grid.Height > 2*radius) {
+			gain := 0
+			for dx := -radius; dx <= radius; dx++ {
+				limit := radius - absInt(dx)
+				for dy := -limit; dy <= limit; dy++ {
+					point, ok := state.coordinate(candidate.X+dx, candidate.Y+dy)
+					if n, found := g.coordinates[point]; ok && found && !explored[state.Tiles[n].ID] {
+						gain++
+					}
+				}
+			}
+			return gain
+		}
+	}
+	gain := 0
+	for n := range state.Tiles {
+		point := &state.Tiles[n]
+		if !explored[point.ID] && state.TileDistance(candidate, *point) <= radius {
+			gain++
+		}
+	}
+	return gain
 }
 
 func nativeSourceExploreBid(ctx context.Context, state State, actor string, goal NativeSourceGoal, squad retail.AllocationSquad, definition goalpolicy.OriginalGoalPolicy, strategy *rules.OriginalAIEffectiveRecord, r *rules.RuntimeRules) (retail.AllocationBid, retail.AllocationStrength, error) {

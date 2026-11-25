@@ -102,7 +102,7 @@ func nativeSourceSettlementEvaluationValues(ctx context.Context, in NativeSource
 func nativeSourceSettlementEvaluationRange(ctx context.Context, in NativeSourceSettlementEvaluation, definition goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) (NativeSourcePriorityBounds, retail.Strength, error) {
 	var zero retail.Strength
 	var bounds NativeSourcePriorityBounds
-	if (in.ChokePointUnknown && in.Facts.ChokePoint) || !in.Facts.Settlement || (in.ForeignSquaredBound == nil) != in.Facts.NoEligibleForeigner || in.Facts.Complete || in.Facts.ThreatenBonus != 0 || in.Facts.Unexplored || !in.Facts.CanUseSea || in.Facts.TargetWater || definition.Targets != retail.GoalTargetSettleLand {
+	if (in.ChokePointUnknown && in.Facts.ChokePoint) || !in.Facts.Settlement || (in.ForeignSquaredBound == nil) != in.Facts.NoEligibleForeigner || in.Facts.Complete || in.Facts.ThreatenBonus != 0 || in.Facts.Unexplored || !nativeSourceSettlementGoalKind(definition.Targets) || in.Facts.TargetWater != (definition.Targets == retail.GoalTargetSettleSea) || !in.Facts.TargetWater && !in.Facts.CanUseSea {
 		return bounds, zero, fmt.Errorf("unsupported source settlement priority inputs")
 	}
 	_, strategy, err := program.AdvanceRetainedStrategy(in.Strategy, nil)
@@ -182,8 +182,21 @@ func (s *nativeSourceResolutionSession) observeNativeSourceSettlementEvaluation(
 	if err := s.ctx.Err(); err != nil {
 		return nil, err
 	}
-	if definition.Targets != retail.GoalTargetSettleLand {
+	if !nativeSourceSettlementGoalKind(definition.Targets) {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	water := definition.Targets == retail.GoalTargetSettleSea
+	canUseSea := true
+	if water {
+		var known bool
+		var err error
+		canUseSea, known, err = ownNativeCanSettleWater(*s.state, s.actor, s.runtime)
+		if err != nil {
+			return nil, err
+		}
+		if !known {
+			return nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
 	}
 	cursor, err := nativeParticipantCursorFor(*s.state, s.actor, s.runtime)
 	if err != nil {
@@ -206,12 +219,6 @@ func (s *nativeSourceResolutionSession) observeNativeSourceSettlementEvaluation(
 		}
 	}
 	if tileID == "" || cell.ValueIncomplete || !MovementSight(*s.state, s.actor, true)[tileID] {
-		return nil, ErrNativeSourceTurnCallbacksUnavailable
-	}
-	// City-growth penalties belong to their actual source cache update and
-	// owning strategy. This first-settlement path must not rebuild missing
-	// historical penalties from a current city census.
-	if len(frame.Cities) != 0 {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	cells := []retail.ChokeObservedCell{}
@@ -240,47 +247,81 @@ func (s *nativeSourceResolutionSession) observeNativeSourceSettlementEvaluation(
 	if err != nil {
 		return nil, err
 	}
-	// With no observed cities there is no city-growth penalty to reconstruct.
-	// GetValue consumes the current footprint, not selection's continent bonus
-	// or the older target-generation score.
-	candidates, err := retail.EvaluateSettlementCandidates(s.ctx, frame, area, 0)
+	program, err := s.runtime.NativeController.Program()
 	if err != nil {
 		return nil, err
 	}
-	for _, c := range candidates {
-		if c.X != goal.X || c.Y != goal.Y {
-			continue
-		}
-		if !c.CanSettle || !c.Land || c.Value == nil || c.BasedOnMemory {
-			return nil, ErrNativeSourceTurnCallbacksUnavailable
-		}
-		if cell.Threat > math.MaxInt32 || analysis.Maxima.Threat > math.MaxInt32 {
-			return nil, fmt.Errorf("source priority threat exceeds checked width")
-		}
-		input := &NativeSourceSettlementEvaluation{ChokePointUnknown: chokeUnknown, MapCallback: analysis.Callback, Strategy: cursor.CurrentStrategy, Estimated: analysis.Incomplete || cell.Estimated || analysis.Maxima.Estimated, Facts: NativeSourcePriorityFacts{CanUseSea: true, NoEligibleForeigner: true, Threat: int32(cell.Threat), MaxThreat: int32(analysis.Maxima.Threat), EnemyValue: float64(cell.EnemyValue), MaxEnemyValue: float64(analysis.Maxima.EnemyValue), AlliedValue: float64(cell.AlliedValue), MaxAlliedValue: float64(analysis.Maxima.AlliedValue), Power: float64(cell.Power), MaxPower: float64(analysis.Maxima.Power), ChokePoint: choke, Settlement: true, SettlementValue: *c.Value}}
-		input.Facts.NoEligibleForeigner = nativeSourceNoEligibleForeigner(*s.state, s.actor)
-		if !input.Facts.NoEligibleForeigner {
-			bound, err := nativeSourcePublicForeignSquaredBound(*s.state)
-			if err != nil {
-				return nil, err
-			}
-			input.ForeignSquaredBound = &bound
-		}
-		input = cloneNativeSourceSettlementEvaluation(input)
-		program, err := s.runtime.NativeController.Program()
+	distance := int64(0)
+	if len(frame.Cities) > 0 {
+		strategy, err := program.Strategy(cursor.CurrentStrategy.Base, cursor.CurrentStrategy.Overlays)
 		if err != nil {
 			return nil, err
 		}
-		bounds, needed, err := nativeSourceSettlementEvaluationRange(s.ctx, *input, definition, program)
+		distance, err = nativeSettlementScalar(strategy, "MinSettleDistance")
 		if err != nil {
 			return nil, err
 		}
-		if input.ForeignSquaredBound != nil || input.ChokePointUnknown {
-			return &NativeSourceGoalEvaluation{Callback: ref, PriorityBounds: &bounds, Needed: &needed, Settlement: input, Unavailable: nativeSourceSettlementUnavailable(*input)}, nil
-		}
-		return &NativeSourceGoalEvaluation{Callback: ref, RawPriority: &bounds.Min, Needed: &needed, Settlement: input}, nil
 	}
-	return nil, ErrNativeSourceTurnCallbacksUnavailable
+	value, err := nativeObservedSettlementFootprint(s.ctx, frame, area, goal.X, goal.Y, distance, water)
+	if err != nil {
+		return nil, err
+	}
+	if cell.Threat > math.MaxInt32 || analysis.Maxima.Threat > math.MaxInt32 {
+		return nil, fmt.Errorf("source priority threat exceeds checked width")
+	}
+	// Current own/visible city penalties are an observer estimate, not the
+	// original hidden SettleMap cache populated under prior owner strategies.
+	currentCity := slices.ContainsFunc(frame.Cities, func(city retail.SettlementObservedCity) bool { return !city.Stale })
+	input := &NativeSourceSettlementEvaluation{ChokePointUnknown: chokeUnknown, MapCallback: analysis.Callback, Strategy: cursor.CurrentStrategy, Estimated: currentCity || analysis.Incomplete || cell.Estimated || analysis.Maxima.Estimated, Facts: NativeSourcePriorityFacts{CanUseSea: canUseSea, TargetWater: water, NoEligibleForeigner: nativeSourceNoEligibleForeigner(*s.state, s.actor), Threat: int32(cell.Threat), MaxThreat: int32(analysis.Maxima.Threat), EnemyValue: float64(cell.EnemyValue), MaxEnemyValue: float64(analysis.Maxima.EnemyValue), AlliedValue: float64(cell.AlliedValue), MaxAlliedValue: float64(analysis.Maxima.AlliedValue), Power: float64(cell.Power), MaxPower: float64(analysis.Maxima.Power), ChokePoint: choke, Settlement: true, SettlementValue: value}}
+	if !input.Facts.NoEligibleForeigner {
+		bound, err := nativeSourcePublicForeignSquaredBound(*s.state)
+		if err != nil {
+			return nil, err
+		}
+		input.ForeignSquaredBound = &bound
+	}
+	input = cloneNativeSourceSettlementEvaluation(input)
+	priority, needed, err := nativeSourceSettlementEvaluationRange(s.ctx, *input, definition, program)
+	if err != nil {
+		return nil, err
+	}
+	if input.ForeignSquaredBound != nil || input.ChokePointUnknown {
+		return &NativeSourceGoalEvaluation{Callback: ref, PriorityBounds: &priority, Needed: &needed, Settlement: input, Unavailable: nativeSourceSettlementUnavailable(*input)}, nil
+	}
+	return &NativeSourceGoalEvaluation{Callback: ref, RawPriority: &priority.Min, Needed: &needed, Settlement: input}, nil
+}
+
+// Use the same authorized footprint as target generation, with no continent
+// bonus and no invented value for stale or incomplete cells. A small query
+// window scores only the requested site and its immediate candidates.
+func nativeObservedSettlementFootprint(ctx context.Context, frame retail.SettlementObservation, area *retail.EmpireBounds, x, y int, minimumDistance int64, water bool) (float64, error) {
+	if area == nil || !area.Contains(x, y) {
+		return 0, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	observed := false
+	for _, cell := range frame.Cells {
+		if cell.X == x && cell.Y == y {
+			observed = cell.LandKnown && cell.Land != water && !cell.Stale
+			break
+		}
+	}
+	if !observed {
+		return 0, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	window, err := retail.NewEmpireBounds(frame.Grid, x, y, 1)
+	if err != nil {
+		return 0, err
+	}
+	candidates, err := retail.EvaluateSettlementCandidates(ctx, frame, window, minimumDistance)
+	if err != nil {
+		return 0, err
+	}
+	for _, c := range candidates {
+		if c.X == x && c.Y == y && c.CanSettle && c.Land != water && c.Value != nil && !c.BasedOnMemory {
+			return *c.Value, nil
+		}
+	}
+	return 0, ErrNativeSourceTurnCallbacksUnavailable
 }
 
 func validateNativeSourceSettlementEvaluation(state State, actor string, goal NativeSourceGoal, runtime *rules.RuntimeRules) error {

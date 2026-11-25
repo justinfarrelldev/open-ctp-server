@@ -37,7 +37,10 @@ func nativeSourceHumanSortGoalMap(p *NativeSourceHumanSortProvenance, g NativeSo
 			continue
 		}
 		v, m := cell.Values, p.Map.Maxima
-		if v.ValueIncomplete || m.ValueIncomplete || int64(f.Threat) != v.Threat || int64(f.MaxThreat) != m.Threat || f.EnemyValue != float64(v.EnemyValue) || f.MaxEnemyValue != float64(m.EnemyValue) || f.AlliedValue != float64(v.AlliedValue) || f.MaxAlliedValue != float64(m.AlliedValue) || f.Power != float64(v.Power) || f.MaxPower != float64(m.Power) || estimated != (p.Map.Incomplete || v.Estimated || m.Estimated) {
+		// Retain the observer estimate for a populated settlement footprint.
+		// Cities are the recorded current own/visible centers, not live state.
+		wantEstimated := p.Map.Incomplete || v.Estimated || m.Estimated || (e.Settlement != nil && len(p.Cities) > 0)
+		if v.ValueIncomplete || m.ValueIncomplete || int64(f.Threat) != v.Threat || int64(f.MaxThreat) != m.Threat || f.EnemyValue != float64(v.EnemyValue) || f.MaxEnemyValue != float64(m.EnemyValue) || f.AlliedValue != float64(v.AlliedValue) || f.MaxAlliedValue != float64(m.AlliedValue) || f.Power != float64(v.Power) || f.MaxPower != float64(m.Power) || estimated != wantEstimated {
 			return ErrNativeSourceFrameUnavailable
 		}
 		return nil

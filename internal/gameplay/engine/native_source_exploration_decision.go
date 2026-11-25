@@ -275,12 +275,7 @@ func nativeSourcePopulatedExploreScope(state State, actor string, r *rules.Runti
 }
 
 func validateNativeSourceExploreDecision(state State, actor string, goal NativeSourceGoal, r *rules.RuntimeRules) error {
-	preparation := nativeExploreStaticPreparation{runtime: r, rulesHash: state.Rules.ContentHash}
-	return validateNativeSourceExploreDecisionPrepared(state, actor, goal, r, &preparation)
-}
-
-func validateNativeSourceExploreDecisionPrepared(state State, actor string, goal NativeSourceGoal, r *rules.RuntimeRules, preparation *nativeExploreStaticPreparation) error {
-	return validateNativeSourceExploreDecisionWithRefs(goal, preparation, newNativeSchedulerReferenceValidator(state, actor, r))
+	return validateNativeSourceExploreDecisionWithRefs(goal, nil, newNativeSchedulerReferenceValidator(state, actor, r))
 }
 
 func validateNativeSourceExploreDecisionWithRefs(goal NativeSourceGoal, preparation *nativeExploreStaticPreparation, refs *nativeSchedulerReferenceValidator) error {
@@ -369,11 +364,9 @@ func nativeSourceDecisionNeeded(goal NativeSourceGoal) *retail.Strength {
 	return goal.Evaluation.Needed
 }
 
-// This preparation lives only inside one read-only scheduler-work validation.
-// Its runtime and rules pin are fixed by that invocation, not looked up by a
-// revision/hash permission cache. All source references and Program raw checks
-// still run at both validation sites. Only successful immutable compilation is
-// retained, lazily at its original error position; no actor/world result is kept.
+// This preparation lives only inside one read-only scheduler validation with
+// fixed runtime inputs. Every source reference and Program raw check still runs.
+// Retain only successful immutable compilations; no actor/world result is kept.
 type nativeExploreStaticPreparation struct {
 	runtime         *rules.RuntimeRules
 	rulesHash       string
@@ -402,10 +395,14 @@ func (p *nativeExploreStaticPreparation) strategy(program *rules.OriginalAIProgr
 	}
 	_, effective, err := program.AdvanceRetainedStrategy(key, nil)
 	if err == nil && p != nil {
-		p.strategyKey = key
-		p.strategyKey.Overlays = slices.Clone(key.Overlays)
-		p.strategyProgram = program
-		p.effective = effective
+		p.bindComposedStrategy(program, key, effective)
 	}
 	return effective, err
+}
+
+func (p *nativeExploreStaticPreparation) bindComposedStrategy(program *rules.OriginalAIProgram, key rules.OriginalAIRetainedStrategy, effective *rules.OriginalAIEffectiveRecord) {
+	p.strategyKey = key
+	p.strategyKey.Overlays = slices.Clone(key.Overlays)
+	p.strategyProgram = program
+	p.effective = effective
 }

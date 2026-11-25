@@ -1,9 +1,11 @@
 package engine
 
 import (
+	"context"
 	"slices"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 func nativePendingCreatedArmy(state State, actor, armyID string) bool {
@@ -63,6 +65,40 @@ func nativeSourceCreatedArmyInputs(state State, e NativeSourceEvent) error {
 	}
 	return nil
 }
+
+// CreatedArmy does not need an escort for a non-settler, a human, or a
+// peacefully registered owned settler. A real wartime escort decision stays
+// separate; missing war facts are not evidence of peace.
+func nativeCreatedArmyEscortAdmission(ctx context.Context, state State, actor string, ability *rules.RuntimeNativeUnitSettlement, runtime *rules.RuntimeRules) error {
+	if ctx == nil || ability == nil {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !ability.Land && !ability.Water && !ability.Mountain && !ability.Space {
+		return nil
+	}
+	player, known := playerByIDValue(state, actor)
+	if !known {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if player.Controller == ControllerHuman {
+		return nil
+	}
+	if runtime == nil {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	warCount, err := nativeSourceOwnAtWarCount(ctx, state, actor, runtime)
+	if err != nil {
+		return err
+	}
+	if warCount != 0 {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	return nil
+}
+
 func (s *nativeSourceResolutionSession) runNativeSourceCreatedArmy() error {
 	trial, check, err := s.ownedCallbackTrial()
 	if err != nil {
@@ -88,8 +124,11 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreatedArmy() error {
 		return ErrNativeSourceFrameUnavailable
 	}
 	d, known := trial.runtime.Unit(u.TypeID)
-	if !known || d.NativeSettlement == nil || d.NativeSettlement.Land || d.NativeSettlement.Water || d.NativeSettlement.Mountain || d.NativeSettlement.Space {
+	if !known {
 		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if err := nativeCreatedArmyEscortAdmission(trial.ctx, *trial.state, s.actor, d.NativeSettlement, trial.runtime); err != nil {
+		return err
 	}
 	program, err := trial.runtime.NativeController.Program()
 	if err != nil {

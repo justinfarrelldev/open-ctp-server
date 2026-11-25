@@ -128,7 +128,10 @@ func nativeSourceSettlementObservation(ctx context.Context, state State, actor s
 			return frame, fmt.Errorf("unknown own observed settlement handle")
 		}
 		stale := !visible[seen.TileID]
-		if seen.CityID != "" {
+		// Own current city facts take precedence over stale fog at the same
+		// site, even when actual current terrain sight is unavailable.
+		ownCity := currentCities[seen.TileID].OwnerID == actor
+		if seen.CityID != "" && (!stale || !ownCity) {
 			if seen.CityOwnerID == "" || seen.CityPopulation != nil && *seen.CityPopulation < 0 {
 				return frame, fmt.Errorf("invalid observed settlement city facts")
 			}
