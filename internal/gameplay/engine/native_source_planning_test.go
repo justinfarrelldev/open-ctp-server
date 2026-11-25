@@ -133,6 +133,75 @@ func TestNativeSourceHybridPlanningReplayRejectsUnjoinedHandoffAtomically(t *tes
 	}
 }
 
+func TestNativeSourceHybridConflictPassEndsSelectedHumanAndQueuesNextBegin(t *testing.T) {
+	sources := fixtureSources()
+	state := enterNativeSourceHybridConflictFixture(t, nativeSourcePlanningHandoffFixture(t), sources)
+	before := state.NativeSourceTurn.Events.Consumed
+	next, events, _, err := Apply(state, Command{SchemaVersion: CommandSchemaV1, ID: "conflict-pass", ActorPlayerID: "conflict-first", Type: CommandPass}, state.Rules, sources)
+	if err != nil || len(events) != 1 || events[0].Type != EventNativeActorEnded || events[0].ActorPlayerID != "conflict-first" || events[0].CommandID != "conflict-pass" {
+		t.Fatalf("ordinary conflict PASS did not publish its own receipt: %v %v", err, events)
+	}
+	if next.Policy.Stage != turns.StageConflict || next.Policy.ComponentIndex != state.Policy.ComponentIndex || next.Phase.Turn != state.Phase.Turn || next.Phase.ResolutionLocked || next.AsTurnPolicyState().ActivePlayer() != "conflict-peer" {
+		t.Fatal("ordinary conflict PASS changed phase/year instead of advancing the active conflict actor")
+	}
+	ended := nationForID(&next, "nation-conflict-first").NativeEconomy
+	if flags := ended.TurnFlags; !flags.IsTurnOver || flags.LastEnd == nil || flags.LastEnd.Actor != "conflict-first" || flags.LastEnd.EventKind != NativeSourceEventEndTurn || flags.LastEnd.FrameTurn != state.Phase.Turn || !ended.Ecology.Ended {
+		t.Fatalf("ordinary conflict PASS did not run the selected human's End: %+v", flags)
+	}
+	frontier := next.NativeSourceTurn.Events
+	if frontier.SelectedActor != "conflict-peer" || frontier.Current != nil || frontier.Consumed != before+1 || len(frontier.Queue) != 1 {
+		t.Fatalf("source End did not retain the next Begin: %+v", frontier)
+	}
+	begin := frontier.Queue[0]
+	if begin.Kind != NativeSourceEventBeginTurn || begin.Actor != "conflict-peer" || begin.Turn != state.Phase.Turn || begin.PlayerRound != 1 || *nationForID(&next, "nation-conflict-peer").NativeParticipant.SourceRound != 0 {
+		t.Fatalf("the next Begin did not retain its genuine old-round+1 arguments: %+v", begin)
+	}
+
+	positionNativeSourcePlanningAfterBegin(t, &next, "conflict-peer")
+	assertNativeSourceConflictPassUnavailable(t, next, "conflict-peer", sources)
+}
+
+func TestNativeSourceHybridConflictPassCannotSkipAnInterveningSourceSlot(t *testing.T) {
+	sources := fixtureSources()
+	// The phase's next component member is conflict-peer, but the real source
+	// next slot is conflict-bystander, who has no conflict subturn.
+	state := enterNativeSourceHybridConflictFixture(t, nativeSourcePlanningHandoffFixture(t, "conflict-bystander"), sources)
+	assertNativeSourceConflictPassUnavailable(t, state, "conflict-first", sources)
+}
+
+func assertNativeSourceConflictPassUnavailable(t *testing.T, state State, actor string, sources Sources) {
+	t.Helper()
+	before, err := CanonicalStateJSON(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldIDs := sources.IDs.(*sequenceIDs).next
+	_, events, _, err := Apply(state, Command{SchemaVersion: CommandSchemaV1, ID: "unjoined-pass", ActorPlayerID: actor, Type: CommandPass}, state.Rules, sources)
+	if !errors.Is(err, ErrNativeSourceTurnCallbacksUnavailable) || len(events) != 0 {
+		t.Fatalf("unjoined conflict PASS produced a receipt or wrong error: %v %v", err, events)
+	}
+	after, err := CanonicalStateJSON(state)
+	if err != nil || !bytes.Equal(before, after) || sources.IDs.(*sequenceIDs).next != oldIDs {
+		t.Fatal("unjoined conflict PASS mutated the old frontier", err)
+	}
+}
+
+func enterNativeSourceHybridConflictFixture(t *testing.T, state State, sources Sources) State {
+	t.Helper()
+	for _, actor := range state.Phase.ActivePlayerOrder {
+		var err error
+		state, _, _, err = Apply(state, Command{SchemaVersion: CommandSchemaV1, ID: actor + "-ready", ActorPlayerID: actor, Type: CommandRoundComplete}, state.Rules, sources)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if state.Policy.Stage != turns.StageConflict || state.AsTurnPolicyState().ActivePlayer() != "conflict-first" || state.NativeSourceTurn.Events.SelectedActor != "conflict-first" {
+		t.Fatal("fixture did not enter hybrid conflict via the planning replay handoff")
+	}
+	positionNativeSourcePlanningAfterBegin(t, &state, "conflict-first")
+	return state
+}
+
 func TestNativeSourceSequentialAndLongTurnPassStillQueueNextBegin(t *testing.T) {
 	for _, mode := range []string{turns.ModeSequential, turns.ModeLongTurn} {
 		t.Run(mode, func(t *testing.T) {
@@ -152,7 +221,7 @@ func TestNativeSourceSequentialAndLongTurnPassStillQueueNextBegin(t *testing.T) 
 
 // Component setup positions the first caller after its Begin prefix; this test
 // concerns End and the pending Begin handoff, not the full country/Begin graph.
-func nativeSourcePlanningHandoffFixture(t *testing.T) State {
+func nativeSourcePlanningHandoffFixture(t *testing.T, betweenConflictActors ...string) State {
 	t.Helper()
 	ctx := context.Background()
 	state := nativeParticipantLifecycleFixture(t)
@@ -204,7 +273,9 @@ ENDGAME_POWER_SATELLITE {}`))
 	runtime = mustNativeBirthRuntime(t, state)
 	state.Phase.Mode = turns.ModeHybrid
 	state.Tiles = []Tile{{ID: "t0", X: 0, Terrain: "TERRAIN_PLAINS", Open: true}, {ID: "t1", X: 1, Terrain: "TERRAIN_PLAINS", Open: true}}
-	for i, actor := range []string{"planner", "conflict-first", "conflict-peer"} {
+	actors := append([]string{"planner", "conflict-first"}, betweenConflictActors...)
+	actors = append(actors, "conflict-peer")
+	for i, actor := range actors {
 		state, err = ConstructNativeParticipant(ctx, state, NativeParticipantSetup{PlayerID: actor, NationID: "nation-" + actor, CivilizationID: "CIV", NativeIndex: i + 1, Controller: ControllerHuman})
 		if err != nil {
 			t.Fatal(err)
@@ -222,29 +293,7 @@ ENDGAME_POWER_SATELLITE {}`))
 			t.Fatal(err)
 		}
 	}
-	if err = beginNativeSourceEvent(&state); err != nil {
-		t.Fatal(err)
-	}
-	ref, err := CurrentNativeSourceCallbackReference(state, "planner", NativeSourceCallbackPlayerBegin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = beginNativePlayerTurnFlags(&state, ref); err != nil {
-		t.Fatal(err)
-	}
-	session := &nativeSourceResolutionSession{ctx: ctx, state: &state, runtime: runtime, actor: "planner", processing: true}
-	if err = session.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventPollutionTurn, Actor: "planner"}); err != nil {
-		t.Fatal(err)
-	}
-	if err = session.finishCurrentSourceEvent(); err != nil {
-		t.Fatal(err)
-	}
-	if err = beginNativeSourceEvent(&state); err != nil {
-		t.Fatal(err)
-	}
-	if err = session.runPollutionTurnEvent(); err != nil {
-		t.Fatal(err)
-	}
+	positionNativeSourcePlanningAfterBegin(t, &state, "planner")
 	mover := Unit{ID: "mover", OwnerID: "planner", TileID: "t0"}
 	if err = applyUnitDefinition(&mover, runtime.Units[0]); err != nil {
 		t.Fatal(err)
@@ -259,4 +308,34 @@ ENDGAME_POWER_SATELLITE {}`))
 	}
 	state.Policy.Wars = []TurnPolicyWar{{A: "conflict-first", B: "conflict-peer"}}
 	return state
+}
+
+// Position the component fixture after its real queued Begin entry. These tests
+// cover End dispatch, not the other callbacks needed to execute a full Begin.
+func positionNativeSourcePlanningAfterBegin(t *testing.T, state *State, actor string) {
+	t.Helper()
+	runtime := mustNativeBirthRuntime(t, *state)
+	if err := beginNativeSourceEvent(state); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := CurrentNativeSourceCallbackReference(*state, actor, NativeSourceCallbackPlayerBegin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := beginNativePlayerTurnFlags(state, ref); err != nil {
+		t.Fatal(err)
+	}
+	session := &nativeSourceResolutionSession{ctx: context.Background(), state: state, runtime: runtime, actor: actor, processing: true}
+	if err := session.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventPollutionTurn, Actor: actor}); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.finishCurrentSourceEvent(); err != nil {
+		t.Fatal(err)
+	}
+	if err := beginNativeSourceEvent(state); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.runPollutionTurnEvent(); err != nil {
+		t.Fatal(err)
+	}
 }

@@ -12,15 +12,30 @@ import (
 
 const EventNativeActorEnded = "turn.actor_ended"
 
-// Ordinary manual or actual Director-selected PASS has selected the next actor,
-// but it has not
-// executed Player::EndTurn, source slot selection or next Begin. Never use the
-// legacy all-player economy/reset pipeline to bridge this boundary.
+// The policy's accepted PASS provides an expected destination, not execution
+// of Player::EndTurn or authority to select the next native actor.
 func endNativeSourceActor(ctx context.Context, state *State, before, after turns.State, command Command, runtime *rules.RuntimeRules, sources Sources) error {
-	if ctx == nil || state == nil || runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || command.Type != CommandPass || (before.Mode != turns.ModeSequential && before.Mode != turns.ModeLongTurn) || (after.Turn != before.Turn && after.Turn != before.Turn+1) || before.ActiveIndex == after.ActiveIndex || after.ActiveIndex < 0 || after.ActiveIndex >= len(after.ActiveOrder) {
-		return fmt.Errorf("source actor end nonwrapping sequential/long-turn boundary: %w", ErrNativeSourceTurnCallbacksUnavailable)
+	if ctx == nil || state == nil || runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || command.Type != CommandPass || (after.Turn != before.Turn && after.Turn != before.Turn+1) || before.ActiveIndex == after.ActiveIndex || after.ActivePlayer() == "" {
+		return fmt.Errorf("source actor end policy boundary: %w", ErrNativeSourceTurnCallbacksUnavailable)
 	}
-	return runNativeSourceEndHandoff(ctx, state, command.ActorPlayerID, after.ActiveOrder[after.ActiveIndex], after.Turn, runtime, sources)
+	actor, nextActor := command.ActorPlayerID, after.ActivePlayer()
+	switch before.Mode {
+	case turns.ModeSequential, turns.ModeLongTurn:
+	case turns.ModeHybrid:
+		// Only an ordinary same-year, intra-component human PASS joins here.
+		// The End chain must still independently select the phase destination.
+		if before.Stage != turns.StageConflict || after.Stage != turns.StageConflict || before.ComponentIndex != after.ComponentIndex || before.Turn != after.Turn || before.ActivePlayer() != actor || len(after.Queue) != 0 || command.AI != nil {
+			return fmt.Errorf("source actor end hybrid conflict boundary: %w", ErrNativeSourceTurnCallbacksUnavailable)
+		}
+		from, known := playerByIDValue(*state, actor)
+		next, nextKnown := playerByIDValue(*state, nextActor)
+		if !known || !nextKnown || from.Controller != ControllerHuman || next.Controller != ControllerHuman || from.TakeoverPending || next.TakeoverPending || from.NativeIndex == nil || next.NativeIndex == nil || *from.NativeIndex <= 0 || *next.NativeIndex <= *from.NativeIndex {
+			return fmt.Errorf("source actor end hybrid conflict participants: %w", ErrNativeSourceTurnCallbacksUnavailable)
+		}
+	default:
+		return fmt.Errorf("source actor end policy mode: %w", ErrNativeSourceTurnCallbacksUnavailable)
+	}
+	return runNativeSourceEndHandoff(ctx, state, actor, nextActor, after.Turn, runtime, sources)
 }
 
 // Execute the End chain only after the caller admits the selected actor's

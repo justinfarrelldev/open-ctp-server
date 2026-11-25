@@ -353,6 +353,9 @@ Two further server observation/preview requests are also required (no client edi
     replay: end the actual selected human who is outside the conflict, then
     retain the next source actor's real Begin without fabricating a PASS or
     advancing the year. [Handoff and remaining modes](native-planning-source-handoff.md).
+  - [x] Execute an ordinary same-year human PASS inside a hybrid conflict
+    component only when the actual source End chain independently selects the
+    same next human; preserve the original PASS receipt and queued Begin.
 - [x] Observer-relative retail map analysis and settlement/threat grids. The opt-in source Map callback retains viewer-scoped estimates and feeds actual settlement/matching; a generated-world Driver run founded a city. Foreign arsenals remain lower bounds. [Scope and checks](native-observer-grids.md).
 - [ ] Retail goals, agents, squads, matching/pruning/rally scheduler and failure handling.
 - [x] Source-first explicit early V2 expired-invocation reconciliation RED/GREEN/refactor/review: actual immutable EXPIRED invocation/retained CURRENT, exact max5 outstanding scalar origins, monotone generation/highwater, conservative UNKNOWN tombstones/compaction, old-reference real history recovery, actual locked canonical queue absence and strict-new-birth reserved namespace prevent token reuse/resurrection. Actual PG every5 phases×4 modes×proof/UNKNOWN40 cases, same-turn hybrid drain, late rejected research after theft, eight-round rotation/restart/replay/stale CAS/forgery/RNG/privacy pass; old v1 unchanged/unmigrated. Full/race/vet/freeze384 and parent authority/source review pass. This does NOT authenticate other scheduler/diplomatic/source families, select the actual fresh whole-controller profile, or prove whole-game parity. [Evidence](../../docs/retail-ai-early-reconciliation.md).

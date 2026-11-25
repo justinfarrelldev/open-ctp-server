@@ -1811,7 +1811,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_actor_end.go",
-      "sha256": "5f82b7c2db18c13038e40c19c13e0adb63c23c2493bd7706dfcf72661404ba14"
+      "sha256": "c8c07e56093b85ba7b5cc81e2c50200091c610e9df5981900a03312b48e16882"
     },
     {
       "path": "internal/gameplay/engine/native_source_agent_death.go",
