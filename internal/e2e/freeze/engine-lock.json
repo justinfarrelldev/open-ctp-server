@@ -1255,7 +1255,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "f354e843416836743e70f5e997601d89964a91c5cfe3f5be5a0aa528fe602066"
+      "sha256": "cd8100a36ee0812d03bbd061b9b49a3873f734b2118bc4a9dfc2f878de5b2c66"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -1811,7 +1811,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_actor_end.go",
-      "sha256": "9018872f1588b1faa019bea08a0d1373d7b35a0c3727893f33c680dbe3e6516f"
+      "sha256": "5f82b7c2db18c13038e40c19c13e0adb63c23c2493bd7706dfcf72661404ba14"
     },
     {
       "path": "internal/gameplay/engine/native_source_agent_death.go",
@@ -2216,6 +2216,10 @@
     {
       "path": "internal/gameplay/engine/native_source_plan.go",
       "sha256": "13dfc5d665f0a787080655c6b8950ebe9dd54d5158bfe729639712f9df8f3ffd"
+    },
+    {
+      "path": "internal/gameplay/engine/native_source_planning.go",
+      "sha256": "e78e2029762f94313561250b7d886987e58dbc142378bff5efcb60af29557597"
     },
     {
       "path": "internal/gameplay/engine/native_source_player_begin.go",

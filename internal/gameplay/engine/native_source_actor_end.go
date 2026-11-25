@@ -20,12 +20,18 @@ func endNativeSourceActor(ctx context.Context, state *State, before, after turns
 	if ctx == nil || state == nil || runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || command.Type != CommandPass || (before.Mode != turns.ModeSequential && before.Mode != turns.ModeLongTurn) || (after.Turn != before.Turn && after.Turn != before.Turn+1) || before.ActiveIndex == after.ActiveIndex || after.ActiveIndex < 0 || after.ActiveIndex >= len(after.ActiveOrder) {
 		return fmt.Errorf("source actor end nonwrapping sequential/long-turn boundary: %w", ErrNativeSourceTurnCallbacksUnavailable)
 	}
-	actor := command.ActorPlayerID
+	return runNativeSourceEndHandoff(ctx, state, command.ActorPlayerID, after.ActiveOrder[after.ActiveIndex], after.Turn, runtime, sources)
+}
+
+// Execute the End chain only after the caller admits the selected actor's
+// actual End request. The destination is checked against ChooseNextPlayer;
+// it is never the source of actor selection or permission to advance a year.
+func runNativeSourceEndHandoff(ctx context.Context, state *State, actor, nextActor string, turn int, runtime *rules.RuntimeRules, sources Sources) error {
 	player, known := playerByIDValue(*state, actor)
 	if !known || (player.Controller != ControllerHuman && player.Controller != ControllerAI) || player.NativeIndex == nil {
 		return fmt.Errorf("source actor end controller selection: %w", ErrNativeSourceTurnCallbacksUnavailable)
 	}
-	wrapping := after.Turn != before.Turn
+	wrapping := turn != state.Phase.Turn
 	if wrapping && *player.NativeIndex != 0 {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
@@ -52,7 +58,6 @@ func endNativeSourceActor(ctx context.Context, state *State, before, after turns
 			return ErrNativeSourceTurnCallbacksUnavailable // positive disaster graph unjoined
 		}
 	}
-	nextActor := after.ActiveOrder[after.ActiveIndex]
 	nextPlayer, known := playerByIDValue(*state, nextActor)
 	if !known || nextPlayer.NativeIndex == nil || (*nextPlayer.NativeIndex <= *player.NativeIndex && *nextPlayer.NativeIndex != 0) {
 		return ErrNativeSourceTurnCallbacksUnavailable // source-order selection unavailable
@@ -182,7 +187,7 @@ func endNativeSourceActor(ctx context.Context, state *State, before, after turns
 			if err != nil || cursor == nil || cursor.SourceRound == nil || *cursor.SourceRound == math.MaxInt32 {
 				return ErrNativeSourceFrameUnavailable
 			}
-			if err := session.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventBeginTurn, Actor: nextActor, Turn: after.Turn, PlayerRound: *cursor.SourceRound + 1}); err != nil {
+			if err := session.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventBeginTurn, Actor: nextActor, Turn: turn, PlayerRound: *cursor.SourceRound + 1}); err != nil {
 				return err
 			}
 		case NativeSourceCallbackWorldBegin:
@@ -190,7 +195,7 @@ func endNativeSourceActor(ctx context.Context, state *State, before, after turns
 			// global callback. The independently proved inactive forecast does
 			// not create the original false-imminent UI warning (CTP-POLLUTION-001).
 			if !runtime.PollutionDisabled {
-				if err := session.runSourceWorldBegin(ref, after.Turn); err != nil {
+				if err := session.runSourceWorldBegin(ref, turn); err != nil {
 					return err
 				}
 			}
@@ -201,8 +206,8 @@ func endNativeSourceActor(ctx context.Context, state *State, before, after turns
 			}
 		}
 	}
-	if err := session.finishCurrentSourceEventAtTurn(after.Turn); err != nil {
-		return fmt.Errorf("source End completion at phase %d: %w", after.Turn, err)
+	if err := session.finishCurrentSourceEventAtTurn(turn); err != nil {
+		return fmt.Errorf("source End completion at phase %d: %w", turn, err)
 	}
 	if err := session.drainNativeAnnualBarbarianArmies(); err != nil {
 		return fmt.Errorf("source annual CreatedArmy: %w", err)

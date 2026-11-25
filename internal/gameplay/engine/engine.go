@@ -738,7 +738,9 @@ func ApplyContext(ctx context.Context, state State, command Command, pin RulesPi
 	var admitted *NativeParticipantProgressAdmission
 	if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && command.Type != CommandNoop {
 		sources.nativeSourceSession = &nativeSourceResolutionSession{ctx: ctx, state: &next, runtime: runtime, sources: sources, purpose: nativeParticipantExecute, actor: command.ActorPlayerID, command: &command}
-		admitted, err = runNativeParticipantSource(ctx, &next, command.ActorPlayerID, &command, runtime, sources, nativeParticipantExecute)
+		if !nativeHybridUnselectedEarlyEnd(next, command) {
+			admitted, err = runNativeParticipantSource(ctx, &next, command.ActorPlayerID, &command, runtime, sources, nativeParticipantExecute)
+		}
 	} else {
 		admitted, err = prepareNativeParticipantProgress(state, command, runtime, sources)
 	}
@@ -1016,6 +1018,9 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 		return State{}, nil, Result{}, err
 	}
 	resolverState := next.AsTurnPolicyState()
+	// Policy may sort or clear its copy in place. Retain the accepted intents
+	// from the owned old snapshot, not the resolver's working slice.
+	retainedEarlyEnds := next.Policy.EarlyEnds
 	now := sources.Clock.Now().UTC()
 	if resolverState.Deadline == nil {
 		resolverState, _, err = policy.Start(resolverState, now)
@@ -1182,25 +1187,26 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 			resolvedDisconnectPayload = append(json.RawMessage(nil), replayedEventPayload...)
 		}
 	}
-	if err := applyOwnerProductionEnds(&next, resolverState, resolvedPolicy, runtime); err != nil {
-		return State{}, nil, Result{}, err
-	}
 	if resolved.Resolved && nativeSourceTurnSelected(runtime) {
-		// Actual physical replay used the old source year. Until the ordinary
-		// outcome/end/begin consumers are available, reject this entire trial;
-		// never certify the next year via the legacy all-player pipeline.
-		return State{}, nil, Result{}, ErrNativeSourceTurnCallbacksUnavailable
-	}
-	if resolved.Resolved && !next.Terminal.Ended {
-		next.Phase.ResolutionLocked = false
-	}
-	if resolved.Resolved && !next.Terminal.Ended && next.Policy.Stage == turns.StagePlanning {
-		if err := completePolicyRound(&next, runtime); err != nil {
+		if err := continueNativeSourcePlanningReplay(&next, resolverState, resolvedPolicy, retainedEarlyEnds, command, runtime, sources); err != nil {
 			return State{}, nil, Result{}, err
 		}
-	}
-	if err := applyOwnerProductionBegins(&next, resolverState, resolvedPolicy, runtime); err != nil {
-		return State{}, nil, Result{}, err
+		next.Phase.ResolutionLocked = false
+	} else {
+		if err := applyOwnerProductionEnds(&next, resolverState, resolvedPolicy, runtime); err != nil {
+			return State{}, nil, Result{}, err
+		}
+		if resolved.Resolved && !next.Terminal.Ended {
+			next.Phase.ResolutionLocked = false
+			if next.Policy.Stage == turns.StagePlanning {
+				if err := completePolicyRound(&next, runtime); err != nil {
+					return State{}, nil, Result{}, err
+				}
+			}
+		}
+		if err := applyOwnerProductionBegins(&next, resolverState, resolvedPolicy, runtime); err != nil {
+			return State{}, nil, Result{}, err
+		}
 	}
 	eventType := "command.queued"
 	eventPayload := canonicalPayload(command.Payload)
