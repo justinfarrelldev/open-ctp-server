@@ -21,12 +21,12 @@ func nativeUnitMoveBudget(unit Unit, moveCost, nonSpaceFuelCost int, refuel bool
 		unit.Fuel = int(remaining)
 		return unit, false, nil
 	}
-	if err := clearUnitMovement(&unit); err != nil {
-		return Unit{}, false, err
-	}
 	if refuel && unit.MaxFuel > 0 {
 		unit.Fuel = unit.MaxFuel
 		return unit, false, nil
+	}
+	if err := clearUnitMovement(&unit); err != nil {
+		return Unit{}, false, err
 	}
 	unit.Fuel = 0
 	return unit, true, nil

@@ -25,6 +25,8 @@ func TestClientReportedRoutesDispatchExactPayloads(t *testing.T) {
 		{"convert-city", engine.CommandConvertCity, `{"unit_id":"agent","city_id":"city"}`},
 		{"create-franchise", engine.CommandCreateFranchise, `{"unit_id":"agent","city_id":"city"}`},
 		{"create-park", engine.CommandCreatePark, `{"unit_id":"agent","tile_id":"tile"}`},
+		{"embark", engine.CommandEmbark, `{"unit_id":"passenger","transport_id":"ship"}`},
+		{"embark", engine.CommandEmbark, `{"boarding_version":"ctp2-army-boarding-v1","army_id":"army","passenger_unit_ids":["p1","p2"],"transport_ids":["ship"]}`},
 		{"expel", engine.CommandExpel, `{"unit_id":"agent","target_unit_id":"intruder"}`},
 		{"injoin", engine.CommandInjoin, `{"unit_id":"agent","city_id":"city"}`},
 		{"investigate-city", engine.CommandInvestigateCity, `{"unit_id":"agent","city_id":"city"}`},

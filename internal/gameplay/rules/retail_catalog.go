@@ -231,6 +231,7 @@ type RetailCalendar struct {
 }
 
 type RetailConstants struct {
+	NonSpaceFuelCost  *int `json:"non_space_fuel_cost,omitempty"`
 	AdvanceChoicesMin *int `json:"advance_choices_min,omitempty"`
 	MaximumPartyCost  *int `json:"maximum_party_cost,omitempty"`
 	// Exact source getter for native readiness admission. The existing integer
@@ -520,6 +521,20 @@ func loadRetailConstants(path string) (RetailConstants, error) {
 	values := map[string]int{}
 	floatValues := map[string]int{}
 	var nativeSpecialCost *float64
+	var nonSpaceFuelCost *int
+	for index, token := range tokens {
+		if token.value != "NON_SPACE_FUEL_COST" {
+			continue
+		}
+		if index+1 == len(tokens) || nonSpaceFuelCost != nil {
+			return RetailConstants{}, fmt.Errorf("missing or duplicate non-space fuel cost")
+		}
+		value, err := retailParseInt("CONST", token.value, tokens[index+1].value)
+		if err != nil || value < 0 || int64(value) > 1<<31-1 {
+			return RetailConstants{}, fmt.Errorf("invalid non-space fuel cost")
+		}
+		nonSpaceFuelCost = &value
+	}
 	for index := 0; index+1 < len(tokens); index++ {
 		switch tokens[index].value {
 		case "CITY_GROWTH_COEFFICIENT", "UNCONVERTED_INDULGENCE_GOLD", "UNCONVERTED_INDULGENCE_HAPPINESS", "CONVERTED_INDULGENCE_GOLD", "CONVERTED_INDULGENCE_HAPPINESS", "OTHER_FAITH_INDULGENCE_GOLD", "OTHER_FAITH_INDULGENCE_HAPPINESS", "EMANCIPATION_UNHAPPINESS_TURNS", "NUKE_KILL_TILES", "POLLUTION_CAUSED_BY_NUKE", "VETERAN_COEF", "MAX_DISBAND_SIZE", "MAX_PARTY_COST", "ADVANCE_CHOICES_MIN":
@@ -558,7 +573,7 @@ func loadRetailConstants(path string) (RetailConstants, error) {
 	if value, known := values["ADVANCE_CHOICES_MIN"]; known {
 		advanceChoicesMin = &value
 	}
-	return RetailConstants{AdvanceChoicesMin: advanceChoicesMin, MaximumPartyCost: maximumPartyCost, MaxDisbandSize: maxDisbandSize, CityGrowthCoefficient: values["CITY_GROWTH_COEFFICIENT"], UnconvertedIndulgenceGold: values["UNCONVERTED_INDULGENCE_GOLD"], UnconvertedIndulgenceHappiness: values["UNCONVERTED_INDULGENCE_HAPPINESS"], ConvertedIndulgenceGold: values["CONVERTED_INDULGENCE_GOLD"], ConvertedIndulgenceHappiness: values["CONVERTED_INDULGENCE_HAPPINESS"], OtherFaithIndulgenceGold: values["OTHER_FAITH_INDULGENCE_GOLD"], OtherFaithIndulgenceHappiness: values["OTHER_FAITH_INDULGENCE_HAPPINESS"], ClericConversionPercent: floatValues["CLERIC_CONVERSION_FACTOR"], TelevangelistConversionPercent: floatValues["TELEVANGELIST_CONVERSION_FACTOR"], EmancipationUnhappinessTurns: values["EMANCIPATION_UNHAPPINESS_TURNS"], EmancipationUnhappinessAmount: floatValues["EMANCIPATION_UNHAPPINESS_AMOUNT"], NukePopulationPercent: floatValues["NUKE_POPULATION_PERCENTAGE"], NukeKillTiles: values["NUKE_KILL_TILES"], PollutionCausedByNuke: values["POLLUTION_CAUSED_BY_NUKE"], PiracyWastePercent: floatValues["PIRACY_WASTE_COEFFICIENT"], VeteranCoefPercent: values["VETERAN_COEF"], BombardDestroyBuildingPercent: floatValues["BOMBARD_DESTROY_BUILDING_CHANCE"], BombardKillPopulationPercent: floatValues["BOMBARD_KILL_POP_CHANCE"], SpecialActionMoveCost: floatValues["SPECIAL_ACTION_MOVE_COST"], NativeSpecialActionMoveCost: nativeSpecialCost, CaravanCoefPercent: floatValues["CARAVAN_COEF"]}, nil
+	return RetailConstants{NonSpaceFuelCost: nonSpaceFuelCost, AdvanceChoicesMin: advanceChoicesMin, MaximumPartyCost: maximumPartyCost, MaxDisbandSize: maxDisbandSize, CityGrowthCoefficient: values["CITY_GROWTH_COEFFICIENT"], UnconvertedIndulgenceGold: values["UNCONVERTED_INDULGENCE_GOLD"], UnconvertedIndulgenceHappiness: values["UNCONVERTED_INDULGENCE_HAPPINESS"], ConvertedIndulgenceGold: values["CONVERTED_INDULGENCE_GOLD"], ConvertedIndulgenceHappiness: values["CONVERTED_INDULGENCE_HAPPINESS"], OtherFaithIndulgenceGold: values["OTHER_FAITH_INDULGENCE_GOLD"], OtherFaithIndulgenceHappiness: values["OTHER_FAITH_INDULGENCE_HAPPINESS"], ClericConversionPercent: floatValues["CLERIC_CONVERSION_FACTOR"], TelevangelistConversionPercent: floatValues["TELEVANGELIST_CONVERSION_FACTOR"], EmancipationUnhappinessTurns: values["EMANCIPATION_UNHAPPINESS_TURNS"], EmancipationUnhappinessAmount: floatValues["EMANCIPATION_UNHAPPINESS_AMOUNT"], NukePopulationPercent: floatValues["NUKE_POPULATION_PERCENTAGE"], NukeKillTiles: values["NUKE_KILL_TILES"], PollutionCausedByNuke: values["POLLUTION_CAUSED_BY_NUKE"], PiracyWastePercent: floatValues["PIRACY_WASTE_COEFFICIENT"], VeteranCoefPercent: values["VETERAN_COEF"], BombardDestroyBuildingPercent: floatValues["BOMBARD_DESTROY_BUILDING_CHANCE"], BombardKillPopulationPercent: floatValues["BOMBARD_KILL_POP_CHANCE"], SpecialActionMoveCost: floatValues["SPECIAL_ACTION_MOVE_COST"], NativeSpecialActionMoveCost: nativeSpecialCost, CaravanCoefPercent: floatValues["CARAVAN_COEF"]}, nil
 }
 
 func loadRetailEndGameYears(path string) (int, int, error) {

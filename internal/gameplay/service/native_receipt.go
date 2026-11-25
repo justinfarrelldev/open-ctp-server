@@ -13,6 +13,39 @@ import (
 )
 
 const NativeGameplayResultVersion = "ctp2-source-native-result-v1"
+const BoardingGameplayResultVersion = "ctp2-army-boarding-result-v1"
+
+func exactGameplayResultFormat(format string) bool {
+	return format == NativeGameplayResultVersion || format == BoardingGameplayResultVersion
+}
+
+func resultFormatForCommand(state engine.State, request CommandRequest, priorQueue []engine.TurnPolicyCommand) (string, error) {
+	format, err := nativeResultFormatForState(state)
+	if err != nil || format != "" {
+		return format, err
+	}
+	boarding := func(kind string, raw json.RawMessage) bool {
+		if kind != engine.CommandEmbark {
+			return false
+		}
+		var payload struct {
+			Version string `json:"boarding_version"`
+		}
+		return json.Unmarshal(raw, &payload) == nil && payload.Version == engine.ArmyBoardingVersion
+	}
+	if boarding(request.Type, request.Payload) {
+		return BoardingGameplayResultVersion, nil
+	}
+	for _, queue := range [][]engine.TurnPolicyCommand{priorQueue, state.Policy.Queue} {
+		for _, entry := range queue {
+			var command engine.Command
+			if entry.Kind == "action" && json.Unmarshal(entry.Payload, &command) == nil && boarding(command.Type, command.Payload) {
+				return BoardingGameplayResultVersion, nil
+			}
+		}
+	}
+	return "", nil
+}
 
 // Bound the NEW profile before persistence. Legacy receipt limits/bytes are not
 // changed. Full native huge-map acceptance must remain within this explicit cap.
@@ -53,7 +86,7 @@ func nativeResultFormatForState(state engine.State) (string, error) {
 // nested source/body number on replay. The envelope is storage-only, not a wire
 // response or authority token. Legacy public and storage bytes stay identical.
 func encodeStoredResult(result Result) (public, stored []byte, err error) {
-	if result.ResultFormat != "" && result.ResultFormat != NativeGameplayResultVersion {
+	if result.ResultFormat != "" && !exactGameplayResultFormat(result.ResultFormat) {
 		return nil, nil, fmt.Errorf("unsupported native result format")
 	}
 	public, err = json.Marshal(result)
@@ -69,7 +102,7 @@ func encodeStoredResult(result Result) (public, stored []byte, err error) {
 	if _, err := decodeNativePublicResult(public); err != nil {
 		return nil, nil, err
 	}
-	stored, err = json.Marshal(nativeStoredReceipt{ResultFormat: NativeGameplayResultVersion, ResultBytes: base64.StdEncoding.EncodeToString(public)})
+	stored, err = json.Marshal(nativeStoredReceipt{ResultFormat: result.ResultFormat, ResultBytes: base64.StdEncoding.EncodeToString(public)})
 	return public, stored, err
 }
 
@@ -158,7 +191,7 @@ func decodeNativePublicResult(public []byte) (Result, error) {
 		return Result{}, err
 	}
 	projection := bytes.TrimSpace(result.ViewerProjection)
-	if result.ResultFormat != NativeGameplayResultVersion || result.Revision < 0 || result.EventCursor < 0 || result.ReceiptID == "" || len(projection) == 0 || projection[0] != '{' {
+	if !exactGameplayResultFormat(result.ResultFormat) || result.Revision < 0 || result.EventCursor < 0 || result.ReceiptID == "" || len(projection) == 0 || projection[0] != '{' {
 		return Result{}, fmt.Errorf("invalid enclosed native public result")
 	}
 	result.Receipt = append([]byte(nil), public...)
@@ -176,7 +209,7 @@ func decodeNativeStoredResult(raw []byte) (Result, error) {
 	if err := json.Unmarshal(fields["result_format"], &envelope.ResultFormat); err != nil {
 		return Result{}, err
 	}
-	if envelope.ResultFormat != NativeGameplayResultVersion {
+	if !exactGameplayResultFormat(envelope.ResultFormat) {
 		return Result{}, fmt.Errorf("unsupported stored native result format")
 	}
 	if err := json.Unmarshal(fields["result_bytes"], &envelope.ResultBytes); err != nil {
@@ -192,5 +225,9 @@ func decodeNativeStoredResult(raw []byte) (Result, error) {
 	if base64.StdEncoding.EncodeToString(public) != envelope.ResultBytes {
 		return Result{}, fmt.Errorf("noncanonical native result base64")
 	}
-	return decodeNativePublicResult(public)
+	result, err := decodeNativePublicResult(public)
+	if err == nil && result.ResultFormat != envelope.ResultFormat {
+		return Result{}, fmt.Errorf("stored result format disagrees with enclosed result")
+	}
+	return result, err
 }

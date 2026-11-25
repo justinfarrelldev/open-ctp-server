@@ -45,8 +45,11 @@ All six remain required alongside the existing AI/performance/combat gates.
   Full native AI lifecycle and the shared playtest gates remain separate.
 - [ ] Correct/version additive city-center yields; align actual production,
   reports and forecasts, distinct wonder costs and old-pin compatibility.
-- [ ] Implement authoritative exact-army/group and applicable adjacent boarding,
+- [x] Implement authoritative exact-army/group and applicable adjacent boarding,
   with capacity allocation, atomic membership/costs/visibility and receipts.
+  See [exact army boarding](../../docs/army-boarding.md) for the wire contract and
+  the excluded source allocation defect. Full native AI transport scheduling
+  remains separate.
 - [x] Publish revision-bound public global pollution level/next-trigger/status,
   distinguishing zero, disabled and unavailable without private-data leakage.
   The normal gameplay snapshot publishes the versioned aggregate and feature

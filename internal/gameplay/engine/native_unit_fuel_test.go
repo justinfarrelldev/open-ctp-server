@@ -36,8 +36,10 @@ func TestNativeUnitFuelSourceDebitRefuelCrashAreSharedActualCallbacks(t *testing
 			t.Fatal(err)
 		}
 		u, _ = ownedUnit(&s, "player-a", "plane")
-		if u.Fuel != 300 || u.Movement != 0 || u.FirstMove == nil || *u.FirstMove {
-			t.Fatal("refuel gave movement or wrong raw fuel", u)
+		// UnitData::DeductMoveCost only clears movement if fuel is STILL empty
+		// after CheckForRefuel. The ordinary250-200 debit remains50.
+		if u.Fuel != 300 || u.Movement != 50 || u.FirstMove == nil || *u.FirstMove {
+			t.Fatal("refuel changed remaining movement debit or raw fuel", u)
 		}
 		if !reflect.DeepEqual(beforeRNG, s.RNG) {
 			t.Fatal("fuel callback consumed RNG")
@@ -121,7 +123,7 @@ func TestNativeNuclearActualPrefixWeaponCrashIsAcceptedFizzleNotFakeDetonation(t
 		}
 	}
 }
-func TestNativeUnitFuelActualCityAndOwnedAirfieldRefuelStopWithoutMPGrant(t *testing.T) {
+func TestNativeUnitFuelActualCityAndOwnedAirfieldRefuelRetainsExactMovementDebit(t *testing.T) {
 	for _, kind := range []string{"city", "own-airfield", "foreign-airfield"} {
 		s := nativeNuclearState(t)
 		s.Units[0].Fuel = 100
@@ -147,8 +149,8 @@ func TestNativeUnitFuelActualCityAndOwnedAirfieldRefuelStopWithoutMPGrant(t *tes
 			}
 			continue
 		}
-		if !exists || unit.TileID != "t1" || unit.Fuel != 1000 || unit.Movement != 0 {
-			t.Fatal("actual ordinary refuel did not stop with source fuel units", kind, unit)
+		if !exists || unit.TileID != "t1" || unit.Fuel != 1000 || unit.Movement != 200 {
+			t.Fatal("actual ordinary refuel changed source fuel or300-100 movement debit", kind, unit)
 		}
 	}
 }
@@ -180,7 +182,7 @@ func TestNativeUnitFuelActualCargoRefuelAndOrderedCarrierLoss(t *testing.T) {
 		t.Fatal("actual source cargo did not refuel", err)
 	}
 	cargo, _ := ownedUnit(&s, "player-a", "z")
-	if cargo.Fuel != 300 || cargo.Movement != 0 {
+	if cargo.Fuel != 300 || cargo.Movement != 100 {
 		t.Fatal("cargo refuel granted wrong fuel/MP")
 	}
 	order, err := nativePhysicalRemovalOrder(s, "carrier")

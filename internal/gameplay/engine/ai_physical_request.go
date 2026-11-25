@@ -40,12 +40,24 @@ func NormalizePhysicalCommandRequest(kind string, raw json.RawMessage) (json.Raw
 		value = p
 		subjects.UnitIDs = []string{p.UnitID}
 	case CommandEmbark:
-		var p embarkPayload
-		if err := decodePayload(raw, &p); err != nil {
-			return nil, subjects, err
+		if hasExactBoardingFields(raw) {
+			request, err := decodeBoardingRequest(raw)
+			if err != nil {
+				return nil, subjects, err
+			}
+			value = request
+			subjects.UnitIDs = append(append([]string(nil), request.PassengerIDs...), request.TransportIDs...)
+			if request.ArmyID != "" {
+				subjects.ArmyIDs = []string{request.ArmyID}
+			}
+		} else {
+			var p embarkPayload
+			if err := decodePayload(raw, &p); err != nil {
+				return nil, subjects, err
+			}
+			value = p
+			subjects.UnitIDs = []string{p.UnitID, p.TransportID}
 		}
-		value = p
-		subjects.UnitIDs = []string{p.UnitID, p.TransportID}
 	case CommandDisembark:
 		var p disembarkPayload
 		if err := decodePayload(raw, &p); err != nil {

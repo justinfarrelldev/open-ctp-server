@@ -483,6 +483,7 @@ type RuntimeCalendarPeriod struct {
 }
 
 type RuntimeConstants struct {
+	NonSpaceFuelCost               *int `json:"non_space_fuel_cost,omitempty"`
 	AdvanceChoicesMin              *int `json:"advance_choices_min,omitempty"`
 	MaxDisbandSize                 *int `json:"max_disband_size,omitempty"`
 	CityGrowthCoefficient          int  `json:"city_growth_coefficient,omitempty"`
@@ -892,6 +893,9 @@ func compileRuntimeProjectionDefinitions(definitions []byte, contentHash string)
 }
 
 func validateRuntimeProjection(runtime RuntimeRules) error {
+	if value := runtime.Constants.NonSpaceFuelCost; value != nil && (*value < 0 || int64(*value) > 1<<31-1) {
+		return errors.New("invalid non-space fuel cost")
+	}
 	if err := validateNativeDiplomaticTerms(runtime); err != nil {
 		return err
 	}

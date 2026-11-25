@@ -145,6 +145,13 @@ func applyUnitCommandContext(ctx context.Context, state *State, command Command,
 		}
 		return EventUnitDisbanded, removeUnitAndCargoContext(ctx, state, payload.UnitID, NativeUnitDeathDisbanded, "", runtime)
 	case CommandEmbark:
+		if hasExactBoardingFields(command.Payload) {
+			request, err := decodeBoardingRequest(command.Payload)
+			if err != nil {
+				return "", err
+			}
+			return "unit.embarked", applyBoarding(ctx, state, command.ActorPlayerID, request, runtime)
+		}
 		var payload embarkPayload
 		if err := decodePayload(command.Payload, &payload); err != nil {
 			return "", err

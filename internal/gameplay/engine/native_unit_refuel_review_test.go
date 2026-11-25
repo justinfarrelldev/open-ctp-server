@@ -91,7 +91,7 @@ func TestNativeRefuelCurrentEffectCanGrantAirportEvenIfOldSnapshotCannot(t *test
 		t.Fatal(err)
 	}
 	unit, known := unitByID(next, "weapon")
-	if !known || unit.Fuel != unit.MaxFuel || unit.Movement != 0 {
+	if !known || unit.Fuel != unit.MaxFuel || unit.Movement != 200 {
 		t.Fatal("actual current native airport was replaced with stale snapshot", unit)
 	}
 }

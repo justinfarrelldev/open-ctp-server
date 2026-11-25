@@ -2041,10 +2041,15 @@ func projectedNativeSingleton(projection Projection, unit UnitProjection, prepar
 	return projection.Rules != nil && projection.Rules.NativeArmyRosterVersion == rules.NativeArmyRosterVersion && len(prepared) == 1 && prepared[0] != nil && prepared[0].NativeSingletonUnit(unit.ID, unit.OwnerID)
 }
 func embarkActions(projection Projection, unit UnitProjection, prepared ...*engine.Inspector) []ActionProjection {
-	if unit.TileID == "" || !projectedIndependentUnit(projection, unit, prepared...) {
-		return nil
-	}
 	actions := make([]ActionProjection, 0)
+	if unit.OwnerID == projection.ViewerPlayerID && len(prepared) == 1 && prepared[0] != nil {
+		for _, request := range prepared[0].BoardingRequests(unit.OwnerID, unit.ID) {
+			actions = append(actions, action(engine.CommandEmbark, "embark", unit.ID, request.TransportIDs[0], request, []string{"boarding_version", "army_id", "unit_id", "passenger_unit_ids", "transport_ids"}))
+		}
+	}
+	if unit.TileID == "" || !projectedIndependentUnit(projection, unit, prepared...) {
+		return actions
+	}
 	for _, transport := range projection.Units {
 		if transport.OwnerID != unit.OwnerID || transport.ID == unit.ID || transport.TileID != unit.TileID || transport.TransportID != "" || transport.CargoCapacity <= cargoCount(projection, transport.ID) || !projectedTransportCanCarryUnit(transport, unit) {
 			continue

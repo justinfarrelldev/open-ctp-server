@@ -352,6 +352,8 @@ The existing server ordinary-cost projection narrows the native double SPECIAL_A
 
 A Medium-first/Small-second request fits a flexible-one-slot then Small-only-one-slot deck during qualification, but reversed execution can consume the flexible slot with Small and strand Medium while still reporting success. Do not copy inconsistent qualification/execution order or unconditional success. Carry one actor-bound deterministic reservation plan into ordinary per-member loading, revalidate actual free slots/compatibility and confirm accepted membership changes before task completion. A shared forward first-fit helper now serves source refuel qualification and actor-bound immutable reservations. Actual loading emits ordinary leave/embark for the SAME pairs, rechecks pending capacity/compatibility/target resource, and requires real accepted cargo membership before completion. Canonical restart after each of four actual commands and ordinary work CAS/terminal-pass cleanup pass the Medium-first/Small-second counterexample. Full rendezvous/rally/movement/scheduler transport-tail/refuel/controller orchestration remains unfinished.
 
+The same defect affects ordinary group boarding (`CTP-TRANSPORT-001`). The versioned ordinary command now computes one complete matching before changing state and reuses it in the source's reverse loading order. If the group cannot all fit, it loads none. See [exact army boarding](docs/army-boarding.md).
+
 ## AI-039 — Refuel helpers assume unconditional foreign-city service
 
 **Source:** `ai/ctpai.cpp:RefuelAirplane` returns for ANY city under the army; `gs/gameobj/UnitData.cpp:CheckForRefuel` refills at any city inside an unconditional `if (1)`, without owner/agreement permission checks.

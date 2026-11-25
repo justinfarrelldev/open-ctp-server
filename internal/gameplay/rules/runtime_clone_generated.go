@@ -569,6 +569,7 @@ func runtimeOwnRuntimeCivilization(v RuntimeCivilization) RuntimeCivilization {
 
 var _ = func(v RuntimeConstants) {
 	_ = struct {
+		NonSpaceFuelCost               *int
 		AdvanceChoicesMin              *int
 		MaxDisbandSize                 *int
 		CityGrowthCoefficient          int
@@ -596,6 +597,7 @@ var _ = func(v RuntimeConstants) {
 
 func runtimeOwnRuntimeConstants(v RuntimeConstants) RuntimeConstants {
 	out := v
+	out.NonSpaceFuelCost = runtimeOwnPointer(v.NonSpaceFuelCost, func(v int) int { return v })
 	out.AdvanceChoicesMin = runtimeOwnPointer(v.AdvanceChoicesMin, func(v int) int { return v })
 	out.MaxDisbandSize = runtimeOwnPointer(v.MaxDisbandSize, func(v int) int { return v })
 	return out

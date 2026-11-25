@@ -251,7 +251,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, fmt.Errorf("encoding gameplay state: %w", err)
 	}
 	result = Result{Revision: applied.Revision, ReceiptID: request.IdempotencyKey, EventCursor: applied.EventSequence, ViewerProjection: projection, Combat: applied.Combat, Terminal: next.Terminal.Ended}
-	result.ResultFormat, err = nativeResultFormatForState(next)
+	result.ResultFormat, err = resultFormatForCommand(next, request, state.Policy.Queue)
 	if err != nil {
 		return Result{}, fmt.Errorf("selecting gameplay result format: %w", err)
 	}

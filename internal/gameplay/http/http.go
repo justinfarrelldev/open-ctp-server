@@ -92,7 +92,7 @@ var commands = map[string]struct {
 	"set-movement-order":        {engine.CommandSetMovementOrder, fields("unit_id", "target_x", "target_y")},
 	"cancel-movement-order":     {engine.CommandCancelMovementOrder, fields("unit_id")},
 	"disband":                   {engine.CommandDisband, fields("unit_id")},
-	"embark":                    {engine.CommandEmbark, fields("unit_id", "transport_id")},
+	"embark":                    {engine.CommandEmbark, fields("unit_id", "transport_id", "boarding_version", "army_id", "passenger_unit_ids", "transport_ids")},
 	"disembark":                 {engine.CommandDisembark, fields("unit_id", "tile_id")},
 	"gift-unit":                 {engine.CommandGiftUnit, fields("unit_id", "target_player_id")},
 	"pirate-trade":              {engine.CommandPirateTrade, fields("unit_id", "route_id")},
