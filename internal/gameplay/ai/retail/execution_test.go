@@ -317,3 +317,24 @@ func TestScheduleRejectsInvalidReceiptsAndCancellation(t *testing.T) {
 		t.Fatalf("Resolve cancellation=%v", err)
 	}
 }
+
+func TestFreshDeferredPlanPreferencePreservesBids(t *testing.T) {
+	s := newTestSchedule(t, completionFixture())
+	before := s.Checkpoint()
+	next, err := s.PreferDeferredGoal("low")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, task := nextTask(t, next)
+	if task.GoalID != "low" || !reflect.DeepEqual(next.Checkpoint().Input, before.Input) || !reflect.DeepEqual(s.Checkpoint(), before) {
+		t.Fatal("deferred retry rewrote a bid or old pass")
+	}
+	for _, out := range []ExecutionOutcome{{TaskID: task.ID, Status: TaskDeferred, Needed: &Strength{Transport: 1}}, {TaskID: task.ID, Status: TaskDeferred, Agents: []AgentExecution{{AgentID: "b"}}}, {TaskID: task.ID, Status: TaskDeferred, Agents: []AgentExecution{{AgentID: task.AgentIDs[0], Executable: true}}}} {
+		if _, err := p.Resolve(context.Background(), out); err == nil {
+			t.Fatal("child deferral changed force demand or unrelated execution")
+		}
+	}
+	if _, err := p.PreferDeferredGoal("high"); err == nil {
+		t.Fatal("pending task was reprioritized")
+	}
+}

@@ -268,6 +268,15 @@ func validateNativeSourceArmyAgents(state State, actor string, work *NativeSourc
 				}
 			}
 		}
+		if batch := work.Matching.Batch; batch != nil {
+			// A multi-army task remains pending until its last body. Its
+			// earlier ordinary movements already consumed those agents.
+			for _, offer := range batch.Offers {
+				if offer.To != "" {
+					executable[offer.ArmyID] = false
+				}
+			}
+		}
 		for _, write := range allocation.StrengthWrites {
 			strengths[write.AgentID] = write.After
 		}

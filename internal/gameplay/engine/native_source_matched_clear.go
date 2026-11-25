@@ -65,6 +65,11 @@ func (s *nativeSourceResolutionSession) runNativeSourceClearOnlyTaskInTrial() (b
 	if w == nil || w.Matching == nil {
 		return false, ErrNativeSourceFrameUnavailable
 	}
+	// A batch offers only remote approaches. Its zero-step city order cannot
+	// fall through as a move or be consumed by the dedicated clear writer.
+	if w.Matching.Batch != nil {
+		return false, nil
+	}
 	schedule, err := nativeSourceMatchingSchedule(s.ctx, *s.state, s.actor, w.Matching, s.runtime)
 	if err != nil {
 		return false, err

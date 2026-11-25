@@ -82,6 +82,9 @@ func TestNativeSettlementTaskRechecksAfterApproach(t *testing.T) {
 		t.Fatalf("founding %+v %v", found, err)
 	}
 	state.Tiles[1].InfluenceCityID = "now-occupied"
+	if got, err := nativeSourceSettlementOffer(context.Background(), state, unit.OwnerID, goal, army, "task", r); err != nil || got != nil {
+		t.Fatalf("observed occupied site did not release: %+v %v", got, err)
+	}
 	if got, err := task(); got != nil || err == nil {
 		t.Fatalf("stale founding proposal %+v %v", got, err)
 	}

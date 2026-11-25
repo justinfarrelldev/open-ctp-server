@@ -109,6 +109,16 @@ func nativeSourceSettlementApproach(ctx context.Context, state State, unit Unit,
 // Recheck the matched singleton and site against the current actor frame. The
 // retained goal and bid identify the task; neither is today's order permission.
 func nativeSourceSettlementTask(ctx context.Context, state State, actor string, goal NativeSourceGoal, army Army, taskID string, r *rules.RuntimeRules) (*NativeSourceMatchingTask, error) {
+	task, err := nativeSourceSettlementOffer(ctx, state, actor, goal, army, taskID, r)
+	if err == nil && task == nil {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	return task, err
+}
+
+// A disclosed invalidated site or unavailable approach releases a batch offer.
+// Missing ownership, visibility or source facts are not negative outcomes.
+func nativeSourceSettlementOffer(ctx context.Context, state State, actor string, goal NativeSourceGoal, army Army, taskID string, r *rules.RuntimeRules) (*NativeSourceMatchingTask, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -121,8 +131,11 @@ func nativeSourceSettlementTask(ctx context.Context, state State, actor string, 
 	}
 	target, known := nativeSourceSettlementPosition(state, goal)
 	sight := MovementSight(state, actor, true)
-	if !known || !nativeObservedFoundingSite(state, sight, actor, target) {
+	if !known || !sight[target.ID] {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if !nativeObservedFoundingSite(state, sight, actor, target) {
+		return nil, nil
 	}
 	definition, known := r.Unit(unit.TypeID)
 	water := goal.Evaluation.Settlement.Facts.TargetWater
@@ -141,7 +154,7 @@ func nativeSourceSettlementTask(ctx context.Context, state State, actor string, 
 			return nil, err
 		}
 		if !ready {
-			return nil, ErrNativeSourceTurnCallbacksUnavailable
+			return nil, nil
 		}
 		task.OrderID, task.NextTileID, task.ApproachSettlement = "ORDER_MOVE", step.ID, true
 	} else {

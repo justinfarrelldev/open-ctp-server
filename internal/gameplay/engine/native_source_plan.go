@@ -455,23 +455,24 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				if admitted == nil || admitted.disposition != NativeParticipantPolicyProposeBody {
 					return nil, ErrNativeSourceTurnCallbacksUnavailable
 				}
-				if admitted.proposal != nil && admitted.proposal.Type == CommandMoveUnit {
-					player, _ := playerByIDValue(*state, actor)
-					slot := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
-					if slot.Work.Matching.Batch != nil {
-						task, err := OwnNativeSourceMatchingTask(*state, actor)
-						if err != nil {
-							return nil, err
-						}
-						ref := admitted.origin.scope.SourceCallback
-						var payload moveUnitPayload
-						if ref == nil || task == nil || admitted.proposal.ID != NativeSourceMatchingCommandID(task.TaskID, *ref) || decodePayload(admitted.proposal.Payload, &payload) != nil || payload.UnitID != task.UnitID || len(payload.Path) != 1 || payload.Path[0] != task.NextTileID || payload.TargetX != nil || payload.TargetY != nil {
-							return nil, ErrNativeSourceFrameUnavailable
-						}
-						u, _ := unitByID(*state, task.UnitID)
-						admitted.batchTask, admitted.batchFrom = task, u.TileID
-						return admitted, nil
+				player, _ := playerByIDValue(*state, actor)
+				slot := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+				if slot.Work.Matching.Batch != nil {
+					task, err := OwnNativeSourceMatchingTask(*state, actor)
+					if err != nil {
+						return nil, err
 					}
+					if admitted.origin == nil || !nativeSourceBatchProposalMatches(admitted.proposal, task, admitted.origin.scope.SourceCallback) {
+						return nil, ErrNativeSourceFrameUnavailable
+					}
+					u, ok := unitByID(*state, task.UnitID)
+					if !ok {
+						return nil, ErrNativeSourceFrameUnavailable
+					}
+					admitted.batchTask, admitted.batchFrom = task, u.TileID
+					return admitted, nil
+				}
+				if admitted.proposal != nil && admitted.proposal.Type == CommandMoveUnit {
 					if err := session.checkNativeSourceMatchedMoveOffer(admitted.proposal); err != nil {
 						return nil, err
 					}

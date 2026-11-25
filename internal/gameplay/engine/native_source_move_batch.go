@@ -1,9 +1,11 @@
 package engine
 
 import (
-	"bytes"
 	"context"
+	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -13,18 +15,26 @@ import (
 // callback. Publish only one ordinary command at a time. Replay begins at the
 // actual first pending task; neither receipts nor checkpoints admit a body.
 type NativeSourceMoveBatch struct {
+	WorkBase       *NativeSourceBatchWork  `json:"work_base,omitempty"`
 	PreviousDigest string                  `json:"previous_digest,omitempty"`
 	First          []byte                  `json:"first"`
 	Digest         string                  `json:"digest"`
 	Offers         []NativeSourceMoveOffer `json:"offers"`
 }
+type NativeSourceBatchWork struct {
+	Sequence uint64 `json:"sequence"`
+	Hash     string `json:"hash"`
+}
 type NativeSourceMoveOffer struct {
-	TaskID    string `json:"task_id"`
-	ArmyID    string `json:"army_id"`
-	UnitID    string `json:"unit_id"`
-	From      string `json:"from"`
-	To        string `json:"to,omitempty"`
-	CommandID string `json:"command_id,omitempty"`
+	ExpectedWorkHash string `json:"expected_work_hash,omitempty"`
+	DeferredGoal     string `json:"deferred_goal,omitempty"`
+	WorkHash         string `json:"work_hash,omitempty"`
+	TaskID           string `json:"task_id"`
+	ArmyID           string `json:"army_id"`
+	UnitID           string `json:"unit_id"`
+	From             string `json:"from"`
+	To               string `json:"to,omitempty"`
+	CommandID        string `json:"command_id,omitempty"`
 }
 
 func cloneNativeSourceMoveBatch(b *NativeSourceMoveBatch) *NativeSourceMoveBatch {
@@ -32,116 +42,91 @@ func cloneNativeSourceMoveBatch(b *NativeSourceMoveBatch) *NativeSourceMoveBatch
 		return nil
 	}
 	c := *b
+	c.WorkBase = copyMapValue(b.WorkBase)
 	c.First = slices.Clone(b.First)
 	c.Offers = slices.Clone(b.Offers)
 	return &c
 }
-func advanceNativeSourceMoveBatch(ctx context.Context, s *retail.Schedule, id, army string, moved bool) (*retail.Schedule, *retail.ExecutionTask, error) {
-	t := s.Checkpoint().Pending
-	if !nativeSourceTaskCanAct(t) || t.ID != id || !slices.Equal(t.AgentIDs, []string{army}) {
+
+// Execute_Task iterates committed agents in order, skipping dead or spent
+// armies. The schedule stays pending until the last ordinary body returns or
+// one path fails. IDs after the first distinguish commands in the same task.
+func nativeSourceBatchCommandTaskID(task string, index int) string {
+	if index == 0 {
+		return task
+	}
+	return task + "-" + strconv.Itoa(index+1)
+}
+
+func nativeSourceBatchPrefix(task string, offers []NativeSourceMoveOffer) []NativeSourceMoveOffer {
+	end := len(offers)
+	for end > 0 && (offers[end-1].TaskID == task || strings.HasPrefix(offers[end-1].TaskID, task+"-")) {
+		end--
+	}
+	return offers[end:]
+}
+
+func nativeSourceBatchAgent(cp retail.ScheduleCheckpoint, offers []NativeSourceMoveOffer) (*retail.ExecutionTask, []retail.AgentExecution, bool, error) {
+	task := cp.Pending
+	if !nativeSourceTaskCanAct(task) {
+		return nil, nil, false, ErrNativeSourceFrameUnavailable
+	}
+	live := map[string]bool{}
+	for _, sq := range cp.Input.Squads {
+		for _, a := range sq.Agents {
+			live[a.ID] = a.Executable && !a.Dead
+		}
+	}
+	ready := make([]string, 0, len(task.AgentIDs))
+	for _, id := range task.AgentIDs {
+		if live[id] {
+			ready = append(ready, id)
+		}
+	}
+	prefix := nativeSourceBatchPrefix(task.ID, offers)
+	if len(prefix) >= len(ready) {
+		return nil, nil, false, ErrNativeSourceFrameUnavailable
+	}
+	var spent []retail.AgentExecution
+	for i, o := range prefix {
+		if o.ArmyID != ready[i] || o.TaskID != nativeSourceBatchCommandTaskID(task.ID, i) || o.To == "" {
+			return nil, nil, false, ErrNativeSourceFrameUnavailable
+		}
+		spent = append(spent, retail.AgentExecution{AgentID: o.ArmyID})
+	}
+	selected := *task
+	selected.ID = nativeSourceBatchCommandTaskID(task.ID, len(prefix))
+	selected.AgentIDs = []string{ready[len(prefix)]}
+	return &selected, spent, len(prefix)+1 == len(ready), nil
+}
+
+func resolveNativeSourceBatchOffer(ctx context.Context, s *retail.Schedule, prior []NativeSourceMoveOffer, offer NativeSourceMoveOffer) (*retail.Schedule, *retail.ExecutionTask, error) {
+	cp := s.Checkpoint()
+	agent, spent, last, err := nativeSourceBatchAgent(cp, prior)
+	if err != nil || offer.ArmyID != agent.AgentIDs[0] || offer.TaskID != agent.ID {
 		return nil, nil, ErrNativeSourceFrameUnavailable
 	}
-	o := retail.ExecutionOutcome{TaskID: id, Status: retail.TaskFailed}
-	if moved {
-		o.Status = retail.TaskInProgress
-		o.Agents = []retail.AgentExecution{{AgentID: army, Executable: false}}
+	outcome := retail.ExecutionOutcome{TaskID: cp.Pending.ID, Status: retail.TaskFailed, Agents: spent}
+	if offer.DeferredGoal != "" {
+		if offer.DeferredGoal != cp.Pending.GoalID || offer.To != "" || offer.CommandID != "" || offer.WorkHash != "" {
+			return nil, nil, ErrNativeSourceFrameUnavailable
+		}
+		outcome.Status = retail.TaskDeferred
 	}
-	next, err := s.Resolve(ctx, o)
+	if offer.To != "" {
+		if !last {
+			return s, cp.Pending, nil
+		}
+		outcome.Status = retail.TaskInProgress
+		outcome.Agents = append(spent, retail.AgentExecution{AgentID: offer.ArmyID})
+	}
+	next, err := s.Resolve(ctx, outcome)
 	if err != nil {
 		return nil, nil, err
 	}
 	return nextNativeSourceFieldTask(ctx, next)
 }
-func validateNativeSourceMoveBatch(state State, w *NativeSourceSchedulerWork, p *NativeSourceMatchingPass, cp retail.ScheduleCheckpoint) error {
-	b := p.Batch
-	if b == nil || len(b.Offers) > len(cp.Allocation.Plans) || p.Human || p.NoMatch || p.Move != nil || p.ClearOnly != nil || p.Founding != nil || p.Paired != nil || p.Completion != nil || p.NoActionTail != nil || p.RuinFollowup != nil || p.SelectionBounds != nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	ctx := context.Background()
-	s, err := retail.DecodeSchedule(ctx, b.First, b.Digest, cp.Identity)
-	if err != nil {
-		return err
-	}
-	first := s.Checkpoint()
-	if b.PreviousDigest != "" {
-		var prior *NativeSourceMatchingPass
-		for _, old := range w.MatchingHistory {
-			if old == nil {
-				return ErrNativeSourceFrameUnavailable
-			}
-			if old.Callback.FrameGeneration >= p.Callback.FrameGeneration {
-				break
-			}
-			prior = old
-		}
-		if prior == nil || prior.Digest != b.PreviousDigest {
-			return ErrNativeSourceFrameUnavailable
-		}
-		id := first.Identity
-		id.Pass = prior.Callback.EventSerial
-		last, err := retail.DecodeSchedule(ctx, prior.Checkpoint, prior.Digest, id)
-		if err != nil {
-			return err
-		}
-		replayed, err := resumeNativeSourceMoveBatch(ctx, prior, last, p.Callback)
-		if err != nil {
-			return err
-		}
-		if replayed.Digest != b.Digest {
-			return ErrNativeSourceFrameUnavailable
-		}
-	} else {
-		if !nativeSourceMoveBatchEligible(first, nil) || first.Serial != 1 || first.Pending == nil || first.Done || first.LastReceipt != nil {
-			return ErrNativeSourceFrameUnavailable
-		}
-		initial, err := retail.NewSchedule(ctx, first.Identity, first.Input)
-		if err != nil {
-			return err
-		}
-		initial, _, err = initial.Next(ctx)
-		if err != nil {
-			return err
-		}
-		_, digest, err := retail.EncodeSchedule(initial)
-		if err != nil || digest != b.Digest {
-			return ErrNativeSourceFrameUnavailable
-		}
-	}
-	for _, o := range b.Offers {
-		// A later command may have moved or consumed the unit; do not
-		// compare an archived destination to the current physical position.
-		army, live := armyByID(&state, o.ArmyID)
-		bound := live && army.OwnerID == p.Callback.Actor && slices.Equal(army.UnitIDs, []string{o.UnitID})
-		if !bound {
-			bound = slices.ContainsFunc(w.AgentDeaths, func(d NativeSourceAgentDeath) bool {
-				return d.UnitID == o.UnitID && d.ArmyID == o.ArmyID && d.Callback.Actor == p.Callback.Actor && d.Callback.FrameGeneration > p.Callback.FrameGeneration
-			})
-		}
-		from, exists := tileByID(state, o.From)
-		if !bound || !exists {
-			return ErrNativeSourceFrameUnavailable
-		}
-		ok := o.To != ""
-		if ok {
-			to, exists := tileByID(state, o.To)
-			if !exists || !state.adjacent(from, to) {
-				return ErrNativeSourceFrameUnavailable
-			}
-		}
-		if !physicalBodyToken(o.UnitID) || !physicalBodyToken(o.From) || ok && (o.From == o.To || !physicalBodyToken(o.To) || o.CommandID != NativeSourceMatchingCommandID(o.TaskID, p.Callback)) || !ok && o.CommandID != "" {
-			return ErrNativeSourceFrameUnavailable
-		}
-		s, _, err = advanceNativeSourceMoveBatch(ctx, s, o.TaskID, o.ArmyID, ok)
-		if err != nil {
-			return err
-		}
-	}
-	raw, digest, err := retail.EncodeSchedule(s)
-	if err != nil || digest != p.Digest || !bytes.Equal(raw, p.Checkpoint) {
-		return ErrNativeSourceFrameUnavailable
-	}
-	return nil
-}
+
 func batchOwnsRound(w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference) bool {
 	if w == nil || w.Matching == nil || w.Matching.Batch == nil {
 		return false
@@ -155,7 +140,7 @@ func nativeSourceMoveBatchEligible(cp retail.ScheduleCheckpoint, goals []NativeS
 	}
 	distinct := map[string]bool{}
 	for _, plan := range cp.Allocation.Plans {
-		if !nativeSourceScheduleGoal(cp, plan.GoalID, "GOAL_EXPLORE") {
+		if !nativeSourceScheduleGoal(cp, plan.GoalID, "GOAL_EXPLORE", "GOAL_GOODY_HUT", "GOAL_DEFEND", "GOAL_SETTLE_LAND", "GOAL_SETTLE_SEA") {
 			return false
 		}
 		distinct[plan.GoalID] = true
@@ -165,54 +150,19 @@ func nativeSourceMoveBatchEligible(cp retail.ScheduleCheckpoint, goals []NativeS
 			return false
 		}
 	}
-	return len(distinct) > 1
+	// Even a single objective can require contributions from several squads.
+	return len(distinct) > 1 || cp.Pending != nil && !cp.Pending.Satisfied
 }
 
-// Recheck the next selected agent and observed route after each preceding
-// physical movement. A genuinely unreachable or visited exploration target is
-// a failed offer, not a PASS and not success of any other army.
-func nativeSourceBatchTask(ctx context.Context, s State, actor string, goals []NativeSourceGoal, t *retail.ExecutionTask, r *rules.RuntimeRules) (NativeSourceMoveOffer, *NativeSourceMatchingTask, error) {
-	var o NativeSourceMoveOffer
-	if !nativeSourceTaskCanAct(t) || len(t.AgentIDs) != 1 {
-		return o, nil, ErrNativeSourceFrameUnavailable
-	}
-	army, ok := armyByID(&s, t.AgentIDs[0])
-	if !ok || army.OwnerID != actor || len(army.UnitIDs) != 1 {
-		return o, nil, ErrNativeSourceFrameUnavailable
-	}
-	u, ok := unitByID(s, army.UnitIDs[0])
-	if !ok || u.OwnerID != actor {
-		return o, nil, ErrNativeSourceFrameUnavailable
-	}
-	o = NativeSourceMoveOffer{TaskID: t.ID, ArmyID: army.ID, UnitID: u.ID, From: u.TileID}
-	for _, g := range goals {
-		if nativeSourceGoalAllocationID(g) != t.GoalID || g.TypeID != "GOAL_EXPLORE" {
-			continue
-		}
-		target, ok := nativeSourceSettlementPosition(s, g)
-		if !ok {
-			return o, nil, ErrNativeSourceFrameUnavailable
-		}
-		if slices.ContainsFunc(s.Fog, func(row FogObservation) bool { return row.PlayerID == actor && row.TileID == target.ID }) {
-			return o, nil, nil
-		}
-		step, ok, err := nativeSourceExploreStep(ctx, s, actor, g, army.ID, r)
-		if err == nil && ok && step.Ruin != nil {
-			return o, nil, ErrNativeSourceTurnCallbacksUnavailable
-		}
-		if err != nil || !ok {
-			return o, nil, err
-		}
-		return o, &NativeSourceMatchingTask{TaskID: t.ID, GoalID: t.GoalID, GoalTypeID: g.TypeID, OrderID: "ORDER_MOVE", UnitID: u.ID, NextTileID: step.ID}, nil
-	}
-	return o, nil, ErrNativeSourceFrameUnavailable
-}
+// Founding, clearing on site, and entering a ruin have child-event writers.
+// A first offer can use the original handler; never record a later one as failed.
+var errNativeBatchChildOrder = fmt.Errorf("matched task requires child event: %w", ErrNativeSourceTurnCallbacksUnavailable)
 
 // Re-enter the allocation with its actual commitments, used agents and plans.
 // Only a new MatchResources callback can give the retained task a new identity.
 func resumeNativeSourceMoveBatch(ctx context.Context, prior *NativeSourceMatchingPass, last *retail.Schedule, ref NativeSourceCallbackReference) (*NativeSourceMatchingPass, error) {
 	old := prior.Callback
-	if prior.Batch == nil || ref.Actor != old.Actor || ref.FrameTurn != old.FrameTurn || ref.PlayerRound != old.PlayerRound || ref.ParticipantInvocation != old.ParticipantInvocation || ref.MatchCycle != old.MatchCycle+1 || ref.FrameGeneration <= old.FrameGeneration {
+	if prior.Batch == nil || !nativeSourceRetainedCycleReferences(old, ref) {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
 	id := last.Checkpoint().Identity
@@ -232,6 +182,55 @@ func resumeNativeSourceMoveBatch(ctx context.Context, prior *NativeSourceMatchin
 	return &NativeSourceMatchingPass{Callback: ref, Checkpoint: raw, Digest: digest, Batch: &NativeSourceMoveBatch{First: raw, Digest: digest, PreviousDigest: prior.Digest}}, nil
 }
 
+func nativeSourceBatchWork(state State, actor string) *NativeSourceBatchWork {
+	work, _ := findAIPlayerWork(state.AIControl, actor)
+	return &NativeSourceBatchWork{Sequence: work.Sequence, Hash: work.ContentHash}
+}
+
+// Probe the actual first actionable order before choosing its writer. A
+// founding, zero-step city order or ruin child stays with the existing path.
+func (s *nativeSourceResolutionSession) startMoveBatch(w *NativeSourceSchedulerWork, goals []NativeSourceGoal, schedule *retail.Schedule, ref NativeSourceCallbackReference) (started, positive bool, err error) {
+	cp := schedule.Checkpoint()
+	if !nativeSourceMoveBatchEligible(cp, goals) {
+		return false, false, nil
+	}
+	actionable, selected, err := nextNativeSourceFieldTask(s.ctx, schedule)
+	if err != nil {
+		return false, false, err
+	}
+	var first *NativeSourceMatchingTask
+	if selected != nil {
+		agent, _, _, err := nativeSourceBatchAgent(actionable.Checkpoint(), nil)
+		if err != nil {
+			return false, false, err
+		}
+		_, first, err = nativeSourceBatchTask(s.ctx, *s.state, s.actor, goals, agent, s.runtime)
+		if err == errNativeBatchChildOrder {
+			eligible, e := s.batchChildWriterEligible(schedule, goals, ref)
+			if e != nil {
+				return false, false, e
+			}
+			if eligible && selected.ID == cp.Pending.ID {
+				return false, false, nil
+			}
+			err = nil
+		}
+		if err != nil {
+			return false, false, err
+		}
+	}
+	p := w.Matching
+	p.Batch = &NativeSourceMoveBatch{First: slices.Clone(p.Checkpoint), Digest: p.Digest, WorkBase: nativeSourceBatchWork(*s.state, s.actor)}
+	if err := installNativeSourceMatchingNoActionResult(w, cp, actionable, nil); err != nil {
+		return false, false, err
+	}
+	if first != nil {
+		return true, true, nil
+	}
+	positive, err = s.prepareMoveBatch(w, goals, ref)
+	return true, positive, err
+}
+
 func (s *nativeSourceResolutionSession) prepareMoveBatch(w *NativeSourceSchedulerWork, goals []NativeSourceGoal, ref NativeSourceCallbackReference) (bool, error) {
 	p := w.Matching
 	sch, err := nativeSourceMatchingSchedule(s.ctx, *s.state, s.actor, p, s.runtime)
@@ -249,6 +248,7 @@ func (s *nativeSourceResolutionSession) prepareMoveBatch(w *NativeSourceSchedule
 				if err != nil {
 					return false, err
 				}
+				next.Batch.WorkBase = nativeSourceBatchWork(*s.state, s.actor)
 				retained, err := nativeSourceMatchingSchedule(s.ctx, *s.state, s.actor, next, s.runtime)
 				if err != nil {
 					return false, err
@@ -266,14 +266,20 @@ func (s *nativeSourceResolutionSession) prepareMoveBatch(w *NativeSourceSchedule
 		if p.Callback != ref {
 			return false, ErrNativeSourceFrameUnavailable
 		}
-		o, task, err := nativeSourceBatchTask(s.ctx, *s.state, s.actor, goals, before.Pending, s.runtime)
+		agent, _, _, err := nativeSourceBatchAgent(before, p.Batch.Offers)
 		if err != nil {
+			return false, err
+		}
+		o, task, err := nativeSourceBatchTask(s.ctx, *s.state, s.actor, goals, agent, s.runtime)
+		if err == errNativeBatchChildOrder {
+			o.DeferredGoal = agent.GoalID
+		} else if err != nil {
 			return false, err
 		}
 		if task != nil {
 			return true, nil
 		}
-		sch, _, err = advanceNativeSourceMoveBatch(s.ctx, sch, o.TaskID, o.ArmyID, false)
+		sch, _, err = resolveNativeSourceBatchOffer(s.ctx, sch, p.Batch.Offers, o)
 		if err != nil {
 			return false, err
 		}
@@ -305,10 +311,18 @@ func finishNativeSourceBatchMove(s *State, a *NativeParticipantProgressAdmission
 	}
 	before := sch.Checkpoint()
 	o := NativeSourceMoveOffer{TaskID: task.TaskID, ArmyID: u.ArmyID, UnitID: u.ID, From: a.batchFrom, To: u.TileID, CommandID: a.origin.scope.Command.ID}
+	if p.Batch.WorkBase != nil {
+		transition := a.origin.scope.Command.AI
+		if transition == nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		o.ExpectedWorkHash = transition.ExpectedHash
+		o.WorkHash = transition.Next.ContentHash
+	}
 	if o.From == o.To || o.CommandID != NativeSourceMatchingCommandID(task.TaskID, ref) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	sch, _, err = advanceNativeSourceMoveBatch(context.Background(), sch, o.TaskID, o.ArmyID, true)
+	sch, _, err = resolveNativeSourceBatchOffer(context.Background(), sch, p.Batch.Offers, o)
 	if err != nil {
 		return err
 	}

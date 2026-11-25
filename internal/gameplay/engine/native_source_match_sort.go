@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
-	"slices"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/goalpolicy"
@@ -412,9 +411,8 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceSortedMatch(ref Nativ
 		}
 	}
 	goals := s.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Goals
-	if nativeSourceMoveBatchEligible(cp, goals) {
-		w.Matching.Batch = &NativeSourceMoveBatch{First: slices.Clone(raw), Digest: digest}
-		return s.prepareMoveBatch(w, goals, ref)
+	if started, positive, err := s.startMoveBatch(w, goals, schedule, ref); started || err != nil {
+		return positive, err
 	}
 	s.clearOnlyPrepared = task.ID
 	return true, nil

@@ -484,6 +484,10 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 	if err != nil {
 		return false, err
 	}
+	schedule, err = trial.preferBatchChild(schedule, slot.Work, slot.Goals, ref)
+	if err != nil {
+		return false, err
+	}
 	schedule, task, err := schedule.Next(trial.ctx)
 	if err != nil {
 		return false, err
@@ -535,9 +539,11 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 	if err := publishNativeSourceAllocation(work, input, cp.Allocation); err != nil {
 		return false, err
 	}
-	if selectionBounds == nil && nativeSourceMoveBatchEligible(cp, slot.Goals) {
-		work.Matching.Batch = &NativeSourceMoveBatch{First: slices.Clone(raw), Digest: digest}
-		return s.prepareMoveBatch(work, slot.Goals, ref)
+	if selectionBounds == nil {
+		started, positive, err := s.startMoveBatch(work, slot.Goals, schedule, ref)
+		if err != nil || started {
+			return positive, err
+		}
 	}
 	for _, g := range slot.Goals {
 		if nativeSourceGoalAllocationID(g) == task.GoalID && g.Evaluation != nil && g.Evaluation.City != nil {
@@ -768,7 +774,11 @@ func OwnNativeSourceMatchingTask(state State, actor string) (*NativeSourceMatchi
 	}
 	task := schedule.Checkpoint().Pending
 	if work.Matching.Batch != nil {
-		_, result, err := nativeSourceBatchTask(context.Background(), state, actor, state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Goals, task, r)
+		agent, _, _, err := nativeSourceBatchAgent(schedule.Checkpoint(), work.Matching.Batch.Offers)
+		if err != nil {
+			return nil, err
+		}
+		_, result, err := nativeSourceBatchTask(context.Background(), state, actor, state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Goals, agent, r)
 		return result, err
 	}
 	if !nativeSourceTaskCanAct(task) || len(task.AgentIDs) != 1 {

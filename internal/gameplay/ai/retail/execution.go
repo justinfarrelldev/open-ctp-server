@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 )
 
@@ -15,6 +16,9 @@ const ScheduleSchemaVersion = "ctp2-2003-ai-scheduler-v1"
 type TaskStatus string
 
 const (
+	// TaskDeferred is observer scheduling, not a source GOAL_FAILED. A child
+	// order that cannot be issued in this traversal records no force demand.
+	TaskDeferred       TaskStatus = "observer-deferred"
 	TaskFailed         TaskStatus = "failed"
 	TaskNeedsTransport TaskStatus = "needs-transport"
 	TaskAlreadyMoved   TaskStatus = "already-moved"
@@ -245,8 +249,8 @@ func (s *Schedule) Resolve(ctx context.Context, outcome ExecutionOutcome) (*Sche
 	switch outcome.Status {
 	case TaskAlreadyMoved, TaskInProgress:
 		cp.Cursor++
-	case TaskFailed:
-		if err := work.rollback(goalID, true); err != nil {
+	case TaskFailed, TaskDeferred:
+		if err := work.rollback(goalID, outcome.Status == TaskFailed); err != nil {
 			return nil, err
 		}
 		cp.Cursor++
@@ -305,12 +309,22 @@ func (s *Schedule) Resolve(ctx context.Context, outcome ExecutionOutcome) (*Sche
 func bidPairForPlan(plan AllocationPlan) bidPair { return bidPair{plan.GoalID, plan.SquadID} }
 func validateExecutionOutcome(out ExecutionOutcome, index allocationIndex, task *ExecutionTask) error {
 	switch out.Status {
-	case TaskAlreadyMoved, TaskInProgress, TaskFailed, TaskComplete, TaskNeedsTransport:
+	case TaskDeferred, TaskAlreadyMoved, TaskInProgress, TaskFailed, TaskComplete, TaskNeedsTransport:
 	default:
 		return fmt.Errorf("unknown scheduler task status")
 	}
 	if out.RemoveGoal && out.Status != TaskComplete {
 		return fmt.Errorf("only completed tasks can remove goal matches")
+	}
+	if out.Status == TaskDeferred {
+		if out.Needed != nil || len(out.Agents) >= len(task.AgentIDs) {
+			return fmt.Errorf("deferred order cannot change demand or spend the entire force")
+		}
+		for _, a := range out.Agents {
+			if a.Executable || !slices.Contains(task.AgentIDs, a.AgentID) {
+				return fmt.Errorf("deferred order can only retain spent members of its own force")
+			}
+		}
 	}
 	if out.Needed != nil && !out.Needed.valid() {
 		return fmt.Errorf("invalid revised goal strength")
@@ -407,4 +421,17 @@ func recruitScheduleTransport(ctx context.Context, cp *ScheduleCheckpoint, work 
 		found = true // never erase an earlier successful squad
 	}
 	return found, nil
+}
+
+// PreferDeferredGoal retries an existing, freshly priced plan before ordinary
+// traversal. This observer ordering never creates a plan or changes its bid.
+func (s *Schedule) PreferDeferredGoal(goalID string) (*Schedule, error) {
+	cp := s.Checkpoint()
+	if s == nil || goalID == "" || cp.Done || cp.Cursor != 0 || cp.Serial != 0 || cp.Pending != nil || cp.LastReceipt != nil {
+		return nil, fmt.Errorf("deferred priority requires a fresh traversal")
+	}
+	sort.SliceStable(cp.Allocation.Plans, func(i, j int) bool {
+		return cp.Allocation.Plans[i].GoalID == goalID && cp.Allocation.Plans[j].GoalID != goalID
+	})
+	return &Schedule{checkpoint: cp}, nil
 }

@@ -285,6 +285,15 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 			return false, ErrNativeSourceFrameUnavailable
 		}
 	} else if written {
+		if p := slot.Work.Matching; p != nil && p.Batch != nil {
+			sch, err := nativeSourceMatchingSchedule(s.ctx, *trial.state, s.actor, p, s.runtime)
+			if err != nil {
+				return false, err
+			}
+			if err := checkNativeSourceBatchExhaustion(p, ref, sch.Checkpoint()); err != nil {
+				return false, err
+			}
+		}
 		if err := validateNativeSourceMatchingWork(*trial.state, s.actor, slot.Work, s.runtime); err != nil {
 			return false, err
 		}

@@ -31,11 +31,11 @@ func TestNativeMoveBatchKeepsNextIndependentTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, t2, err := advanceNativeSourceMoveBatch(ctx, s, t1.ID, t1.AgentIDs[0], true)
+	s, t2, err := resolveNativeSourceBatchOffer(ctx, s, nil, NativeSourceMoveOffer{TaskID: t1.ID, ArmyID: t1.AgentIDs[0], To: "step"})
 	if err != nil || t2 == nil || t2.AgentIDs[0] == t1.AgentIDs[0] {
 		t.Fatalf("second independent task lost: %+v %v", t2, err)
 	}
-	done, t3, err := advanceNativeSourceMoveBatch(ctx, s, t2.ID, t2.AgentIDs[0], false)
+	done, t3, err := resolveNativeSourceBatchOffer(ctx, s, nil, NativeSourceMoveOffer{TaskID: t2.ID, ArmyID: t2.AgentIDs[0]})
 	if err != nil || t3 != nil || !done.Checkpoint().Done || len(done.Checkpoint().Allocation.Committed) != 1 {
 		t.Fatalf("failed offer not rolled back: %v", err)
 	}
@@ -83,5 +83,197 @@ func TestNativeMoveBatchKeepsNextIndependentTask(t *testing.T) {
 	p.Batch.Offers[0].UnitID = "two"
 	if err := validateNativeSourceMoveBatch(state, &NativeSourceSchedulerWork{}, &p, done.Checkpoint()); err == nil {
 		t.Fatal("accepted a different army's physical subject")
+	}
+}
+
+func TestNativeMoveBatchReplaysMixedSquadsAfterFailure(t *testing.T) {
+	ctx := context.Background()
+	id := retail.ScheduleIdentity{GameID: 1, PlayerID: "p", Turn: 1, RulesVersion: "v", RulesHash: strings.Repeat("a", 64), AIHash: strings.Repeat("b", 64), Pass: 1}
+	ref := NativeSourceCallbackReference{Actor: "p", EventSerial: 1}
+	var in retail.AllocationInput
+	state := State{Tiles: []Tile{{ID: "origin"}, {ID: "step", X: 1}}}
+	kinds := []string{"GOAL_SETTLE_LAND", "GOAL_EXPLORE", "GOAL_DEFEND"}
+	classes := []retail.Class{retail.ClassSpecial, retail.ClassExplore, retail.ClassDefend}
+	for i, k := range kinds {
+		g := "g" + k
+		a := "a" + k
+		u := "u" + k
+		in.Budgets = append(in.Budgets, rules.OriginalAIGoalElement{GoalID: k, MaxEval: 1})
+		in.Goals = append(in.Goals, retail.AllocationGoal{ID: g, TypeID: k, Sequence: uint64(i + 1), TypeOrder: uint32(i), Priority: retail.Utility(100 - i), RequiredClass: classes[i], Needed: retail.Strength{Agents: 1}})
+		in.Squads = append(in.Squads, retail.AllocationSquad{ID: a, Agents: []retail.AllocationAgent{{ID: a, Executable: true, Class: classes[i], Strength: retail.Strength{Agents: 1}}}})
+		in.Bids = append(in.Bids, retail.AllocationBid{GoalID: g, AgentID: a, Value: retail.Utility(100 - i)})
+		state.Armies = append(state.Armies, Army{ID: a, OwnerID: "p", UnitIDs: []string{u}})
+		state.Units = append(state.Units, Unit{ID: u, ArmyID: a, TileID: "origin", OwnerID: "p"})
+	}
+	s, err := retail.NewSchedule(ctx, id, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, task, err := s.Next(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !nativeSourceMoveBatchEligible(s.Checkpoint(), nil) {
+		t.Fatal("rejected mixed selected plans")
+	}
+	first, digest, err := retail.EncodeSchedule(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := NativeSourceMatchingPass{Callback: ref, Batch: &NativeSourceMoveBatch{First: first, Digest: digest}}
+	state.AIControl = &AIControlState{}
+	state.NativeSourceTurn = &NativeSourceTurnState{Generation: ref.FrameGeneration}
+	p.Batch.WorkBase = &NativeSourceBatchWork{}
+	w := &NativeSourceSchedulerWork{Matching: &p}
+	var sequence uint64
+	for i, k := range kinds {
+		if task == nil || task.GoalID != "g"+k || task.AgentIDs[0] != "a"+k {
+			t.Fatalf("expected %s: %+v", k, task)
+		}
+		o := NativeSourceMoveOffer{TaskID: task.ID, ArmyID: task.AgentIDs[0], UnitID: "u" + k, From: "origin"}
+		moved := i != 1
+		if moved {
+			if sequence != 0 {
+				o.ExpectedWorkHash = state.AIControl.Players[0].ContentHash
+			}
+			sequence++
+			state.Units[i].TileID = "step"
+			o.WorkHash = strings.Repeat(string(rune('a'+i)), 64)
+			state.AIControl.Players = []AIPlayerWork{{PlayerID: "p", Sequence: sequence, ContentHash: o.WorkHash}}
+			o.To = "step"
+			o.CommandID = NativeSourceMatchingCommandID(task.ID, ref)
+		}
+		s, task, err = resolveNativeSourceBatchOffer(ctx, s, p.Batch.Offers, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Batch.Offers = append(p.Batch.Offers, o)
+		p.Checkpoint, p.Digest, err = retail.EncodeSchedule(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := validateNativeSourceMoveBatch(state, w, &p, s.Checkpoint()); err != nil {
+			t.Fatal(err)
+		}
+		if err := checkNativeSourceBatchExhaustion(&p, ref, s.Checkpoint()); (task == nil) != (err == nil) {
+			t.Fatalf("callback closeout mismatch: pending=%v err=%v", task, err)
+		}
+		if task != nil && moved {
+			state.Units[i].TileID = "origin"
+			if err := validateNativeSourceMoveBatch(state, w, &p, s.Checkpoint()); err == nil {
+				t.Fatal("accepted missing pending physical movement")
+			}
+			state.Units[i].TileID = "step"
+			state.AIControl.Players[0].Sequence++
+			if err := validateNativeSourceMoveBatch(state, w, &p, s.Checkpoint()); err == nil {
+				t.Fatal("pending work sequence substitution accepted")
+			}
+			state.AIControl.Players[0].Sequence--
+		}
+	}
+	if !s.Checkpoint().Done || len(s.Checkpoint().Allocation.Committed) != 2 {
+		t.Fatal("mixed release lost separate commitments")
+	}
+	state.AIControl.Players[0].ContentHash = strings.Repeat("d", 64)
+	if err := validateNativeSourceMoveBatch(state, w, &p, s.Checkpoint()); err == nil {
+		t.Fatal("last body work could be rebound before callback returned")
+	}
+	state.AIControl.Players[0].ContentHash = p.Batch.Offers[2].WorkHash
+	prior := p.Batch.Offers[0].WorkHash
+	p.Batch.Offers[0].WorkHash = strings.Repeat("d", 64)
+	if err := validateNativeSourceMoveBatch(state, w, &p, s.Checkpoint()); err == nil {
+		t.Fatal("rewritten preceding work accepted")
+	}
+	p.Batch.Offers[0].WorkHash = prior
+	p.Batch.Offers[2], p.Batch.Offers[0] = p.Batch.Offers[0], p.Batch.Offers[2]
+	if err := validateNativeSourceMoveBatch(state, w, &p, s.Checkpoint()); err == nil {
+		t.Fatal("reordered mixed receipts accepted")
+	}
+}
+
+func TestNativeMoveBatchPartialForceFailureKeepsSpentArmy(t *testing.T) {
+	ctx := context.Background()
+	id := retail.ScheduleIdentity{GameID: 1, PlayerID: "p", Turn: 1, RulesVersion: "v", RulesHash: strings.Repeat("a", 64), AIHash: strings.Repeat("b", 64), Pass: 1}
+	in := retail.AllocationInput{Budgets: []rules.OriginalAIGoalElement{{GoalID: "GOAL_DEFEND", MaxEval: 1}, {GoalID: "GOAL_EXPLORE", MaxEval: 1}}, Goals: []retail.AllocationGoal{{ID: "city", TypeID: "GOAL_DEFEND", Priority: 100, Sequence: 1, Needed: retail.Strength{Agents: 2, Defense: 2}, RequiredClass: retail.ClassDefend}, {ID: "frontier", TypeID: "GOAL_EXPLORE", Priority: 50, Sequence: 2, TypeOrder: 1, Needed: retail.Strength{Agents: 1}, RequiredClass: retail.ClassExplore}}, Bids: []retail.AllocationBid{{GoalID: "city", AgentID: "guard", Value: 100}, {GoalID: "city", AgentID: "scout", Value: 99}, {GoalID: "frontier", AgentID: "scout", Value: 50}}}
+	for i, a := range []string{"guard", "scout"} {
+		class := retail.ClassDefend
+		if i == 1 {
+			class |= retail.ClassExplore
+		}
+		in.Squads = append(in.Squads, retail.AllocationSquad{ID: a, Agents: []retail.AllocationAgent{{ID: a, Class: class, Executable: true, Strength: retail.Strength{Agents: 1, Defense: 1}}}})
+	}
+	s, err := retail.NewSchedule(ctx, id, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := in
+	one.Goals = one.Goals[:1]
+	one.Bids = one.Bids[:2]
+	one.Budgets = one.Budgets[:1]
+	single, err := retail.NewSchedule(ctx, id, one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	single, _, err = single.Next(ctx)
+	if err != nil || !nativeSourceMoveBatchEligible(single.Checkpoint(), nil) {
+		t.Fatalf("heterogeneous multiple plans for one force not admitted: %v", err)
+	}
+	s, task, err := nextNativeSourceFieldTask(ctx, s)
+	if err != nil || task == nil || len(task.AgentIDs) != 2 {
+		t.Fatalf("expected full city force: %+v %v", task, err)
+	}
+	first := NativeSourceMoveOffer{TaskID: task.ID, ArmyID: "guard", To: "city"}
+	s, _, err = resolveNativeSourceBatchOffer(ctx, s, nil, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Checkpoint().Pending == nil || s.Checkpoint().Pending.ID != task.ID {
+		t.Fatal("premature force completion")
+	}
+	prefix := []NativeSourceMoveOffer{first}
+	if _, _, err := resolveNativeSourceBatchOffer(ctx, s, prefix, first); err == nil {
+		t.Fatal("replayed first army")
+	}
+	failed := NativeSourceMoveOffer{TaskID: task.ID + "-2", ArmyID: "scout"}
+	deferred := failed
+	deferred.DeferredGoal = "city"
+	d, next, err := resolveNativeSourceBatchOffer(ctx, s, prefix, deferred)
+	if err != nil || next == nil || next.GoalID != "frontier" || d.Checkpoint().Allocation.HighestUndercommitted != retail.BadUtility || d.Checkpoint().Input.Squads[0].Agents[0].Executable {
+		t.Fatalf("child deferral fabricated demand, lost next task or spent army: %+v %v", next, err)
+	}
+	s, task, err = resolveNativeSourceBatchOffer(ctx, s, prefix, failed)
+	if err != nil || task == nil || task.GoalID != "frontier" || task.AgentIDs[0] != "scout" {
+		t.Fatalf("released wrong army: %+v %v", task, err)
+	}
+	if s.Checkpoint().Input.Squads[0].Agents[0].Executable {
+		t.Fatal("rollback undid issued movement")
+	}
+}
+
+func TestNativeMoveBatchLosesFormerCityWithoutIssuingMove(t *testing.T) {
+	a := Army{ID: "army", OwnerID: "owner", UnitIDs: []string{"guard"}, NativeOrders: &NativeArmyOrders{Version: nativeArmyOrdersVersion, Empty: true}}
+	u := Unit{ID: "guard", OwnerID: "owner", ArmyID: a.ID, TileID: "start", NativeMovement: &NativeUnitMovement{Version: NativeUnitMovementVersion, Current: 100}}
+	g := NativeSourceGoal{Sequence: 1, TargetCityID: "lost", Evaluation: &NativeSourceGoalEvaluation{City: &NativeSourceCityEvaluation{}}}
+	s := State{Armies: []Army{a}, Units: []Unit{u}}
+	tsk := retail.ExecutionTask{ID: "next", GoalID: nativeSourceGoalAllocationID(g), AgentIDs: []string{a.ID}, CanExecute: true, Satisfied: true}
+	o, task, err := nativeSourceBatchTask(context.Background(), s, u.OwnerID, []NativeSourceGoal{g}, &tsk, &rules.RuntimeRules{})
+	if err != nil || task != nil || o.UnitID != u.ID {
+		t.Fatal("lost city should release the offer, not block the pass", task, err)
+	}
+}
+
+func TestNativeMoveBatchProposalBindsNextBody(t *testing.T) {
+	ref := NativeSourceCallbackReference{Actor: "p", EventSerial: 9, FrameGeneration: 12}
+	task := NativeSourceMatchingTask{TaskID: "task-2", UnitID: "guard", OrderID: "ORDER_MOVE", NextTileID: "city"}
+	cmd := Command{ID: NativeSourceMatchingCommandID(task.TaskID, ref), ActorPlayerID: ref.Actor, Type: CommandMoveUnit, Payload: []byte(`{"path":["city"],"unit_id":"guard"}`)}
+	if !nativeSourceBatchProposalMatches(&cmd, &task, &ref) {
+		t.Fatal("ordinary next move rejected")
+	}
+	for _, change := range []func(*Command){func(c *Command) { c.Type = CommandPass }, func(c *Command) { c.ID = NativeSourceMatchingCommandID("task", ref) }, func(c *Command) { c.Payload = []byte(`{"path":["city"],"unit_id":"other"}`) }} {
+		wrong := cmd
+		change(&wrong)
+		if nativeSourceBatchProposalMatches(&wrong, &task, &ref) {
+			t.Fatal("rebound mixed command")
+		}
 	}
 }
