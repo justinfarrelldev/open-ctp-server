@@ -99,6 +99,20 @@ func OwnNativeSourceEmpireBounds(s State, actor string) (retail.EmpireBoundsChec
 	if err := validateNativeSourceTurn(s, r); err != nil {
 		return zero, false, err
 	}
+	return readAdmittedEmpireBounds(s, actor, r)
+}
+
+// The scheduler PRIMARY already admitted the turn and its callback. Validate
+// this bounded numeric history, not the whole event queue once per goal. No
+// work, callback permission, or other player's slot escapes through this read.
+func readAdmittedEmpireBounds(s State, actor string, r *rules.RuntimeRules) (retail.EmpireBoundsCheckpoint, bool, error) {
+	var zero retail.EmpireBoundsCheckpoint
+	if s.NativeSourcePreflight {
+		return zero, false, ErrNativeSourceFrameUnavailable
+	}
+	if err := validateNativeSourceEmpireBounds(s, r); err != nil {
+		return zero, false, err
+	}
 	p, known := playerByIDValue(s, actor)
 	if !known || p.NativeIndex == nil || *p.NativeIndex < 0 || *p.NativeIndex >= rules.OriginalMaxPlayers {
 		return zero, false, ErrNativeSourceFrameUnavailable

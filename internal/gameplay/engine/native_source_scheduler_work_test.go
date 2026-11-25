@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"slices"
 	"testing"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -179,5 +180,92 @@ func BenchmarkNativeSourceSchedulerWorkCapture(b *testing.B) {
 		if err := validateNativeSourceSchedulerWork(state, runtime); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestNativeSourceSchedulerWorkExploreScan(t *testing.T) {
+	state, runtime := nativeSchedulerWorkCapture(t)
+	var slot *NativeSourceSchedulerSlot
+	var goal NativeSourceGoal
+	for i := range state.NativeSourceTurn.Scheduler.Slots {
+		s := &state.NativeSourceTurn.Scheduler.Slots[i]
+		for _, g := range s.Goals {
+			if g.Evaluation != nil && g.Evaluation.Explore != nil && s.Work != nil && s.Work.LastGoalChanges != nil && *s.Work.LastGoalChanges == g.Evaluation.Callback {
+				slot, goal = s, g
+				break
+			}
+		}
+		if slot != nil {
+			break
+		}
+	}
+	if slot == nil {
+		t.Fatal("capture lacks a bound exploration decision")
+	}
+	validate := func() {
+		if err := validateNativeSourceSchedulerWork(state, runtime); err != nil {
+			t.Fatal(err)
+		}
+	}
+	baseline := testing.AllocsPerRun(3, validate)
+	for range 32 {
+		slot.NewGoals = append(slot.NewGoals, goal)
+	}
+	additional := testing.AllocsPerRun(3, validate) - baseline
+	t.Logf("32 additional exploration evaluations: %.0f allocations", additional)
+	// Allow the per-goal reference and witness checks, including race instrumentation, but not a second replay.
+	if additional > 32*21 {
+		t.Errorf("repeated exploration evaluations added %.0f allocations", additional)
+	}
+	last := &slot.NewGoals[len(slot.NewGoals)-1]
+	last.Evaluation = cloneNativeSourceGoalEvaluation(goal.Evaluation)
+	// A plausible historical callback is not necessarily the slot's writer.
+	last.Evaluation.Callback.EventSerial--
+	work := slot.Work
+	slot.Work = nil
+	validate()
+	slot.Work = work
+	if err := validateNativeSourceSchedulerWork(state, runtime); err == nil || err.Error() != "unsupported source goal evaluation" {
+		t.Fatalf("mismatched work writer: got %v", err)
+	}
+	last.Evaluation.Callback = goal.Evaluation.Callback
+	last.Evaluation.Explore.Priority++
+	for _, w := range []*NativeSourceSchedulerWork{work, nil} {
+		slot.Work = w
+		if validateNativeSourceSchedulerWork(state, runtime) == nil {
+			t.Fatal("accepted changed exploration priority")
+		}
+	}
+}
+
+func TestNativeSourceSchedulerWorkExploreStrategyGoals(t *testing.T) {
+	state, runtime := nativeSourceSettleTargetsFixture(t)
+	program, err := runtime.NativeController.Program()
+	if err != nil {
+		t.Fatal(err)
+	}
+	scan := nativeExploreStaticPreparation{runtime: runtime, rulesHash: state.Rules.ContentHash, scanProgram: program}
+	for _, base := range []string{"STRATEGY_DIPLOMATIC_DEFAULT", "STRATEGY_BARBARIAN", "STRATEGY_DIPLOMATIC_DEFAULT"} {
+		key, err := program.NewRetainedStrategy(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		strategy, err := scan.strategy(program, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		goals, err := scan.strategyGoals(strategy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := strategy.Goals()
+		if err != nil || !slices.Equal(goals, want) {
+			t.Fatalf("%s: prepared goals %+v, exact read %+v (%v)", base, goals, want, err)
+		}
+	}
+	// Keeping the hash but replacing the catalog between scans must fail.
+	runtime.NativeController.Catalog = []byte(`{}`)
+	if validateNativeSourceSchedulerWork(state, runtime) == nil {
+		t.Fatal("reused previously checked program for a changed catalog")
 	}
 }

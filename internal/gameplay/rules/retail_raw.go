@@ -120,11 +120,7 @@ func (r RetailRawRecord) Values(key string) []string {
 }
 
 func (r RetailRawRecord) FirstValue(key string) string {
-	values := r.Values(key)
-	if len(values) == 0 {
-		return ""
-	}
-	return values[0]
+	return retailFirstFieldValue(r.Fields, key)
 }
 
 func (r RetailRawRecord) HasFlag(key string) bool {
@@ -140,11 +136,7 @@ func (f RetailRawField) ChildValues(key string) []string {
 }
 
 func (f RetailRawField) FirstValue(key string) string {
-	values := f.ChildValues(key)
-	if len(values) == 0 {
-		return ""
-	}
-	return values[0]
+	return retailFirstFieldValue(f.Fields, key)
 }
 
 func (f RetailRawField) HasFlag(key string) bool {
@@ -153,6 +145,15 @@ func (f RetailRawField) HasFlag(key string) bool {
 
 func (f RetailRawField) FirstBlock(key string) (RetailRawField, bool) {
 	return retailFirstBlock(f.Fields, key)
+}
+
+func retailFirstFieldValue(fields []RetailRawField, key string) string {
+	for _, field := range fields {
+		if field.Key == key && len(field.Values) > 0 {
+			return field.Values[0]
+		}
+	}
+	return ""
 }
 
 func retailFieldValues(fields []RetailRawField, key string) []string {

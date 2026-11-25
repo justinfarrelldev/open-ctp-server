@@ -357,3 +357,36 @@ func TestOriginalAIProgramErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestOriginalAIEffectiveGoalsReadWithoutCopyingRawTree(t *testing.T) {
+	s, err := originalAIProgramFixture(t).Strategy("STRATEGY_CHILD", []string{"STRATEGY_OVERLAY"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := originalAIStrategyGoals(s.Elements("GoalElement"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(want) != 2 || want[1].MaxEval != 0 || want[1].Priority != 70 {
+		t.Fatal("fixture no longer exercises constructor defaults and replacement")
+	}
+	var got []OriginalAIGoalElement
+	alloc := testing.AllocsPerRun(25, func() {
+		got, err = s.Goals()
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !reflect.DeepEqual(got, want) {
+		t.Fatal(got, want)
+	}
+	got[1].GoalID = "changed"
+	again, err := s.Goals()
+	if err != nil || !reflect.DeepEqual(again, want) {
+		t.Fatal("typed result aliases strategy", err)
+	}
+	t.Logf("owned two-goal read allocations: %.0f", alloc)
+	if alloc > 3 {
+		t.Fatalf("reading two typed goals allocates %.0f times; want <=3", alloc)
+	}
+}

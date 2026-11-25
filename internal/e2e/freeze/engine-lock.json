@@ -1379,7 +1379,7 @@
     },
     {
       "path": "internal/gameplay/engine/movement_route.go",
-      "sha256": "535e1c3cf2499a5b04a54768f1c1c32c9ac3fc01fa4b2209a7e9faca834196ae"
+      "sha256": "6289d3bb0d218f05daf6ae28575a6f97c9d068feb96a1309418005e363715af2"
     },
     {
       "path": "internal/gameplay/engine/movement_route_prefix.go",
@@ -2071,7 +2071,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_empire_bounds.go",
-      "sha256": "25336f7227ea62cc0759dc395a80e79f7ff4ff75b257eb03e691542f8fc80210"
+      "sha256": "47f91a3dc7d51d0fca9f9fde0051ea6740b42f3c67c8d7d22977841a0da02193"
     },
     {
       "path": "internal/gameplay/engine/native_source_empty_slic.go",
@@ -2103,7 +2103,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_decision.go",
-      "sha256": "5845700e380e7dda491c89b80d954d041cab8be218359c6d60f1a18e68c1eab2"
+      "sha256": "2f46f600ed4c6d38673cc9a3eae6ed24b6f6f7cb87bb3cbbd00aeafd1a8e9402"
     },
     {
       "path": "internal/gameplay/engine/native_source_explore_targets.go",
@@ -2479,11 +2479,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler.go",
-      "sha256": "ac686c46de0a65f89d06fb344ba25afba083e5e83123293107dd61381e9cbb98"
+      "sha256": "2270af6e83620f134a7a5b2303fea0c29d7af8e35a5ea062b0432764511deed7"
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "33fd8f75f5bc221fd58b53c0f47b88c3de036df5c71d35e70ae67afe3a82faf2"
+      "sha256": "302ede3bd95a14bc0fadaa1b51ec01ccb1a137cd2e7fb86e07e77baabd361a31"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",
@@ -2775,7 +2775,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "53fef0723fb5a482442a0fd3474ca40010f62172ec027aafc92bf296a8f67902"
+      "sha256": "57dd4a9d961ec58ecc221aa1b37e3a4f717584dd9da20ba6457a2d5380ea14d5"
     },
     {
       "path": "internal/gameplay/engine/owner_production_cadence.go",
@@ -3339,7 +3339,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_program.go",
-      "sha256": "3bb1bc9c2d1b23e0a42e99cd976c74ea8d5c854471221af0c7438a7d7018f0e5"
+      "sha256": "523cb83c4aaa4787f74c3e9f07d13a56b8336b8fc28cbca5e9e4cee519dfc23b"
     },
     {
       "path": "internal/gameplay/rules/original_ai_record_identity.go",
@@ -3427,7 +3427,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_raw.go",
-      "sha256": "308f7541570cbee01c0ec4c3c91ed2bb524b75bdda57a759c538db1b3afc0ee0"
+      "sha256": "ad43be8b2eadec0f7a64a228315fa0191cba433397e5d40145663649689cdbfb"
     },
     {
       "path": "internal/gameplay/rules/retail_risk.go",

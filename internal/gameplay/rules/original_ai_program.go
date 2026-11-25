@@ -322,7 +322,13 @@ func (r *OriginalAIEffectiveRecord) Goals() ([]OriginalAIGoalElement, error) {
 	if r == nil || r.kind != "Strategy" {
 		return nil, fmt.Errorf("effective record is not a strategy")
 	}
-	return originalAIStrategyGoals(r.Elements("GoalElement"))
+	definition, ok := r.definition("GoalElement")
+	if !ok || !definition.Repeated || definition.Type != "struct" {
+		return nil, nil
+	}
+	// The typed reader owns its result and supplies the same constructor
+	// zeroes as Elements. No caller needs the intermediate owned raw tree.
+	return originalAIStrategyGoals(r.values[definition.Name])
 }
 func (r *OriginalAIEffectiveRecord) GoalByID(id string) (OriginalAIGoalElement, error) {
 	goals, err := r.Goals()

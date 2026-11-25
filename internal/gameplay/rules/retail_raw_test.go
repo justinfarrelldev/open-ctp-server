@@ -249,3 +249,13 @@ func sameIntSlices(got, want []int) bool {
 	}
 	return true
 }
+
+func TestRetailRawFirstValueUsesFirstValuedOccurrence(t *testing.T) {
+	fields := []RetailRawField{{Key: "Order"}, {Key: "order", Values: []string{"case-sensitive"}}, {Key: "Order", Values: []string{"first", "ignored"}}, {Key: "Order", Values: []string{"later"}}}
+	record, block := RetailRawRecord{Fields: fields}, RetailRawField{Fields: fields}
+	for key, want := range map[string]string{"Order": "first", "order": "case-sensitive", "unknown": ""} {
+		if a, b := record.FirstValue(key), block.FirstValue(key); a != want || b != want {
+			t.Fatalf("%s record=%q child=%q want %q", key, a, b, want)
+		}
+	}
+}

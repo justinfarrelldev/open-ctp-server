@@ -66,7 +66,7 @@ func nativeExploreDecisionValuesPrepared(ctx context.Context, state State, goal 
 	if err != nil {
 		return 0, retail.Strength{}, err
 	}
-	elements, err := strategy.Goals()
+	elements, err := preparation.strategyGoals(strategy)
 	if err != nil {
 		return 0, retail.Strength{}, err
 	}
@@ -186,7 +186,7 @@ func (s *nativeSourceResolutionSession) observeNativeSourceExplorePlanningDecisi
 	if err != nil || cursor == nil || cursor.MapAnalysis == nil {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	bounds, known, err := OwnNativeSourceEmpireBounds(*s.state, s.actor)
+	bounds, known, err := readAdmittedEmpireBounds(*s.state, s.actor, s.runtime)
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +299,7 @@ func validateNativeSourceExploreDecisionWithRefs(goal NativeSourceGoal, preparat
 	if before.Actor != actor || before.EventActor != actor || before.Callback != NativeSourceCallbackMapAnalysis || before.EventKind != NativeSourceEventBeginTurn || before.RulesHash != after.RulesHash || before.ProgramHash != after.ProgramHash || before.NativeIdentityHash != after.NativeIdentityHash || before.PlayerRound != after.PlayerRound || before.ParticipantInvocation != after.ParticipantInvocation || before.FrameTurn != after.FrameTurn || before.FrameGeneration >= after.FrameGeneration {
 		return ErrNativeSourceFrameUnavailable
 	}
-	program, err := r.NativeController.Program()
+	program, err := preparation.exploreProgram(r)
 	if err != nil {
 		return err
 	}
@@ -368,9 +368,11 @@ func nativeSourceDecisionNeeded(goal NativeSourceGoal) *retail.Strength {
 }
 
 // This preparation lives only inside one read-only scheduler validation with
-// fixed runtime inputs. Every source reference and Program raw check still runs.
+// fixed runtime inputs. Only the scheduler scan supplies an already checked program.
 // Retain only successful immutable compilations; no actor/world result is kept.
 type nativeExploreStaticPreparation struct {
+	scanProgram     *rules.OriginalAIProgram
+	goals           []rules.OriginalAIGoalElement
 	runtime         *rules.RuntimeRules
 	rulesHash       string
 	program         *rules.OriginalAIProgram
@@ -378,6 +380,27 @@ type nativeExploreStaticPreparation struct {
 	strategyProgram *rules.OriginalAIProgram
 	strategyKey     rules.OriginalAIRetainedStrategy
 	effective       *rules.OriginalAIEffectiveRecord
+}
+
+func (p *nativeExploreStaticPreparation) exploreProgram(r *rules.RuntimeRules) (*rules.OriginalAIProgram, error) {
+	if p != nil && p.runtime == r && p.scanProgram != nil {
+		return p.scanProgram, nil
+	}
+	return r.NativeController.Program()
+}
+
+func (p *nativeExploreStaticPreparation) strategyGoals(strategy *rules.OriginalAIEffectiveRecord) ([]rules.OriginalAIGoalElement, error) {
+	if p == nil || p.scanProgram == nil || strategy != p.effective {
+		return strategy.Goals()
+	}
+	if p.goals != nil {
+		return p.goals, nil
+	}
+	goals, err := strategy.Goals()
+	if err == nil {
+		p.goals = goals
+	}
+	return goals, err
 }
 
 func (p *nativeExploreStaticPreparation) policies(state State, r *rules.RuntimeRules, program *rules.OriginalAIProgram) (*goalpolicy.OriginalGoalPolicies, error) {
@@ -408,4 +431,5 @@ func (p *nativeExploreStaticPreparation) bindComposedStrategy(program *rules.Ori
 	p.strategyKey.Overlays = slices.Clone(key.Overlays)
 	p.strategyProgram = program
 	p.effective = effective
+	p.goals = nil
 }

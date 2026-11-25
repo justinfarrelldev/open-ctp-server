@@ -12,7 +12,8 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/topology"
 )
 
-func TestNativeSourceSettleTargetsUsesIntermediateOwnCityGrowth(t *testing.T) {
+func nativeSourceSettleTargetsFixture(t *testing.T) (State, *rules.RuntimeRules) {
+	t.Helper()
 	ctx := context.Background()
 	const actor = "player-a"
 	state := nativeParticipantLifecycleFixture(t)
@@ -84,6 +85,13 @@ func TestNativeSourceSettleTargetsUsesIntermediateOwnCityGrowth(t *testing.T) {
 		}
 	}
 
+	return state, runtime
+}
+
+func TestNativeSourceSettleTargetsUsesIntermediateOwnCityGrowth(t *testing.T) {
+	ctx := context.Background()
+	const actor = "player-a"
+	state, runtime := nativeSourceSettleTargetsFixture(t)
 	// Own sight supplies the candidate and its footprint without revealing the
 	// intervening map or using the town's population as a proxy for visibility.
 	state.Overlays = []TileOverlay{{ID: "watch", TileID: "t15-2", OwnerID: actor, Kind: "improvement", VisionRange: 2}}

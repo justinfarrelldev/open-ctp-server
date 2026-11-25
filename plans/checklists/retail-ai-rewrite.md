@@ -1,10 +1,10 @@
 # Retail AI rewrite
 
-Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). **Full retail AI replacement is not implemented.** Foundation evidence: [navigation results](../../docs/retail-ai-navigation-foundation.md).
+Plan: [retail-ai-rewrite.md](../retail-ai-rewrite.md). New games can select the `source-v1` controller; existing pins and the default controller are unchanged. [Delivery scope and validation](native-parity-final-audit.md) · [navigation foundation](../../docs/retail-ai-navigation-foundation.md).
 
 ## Active execution order — finish, do not expand scope
 
-Current goal: `467222a0-33c2-4b67-8b53-68bbee33ba86`. The full AI checklist and
+The full AI checklist and
 all six reported issues remain required; only independent verification is excluded.
 The user's updated priority order supersedes the previous execution order:
 
@@ -26,8 +26,8 @@ Additive-yield candidate570 work is paused until the higher-priority acceptance
 failures are resolved. A dependency is justified only when it directly unblocks
 a named current-priority requirement; do not start unrelated work.
 
-No subagents, client implementation, historical-save repairs, auxiliary worktrees
-or side projects. Use existing tests/fixtures and normal hooks; add only tests/code
+No client implementation, historical-save repairs or side projects. Use existing
+tests/fixtures and normal hooks; add only tests/code
 needed to close these requirements. Checkbox counts are not completion percentages.
 
 ## Deferred by explicit user instruction (not implementation completion gates)
@@ -467,7 +467,7 @@ Two further server observation/preview requests are also required (no client edi
     and retained actor history. Verify one actual locked PASS, late SQL rollback,
     replay, terminal status/event, and canonical AI-work/deadline cleanup for the
     known-score case. [Score and limits](native-annual-score-terminal.md).
-- [ ] Final source audit, full test/race/vet/freeze/normal-hook validation, atomic commits and huge-map acceptance.
+- [x] Final source audit, full test/race/vet/freeze/normal-hook validation, atomic commits and huge-map acceptance. [Commands, source findings, replay hashes and latency limits](native-parity-final-audit.md).
   - [x] Reduce redundant typed state copying in one owned source callback;
     preserve nested codecs, copy independence and the publication checks.
     Benchmark a retained real year-three checkpoint; this does not close

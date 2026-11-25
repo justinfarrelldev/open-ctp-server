@@ -53,16 +53,31 @@ func nextMovementStep(state State, order MovementOrder, runtime *rules.RuntimeRu
 	return prepared.search()
 }
 
-// Full unchanged A* fallback remains separate from the proven unique-prefix
-// shortcut, allowing direct differential verification of every shortcut choice.
-func (p *preparedMovementRoute) search() (Tile, bool) {
-	p.path = nil
-	state, order, runtime := p.state, p.order, p.runtime
-	visible, known, spatial := p.visible, p.known, p.spatial
-	movers, domains := p.group.movers, p.group.domains
-	armyMax, allAir, pretty := p.group.armyMax, p.group.allAir, p.group.pretty
+// Use the current sight set, not a previous route's reachability. With unique
+// geometry the index resolves each visible ID to exactly the tile the ordered
+// scan would select. Aliased IDs or coordinates need the original last-match
+// ordering for both the tile map and destination.
+func (p *preparedMovementRoute) visibleRouteNodes() (map[string]Tile, string) {
+	state, order, visible := p.state, p.order, p.visible
 	tiles := map[string]Tile{}
 	targetID := ""
+	if !p.spatial.legacy && len(visible) < len(state.Tiles) {
+		for id, seen := range visible {
+			if !seen {
+				continue
+			}
+			n, ok := p.spatial.byID[id]
+			if !ok {
+				continue
+			}
+			tile := state.Tiles[n]
+			tiles[id] = tile
+			if tile.X == order.TargetX && tile.Y == order.TargetY {
+				targetID = id
+			}
+		}
+		return tiles, targetID
+	}
 	for _, tile := range state.Tiles {
 		if visible[tile.ID] {
 			tiles[tile.ID] = tile
@@ -71,6 +86,18 @@ func (p *preparedMovementRoute) search() (Tile, bool) {
 			}
 		}
 	}
+	return tiles, targetID
+}
+
+// Full unchanged A* fallback remains separate from the proven unique-prefix
+// shortcut, allowing direct differential verification of every shortcut choice.
+func (p *preparedMovementRoute) search() (Tile, bool) {
+	p.path = nil
+	state, order, runtime := p.state, p.order, p.runtime
+	visible, known, spatial := p.visible, p.known, p.spatial
+	movers, domains := p.group.movers, p.group.domains
+	armyMax, allAir, pretty := p.group.armyMax, p.group.allAir, p.group.pretty
+	tiles, targetID := p.visibleRouteNodes()
 	// Unlike the original nearby-world heuristic, this lower bound reads only
 	// visible costs and cannot overestimate after capped/pretty entry costs.
 	minimum := int(^uint(0) >> 1)

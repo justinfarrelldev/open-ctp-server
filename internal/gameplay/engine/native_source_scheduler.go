@@ -186,6 +186,9 @@ func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
 	}]bool{}
 	count := 0
 	for index, slot := range p.Slots {
+		// The goal scan is read-only. Reuse the owned, validated cursor only
+		// for the same actor in this slot, never across state transitions.
+		var cursor *NativeParticipantCursor
 		if slot.Goals == nil || slot.NewGoals == nil {
 			return fmt.Errorf("unknown native scheduler goal class")
 		}
@@ -256,9 +259,11 @@ func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
 				if !exists || player.NativeIndex == nil || *player.NativeIndex != index {
 					return fmt.Errorf("native source goal assigned to another source slot")
 				}
-				cursor, err := nativeParticipantCursorFor(s, ref.Actor, r)
-				if err != nil || cursor == nil || cursor.SourceRound == nil {
-					return ErrNativeSourceFrameUnavailable
+				if cursor == nil || cursor.PlayerID != ref.Actor {
+					cursor, err = nativeParticipantCursorFor(s, ref.Actor, r)
+					if err != nil || cursor == nil || cursor.SourceRound == nil {
+						return ErrNativeSourceFrameUnavailable
+					}
 				}
 				ordinal, known := nativeSourceCallbackOrdinal(ref.EventKind, ref.Callback)
 				if !known || ref.CallbackOrdinal != ordinal || (!cityOrigin && ref.EventKind != NativeSourceEventBeginTurn) || ref.Actor != ref.EventActor || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != s.Rules.ContentHash || ref.ProgramHash != program.ContentHash() || ref.NativeIdentityHash != cursor.NativeIdentityHash || ref.FrameStage != NativeSourceStageCallback || ref.MatchCycle != 0 {

@@ -244,7 +244,7 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 		return err
 	}
 	definitions := program.Records("Goal")
-	preparation := nativeExploreStaticPreparation{runtime: runtime, rulesHash: state.Rules.ContentHash}
+	preparation := nativeExploreStaticPreparation{runtime: runtime, rulesHash: state.Rules.ContentHash, scanProgram: program}
 	for index, slot := range state.NativeSourceTurn.Scheduler.Slots {
 		actor := ""
 		for _, player := range state.Players {
@@ -362,9 +362,7 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 		for _, goals := range [][]NativeSourceGoal{slot.Goals, slot.NewGoals} {
 			for _, goal := range goals {
 				if e := goal.Evaluation; e != nil {
-					if err := validateNativeSourceExploreDecisionWithRefs(goal, &preparation, refs); err != nil {
-						return err
-					}
+					// The first pass verified every decision; independently bind it to this writer.
 					if actor == "" || w.LastGoalChanges == nil || e.Callback != *w.LastGoalChanges || (!nativeSourceUnrankedGoal(goal) && e.Settlement == nil && e.City == nil && e.Explore == nil && e.Hut == nil) || (e.Unavailable == "unjoined-city-map" && !nativeSourceCityEvaluationPrecedesCurrentAgents(e.Callback, w)) {
 						return fmt.Errorf("unsupported source goal evaluation")
 					}

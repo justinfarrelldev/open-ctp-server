@@ -38,6 +38,10 @@ var ownedStateCopier = newOwnedStateCopier()
 func newOwnedStateCopier() *jsoncopy.Copier {
 	copier, err := jsoncopy.NewTyped([]reflect.Type{
 		reflect.TypeOf(Tile{}), reflect.TypeOf(TurnPolicyCommand{}),
+		// Both decoders only require a closed object with non-null fields.
+		// Required fields are scalars; optional nil pointers marshal as absent.
+		reflect.TypeFor[NativeCellEnvironment](), reflect.TypeFor[*NativeCellEnvironment](),
+		reflect.TypeFor[NativeCellCategories](), reflect.TypeFor[*NativeCellCategories](),
 		reflect.TypeOf(AIControlState{}), reflect.TypeOf((*AIControlState)(nil)),
 	}, map[reflect.Type]jsoncopy.Transform{
 		ownedRulesPinType:                  copyOwnedStateLeaf,
