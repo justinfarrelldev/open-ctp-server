@@ -93,6 +93,9 @@ func (s *nativeSourceResolutionSession) finishSourceMatchingActions(ref NativeSo
 		if err := s.queueNativeSourceAICityRush(ref); err != nil {
 			return err
 		}
+		if err := s.startNativeAIGaiaCountdown(ref); err != nil {
+			return err
+		}
 		if !stop {
 			return s.requestSourceDirectorEnd(ref)
 		}
@@ -113,6 +116,9 @@ func (s *nativeSourceResolutionSession) finishSourceMatchingActions(ref NativeSo
 		}
 	}
 	if err := s.queueNativeSourceAICityRush(ref); err != nil {
+		return err
+	}
+	if err := s.startNativeAIGaiaCountdown(ref); err != nil {
 		return err
 	}
 	director := s.state.NativeSourceTurn.Director

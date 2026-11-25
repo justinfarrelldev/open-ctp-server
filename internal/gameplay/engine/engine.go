@@ -1709,6 +1709,9 @@ func ValidateState(state State) error {
 	if err := validateNativeSourceScoreState(state, runtime); err != nil {
 		return err
 	}
+	if err := validateNativeSourceGaiaTerminal(state, runtime); err != nil {
+		return err
+	}
 	return nil
 }
 

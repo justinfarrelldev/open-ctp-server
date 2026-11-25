@@ -174,6 +174,16 @@ func runNativeSourceEndHandoff(ctx context.Context, state *State, actor, nextAct
 			if fromDirector {
 				trial.NativeSourceTurn.Director.End = nil
 			}
+			if trial.Terminal.Ended {
+				if err := session.finishNativeSourceGaiaEnd(ref); err != nil {
+					return fmt.Errorf("source Gaia terminal: %w", err)
+				}
+				if err := ValidateState(trial); err != nil {
+					return err
+				}
+				*state = trial
+				return nil
+			}
 		case NativeSourceCallbackRemoveDeadPlayers:
 			// The complete actual live-player roster was checked above. No dead
 			// player/removal, score or ownership callback is silently omitted.
@@ -287,7 +297,7 @@ func endNativeSourcePlayer(ctx context.Context, state *State, ref NativeSourceCa
 		return err
 	}
 	n := nationForID(state, nationForPlayer(*state, ref.Actor))
-	if n == nil || n.NativeEconomy == nil || n.NativeEconomy.TurnFlags == nil || n.NativeEconomy.GoldStats == nil || n.NativeEconomy.Gaia == nil || n.NativeEconomy.Gaia.CompletedTurn != -1 {
+	if n == nil || n.NativeEconomy == nil || n.NativeEconomy.TurnFlags == nil || n.NativeEconomy.GoldStats == nil || n.NativeEconomy.Gaia == nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	flags := cloneNativePlayerTurnFlags(n.NativeEconomy.TurnFlags)
@@ -319,5 +329,5 @@ func endNativeSourcePlayer(ctx context.Context, state *State, ref NativeSourceCa
 	if err := EndNativeEconomyPlayerEcology(ctx, state, ref.Actor); err != nil {
 		return err
 	}
-	return nil
+	return finishNativePlayerGaia(state, ref, runtime)
 }

@@ -902,6 +902,10 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 `CtpAi::BombardAdjacentEnemies` (`ai/ctpai.cpp:2250`) reads the adjacent city and its owner directly from the world before testing war and queuing a bombard order. Its separate field-army loop explicitly checks unit visibility. The server's native opportunity selection requires current tile sight and unit detection, and never treats undisclosed city ownership as an attack candidate.
 
+## AI-105 — Gaia countdown wraps and can reuse another catalog's duration
+
+`GaiaController::StartCountdown` (`gs/gameobj/gaiacontroller.cpp:875`) narrows the global round plus duration to signed 16 bits. This can turn a live countdown into a negative sentinel. `TotalCountdownTurns` caches the maximum globally in a static instead of binding it to the loaded endgame database. The native server calculates the maximum from the locked game’s pinned catalog and rejects signed 32-bit overflow.
+
 ## CTP-STARTUP-001 — Fallback government can inherit another government's fiscal basis
 
 `gs/gameobj/Player.cpp:609–626` initializes science and readiness before switching the no-eligible-government case to government 0. The selected new-game policy binds them to the actual fallback instead, while preserving the source's earlier social-slider initialization. This is a source failure-path inconsistency, not a default-installation reproduction or an AI-policy flaw. See [new-game fiscal initialization](docs/player-fiscal-initialization.md) for citations and the scope of the correction.

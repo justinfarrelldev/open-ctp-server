@@ -26,6 +26,10 @@ func (s *nativeSourceResolutionSession) finishNativeSourceScoreEnd(ref NativeSou
 	if err := s.drainNativeAnnualBarbarianArmies(); err != nil {
 		return err
 	}
+	return s.finishNativeSourceTerminalCityWork()
+}
+
+func (s *nativeSourceResolutionSession) finishNativeSourceTerminalCityWork() error {
 	// Finish already-enqueued CityData::EndTurn work, but do not queue the next
 	// Begin or run WorldBegin. Do not publish an unconsumed event as completed.
 	for queue := s.state.NativeSourceTurn.Events.Queue; len(queue) != 0; queue = s.state.NativeSourceTurn.Events.Queue {

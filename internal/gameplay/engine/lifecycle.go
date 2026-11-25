@@ -1321,8 +1321,11 @@ func evaluateVictory(state State, runtime *rules.RuntimeRules) (string, string) 
 			if runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 				winner = scoreWinner(state, runtime)
 			}
-		case "science_gaia_controller":
-			winner = gaiaWinner(state, runtime)
+		case nativeGaiaVictory:
+			// Selected source games resolve Gaia only at the real PlayerEnd.
+			if runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
+				winner = gaiaWinner(state, runtime)
+			}
 		}
 		if winner != "" {
 			return winner, evaluator
@@ -1439,7 +1442,7 @@ func gaiaWinner(state State, runtime *rules.RuntimeRules) string {
 }
 
 func updateGaiaCountdown(state *State, runtime *rules.RuntimeRules, resolvedTurn int) {
-	if runtime == nil {
+	if runtime == nil || runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
 		return
 	}
 	gaia, ok := gaiaPrerequisites(runtime)

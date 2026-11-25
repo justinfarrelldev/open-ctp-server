@@ -53,12 +53,8 @@ func nativeSourceUnrankedMatchInputs(state State, actor string, runtime *rules.R
 		if err := validateNativeGoldStats(state, *n, runtime); err != nil {
 			return err
 		}
-		ready, err := nativeGaiaCanStartCountdown(state, actor, runtime)
-		if err != nil {
+		if _, err := nativeGaiaCanStartCountdown(state, actor, runtime); err != nil {
 			return fmt.Errorf("source opportunity Gaia inputs: %w", err)
-		}
-		if ready {
-			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}
 	if !nativeSourcePlayerScriptsExclude(runtime, "ProcessMatches") {
