@@ -1527,7 +1527,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_genesis.go",
-      "sha256": "0e040033d8cbff27e9e8a73fbc93c24421eaf91d5c404d9eb51907c63ec57b0b"
+      "sha256": "ab03c07e0cdc5f6f6e87b6cf5324d5a32ae53ebf67f5c6e2f66c775febc7b08f"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_greeting.go",
@@ -1579,7 +1579,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy.go",
-      "sha256": "8cd4d76b70efbbc1572077e637a0290ee92496e3a43757b9317c322e917b4500"
+      "sha256": "09eef6d8351c1088174476a7f23e07e2a243f5b9a313e63ee5e78e44a14c42c6"
     },
     {
       "path": "internal/gameplay/engine/native_economy_annual.go",
@@ -1736,6 +1736,10 @@
     {
       "path": "internal/gameplay/engine/native_identity.go",
       "sha256": "11e86a5cf223a096a6b6a5a778664b2d54a3375b1e94a1fa46c6b1712be0276a"
+    },
+    {
+      "path": "internal/gameplay/engine/native_json_shape.go",
+      "sha256": "6d3e1c31649267456be485940618fe1f13902a9297bd5ccee88a118697258adf"
     },
     {
       "path": "internal/gameplay/engine/native_legacy_slic_link.go",

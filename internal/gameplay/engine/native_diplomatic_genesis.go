@@ -102,12 +102,15 @@ func (p *nativeGenesisPresence) UnmarshalJSON(raw []byte) error {
 }
 
 func decodeNativeGenesisObject(raw []byte, target any) error {
+	shape := nativeGenesisShapeFor(reflect.TypeOf(target).Elem())
+	if matchesNativeJSONShape(raw, shape) {
+		return json.Unmarshal(raw, target)
+	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	token, err := d.Token()
 	if err != nil || token != json.Delim('{') {
 		return fmt.Errorf("native genesis requires closed object")
 	}
-	shape := nativeGenesisShapeFor(reflect.TypeOf(target).Elem())
 	var small [1]uint64
 	seen := small[:min(len(small), len(shape.required))]
 	if len(seen) != len(shape.required) {

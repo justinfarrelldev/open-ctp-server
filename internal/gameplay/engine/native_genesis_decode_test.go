@@ -91,8 +91,44 @@ func TestNativeGenesisClosedShapeAllocationBudget(t *testing.T) {
 			panic(err)
 		}
 	})
-	if allocs >= 80 {
+	if allocs >= 16 {
 		t.Fatalf("closed decode exceeded the allocation budget: %.0f allocations", allocs)
+	}
+}
+
+func TestNativeEconomyClosedShapeAllocationBudget(t *testing.T) {
+	body := nativeGenesisBenchmarkBody()
+	if n := testing.AllocsPerRun(4, func() {
+		var v nativeGenesisBenchmarkEnvelope
+		if err := decodeNativeEconomyCache(body, &v); err != nil {
+			panic(err)
+		}
+	}); n >= 16 {
+		t.Fatalf("economy envelope allocated %.0f times", n)
+	}
+}
+
+func TestNativeShapeIgnoresNestedAndQuotedFieldNames(t *testing.T) {
+	const inner = `[{"actor":"a,\"phase\":null","items":["}","["]}]`
+	for _, decode := range []func([]byte, any) error{decodeNativeGenesisObject, decodeNativeEconomyCache} {
+		for _, tc := range []struct {
+			raw string
+			ok  bool
+		}{
+			{`{"actor":"human","payload":` + inner + `}`, true},
+			{`{"payload":` + inner + `}`, false},
+			{`{"actor":"human","payload":` + inner + `,"\u0061ctor":"other"}`, false},
+			{`{"actor":"human","payload":` + inner + `,"extra": null}`, false},
+		} {
+			var dst struct {
+				Actor   string          `json:"actor"`
+				Payload json.RawMessage `json:"payload"`
+				Extra   *int            `json:"extra,omitempty"`
+			}
+			if err := decode([]byte(tc.raw), &dst); (err == nil) != tc.ok {
+				t.Fatalf("%s: %v", tc.raw, err)
+			}
+		}
 	}
 }
 

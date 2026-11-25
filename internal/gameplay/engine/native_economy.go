@@ -79,6 +79,9 @@ func (p *NativeCityEconomyState) UnmarshalJSON(raw []byte) error {
 
 // Both canonical native cache types require every scalar; absent/null is not0.
 func decodeNativeEconomyCache(raw []byte, target any) error {
+	if matchesNativeJSONShape(raw, nativeGenesisShapeFor(reflect.TypeOf(target).Elem())) {
+		return json.Unmarshal(raw, target)
+	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	token, err := decoder.Token()
 	if err != nil || token != json.Delim('{') {
