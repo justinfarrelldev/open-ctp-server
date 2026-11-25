@@ -44,7 +44,7 @@ func settlementEventPosition(state SettlementMemory, fact engine.AICityObservati
 	return x, y, nil
 }
 func applySettlementCityFact(input ControllerInput, state SettlementMemory, cities map[string]SettlementCityHistory, bounds *retail.EmpireBounds, fact engine.AICityObservation) (*retail.EmpireBounds, error) {
-	if fact.PlayerID != state.Identity.PlayerID || strings.TrimSpace(fact.CityID) == "" || !utf8.ValidString(fact.CityID) || strings.TrimSpace(fact.TileID) == "" || !utf8.ValidString(fact.TileID) || fact.Population <= 0 || int64(fact.Population) > math.MaxInt32 || fact.PreviousPopulation < 0 || int64(fact.PreviousPopulation) > math.MaxInt32 {
+	if fact.PlayerID != state.Identity.PlayerID || strings.TrimSpace(fact.CityID) == "" || !utf8.ValidString(fact.CityID) || strings.TrimSpace(fact.TileID) == "" || !utf8.ValidString(fact.TileID) || fact.Population < 0 || fact.Population == 0 && fact.Kind != engine.AICityCreated || int64(fact.Population) > math.MaxInt32 || fact.PreviousPopulation < 0 || int64(fact.PreviousPopulation) > math.MaxInt32 {
 		return nil, fmt.Errorf("invalid/foreign owned settlement city event")
 	}
 	if !fact.PositionKnown && (fact.X != 0 || fact.Y != 0) {
@@ -65,7 +65,7 @@ func applySettlementCityFact(input ControllerInput, state SettlementMemory, citi
 		delete(cities, fact.CityID)
 		return bounds, nil
 	case engine.AICityPopulationChanged:
-		if !exists || previous.TileID != fact.TileID || previous.Population != fact.PreviousPopulation || fact.PreviousPopulation == fact.Population {
+		if !exists || previous.TileID != fact.TileID || previous.Population != fact.PreviousPopulation || fact.PreviousPopulation == fact.Population || previous.Population == 0 && fact.Population != 1 {
 			return nil, fmt.Errorf("owned city growth is discontinuous")
 		}
 	case engine.AICityCreated, engine.AICityCaptured:
@@ -113,11 +113,15 @@ func ReplaySettlementCityHistory(ctx context.Context, input ControllerInput, mem
 	result.CityOrder = append([]string(nil), memory.CityOrder...)
 	result.State.Cities = append([]SettlementCityHistory(nil), memory.State.Cities...)
 	cities := make(map[string]SettlementCityHistory, len(result.State.Cities))
+	constructing := 0
 	for _, city := range result.State.Cities {
 		if err := ctx.Err(); err != nil {
 			return SettlementEventMemory{}, err
 		}
 		cities[city.ID] = city
+		if city.Population == 0 {
+			constructing++
+		}
 	}
 	bounds, err := retail.RestoreEmpireBounds(result.State.Bounds)
 	if err != nil {
@@ -139,12 +143,19 @@ func ReplaySettlementCityHistory(ctx context.Context, input ControllerInput, mem
 			if previousCursor.ActorOrdinal < 0 || fact.Ordinal != previousCursor.ActorOrdinal+1 || entry.Revision != previousRevision {
 				return SettlementEventMemory{}, fmt.Errorf("settlement actor ordinal/revision discontinuity")
 			}
+		} else if constructing != 0 {
+			return SettlementEventMemory{}, fmt.Errorf("uninitialized settlement city crossed event parents")
 		} else if fact.Ordinal != 0 {
 			return SettlementEventMemory{}, fmt.Errorf("new settlement parent must start at own ordinal0")
 		}
 		bounds, err = applySettlementCityFact(input, result.State, cities, bounds, fact)
 		if err != nil {
 			return SettlementEventMemory{}, err
+		}
+		if fact.Population == 0 {
+			constructing++
+		} else if fact.Kind == engine.AICityPopulationChanged && fact.PreviousPopulation == 0 {
+			constructing--
 		}
 		if result.CityOrderVersion != "" {
 			result.CityOrder, err = advanceNativeCityOrder(ctx, result.CityOrder, fact)
@@ -155,6 +166,9 @@ func ReplaySettlementCityHistory(ctx context.Context, input ControllerInput, mem
 		previousCursor = current
 		previousRevision = entry.Revision
 		previousTurn = fact.Turn
+	}
+	if constructing != 0 && (page.Next.ActorOrdinal < 0 || page.Next.Sequence != previousCursor.Sequence) {
+		return SettlementEventMemory{}, fmt.Errorf("settlement parent ended before first population event")
 	}
 	if len(page.Cities) > 0 {
 		if compareCityHistoryCursor(page.Next, previousCursor) < 0 || page.Next.ActorOrdinal >= 0 && page.Next != previousCursor {

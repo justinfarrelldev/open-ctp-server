@@ -30,6 +30,10 @@ func TestNativeSettlementRouteRequiresCompleteObservedAffordablePath(t *testing.
 	if _, known, err := nativeSourceSettlementRoute(context.Background(), route(seen), state.Tiles[2]); err != nil || known {
 		t.Fatalf("observed nearby city did not block new settlement: %v, %v", known, err)
 	}
+	state.Cities[0].NativeEconomy = &NativeCityEconomyState{Vision: &NativeUnitVision{Version: nativeUnitVisionVersion}}
+	if !nativeObservedFoundingSite(state, seen, "own", state.Tiles[2]) {
+		t.Fatal("undetected foreign center blocked settlement")
+	}
 	delete(seen, "foreign-city-tile")
 	state.Tiles[1].OwnerID, state.Tiles[1].Open = "foreign", true
 	seen["z-detour"] = true
@@ -40,5 +44,50 @@ func TestNativeSettlementRouteRequiresCompleteObservedAffordablePath(t *testing.
 	delete(seen, "site")
 	if _, known, err := nativeSourceSettlementRoute(context.Background(), route(seen), state.Tiles[2]); err != nil || known {
 		t.Fatalf("unknown target became a legal frontier path: %v, %v", known, err)
+	}
+}
+
+func TestNativeSettlementTaskRechecksAfterApproach(t *testing.T) {
+	state := nativeSingletonFoundingFixture(t, ControllerAI, "sequential")
+	r := mustNativeBirthRuntime(t, state)
+	fresh := true
+	unit := &state.Units[0]
+	unit.FirstMove = &fresh
+	unit.NativeMovement = &NativeUnitMovement{Version: NativeUnitMovementVersion, Current: 100}
+	unit.TypeID = "SETTLER"
+	unit.Domain = DomainLand
+	unit.MaxMovement, unit.Movement = 100, 100
+	r.Units = []rules.RuntimeUnitDefinition{{ID: "SETTLER", Domain: DomainLand, Movement: 100, NativeSettlement: &rules.RuntimeNativeUnitSettlement{Land: true}}}
+	r.Movement = rules.RuntimeMovement{Configured: true, OpenAccess: true, Terrains: []rules.RuntimeTerrain{{ID: TerrainPlains, Domains: []string{DomainLand}, Cost: 1}}}
+	state.Tiles = []Tile{{ID: "t0", Terrain: TerrainPlains}, {ID: "site", X: 1, Terrain: TerrainPlains}}
+	state.Cities = nil
+	state.Overlays = []TileOverlay{{ID: "watch", TileID: "site", OwnerID: unit.OwnerID, Kind: "improvement", VisionRange: 2}}
+	army := state.Armies[0]
+	army.NativeOrders = &NativeArmyOrders{Version: nativeArmyOrdersVersion, Empty: true}
+	goal := NativeSourceGoal{TypeID: "LAND", Sequence: 3, X: 1, Evaluation: &NativeSourceGoalEvaluation{Settlement: &NativeSourceSettlementEvaluation{Facts: NativeSourcePriorityFacts{Settlement: true}}}}
+	task := func() (*NativeSourceMatchingTask, error) {
+		return nativeSourceSettlementTask(context.Background(), state, unit.OwnerID, goal, army, "task", r)
+	}
+	move, err := task()
+	if err != nil || move.OrderID != "ORDER_MOVE" || move.NextTileID != "site" || !move.ApproachSettlement {
+		t.Fatalf("approach %+v %v", move, err)
+	}
+	unit.TileID = "site"
+	found, err := task()
+	if err != nil || found.OrderID != "ORDER_SETTLE" || found.CityName == "" || found.GoalID != move.GoalID {
+		t.Fatalf("founding %+v %v", found, err)
+	}
+	state.Tiles[1].InfluenceCityID = "now-occupied"
+	if got, err := task(); got != nil || err == nil {
+		t.Fatalf("stale founding proposal %+v %v", got, err)
+	}
+	state.Tiles[1].InfluenceCityID = ""
+	state.Units = append(state.Units, Unit{ID: "visitor", OwnerID: "peer", TileID: "site"})
+	if got, err := task(); got != nil || err == nil {
+		t.Fatalf("visible foreign occupation allowed founding: %+v %v", got, err)
+	}
+	state.Units[1].Effects = []Effect{{Kind: EffectStealth}}
+	if got, err := task(); err != nil || got.OrderID != "ORDER_SETTLE" {
+		t.Fatalf("hidden occupant altered settlement choice: %+v %v", got, err)
 	}
 }

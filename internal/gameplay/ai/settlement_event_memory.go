@@ -56,7 +56,7 @@ func compareCityHistoryCursor(left, right CityHistoryCursor) int {
 	return 1
 }
 func validateSettlementEventMemory(ctx context.Context, memory SettlementEventMemory, expected SettlementIdentity) error {
-	if err := validateSettlementMemory(ctx, memory.State, expected); err != nil {
+	if err := validateSettlementCityState(ctx, memory.State, expected, memory.Draining && memory.Cursor.ActorOrdinal >= 0); err != nil {
 		return err
 	}
 	if err := validateNativeCityOrder(ctx, memory); err != nil {

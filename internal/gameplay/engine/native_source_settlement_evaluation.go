@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"reflect"
@@ -169,10 +170,25 @@ func (s *nativeSourceResolutionSession) evaluateNativeSourceSettlementGoal(ref N
 	if err != nil {
 		return nil, false, err
 	}
+	target, known := nativeSourceSettlementPosition(*s.state, goal)
+	if !known {
+		return nil, false, ErrNativeSourceFrameUnavailable
+	}
+	sight := MovementSight(*s.state, s.actor, true)
+	if !nativeObservedFoundingSite(*s.state, sight, s.actor, target) {
+		return nil, true, s.ctx.Err()
+	}
+	land, known := nativeSettlementTerrainDomain(effectiveTerrainAtTile(*s.state, target), s.runtime)
+	if !known || land != (definition.Targets == retail.GoalTargetSettleLand) {
+		return nil, true, s.ctx.Err()
+	}
 	if retail.SettlementExcludedByCurrentCity(frame, goal.X, goal.Y) {
 		return nil, true, s.ctx.Err()
 	}
 	evaluation, err := s.observeNativeSourceSettlementEvaluation(ref, goal, definition, frame)
+	if errors.Is(err, errNativeSettlementSiteUnscored) {
+		return nil, true, s.ctx.Err()
+	}
 	return evaluation, false, err
 }
 
@@ -251,20 +267,24 @@ func (s *nativeSourceResolutionSession) observeNativeSourceSettlementEvaluation(
 	if err != nil {
 		return nil, err
 	}
-	distance := int64(0)
-	if len(frame.Cities) > 0 {
-		strategy, err := program.Strategy(cursor.CurrentStrategy.Base, cursor.CurrentStrategy.Overlays)
-		if err != nil {
-			return nil, err
-		}
-		distance, err = nativeSettlementScalar(strategy, "MinSettleDistance")
-		if err != nil {
-			return nil, err
-		}
+	strategy, err := program.Strategy(cursor.CurrentStrategy.Base, cursor.CurrentStrategy.Overlays)
+	if err != nil {
+		return nil, err
+	}
+	distance, err := nativeSettlementScalar(strategy, "MinSettleDistance")
+	if err != nil {
+		return nil, err
+	}
+	minimumScore, err := nativeSettlementScalar(strategy, "MinSettleScore")
+	if err != nil {
+		return nil, err
 	}
 	value, err := nativeObservedSettlementFootprint(s.ctx, frame, area, goal.X, goal.Y, distance, water)
 	if err != nil {
 		return nil, err
+	}
+	if value <= float64(minimumScore) {
+		return nil, errNativeSettlementSiteUnscored
 	}
 	if cell.Threat > math.MaxInt32 || analysis.Maxima.Threat > math.MaxInt32 {
 		return nil, fmt.Errorf("source priority threat exceeds checked width")
@@ -291,12 +311,14 @@ func (s *nativeSourceResolutionSession) observeNativeSourceSettlementEvaluation(
 	return &NativeSourceGoalEvaluation{Callback: ref, RawPriority: &priority.Min, Needed: &needed, Settlement: input}, nil
 }
 
+var errNativeSettlementSiteUnscored = errors.New("no current observed settlement score")
+
 // Use the same authorized footprint as target generation, with no continent
 // bonus and no invented value for stale or incomplete cells. A small query
 // window scores only the requested site and its immediate candidates.
 func nativeObservedSettlementFootprint(ctx context.Context, frame retail.SettlementObservation, area *retail.EmpireBounds, x, y int, minimumDistance int64, water bool) (float64, error) {
 	if area == nil || !area.Contains(x, y) {
-		return 0, ErrNativeSourceTurnCallbacksUnavailable
+		return 0, errNativeSettlementSiteUnscored
 	}
 	observed := false
 	for _, cell := range frame.Cells {
@@ -306,7 +328,7 @@ func nativeObservedSettlementFootprint(ctx context.Context, frame retail.Settlem
 		}
 	}
 	if !observed {
-		return 0, ErrNativeSourceTurnCallbacksUnavailable
+		return 0, errNativeSettlementSiteUnscored
 	}
 	window, err := retail.NewEmpireBounds(frame.Grid, x, y, 1)
 	if err != nil {
@@ -321,7 +343,7 @@ func nativeObservedSettlementFootprint(ctx context.Context, frame retail.Settlem
 			return *c.Value, nil
 		}
 	}
-	return 0, ErrNativeSourceTurnCallbacksUnavailable
+	return 0, errNativeSettlementSiteUnscored
 }
 
 func validateNativeSourceSettlementEvaluation(state State, actor string, goal NativeSourceGoal, runtime *rules.RuntimeRules) error {

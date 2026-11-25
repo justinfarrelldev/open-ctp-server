@@ -128,6 +128,11 @@ func (s *nativeSourceResolutionSession) fillNativeSourceEmptyQueues(input retail
 		}
 		if choice.Kind == ProductionUnit && choice.Role < retail.UnitRoleCount {
 			demand.Roles[choice.Role].Desired--
+			// Settler selection consumes Maximum rather than Desired. The next
+			// city's pass must not allocate the same remaining site again.
+			if choice.Role == retail.RoleSettler && demand.Roles[choice.Role].Maximum > 0 {
+				demand.Roles[choice.Role].Maximum--
+			}
 		}
 	}
 	return nil

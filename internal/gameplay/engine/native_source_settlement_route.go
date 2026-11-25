@@ -56,9 +56,17 @@ func nativeSourceSettlementRoute(ctx context.Context, route *preparedMovementRou
 }
 
 func nativeObservedFoundingSite(state State, visible map[string]bool, actor string, target Tile) bool {
+	if !visible[target.ID] || target.OwnerID != "" {
+		return false
+	}
+	for _, unit := range state.Units {
+		if unit.TileID == target.ID && nativeSettlementOccupantBlocks(state, visible, actor, unit) {
+			return false
+		}
+	}
 	var centers []Tile
 	for _, city := range state.Cities {
-		if city.OwnerID == actor || visible[city.TileID] {
+		if observedPhysicalCity(state, actor, visible, city) {
 			if tile, known := tileByID(state, city.TileID); known {
 				centers = append(centers, tile)
 			}
@@ -84,4 +92,53 @@ func nativeSourceSettlementApproach(ctx context.Context, state State, unit Unit,
 		return Tile{}, false, nil
 	}
 	return nativeSourceSettlementRoute(ctx, route, target)
+}
+
+// Recheck the matched singleton and site against the current actor frame. The
+// retained goal and bid identify the task; neither is today's order permission.
+func nativeSourceSettlementTask(ctx context.Context, state State, actor string, goal NativeSourceGoal, army Army, taskID string, r *rules.RuntimeRules) (*NativeSourceMatchingTask, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if r == nil || goal.Evaluation == nil || goal.Evaluation.Settlement == nil || army.OwnerID != actor || len(army.UnitIDs) != 1 || !nativeArmyOrdersKnownEmpty(army) {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	unit, ok := unitByID(state, army.UnitIDs[0])
+	if !ok || unit.OwnerID != actor || !foundingUnitEligiblePrepared(&state, *unit, r, &army) || !validNativeUnitMovement(unit.NativeMovement) || unit.NativeMovement.Current <= 0 || unit.FirstMove == nil {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	target, known := nativeSourceSettlementPosition(state, goal)
+	sight := MovementSight(state, actor, true)
+	if !known || !nativeObservedFoundingSite(state, sight, actor, target) {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	definition, known := r.Unit(unit.TypeID)
+	water := goal.Evaluation.Settlement.Facts.TargetWater
+	land, knownDomain := nativeSettlementTerrainDomain(effectiveTerrainAtTile(state, target), r)
+	targets := retail.GoalTargetSettleLand
+	if water {
+		targets = retail.GoalTargetSettleSea
+	}
+	if !known || !knownDomain || land == water || !nativeSourceSettlementCapability(definition.NativeSettlement, targets) {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	task := &NativeSourceMatchingTask{TaskID: taskID, GoalID: nativeSourceGoalAllocationID(goal), GoalTypeID: goal.TypeID, UnitID: unit.ID}
+	if unit.TileID != target.ID {
+		step, ready, err := nativeSourceSettlementApproach(ctx, state, *unit, army, target, r)
+		if err != nil {
+			return nil, err
+		}
+		if !ready {
+			return nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		task.OrderID, task.NextTileID, task.ApproachSettlement = "ORDER_MOVE", step.ID, true
+	} else {
+		if !*unit.FirstMove {
+			if err := validateNativeExecutingArmyReadiness(&state, unit, r); err != nil {
+				return nil, err
+			}
+		}
+		task.OrderID, task.CityName = "ORDER_SETTLE", defaultCityName(state, actor, r)
+	}
+	return task, nil
 }

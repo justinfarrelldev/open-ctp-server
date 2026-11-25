@@ -863,7 +863,7 @@
     },
     {
       "path": "internal/gameplay/ai/settlement_event_memory.go",
-      "sha256": "320047f71df37a9dd1639998e080818d3b861d730004e32bb1b4a11ad0319986"
+      "sha256": "a1fabdc4a038f58079b2917e82f8d6ec2a5cd30f09178af112b3553112586edb"
     },
     {
       "path": "internal/gameplay/ai/settlement_events.go",
@@ -871,7 +871,7 @@
     },
     {
       "path": "internal/gameplay/ai/settlement_memory.go",
-      "sha256": "e44408aceab32b7a66fd47de062081d3a9c79affbfeb1fc022c430cf9b451958"
+      "sha256": "91ab399096d2d1eb26b058fcf1407e16ef187c69be935fc0c54043679a006995"
     },
     {
       "path": "internal/gameplay/ai/settlement_observation.go",
@@ -883,7 +883,7 @@
     },
     {
       "path": "internal/gameplay/ai/settlement_replay.go",
-      "sha256": "8d118cb15a0198e5da144584d3e1c027946f3b5eabc3354cce97a318cf55080c"
+      "sha256": "358fd76d1d7498fadd794291b285fa2cee8082fb573c6535869e3734e114ebf4"
     },
     {
       "path": "internal/gameplay/ai/settlement_runtime.go",
@@ -2023,7 +2023,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_created_army.go",
-      "sha256": "a4e135bc108a02de7e4bc18e5a177085e4f6274ba7be4ecfe7fd641eb8e65eec"
+      "sha256": "1f708384510c0be2ae1678477bc14e980baf119c798c9831fb6850ad8c436694"
     },
     {
       "path": "internal/gameplay/engine/native_source_diplomatic_selection.go",
@@ -2091,7 +2091,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_fill_queue.go",
-      "sha256": "0050ce56d9f7aaff524b3047cd9ea4149eda7220a8dcec4d11fb67d104e927d8"
+      "sha256": "49c0d0baf075de079f506b2e9e3e7be0f8dec898cc8dd51a6dffaf58a2a350ef"
     },
     {
       "path": "internal/gameplay/engine/native_source_finish_begin.go",
@@ -2131,7 +2131,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_governor_finish.go",
-      "sha256": "a3ad0c5d5b7fd9c44e9c4dd4d66580318ace05ad8beb55f86107bc2b410567b6"
+      "sha256": "507a92dc54e74307f3288c3f090bfbe23940b33ff9d192a849878c92cdecd21c"
     },
     {
       "path": "internal/gameplay/engine/native_source_governor_ranks.go",
@@ -2239,7 +2239,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_pass.go",
-      "sha256": "bc3252f113d7a743ae06e312cc5f7f27ae56c5fd6ddfdfb8017338a4e76a343c"
+      "sha256": "052355630ce64ac675d398966f443a317dd046386451babfc2ea3d04b79cfe69"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_ruin_followup.go",
@@ -2451,7 +2451,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_settle_policy.go",
-      "sha256": "a85e74a24495c78d0a2fef581142db00a5a16457b352b41a720f968401f238d9"
+      "sha256": "69d4a55b03f4c939cfcae1fe3ed5b02ecb3aeecc2d93da30b2c38c4fa846262d"
     },
     {
       "path": "internal/gameplay/engine/native_source_settle_targets.go",
@@ -2462,16 +2462,20 @@
       "sha256": "ad9b6cbda0a7fb3a3c69b2739cba98ab292f90ac75910feab26901422bc5c0c2"
     },
     {
+      "path": "internal/gameplay/engine/native_source_settlement_demand.go",
+      "sha256": "d896aaea2da3e7fa810644b092413f9dc3e4d62ed3c776cec675f65bd5a37e45"
+    },
+    {
       "path": "internal/gameplay/engine/native_source_settlement_evaluation.go",
-      "sha256": "4fdaef01ad80c50876d7c548aa14ec03ece9e98a91f1412ac4b6097e0ba08b87"
+      "sha256": "49b431cc4e78f34a4fdfd9658f01ed6cc4828d13dcf199de983cf6c22e7b2c54"
     },
     {
       "path": "internal/gameplay/engine/native_source_settlement_observation.go",
-      "sha256": "56d73ae0b8a61edac175b7d99a953377049cd11c69ba22652c14eee7c8b5de2c"
+      "sha256": "4a4771d8efc6f97b7560b357d23344cd55e085f0a3d15f6ef32cc3603cc741a3"
     },
     {
       "path": "internal/gameplay/engine/native_source_settlement_route.go",
-      "sha256": "a1f8e95beb63a1ca2a147c44938e6235483993e1dc5344175164b01d0bcec769"
+      "sha256": "1ec0caed3095e279354f2cff2fad12aca513bcbb1ca6caa93cd0b3530b6d2716"
     },
     {
       "path": "internal/gameplay/engine/native_source_sliders.go",
@@ -2491,7 +2495,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_strategic_opportunity.go",
-      "sha256": "3d71729f457e8fd16f9f351612839a847bd32ebaa3e735b88bc2b0ae6066d269"
+      "sha256": "4c13cd23ba371877c102529702efc99b74c449ba9cdeeef45a34a6097d4cad68"
     },
     {
       "path": "internal/gameplay/engine/native_source_strategic_selection.go",

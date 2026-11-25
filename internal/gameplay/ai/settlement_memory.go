@@ -45,6 +45,11 @@ func validateSettlementIdentity(identity SettlementIdentity) error {
 	return validateControllerIdentity(identity)
 }
 func validateSettlementMemory(ctx context.Context, memory SettlementMemory, expected SettlementIdentity) error {
+	return validateSettlementCityState(ctx, memory, expected, false)
+}
+
+// Only a partial event parent can retain the native zero-population constructor.
+func validateSettlementCityState(ctx context.Context, memory SettlementMemory, expected SettlementIdentity, partialParent bool) error {
 	if ctx == nil {
 		return fmt.Errorf("settlement memory requires context")
 	}
@@ -73,7 +78,7 @@ func validateSettlementMemory(ctx context.Context, memory SettlementMemory, expe
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if strings.TrimSpace(city.ID) == "" || !utf8.ValidString(city.ID) || city.ID <= previous || strings.TrimSpace(city.TileID) == "" || !utf8.ValidString(city.TileID) || city.X < 0 || city.Y < 0 || city.X >= grid.Width || city.Y >= grid.Height || city.Population <= 0 || int64(city.Population) > math.MaxInt32 || city.InfluenceRadius < 0 || city.InfluenceRadius > 64 {
+		if strings.TrimSpace(city.ID) == "" || !utf8.ValidString(city.ID) || city.ID <= previous || strings.TrimSpace(city.TileID) == "" || !utf8.ValidString(city.TileID) || city.X < 0 || city.Y < 0 || city.X >= grid.Width || city.Y >= grid.Height || city.Population < 0 || city.Population == 0 && !partialParent || int64(city.Population) > math.MaxInt32 || city.InfluenceRadius < 0 || city.InfluenceRadius > 64 {
 			return fmt.Errorf("invalid/unordered own city settlement history")
 		}
 		previous = city.ID

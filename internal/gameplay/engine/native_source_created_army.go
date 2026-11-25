@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"context"
 	"slices"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
@@ -74,37 +73,21 @@ func nativeSourceCreatedArmyInputs(state State, e NativeSourceEvent) error {
 	return nil
 }
 
-// CreatedArmy does not need an escort for a non-settler, a human, or a
-// peacefully registered owned settler. A real wartime escort decision stays
-// separate; missing war facts are not evidence of peace.
-func nativeCreatedArmyEscortAdmission(ctx context.Context, state State, actor string, ability *rules.RuntimeNativeUnitSettlement, runtime *rules.RuntimeRules) error {
-	if ctx == nil || ability == nil {
-		return ErrNativeSourceTurnCallbacksUnavailable
+// Register the real singleton, even at war. CreatedArmy is not permission to
+// group another army on this tile: an escort must get its own later order.
+func nativeCreatedArmySquad(state State, army Army, r *rules.RuntimeRules) (retail.AllocationSquad, error) {
+	if len(army.UnitIDs) != 1 {
+		return retail.AllocationSquad{}, ErrNativeSourceFrameUnavailable
 	}
-	if err := ctx.Err(); err != nil {
-		return err
+	unit, ok := unitByID(state, army.UnitIDs[0])
+	if !ok || !nativeSingletonMember(*unit, &army) {
+		return retail.AllocationSquad{}, ErrNativeSourceFrameUnavailable
 	}
-	if !ability.Land && !ability.Water && !ability.Mountain && !ability.Space {
-		return nil
+	def, ok := r.Unit(unit.TypeID)
+	if !ok || def.NativeSettlement == nil {
+		return retail.AllocationSquad{}, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	player, known := playerByIDValue(state, actor)
-	if !known {
-		return ErrNativeSourceTurnCallbacksUnavailable
-	}
-	if player.Controller == ControllerHuman {
-		return nil
-	}
-	if runtime == nil {
-		return ErrNativeSourceTurnCallbacksUnavailable
-	}
-	warCount, err := nativeSourceOwnAtWarCount(ctx, state, actor, runtime)
-	if err != nil {
-		return err
-	}
-	if warCount != 0 {
-		return ErrNativeSourceTurnCallbacksUnavailable
-	}
-	return nil
+	return retail.AllocationSquad{ID: army.ID, Agents: []retail.AllocationAgent{{ID: army.ID, Executable: true}}}, nil
 }
 
 func (s *nativeSourceResolutionSession) runNativeSourceCreatedArmy() error {
@@ -127,20 +110,9 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreatedArmy() error {
 		return err
 	}
 	army, _ := armyByID(trial.state, e.SubjectID)
-	u, known := unitByID(*trial.state, army.UnitIDs[0])
-	if !known {
-		return ErrNativeSourceFrameUnavailable
-	}
-	d, known := trial.runtime.Unit(u.TypeID)
-	if !known {
-		return ErrNativeSourceTurnCallbacksUnavailable
-	}
-	// A funded settler is already safe in its own city; its next move and
-	// escort assignment belong to the ordinary scheduler, not production.
-	if !nativePendingCityCreatedArmy(*trial.state, e.Actor, e.SubjectID, e.Serial) {
-		if err := nativeCreatedArmyEscortAdmission(trial.ctx, *trial.state, s.actor, d.NativeSettlement, trial.runtime); err != nil {
-			return err
-		}
+	squad, err := nativeCreatedArmySquad(*trial.state, *army, trial.runtime)
+	if err != nil {
+		return err
 	}
 	program, err := trial.runtime.NativeController.Program()
 	if err != nil {
@@ -169,7 +141,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreatedArmy() error {
 		ruinMove = copyMapValue(&b.move)
 		trial.state.AIObservationTrace.matchedRuinArmy = nil
 	}
-	work.NewSquads = append(work.NewSquads, retail.AllocationSquad{ID: army.ID, Agents: []retail.AllocationAgent{{ID: army.ID, Executable: true}}})
+	work.NewSquads = append(work.NewSquads, squad)
 	copyRef := ref
 	// AI-072: do not distribute hidden army identities through the original
 	// blind foreign AttackUnit/SpecialUnit broadcast loop.

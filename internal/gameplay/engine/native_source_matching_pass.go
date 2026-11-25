@@ -679,7 +679,6 @@ func OwnNativeSourceMatchingTask(state State, actor string) (*NativeSourceMatchi
 	if !known || army.OwnerID != actor || len(army.UnitIDs) != 1 {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	goalType := ""
 	for _, goal := range state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Goals {
 		if nativeSourceGoalAllocationID(goal) == task.GoalID && goal.Evaluation != nil {
 			if goal.Evaluation.Explore != nil {
@@ -693,27 +692,9 @@ func OwnNativeSourceMatchingTask(state State, actor string) (*NativeSourceMatchi
 				return &NativeSourceMatchingTask{TaskID: task.ID, GoalID: task.GoalID, GoalTypeID: goal.TypeID, OrderID: "ORDER_MOVE", UnitID: army.UnitIDs[0], NextTileID: step.ID}, nil
 			}
 			if goal.Evaluation.Settlement != nil {
-				unit, alive := unitByID(state, army.UnitIDs[0])
-				target, siteKnown := nativeSourceSettlementPosition(state, goal)
-				if !alive || !siteKnown {
-					return nil, ErrNativeSourceFrameUnavailable
-				}
-				if unit.TileID != target.ID {
-					step, ready, err := nativeSourceSettlementApproach(context.Background(), state, *unit, *army, target, r)
-					if err != nil {
-						return nil, err
-					}
-					if !ready {
-						return nil, ErrNativeSourceTurnCallbacksUnavailable
-					}
-					return &NativeSourceMatchingTask{TaskID: task.ID, GoalID: task.GoalID, GoalTypeID: goal.TypeID, OrderID: "ORDER_MOVE", UnitID: unit.ID, NextTileID: step.ID, ApproachSettlement: true}, nil
-				}
-				goalType = goal.TypeID
+				return nativeSourceSettlementTask(context.Background(), state, actor, goal, *army, task.ID, r)
 			}
 		}
 	}
-	if goalType == "" {
-		return nil, ErrNativeSourceTurnCallbacksUnavailable
-	}
-	return &NativeSourceMatchingTask{TaskID: task.ID, GoalID: task.GoalID, GoalTypeID: goalType, OrderID: "ORDER_SETTLE", UnitID: army.UnitIDs[0], CityName: defaultCityName(state, actor, r)}, nil
+	return nil, ErrNativeSourceTurnCallbacksUnavailable
 }

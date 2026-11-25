@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -56,7 +57,7 @@ func nativeSourceSettlementObservation(ctx context.Context, state State, actor s
 		if err := ctx.Err(); err != nil {
 			return frame, err
 		}
-		if city.OwnerID != actor && !visible[city.TileID] {
+		if !observedPhysicalCity(state, actor, visible, city) {
 			continue
 		}
 		if city.ID == "" || city.Population < 0 {
@@ -140,14 +141,7 @@ func nativeSourceSettlementObservation(ctx context.Context, state State, actor s
 			}
 		}
 		cell := retail.SettlementObservedCell{ID: seen.TileID, X: point[0], Y: point[1], Stale: stale}
-		if terrain, known := r.Movement.Terrain(seen.Terrain); known {
-			land, water := false, false
-			for _, domain := range terrain.Domains {
-				land = land || domain == DomainLand
-				water = water || domain == DomainSea
-			}
-			cell.Land, cell.LandKnown = land, land != water
-		}
+		cell.Land, cell.LandKnown = nativeSettlementTerrainDomain(seen.Terrain, r)
 		if seen.River != nil && seen.GoodID != nil {
 			if value, known := r.Movement.CellSettlementScore(seen.Terrain, seen.CityID != "", *seen.River, *seen.GoodID != ""); known {
 				cell.Score = &value
@@ -176,4 +170,77 @@ func nativeSourceSettlementObservation(ctx context.Context, state State, actor s
 		return frame, fmt.Errorf("settlement observation exceeds work bound")
 	}
 	return frame, ctx.Err()
+}
+
+// Observing terrain is not proof that its foreign city object is detected.
+// Legacy worlds without native vision records use the ordinary sight rule.
+func observedPhysicalCity(s State, actor string, visible map[string]bool, c City) bool {
+	if c.OwnerID == actor {
+		return true
+	}
+	if !visible[c.TileID] {
+		return false
+	}
+	if c.NativeEconomy == nil {
+		return s.NativeSourceTurn == nil
+	}
+	p, ok := playerByIDValue(s, actor)
+	v := c.NativeEconomy.Vision
+	return ok && p.NativeIndex != nil && *p.NativeIndex >= 0 && *p.NativeIndex < rules.OriginalMaxPlayers && v != nil && v.Version == nativeUnitVisionVersion && (v.Direct|v.Temporary)&(1<<uint(*p.NativeIndex)) != 0
+}
+
+func nativeSettlementTerrainDomain(id string, r *rules.RuntimeRules) (land, known bool) {
+	terrain, ok := r.Movement.Terrain(id)
+	if !ok {
+		return false, false
+	}
+	land = slices.Contains(terrain.Domains, DomainLand)
+	water := slices.Contains(terrain.Domains, DomainSea)
+	return land, land != water
+}
+
+// Derive the ordinary site's observed geometry before applying score, spacing
+// and goal quotas. Checking only the winners lets an unusable winner displace
+// an eligible runner-up. Hidden owner/influence and foreign centers never enter.
+func nativeSettlementOpenSites(ctx context.Context, state State, actor string, frame retail.SettlementObservation) (map[string]bool, error) {
+	visible := MovementSight(state, actor, true)
+	adjacent := make(map[[2]int]bool)
+	for _, city := range frame.Cities {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if city.Stale {
+			continue
+		}
+		for dy := -1; dy <= 1; dy++ {
+			for dx := -1; dx <= 1; dx++ {
+				if point, ok := state.coordinate(city.X+dx, city.Y+dy); ok {
+					adjacent[point] = true
+				}
+			}
+		}
+	}
+	open := make(map[string]bool, len(visible))
+	for i := range state.Tiles {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		t := &state.Tiles[i]
+		if visible[t.ID] && t.OwnerID == "" && t.InfluenceCityID == "" && !adjacent[[2]int{t.X, t.Y}] {
+			open[t.ID] = true
+		}
+	}
+	for _, unit := range state.Units {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if open[unit.TileID] && nativeSettlementOccupantBlocks(state, visible, actor, unit) {
+			delete(open, unit.TileID)
+		}
+	}
+	return open, nil
+}
+
+func nativeSettlementOccupantBlocks(state State, visible map[string]bool, actor string, u Unit) bool {
+	return u.OwnerID != actor && u.TransportID == "" && !u.InSpace && MovementUnitVisible(state, actor, visible, u)
 }

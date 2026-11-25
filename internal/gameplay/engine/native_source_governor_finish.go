@@ -541,6 +541,9 @@ func (s *nativeSourceResolutionSession) runGovernorFinishEvent() error {
 			break
 		}
 	}
+	if err = limitNativeSettlementDemand(trial.ctx, *trial.state, trial.actor, trial.runtime, &demand); err != nil {
+		return err
+	}
 	if err = trial.fillNativeSourceEmptyQueues(input, &demand, ranks); err != nil {
 		return err
 	}

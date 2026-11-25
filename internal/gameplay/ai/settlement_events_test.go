@@ -116,3 +116,41 @@ func TestSettlementCityReplayRejectsForeignDiscontinuityAndSnapshotMismatch(t *t
 		})
 	}
 }
+
+func TestSettlementReplayNativeConstructorBeforeMakePop(t *testing.T) {
+	ctx := context.Background()
+	in, memory := emptyOrderedCityBaseline(t)
+	in.EventSequence, in.Projection.Revision = 2, 2
+	in.Projection.Cities = settlementControllerFixture().Projection.Cities
+	in.Projection.Cities[0].Population = 1
+	birth := nativeCityFact(2, 0, engine.AICityCreated, "home", "4,4", 4, 4, 0)
+	birth.Observation.Population = 0
+	partial, err := ReplaySettlementCityHistory(ctx, in, memory, settlementPage(in, memory.Cursor, CityHistoryCursor{Sequence: 2, ActorOrdinal: 0}, false, birth))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := EncodeSettlementMemory(partial.State); err == nil {
+		t.Fatal("constructor became a standalone planning snapshot")
+	}
+	if _, err := ReplaySettlementCityHistory(ctx, in, memory, settlementPage(in, memory.Cursor, CityHistoryCursor{Sequence: 2, ActorOrdinal: -1}, true, birth)); err == nil {
+		t.Fatal("incomplete founding parent accepted as complete")
+	}
+	if _, err := ReplaySettlementCityHistory(ctx, in, partial, settlementPage(in, partial.Cursor, CityHistoryCursor{Sequence: 2, ActorOrdinal: -1}, true, settlementPopulationEvent(2, 1, 0, 2))); err == nil {
+		t.Fatal("missing first MakePop hidden by a later population")
+	}
+	raw, hash, err := EncodeSettlementEventMemory(partial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := DecodeSettlementEventMemory(ctx, raw, hash, in.Identity())
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, err := ReplaySettlementCityHistory(ctx, in, restored, settlementPage(in, restored.Cursor, CityHistoryCursor{Sequence: 2, ActorOrdinal: -1}, true, settlementPopulationEvent(2, 1, 0, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done.Draining || len(done.CityOrder) != 1 || done.State.Cities[0].Population != 1 {
+		t.Fatalf("missing initialized city: %+v", done)
+	}
+}

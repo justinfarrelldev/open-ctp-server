@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"slices"
@@ -67,13 +68,7 @@ func (s *nativeSourceResolutionSession) observedSettleTargets(checkpoint retail.
 		if !land && !sea {
 			continue
 		}
-		count, err := nativeSourceActiveGoalCount(*s.state, s.actor, definition.Record.ID, s.runtime)
-		if err != nil {
-			return nil, false, err
-		}
-		// AddSettleTargets2026 assigns raw double MaxEval - ACTIVE class count to
-		// sint32 (truncation), without per-city multiplication/MaxExec/pending counts.
-		room := math.Trunc(element.MaxEval - float64(count))
+		room := math.Trunc(element.MaxEval)
 		if math.IsNaN(room) || math.IsInf(room, 0) || room < math.MinInt32 || room > math.MaxInt32 {
 			return nil, false, fmt.Errorf("source settlement goal budget exceeds safe sint32 range")
 		}
@@ -95,36 +90,32 @@ func (s *nativeSourceResolutionSession) observedSettleTargets(checkpoint retail.
 	if err != nil || !known {
 		return nil, false, err
 	}
-	score, err := nativeSettlementScalar(strategy, "MinSettleScore")
-	if err != nil {
-		return nil, false, err
-	}
-	distance, err := nativeSettlementScalar(strategy, "MinSettleDistance")
-	if err != nil {
-		return nil, false, err
-	}
-	area, err := retail.RestoreEmpireBounds(checkpoint)
-	if err != nil {
-		return nil, false, err
-	}
-	area, err = area.Expand(10)
-	if err != nil {
-		return nil, false, err
-	}
 	frame, err := nativeSourceSettlementObservation(s.ctx, *s.state, s.actor, s.runtime)
 	if err != nil {
 		return nil, false, err
 	}
-	candidates, err := retail.EvaluateSettlementCandidates(s.ctx, frame, area, distance)
+	candidates, policy, err := nativeSettlementScoredSites(s.ctx, *s.state, s.actor, frame, checkpoint, strategy)
 	if err != nil {
 		return nil, false, err
 	}
-	selected, err := retail.SelectSettlementTargets(s.ctx, frame.Grid, candidates, retail.SettlementPolicy{MinimumScore: score, MinimumDistance: distance, Water: water})
+	policy.Water = water
+	player, ok := playerByIDValue(*s.state, s.actor)
+	if !ok || player.NativeIndex == nil || *player.NativeIndex < 0 || *player.NativeIndex >= len(s.state.NativeSourceTurn.Scheduler.Slots) {
+		return nil, false, ErrNativeSourceFrameUnavailable
+	}
+	occupied := nativeSettlementRetainedSites(s.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex], candidates, policy.MinimumScore)
+	selected, err := retail.SelectSettlementTargets(s.ctx, frame.Grid, candidates, policy)
 	if err != nil {
 		return nil, false, err
 	}
 	for _, budget := range budgets {
+		sites := occupied[budget.id]
 		room := budget.room
+		for _, land := range sites {
+			if land && budget.land || !land && budget.sea {
+				room--
+			}
+		}
 		for _, target := range selected.Targets {
 			if err := s.ctx.Err(); err != nil {
 				return nil, false, err
@@ -132,7 +123,7 @@ func (s *nativeSourceResolutionSession) observedSettleTargets(checkpoint retail.
 			if room <= 0 {
 				break
 			}
-			if target.Land && !budget.land || !target.Land && !budget.sea {
+			if _, exists := sites[[2]int{target.X, target.Y}]; exists || target.Land && !budget.land || !target.Land && !budget.sea {
 				continue
 			}
 			if len(inputs) == maxNativeSourceGoals {
@@ -144,4 +135,66 @@ func (s *nativeSourceResolutionSession) observedSettleTargets(checkpoint retail.
 		}
 	}
 	return inputs, true, s.ctx.Err()
+}
+
+// An old goal can survive until BeginScheduler, after today's target callback.
+// Values are the current terrain domain (true for land); absence is ineligible.
+func nativeSettlementRetainedSites(slot NativeSourceSchedulerSlot, candidates []retail.SettlementCandidate, minScore int64) map[string]map[[2]int]bool {
+	eligible := make(map[[2]int]bool, len(candidates))
+	for _, c := range candidates {
+		if c.CanSettle && c.Value != nil && *c.Value > float64(minScore) {
+			eligible[[2]int{c.X, c.Y}] = c.Land
+		}
+	}
+	retained := map[string]map[[2]int]bool{}
+	for _, goals := range [][]NativeSourceGoal{slot.Goals, slot.NewGoals} {
+		for _, g := range goals {
+			pos := [2]int{g.X, g.Y}
+			land, known := eligible[pos]
+			if !known || g.SettlementValue == nil {
+				continue
+			}
+			if retained[g.TypeID] == nil {
+				retained[g.TypeID] = map[[2]int]bool{}
+			}
+			retained[g.TypeID][pos] = land
+		}
+	}
+	return retained
+}
+
+// Both the governor and target producer must rank the same current footprint,
+// including the active strategy's city penalty and the historical envelope.
+func nativeSettlementScoredSites(ctx context.Context, state State, actor string, frame retail.SettlementObservation, bounds retail.EmpireBoundsCheckpoint, strategy *rules.OriginalAIEffectiveRecord) ([]retail.SettlementCandidate, retail.SettlementPolicy, error) {
+	var p retail.SettlementPolicy
+	var err error
+	p.MinimumScore, err = nativeSettlementScalar(strategy, "MinSettleScore")
+	if err != nil {
+		return nil, p, err
+	}
+	p.MinimumDistance, err = nativeSettlementScalar(strategy, "MinSettleDistance")
+	if err != nil {
+		return nil, p, err
+	}
+	area, err := retail.RestoreEmpireBounds(bounds)
+	if err != nil || area == nil {
+		return nil, p, err
+	}
+	area, err = area.Expand(10)
+	if err != nil {
+		return nil, p, err
+	}
+	cs, err := retail.EvaluateSettlementCandidates(ctx, frame, area, p.MinimumDistance)
+	if err != nil {
+		return nil, p, err
+	}
+	open, err := nativeSettlementOpenSites(ctx, state, actor, frame)
+	if err != nil {
+		return nil, p, err
+	}
+	for i := range cs {
+		c := &cs[i]
+		c.CanSettle = c.CanSettle && !c.BasedOnMemory && open[c.ID]
+	}
+	return cs, p, ctx.Err()
 }

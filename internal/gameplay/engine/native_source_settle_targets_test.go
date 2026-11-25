@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"testing"
 
@@ -124,6 +126,55 @@ func TestNativeSourceSettleTargetsUsesIntermediateOwnCityGrowth(t *testing.T) {
 	if len(targets) != 1 || targets[0].TypeID != "LAND" || targets[0].X != 15 || targets[0].Y != 2 || targets[0].SettlementEstimated || targets[0].SettlementValue == nil || *targets[0].SettlementValue != 132 {
 		t.Fatalf("unexpected target after grow then shrink: %+v", targets)
 	}
+	// Reload the actual numeric history, not the final city roster's extent.
+	raw, err := json.Marshal(state.NativeSourceTurn.EmpireBounds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.NativeSourceTurn.EmpireBounds = new(NativeSourceEmpireBoundsState)
+	if err := json.Unmarshal(raw, state.NativeSourceTurn.EmpireBounds); err != nil {
+		t.Fatal(err)
+	}
+	if got := selectTargets(); len(got) != 1 || got[0].X != 15 {
+		t.Fatalf("lost intermediate bounds on reload: %+v", got)
+	}
+	// Governor demand is additional units, not a count of queued goals. Both
+	// pending and active goals can refer to the same currently eligible site.
+	slot := &state.NativeSourceTurn.Scheduler.Slots[1]
+	g := NativeSourceGoal{TypeID: "LAND", X: 15, Y: 2, SettlementValue: targets[0].SettlementValue}
+	rt := rules.CloneRuntimeRules(*runtime)
+	rt.Units = []rules.RuntimeUnitDefinition{{ID: "SETTLER", NativeSettlement: &rules.RuntimeNativeUnitSettlement{Land: true}}, {ID: "VETERAN", NativeSettlement: &rules.RuntimeNativeUnitSettlement{Land: true}}}
+	demand := retail.GovernorDemand{CurrentCounts: map[string]int64{}}
+	demand.Roles[retail.RoleSettler] = retail.UnitRoleDemand{BestID: "SETTLER", Desired: 3, Maximum: 5}
+	checkDemand := func(want int64) {
+		t.Helper()
+		d := demand
+		if err := limitNativeSettlementDemand(ctx, state, actor, &rt, &d); err != nil || d.Roles[retail.RoleSettler].Desired != want || d.Roles[retail.RoleSettler].Maximum != want {
+			t.Fatalf("governor settler demand %+v want %d: %v", d.Roles[retail.RoleSettler], want, err)
+		}
+	}
+	slot.Goals = []NativeSourceGoal{g}
+	slot.NewGoals = []NativeSourceGoal{g}
+	checkDemand(1)
+	state.Cities[0].Queue = []ProductionItem{{Kind: ProductionBuilding}, {Kind: ProductionUnit, ID: "VETERAN"}}
+	checkDemand(0)
+	state.Cities[0].Queue = nil
+	demand.CurrentCounts["VETERAN"] = 1
+	checkDemand(0)
+	slot.Goals = []NativeSourceGoal{}
+	slot.NewGoals = []NativeSourceGoal{}
+	checkDemand(0)
+	delete(demand.CurrentCounts, "VETERAN")
+	checkDemand(1) // partial world: allow an initial explorer-settler
+
+	for i := range state.Tiles {
+		if state.Tiles[i].ID == "t15-2" {
+			state.Tiles[i].InfluenceCityID = "new-influence"
+		}
+	}
+	if got := selectTargets(); len(got) != 0 {
+		t.Fatalf("observed intervening influence spent the goal budget: %+v", got)
+	}
 }
 
 func TestNativeObservedSettlementFootprintUsesCurrentCityPenalty(t *testing.T) {
@@ -145,8 +196,8 @@ func TestNativeObservedSettlementFootprintUsesCurrentCityPenalty(t *testing.T) {
 		t.Fatalf("contemporary city penalty = %v, %v; want 65", value, err)
 	}
 	frame.Cities[0].Stale = true
-	if _, err := nativeObservedSettlementFootprint(context.Background(), frame, bounds, 4, 3, 4, false); err == nil {
-		t.Fatal("stale city penalty was certified current")
+	if _, err := nativeObservedSettlementFootprint(context.Background(), frame, bounds, 4, 3, 4, false); !errors.Is(err, errNativeSettlementSiteUnscored) {
+		t.Fatal("a remembered penalty should retire the site, not stall the actor", err)
 	}
 	frame.Cities = nil
 	for i := range frame.Cells {
@@ -157,5 +208,15 @@ func TestNativeObservedSettlementFootprintUsesCurrentCityPenalty(t *testing.T) {
 	}
 	if _, err := nativeObservedSettlementFootprint(context.Background(), frame, bounds, 4, 3, 4, false); err == nil {
 		t.Fatal("sea site accepted a land goal")
+	}
+}
+
+func TestNativeSettlementBudgetRetainsOnlyCurrentDistinctSites(t *testing.T) {
+	value := 10.0
+	slot := NativeSourceSchedulerSlot{Goals: []NativeSourceGoal{{TypeID: "LAND", X: 1, SettlementValue: &value}, {TypeID: "LAND", X: 2, SettlementValue: &value}}, NewGoals: []NativeSourceGoal{{TypeID: "LAND", X: 2, SettlementValue: &value}}}
+	candidates := []retail.SettlementCandidate{{X: 1, Land: true, CanSettle: false, Value: &value}, {X: 2, Land: true, CanSettle: true, Value: &value}, {X: 3, Land: true, CanSettle: true, Value: &value}}
+	occupied := nativeSettlementRetainedSites(slot, candidates, 1)
+	if len(occupied["LAND"]) != 1 || !occupied["LAND"][[2]int{2, 0}] {
+		t.Fatalf("stale or duplicate goal displaced fresh site: %+v", occupied)
 	}
 }

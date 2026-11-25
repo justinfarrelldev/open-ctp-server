@@ -175,16 +175,9 @@ func observedStrategicOpportunity(s State, actor string, own []Unit) *NativeStra
 	}
 	cities := make([]City, 0)
 	observedCity := make(map[string]bool)
-	p, _ := playerByIDValue(s, actor)
 	for _, c := range s.Cities {
-		if c.OwnerID != actor {
-			if !visible[c.TileID] || p.NativeIndex == nil || *p.NativeIndex < 0 || *p.NativeIndex >= rules.OriginalMaxPlayers || c.NativeEconomy == nil {
-				continue
-			}
-			vision := c.NativeEconomy.Vision
-			if vision == nil || vision.Version != nativeUnitVisionVersion || (vision.Direct|vision.Temporary)&(1<<uint(*p.NativeIndex)) == 0 {
-				continue
-			}
+		if !observedPhysicalCity(s, actor, visible, c) {
+			continue
 		}
 		cities = append(cities, c)
 		observedCity[c.TileID] = true
