@@ -436,6 +436,9 @@ Two further server observation/preview requests are also required (no client edi
   - [x] Admit ordinary native human field battles in populated games,
     including established wars with no outstanding pact violations. Record
     the victim's real hotwar date at BattleAftermath. [Scope](native-field-war.md).
+  - [x] Join the idle singleton's adjacent nonlethal field bombardment to the
+    final matching callback, ordinary combat writer and original-work CAS.
+    [Scope](native-source-opportunity-bombardment.md).
 - [ ] Versioned authoritative gateway integration, no-cheat bonuses policy and deterministic RNG parity.
   - [x] Verify all successful commands descend from their locked canonical
     CTP2 RNG stream, rather than accepting a structurally valid arbitrary RNG

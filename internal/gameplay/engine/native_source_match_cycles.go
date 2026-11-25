@@ -186,13 +186,21 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycle() (*NativeParti
 		if err != nil {
 			return nil, err
 		}
-		if admitted == nil || admitted.disposition != NativeParticipantPolicyProposeBody || admitted.proposal == nil || admitted.proposal.Type != CommandMoveUnit || admitted.origin == nil || admitted.origin.scope.SourceCallback == nil {
+		if admitted == nil || admitted.disposition != NativeParticipantPolicyProposeBody || admitted.proposal == nil || admitted.origin == nil || admitted.origin.scope.SourceCallback == nil {
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
 		if err = unchanged(); err != nil {
 			return nil, err
 		}
-		admitted.refuelOffer, err = nativeSourceRefuelProposal(*s.state, *admitted.proposal, *admitted.origin.scope.SourceCallback, s.runtime)
+		ref := *admitted.origin.scope.SourceCallback
+		switch admitted.proposal.Type {
+		case CommandBombard:
+			admitted.bombardOffer, err = nativeSourceBombardProposal(*s.state, *admitted.proposal, ref, s.runtime)
+		case CommandMoveUnit:
+			admitted.refuelOffer, err = nativeSourceRefuelProposal(*s.state, *admitted.proposal, ref, s.runtime)
+		default:
+			return nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -200,6 +208,7 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycle() (*NativeParti
 	}
 	*s.state = *trial.state
 	s.refuelMove = trial.refuelMove
+	s.bombardOrder = trial.bombardOrder
 	return nil, nil
 }
 
@@ -297,7 +306,14 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 			// write. The accepted ordinary body will re-enter this exact event.
 			return true, nil
 		}
-		if err := trial.finishSourceMatchingActions(ref); err != nil {
+		bombard, bombardChecked, err := nativeSourceBombardOfferAtCallback(*trial.state, ref, s.runtime)
+		if err != nil {
+			return false, err
+		}
+		if bombard != nil && s.bombardOrder.ref.Callback == "" {
+			return true, nil
+		}
+		if err := trial.finishSourceMatchingActions(ref, bombardChecked); err != nil {
 			return false, err
 		}
 	}
@@ -323,5 +339,6 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 	}
 	*s.state = *trial.state
 	s.refuelMove = trial.refuelMove
+	s.bombardOrder = trial.bombardOrder
 	return false, nil
 }

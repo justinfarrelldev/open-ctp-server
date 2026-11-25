@@ -430,6 +430,13 @@ func armyCanCaptureTargetCity(state State, attackers Army, targetTileID string) 
 }
 
 func applyBombard(state *State, command Command, sources Sources, runtime *rules.RuntimeRules) (string, json.RawMessage, error) {
+	if a := sources.nativeParticipantProgress; (a != nil && a.callbackBody) || isNativeSourceBombardSubmission(&command) {
+		return applyNativeSourceBombardment(state, command, sources, runtime)
+	}
+	return resolveBombard(state, command, sources, runtime, false)
+}
+
+func resolveBombard(state *State, command Command, sources Sources, runtime *rules.RuntimeRules, sourceOpportunity bool) (string, json.RawMessage, error) {
 	if err := activeActor(*state, command.ActorPlayerID); err != nil {
 		return "", nil, err
 	}
@@ -438,17 +445,27 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 		return "", nil, errors.New("bombard target is unavailable")
 	}
 	unit, err := ownedUnit(state, command.ActorPlayerID, payload.UnitID)
-	if err != nil || unit.TileID == "" || unit.TransportID != "" || unit.NativeMovement == nil && unit.Movement < 1 || unit.NativeMovement != nil && unit.NativeMovement.Current < 1 || unit.Ranged <= 0 || unit.BombardRange < 1 || unit.BombRounds < 1 {
+	if err != nil || unit.TileID == "" || unit.TransportID != "" || unit.Ranged <= 0 || unit.BombardRange < 1 || unit.BombRounds < 1 {
 		return "", nil, errors.New("bombard target is unavailable")
 	}
 	origin, ok := tileByID(*state, unit.TileID)
 	targetTile, targetOK := tileByID(*state, payload.TargetTileID)
-	if !ok || !targetOK || !combatVisible(*state, command.ActorPlayerID, payload.TargetTileID) || state.TileDistance(origin, targetTile) > unit.BombardRange {
+	if !ok || !targetOK {
+		return "", nil, errors.New("bombard target is unavailable")
+	}
+	if sourceOpportunity {
+		if !nativeSourceBombardActionReady(*unit, runtime) || !state.adjacent(origin, targetTile) {
+			return "", nil, errors.New("bombard target is unavailable")
+		}
+	} else if (unit.NativeMovement == nil && unit.Movement < 1) || (unit.NativeMovement != nil && unit.NativeMovement.Current < 1) || !combatVisible(*state, command.ActorPlayerID, payload.TargetTileID) || state.TileDistance(origin, targetTile) > unit.BombardRange {
 		return "", nil, errors.New("bombard target is unavailable")
 	}
 	targets := bombardEligibleTargets(*unit, bombardTargets(*state, command.ActorPlayerID, payload.TargetTileID))
 	if len(targets) == 0 {
-		return bombardUndefendedCity(state, command.ActorPlayerID, unit, targetTile, payload, sources, runtime)
+		if sourceOpportunity {
+			return "", nil, ErrNativeSourceFrameUnavailable
+		}
+		return bombardUndefendedCity(state, command.ActorPlayerID, unit, payload, sources, runtime)
 	}
 	ctx := sources.context
 	if ctx == nil {
@@ -487,11 +504,9 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 		}
 	}
 	if unitCurrentHealth(*unit) <= 0 {
-		if err := deductUnitMovement(unit, 1); err != nil {
+		if err := finishBombardAction(unit, runtime, sourceOpportunity); err != nil {
 			return "", nil, err
 		}
-		consumeFirstMove(unit)
-		markUnitSpecialAction(unit, runtime)
 		if err := removeUnitAndCargoContext(ctx, state, payload.UnitID, NativeUnitDeathBombard, defenderOwner, runtime); err != nil {
 			return "", nil, err
 		}
@@ -525,11 +540,9 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 	if err != nil {
 		return "", nil, err
 	}
-	if err := deductUnitMovement(unit, 1); err != nil {
+	if err := finishBombardAction(unit, runtime, sourceOpportunity); err != nil {
 		return "", nil, err
 	}
-	consumeFirstMove(unit)
-	markUnitSpecialAction(unit, runtime)
 	destroyed := 0
 	targetIDs := []string{}
 	for _, target := range bombardTargets(*state, command.ActorPlayerID, payload.TargetTileID) {
@@ -565,7 +578,7 @@ func applyBombard(state *State, command Command, sources Sources, runtime *rules
 	return EventBombarded, payloadJSON, nil
 }
 
-func bombardUndefendedCity(state *State, actorID string, unit *Unit, targetTile Tile, payload bombardPayload, sources Sources, runtime *rules.RuntimeRules) (string, json.RawMessage, error) {
+func bombardUndefendedCity(state *State, actorID string, unit *Unit, payload bombardPayload, sources Sources, runtime *rules.RuntimeRules) (string, json.RawMessage, error) {
 	city := cityAtTile(state, payload.TargetTileID)
 	if city == nil || city.OwnerID == actorID || !unitCanBombardCity(*unit, *city, runtime) {
 		return "", nil, errors.New("bombard target is unavailable")
@@ -604,11 +617,9 @@ func bombardUndefendedCity(state *State, actorID string, unit *Unit, targetTile 
 		recordAICityPopulation(state, *city, previousPopulation)
 		populationKilled = 1
 	}
-	if err := deductUnitMovement(unit, 1); err != nil {
+	if err := finishBombardAction(unit, runtime, false); err != nil {
 		return "", nil, err
 	}
-	consumeFirstMove(unit)
-	markUnitSpecialAction(unit, runtime)
 	if unitCurrentHealth(*unit) <= 0 || hasEffect(unit.Effects, EffectSingleUse) {
 		if err := removeUnitAndCargoContext(ctx, state, payload.UnitID, NativeUnitDeathSingleUse, "", runtime); err != nil {
 			return "", nil, err
@@ -622,6 +633,22 @@ func bombardUndefendedCity(state *State, actorID string, unit *Unit, targetTile 
 		PopulationKilled  int    `json:"population_killed,omitempty"`
 	}{UnitID: payload.UnitID, TargetTileID: payload.TargetTileID, CityID: city.ID, BuildingDestroyed: buildingDestroyed, PopulationKilled: populationKilled})
 	return EventBombarded, payloadJSON, nil
+}
+
+func finishBombardAction(unit *Unit, runtime *rules.RuntimeRules, sourceOpportunity bool) error {
+	var err error
+	if sourceOpportunity {
+		// ArmyData::Bombard consumes all movement for non-air bombarders.
+		err = clearUnitMovement(unit)
+	} else {
+		err = deductUnitMovement(unit, 1)
+	}
+	if err != nil {
+		return err
+	}
+	consumeFirstMove(unit)
+	markUnitSpecialAction(unit, runtime)
+	return nil
 }
 
 func unitCanBombardCity(unit Unit, city City, runtime *rules.RuntimeRules) bool {

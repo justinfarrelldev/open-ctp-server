@@ -237,6 +237,7 @@ type NativeSourceEvent struct {
 	TradeGoodID             string                   `json:"trade_good_id,omitempty"`
 	InstigatorID            string                   `json:"instigator_id,omitempty"`
 	SubjectID               string                   `json:"subject_id,omitempty"`
+	TargetTileID            string                   `json:"target_tile_id,omitempty"`
 	Kind                    NativeSourceEventKind    `json:"kind"`
 	Serial                  uint64                   `json:"serial"`
 	Actor                   string                   `json:"actor"`
@@ -422,6 +423,8 @@ func nativeSourceCallbackOrdinal(event NativeSourceEventKind, callback NativeSou
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackClearOrders}
 	case NativeSourceEventSettleOrder:
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackSettleOrder}
+	case NativeSourceEventBombardOrder:
+		kinds = []NativeSourceCallbackKind{NativeSourceCallbackBombardOrder}
 	case NativeSourceEventEntrenchOrder:
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackEntrenchOrder}
 	case NativeSourceEventEntrenchUnit:
@@ -530,6 +533,13 @@ func validateNativeSourceEvents(state State, runtime *rules.RuntimeRules) error 
 					return err
 				}
 			}
+		case NativeSourceEventBombardOrder:
+			if !physicalBodyToken(event.SubjectID) || !physicalBodyToken(event.TargetTileID) || event.Actor != p.SelectedActor || event.Turn != state.Phase.Turn {
+				return ErrNativeSourceFrameUnavailable
+			}
+			if _, known := tileByID(state, event.TargetTileID); !known {
+				return ErrNativeSourceFrameUnavailable
+			}
 		case NativeSourceEventProposalReady, NativeSourceEventProposalShown, NativeSourceEventToggleInitiative, NativeSourceEventProposalRejected, NativeSourceEventContinueDiplomacy:
 			if err := validateNativeProposalLifecycleEvent(state, event); err != nil {
 				return err
@@ -538,6 +548,9 @@ func validateNativeSourceEvents(state State, runtime *rules.RuntimeRules) error 
 			NativeSourceEventWormholeTurn, NativeSourceEventPlayerPatience, NativeSourceEventPeaceMovement, NativeSourceEventPollutionTurn, NativeSourceEventBeginAllCities, NativeSourceEventCityPreProduction, NativeSourceEventBeginProduction, NativeSourceEventCityBegin, NativeSourceEventBuildFront, NativeSourceEventBeginSupport, NativeSourceEventBeginImprovements, NativeSourceEventUnitVision, NativeSourceEventCityVision, NativeSourceEventBeginAgreements, NativeSourceEventResetMovement, NativeSourceEventAttemptRevolt, NativeSourceEventBeginEndGame, NativeSourceEventBeginUnit, NativeSourceEventBeginArmy, NativeSourceEventBeginTurnExecute, NativeSourceEventBeginGovernment, NativeSourceEventFinishBegin, NativeSourceEventFinishBuildPhase, NativeSourceEventStartNegotiations, NativeSourceEventStartMovePhase, NativeSourceEventAIFinishBegin:
 		default:
 			return fmt.Errorf("unknown source event kind")
+		}
+		if event.TargetTileID != "" && event.Kind != NativeSourceEventBombardOrder {
+			return ErrNativeSourceFrameUnavailable
 		}
 		if nativeNegotiationEvent(event.Kind) || nativeProposalLifecycleEvent(event.Kind) {
 			peer, known := playerByIDValue(state, event.SubjectID)
@@ -759,7 +772,7 @@ func CurrentNativeSourceCallbackReference(state State, actor string, required Na
 		return zero, err
 	}
 	subject := ""
-	if nativeNegotiationEvent(current.Kind) || nativeProposalLifecycleEvent(current.Kind) || nativeCombatCallback(current.Kind) != "" || current.Kind == NativeSourceEventMoveOrder || current.Kind == NativeSourceEventMoveArmy || current.Kind == NativeSourceEventFinishMove || current.Kind == NativeSourceEventMoveUnits || current.Kind == NativeSourceEventClearOrders || current.Kind == NativeSourceEventSettleOrder || current.Kind == NativeSourceEventNextDiplomaticState || current.Kind == NativeSourceEventBuyFront || current.Kind == NativeSourceEventCreateCity || current.Kind == NativeSourceEventKillFounder || current.Kind == NativeSourceEventImprovementAddTurn || current.Kind == NativeSourceEventImprovementComplete {
+	if nativeNegotiationEvent(current.Kind) || nativeProposalLifecycleEvent(current.Kind) || nativeCombatCallback(current.Kind) != "" || current.Kind == NativeSourceEventMoveOrder || current.Kind == NativeSourceEventMoveArmy || current.Kind == NativeSourceEventFinishMove || current.Kind == NativeSourceEventMoveUnits || current.Kind == NativeSourceEventClearOrders || current.Kind == NativeSourceEventSettleOrder || current.Kind == NativeSourceEventBombardOrder || current.Kind == NativeSourceEventNextDiplomaticState || current.Kind == NativeSourceEventBuyFront || current.Kind == NativeSourceEventCreateCity || current.Kind == NativeSourceEventKillFounder || current.Kind == NativeSourceEventImprovementAddTurn || current.Kind == NativeSourceEventImprovementComplete {
 		subject = current.SubjectID
 	}
 	return NativeSourceCallbackReference{SubjectID: subject, Version: rules.NativeSourceEventsVersion, RulesHash: state.Rules.ContentHash, ProgramHash: program.ContentHash(), NativeIdentityHash: cursor.NativeIdentityHash, Actor: actor, EventActor: current.Actor, FrameTurn: state.Phase.Turn, PlayerRound: *cursor.SourceRound, FrameGeneration: current.CallbackFrameGeneration, FrameStage: NativeSourceStageCallback, EventSerial: current.Serial, EventKind: current.Kind, Callback: current.Callback, CallbackOrdinal: current.CallbackOrdinal, MatchCycle: current.MatchCycle, ParticipantInvocation: cursor.Invocation}, nil

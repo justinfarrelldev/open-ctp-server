@@ -67,7 +67,7 @@ func nativeSourceIdleNuclearFinalInputs(state State, actor string, runtime *rule
 	return nil
 }
 
-func (s *nativeSourceResolutionSession) finishSourceMatchingActions(ref NativeSourceCallbackReference) error {
+func (s *nativeSourceResolutionSession) finishSourceMatchingActions(ref NativeSourceCallbackReference, bombardChecked bool) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -103,7 +103,12 @@ func (s *nativeSourceResolutionSession) finishSourceMatchingActions(ref NativeSo
 			return err
 		}
 	} else if err := nativeSourceIdleNuclearFinalInputs(*s.state, s.actor, s.runtime); err != nil {
-		if err = s.queueNativeSourceEntrench(ref, armies); err != nil {
+		if s.bombardOrder.ref == ref {
+			if err := s.queueNativeSourceBombardOrder(ref); err != nil {
+				return err
+			}
+		}
+		if err = s.queueNativeSourceEntrench(ref, armies, bombardChecked); err != nil {
 			return err
 		}
 	}

@@ -898,6 +898,10 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 **Status:** The new shared native deletion primitive and eligible KillTile/CutImprovements kernels exclude this ignored-type deletion. Tests cover unrelated road/tunnel/DB records and trade-route entries, valid absent-record idempotence, independent cache retention and rejected mutation rollback. Actual installation-tree and positive-border teardown remain explicitly unavailable; their source/ownership suppliers must be implemented before whole source nuclear/destruction acceptance. Native global event/RNG/ordinary-CAS integration is still unfinished and unactivated.
 
+## AI-104 — Opportunity bombardment's adjacent city scan ignores current sight
+
+`CtpAi::BombardAdjacentEnemies` (`ai/ctpai.cpp:2250`) reads the adjacent city and its owner directly from the world before testing war and queuing a bombard order. Its separate field-army loop explicitly checks unit visibility. The server's native opportunity selection requires current tile sight and unit detection, and never treats undisclosed city ownership as an attack candidate.
+
 ## CTP-STARTUP-001 — Fallback government can inherit another government's fiscal basis
 
 `gs/gameobj/Player.cpp:609–626` initializes science and readiness before switching the no-eligible-government case to government 0. The selected new-game policy binds them to the actual fallback instead, while preserving the source's earlier social-slider initialization. This is a source failure-path inconsistency, not a default-installation reproduction or an AI-policy flaw. See [new-game fiscal initialization](docs/player-fiscal-initialization.md) for citations and the scope of the correction.

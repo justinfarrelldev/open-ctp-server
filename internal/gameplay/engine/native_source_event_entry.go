@@ -277,6 +277,14 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 		if event.Kind == NativeSourceEventSettleOrder {
 			callback = NativeSourceCallbackSettleOrder
 		}
+	case NativeSourceEventBombardOrder:
+		if len(execution) != 1 || execution[0] == nil || execution[0].state != state {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if err := execution[0].nativeSourceBombardOrderInputs(event); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackBombardOrder
 	case NativeSourceEventEntrenchOrder, NativeSourceEventEntrenchUnit:
 		if _, _, _, err := nativeSourceEntrenchBinding(*state, event); err != nil {
 			return err

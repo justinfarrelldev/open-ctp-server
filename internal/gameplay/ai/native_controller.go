@@ -125,6 +125,9 @@ func PlanNativeParticipant(ctx context.Context, in ControllerInput, program *rul
 				if in.NativeRefuelOpportunity != nil {
 					return planNativeSourceRefuelOpportunity(ctx, in, in.NativeRefuelOpportunity)
 				}
+				if in.NativeBombardOpportunity != nil {
+					return planNativeSourceBombardOpportunity(ctx, in, in.NativeBombardOpportunity)
+				}
 				return planNativeSourceMatchingTask(ctx, in, program, in.NativeMatchingTask)
 			case engine.NativeSourceCallbackNewProposal, engine.NativeSourceCallbackRejectProposal:
 				return planNativeSourceProposalTask(ctx, in, in.NativeProposalTask)
@@ -249,6 +252,15 @@ func NewNativeParticipantProgressFactory(ctx context.Context, in ControllerInput
 					offer, err = request.NativeSourceRefuelOpportunity()
 					if err == nil && !reflect.DeepEqual(offer, in.NativeRefuelOpportunity) {
 						err = fmt.Errorf("native refuel input differs from sealed source opportunity")
+					}
+					if err == nil {
+						step, err = PlanNativeParticipant(ctx, in, program)
+					}
+				} else if in.NativeBombardOpportunity != nil {
+					var offer *engine.NativeSourceBombardOpportunity
+					offer, err = request.NativeSourceBombardOpportunity()
+					if err == nil && !reflect.DeepEqual(offer, in.NativeBombardOpportunity) {
+						err = fmt.Errorf("native bombard input differs from sealed source opportunity")
 					}
 					if err == nil {
 						step, err = PlanNativeParticipant(ctx, in, program)

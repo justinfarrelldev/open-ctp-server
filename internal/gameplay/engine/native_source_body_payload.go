@@ -48,6 +48,12 @@ func NormalizeNativeSourceBodyPayload(kind string, raw json.RawMessage) (json.Ra
 			return nil, fmt.Errorf("invalid source response identity")
 		}
 		return json.Marshal(map[string]any{"proposal_id": p.ProposalID, "accept": p.Accept})
+	case CommandBombard:
+		p, err := decodeNativeSourceBombardBody(raw)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(map[string]string{"unit_id": p.UnitID, "target_tile_id": p.TargetTileID})
 	case CommandMoveUnit:
 		var p moveUnitPayload
 		if err := decodePhysicalOrderObject(raw, map[string]any{"unit_id": &p.UnitID, "path": &p.Path}); err != nil {
@@ -102,4 +108,15 @@ func sortedSourceBody(body any) (json.RawMessage, error) {
 		return nil, err
 	}
 	return json.Marshal(canonical)
+}
+
+func decodeNativeSourceBombardBody(raw json.RawMessage) (bombardPayload, error) {
+	var p bombardPayload
+	if err := decodePhysicalOrderObject(raw, map[string]any{"unit_id": &p.UnitID, "target_tile_id": &p.TargetTileID}); err != nil {
+		return bombardPayload{}, err
+	}
+	if !physicalBodyToken(p.UnitID) || !physicalBodyToken(p.TargetTileID) {
+		return bombardPayload{}, fmt.Errorf("invalid source bombard body shape")
+	}
+	return p, nil
 }

@@ -20,6 +20,7 @@ type ControllerInput struct {
 	NativeEconomicSource EconomicForecastSource `json:"-"`
 	// Own pending task data from the same prepared source snapshot; no grant.
 	NativeMatchingTask         *engine.NativeSourceMatchingTask         `json:"-"`
+	NativeBombardOpportunity   *engine.NativeSourceBombardOpportunity   `json:"-"`
 	NativeRefuelOpportunity    *engine.NativeSourceRefuelOpportunity    `json:"-"`
 	NativeProposalTask         *engine.NativeSourceProposalTask         `json:"-"`
 	NativeProposalResponseTask *engine.NativeSourceProposalResponseTask `json:"-"`

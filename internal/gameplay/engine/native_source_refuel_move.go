@@ -219,10 +219,6 @@ func finishNativeSourceRefuelMoveBody(state State, a *NativeParticipantProgressA
 	}
 	actor := a.proposal.ActorPlayerID
 	offer := a.refuelOffer
-	h := state.NativeSourceTurn
-	if h == nil || h.Events == nil || h.Director == nil || h.Director.GameActions == nil || len(h.Events.Queue) != 0 || h.Director.GameActions.Count != 0 || h.Director.GameActions.EndTurnRequested {
-		return ErrNativeSourceFrameUnavailable
-	}
 	army, known := armyByID(&state, offer.ArmyID)
 	unit, alive := unitByID(state, offer.UnitID)
 	if !known || !alive || !nativeSingletonMember(*unit, army) || unit.OwnerID != actor || !nativeArmyOrdersKnownEmpty(*army) || army.NativeBegin == nil || !army.NativeBegin.ExecutedThisTurn {
@@ -231,8 +227,16 @@ func finishNativeSourceRefuelMoveBody(state State, a *NativeParticipantProgressA
 	if err := offer.verifyArrival(*unit); err != nil {
 		return err
 	}
+	return finishNativeSourceOpportunityCloseout(state, actor, *a.origin.scope.SourceCallback, runtime)
+}
+
+func finishNativeSourceOpportunityCloseout(state State, actor string, cause NativeSourceCallbackReference, runtime *rules.RuntimeRules) error {
+	h := state.NativeSourceTurn
+	if h == nil || h.Events == nil || h.Director == nil || h.Director.GameActions == nil || len(h.Events.Queue) != 0 || h.Director.GameActions.Count != 0 || h.Director.GameActions.EndTurnRequested {
+		return ErrNativeSourceFrameUnavailable
+	}
 	if current := h.Events.Current; current != nil {
-		if current.Callback != NativeSourceCallbackPlayerEnd || h.Director.End == nil || h.Director.End.Cause != *a.origin.scope.SourceCallback {
+		if current.Callback != NativeSourceCallbackPlayerEnd || h.Director.End == nil || h.Director.End.Cause != cause {
 			return ErrNativeSourceFrameUnavailable
 		}
 		ref, err := CurrentNativeSourceCallbackReference(state, actor, current.Callback)

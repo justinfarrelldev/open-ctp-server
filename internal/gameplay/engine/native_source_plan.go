@@ -304,6 +304,10 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runNativeCombatEvent(); err != nil {
 				return nil, err
 			}
+		case NativeSourceCallbackBombardOrder:
+			if err := session.runNativeSourceBombardOrder(); err != nil {
+				return nil, err
+			}
 		case NativeSourceCallbackPlayerEnd:
 			ref, err := CurrentNativeSourceCallbackReference(*state, actor, NativeSourceCallbackPlayerEnd)
 			if err != nil {
@@ -312,7 +316,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := nativeSourceDirectorEndBody(*state, ref, runtime); err != nil {
 				return nil, err
 			}
-			if session.refuelMove.complete {
+			if session.refuelMove.complete || session.bombardOrder.result != nil {
 				return nil, nil // The next real PASS owns this retained EndTurn.
 			}
 			if session.matchedMove != nil {
@@ -613,15 +617,15 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			// pure prefix; yielding here would strand the AI at a nonquiescent
 			// frontier. A proposed source PASS must likewise reach the actual
 			// Director-produced EndTurn before the locked factory can admit it;
-			// this grants no PASS/body authority itself. Replay a proposed final
-			// refuel through the same prefix, still without granting its body.
+			// this grants no PASS/body authority itself. Replay proposed final
+			// opportunities through the same prefix, still without body authority.
 			// Other AI inline bodies yield; human bodies drain the older queue.
 			player, known := playerByIDValue(*state, actor)
 			drainAIRead := purpose == nativeParticipantReadPlan && known && player.Controller == ControllerAI
 			drainProposedSourceEnd := command != nil && command.AI != nil && command.Type == CommandPass
 			drainHumanInput := command != nil && command.AI == nil && known && player.Controller == ControllerHuman
-			drainProposedRefuel := known && player.Controller == ControllerAI && isNativeSourceRefuelSubmission(command)
-			if drainAIRead || drainProposedSourceEnd || drainHumanInput || drainProposedRefuel {
+			drainProposedOpportunity := known && player.Controller == ControllerAI && (isNativeSourceRefuelSubmission(command) || isNativeSourceBombardSubmission(command))
+			if drainAIRead || drainProposedSourceEnd || drainHumanInput || drainProposedOpportunity {
 				continue
 			}
 			return nil, nil

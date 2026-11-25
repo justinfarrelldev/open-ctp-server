@@ -52,8 +52,8 @@ func cloneNativeSourceEntrench(p *NativeSourceEntrench) *NativeSourceEntrench {
 	return &q
 }
 
-// Closed ordinary opportunity: no bombard/fuel/obsolete branches. Unlike the
-// older nuclear-only path this MUST emit actual EntrenchOrder/EntrenchUnit GEVs.
+// Closed ordinary entrench inputs: no fuel or obsolete branch. The producer
+// separately proves that its preceding bombardment choice was evaluated.
 func nativeSourceOrdinaryIdleFinalInputs(state State, actor string, r *rules.RuntimeRules) error {
 	if state.NativeSourceTurn == nil || state.NativeSourceTurn.FortifyTriggersEmpty == nil || !*state.NativeSourceTurn.FortifyTriggersEmpty || !nativeSourcePlayerScriptsExclude(r, "BeginTurnExecute") || !nativeSourceScriptsExcludeEvent(r, "EntrenchOrder") || !nativeSourceScriptsExcludeEvent(r, "EntrenchUnit") {
 		return ErrNativeSourceTurnCallbacksUnavailable
@@ -98,7 +98,7 @@ func nativeSourceOrdinaryIdleFinalInputs(state State, actor string, r *rules.Run
 				return ErrNativeSourceTurnCallbacksUnavailable
 			}
 			d, known := r.Unit(u.TypeID)
-			if !known || d.OriginalClass == nil || d.OriginalClass.CanBombard || d.OriginalClass.Nuclear || d.MaxFuel != 0 || d.TransportCapacity != 0 || d.NativeBegin == nil || d.NativeBegin.NoFuelThenCrash {
+			if !known || d.OriginalClass == nil || d.OriginalClass.Nuclear || d.MaxFuel != 0 || d.TransportCapacity != 0 || d.NativeBegin == nil || d.NativeBegin.NoFuelThenCrash {
 				return ErrNativeSourceTurnCallbacksUnavailable
 			}
 			for _, advance := range d.ObsoleteBy {
@@ -110,12 +110,21 @@ func nativeSourceOrdinaryIdleFinalInputs(state State, actor string, r *rules.Run
 	}
 	return nil
 }
-func (s *nativeSourceResolutionSession) queueNativeSourceEntrench(ref NativeSourceCallbackReference, armies []string) error {
+func (s *nativeSourceResolutionSession) queueNativeSourceEntrench(ref NativeSourceCallbackReference, armies []string, bombardChecked bool) error {
 	if err := nativeSourceOrdinaryIdleFinalInputs(*s.state, s.actor, s.runtime); err != nil {
 		return err
 	}
 	for _, id := range armies {
 		a, _ := armyByID(s.state, id)
+		if !bombardChecked {
+			for _, uid := range a.UnitIDs {
+				u, _ := unitByID(*s.state, uid)
+				d, _ := s.runtime.Unit(u.TypeID)
+				if d.OriginalClass.CanBombard {
+					return ErrNativeSourceTurnCallbacksUnavailable
+				}
+			}
+		}
 		if p := a.NativeBegin.Entrench; p != nil {
 			for _, child := range p.Units {
 				if !child.Consumed {
