@@ -511,6 +511,10 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runNativeSourceImprovements(); err != nil {
 				return nil, err
 			}
+		case NativeSourceCallbackCreateImprovement:
+			if err := session.runNativeSourceCreateImprovement(); err != nil {
+				return nil, err
+			}
 		case NativeSourceCallbackImprovementAddTurn, NativeSourceCallbackImprovementComplete:
 			if err := session.runNativeSourceImprovementProgress(); err != nil {
 				return nil, err

@@ -235,6 +235,11 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 			return err
 		}
 		callback = NativeSourceCallbackBeginImprovements
+	case NativeSourceEventCreateImprovement:
+		if err := nativeSourceCreateImprovementInputs(*state, event.Actor, runtime); err != nil {
+			return err
+		}
+		callback = NativeSourceCallbackCreateImprovement
 	case NativeSourceEventImprovementAddTurn, NativeSourceEventImprovementComplete:
 		if _, err := sourceImprovementForEvent(state, event, runtime); err != nil {
 			return err

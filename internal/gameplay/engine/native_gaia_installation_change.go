@@ -26,6 +26,9 @@ func removePhysicalOverlays(s *State, remove func(TileOverlay) bool) error {
 		return err
 	}
 	trial := *s
+	if err := unlinkRemovedNativeTerrainWork(&trial, r, removed); err != nil {
+		return err
+	}
 	trial.Overlays = kept
 	trial.Nations = append([]Nation(nil), s.Nations...)
 	if nativeGaiaProfileEnabled(r) {
@@ -46,6 +49,7 @@ func removePhysicalOverlays(s *State, remove func(TileOverlay) bool) error {
 			}
 		}
 	}
+	s.Tiles = trial.Tiles
 	s.Overlays = kept
 	for i := range s.Nations {
 		s.Nations[i].NativeEconomy = trial.Nations[i].NativeEconomy

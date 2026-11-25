@@ -1663,7 +1663,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_gaia_installation_change.go",
-      "sha256": "c278bde098b9c9073ca7f109b2a31914a0f73056b38e3c6da08c477e6c52b476"
+      "sha256": "a534e73dbb84219620228eb151ac1d83986f7462c31357b25cf0e0764fc7290f"
     },
     {
       "path": "internal/gameplay/engine/native_gaia_wonder_change.go",
@@ -1775,7 +1775,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_public_works_effect.go",
-      "sha256": "5d34a10c7864b6f82729dd32dc3313accf8239ff907a7317b9e160b8de9d7fcb"
+      "sha256": "0f59476766b6c635272632a68fc6bc50297ea4627d93ff0d493906663c8d69d2"
     },
     {
       "path": "internal/gameplay/engine/native_readiness.go",
@@ -1982,6 +1982,10 @@
       "sha256": "19a2a4be5f4ddce6a1a5a2a317cc4143c9375331fca3febbd9a68a686b7df328"
     },
     {
+      "path": "internal/gameplay/engine/native_source_create_improvement.go",
+      "sha256": "8047e25ba80ce2ea5be665017b4493fbb16382618b3996c88a3268978af79999"
+    },
+    {
       "path": "internal/gameplay/engine/native_source_create_unit.go",
       "sha256": "a7e5115a91174984f21d70b57a40bf11db4eaa27f49e597e1235bf0fdf1e4c6a"
     },
@@ -2027,11 +2031,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_event_entry.go",
-      "sha256": "5e2db3cbcda93625a01599c4648a41c139126da51dc268886a385a34e83eb15e"
+      "sha256": "3fb3e8513395809cdfe4b05e8550849109cc4569dd1e26a5a29cf174e10e37e1"
     },
     {
       "path": "internal/gameplay/engine/native_source_events.go",
-      "sha256": "094dfc7a88b1cc21e666893304d21d5913251ec9df76618240aed2fe3e605d91"
+      "sha256": "2b1b7c9b657b61b5a82ddf1f812e0dbb2bc5f8707df3f254fa4755db578601a2"
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_bid.go",
@@ -2067,7 +2071,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_gaia.go",
-      "sha256": "d2d46eadb01d9ba990c9be239b5c8d4d7ca9e821353d0d46bbb561eb43971739"
+      "sha256": "0629ba140f34a66f6ef0ac44bd613610217d29df8a3ee920624d2f544dc7e5e7"
     },
     {
       "path": "internal/gameplay/engine/native_source_gaia_countdown.go",
@@ -2099,7 +2103,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_improvements.go",
-      "sha256": "e0edbab1f797f313f72cc96a875ce884d1300e27e3b50f7c315723893491a507"
+      "sha256": "f3d1e07f79c47dfb818f1f946d4ce8643b4849af1647b38b42e06caebdf55c64"
     },
     {
       "path": "internal/gameplay/engine/native_source_incursion.go",
@@ -2259,7 +2263,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_plan.go",
-      "sha256": "e7bcc5427f19fad5ee8dfc86642223569225ea1774f3b2ef755fe27adb4cb72d"
+      "sha256": "37892f6249caeb920b2506c8c635084c06e2fed4af00c0ea0d130f2163dd2f98"
     },
     {
       "path": "internal/gameplay/engine/native_source_planning.go",
@@ -2339,7 +2343,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_roads.go",
-      "sha256": "3a6df2866ae70776a3c6992c1c7ef25049a416e86311a446db45920941e811e4"
+      "sha256": "daedfd3854f24775c4c64b62b302a6e488b7932016c0dee0eef51ab7130a3c25"
     },
     {
       "path": "internal/gameplay/engine/native_source_rush_buy.go",
@@ -2439,7 +2443,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_tile_placement.go",
-      "sha256": "080ad2f8e8aed438cd67e4ba260aa14e0c24f459e87b835dd5f9923d2660b660"
+      "sha256": "b2c5b8b4709b80b76e0c96ddfd7d4a671833c06e16bb2d01ba625d8bb8b84d42"
     },
     {
       "path": "internal/gameplay/engine/native_source_trade.go",
@@ -2499,7 +2503,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_terrain_work.go",
-      "sha256": "9fa26c37a4972996e88828a75e7aca7fe6069298983e29e6d136709396cb64b3"
+      "sha256": "54a2381e0a96645a0c7dcc07220242e13b0bd02471ad6bf59fddc206978894b2"
     },
     {
       "path": "internal/gameplay/engine/native_trade_cancellation.go",
@@ -2743,7 +2747,7 @@
     },
     {
       "path": "internal/gameplay/engine/special.go",
-      "sha256": "3f5e8167f6725acd8dada6e09c5026ee566cfb46ec26df26fa9b0b6eba935c82"
+      "sha256": "b1880c48026dcf78fc62a29f471bdefa97db7e54bad7e877ae097e74cb080e42"
     },
     {
       "path": "internal/gameplay/engine/starting_advances.go",

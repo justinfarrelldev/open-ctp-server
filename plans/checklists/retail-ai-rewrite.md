@@ -413,6 +413,9 @@ Two further server observation/preview requests are also required (no client edi
   - [x] Start paid native terrain work in source order, advance it only via
     retained AddTurn/Complete events, and install plain road/resource
     improvements in the real cell. [Chronology and scope](native-terrain-work-turns.md).
+  - [x] Queue funded governor yield improvements and missing intercity road
+    segments through native CreateImprovement and the ordinary paid work body.
+    [Scope](native-governor-public-works.md).
   - [x] Start a qualified Gaia countdown at AI final matching and resolve it
     at the due ordinary PlayerEnd before actor selection. No legacy instant
     Gaia fallback or signed-16 wrap. [Scope](native-gaia-countdown.md).

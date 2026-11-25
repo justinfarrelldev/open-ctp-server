@@ -72,9 +72,8 @@ func nativeCanBuildGaiaTowers(ctx context.Context, s State, actor string, r *rul
 	return false, !unknown, nil
 }
 
-// Complete independently proved no-event placement branches. Positive tower
-// candidates, affordable ordinary PW bodies and intercity road paths remain
-// unavailable rather than fabricated priorities or build authorizations.
+// Keep Gaia's tower branch separate. The ordinary PlaceTileImprovements
+// branch can enqueue paid plain work, but never builds inline.
 func (session *nativeSourceResolutionSession) checkGaiaPlacement() (bool, error) {
 	if err := session.check(); err != nil {
 		return false, err
@@ -108,26 +107,52 @@ func (session *nativeSourceResolutionSession) checkGaiaPlacement() (bool, error)
 			return false, nil
 		}
 	}
-	if nativeSourceRoadPrioritiesDue(ref.PlayerRound) {
-		closed, err := nativeSourceTilePlacementCannotEmit(session.ctx, *s, session.actor, session.runtime)
+	if !nativeSourceRoadPrioritiesDue(ref.PlayerRound) {
+		candidate := *s
+		if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackBeginReadiness); err != nil {
+			return false, err
+		}
+		if err := session.ctx.Err(); err != nil {
+			return false, err
+		}
+		s.NativeSourceTurn = candidate.NativeSourceTurn
+		return true, nil
+	}
+	trial, unchanged, err := session.ownedCallbackTrial()
+	if err != nil {
+		return false, err
+	}
+	if err := ValidateNativeSourceCallbackReference(*trial.state, ref, NativeSourceCallbackBeginGaia, session.actor); err != nil {
+		return false, err
+	}
+	events, err := nativeSourceTilePlacement(trial.ctx, *trial.state, trial.actor, trial.runtime)
+	if err != nil {
 		if errors.Is(err, ErrNativeEconomyUnavailable) {
 			return false, nil
 		}
-		if err != nil || !closed {
+		return false, err
+	}
+	if len(events) != 0 {
+		if err := nativeSourceCreateImprovementInputs(*trial.state, trial.actor, trial.runtime); err != nil {
 			return false, err
 		}
-		// PlaceTileImprovements clears s_tiQueue unconditionally at entry and
-		// exit. In this closed branch no consumer observes intermediate goals,
-		// no CreateImprovement is queued and no RNG/material/history is changed.
-		// The transient queue is not restored from a missing persistent grid.
+		if !nativeSourcePlayerScriptsExclude(trial.runtime, "BeginTurnImprovements") ||
+			!nativeSourceScriptsExcludeEvent(trial.runtime, "ImprovementAddTurn") || !nativeSourceScriptsExcludeEvent(trial.runtime, "ImprovementComplete") {
+			return false, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		// Even when reached in the Research body continuation this is part
+		// of the genuine still-current BeginTurn handler, not a nested drain.
+		trial.processing = true
+		if err := trial.insertBatch(nativeSourceTail, events); err != nil {
+			return false, err
+		}
 	}
-	candidate := *s
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackBeginReadiness); err != nil {
+	if err := enterNativeSourceCallback(trial.state, NativeSourceCallbackBeginReadiness); err != nil {
 		return false, err
 	}
-	if err := session.ctx.Err(); err != nil {
+	if err := unchanged(); err != nil {
 		return false, err
 	}
-	s.NativeSourceTurn = candidate.NativeSourceTurn
+	s.NativeSourceTurn = trial.state.NativeSourceTurn
 	return true, nil
 }

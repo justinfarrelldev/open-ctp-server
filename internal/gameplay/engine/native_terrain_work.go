@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -89,6 +91,37 @@ func prepareNativeTerrainWorkCreation(state State, actor string, cost int, r *ru
 	work := &NativeTerrainWorkState{Version: rules.NativeTerrainWorkVersion, Serial: p.NextSerial, MaterialCost: int32(cost), Started: true, Pending: true}
 	p.NextSerial++
 	return id, work, &p, nil
+}
+
+// Remove the Cell pool handle while the actual work instance is still alive.
+// Old ordinary work never wrote this handle; do not synthesize it on removal.
+func unlinkRemovedNativeTerrainWork(trial *State, r *rules.RuntimeRules, removed []TileOverlay) error {
+	if !nativeTerrainWorkEnabled(r) || r.NativeCellObjectsVersion != rules.NativeCellObjectsVersion {
+		return nil
+	}
+	var cells *nativeCellObjectsContext
+	for _, overlay := range removed {
+		if overlay.NativeWork == nil || !overlay.NativeWork.Pending {
+			continue
+		}
+		tile, known := tileByID(*trial, overlay.TileID)
+		object := NativeCellObject{Kind: NativeCellObjectTerrainImprovement, ID: overlay.ID}
+		if !known || tile.NativeCellObjects == nil || !slices.Contains(tile.NativeCellObjects.Objects, object) {
+			continue
+		}
+		if cells == nil {
+			trial.Tiles = slices.Clone(trial.Tiles)
+			var err error
+			cells, err = prepareNativeCellObjects(trial, r)
+			if err != nil {
+				return err
+			}
+		}
+		if err := cells.mutatePoolObject(context.Background(), tile.ID, object.Kind, object.ID, false); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func validateNativeTerrainWorkOverlays(state State) error {

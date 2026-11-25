@@ -1,17 +1,18 @@
 package engine
 
 import (
-	"errors"
+	"context"
 	"math"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 )
 
 func nativeSourceRoadPrioritiesDue(round int32) bool { return round >= 0 && round%5 == 0 }
 
-// CtpAi::BeginTurn1476 calls ComputeRoadPriorities only every fifth SOURCE
-// round. ComputeRoadPriorities appends to Governor's transient s_tiQueue,
-// not a persisted road grid. With at most one own city, its neighbor loop has
-// no nonself candidate and cannot append a road goal, independently of threat,
-// continent or UseGovernor values. Positive intercity paths remain unavailable.
+// CtpAi::BeginTurn's first ComputeRoadPriorities only appends to s_tiQueue.
+// PlaceTileImprovements clears that scratch queue before recomputing; there is
+// no reader in between, including the Gaia tower branch. Compute the retained
+// road choices once, in the placement callback which actually emits events.
 func (session *nativeSourceResolutionSession) checkRoadPriorities() (bool, error) {
 	if err := session.check(); err != nil {
 		return false, err
@@ -32,20 +33,6 @@ func (session *nativeSourceResolutionSession) checkRoadPriorities() (bool, error
 	if prior.FrameTurn != ref.FrameTurn || prior.Actor != ref.Actor || prior.EventActor != ref.EventActor || prior.EventSerial != ref.EventSerial || prior.PlayerRound != ref.PlayerRound || prior.ParticipantInvocation != ref.ParticipantInvocation || prior.FrameGeneration == math.MaxUint64 || prior.FrameGeneration+1 != ref.FrameGeneration {
 		return false, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if nativeSourceRoadPrioritiesDue(ref.PlayerRound) {
-		cities, err := SourceActorCityRoster(*s, session.actor)
-		if errors.Is(err, ErrNativeEconomyUnavailable) {
-			return false, nil
-		}
-		if err != nil {
-			return false, err
-		}
-		// The actual source array, not a reconstructed census, proves either
-		// no loop or only the self-neighbor branch. No unknown rank is filled.
-		if len(cities) > 1 {
-			return false, nil
-		}
-	}
 	candidate := *s
 	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackBeginGaia); err != nil {
 		return false, err
@@ -55,4 +42,87 @@ func (session *nativeSourceResolutionSession) checkRoadPriorities() (bool, error
 	}
 	s.NativeSourceTurn = candidate.NativeSourceTurn
 	return true, nil
+}
+
+type nativeGovernorRoadCell struct {
+	tile        Tile
+	city, built bool
+	offer       nativeGovernorWorksOffer
+}
+
+// Approximate CityAstar over current own land using the pinned topology and
+// honest built-road facts. A governor city with an observed road connection
+// already needn't pave a second route to its neighbor. Otherwise propose only
+// missing interior links on a complete traversable path to another own city.
+func nativeGovernorRoadGoals(ctx context.Context, s State, ids []string, cities map[string]*City, governed map[string]bool, cells map[[2]int]nativeGovernorRoadCell, utility float64) ([]retail.PublicWorksGoal, map[string]bool, error) {
+	var goals []retail.PublicWorksGoal
+	used := map[string]bool{}
+	if s.Topology == nil || len(ids) < 2 || utility <= 0 {
+		return goals, used, nil
+	}
+	centers := make(map[string][2]int, len(ids))
+	for pos, cell := range cells {
+		if cell.city {
+			centers[cell.tile.ID] = pos
+		}
+	}
+	for _, id := range ids {
+		city := cities[id]
+		origin, known := centers[city.TileID]
+		if !known || !governed[id] {
+			continue
+		}
+		built, err := nativeGovernorRoadPath(ctx, s, cells, origin, true)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(built) != 0 {
+			continue
+		}
+		path, err := nativeGovernorRoadPath(ctx, s, cells, origin, false)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, cell := range path {
+			if cell.offer.index != 0 && !used[cell.tile.ID] {
+				goals = append(goals, cell.offer.goal(cell.tile.ID, utility))
+				used[cell.tile.ID] = true
+			}
+		}
+	}
+	return goals, used, nil
+}
+
+func nativeGovernorRoadPath(ctx context.Context, s State, cells map[[2]int]nativeGovernorRoadCell, origin [2]int, builtOnly bool) ([]nativeGovernorRoadCell, error) {
+	queue := [][2]int{origin}
+	parent := map[[2]int][2]int{origin: origin}
+	for head := 0; head < len(queue); head++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		pos := queue[head]
+		if pos != origin && cells[pos].city {
+			path := []nativeGovernorRoadCell{cells[pos]}
+			for pos != origin {
+				pos = parent[pos]
+				path = append(path, cells[pos])
+			}
+			// The origin's first missing segment wins equal utility ties.
+			for i, j := 0, len(path)-1; i < j; i, j = i+1, j-1 {
+				path[i], path[j] = path[j], path[i]
+			}
+			return path, nil
+		}
+		for _, next := range s.Topology.Neighbors(pos[0], pos[1], false) {
+			cell, known := cells[next]
+			if !known || builtOnly && !cell.city && !cell.built {
+				continue
+			}
+			if _, visited := parent[next]; !visited {
+				parent[next] = pos
+				queue = append(queue, next)
+			}
+		}
+	}
+	return nil, nil
 }

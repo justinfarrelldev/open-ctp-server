@@ -52,29 +52,39 @@ func nativeSourceSimpleWork(o TileOverlay, r *rules.RuntimeRules) bool {
 		o.IntBorderRadius != 0 || o.SquaredBorderRadius != 0 || (o.NativeConnectivity != nil && o.NativeConnectivity.CanalTunnel) {
 		return false
 	}
-	for _, record := range r.NativePublicWorks.Records {
-		if record.ID != o.ImprovementID {
-			continue
-		}
-		if record.TerraformTerrain != "" || record.IntBorderRadius != 0 || record.SquaredBorderRadius != 0 || len(record.CanSee) != 0 {
-			return false
-		}
-		// terrainutil_IsInstallation looks through every effect, not just
-		// the one on the current terrain.
-		plain := func(e rules.NativePublicWorksEffect) bool {
-			return e.DefenseBonus == 0 && e.HealRate == 0 && e.VisionRange == 0 && e.RadarRange == 0 && e.Freight == 0 && len(e.Flags) == 0
-		}
-		if record.Default != nil && !plain(*record.Default) {
-			return false
-		}
-		for _, e := range record.Effects {
-			if !plain(e) {
-				return false
-			}
-		}
-		return true
+	return nativeSimpleTerrainWorkRecord(r, o.ImprovementID) != nil
+}
+
+func nativeSimpleTerrainWorkRecord(r *rules.RuntimeRules, id string) *rules.NativePublicWorksRecord {
+	if r == nil || r.NativePublicWorks == nil || r.NativeCellObjectsVersion != rules.NativeCellObjectsVersion {
+		return nil
 	}
-	return false
+	for i := range r.NativePublicWorks.Records {
+		record := &r.NativePublicWorks.Records[i]
+		if record.ID == id && nativePlainImprovementRecord(*record) {
+			return record
+		}
+	}
+	return nil
+}
+
+func nativePlainImprovementRecord(record rules.NativePublicWorksRecord) bool {
+	if record.TerraformTerrain != "" || record.IntBorderRadius != 0 || record.SquaredBorderRadius != 0 || len(record.CanSee) != 0 {
+		return false
+	}
+	// terrainutil_IsInstallation considers every effect, not just this terrain.
+	plain := func(e rules.NativePublicWorksEffect) bool {
+		return e.DefenseBonus == 0 && e.HealRate == 0 && e.VisionRange == 0 && e.RadarRange == 0 && e.Freight == 0 && len(e.Flags) == 0
+	}
+	if record.Default != nil && !plain(*record.Default) {
+		return false
+	}
+	for _, e := range record.Effects {
+		if !plain(e) {
+			return false
+		}
+	}
+	return true
 }
 
 func nativeSourcePlainWorldImprovements(state State, r *rules.RuntimeRules) bool {

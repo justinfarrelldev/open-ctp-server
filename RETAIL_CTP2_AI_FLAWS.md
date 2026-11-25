@@ -906,6 +906,10 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 `GaiaController::StartCountdown` (`gs/gameobj/gaiacontroller.cpp:875`) narrows the global round plus duration to signed 16 bits. This can turn a live countdown into a negative sentinel. `TotalCountdownTurns` caches the maximum globally in a static instead of binding it to the loaded endgame database. The native server calculates the maximum from the locked game’s pinned catalog and rejects signed 32-bit overflow.
 
+## AI-106 — Public-works sorting can use an uninitialized or out-of-bounds limit
+
+`Governor::PlaceTileImprovements` (`ai/CityManagement/governor.cpp:1119`) reads `max_eval` without initializing it if the optional strategy getter does not supply a value. It then takes the address of `s_tiQueue[max_eval]`, including when the queue is empty or `max_eval` equals its size. The server requires a known nonnegative strategy bound and uses bounded iteration over the actual ranked candidates.
+
 ## CTP-STARTUP-001 — Fallback government can inherit another government's fiscal basis
 
 `gs/gameobj/Player.cpp:609–626` initializes science and readiness before switching the no-eligible-government case to government 0. The selected new-game policy binds them to the actual fallback instead, while preserving the source's earlier social-slider initialization. This is a source failure-path inconsistency, not a default-installation reproduction or an AI-policy flaw. See [new-game fiscal initialization](docs/player-fiscal-initialization.md) for citations and the scope of the correction.

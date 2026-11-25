@@ -45,6 +45,7 @@ const (
 	NativeSourceEventEntrenchUnit             NativeSourceEventKind = "entrench-unit"
 	NativeSourceEventBeginSupport             NativeSourceEventKind = "begin-support"
 	NativeSourceEventBeginImprovements        NativeSourceEventKind = "begin-improvements"
+	NativeSourceEventCreateImprovement        NativeSourceEventKind = "create-improvement"
 	NativeSourceEventImprovementAddTurn       NativeSourceEventKind = "improvement-add-turn"
 	NativeSourceEventImprovementComplete      NativeSourceEventKind = "improvement-complete"
 	NativeSourceEventUnitVision               NativeSourceEventKind = "unit-vision"
@@ -146,6 +147,7 @@ const (
 	NativeSourceCallbackBeginEndGame              NativeSourceCallbackKind = "begin-endgame"
 	NativeSourceCallbackBeginAgreements           NativeSourceCallbackKind = "begin-agreements"
 	NativeSourceCallbackBeginImprovements         NativeSourceCallbackKind = "begin-improvements"
+	NativeSourceCallbackCreateImprovement         NativeSourceCallbackKind = "create-improvement-primary"
 	NativeSourceCallbackImprovementAddTurn        NativeSourceCallbackKind = "improvement-add-turn"
 	NativeSourceCallbackImprovementComplete       NativeSourceCallbackKind = "improvement-complete"
 	NativeSourceCallbackBeginSupport              NativeSourceCallbackKind = "begin-support"
@@ -229,7 +231,10 @@ type NativeSourceEvent struct {
 	// handler resolves the current city and does not use this integer argument.
 	CitySizeDelta int `json:"city_size_delta,omitempty"`
 	// Positive one-based source DB reference; zero/absent is UNKNOWN, never row0.
-	BuildingSourceIndex     int                      `json:"building_source_index,omitempty"`
+	BuildingSourceIndex int `json:"building_source_index,omitempty"`
+	// CreateImprovement carries the tile in SubjectID, a source DB ordinal
+	// (one-based on the wire), and the fixed source extraData=0.
+	ImprovementSourceIndex  int                      `json:"improvement_source_index,omitempty"`
 	TradeRemovalCause       NativeRouteRemovalCause  `json:"trade_removal_cause,omitempty"`
 	TradeRouteID            string                   `json:"trade_route_id,omitempty"`
 	TradeSourceCityID       string                   `json:"trade_source_city_id,omitempty"`
@@ -443,6 +448,8 @@ func nativeSourceCallbackOrdinal(event NativeSourceEventKind, callback NativeSou
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackBeginAgreements}
 	case NativeSourceEventBeginImprovements:
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackBeginImprovements}
+	case NativeSourceEventCreateImprovement:
+		kinds = []NativeSourceCallbackKind{NativeSourceCallbackCreateImprovement}
 	case NativeSourceEventImprovementAddTurn:
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackImprovementAddTurn}
 	case NativeSourceEventImprovementComplete:
@@ -523,7 +530,14 @@ func validateNativeSourceEvents(state State, runtime *rules.RuntimeRules) error 
 		if _, known := playerByIDValue(state, event.Actor); !known {
 			return ErrNativeSourceFrameUnavailable
 		}
+		if event.Kind != NativeSourceEventCreateImprovement && event.ImprovementSourceIndex != 0 {
+			return fmt.Errorf("improvement type on unrelated source event")
+		}
 		switch event.Kind {
+		case NativeSourceEventCreateImprovement:
+			if err := validateNativeSourceCreateImprovement(state, event, runtime); err != nil {
+				return err
+			}
 		case NativeSourceEventImprovementAddTurn, NativeSourceEventImprovementComplete:
 			if !physicalBodyToken(event.SubjectID) || event.Actor != p.SelectedActor || event.Turn != state.Phase.Turn {
 				return ErrNativeSourceFrameUnavailable
@@ -772,7 +786,7 @@ func CurrentNativeSourceCallbackReference(state State, actor string, required Na
 		return zero, err
 	}
 	subject := ""
-	if nativeNegotiationEvent(current.Kind) || nativeProposalLifecycleEvent(current.Kind) || nativeCombatCallback(current.Kind) != "" || current.Kind == NativeSourceEventMoveOrder || current.Kind == NativeSourceEventMoveArmy || current.Kind == NativeSourceEventFinishMove || current.Kind == NativeSourceEventMoveUnits || current.Kind == NativeSourceEventClearOrders || current.Kind == NativeSourceEventSettleOrder || current.Kind == NativeSourceEventBombardOrder || current.Kind == NativeSourceEventNextDiplomaticState || current.Kind == NativeSourceEventBuyFront || current.Kind == NativeSourceEventCreateCity || current.Kind == NativeSourceEventKillFounder || current.Kind == NativeSourceEventImprovementAddTurn || current.Kind == NativeSourceEventImprovementComplete {
+	if nativeNegotiationEvent(current.Kind) || nativeProposalLifecycleEvent(current.Kind) || nativeCombatCallback(current.Kind) != "" || current.Kind == NativeSourceEventMoveOrder || current.Kind == NativeSourceEventMoveArmy || current.Kind == NativeSourceEventFinishMove || current.Kind == NativeSourceEventMoveUnits || current.Kind == NativeSourceEventClearOrders || current.Kind == NativeSourceEventSettleOrder || current.Kind == NativeSourceEventBombardOrder || current.Kind == NativeSourceEventNextDiplomaticState || current.Kind == NativeSourceEventBuyFront || current.Kind == NativeSourceEventCreateCity || current.Kind == NativeSourceEventKillFounder || current.Kind == NativeSourceEventCreateImprovement || current.Kind == NativeSourceEventImprovementAddTurn || current.Kind == NativeSourceEventImprovementComplete {
 		subject = current.SubjectID
 	}
 	return NativeSourceCallbackReference{SubjectID: subject, Version: rules.NativeSourceEventsVersion, RulesHash: state.Rules.ContentHash, ProgramHash: program.ContentHash(), NativeIdentityHash: cursor.NativeIdentityHash, Actor: actor, EventActor: current.Actor, FrameTurn: state.Phase.Turn, PlayerRound: *cursor.SourceRound, FrameGeneration: current.CallbackFrameGeneration, FrameStage: NativeSourceStageCallback, EventSerial: current.Serial, EventKind: current.Kind, Callback: current.Callback, CallbackOrdinal: current.CallbackOrdinal, MatchCycle: current.MatchCycle, ParticipantInvocation: cursor.Invocation}, nil

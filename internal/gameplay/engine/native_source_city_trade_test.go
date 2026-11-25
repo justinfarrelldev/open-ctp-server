@@ -16,6 +16,11 @@ import (
 // ordinary route body run here; prior player/diplomatic tails are not replayed.
 func nativeSourceTradeCitiesFixture(t *testing.T, configure func(*rules.RuntimeRules)) (State, *rules.RuntimeRules) {
 	t.Helper()
+	return nativeSourceTradeCitiesFixtureForController(t, configure, ControllerHuman)
+}
+
+func nativeSourceTradeCitiesFixtureForController(t *testing.T, configure func(*rules.RuntimeRules), sourceController string) (State, *rules.RuntimeRules) {
+	t.Helper()
 	_, cells := nativeCellObjectsFixture(t)
 	_, r := nativeRoutesState(t, func(r *rules.RuntimeRules) {
 		r.NativeCellObjectsVersion = cells.NativeCellObjectsVersion
@@ -68,7 +73,11 @@ func nativeSourceTradeCitiesFixture(t *testing.T, configure func(*rules.RuntimeR
 	s.Tiles = []Tile{{ID: "t0", Terrain: "TERRAIN_PLAINS", GoodID: "TERRAIN_A"}, {ID: "t1", X: 1, Terrain: "TERRAIN_PLAINS", GoodID: "TERRAIN_A"}, {ID: "t2", X: 2, Terrain: "TERRAIN_PLAINS"}, {ID: "t3", X: 3, Terrain: "TERRAIN_PLAINS"}}
 	ctx := context.Background()
 	for i, actor := range []string{"source-owner", "destination-owner"} {
-		s, err = ConstructNativeParticipant(ctx, s, NativeParticipantSetup{PlayerID: actor, NationID: "nation-" + actor, CivilizationID: "CIV", NativeIndex: i + 1, Controller: ControllerHuman, Gender: rules.NativeGenderMale})
+		controller := ControllerHuman
+		if i == 0 {
+			controller = sourceController
+		}
+		s, err = ConstructNativeParticipant(ctx, s, NativeParticipantSetup{PlayerID: actor, NationID: "nation-" + actor, CivilizationID: "CIV", NativeIndex: i + 1, Controller: controller, Gender: rules.NativeGenderMale})
 		if err != nil {
 			t.Fatal("participant birth", err)
 		}

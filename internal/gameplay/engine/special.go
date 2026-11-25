@@ -400,7 +400,7 @@ func buildTerrainImprovement(state *State, actorID string, payload BuildImprovem
 		unit = candidate
 	}
 	tile, ok := tileByID(*state, payload.TileID)
-	if !ok || pendingOverlayForTile(*state, tile.ID) != nil || !terrainImprovementAllowed(*state, runtime, definition, tile.ID) {
+	if !ok || pendingOverlayForTile(*state, tile.ID) != nil {
 		return "", nil, errors.New("terrain action is not eligible")
 	}
 	if unit != nil {
@@ -411,9 +411,20 @@ func buildTerrainImprovement(state *State, actorID string, payload BuildImprovem
 	} else if !publicWorksTileEligible(*state, actorID, tile.ID) {
 		return "", nil, errors.New("terrain action is not eligible")
 	}
-	effective := effectiveTerrainImprovement(*state, runtime, definition, tile.ID)
 	actorNation := nationForID(state, nationForPlayer(*state, actorID))
-	if actorNation == nil || definition.RequiredAdvanceID != "" && !containsString(actorNation.Advances, definition.RequiredAdvanceID) || !terraformAdvancesMet(*state, runtime, actorID, tile.Terrain, definition.TargetTerrain) || effective.PublicWorksCost < 1 || effective.BuildTurns < 1 || actorNation.PublicWorks < effective.PublicWorksCost {
+	if actorNation == nil {
+		return "", nil, errors.New("terrain action is not eligible")
+	}
+	effective := effectiveTerrainImprovement(*state, runtime, definition, tile.ID)
+	if record := nativeSimpleTerrainWorkRecord(runtime, definition.ID); nativeTerrainWorkEnabled(runtime) && record != nil && definition.TargetTerrain == "" {
+		effective, _, ok = resolveNativeSimpleTerrainWork(runtime, *record, definition, effectiveTerrainAtTile(*state, tile), actorNation.Advances)
+		ok = ok && terrainImprovementOverlayAllowed(*state, runtime, effective, tile.ID)
+	} else {
+		ok = terrainImprovementAllowed(*state, runtime, definition, tile.ID) &&
+			(definition.RequiredAdvanceID == "" || containsString(actorNation.Advances, definition.RequiredAdvanceID)) &&
+			terraformAdvancesMet(*state, runtime, actorID, tile.Terrain, definition.TargetTerrain)
+	}
+	if !ok || effective.PublicWorksCost < 1 || effective.BuildTurns < 1 || actorNation.PublicWorks < effective.PublicWorksCost {
 		return "", nil, errors.New("terrain action is not eligible")
 	}
 	id, work, pool, err := prepareNativeTerrainWorkCreation(*state, actorID, effective.PublicWorksCost, runtime)
@@ -505,6 +516,10 @@ func terrainImprovementAllowed(state State, runtime *rules.RuntimeRules, definit
 	if containsString(definition.CantBuildOn, terrain) {
 		return false
 	}
+	return terrainImprovementOverlayAllowed(state, runtime, definition, tileID)
+}
+
+func terrainImprovementOverlayAllowed(state State, runtime *rules.RuntimeRules, definition rules.RuntimeTerrainImprovementDefinition, tileID string) bool {
 	for _, overlay := range state.Overlays {
 		if overlay.TileID != tileID || overlay.Kind != "improvement" || overlay.Remaining != 0 {
 			continue
