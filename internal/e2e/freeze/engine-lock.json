@@ -787,7 +787,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/strategy_state.go",
-      "sha256": "f80a445bdeb213a382a292e27f02152d16b45d38245ea307f2a75d5205f2f59e"
+      "sha256": "3c696fc69ccecce8054a656093b3321a0476a7b6c29f163af11d41c9d0d45c68"
     },
     {
       "path": "internal/gameplay/ai/retail/unit_strength.go",

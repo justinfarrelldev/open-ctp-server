@@ -141,7 +141,7 @@ func ObserveStrategicWarIncursions(round int64, incursions []StrategicWarIncursi
 			return StrategicIncursionKnowledge{}, fmt.Errorf("invalid/duplicate strategic war opponent")
 		}
 		seen[incursion.PlayerID] = true
-		if incursion.LastRound != nil && (*incursion.LastRound < -1 || *incursion.LastRound > round) {
+		if incursion.LastRound != nil && (*incursion.LastRound < math.MinInt32 || *incursion.LastRound > round) {
 			return StrategicIncursionKnowledge{}, fmt.Errorf("invalid/future strategic incursion")
 		}
 		if incursion.Barbarian {

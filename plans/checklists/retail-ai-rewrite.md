@@ -173,6 +173,8 @@ Two further server observation/preview requests are also required (no client edi
   - [x] Use a previous Governor Finish's identity-bound demand and the actor's
     own retained wartime incursion history in strategy selection. Keep unknown
     and source `-1` (never) distinct; exclude `CTP-DIP-004`.
+  - [x] Preserve ordinary strategic-kernel admission for earlier signed source
+    timestamps outside the native retained peer codec's `-1`/round domain.
 
 - [x] Runtime missing-API/shape/ownership RED/GREEN/refactor/review: fresh strict early-evidence profile authenticates newly consumed scalar body/rejection claims against actual accepted parent records inside the original locked ordinary command transaction before mechanics/IDs/RNG; new pending binds the actual command token/type/typed payload. Actor-before-number exact-parent SQL, duplicate/oversized/absent/payload/pin forgery rejection, actual rejected payload metadata with unchanged legacy omission, real PostgreSQL five-body overwrite/recovery and queued-research rejection/CAS/restart/idempotency pass. This authenticates EARLY scalar proofs only, not constructor/source closures, other components or forthcoming expired archives; broader authority/profile activation remains open. [Evidence](../../docs/retail-ai-evidence-gateway.md).
 
