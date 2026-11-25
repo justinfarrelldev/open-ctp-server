@@ -1651,7 +1651,7 @@
     },
     {
       "path": "internal/gameplay/rules/cache.go",
-      "sha256": "aa25e92e6ef156d8ab9f77991384b7e2acf3ebc3b59b9fc1e67c7d0e675600ff"
+      "sha256": "ebc057472a1c3d8405c97eacba61985249e43e0799218c8921f9e7fec4df5307"
     },
     {
       "path": "internal/gameplay/rules/calendar.go",
@@ -1976,6 +1976,10 @@
     {
       "path": "internal/gameplay/rules/runtime.go",
       "sha256": "f5ffd96a864f64cb9eec2c1dc553e3374fead1a6ae5eb70258effacd6a5f11b8"
+    },
+    {
+      "path": "internal/gameplay/rules/runtime_clone_generated.go",
+      "sha256": "a3095b4721aebefdc37e7f5a65395ba14dd3b499816690a8e70bc2e1b73a66d5"
     },
     {
       "path": "internal/gameplay/rules/settlement_score.go",

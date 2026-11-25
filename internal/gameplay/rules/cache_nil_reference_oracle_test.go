@@ -160,28 +160,24 @@ func mutateMixedRulesCopy(v reflect.Value) {
 	}
 }
 
-func checkMixedNilRulesCopy(t testing.TB, typ reflect.Type, data []byte) {
+func checkMixedNilRulesCopy(t testing.TB, data []byte) {
 	t.Helper()
-	source := mixedNilRulesValue(typ, data)
-	expected := originalNilReferenceClone(source)
-	result := cloneRulesValue(source)
-	if !reflect.DeepEqual(result.Interface(), expected.Interface()) {
-		t.Fatal("nil/empty/full reference copy changed", typ)
+	source := mixedNilRulesValue(reflect.TypeOf(RuntimeRules{}), data)
+	expected := originalNilReferenceClone(source).Interface()
+	result := cloneRuntime(source.Interface().(RuntimeRules))
+	if !reflect.DeepEqual(result, expected) {
+		t.Fatal("nil/empty/full reference copy changed")
 	}
-	// Own the top-level Go value just as production cloneRuntime's type assertion
-	// and struct-row Set do. Returning an immutable scalar/nil value is permitted.
-	owned := reflect.New(typ).Elem()
-	owned.Set(result)
-	mutateMixedRulesCopy(owned)
-	if !reflect.DeepEqual(source.Interface(), expected.Interface()) {
-		t.Fatal("copied graph retained mutable input storage", typ)
+	mutateMixedRulesCopy(reflect.ValueOf(&result).Elem())
+	if !reflect.DeepEqual(source.Interface(), expected) {
+		t.Fatal("copied graph retained mutable input storage")
 	}
 }
 
 func TestRulesCloneNilScalarBitsAreNotJSONNormalized(t *testing.T) {
 	for _, bits := range []uint64{0, 1 << 63, 0x7ff0000000000000, 0xfff0000000000000, 0x7ff8000000001234} {
 		input := RuntimeNativeGoods{Version: string([]byte{255, 0, 128}), MinimumValue: math.Float64frombits(bits)}
-		actual := cloneRulesValue(reflect.ValueOf(input)).Interface().(RuntimeNativeGoods)
+		actual := cloneRuntime(RuntimeRules{NativeGoods: &input}).NativeGoods
 		if actual.Version != input.Version || math.Float64bits(actual.MinimumValue) != bits || actual.Records != nil {
 			t.Fatal("Go clone normalized scalar/nil data", bits)
 		}
@@ -189,11 +185,8 @@ func TestRulesCloneNilScalarBitsAreNotJSONNormalized(t *testing.T) {
 }
 
 func TestRulesCloneNilEmptyAndPopulatedActualModelOracle(t *testing.T) {
-	t.Logf("compare all %d closed rules struct models with five nil/empty/full masks", len(rulesCloneFields))
-	for typ := range rulesCloneFields {
-		for _, data := range [][]byte{{0}, {1}, {2}, {0, 1, 2}, {2, 0, 1, 255, 0, 128}} {
-			checkMixedNilRulesCopy(t, typ, data)
-		}
+	for _, data := range [][]byte{{0}, {1}, {2}, {0, 1, 2}, {2, 0, 1, 255, 0, 128}} {
+		checkMixedNilRulesCopy(t, data)
 	}
 }
 
@@ -229,6 +222,6 @@ func FuzzRulesCloneMixedNilReferenceOracle(f *testing.F) {
 		if len(data) > 64 {
 			data = data[:64]
 		}
-		checkMixedNilRulesCopy(t, reflect.TypeOf(RuntimeRules{}), data)
+		checkMixedNilRulesCopy(t, data)
 	})
 }
