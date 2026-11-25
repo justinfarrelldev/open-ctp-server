@@ -61,15 +61,24 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreateUnit() error {
 	if !known {
 		return ErrNativeSourceFrameUnavailable
 	}
-	b.UnitID, b.ArmyID = u.ID, u.ArmyID
-	army, known := armyByID(trial.state, u.ArmyID)
-	if !known || army.OwnerID != s.actor || len(army.UnitIDs) != 1 || army.UnitIDs[0] != u.ID || army.NativeOrders != nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	army.NativeOrders = &NativeArmyOrders{Version: nativeArmyOrdersVersion, Empty: true}
-	b.CreatedArmySerial = trial.state.NativeSourceTurn.Events.NextSerial
-	if err = trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventCreatedArmy, Actor: s.actor, SubjectID: army.ID}); err != nil {
-		return err
+	b.UnitID = u.ID
+	definition, _ := trial.runtime.Unit(head.ID)
+	if runtimeUnitDefinitionHasEffect(definition, EffectIsTrader) {
+		// Player::CreateUnit returns immediately after adding this object to
+		// its TraderUnit array and increasing transport points; no army exists.
+		if u.OwnerID != s.actor || u.ArmyID != "" || physicalOnMap(*u) || u.NativeTraderPosition == nil || u.NativeTraderPosition.TileID != city.TileID || !nativeTraderPresent(*trial.state, u.ID) {
+			return ErrNativeSourceFrameUnavailable
+		}
+	} else {
+		army, known := armyByID(trial.state, u.ArmyID)
+		if !known || army.OwnerID != s.actor || len(army.UnitIDs) != 1 || army.UnitIDs[0] != u.ID || army.NativeOrders != nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		army.NativeOrders = &NativeArmyOrders{Version: nativeArmyOrdersVersion, Empty: true}
+		b.ArmyID, b.CreatedArmySerial = army.ID, trial.state.NativeSourceTurn.Events.NextSerial
+		if err = trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventCreatedArmy, Actor: s.actor, SubjectID: army.ID}); err != nil {
+			return err
+		}
 	}
 	if err = enterNativeSourceCallback(trial.state, NativeSourceCallbackCityCreateUnit); err != nil {
 		return err
@@ -80,7 +89,6 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreateUnit() error {
 		return err
 	}
 	player, _ := playerByIDValue(*trial.state, s.actor)
-	definition, _ := trial.runtime.Unit(head.ID)
 	if runtimeUnitDefinitionHasEffect(definition, EffectBuildingRemovesPopulation) {
 		previous := city.Population
 		if err = payNativeSettlerPopulation(city, trial.runtime.Constants.CityGrowthCoefficient); err != nil {

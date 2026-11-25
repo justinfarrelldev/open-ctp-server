@@ -1967,7 +1967,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_create_unit.go",
-      "sha256": "3ddb8f3cc4dcb22cc5070ec7760faf69502d1ba236a0ac8b78ca44dc7159cf23"
+      "sha256": "a7e5115a91174984f21d70b57a40bf11db4eaa27f49e597e1235bf0fdf1e4c6a"
     },
     {
       "path": "internal/gameplay/engine/native_source_created_army.go",
@@ -2435,7 +2435,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_unit_build.go",
-      "sha256": "dc7facaa6ac72e8f6fbfd123006b91ec1d88765faa24fcc68bc29094283c8be2"
+      "sha256": "06dff53c72215b6ce035b2e59b874845c54e3bf5fdb4eb46a9f96312d0f19211"
     },
     {
       "path": "internal/gameplay/engine/native_source_unit_end.go",

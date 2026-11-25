@@ -390,6 +390,9 @@ Two further server observation/preview requests are also required (no client edi
     and retained source order. Real `KillTradeRoute` handles endpoint and cell
     cleanup, freight release, and the payer's first-trader death rule.
     [Trade chronology](native-annual-export-removal.md).
+  - [x] Complete funded caravans in the real TraderUnit roster and credit
+    source transport points. Retain both stock resets without fabricating a
+    map army or `CreatedArmy` callback.
 - [ ] Full diplomacy/personality/regard/proposal/threat/reaction behavior.
   - [x] Join a published source-winning AI-to-AI End Embargo offer to the
     recipient's own policy and ordinary response. Bind the locked body to the

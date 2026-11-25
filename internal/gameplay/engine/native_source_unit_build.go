@@ -59,11 +59,12 @@ func validateNativeSourceUnitBuild(state State, city City, r *rules.RuntimeRules
 	if err = validateNativeAllCitiesReferenceHistory(h, r, cursor, &ref); err != nil {
 		return err
 	}
-	if _, known := r.Unit(b.UnitTypeID); !known {
+	definition, known := r.Unit(b.UnitTypeID)
+	if !known {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if b.Completed {
-		if !physicalBodyToken(b.UnitID) || !physicalBodyToken(b.ArmyID) || b.CreatedArmySerial <= b.CreateSerial || b.CreatedArmySerial >= h.Events.NextSerial || b.ZeroSerials[0] <= b.CreatedArmySerial || b.ZeroSerials[1] <= b.ZeroSerials[0] || b.ZeroSerials[1] >= h.Events.NextSerial || b.ZerosConsumed == 2 {
+		if !nativeSourceCompletedUnitBirthValid(b, runtimeUnitDefinitionHasEffect(definition, EffectIsTrader), h.Events.NextSerial) {
 			return ErrNativeSourceFrameUnavailable
 		}
 		for n, serial := range b.ZeroSerials {
@@ -99,11 +100,20 @@ func validateNativeSourceUnitBuild(state State, city City, r *rules.RuntimeRules
 				return ErrNativeSourceFrameUnavailable
 			}
 		}
-	} else if b.UnitID == "" || b.ArmyID == "" || b.CreatedArmySerial == 0 || b.ZeroSerials[0] == 0 || b.ZeroSerials[1] == 0 {
-		return ErrNativeSourceFrameUnavailable
 	}
 	return nil
 }
+
+func nativeSourceCompletedUnitBirthValid(b *NativeSourceUnitBuild, trader bool, nextSerial uint64) bool {
+	if !physicalBodyToken(b.UnitID) || b.ZerosConsumed == 2 || b.ZeroSerials[0] <= b.CreateSerial || b.ZeroSerials[1] <= b.ZeroSerials[0] || b.ZeroSerials[1] >= nextSerial {
+		return false
+	}
+	if trader {
+		return b.ArmyID == "" && b.CreatedArmySerial == 0
+	}
+	return physicalBodyToken(b.ArmyID) && b.CreatedArmySerial > b.CreateSerial && b.CreatedArmySerial < b.ZeroSerials[0]
+}
+
 func nativeCurrentEventSlice(e *NativeSourceEvent) []NativeSourceEvent {
 	if e == nil {
 		return nil
@@ -124,16 +134,19 @@ func nativeSourceFundedUnitInputs(state State, event NativeSourceEvent, r *rules
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	d, known := r.Unit(head.ID)
-	if !known || d.SourceIndex < 1 || d.Domain != DomainLand || d.TransportCapacity != 0 || d.MaxFuel != 0 || d.NativeBegin == nil || runtimeUnitDefinitionHasEffect(d, EffectIsTrader) {
+	if !known || d.SourceIndex < 1 || d.TransportCapacity != 0 || d.MaxFuel != 0 || d.NativeBegin == nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if !nativeSourceScriptsExcludeEvent(r, "CreateUnit") || !nativeSourceScriptsExcludeEvent(r, "ZeroProduction") || !nativeSourcePlayerScriptsExclude(r, "CreatedArmy") || !nativeSourceUnitCompletionMessagesClosed(r) {
+	if !nativeSourceScriptsExcludeEvent(r, "CreateUnit") || !nativeSourceScriptsExcludeEvent(r, "ZeroProduction") || !nativeSourceUnitCompletionMessagesClosed(r) {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if stackCount(state, c.TileID) >= maxArmySize {
-		return ErrNativeSourceTurnCallbacksUnavailable
+	if runtimeUnitDefinitionHasEffect(d, EffectIsTrader) {
+		if !nativeTradeEnabled(r) || !nativeSourceTraderBirthCellAvailable(state, c.TileID, event.Actor) || runtimeUnitDefinitionHasEffect(d, EffectBuildingRemovesPopulation) {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		return nativeTradeHeader(state, r)
 	}
-	if !nativeSourceFundedUnitVisionClosed(state, event.Actor, c.TileID, r) {
+	if d.Domain != DomainLand || !nativeSourcePlayerScriptsExclude(r, "CreatedArmy") || stackCount(state, c.TileID) >= maxArmySize || !nativeSourceFundedUnitVisionClosed(state, event.Actor, c.TileID, r) {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	if runtimeUnitDefinitionHasEffect(d, EffectBuildingRemovesPopulation) {
@@ -151,6 +164,22 @@ func nativeSourceFundedUnitInputs(state State, event NativeSourceEvent, r *rules
 		}
 	}
 	return nil
+}
+
+// The released constructor excludes traders from the occupied-stack limit,
+// but still refuses a city cell containing foreign map units.
+func nativeSourceTraderBirthCellAvailable(state State, tileID, owner string) bool {
+	ids, err := SourceCellUnitRoster(state, tileID)
+	if err != nil {
+		return false
+	}
+	for _, id := range ids {
+		u, known := unitByID(state, id)
+		if !known || u.OwnerID != owner {
+			return false
+		}
+	}
+	return true
 }
 
 // FinishCreatingUnit subtracts accumulated food and removes one worker before
