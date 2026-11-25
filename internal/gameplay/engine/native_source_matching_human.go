@@ -38,6 +38,14 @@ func decodeNativeSourceHumanMatching(ctx context.Context, p *NativeSourceMatchin
 	if p == nil || !p.Human || p.Move != nil || p.ClearOnly != nil || p.Founding != nil || p.Completion != nil || p.NoActionTail != nil {
 		return cp, ErrNativeSourceFrameUnavailable
 	}
+	// Only non-cancellable validation replays may reuse a result. Live
+	// contexts still observe every kernel cancellation checkpoint.
+	cacheable := ctx == context.Background() && len(p.Checkpoint) <= 64<<10 && len(p.Digest) == sha256.Size*2
+	if cacheable {
+		if cached, ok := cachedHumanAllocation(p, identity); ok {
+			return cached, nil
+		}
+	}
 	if err := decodeNativeGenesisObject(p.Checkpoint, &cp); err != nil {
 		return cp, err
 	}
@@ -55,6 +63,9 @@ func decodeNativeSourceHumanMatching(ctx context.Context, p *NativeSourceMatchin
 	}
 	if !reflect.DeepEqual(allocation, cp.Allocation) {
 		return cp, ErrNativeSourceFrameUnavailable
+	}
+	if cacheable {
+		rememberHumanAllocation(p, cp)
 	}
 	return cp, nil
 }

@@ -220,15 +220,22 @@ func cloneExecutionTask(task *ExecutionTask) *ExecutionTask {
 	copy.AgentIDs = cloneScheduleSlice(task.AgentIDs)
 	return &copy
 }
-func cloneScheduleCheckpoint(cp ScheduleCheckpoint) ScheduleCheckpoint {
-	cp.Input = cloneAllocationInput(cp.Input)
-	cp.Allocation.StrengthWrites = cloneScheduleSlice(cp.Allocation.StrengthWrites)
-	cp.Allocation.PrunedGoalIDs = cloneScheduleSlice(cp.Allocation.PrunedGoalIDs)
-	cp.Allocation.Plans = cloneScheduleSlice(cp.Allocation.Plans)
-	for i := range cp.Allocation.Plans {
-		cp.Allocation.Plans[i].Bids = cloneScheduleSlice(cp.Allocation.Plans[i].Bids)
+
+// CloneAllocationReplay gives the caller independent ownership of the pure
+// kernel's input and output, including nested bid and agent lists.
+func CloneAllocationReplay(input AllocationInput, allocation Allocation) (AllocationInput, Allocation) {
+	allocation.StrengthWrites = cloneScheduleSlice(allocation.StrengthWrites)
+	allocation.PrunedGoalIDs = cloneScheduleSlice(allocation.PrunedGoalIDs)
+	allocation.Plans = cloneScheduleSlice(allocation.Plans)
+	for i := range allocation.Plans {
+		allocation.Plans[i].Bids = cloneScheduleSlice(allocation.Plans[i].Bids)
 	}
-	cp.Allocation.Committed = cloneScheduleSlice(cp.Allocation.Committed)
+	allocation.Committed = cloneScheduleSlice(allocation.Committed)
+	return cloneAllocationInput(input), allocation
+}
+
+func cloneScheduleCheckpoint(cp ScheduleCheckpoint) ScheduleCheckpoint {
+	cp.Input, cp.Allocation = CloneAllocationReplay(cp.Input, cp.Allocation)
 	cp.Pending = cloneExecutionTask(cp.Pending)
 	if cp.LastReceipt != nil {
 		receipt := *cp.LastReceipt
