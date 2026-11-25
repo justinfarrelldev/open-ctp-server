@@ -6,6 +6,10 @@
       "sha256": "828c026d1fcc6c29421b235e98fae8a8204693206e033db77afdf015abd060fa"
     },
     {
+      "path": "internal/ctp2rng/continuation.go",
+      "sha256": "880f0b84d32dbb1fa2153a30773a6ddc6472e73f49c4ce5305bd8cbe3e3df6ae"
+    },
+    {
       "path": "internal/ctp2rng/rng.go",
       "sha256": "fd7dc64322f5e2eb7f3ed6fc2a62b745634796711a4752b4bd97d47bd796454f"
     },
@@ -1259,7 +1263,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "df9c236bb65d3875cbfd58f34410204334167f8efe355ed802b1c7ecbfc255e6"
+      "sha256": "2e5cefb176f76e42067cb69b563b391e87e633b0d8244479ca03bf8b984543a3"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",

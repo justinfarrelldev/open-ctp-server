@@ -703,6 +703,30 @@ func Apply(state State, command Command, pin RulesPin, sources Sources) (State, 
 }
 
 func ApplyContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
+	var before ctp2rng.State
+	hasRetailStream := state.RetailRNG != nil
+	if hasRetailStream {
+		before = *state.RetailRNG
+	}
+	next, events, result, err := applyCommandContext(ctx, state, command, pin, sources)
+	if err != nil {
+		return State{}, nil, Result{}, err
+	}
+	// All command exits, including a policy replay, a locked AI callback, or
+	// terminal settlement, publish only descendants of the same source RNG.
+	// A legacy command cannot introduce a retail stream; startup owns creation.
+	if hasRetailStream != (next.RetailRNG != nil) {
+		return State{}, nil, Result{}, errors.New("command changed original CTP2 RNG availability")
+	}
+	if hasRetailStream {
+		if err := ctp2rng.VerifyContinuation(ctx, before, *next.RetailRNG); err != nil {
+			return State{}, nil, Result{}, fmt.Errorf("publishing gameplay RNG: %w", err)
+		}
+	}
+	return next, events, result, nil
+}
+
+func applyCommandContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
 	if ctx == nil {
 		return State{}, nil, Result{}, errors.New("engine apply requires context")
 	}

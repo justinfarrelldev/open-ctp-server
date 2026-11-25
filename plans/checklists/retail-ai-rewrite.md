@@ -431,6 +431,10 @@ Two further server observation/preview requests are also required (no client edi
     owned city. Bind its identity in read and locked planning and reuse the
     ordinary fuel and movement callbacks. [Scope](native-source-owned-city-refuel.md).
 - [ ] Versioned authoritative gateway integration, no-cheat bonuses policy and deterministic RNG parity.
+  - [x] Verify all successful commands descend from their locked canonical
+    CTP2 RNG stream, rather than accepting a structurally valid arbitrary RNG
+    replacement. Preserve legacy generators and controller-neutral costs.
+    [Gateway and limits](native-gateway-rng-continuation.md).
 - [ ] Source-backed complete-game scenarios, server restart/replay/RNG equality and terminal cleanup. Independent retail trace comparison is deferred.
   - [x] Run the native annual pre-deadline callbacks: real bounded barbarian
     births with army registration and vision, pollution EndRound and its
