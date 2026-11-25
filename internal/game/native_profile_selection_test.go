@@ -11,7 +11,8 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-func TestNativeProductionPinIncludesBuildingFeatSource(t *testing.T) {
+func nativeProductionTestRuntime(t *testing.T) (rules.RuntimeRules, string) {
+	t.Helper()
 	installation := os.Getenv("CTP_ORIGINAL_AI_INSTALLATION")
 	if installation == "" {
 		t.Skip("requires the selected original retail installation")
@@ -25,6 +26,11 @@ func TestNativeProductionPinIncludesBuildingFeatSource(t *testing.T) {
 	if err := json.Unmarshal(pin.Definitions, &runtime); err != nil {
 		t.Fatal(err)
 	}
+	return runtime, directory
+}
+
+func TestNativeProductionPinIncludesBuildingFeatSource(t *testing.T) {
+	runtime, directory := nativeProductionTestRuntime(t)
 	featSource, err := os.ReadFile(filepath.Join(directory, "feat.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -32,6 +38,13 @@ func TestNativeProductionPinIncludesBuildingFeatSource(t *testing.T) {
 	want, err := rules.CompileNativeBuildingProduction(featSource)
 	if err != nil || !reflect.DeepEqual(runtime.NativeBuildingProduction, want) {
 		t.Fatalf("native profile lost its building feat source: %+v (%v)", runtime.NativeBuildingProduction, err)
+	}
+}
+
+func TestNativeProductionPinIncludesGovernorFreightDistance(t *testing.T) {
+	runtime, _ := nativeProductionTestRuntime(t)
+	if runtime.NativeTradeRoutes == nil || runtime.NativeTradeRoutes.GovernorDistanceVersion != rules.NativeTradeGovernorDistanceVersion {
+		t.Fatal("native profile did not select its projected governor freight quote")
 	}
 }
 

@@ -398,6 +398,9 @@ Two further server observation/preview requests are also required (no client edi
   - [x] Complete funded caravans in the real TraderUnit roster and credit
     source transport points. Retain both stock resets without fabricating a
     map army or `CreatedArmy` callback.
+  - [x] Select the versioned projected freight-distance quote for governor
+    offers on fresh opt-in native retail pins. Keep execution path quotes
+    and existing rules pins unchanged.
 - [ ] Full diplomacy/personality/regard/proposal/threat/reaction behavior.
   - [x] Join a published source-winning AI-to-AI End Embargo offer to the
     recipient's own policy and ordinary response. Bind the locked body to the

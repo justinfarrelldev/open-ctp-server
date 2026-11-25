@@ -188,6 +188,8 @@ func nativeProductionRuntimePin(directory string, options []string) (engine.Rule
 	if err != nil {
 		return engine.RulesPin{}, err
 	}
+	// Select the existing RECT governor quote, separate from execution A*.
+	runtime.NativeTradeRoutes.GovernorDistanceVersion = rules.NativeTradeGovernorDistanceVersion
 	runtime.NativeTradeRoutes.Lifecycle, err = rules.ImportNativeTradeLifecycle(directory)
 	if err != nil {
 		return engine.RulesPin{}, err
