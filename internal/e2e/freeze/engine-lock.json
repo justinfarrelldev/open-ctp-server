@@ -1503,7 +1503,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_hotwar.go",
-      "sha256": "b0daa75e0383a74904bd4772c1d94f136228f2af9966023b7571b7c99612febb"
+      "sha256": "b482f712a0f63bc3f0931db82db54d8c9fead20211d9ecc79cbdc9c2d7679a03"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_observed_strength.go",
@@ -1891,7 +1891,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_cell_combat.go",
-      "sha256": "f366efaf8335d5e0bd612014adf20fb98400bec2fa1c34be4508e6c4211abd20"
+      "sha256": "dd67821a93bb4d103fe92807b40c2f8696eee0b639a12ffca9c2eb93dc0b55a4"
     },
     {
       "path": "internal/gameplay/engine/native_source_city_begin.go",
@@ -2032,6 +2032,10 @@
     {
       "path": "internal/gameplay/engine/native_source_explore_targets.go",
       "sha256": "81d7244b429e654b69bedabdc471b4c91dd68ee112fc865dff9ef84ce31331fa"
+    },
+    {
+      "path": "internal/gameplay/engine/native_source_field_war.go",
+      "sha256": "81619b70880cd5c0c97d191a4ce36b61a52e574ef95b84c35aa18f4a2b36dc7d"
     },
     {
       "path": "internal/gameplay/engine/native_source_fill_queue.go",

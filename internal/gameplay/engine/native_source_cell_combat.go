@@ -87,13 +87,32 @@ func nativeCellCombatBodyInputs(state State, target *preparedArmyCombatTarget, r
 	if r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 		return nil
 	}
-	if target == nil || target.attackers == nil || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil || len(state.Cities) != 0 || len(state.Overlays) != 0 {
+	if target == nil || target.attackers == nil || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if _, city := cityByTile(state, target.tileID); city {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	tile, known := tileByID(state, target.tileID)
+	if !known || tile.Ruin != nil {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	// Local contact and movement are the only overlay-sensitive branches
+	// here. An unseen facility elsewhere cannot suppress an offer.
+	for _, o := range state.Overlays {
+		if o.TileID == target.tileID && !nativeSourceSimpleWork(o, r) {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
 	}
 	actor, known := playerByIDValue(state, target.attackers.OwnerID)
 	foe, other := playerByIDValue(state, target.defenderOwner)
-	if !known || !other || actor.Controller != ControllerHuman || actor.NativeIndex == nil || foe.NativeIndex == nil || (*actor.NativeIndex != 0 && *foe.NativeIndex != 0) {
+	if !known || !other || actor.Controller != ControllerHuman || actor.NativeIndex == nil || foe.NativeIndex == nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if *actor.NativeIndex != 0 && *foe.NativeIndex != 0 {
+		if err := nativeFieldBattleNormalWar(state, actor.ID, foe.ID, r); err != nil {
+			return err
+		}
 	}
 	for _, side := range [][]*Unit{target.attackerUnits, target.defenderUnits} {
 		for _, u := range side {
@@ -321,7 +340,7 @@ func runNativeSourceCellCombat(ctx context.Context, state *State, command Comman
 	if h.Events == nil {
 		return nil, nil, ErrNativeSourceFrameUnavailable
 	}
-	if h.Events.Current != nil || len(h.Events.Queue) != 0 || h.Events.SelectedActor != command.ActorPlayerID || h.Director == nil || h.Director.GameActions == nil || h.Director.GameActions.Count != 0 || h.Director.GameActions.EndTurnRequested || len(state.Cities) != 0 || len(state.Overlays) != 0 {
+	if h.Events.Current != nil || len(h.Events.Queue) != 0 || h.Events.SelectedActor != command.ActorPlayerID || h.Director == nil || h.Director.GameActions == nil || h.Director.GameActions.Count != 0 || h.Director.GameActions.EndTurnRequested {
 		return nil, nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	target, err := prepareCellCombatTarget(state, command, p, r)
@@ -548,11 +567,10 @@ func (s *nativeSourceResolutionSession) runNativeCombatEvent() error {
 			publishStep("killing")
 		}
 	case NativeSourceCallbackBattleAftermathRegard:
-		// LogViolationEvent834 returns before ANY mutation for either source0.
 		a, _ := playerByIDValue(*trial.state, record.Actor)
 		d, _ := playerByIDValue(*trial.state, record.Defender)
-		if a.NativeIndex == nil || d.NativeIndex == nil || (*a.NativeIndex != 0 && *d.NativeIndex != 0) {
-			return ErrNativeSourceTurnCallbacksUnavailable
+		if err := recordNativeFieldBattleHotwar(trial.state, ref, a, d, trial.runtime); err != nil {
+			return err
 		}
 		publishStep("aftermath")
 		err = enterNativeSourceCallback(trial.state, NativeSourceCallbackBattleAftermath)

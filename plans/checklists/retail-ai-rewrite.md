@@ -433,6 +433,9 @@ Two further server observation/preview requests are also required (no client edi
   - [x] Extend the bounded refuel opportunity to the actor's sole adjacent
     owned city. Bind its identity in read and locked planning and reuse the
     ordinary fuel and movement callbacks. [Scope](native-source-owned-city-refuel.md).
+  - [x] Admit ordinary native human field battles in populated games,
+    including established wars with no outstanding pact violations. Record
+    the victim's real hotwar date at BattleAftermath. [Scope](native-field-war.md).
 - [ ] Versioned authoritative gateway integration, no-cheat bonuses policy and deterministic RNG parity.
   - [x] Verify all successful commands descend from their locked canonical
     CTP2 RNG stream, rather than accepting a structurally valid arbitrary RNG

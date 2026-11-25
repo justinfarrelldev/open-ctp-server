@@ -77,18 +77,35 @@ func validateNativeDiplomaticHotwarValues(p *NativeDiplomaticHotwarHistory) erro
 	return nil
 }
 
-// Literal9999 for retained source -1 is independent of any current clock. An
-// absent/positive date is NOT converted using the server logical year, another
-// actor's round, a combat census, or an observer estimate.
+// Literal9999 for retained source -1 is independent of the current clock.
+// Dated attacks use the selected GLOBAL source actor, not the victim's local
+// turn, the server logical year, a combat census, or an observer estimate.
 func nativeSourceLastHotwarAttackAge(state State, row NativeDiplomaticParticipant, other string) *int64 {
 	player, known := playerByIDValue(state, other)
 	if row.Hotwar == nil || row.Hotwar.Version != nativeDiplomaticHotwarVersion || !known || player.NativeIndex == nil || *player.NativeIndex < 0 || *player.NativeIndex >= len(row.Hotwar.Attacks) {
 		return nil
 	}
-	round := row.Hotwar.Attacks[*player.NativeIndex]
-	if round == nil || *round != -1 {
+	stamp := row.Hotwar.Attacks[*player.NativeIndex]
+	if stamp == nil {
 		return nil
 	}
-	age := int64(9999)
+	if *stamp == -1 {
+		age := int64(9999)
+		return &age
+	}
+	source := state.NativeSourceTurn
+	if source == nil || source.Events == nil || state.NativeSourcePreflight {
+		return nil
+	}
+	actor := source.Events.SelectedActor
+	n := nationForID(&state, nationForPlayer(state, actor))
+	if n == nil || n.NativeParticipant == nil || n.NativeParticipant.PlayerID != actor || n.NativeParticipant.SourceRound == nil {
+		return nil
+	}
+	round := *n.NativeParticipant.SourceRound
+	if round < *stamp || *stamp < 0 || source.Events.Current != nil && source.Events.Current.PlayerRound != round {
+		return nil
+	}
+	age := int64(round) - int64(*stamp)
 	return &age
 }
