@@ -22,9 +22,9 @@ func endNativeSourceActor(ctx context.Context, state *State, before, after turns
 	switch before.Mode {
 	case turns.ModeSequential, turns.ModeLongTurn:
 	case turns.ModeHybrid:
-		// Only an ordinary same-year, intra-component human PASS joins here.
-		// The End chain must still independently select the phase destination.
-		if before.Stage != turns.StageConflict || after.Stage != turns.StageConflict || before.ComponentIndex != after.ComponentIndex || before.Turn != after.Turn || before.ActivePlayer() != actor || len(after.Queue) != 0 || command.AI != nil {
+		// Only a same-year human PASS joins here. The source End chain must
+		// still independently select the phase destination.
+		if before.Stage != turns.StageConflict || after.Stage != turns.StageConflict || before.Turn != after.Turn || before.ActivePlayer() != actor || len(after.Queue) != 0 || command.AI != nil {
 			return fmt.Errorf("source actor end hybrid conflict boundary: %w", ErrNativeSourceTurnCallbacksUnavailable)
 		}
 		from, known := playerByIDValue(*state, actor)
@@ -32,10 +32,48 @@ func endNativeSourceActor(ctx context.Context, state *State, before, after turns
 		if !known || !nextKnown || from.Controller != ControllerHuman || next.Controller != ControllerHuman || from.TakeoverPending || next.TakeoverPending || from.NativeIndex == nil || next.NativeIndex == nil || *from.NativeIndex <= 0 || *next.NativeIndex <= *from.NativeIndex {
 			return fmt.Errorf("source actor end hybrid conflict participants: %w", ErrNativeSourceTurnCallbacksUnavailable)
 		}
+		if before.ComponentIndex != after.ComponentIndex && (sources.nativeParticipantProgress != nil || !nativeSourceCrossComponentReady(*state, before, after, from, next)) {
+			return fmt.Errorf("source actor end cross-component boundary: %w", ErrNativeSourceTurnCallbacksUnavailable)
+		}
 	default:
 		return fmt.Errorf("source actor end policy mode: %w", ErrNativeSourceTurnCallbacksUnavailable)
 	}
 	return runNativeSourceEndHandoff(ctx, state, actor, nextActor, after.Turn, runtime, sources)
+}
+
+func nativeSourceCrossComponentReady(state State, before, after turns.State, from, next Player) bool {
+	if before.ComponentIndex < 0 || before.ComponentIndex >= len(before.Components) || after.ComponentIndex != before.ComponentIndex+1 || after.ComponentIndex >= len(after.Components) || len(after.EarlyEnds) != 0 || nativeSourceHasPendingOutcome(state) {
+		return false
+	}
+	// Persisted membership is sorted by ID, not by native slot. Never read
+	// its last/first position as evidence of completed or unvisited turns.
+	for _, actor := range before.Components[before.ComponentIndex] {
+		if actor == from.ID {
+			continue
+		}
+		p, known := playerByIDValue(state, actor)
+		if !known || p.NativeIndex == nil || *p.NativeIndex <= 0 || *p.NativeIndex >= *from.NativeIndex {
+			return false
+		}
+		n := nationForID(&state, p.NationID)
+		if n == nil || n.NativeEconomy == nil || n.NativeEconomy.TurnFlags == nil {
+			return false
+		}
+		flags := n.NativeEconomy.TurnFlags
+		if !flags.IsTurnOver || flags.LastEnd == nil || flags.LastEnd.FrameTurn != before.Turn {
+			return false
+		}
+	}
+	for _, actor := range after.Components[after.ComponentIndex] {
+		if actor == next.ID {
+			continue
+		}
+		p, known := playerByIDValue(state, actor)
+		if !known || p.NativeIndex == nil || *p.NativeIndex <= *next.NativeIndex {
+			return false
+		}
+	}
+	return true
 }
 
 // Execute the End chain only after the caller admits the selected actor's

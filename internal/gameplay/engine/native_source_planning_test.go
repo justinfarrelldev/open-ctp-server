@@ -387,6 +387,113 @@ func TestNativeSourceHybridConflictPassCannotSkipAnInterveningSourceSlot(t *test
 	assertNativeSourceConflictPassUnavailable(t, state, "conflict-first", sources)
 }
 
+func TestNativeSourceHybridConflictPassEntersNextComponentAtNextSourceSlot(t *testing.T) {
+	for _, neutral := range []bool{false, true} {
+		t.Run(fmt.Sprintf("neutral=%t", neutral), func(t *testing.T) {
+			sources := fixtureSources()
+			state := enterNativeSourceHybridConflictFixture(t, nativeSourceTwoConflictsFixture(t, neutral), sources)
+			state = passNativeSourceCrossComponentFixture(t, state, "conflict-first", sources)
+			positionNativeSourcePlanningAfterBegin(t, &state, "conflict-peer")
+			state = reloadNativeSourceConflictFixture(t, state)
+			consumed := state.NativeSourceTurn.Events.Consumed
+			next := passNativeSourceCrossComponentFixture(t, state, "conflict-peer", sources)
+			if next.Policy.Stage != turns.StageConflict || next.Policy.ComponentIndex != 1 || next.Phase.Turn != state.Phase.Turn || next.Phase.ResolutionLocked || next.Policy.Recalculations != state.Policy.Recalculations || next.AsTurnPolicyState().ActivePlayer() != "next-first" {
+				t.Fatal("the accepted PASS did not advance exactly one conflict component in the current year")
+			}
+			end := nationForID(&next, "nation-conflict-peer").NativeEconomy
+			if flags := end.TurnFlags; !end.Ecology.Ended || !flags.IsTurnOver || flags.LastEnd == nil || flags.LastEnd.Actor != "conflict-peer" || flags.LastEnd.FrameTurn != state.Phase.Turn || flags.LastEnd.EventKind != NativeSourceEventEndTurn {
+				t.Fatalf("source Player.EndTurn did not run for the outgoing actor: %+v", flags)
+			}
+			if neutral && (*nationForID(&next, "nation-barbarian").NativeParticipant.SourceRound != 0 || next.Pollution.Native.SourceEnd != nil || next.Phase.ActivePlayerOrder[len(next.Phase.ActivePlayerOrder)-1] != "neutral") {
+				t.Fatal("same-year PASS ran the annual callback or retired the live neutral slot")
+			}
+			next = reloadNativeSourceConflictFixture(t, next)
+			frontier := next.NativeSourceTurn.Events
+			if frontier.Current != nil || frontier.Consumed != consumed+1 || frontier.SelectedActor != "next-first" || len(frontier.Queue) != 1 {
+				t.Fatalf("PASS did not publish the genuine source handoff: %+v", frontier)
+			}
+			begin := frontier.Queue[0]
+			if begin.Kind != NativeSourceEventBeginTurn || begin.Actor != "next-first" || begin.PlayerRound != 1 || begin.Turn != state.Phase.Turn || begin.Serial <= end.TurnFlags.LastEnd.EventSerial || *nationForID(&next, "nation-next-first").NativeParticipant.SourceRound != 0 {
+				t.Fatalf("next Begin was skipped, run early, or lost: %+v", begin)
+			}
+			if err := beginNativeSourceEvent(&next); err != nil {
+				t.Fatal(err)
+			}
+			ref, err := CurrentNativeSourceCallbackReference(next, "next-first", NativeSourceCallbackPlayerBegin)
+			if err != nil || ref.EventSerial != begin.Serial || ref.PlayerRound != 1 || ref.FrameTurn != state.Phase.Turn {
+				t.Fatalf("next component's Begin could not resume: %+v (%v)", ref, err)
+			}
+		})
+	}
+}
+
+func TestNativeSourceHybridConflictPassCannotEnterNextComponentAcrossUnfinishedWork(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		between []string
+		edit    func(*State)
+	}{
+		{name: "intervening live slot", between: []string{"bystander"}},
+		{name: "queued AI outcome", edit: func(s *State) {
+			cursor := nationForID(s, "nation-barbarian").NativeParticipant
+			cursor.Phase = NativeParticipantPhaseGovernment
+			cursor.Pending = &NativeParticipantPending{Phase: cursor.Phase, CommandID: "prior-ai-order", IdempotencyKey: "prior-ai-order", CommandType: CommandSetGovernment, Payload: []byte(`{}`), Turn: 1, Revision: s.Revision, Sequence: s.EventSequence, WorkSequence: 1}
+		}},
+		{name: "retained order", edit: func(s *State) {
+			policy := s.AsTurnPolicyState()
+			policy.Queue = []turns.Command{policyEnvelope(Command{SchemaVersion: CommandSchemaV1, ID: "retained", ActorPlayerID: "planner", Type: CommandNoop}, s.EventSequence)}
+			*s = s.WithTurnPolicyState(policy)
+		}},
+		{name: "earlier component member has no End", edit: func(s *State) {
+			flags := nationForID(s, "nation-conflict-first").NativeEconomy.TurnFlags
+			flags.LastEnd, flags.IsTurnOver = nil, false
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			sources := fixtureSources()
+			state := enterNativeSourceHybridConflictFixture(t, nativeSourceTwoConflictsFixture(t, true, test.between...), sources)
+			state = passNativeSourceCrossComponentFixture(t, state, "conflict-first", sources)
+			positionNativeSourcePlanningAfterBegin(t, &state, "conflict-peer")
+			if test.edit != nil {
+				test.edit(&state)
+			}
+			assertNativeSourceConflictPassUnavailable(t, state, "conflict-peer", sources)
+		})
+	}
+}
+
+func nativeSourceTwoConflictsFixture(t *testing.T, neutral bool, between ...string) State {
+	t.Helper()
+	actors := append([]string{"planner", "conflict-first", "conflict-peer"}, between...)
+	actors = append(actors, "next-first", "next-peer")
+	state := nativeSourcePlanningFixture(t, actors, neutral)
+	state.Policy.Wars = []TurnPolicyWar{{A: "conflict-first", B: "conflict-peer"}, {A: "next-first", B: "next-peer"}}
+	return state
+}
+
+func passNativeSourceCrossComponentFixture(t *testing.T, state State, actor string, sources Sources) State {
+	t.Helper()
+	command := Command{SchemaVersion: CommandSchemaV1, ID: actor + "-pass", ActorPlayerID: actor, Type: CommandPass}
+	next, events, _, err := Apply(state, command, state.Rules, sources)
+	if err != nil || len(events) != 1 || events[0].Type != EventNativeActorEnded || events[0].ActorPlayerID != actor || events[0].CommandID != command.ID || events[0].Sequence != state.EventSequence+1 {
+		t.Fatalf("%s did not publish exactly its original PASS receipt: %v %v", actor, err, events)
+	}
+	return next
+}
+
+func reloadNativeSourceConflictFixture(t *testing.T, state State) State {
+	t.Helper()
+	raw, err := CanonicalStateJSON(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := DecodeCanonicalStateJSON(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return next
+}
+
 func assertNativeSourceConflictPassUnavailable(t *testing.T, state State, actor string, sources Sources) {
 	t.Helper()
 	before, err := CanonicalStateJSON(state)
@@ -407,6 +514,9 @@ func assertNativeSourceConflictPassUnavailable(t *testing.T, state State, actor 
 func enterNativeSourceHybridConflictFixture(t *testing.T, state State, sources Sources) State {
 	t.Helper()
 	for _, actor := range state.Phase.ActivePlayerOrder {
+		if state.Barbarians != nil && actor == state.Barbarians.PlayerID {
+			continue // The real slot 0 never submits a human close intent.
+		}
 		var err error
 		state, _, _, err = Apply(state, Command{SchemaVersion: CommandSchemaV1, ID: actor + "-ready", ActorPlayerID: actor, Type: CommandRoundComplete}, state.Rules, sources)
 		if err != nil {

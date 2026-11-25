@@ -13,7 +13,7 @@ import (
 // Intent acceptance runs neither the selected actor's callbacks nor a body for
 // the submitting actor. The policy still checks eligibility.
 func nativeUnselectedEarlyEnd(state State, command Command) bool {
-	if !nativePlanningStage(state) || command.Type != CommandRoundComplete || command.AI != nil || (state.Phase.Mode != turns.ModeHybrid && nativePlanningYearNeutral(state) == "") {
+	if !nativePlanningStage(state) || command.Type != CommandRoundComplete || command.AI != nil || (state.Phase.Mode != turns.ModeHybrid && nativePlanningQuorumNeutral(state) == "") {
 		return false
 	}
 	h := state.NativeSourceTurn
@@ -34,7 +34,7 @@ func continueNativeSourcePlanningReplay(state *State, before, after turns.State,
 	if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || before.Stage != turns.StagePlanning || state.Phase.Turn != before.Turn || state.Terminal.Ended || !state.Phase.ResolutionLocked || len(state.Policy.Queue) != 0 || sources.nativeParticipantProgress != nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if trace := state.AIObservationTrace; trace == nil || trace.physicalQueue == nil || len(trace.physicalQueue) != 0 || nativePlanningHasPendingOutcome(*state) {
+	if trace := state.AIObservationTrace; trace == nil || trace.physicalQueue == nil || len(trace.physicalQueue) != 0 || nativeSourceHasPendingOutcome(*state) {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	if after.Stage == turns.StagePlanning && after.Turn == before.Turn+1 {
@@ -80,13 +80,21 @@ func nativePlanningStage(state State) bool {
 
 // Neutral 0 has a real source turn but no human planning intent. Remove it only
 // from this projection's quorum, never from the canonical source actor order.
-// Mixed-controller and hybrid conflict planning are left to their existing paths.
-func nativePlanningYearNeutral(state State) string {
-	if !nativePlanningStage(state) || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil || state.Barbarians == nil || state.Phase.Mode == turns.ModeHybrid && len(state.Policy.Wars) != 0 {
+// A hybrid war involving neutral cannot be projected as a human-only conflict.
+func nativePlanningQuorumNeutral(state State) string {
+	if !nativePlanningStage(state) || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil || state.Barbarians == nil {
 		return ""
 	}
+	neutral := state.Barbarians.PlayerID
+	if state.Phase.Mode == turns.ModeHybrid {
+		for _, war := range state.Policy.Wars {
+			if war.A == neutral || war.B == neutral {
+				return ""
+			}
+		}
+	}
 	order := state.Phase.ActivePlayerOrder
-	if len(order) < 2 || len(order) != len(state.Players) || order[len(order)-1] != state.Barbarians.PlayerID {
+	if len(order) < 2 || len(order) != len(state.Players) || order[len(order)-1] != neutral {
 		return ""
 	}
 	last := 0
@@ -106,13 +114,20 @@ func nativePlanningYearNeutral(state State) string {
 			last = *p.NativeIndex
 		}
 	}
-	return state.Barbarians.PlayerID
+	return neutral
+}
+
+func nativePlanningYearNeutral(state State) string {
+	if state.Phase.Mode == turns.ModeHybrid && len(state.Policy.Wars) != 0 {
+		return ""
+	}
+	return nativePlanningQuorumNeutral(state)
 }
 
 func nativePlanningPolicyState(state State, runtime *rules.RuntimeRules) turns.State {
 	policy := state.AsTurnPolicyState()
 	if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
-		if neutral := nativePlanningYearNeutral(state); neutral != "" {
+		if neutral := nativePlanningQuorumNeutral(state); neutral != "" {
 			for i := range policy.Players {
 				if policy.Players[i].ID == neutral {
 					policy.Players[i].Eligible = false
@@ -124,7 +139,7 @@ func nativePlanningPolicyState(state State, runtime *rules.RuntimeRules) turns.S
 	return policy
 }
 
-func nativePlanningHasPendingOutcome(state State) bool {
+func nativeSourceHasPendingOutcome(state State) bool {
 	for _, n := range state.Nations {
 		// Dequeuing a policy intent does not consume its source outcome.
 		if n.NativeParticipant != nil && n.NativeParticipant.Pending != nil {
@@ -180,7 +195,7 @@ func drainNativePlanningHumanBegin(state *State, actor string, runtime *rules.Ru
 		if err != nil {
 			return err
 		}
-		if admitted != nil || state.Terminal.Ended || nativePlanningHasPendingOutcome(*state) {
+		if admitted != nil || state.Terminal.Ended || nativeSourceHasPendingOutcome(*state) {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 		if len(state.NativeSourceTurn.Events.Queue) == 0 {
@@ -194,10 +209,13 @@ func drainNativePlanningHumanBegin(state *State, actor string, runtime *rules.Ru
 // window (no AI due) from the independently selected neutral source turn.
 // This is only a scheduling hint, never command admission.
 func NativePlanningAIWorkerActor(state State) (actor string, handled bool) {
-	if nativePlanningYearNeutral(state) == "" {
+	if nativePlanningQuorumNeutral(state) == "" {
 		return "", false
 	}
-	return nativePlanningNeutralActiveActor(state), true
+	if actor := nativePlanningNeutralActiveActor(state); actor != "" && nativePlanningYearNeutral(state) == actor {
+		return actor, true
+	}
+	return "", true
 }
 
 func nativePlanningNeutralActiveActor(state State) string {
@@ -218,7 +236,7 @@ func nativePlanningNeutralActiveActor(state State) string {
 // This guard only allows an attempt; Apply still requires the original work CAS
 // and an exact source callback admission for every neutral body.
 func nativePlanningNeutralCommandAllowed(state State, neutral string, command Command) bool {
-	if command.ActorPlayerID != neutral || command.AI == nil || command.Type == CommandRoundComplete || command.Type == CommandNoop || nativePlanningYearNeutral(state) != neutral || state.Phase.ResolutionLocked || state.Policy.Deadline != nil || len(state.Policy.Queue)+len(state.Policy.EarlyEnds) != 0 || nativePlanningHasPendingOutcome(state) {
+	if command.ActorPlayerID != neutral || command.AI == nil || command.Type == CommandRoundComplete || command.Type == CommandNoop || nativePlanningYearNeutral(state) != neutral || state.Phase.ResolutionLocked || state.Policy.Deadline != nil || len(state.Policy.Queue)+len(state.Policy.EarlyEnds) != 0 || nativeSourceHasPendingOutcome(state) {
 		return false
 	}
 	if state.Pollution == nil || state.Pollution.Native == nil || state.Pollution.Native.SourceEnd == nil {

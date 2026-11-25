@@ -1095,17 +1095,13 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 	} else {
 		next = next.WithTurnPolicyState(resolvedPolicy)
 	}
-	if nativeSourceTurnSelected(runtime) && nativeSourceClosedActorWrap(resolverState, resolvedPolicy, command, resolved, runtime.PollutionDisabled || nativeWorldEcologyEnabled(runtime)) {
-		if err := endNativeSourceActor(sources.context, &next, resolverState, resolvedPolicy, command, runtime, sources); err != nil {
-			return State{}, nil, Result{}, err
-		}
-		return finalizeNativeSourceActorEnd(next, command, sources)
-	}
-	if nativeSourceTurnSelected(runtime) && !resolved.Immediate && !resolved.Resolved && resolvedPolicy.ActiveIndex != resolverState.ActiveIndex {
-		if err := endNativeSourceActor(sources.context, &next, resolverState, resolvedPolicy, command, runtime, sources); err != nil {
-			return State{}, nil, Result{}, err
-		}
-		if next.Terminal.Ended {
+	if nativeSourceTurnSelected(runtime) {
+		advancesActor := !resolved.Immediate && !resolved.Resolved && resolvedPolicy.ActiveIndex != resolverState.ActiveIndex
+		wrapsActor := nativeSourceClosedActorWrap(resolverState, resolvedPolicy, command, resolved, runtime.PollutionDisabled || nativeWorldEcologyEnabled(runtime))
+		if advancesActor || wrapsActor {
+			if err := endNativeSourceActor(sources.context, &next, resolverState, resolvedPolicy, command, runtime, sources); err != nil {
+				return State{}, nil, Result{}, err
+			}
 			return finalizeNativeSourceActorEnd(next, command, sources)
 		}
 	}
@@ -1219,9 +1215,6 @@ func applyPolicyCommand(next State, command Command, runtime *rules.RuntimeRules
 	}
 	eventType := "command.queued"
 	eventPayload := canonicalPayload(command.Payload)
-	if nativeSourceTurnSelected(runtime) && !resolved.Resolved && resolverState.ActiveIndex != resolvedPolicy.ActiveIndex {
-		eventType = EventNativeActorEnded
-	}
 	if resolved.Resolved {
 		eventType = "turn.resolved"
 		if next.Terminal.Ended && nativeSourceTurnSelected(runtime) {

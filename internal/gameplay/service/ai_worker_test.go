@@ -73,6 +73,24 @@ func TestNativePlanningNeutralIsDueOnlyAfterSourceHandoff(t *testing.T) {
 	}
 }
 
+func TestNativeHybridPlanningDoesNotScheduleNeutralForCivilizationWars(t *testing.T) {
+	a, b, neutral := 1, 2, 0
+	state := aiWorkerState("hybrid", 0, &engine.TurnPolicyState{Stage: "planning", Wars: []engine.TurnPolicyWar{{A: "a", B: "b"}}}, []engine.Player{
+		{ID: "a", Controller: engine.ControllerHuman, Lifecycle: engine.PlayerActive, NativeIndex: &a},
+		{ID: "b", Controller: engine.ControllerHuman, Lifecycle: engine.PlayerActive, NativeIndex: &b},
+		{ID: "neutral", Controller: engine.ControllerAI, Lifecycle: engine.PlayerActive, NativeIndex: &neutral},
+	}, []string{"a", "b", "neutral"})
+	state.Barbarians = &engine.BarbarianState{PlayerID: "neutral"}
+	state.NativeSourceTurn = &engine.NativeSourceTurnState{Events: &engine.NativeSourceEventFrontier{SelectedActor: "a"}}
+	if due := dueAIPlayersForState(44, state); len(due) != 0 {
+		t.Fatalf("neutral cannot plan during the human phase: %#v", due)
+	}
+	state.Policy.Wars = []engine.TurnPolicyWar{{A: "a", B: "neutral"}}
+	if _, handled := engine.NativePlanningAIWorkerActor(state); handled {
+		t.Fatal("a neutral conflict is not a human-only planning quorum")
+	}
+}
+
 func TestAIWorkerDrivesDuePlayersAndDispatchesAfterCommands(t *testing.T) {
 	state := aiWorkerState("sequential", 0, nil, []engine.Player{{ID: "account-2", Lifecycle: engine.PlayerActive, Controller: engine.ControllerAI}}, []string{"account-2"})
 	body, err := json.Marshal(state)

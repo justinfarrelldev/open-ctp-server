@@ -21,4 +21,13 @@ Joined: hybrid planning -> conflict at the next source slot when the selected hu
 - [x] In an all-human civilization roster, honor real human close intents after locked old-year replay; retain the original receipt. Neutral keeps its source turn and requires independent source-bound AI work.
 - [x] Check old-year execution/rejection history, canonical resume, neutral Director End, and atomic rejection of stale human inputs, unbound PASS, missing peer Begin and pending AI outcomes.
 
-Still unjoined: mixed human/AI civilization planning, unselected ordinary-body admission, planning expiry, the queued AI outcome consumer, cross-component conflict handoffs, and conflict exit to next-year planning. The supported multi-human handoff still depends on every intervening source Begin having a joined callback graph; the positive basic fixture covers one human civilization plus real neutral slot 0.
+## Same-year cross-component conflict PASS
+
+- [x] Verify source order: `NewTurnCount::StartNextPlayer` runs End before `SelectedItem::NextPlayer` selects the next live slot and queues Begin. Slot 0 is only selected after the last positive slot.
+- [x] RED: reproduce the cross-component PASS refusal and the neutral planning quorum stall.
+- [x] GREEN: join only the genuine next human source slot; retain neutral in the source ring and reject queued outcomes, live intervening slots and missing End receipts.
+- [x] Review and run engine, turn-policy and worker basic regressions and focused race tests without AI integration or end-to-end tests.
+
+Joined: a same-year ordinary human PASS from the last actor of one conflict component to the first human of the next component, when earlier members have current-year source End receipts and actual next-slot selection agrees with policy. The original PASS owns the receipt and the next Begin remains queued with source arguments. All-human civilization planning can reach this path with real neutral slot 0 present, as long as no policy war involves neutral. Neutral submits no intent and takes no subturn here.
+
+Still unjoined: final conflict PASS to neutral/next-year planning, mixed human/AI civilization planning, conflicts involving neutral, unselected ordinary-body admission, planning expiry and the queued AI outcome consumer. Component orders that disagree with live source order fail closed. The component fixtures position incoming actors after their Begin prefix and prove End/queued Begin chronology, not full Begin availability. The annual positive fixture still covers only one human civilization plus real neutral slot 0.
