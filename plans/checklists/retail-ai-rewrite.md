@@ -119,7 +119,7 @@ Two further server observation/preview requests are also required (no client edi
 - [x] Inspect retail turn cadence, indexed A*, vision and foreign-data access.
 - [x] Record source-verified flaw/cheating exceptions with implemented versus planned mitigation distinguished in `RETAIL_CTP2_AI_FLAWS.md`.
 - [x] Write navigation-foundation regression, ownership/privacy, compatibility-oracle and huge-map work tests before implementation; observe 3.18-GB operational allocation RED and missing-API compile RED. Add justified review cases; do not describe already-green invariants as failing.
-- [ ] Write all retail decision-policy acceptance tests with source/oracle provenance before replacing decisions.
+- [x] Write all retail decision-policy acceptance tests with source/oracle provenance before replacing decisions. [Family coverage, selected inputs, chronology and exceptions](decision-policy-acceptance.md); `source-v1` remains opt-in, not a default replacement.
 - Deferred: independently validated retail trace oracle. Source-backed exact governor/scheduler/diplomatic/multi-turn implementation tests remain required.
 
 ## Foundation

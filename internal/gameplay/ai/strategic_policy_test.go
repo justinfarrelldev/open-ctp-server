@@ -141,3 +141,26 @@ func TestSelectedInstallationStrategicPolicyLiteralValues(t *testing.T) {
 		t.Fatal("independent one-shot composition failed to start its explicitly fresh base (this is not NextStrategicState)")
 	}
 }
+
+// SetExploration_NextSStateEvent changes both the priority and number of
+// GOAL_EXPLORE executions. Check the effective record, not just the overlay ID.
+func TestSelectedExplorationPersonalityChangesGoalBudget(t *testing.T) {
+	program := selectedOriginalPolicyProgram(t)
+	for _, tc := range []struct {
+		personality string
+		priority    int
+		maxExec     float64
+	}{
+		{"PERSONALITY_CEASAR", 80000, 2}, // Medium -> FAR
+		{"PERSONALITY_GHANDI", 35000, 5}, // Wide -> WIDE
+	} {
+		policy, err := ComposeOriginalStrategicPolicy(context.Background(), program, tc.personality, strategicPolicyFacts())
+		if err != nil {
+			t.Fatal(err)
+		}
+		goal, err := policy.Strategy.GoalByID("GOAL_EXPLORE")
+		if err != nil || goal.Priority != tc.priority || goal.MaxExec != tc.maxExec {
+			t.Fatalf("%s: explore goal %+v (%v), want priority %d, MaxExec %v", tc.personality, goal, err, tc.priority, tc.maxExec)
+		}
+	}
+}

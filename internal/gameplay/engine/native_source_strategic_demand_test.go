@@ -67,3 +67,34 @@ func TestStrategicFirstBeginReadsBuildUnitListConstructorNotLostHistory(t *testi
 		t.Fatal("missing historical Finish invented")
 	}
 }
+
+func TestStrategicWarOverlaysDoNotReuseDemandAcrossMissingFinish(t *testing.T) {
+	// BuildupStrength consults Governor::PercentUnbuilt for the previous
+	// assessment. The last known assessment is not the missing round 4 Finish.
+	reset := NativeSourceCallbackReference{Actor: "own", EventActor: "own", PlayerRound: 5, ParticipantInvocation: 5, EventSerial: 15, FrameGeneration: 60}
+	old := reset
+	old.EventKind, old.Callback = NativeSourceEventAIFinishBegin, NativeSourceCallbackAIFinishBegin
+	old.PlayerRound, old.ParticipantInvocation, old.EventSerial, old.FrameGeneration = 3, 3, 9, 32
+	demand := NativeGovernorDemandState{Callback: old}
+	for _, role := range []retail.UnitRole{retail.RoleDefense, retail.RoleOffense} {
+		demand.Demand.Roles[role] = retail.UnitRoleDemand{BestID: "type", Desired: 2, Maximum: 3}
+	}
+	o, d, r := priorNativeStrategicDemand(&demand, reset)
+	zero, recent := int64(0), false
+	selection, err := retail.SelectStrategicStates(context.Background(), retail.StrategicObservation{
+		ViewerID: "own", Round: 5, AtWarCount: 1, Opponents: []retail.StrategicOpponent{{PlayerID: "enemy"}},
+		Offense: o, Defense: d, Ranged: r, RecentWarIncursion: &recent,
+		OwnNuclearCount: &zero, MaximumThreat: &zero, AverageSettledContinentSize: &zero,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range selection.States {
+		if state.Strategy == "STRATEGY_DEFEND" {
+			t.Fatal("missing previous Finish selected buildup from obsolete demand")
+		}
+	}
+	if !selection.Incomplete {
+		t.Fatal("missing previous Finish was certified as known demand")
+	}
+}

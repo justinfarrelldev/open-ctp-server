@@ -129,7 +129,7 @@ func nativeStrategicDemandForCursor(cursor *NativeParticipantCursor, reset Nativ
 	return copyMapValue(&inactive), copyMapValue(&inactive), copyMapValue(&inactive)
 }
 
-// The cursor already validated the retained writer. Join it only to a later
+// The cursor already validated the retained writer. Join it only to the next
 // strategic reset of the same participant and immutable catalog; current and
 // missing demand cannot stand in for a completed previous finish callback.
 func priorNativeStrategicDemand(demand *NativeGovernorDemandState, reset NativeSourceCallbackReference) (offense, defense, ranged *retail.StrategicUnitDemand) {
@@ -140,7 +140,8 @@ func priorNativeStrategicDemand(demand *NativeGovernorDemandState, reset NativeS
 	if previous.Callback != NativeSourceCallbackAIFinishBegin || previous.EventKind != NativeSourceEventAIFinishBegin ||
 		previous.Actor != reset.Actor || previous.EventActor != reset.Actor || previous.NativeIdentityHash != reset.NativeIdentityHash ||
 		previous.RulesHash != reset.RulesHash || previous.ProgramHash != reset.ProgramHash ||
-		previous.PlayerRound < 1 || previous.PlayerRound >= reset.PlayerRound || previous.ParticipantInvocation >= reset.ParticipantInvocation ||
+		previous.PlayerRound < 1 || int64(previous.PlayerRound)+1 != int64(reset.PlayerRound) ||
+		reset.ParticipantInvocation < 2 || previous.ParticipantInvocation != reset.ParticipantInvocation-1 ||
 		previous.FrameGeneration >= reset.FrameGeneration || previous.EventSerial >= reset.EventSerial {
 		return nil, nil, nil
 	}
