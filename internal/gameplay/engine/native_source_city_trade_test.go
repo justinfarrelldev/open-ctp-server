@@ -14,7 +14,7 @@ import (
 
 // An explicit event-entry model. Actual world/city/trader births and the
 // ordinary route body run here; prior player/diplomatic tails are not replayed.
-func nativeSourceCityTradeFixture(t *testing.T) (State, *rules.RuntimeRules) {
+func nativeSourceTradeCitiesFixture(t *testing.T, configure func(*rules.RuntimeRules)) (State, *rules.RuntimeRules) {
 	t.Helper()
 	_, cells := nativeCellObjectsFixture(t)
 	_, r := nativeRoutesState(t, func(r *rules.RuntimeRules) {
@@ -58,8 +58,11 @@ func nativeSourceCityTradeFixture(t *testing.T) (State, *rules.RuntimeRules) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if configure != nil {
+		configure(r)
+	}
 	repinNativePipeline(t, &s, r)
-	s.AIControl.RulesHash = s.Rules.ContentHash
+	s.AIControl.RulesHash, s.AIControl.CatalogHash = s.Rules.ContentHash, r.NativeController.CatalogHash
 	r = mustNativeBirthRuntime(t, s)
 	s.Topology = &topology.Grid{Shape: topology.Flat, Width: 4, Height: 1}
 	s.Tiles = []Tile{{ID: "t0", Terrain: "TERRAIN_PLAINS", GoodID: "TERRAIN_A"}, {ID: "t1", X: 1, Terrain: "TERRAIN_PLAINS", GoodID: "TERRAIN_A"}, {ID: "t2", X: 2, Terrain: "TERRAIN_PLAINS"}, {ID: "t3", X: 3, Terrain: "TERRAIN_PLAINS"}}
@@ -77,6 +80,15 @@ func nativeSourceCityTradeFixture(t *testing.T) (State, *rules.RuntimeRules) {
 	for _, init := range []func(*State) error{func(s *State) error { return InitializeNativeDiplomaticGenesis(s, program) }, InitializeNativePhysicalOrder, InitializeNativeArmyRoster, InitializeNativeSourceTurn, InitializeNativeSourceEvents} {
 		if err := init(&s); err != nil {
 			t.Fatalf("init %T: %v", init, err)
+		}
+	}
+	if r.DiplomaticCommandsVersion != "" {
+		s, err = InitializeDiplomaticProtocol(s, program)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := InitializeNativeDiplomaticParticipants(ctx, &s, program); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if err := InitializeNativeEconomyWorld(&s); err != nil {
@@ -98,6 +110,13 @@ func nativeSourceCityTradeFixture(t *testing.T) (State, *rules.RuntimeRules) {
 		appendNativeTrader(t, &s, id, "source-owner")
 	}
 	exploreNativeRouteGrid(&s, "source-owner")
+	return s, r
+}
+
+func nativeSourceCityTradeFixture(t *testing.T) (State, *rules.RuntimeRules) {
+	t.Helper()
+	s, r := nativeSourceTradeCitiesFixture(t, nil)
+	ctx := context.Background()
 	city, _ := cityByID(s, "source")
 	city.NativeEconomy.Goods.Resources[0].Collecting = 3 // Earlier explicit supply, before this year's collection.
 	for _, dest := range []string{"first-destination", "second-destination", "third-destination"} {

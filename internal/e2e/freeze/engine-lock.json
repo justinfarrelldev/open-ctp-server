@@ -2507,7 +2507,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_trade_policy_inputs.go",
-      "sha256": "068fec50e9e1cd014683228071a3563f301cdad52be281a550d4ed79a785f7c1"
+      "sha256": "1ae95a95aa04bb69c0e1c050a18c58b5938ecfebb6f71d8cf6a96fb48c42ae78"
     },
     {
       "path": "internal/gameplay/engine/native_trade_rejection.go",
