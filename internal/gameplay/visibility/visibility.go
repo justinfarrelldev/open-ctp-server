@@ -273,40 +273,42 @@ type ActionProjection struct {
 }
 
 type Projection struct {
-	GlobalPollution            *engine.GlobalPollutionObservation            `json:"global_pollution"`
-	NativeStrategicCityMetrics *engine.NativeStrategicCityMetricsObservation `json:"native_strategic_city_metrics,omitempty"`
-	NativePhysicalOrder        *engine.OwnNativePhysicalOrderObservation     `json:"native_physical_order,omitempty"`
-	NativeLifecycle            *engine.NativeLifecycleCursor                 `json:"native_lifecycle,omitempty"`
-	OwnNativeParticipant       *engine.NativeParticipantCursor               `json:"own_native_participant,omitempty"`
-	OwnDiplomaticGenesis       *engine.OwnNativeDiplomaticGenesisObservation `json:"own_diplomatic_genesis,omitempty"`
-	OwnNativeIdentity          *engine.NativePlayerIdentity                  `json:"own_native_identity,omitempty"`
-	OwnCommandQueue            *engine.OwnCommandQueueObservation            `json:"own_command_queue,omitempty"`
-	UnitBuildability           *engine.PlayerUnitBuildability                `json:"unit_buildability,omitempty"`
-	Installations              []InstallationProjection                      `json:"installations,omitempty"`
-	ViewerPlayerID             string                                        `json:"viewer_player_id"`
-	Players                    []PlayerIdentity                              `json:"players"`
-	CityNaming                 *engine.CityNamingSuggestion                  `json:"city_naming,omitempty"`
-	Revision                   int64                                         `json:"revision"`
-	Turn                       int                                           `json:"turn"`
-	Tiles                      []TileProjection                              `json:"tiles"`
-	Units                      []UnitProjection                              `json:"units"`
-	Cities                     []CityProjection                              `json:"cities"`
-	TradeRoutes                []TradeRouteProjection                        `json:"trade_routes,omitempty"`
-	Research                   *ResearchProjection                           `json:"research,omitempty"`
-	Diplomacy                  *DiplomacyProjection                          `json:"diplomacy,omitempty"`
-	Rules                      *RulesProjection                              `json:"rules,omitempty"`
-	CityReports                []engine.CityReport                           `json:"city_reports,omitempty"`
-	Notifications              []engine.Notification                         `json:"notifications,omitempty"`
-	MovementOrders             []engine.MovementOrder                        `json:"movement_orders,omitempty"`
-	Statistics                 []engine.StatisticsSample                     `json:"statistics,omitempty"`
-	LegalActions               []ActionProjection                            `json:"legal_actions,omitempty"`
-	ActionIntents              []ActionProjection                            `json:"action_intents,omitempty"`
-	Contract                   *ContractProjection                           `json:"contract"`
-	EmbassyPlayerIDs           []string                                      `json:"embassy_player_ids,omitempty"`
-	PlanningStatus             string                                        `json:"planning_status,omitempty"`
-	World                      *WorldProjection                              `json:"world,omitempty"`
-	Calendar                   *engine.CalendarDisplay                       `json:"calendar,omitempty"`
-	TurnContext                *TurnContext                                  `json:"turn_context"`
+	// Route-only viewer-authorized facts, never part of the gameplay wire.
+	routeRefuel, routeSourceRefuel, routeUnknownSourceRefuel map[string]bool
+	GlobalPollution                                          *engine.GlobalPollutionObservation            `json:"global_pollution"`
+	NativeStrategicCityMetrics                               *engine.NativeStrategicCityMetricsObservation `json:"native_strategic_city_metrics,omitempty"`
+	NativePhysicalOrder                                      *engine.OwnNativePhysicalOrderObservation     `json:"native_physical_order,omitempty"`
+	NativeLifecycle                                          *engine.NativeLifecycleCursor                 `json:"native_lifecycle,omitempty"`
+	OwnNativeParticipant                                     *engine.NativeParticipantCursor               `json:"own_native_participant,omitempty"`
+	OwnDiplomaticGenesis                                     *engine.OwnNativeDiplomaticGenesisObservation `json:"own_diplomatic_genesis,omitempty"`
+	OwnNativeIdentity                                        *engine.NativePlayerIdentity                  `json:"own_native_identity,omitempty"`
+	OwnCommandQueue                                          *engine.OwnCommandQueueObservation            `json:"own_command_queue,omitempty"`
+	UnitBuildability                                         *engine.PlayerUnitBuildability                `json:"unit_buildability,omitempty"`
+	Installations                                            []InstallationProjection                      `json:"installations,omitempty"`
+	ViewerPlayerID                                           string                                        `json:"viewer_player_id"`
+	Players                                                  []PlayerIdentity                              `json:"players"`
+	CityNaming                                               *engine.CityNamingSuggestion                  `json:"city_naming,omitempty"`
+	Revision                                                 int64                                         `json:"revision"`
+	Turn                                                     int                                           `json:"turn"`
+	Tiles                                                    []TileProjection                              `json:"tiles"`
+	Units                                                    []UnitProjection                              `json:"units"`
+	Cities                                                   []CityProjection                              `json:"cities"`
+	TradeRoutes                                              []TradeRouteProjection                        `json:"trade_routes,omitempty"`
+	Research                                                 *ResearchProjection                           `json:"research,omitempty"`
+	Diplomacy                                                *DiplomacyProjection                          `json:"diplomacy,omitempty"`
+	Rules                                                    *RulesProjection                              `json:"rules,omitempty"`
+	CityReports                                              []engine.CityReport                           `json:"city_reports,omitempty"`
+	Notifications                                            []engine.Notification                         `json:"notifications,omitempty"`
+	MovementOrders                                           []engine.MovementOrder                        `json:"movement_orders,omitempty"`
+	Statistics                                               []engine.StatisticsSample                     `json:"statistics,omitempty"`
+	LegalActions                                             []ActionProjection                            `json:"legal_actions,omitempty"`
+	ActionIntents                                            []ActionProjection                            `json:"action_intents,omitempty"`
+	Contract                                                 *ContractProjection                           `json:"contract"`
+	EmbassyPlayerIDs                                         []string                                      `json:"embassy_player_ids,omitempty"`
+	PlanningStatus                                           string                                        `json:"planning_status,omitempty"`
+	World                                                    *WorldProjection                              `json:"world,omitempty"`
+	Calendar                                                 *engine.CalendarDisplay                       `json:"calendar,omitempty"`
+	TurnContext                                              *TurnContext                                  `json:"turn_context"`
 }
 
 // Update records only what each player can currently observe. The returned state

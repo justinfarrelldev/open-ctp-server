@@ -17,13 +17,19 @@ type ContractProjection struct {
 
 func contractProjection(projection Projection) *ContractProjection {
 	movement := projection.Rules != nil && projection.Rules.Movement != nil && projection.Rules.Movement.Configured
+	routePreview := false
+	if movement && projection.Rules.Movement.RetailMovementVersion == 1 {
+		if geometry := projection.World.Geometry(); geometry != nil {
+			routePreview = geometry.Width <= MaxFutureRouteCells/geometry.Height
+		}
+	}
 	governor := projection.Rules != nil && len(projection.Rules.GovernorPriorities) > 0
 	return &ContractProjection{Version: 2, Features: map[string]bool{
 		"snapshot_stream":              true,
 		"global_pollution_observation": projection.GlobalPollution != nil,
 		"fog_metadata":                 true, "tile_inspection": true, "atomic_production_queue": true,
 		"production_options": true, "production_candidate_forecasts": true, "observed_river_geometry": true,
-		"turn_context": true, "live_resolution_progress": false, "unit_route_preview": false,
+		"turn_context": true, "live_resolution_progress": false, "unit_route_preview": routePreview,
 		"city_orders": true, "retained_sleep": true, "research_goals": true, "candidate_research_forecasts": true,
 		"coordinate_move_intents": movement, "calendar": projection.Calendar != nil,
 		"production_notifications": true, "own_statistics_history": true,

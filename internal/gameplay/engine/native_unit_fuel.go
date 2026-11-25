@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"context"
 	"fmt"
+
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
@@ -16,20 +18,26 @@ func nativeUnitMoveBudget(unit Unit, moveCost, nonSpaceFuelCost int, refuel bool
 	if !hasEffect(unit.Effects, EffectNoFuelThenCrash) {
 		return unit, false, nil
 	}
-	remaining := int64(unit.Fuel) - int64(nonSpaceFuelCost)
-	if remaining > 0 {
-		unit.Fuel = int(remaining)
-		return unit, false, nil
+	fuel, survived := SourceFuelAfterStep(unit.Fuel, unit.MaxFuel, nonSpaceFuelCost, refuel)
+	unit.Fuel = fuel
+	if !survived {
+		if err := clearUnitMovement(&unit); err != nil {
+			return Unit{}, false, err
+		}
 	}
-	if refuel && unit.MaxFuel > 0 {
-		unit.Fuel = unit.MaxFuel
-		return unit, false, nil
+	return unit, !survived, nil
+}
+
+// SourceFuelAfterStep is the pure post-step debit for fuel-crash units. It
+// grants neither movement nor authority to use the proposed refuel facility.
+func SourceFuelAfterStep(fuel, capacity, cost int, refuel bool) (int, bool) {
+	if fuel > cost {
+		return fuel - cost, true
 	}
-	if err := clearUnitMovement(&unit); err != nil {
-		return Unit{}, false, err
+	if refuel && capacity > 0 {
+		return capacity, true
 	}
-	unit.Fuel = 0
-	return unit, true, nil
+	return 0, false
 }
 
 // Source UnitData.cpp5662 checks actual cargo, ANY existing city, or a completed
@@ -54,15 +62,55 @@ func nativeUnitCanRefuel(state State, unit Unit, runtime *rules.RuntimeRules) (b
 		if overlay.TileID != unit.TileID || overlay.Kind != "improvement" || overlay.Remaining > 0 || overlay.OwnerID != unit.OwnerID {
 			continue
 		}
-		effect, applicable, err := currentNativeImprovementEffect(runtime, overlay.ImprovementID, EffectiveTerrain(state, unit.TileID))
+		refuel, err := nativeAirportCanRefuel(overlay, EffectiveTerrain(state, unit.TileID), runtime)
 		if err != nil {
 			return false, err
 		}
-		if applicable && containsString(effect.Flags, "Airport") {
+		if refuel {
 			return true, nil
 		}
 	}
 	return false, nil
+}
+
+func nativeAirportCanRefuel(overlay TileOverlay, terrain string, runtime *rules.RuntimeRules) (bool, error) {
+	effect, applicable, err := currentNativeImprovementEffect(runtime, overlay.ImprovementID, terrain)
+	return applicable && containsString(effect.Flags, "Airport"), err
+}
+
+// ObservedSourceRefuel reports facilities on cells already admitted by the
+// viewer's movement sight. A missing current effect is unknown, not no airport.
+func (i *Inspector) ObservedSourceRefuel(ctx context.Context, actor string, visible map[string]bool) (ready, unknown map[string]bool, err error) {
+	if ctx == nil {
+		return nil, nil, fmt.Errorf("observed refuel requires context")
+	}
+	if i == nil || i.runtime == nil || i.runtime.NativeNuclearAttack == nil {
+		return nil, nil, ctx.Err()
+	}
+	ready, unknown = make(map[string]bool), make(map[string]bool)
+	for _, city := range i.state.Cities {
+		if visible[city.TileID] && (city.OwnerID == actor || i.runtime.NativeUnitMovementVersion != NativeUnitMovementVersion) {
+			ready[city.TileID] = true
+		}
+	}
+	for n, overlay := range i.state.Overlays {
+		if n%256 == 0 && ctx.Err() != nil {
+			return nil, nil, ctx.Err()
+		}
+		if !visible[overlay.TileID] || overlay.OwnerID != actor || overlay.Kind != "improvement" || overlay.Remaining > 0 {
+			continue
+		}
+		refuel, err := nativeAirportCanRefuel(overlay, i.EffectiveTerrain(overlay.TileID), i.runtime)
+		if err != nil {
+			unknown[overlay.TileID] = true
+		} else if refuel {
+			ready[overlay.TileID] = true
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	return ready, unknown, nil
 }
 
 // Actual ordinary mutation callback only; no RNG/IDs, controller exceptions,

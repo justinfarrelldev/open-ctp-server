@@ -194,6 +194,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest)
 		return
 	}
+	if commandName == "route-preview" {
+		h.serveRoutePreview(w, r, gameID)
+		return
+	}
 	definition, ok := commands[commandName]
 	if !ok {
 		writeError(w, http.StatusNotFound)

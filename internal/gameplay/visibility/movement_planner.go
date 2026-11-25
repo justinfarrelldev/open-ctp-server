@@ -350,7 +350,21 @@ func (p *MovementPlanner) movementVersion() int {
 func (p *MovementPlanner) plan(unitID, targetTileID string, pretty bool) ([]string, error) {
 	return p.search(context.Background(), unitID, targetTileID, pretty, false)
 }
+
+var (
+	errMovementTargetNotVisible = errors.New("planner target is not currently visible")
+	errNoLegalVisibleRoute      = errors.New("no legal visible route")
+)
+
+type movementPreviewDestination struct{ X, Y int }
+
 func (p *MovementPlanner) search(ctx context.Context, unitID, targetTileID string, pretty, future bool) ([]string, error) {
+	return p.searchDestination(ctx, unitID, targetTileID, pretty, future, nil)
+}
+
+// A destination without an observed tile may expose only a reachable observed
+// frontier prefix. Existing complete/current-budget searches retain nil here.
+func (p *MovementPlanner) searchDestination(ctx context.Context, unitID, targetTileID string, pretty, future bool, destination *movementPreviewDestination) ([]string, error) {
 	if ctx == nil {
 		return nil, errors.New("movement planning requires context")
 	}
@@ -363,7 +377,7 @@ func (p *MovementPlanner) search(ctx context.Context, unitID, targetTileID strin
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	unit, exists := p.units[unitID]
-	if !exists || unit.Domain == "" || unit.TileID == "" || unit.Movement < 0 || targetTileID == "" {
+	if !exists || unit.Domain == "" || unit.TileID == "" || unit.Movement < 0 || targetTileID == "" && destination == nil {
 		return nil, errors.New("planner inputs are unavailable")
 	}
 	if future {
@@ -381,7 +395,13 @@ func (p *MovementPlanner) search(ctx context.Context, unitID, targetTileID strin
 	}
 	target, ok := graph.byID[targetTileID]
 	if !ok {
-		return nil, errors.New("planner target is not currently visible")
+		target = -1
+	}
+	if !ok && destination == nil {
+		return nil, errMovementTargetNotVisible
+	}
+	if destination != nil && p.geometry == nil {
+		return nil, errors.New("frontier preview requires public bounded geometry")
 	}
 	if origin == target {
 		if err := ctx.Err(); err != nil {
@@ -397,8 +417,22 @@ func (p *MovementPlanner) search(ctx context.Context, unitID, targetTileID strin
 	if pretty {
 		policy = 1
 	}
+	targetPoint := TileProjection{}
+	if target >= 0 {
+		targetPoint = graph.tiles[target]
+	} else {
+		targetPoint.X = destination.X
+		targetPoint.Y = destination.Y
+	}
+	frontier, frontierDistance := -1, int(^uint(0)>>1)
+	observed := map[[2]int]bool{}
+	if target < 0 {
+		for _, tile := range p.projection.Tiles {
+			observed[[2]int{tile.X, tile.Y}] = !tile.Stale && tile.Planning != nil
+		}
+	}
 	estimate := func(tile int) int {
-		dx, dy := p.delta(graph.tiles[tile], graph.tiles[target])
+		dx, dy := p.delta(graph.tiles[tile], targetPoint)
 		distance := max(abs(dx), abs(dy))
 		if future && mover.minimum[policy] > 0 && distance > int(^uint(0)>>1)/mover.minimum[policy] {
 			return 0
@@ -424,6 +458,28 @@ func (p *MovementPlanner) search(ctx context.Context, unitID, targetTileID strin
 			return path, nil
 		}
 		from := graph.tiles[current.tile]
+		if target < 0 && current.tile != origin {
+			boundary := from.Planning.EnemyZOC
+			for _, point := range p.geometry.Neighbors(from.X, from.Y, false) {
+				boundary = boundary || !observed[point]
+			}
+			if boundary {
+				dx, dy := p.delta(from, targetPoint)
+				distance := max(abs(dx), abs(dy))
+				better := frontier < 0 || distance < frontierDistance
+				if frontier >= 0 && distance == frontierDistance {
+					old := mover.nodes[frontier]
+					better = current.spent < old.spent || current.spent == old.spent && (current.preference < old.preference || current.preference == old.preference && from.ID < graph.tiles[old.tile].ID)
+				}
+				if better {
+					frontier = entry.node
+					frontierDistance = distance
+				}
+			}
+			if from.Planning.EnemyZOC {
+				continue
+			}
+		}
 		for _, neighbor := range graph.neighbors[current.tile] {
 			if err := ctx.Err(); err != nil {
 				return nil, err
@@ -435,7 +491,7 @@ func (p *MovementPlanner) search(ctx context.Context, unitID, targetTileID strin
 				}
 			}
 			to := graph.tiles[neighbor]
-			if !mover.allowed[neighbor] || (to.Planning.EnemyZOC && neighbor != target) {
+			if !mover.allowed[neighbor] || (target >= 0 && to.Planning.EnemyZOC && neighbor != target) {
 				continue
 			}
 			if future {
@@ -476,7 +532,10 @@ func (p *MovementPlanner) search(ctx context.Context, unitID, targetTileID strin
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return nil, errors.New("no legal visible route")
+	if target < 0 && frontier >= 0 {
+		return mover.path(frontier), nil
+	}
+	return nil, errNoLegalVisibleRoute
 }
 
 // beginSearch reuses storage without clearing every world cell on every target.

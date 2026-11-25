@@ -376,11 +376,17 @@ func unitCanRefuel(state State, unit Unit) bool {
 		}
 	}
 	for _, overlay := range state.Overlays {
-		if overlay.TileID == unit.TileID && overlay.Kind == "improvement" && overlay.Remaining <= 0 && overlay.Airport && (overlay.OwnerID == "" || overlay.OwnerID == unit.OwnerID) {
+		if overlay.TileID == unit.TileID && LegacyAirportCanRefuel(overlay, unit.OwnerID) {
 			return true
 		}
 	}
 	return false
+}
+
+// LegacyAirportCanRefuel is the shared legacy airport ownership/availability rule.
+// Callers exposing observations must already have authorized the cell.
+func LegacyAirportCanRefuel(overlay TileOverlay, actor string) bool {
+	return overlay.Kind == "improvement" && overlay.Remaining <= 0 && overlay.Airport && (overlay.OwnerID == "" || overlay.OwnerID == actor)
 }
 
 func advancePollution(state *State, runtime *rules.RuntimeRules) {
@@ -632,6 +638,16 @@ func refreshedUnitMovement(state State, unit Unit, fallback int) int {
 	if unit.MaxMovement > 0 {
 		movement = unit.MaxMovement
 	}
+	movement = LegacyMovementAfterDamage(unit, movement)
+	if unit.Domain == DomainSea || unit.Domain == DomainAmphibious {
+		movement += boatMovementBonus(state, unit.OwnerID)
+	}
+	return max(0, movement)
+}
+
+// LegacyMovementAfterDamage uses only the unit's own known current health and
+// effects. It does not predict healing, new effects, or boat movement bonuses.
+func LegacyMovementAfterDamage(unit Unit, movement int) int {
 	current := unitCurrentHealth(unit)
 	if !hasEffect(unit.Effects, EffectLossMoveToDmgNone) && current > 0 && unit.MaxHealth > 0 && current < float64(unit.MaxHealth) {
 		if unit.NativeHealth != nil {
@@ -642,12 +658,6 @@ func refreshedUnitMovement(state State, unit Unit, fallback int) int {
 		if hasEffect(unit.Effects, EffectLossMoveToDmgTwo) && movement < 2 {
 			movement = 2
 		}
-	}
-	if unit.Domain == DomainSea || unit.Domain == DomainAmphibious {
-		movement += boatMovementBonus(state, unit.OwnerID)
-	}
-	if movement < 0 {
-		return 0
 	}
 	return movement
 }

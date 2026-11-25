@@ -100,10 +100,11 @@ Two further server observation/preview requests are also required (no client edi
   actual adjusted prices, full-cost versus head-stock, stalled/unknown states,
   revision/owner/rules/privacy and explicit server feature/client-binding contract.
   See [production candidate forecasts](../../docs/production-candidate-forecasts.md).
-- [ ] Read-only viewer-safe revision/actor/group/destination-bound actual route
+- [x] Read-only viewer-safe revision/actor/group/destination-bound actual route
   previews: complete/partial/blocked/unknown, valid movement-turn indicators,
   masks/firstmove/cost/ZOC/transport/fuel/execution-equivalence and privacy; forecast
   only, no permission grant or mere destination-line/feature-flag substitute.
+  See [viewer route preview](../../docs/viewer-route-preview.md) for known-prefix limits.
 
 ## Game241 attack investigation (additional user report)
 
