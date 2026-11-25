@@ -44,15 +44,37 @@ func newOwnedStateCopier() *jsoncopy.Copier {
 		reflect.TypeFor[NativeCellCategories](), reflect.TypeFor[*NativeCellCategories](),
 		reflect.TypeOf(AIControlState{}), reflect.TypeOf((*AIControlState)(nil)),
 	}, map[reflect.Type]jsoncopy.Transform{
-		ownedRulesPinType:                  copyOwnedStateLeaf,
-		ownedResearchOfferCacheType:        copyOwnedResearchOfferCache,
-		ownedResearchOfferCachePointerType: copyOwnedResearchOfferCache,
+		reflect.TypeFor[*NativeCellObjects](): copyOwnedCellInventory,
+		ownedRulesPinType:                     copyOwnedStateLeaf,
+		ownedResearchOfferCacheType:           copyOwnedResearchOfferCache,
+		ownedResearchOfferCachePointerType:    copyOwnedResearchOfferCache,
 	})
 	// Only fixed programmer-owned type metadata can fail here, never request data.
 	if err != nil {
 		panic(err)
 	}
 	return copier
+}
+
+// Avoid encoding the overwhelmingly common short, already typed inventories.
+// These bounds imply <1 MiB even with JSON's worst-case sixfold string
+// escaping, below the decoder's 8 MiB limit. The codec handles everything
+// outside the fast path, including nil rosters and malformed UTF-8.
+func copyOwnedCellInventory(value reflect.Value) (reflect.Value, bool, error) {
+	p := value.Interface().(*NativeCellObjects)
+	if p == nil {
+		return value, true, nil
+	}
+	short := func(s string) bool { return len(s) <= 256 && utf8.ValidString(s) }
+	if p.Objects == nil || len(p.Objects) > 128 || !short(p.Version) || !short(p.RulesHash) || !short(p.TileID) {
+		return reflect.Value{}, false, nil
+	}
+	for _, o := range p.Objects {
+		if !short(string(o.Kind)) || !short(o.ID) {
+			return reflect.Value{}, false, nil
+		}
+	}
+	return reflect.ValueOf(cloneNativeCellObjects(p)), true, nil
 }
 
 func copyOwnedStateLeaf(value reflect.Value) (reflect.Value, bool, error) {

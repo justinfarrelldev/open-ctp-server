@@ -2775,7 +2775,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "57dd4a9d961ec58ecc221aa1b37e3a4f717584dd9da20ba6457a2d5380ea14d5"
+      "sha256": "02cf6cacfed3e8d86496b4e6e38ccff5409e780839bd4e4ed8a13787df9a08df"
     },
     {
       "path": "internal/gameplay/engine/owner_production_cadence.go",
