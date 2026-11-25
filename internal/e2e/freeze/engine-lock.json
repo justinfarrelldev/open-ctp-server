@@ -1891,7 +1891,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_city_begin.go",
-      "sha256": "bfb2e52699e54eace7198345aaefd7b68e327acb7b39fe8504bb2e5444b5f5f2"
+      "sha256": "74d2e388733197eb14672e98c7d87b5edbdcedf4e758de7f011742be824d77fc"
     },
     {
       "path": "internal/gameplay/engine/native_source_city_collection.go",

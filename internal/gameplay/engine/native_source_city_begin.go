@@ -274,8 +274,10 @@ func nativeSourceUnfundedOrEmptyBuildFrontInputs(s State, event NativeSourceEven
 				if err := nativeSourceFundedBuildingInputs(s, event, r); err != nil {
 					return err
 				}
-			} else if err := nativeSourceFundedUnitInputs(s, event, r); err != nil {
-				return err
+			} else if !nativeSourceFundedSettlerWaitsForCitizen(s, *city, r) {
+				if err := nativeSourceFundedUnitInputs(s, event, r); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -285,6 +287,22 @@ func nativeSourceUnfundedOrEmptyBuildFrontInputs(s State, event NativeSourceEven
 	}
 	return validateNativeCityTurnState(s, *city, r)
 }
+
+// BuildUnit defers a paid-in-shields settler that would remove the last
+// citizen. Apply the original human safeguard to robots as well, without
+// clearing stock or using the separate paid-rush path.
+func nativeSourceFundedSettlerWaitsForCitizen(state State, city City, r *rules.RuntimeRules) bool {
+	if r == nil || city.Population != 1 || len(city.Queue) == 0 || city.PaidRush != nil || city.NativeEconomy == nil || city.NativeEconomy.TurnState == nil || city.NativeEconomy.TurnState.PendingAIRush != nil || stackCount(state, city.TileID) >= maxArmySize {
+		return false
+	}
+	head := city.Queue[0]
+	if head.Kind != ProductionUnit || head.Cost < 1 || city.StoredProduction < head.Cost || !physicalBodyToken(head.EntryID) {
+		return false
+	}
+	d, known := r.Unit(head.ID)
+	return known && d.Domain == DomainLand && d.NativeSettlement != nil && d.NativeSettlement.Land && runtimeUnitDefinitionHasEffect(d, EffectBuildingRemovesPopulation) && !runtimeUnitDefinitionHasEffect(d, EffectIsTrader)
+}
+
 func (s *nativeSourceResolutionSession) runUnfundedOrEmptyBuildFrontEvent() error {
 	trial, check, err := s.ownedCallbackTrial()
 	if err != nil {
@@ -305,7 +323,8 @@ func (s *nativeSourceResolutionSession) runUnfundedOrEmptyBuildFrontEvent() erro
 		return err
 	}
 	city, _ := cityByID(*trial.state, event.SubjectID)
-	city.NativeEconomy.TurnState.SettlerPending = false
+	settlerPending := nativeSourceFundedSettlerWaitsForCitizen(*trial.state, *city, trial.runtime)
+	city.NativeEconomy.TurnState.SettlerPending = settlerPending
 	// BuildQueue::BuildFront600: an empty human queue clears shields. Robot
 	// queues retain stock; emptiness does NOT authorize governor fill or any
 	// production creation, nor bypass the later real AI governor callbacks.
@@ -314,7 +333,7 @@ func (s *nativeSourceResolutionSession) runUnfundedOrEmptyBuildFrontEvent() erro
 		city.StoredProduction = 0
 	}
 	city.NativeEconomy.TurnState.LastBuildFront = &ref
-	if len(city.Queue) > 0 && city.StoredProduction >= city.Queue[0].Cost {
+	if !settlerPending && len(city.Queue) > 0 && city.StoredProduction >= city.Queue[0].Cost {
 		if city.Queue[0].Kind == ProductionBuilding {
 			err = trial.queueNativeSourceBuildingBuild(ref, city)
 		} else {

@@ -395,6 +395,8 @@ Two further server observation/preview requests are also required (no client edi
     food debit at `CityCreateUnit`. Reuse actual city size and goods writers,
     retain both real `ZeroProduction` events, and exclude the population
     exemption and last-citizen failure (`CTP-PRODUCTION-004`).
+  - [x] Keep a funded last-citizen settler pending with its stock and queue
+    untouched, allowing the ordinary city turn to continue until growth.
   - [x] Queue unsupported annual resource exports from actual city collection
     and retained source order. Real `KillTradeRoute` handles endpoint and cell
     cleanup, freight release, and the payer's first-trader death rule.
