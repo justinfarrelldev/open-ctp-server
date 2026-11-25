@@ -917,7 +917,6 @@ func queueProductionPrepared(state *State, actor string, payload QueueProduction
 	if err != nil {
 		return err
 	}
-	invalidateNativeCityWonderQueueHistory(&identified, city.Queue, identified.Queue)
 	*city = identified
 	return nil
 }
@@ -1294,7 +1293,6 @@ func cancelProduction(state *State, actor string, payload CancelProductionPayloa
 	if selected == 0 && identified.PaidRush != nil {
 		return productionFailure("paid_front", "paid production front cannot be removed")
 	}
-	invalidateNativeCityWonderQueueHistory(&identified, city.Queue, nil)
 	identified.Queue = append(identified.Queue[:selected], identified.Queue[selected+1:]...)
 	// The unselected policy resets stock on actual head removal only.
 	if selected == 0 && !sourceProductionQueuePolicy(runtime) {
@@ -2943,21 +2941,33 @@ func completeProduction(state *State, city *City, runtime *rules.RuntimeRules, a
 		applyBuildingTriggerFeats(state, city.OwnerID, item.ID, runtime)
 		return recordProductionNotification(state, *city, item, "")
 	case ProductionWonder:
-		if wonderExists(*state, item.ID) {
-			city.StoredProduction = 0
-			return nil
-		}
-		state.Wonders = append(state.Wonders, Wonder{ID: item.ID, OwnerID: city.OwnerID, CityID: city.ID, Scope: item.Scope, ObsoletedBy: item.ObsoletedBy, Effects: item.Effects})
-		if err := recordNativeGaiaWonderChange(state, city.OwnerID, item.ID, 1, runtime); err != nil {
-			return err
-		}
-		if err := applyWonderCompletionEffects(state, state.Wonders[len(state.Wonders)-1], runtime); err != nil {
-			return err
-		}
-		return recordProductionNotification(state, *city, item, "")
+		return completeCityWonder(state, city, item, runtime)
 	default:
 		return errors.New("unsupported production kind")
 	}
+}
+
+func completeCityWonder(state *State, city *City, item ProductionItem, runtime *rules.RuntimeRules) error {
+	if wonderExists(*state, item.ID) {
+		city.StoredProduction = 0
+		return nil
+	}
+	state.Wonders = append(state.Wonders, Wonder{ID: item.ID, OwnerID: city.OwnerID, CityID: city.ID, Scope: item.Scope, ObsoletedBy: item.ObsoletedBy, Effects: item.Effects})
+	if err := recordNativeGaiaWonderChange(state, city.OwnerID, item.ID, 1, runtime); err != nil {
+		return err
+	}
+	id := city.ID
+	if err := applyWonderCompletionEffects(state, state.Wonders[len(state.Wonders)-1], runtime); err != nil {
+		return err
+	}
+	if state.NativePhysicalOrderError != nil {
+		return state.NativePhysicalOrderError
+	}
+	city, ok := cityByID(*state, id)
+	if !ok {
+		return ErrNativeSourceFrameUnavailable
+	}
+	return recordProductionNotification(state, *city, item, "")
 }
 
 func applyBuildingTriggerFeats(state *State, ownerID, buildingID string, runtime *rules.RuntimeRules) {
@@ -3183,7 +3193,7 @@ func applyWonderCompletionEffects(state *State, wonder Wonder, runtime *rules.Ru
 				continue
 			}
 			for index := range state.Units {
-				if state.Units[index].OwnerID != wonder.OwnerID {
+				if !wonderAppliesToPlayer(*state, wonder, state.Units[index].OwnerID) {
 					continue
 				}
 				unit := &state.Units[index]
@@ -3214,11 +3224,28 @@ func applyWonderCompletionEffects(state *State, wonder Wonder, runtime *rules.Ru
 			closeForeignEmbassiesWithOwner(state, wonder.OwnerID)
 			removeWarsWithPlayer(state, wonder.OwnerID)
 		case EffectEliminateNukes:
-			eliminateNukes(state)
+			if err := eliminateNukes(state); err != nil {
+				return err
+			}
 		case EffectFreeSlaves:
-			emancipateSlaves(state, wonder.OwnerID, runtime)
+			if err := emancipateSlaves(state, wonder.OwnerID, runtime); err != nil {
+				return err
+			}
 		case EffectPollutersToParks:
-			convertPollutedCitiesToParks(state, wonder.OwnerID, wonder.CityID, effect.Value)
+			if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+				// Develop domestic parkland, rather than ranking and destroying undisclosed rival cities.
+				for n := 0; n < effect.Value; n++ {
+					i, ok := highestPollutedTileMatching(*state, runtime, func(t Tile) bool {
+						return t.OwnerID == wonder.OwnerID && t.Pollution > 0 && parkForTile(*state, t.ID) == nil
+					})
+					if !ok {
+						break
+					}
+					placeCityPark(state, wonder.OwnerID, &state.Tiles[i])
+				}
+			} else {
+				convertPollutedCitiesToParks(state, wonder.OwnerID, wonder.CityID, effect.Value)
+			}
 		case EffectTemporaryFullHappiness:
 			applyTemporaryFullHappiness(state, wonder.OwnerID, wonder.ID, effect.Value)
 		case EffectReformCities:
@@ -3227,15 +3254,26 @@ func applyWonderCompletionEffects(state *State, wonder Wonder, runtime *rules.Ru
 			removeWarsWithPlayer(state, wonder.OwnerID)
 		}
 	}
-	return nil
+	return refreshWonderReadiness(state, wonder, runtime)
 }
 
-func eliminateNukes(state *State) {
+func eliminateNukes(state *State) error {
+	runtime, err := runtimeRulesForState(*state)
+	if err != nil {
+		return err
+	}
 	for index := range state.Nations {
 		upsertNationEffect(&state.Nations[index], EffectEliminateNukes, 1)
 	}
 	for index := range state.Cities {
-		state.Cities[index].Buildings = removeNuclearPlantBuildings(state.Cities[index].Buildings)
+		for _, b := range append([]Building(nil), state.Cities[index].Buildings...) {
+			if hasEffect(b.Effects, EffectNuclearPlant) {
+				if err := recordNativeGaiaBuildingChange(state, &state.Cities[index], b.ID, -1, runtime); err != nil {
+					return err
+				}
+				removeBuildingByID(&state.Cities[index], b.ID)
+			}
+		}
 		state.Cities[index].Queue = removeNukeEliminatedQueueItems(state.Cities[index].Queue)
 		discardRushIfFrontRemoved(&state.Cities[index])
 	}
@@ -3245,20 +3283,21 @@ func eliminateNukes(state *State) {
 			removed = append(removed, unit.ID)
 		}
 	}
-	for _, id := range removed {
-		removeUnitAndCargo(state, id)
-	}
+	return retireWonderUnits(state, removed, runtime)
 }
 
-func removeNuclearPlantBuildings(buildings []Building) []Building {
-	filtered := buildings[:0]
-	for _, building := range buildings {
-		if hasEffect(building.Effects, EffectNuclearPlant) {
+// A selected carrier can itself contain a selected unit. Retire it through
+// ordinary death and do not debit a recursively removed passenger twice.
+func retireWonderUnits(state *State, ids []string, r *rules.RuntimeRules) error {
+	for _, id := range ids {
+		if _, ok := unitByID(*state, id); !ok {
 			continue
 		}
-		filtered = append(filtered, building)
+		if err := removeUnitAndCargoContext(context.Background(), state, id, NativeUnitDeathDisbanded, "", r); err != nil {
+			return err
+		}
 	}
-	return filtered
+	return nil
 }
 
 func removeNukeEliminatedQueueItems(queue []ProductionItem) []ProductionItem {
@@ -3305,11 +3344,6 @@ func applyTemporaryFullHappiness(state *State, ownerID, sourceID string, turns i
 }
 
 func upsertCityEffect(city *City, effect Effect) {
-	// Legacy special-effect writers do not own the raw CityData turn/counter
-	// history. Until their exact native setters join, never retain known0.
-	if city.NativeEconomy != nil {
-		city.NativeEconomy.TurnState = nil
-	}
 	for index := range city.Effects {
 		if city.Effects[index].Kind == effect.Kind && city.Effects[index].ID == effect.ID {
 			if effect.Value > city.Effects[index].Value {
@@ -3431,7 +3465,7 @@ func emancipationUnhappiness(runtime *rules.RuntimeRules) (int, int) {
 	return turns, amount
 }
 
-func emancipateSlaves(state *State, wonderOwnerID string, runtime *rules.RuntimeRules) {
+func emancipateSlaves(state *State, wonderOwnerID string, runtime *rules.RuntimeRules) error {
 	turns, amount := emancipationUnhappiness(runtime)
 	for index := range state.Cities {
 		state.Cities[index].Queue = removeFreeSlavesBlockedQueueItems(state.Cities[index].Queue)
@@ -3446,7 +3480,7 @@ func emancipateSlaves(state *State, wonderOwnerID string, runtime *rules.Runtime
 			state.Cities[index].Effects = append(state.Cities[index].Effects, Effect{ID: "emancipation", Kind: EffectHappiness, Value: amount, Turns: turns})
 		}
 	}
-	removeSlaverUnits(state)
+	return removeSlaverUnits(state, runtime)
 }
 
 func removeFreeSlavesBlockedQueueItems(queue []ProductionItem) []ProductionItem {
@@ -3460,16 +3494,14 @@ func removeFreeSlavesBlockedQueueItems(queue []ProductionItem) []ProductionItem 
 	return filtered
 }
 
-func removeSlaverUnits(state *State) {
+func removeSlaverUnits(state *State, r *rules.RuntimeRules) error {
 	removed := make([]string, 0)
 	for _, unit := range state.Units {
 		if unitHasSlaveryEffect(unit) {
 			removed = append(removed, unit.ID)
 		}
 	}
-	for _, id := range removed {
-		removeUnitAndCargo(state, id)
-	}
+	return retireWonderUnits(state, removed, r)
 }
 
 func unitHasSlaveryEffect(unit Unit) bool {

@@ -55,7 +55,7 @@ func cloneNativeUnitVision(v *NativeUnitVision) *NativeUnitVision {
 // UnitData::BeginTurnVision1872. Fix AI083: index selects the slot, THEN mask
 // the requested viewer's bit. Neither another viewer's bits nor the whole slot
 // may be ORed into temporary visibility. No renderer/DirectPlay role invented.
-func (v *NativeUnitVision) begin(viewer uint, radar, standard bool) {
+func (v *NativeUnitVision) begin(viewer uint, electronicallyDetected bool) {
 	bit := uint32(1) << viewer
 	if v.Direct&bit != 0 {
 		v.Temporary |= bit
@@ -66,9 +66,9 @@ func (v *NativeUnitVision) begin(viewer uint, radar, standard bool) {
 		v.Indices ^= bit
 		slot ^= 1
 		v.Temporary |= v.Duration[slot] & bit
-		if radar && standard {
+		// Electronic detection is renewed each viewer turn, not permanent LOS.
+		if electronicallyDetected {
 			v.Temporary |= bit
-			v.Direct |= bit
 		}
 	}
 	v.Radar &^= bit
@@ -76,13 +76,19 @@ func (v *NativeUnitVision) begin(viewer uint, radar, standard bool) {
 
 // A funded birth can use the owner-only DoVision result even with foreign
 // players present, provided the search cannot reach their units or cities and
-// there are no installations or global vision modifiers.
+// only its own processing towers and no active satellite can affect sight.
 func nativeSourceFundedUnitVisionClosed(s State, actor, tileID string, r *rules.RuntimeRules) bool {
-	if r == nil || tileID == "" || len(s.Wonders) != 0 || !nativeSourcePlainWorldImprovements(s, r) {
+	if r == nil || tileID == "" || anyActiveWonderEffect(s, EffectGlobalRadar) || !nativeSourceCityWorldImprovementsSupported(s, r) {
 		return false
 	}
+	ownTowers := map[string]bool{}
+	for _, o := range s.Overlays {
+		if completedNativeGaiaTower(o, r) && o.OwnerID == actor {
+			ownTowers[o.TileID] = true
+		}
+	}
 	for _, tile := range s.Tiles {
-		if tile.NativeEnvironment != nil && tile.NativeEnvironment.Categories != nil && tile.NativeEnvironment.Categories.Installation {
+		if tile.NativeEnvironment != nil && tile.NativeEnvironment.Categories != nil && tile.NativeEnvironment.Categories.Installation && !ownTowers[tile.ID] {
 			return false
 		}
 	}
@@ -125,10 +131,8 @@ func nativeSourceFundedUnitVisionClosed(s State, actor, tileID string, r *rules.
 	return true
 }
 
-// Fresh UnitData ctor followed by the closed DoVision branch: no foreign
-// unit/city can enter the search, and the global wonder tracker is empty.
-// Live births or actual foreign discovery need their real writers, not census
-// reconstruction of old visibility. Invalidate any affected unjoined history.
+// Fast path for isolated births and the original setup path. The funded
+// constructor dispatches active local discovery before reaching this branch.
 func initializeNativeUnitVisionAtBirth(s *State, u *Unit, r *rules.RuntimeRules, execution ...*nativeSourceResolutionSession) {
 	if r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 		return

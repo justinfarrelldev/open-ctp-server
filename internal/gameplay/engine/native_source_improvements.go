@@ -24,7 +24,7 @@ func nativeSourceImprovementPool(state *State, actor string, r *rules.RuntimeRul
 			continue
 		}
 		w := o.NativeWork
-		if w == nil || !w.Pending || o.Remaining <= 0 || w.AddTurnSerial != 0 || w.CompleteSerial != 0 || !nativeSourceSimpleWork(*o, r) {
+		if w == nil || !w.Pending || o.Remaining <= 0 || w.AddTurnSerial != 0 || w.CompleteSerial != 0 || !nativeSourceTerrainWorkSupported(*state, *o, r) {
 			return nil, nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
 		pending = append(pending, o)
@@ -87,9 +87,17 @@ func nativePlainImprovementRecord(record rules.NativePublicWorksRecord) bool {
 	return true
 }
 
-func nativeSourcePlainWorldImprovements(state State, r *rules.RuntimeRules) bool {
+func nativeSourceTerrainWorkSupported(s State, o TileOverlay, r *rules.RuntimeRules) bool {
+	if nativeGaiaTowerID(r, o.ImprovementID) {
+		_, supported := nativeGaiaTowerWorkEffect(s, o, r)
+		return supported
+	}
+	return nativeSourceSimpleWork(o, r)
+}
+
+func nativeSourceCityWorldImprovementsSupported(state State, r *rules.RuntimeRules) bool {
 	for _, o := range state.Overlays {
-		if o.NativeWork == nil || !nativeSourceSimpleWork(o, r) {
+		if o.NativeWork == nil || !nativeSourceTerrainWorkSupported(state, o, r) {
 			return false
 		}
 	}
@@ -153,7 +161,7 @@ func sourceImprovementForEvent(state *State, event NativeSourceEvent, r *rules.R
 			continue
 		}
 		w := o.NativeWork
-		if o.OwnerID != event.Actor || !nativeSourceSimpleWork(*o, r) || w == nil || !w.Pending {
+		if o.OwnerID != event.Actor || w == nil || !w.Pending || !nativeSourceTerrainWorkSupported(*state, *o, r) {
 			return nil, ErrNativeSourceFrameUnavailable
 		}
 		switch event.Kind {
@@ -209,6 +217,12 @@ func (s *nativeSourceResolutionSession) runNativeSourceImprovementProgress() err
 				}
 			}
 		case NativeSourceEventImprovementComplete:
+			if nativeGaiaTowerID(trial.runtime, o.ImprovementID) {
+				if err := completeNativeGaiaTower(trial.ctx, trial.state, trial.runtime, o); err != nil {
+					return err
+				}
+				break
+			}
 			if err := insertNativeCellDBImprovement(trial.ctx, trial.state, trial.runtime, o.TileID, o.ImprovementID); err != nil {
 				return err
 			}

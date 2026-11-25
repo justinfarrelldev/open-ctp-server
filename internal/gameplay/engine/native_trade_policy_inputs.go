@@ -16,7 +16,7 @@ func nativeTradePolicyUnavailable(err error) bool {
 
 // Private numeric policy section; no events/body/IDs/RNG/frontier are executed.
 // New quotes are limited to the authorized current observation set. Missing
-// facts for a quote within that set are unavailable, not zero or empty.
+// quotes are not actionable: omit that proposal rather than inventing a price.
 func prepareNativeGoodsTradePolicy(ctx context.Context, s State, actor string, r *rules.RuntimeRules) (retail.GoodsTradeInput, bool, error) {
 	var none retail.GoodsTradeInput
 	if ctx == nil {
@@ -68,7 +68,7 @@ func prepareNativeGoodsTradePolicy(ctx context.Context, s State, actor string, r
 		offer := retail.GoodsTradeOffer{SourceCityID: good.SourceCityID, GoodID: good.GoodID, Destinations: []retail.GoodsTradeDestination{}}
 		current, err := OwnNativeCurrentExportQuote(ctx, s, actor, good.SourceCityID, good.GoodID)
 		if nativeTradePolicyUnavailable(err) {
-			return none, false, nil
+			continue // Preserve an existing export whose terms cannot be priced.
 		}
 		if err != nil {
 			return none, false, err
@@ -83,7 +83,7 @@ func prepareNativeGoodsTradePolicy(ctx context.Context, s State, actor string, r
 			}
 			risk, err := OwnNativeTradeRoutePiracyRisk(ctx, s, actor, good.SourceCityID, dest)
 			if nativeTradePolicyUnavailable(err) {
-				return none, false, nil
+				continue // No actionable quote; do not invent a price, risk or distance.
 			}
 			if err != nil {
 				return none, false, err
@@ -93,7 +93,7 @@ func prepareNativeGoodsTradePolicy(ctx context.Context, s State, actor string, r
 			}
 			price, err := SourceTradeUtilityValue(s, actor, dest, good.GoodID)
 			if nativeTradePolicyUnavailable(err) {
-				return none, false, nil
+				continue // No actionable quote; do not invent a price, risk or distance.
 			}
 			if err != nil {
 				return none, false, err
@@ -105,7 +105,7 @@ func prepareNativeGoodsTradePolicy(ctx context.Context, s State, actor string, r
 			}
 			cost, err := SourceTradePolicyDistance(s, good.SourceCityID, dest)
 			if nativeTradePolicyUnavailable(err) {
-				return none, false, nil
+				continue // No actionable quote; do not invent a price, risk or distance.
 			}
 			if err != nil {
 				return none, false, err
@@ -120,7 +120,7 @@ func prepareNativeGoodsTradePolicy(ctx context.Context, s State, actor string, r
 			if !cancel {
 				risk, err := OwnNativeTradeRoutePiracyRisk(ctx, s, actor, good.SourceCityID, current.DestinationCityID)
 				if nativeTradePolicyUnavailable(err) {
-					return none, false, nil
+					continue
 				}
 				if err != nil {
 					return none, false, err

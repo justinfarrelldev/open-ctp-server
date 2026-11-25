@@ -1001,13 +1001,15 @@ func transferCityWondersToOwner(state *State, cityID, newOwnerID string, runtime
 		if wonder.CityID != cityID || wonder.Destroyed || wonder.OwnerID == newOwnerID {
 			continue
 		}
-		oldOwnerID := wonder.OwnerID
 		if err := transferNativeGaiaWonder(state, *wonder, newOwnerID, runtime); err != nil {
 			return err
 		}
+		oldWonder := *wonder
 		wonder.OwnerID = newOwnerID
-		if err := refreshNativeUnitHealthMaximums(state, oldOwnerID, runtime); err != nil {
-			return err
+		if oldWonder.Scope != "global" {
+			if err := refreshLostWonderEffects(state, oldWonder, runtime); err != nil {
+				return err
+			}
 		}
 		if err := applyWonderCompletionEffects(state, *wonder, runtime); err != nil {
 			return err

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"reflect"
-	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
@@ -56,20 +55,11 @@ func validateNativeSourceProduction(state State, nation Nation, r *rules.Runtime
 	return validateNativeAllCitiesReferenceHistory(state.NativeSourceTurn, r, cursor, &ref)
 }
 func nativeProductionScriptsKnownAbsent(r *rules.RuntimeRules) bool {
-	if r == nil || r.CombatModifierAbsence == nil || rules.ValidateCombatModifierAbsence(r.CombatModifierAbsence) != nil {
-		return false
-	}
-	for _, f := range r.CombatModifierAbsence.Files {
-		if strings.Contains(strings.ToLower(f.Source), "beginturnproduction") {
-			return false
-		}
-	}
-	return true
+	return nativeSourceScriptsExcludeEvent(r, "BeginTurnProduction")
 }
 
-// Player.cpp2091–2191, actual owned city order. Populated admission requires
-// genuine first-pass/Place/contribution/infection history. Positive unjoined
-// budget-death/SLIC branches still fail the owned trial; no annual advance.
+// Player.cpp2091–2191, actual owned city order. Pay the readiness ledger
+// from production including franchise income before cities spend the balance.
 func (s *nativeSourceResolutionSession) runProductionEvent() error {
 	if s == nil || s.state == nil || s.runtime == nil {
 		return ErrNativeSourceFrameUnavailable
@@ -139,36 +129,15 @@ func (s *nativeSourceResolutionSession) runProductionEvent() error {
 		if err := validateNativePlayerCapital(owned, *nation, actual); err != nil {
 			return err
 		}
-		ledger, _, _, err := nativeMaterialForActor(owned, actor)
-		if err != nil {
-			return err
-		}
 		if nation.FranchiseProduction < 0 || nation.FranchiseProduction > math.MaxInt32 || nation.PublicWorks < 0 || nation.PublicWorks > math.MaxInt32 {
 			return ErrNativeEconomyUnavailable
 		}
-		surplus := 0
-		if float64(nation.FranchiseProduction) > ledger.Cost {
-			surplus, err = nativeReadinessIntegerCost(float64(nation.FranchiseProduction)-ledger.Cost, false)
-			if err != nil {
-				return err
-			}
+		if err := applyNativeReadinessSupport(s.ctx, &owned, actor, nil, actual); err != nil {
+			return err
 		}
-		if !nation.NativeEconomy.CapitalIdentity.FirstCity {
-			cost, err := nativeReadinessIntegerCost(ledger.Cost, false)
-			if err != nil {
-				return err
-			}
-			// No arbitrary annual killer may stand in for the still-unjoined positive
-			// source disband/SLIC/death event chain. Definite no-kill is exact here.
-			if cost > nation.FranchiseProduction {
-				return ErrNativeSourceTurnCallbacksUnavailable
-			}
-		}
-		if surplus > math.MaxInt32-nation.PublicWorks {
+		if nation.PublicWorks > math.MaxInt32 {
 			return fmt.Errorf("source franchise material pool overflow")
 		}
-		ledger.PercentLastTurn = 0 // mil_total0 => p0, roundedCost0, no city payment loop
-		nation.PublicWorks += surplus
 		nation.FranchiseProduction = 0
 		nation.NativeEconomy.SourceProduction = &NativeSourceProductionState{Version: NativeSourceProductionVersion, TotalProduction: 0, Callback: ref}
 	}

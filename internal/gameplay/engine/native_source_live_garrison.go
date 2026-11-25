@@ -2,9 +2,10 @@ package engine
 
 import (
 	"context"
+	"math"
+
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
-	"math"
 )
 
 func nativeSourceArmyRawStrength(ctx context.Context, state State, actor, id string, r *rules.RuntimeRules) (retail.Strength, error) {
@@ -18,9 +19,10 @@ func nativeSourceArmyRawStrength(ctx context.Context, state State, actor, id str
 			return retail.Strength{}, err
 		}
 		u, known := unitByID(state, id)
-		if !known || u.OwnerID != actor || u.ArmyID != army.ID || u.TransportID != "" || u.InSpace || u.CargoCapacity > 0 || !validNativeUnitHealth(u.NativeHealth) {
+		if !known || u.OwnerID != actor || u.ArmyID != army.ID || u.TransportID != "" || u.InSpace || !validNativeUnitHealth(u.NativeHealth) {
 			return total, ErrNativeSourceTurnCallbacksUnavailable
 		}
+		// Embarked passengers cannot defend the city until they disembark.
 		d, known := r.Unit(u.TypeID)
 		if !known || d.TacticalClass == nil {
 			return total, ErrNativeSourceTurnCallbacksUnavailable
@@ -75,6 +77,9 @@ func applyNativeSourceCurrentGarrisons(s *nativeSourceResolutionSession) error {
 		if !army.NativeOrders.Empty {
 			continue
 		}
+		if len(army.UnitIDs) == 0 {
+			return ErrNativeSourceFrameUnavailable
+		}
 		u, known := unitByID(*s.state, army.UnitIDs[0])
 		if !known {
 			return ErrNativeSourceFrameUnavailable
@@ -86,11 +91,8 @@ func applyNativeSourceCurrentGarrisons(s *nativeSourceResolutionSession) error {
 				break
 			}
 		}
-		if city == nil {
+		if city == nil || city.OwnerID != s.actor {
 			continue
-		}
-		if city.OwnerID != s.actor {
-			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 		strength, err := nativeSourceArmyRawStrength(s.ctx, *s.state, s.actor, id, s.runtime)
 		if err != nil {

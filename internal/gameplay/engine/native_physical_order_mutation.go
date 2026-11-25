@@ -191,6 +191,10 @@ func appendNativePhysicalUnit(state *State, id string, execution *nativeSourceRe
 		if err := execution.runNativeAnnualBarbarianVision(u); err != nil {
 			return err
 		}
+	} else if nativeSourceUnitCtorBound(state, u, execution) && physicalOnMap(*u) && !nativeSourceFundedUnitVisionClosed(*state, u.OwnerID, u.TileID, runtime) {
+		if err := execution.applyMapBirthDiscovery(u, true); err != nil {
+			return err
+		}
 	} else if ruinArmy {
 		if err := execution.runNativeMatchedRuinVision(u); err != nil {
 			return err

@@ -98,16 +98,15 @@ func (session *nativeSourceResolutionSession) checkGaiaPlacement() (bool, error)
 	if !known {
 		return false, ErrNativeSourceFrameUnavailable
 	}
+	buildTowers := false
 	if player.Controller == ControllerAI {
 		canBuild, known, err := nativeCanBuildGaiaTowers(session.ctx, *s, session.actor, session.runtime)
 		if err != nil || !known {
 			return false, err
 		}
-		if canBuild {
-			return false, nil
-		}
+		buildTowers = canBuild
 	}
-	if !nativeSourceRoadPrioritiesDue(ref.PlayerRound) {
+	if !buildTowers && !nativeSourceRoadPrioritiesDue(ref.PlayerRound) {
 		candidate := *s
 		if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackBeginReadiness); err != nil {
 			return false, err
@@ -125,7 +124,12 @@ func (session *nativeSourceResolutionSession) checkGaiaPlacement() (bool, error)
 	if err := ValidateNativeSourceCallbackReference(*trial.state, ref, NativeSourceCallbackBeginGaia, session.actor); err != nil {
 		return false, err
 	}
-	events, err := nativeSourceTilePlacement(trial.ctx, *trial.state, trial.actor, trial.runtime)
+	var events []NativeSourceEvent
+	if buildTowers {
+		events, err = nativeSourceGaiaTowerPlacement(trial.ctx, *trial.state, trial.actor, trial.runtime)
+	} else {
+		events, err = nativeSourceTilePlacement(trial.ctx, *trial.state, trial.actor, trial.runtime)
+	}
 	if err != nil {
 		if errors.Is(err, ErrNativeEconomyUnavailable) {
 			return false, nil

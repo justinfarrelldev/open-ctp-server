@@ -2,37 +2,55 @@ package engine
 
 import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 
-// PlayerEvent::CreateImprovement's Gaia notifications are not implemented by
-// the paid-work body. Prove that branch is inactive before enqueuing or running.
+// Work may change Gaia counters; require the actual construction history.
 func nativeSourceCreateImprovementInputs(s State, actor string, r *rules.RuntimeRules) error {
-	if !nativeTerrainWorkEnabled(r) || !nativeGaiaProfileEnabled(r) || !nativeSourceScriptsExcludeEvent(r, "CreateImprovement") {
+	_, _, err := nativeSourceImprovementGaiaContext(&s, actor, r)
+	if err != nil {
+		return err
+	}
+	if !nativeSourceScriptsExcludeEvent(r, "CreateImprovement") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	n := nationForID(&s, nationForPlayer(s, actor))
+	return nil
+}
+
+func nativeSourceImprovementGaiaContext(s *State, actor string, r *rules.RuntimeRules) (*Nation, int32, error) {
+	if !nativeTerrainWorkEnabled(r) || !nativeGaiaProfileEnabled(r) {
+		return nil, 0, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	n := nationForID(s, nationForPlayer(*s, actor))
 	if n == nil || n.NativeEconomy == nil || n.NativeEconomy.OwnerID != actor || n.NativeEconomy.RulesHash != s.Rules.ContentHash ||
 		n.NativeEconomy.TerrainWork == nil || n.NativeEconomy.Gaia == nil || validateNativeGaiaControllerState(n.NativeEconomy.Gaia) != nil {
-		return ErrNativeSourceTurnCallbacksUnavailable
+		return nil, 0, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	for _, object := range r.NativeWorldUnion.Objects {
-		if object.ID == "ENDGAME_PROCESSING_TOWER" && n.NativeEconomy.Gaia.Towers < object.Gaia.MinNeeded {
-			return nil
+		if object.ID == "ENDGAME_PROCESSING_TOWER" && object.Gaia != nil {
+			return n, object.Gaia.MinNeeded, nil
 		}
 	}
-	return ErrNativeSourceTurnCallbacksUnavailable
+	return nil, 0, ErrNativeSourceTurnCallbacksUnavailable
 }
 
 func validateNativeSourceCreateImprovement(s State, event NativeSourceEvent, r *rules.RuntimeRules) error {
 	if !nativeTerrainWorkEnabled(r) || r.NativePublicWorks == nil || r.NativeCellObjectsVersion != rules.NativeCellObjectsVersion ||
 		!physicalBodyToken(event.SubjectID) || event.Actor != s.NativeSourceTurn.Events.SelectedActor || event.Turn != s.Phase.Turn ||
-		event.PlayerRound <= 0 || !nativeSourceRoadPrioritiesDue(event.PlayerRound) || event.ImprovementSourceIndex < 1 || event.ImprovementSourceIndex > len(r.NativePublicWorks.Records) ||
-		!nativePlainImprovementRecord(r.NativePublicWorks.Records[event.ImprovementSourceIndex-1]) {
+		event.PlayerRound <= 0 || event.ImprovementSourceIndex < 1 || event.ImprovementSourceIndex > len(r.NativePublicWorks.Records) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	record := r.NativePublicWorks.Records[event.ImprovementSourceIndex-1]
+	if nativeGaiaTowerID(r, record.ID) {
+		player, known := playerByIDValue(s, event.Actor)
+		if !known || player.Controller != ControllerAI || !nativeGaiaTowerWorkRecord(r, record) {
+			return ErrNativeSourceFrameUnavailable
+		}
+	} else if !nativeSourceRoadPrioritiesDue(event.PlayerRound) || !nativePlainImprovementRecord(record) {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if _, exists := tileByID(s, event.SubjectID); !exists {
 		return ErrNativeSourceFrameUnavailable
 	}
-	// Placement is a tail of this actor's actual BeginTurn after WorldUnion
-	// and Roads, not a generally admissible terrain command.
+	// Governor and tower placements are tails of this actor's actual BeginTurn
+	// after WorldUnion and Roads, not generally admissible terrain commands.
 	row := nativeDiplomaticParticipantFor(&s, event.Actor)
 	if row == nil || row.WorldUnion == nil || row.WorldUnion.LastCheck == nil {
 		return ErrNativeSourceFrameUnavailable
@@ -64,7 +82,13 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreateImprovement() error
 	if err := nativeSourceCreateImprovementInputs(*trial.state, event.Actor, trial.runtime); err != nil {
 		return err
 	}
-	if err := trial.createNativeGovernorImprovement(event); err != nil {
+	record := trial.runtime.NativePublicWorks.Records[event.ImprovementSourceIndex-1]
+	if nativeGaiaTowerID(trial.runtime, record.ID) {
+		err = trial.createNativeGaiaTower(event, record)
+	} else {
+		err = trial.createNativeGovernorImprovement(event)
+	}
+	if err != nil {
 		return err
 	}
 	return s.publishNativeSourceImprovementTrial(trial, unchanged)

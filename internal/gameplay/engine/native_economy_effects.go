@@ -202,7 +202,7 @@ func nativeAssetEffects(asset rules.NativeEconomyAsset, wonder bool, pipeline ..
 		case "MultiplyTradeRoutes":
 			result.localTradeMultiplier = value
 		// Owner treasury callbacks are executed separately, never added to city trade.
-		case "BonusGold", "GoldPerWaterTradeRoute", "GoldPerInternationalTradeRoute", "GoldPerTelevision":
+		case "RandomAdvanceChance", "OtherCivRandomAdvanceChance", "BonusGold", "GoldPerWaterTradeRoute", "GoldPerInternationalTradeRoute", "GoldPerTelevision":
 			if !wonder {
 				return result, fmt.Errorf("native wonder-only income field on building")
 			}

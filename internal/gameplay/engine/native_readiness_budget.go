@@ -123,9 +123,10 @@ func killNativeReadinessOverBudgetInTrial(ctx context.Context, state *State, act
 			}
 		}
 	}
-	previous := ledger.IgnoreUnsupport
-	ledger.IgnoreUnsupport = true
-	defer func() { ledger.IgnoreUnsupport = previous }()
+	// Let the ordinary departure debit each actual member, including cargo.
+	if ledger.IgnoreUnsupport {
+		return ErrNativeEconomyUnavailable
+	}
 	for _, cohort := range [][]readinessSupportCandidate{normal, professional} {
 		for n := len(cohort) - 1; n >= 0; n-- {
 			if err := ctx.Err(); err != nil {
@@ -139,12 +140,6 @@ func killNativeReadinessOverBudgetInTrial(ctx context.Context, state *State, act
 				return nil
 			}
 			candidate := cohort[n]
-			if !finiteNativeMaterial(ledger.Cost - candidate.cost) {
-				return fmt.Errorf("native budget ledger overflow")
-			}
-			ledger.Cost -= candidate.cost
-			// AI087: source gates actual nonprofessional Kill on owner!=0 AFTER
-			// debiting cost. Fresh shared profile removes the real candidate for0 too.
 			if err := killNativeUnitInTrial(ctx, state, candidate.unitID, NativeUnitDeathNoMaterialSupport, "", runtime); err != nil {
 				return err
 			}
@@ -211,7 +206,7 @@ func applyNativeReadinessSupport(ctx context.Context, state *State, actor string
 		if difference < math.MinInt32 || difference > math.MaxInt32 {
 			return fmt.Errorf("native franchise production overflow")
 		}
-		rounded = int(difference)
+		rounded = max(0, int(difference)) // surplus was credited to public works
 		percent = float64(rounded) / float64(total)
 	}
 	ledger.PercentLastTurn = percent

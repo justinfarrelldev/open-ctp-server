@@ -131,7 +131,7 @@ func recomputeNativeGaiaCoverage(s State, actor string, p *NativeGaiaControllerS
 	}
 	centers := []Tile{}
 	for _, overlay := range s.Overlays {
-		if overlay.OwnerID != actor || overlay.Kind != "improvement" || overlay.Remaining > 0 || overlay.ImprovementID != r.NativeWorldUnion.GaiaTowers.ImprovementID {
+		if overlay.OwnerID != actor || !completedNativeGaiaTower(overlay, r) {
 			continue
 		}
 		tile, ok := tileByID(s, overlay.TileID)
@@ -167,4 +167,16 @@ func recomputeNativeGaiaCoverage(s State, actor string, p *NativeGaiaControllerS
 	}
 	p.Coverage = float32(len(covered)) / float32(s.Topology.Width*s.Topology.Height)
 	return nil
+}
+
+func nativeGaiaSatellite(r *rules.RuntimeRules, id string) bool {
+	if r == nil || r.NativeWorldUnion == nil {
+		return false
+	}
+	for _, row := range r.NativeWorldUnion.Objects {
+		if row.ID == "ENDGAME_POWER_SATELLITE" && row.Gaia != nil && row.Gaia.BuildingID == id {
+			return true
+		}
+	}
+	return false
 }

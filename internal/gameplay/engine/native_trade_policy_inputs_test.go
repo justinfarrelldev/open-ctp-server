@@ -99,7 +99,7 @@ func TestManageGoodsTradeRoutesUsesOnlyPresentlyObservedQuotes(t *testing.T) {
 	}
 	city, _ := cityByID(s, "first-destination")
 	city.NativeEconomy.GoodDistances = nil
-	if _, known, err := prepareNativeGoodsTradePolicy(ctx, s, tradeActor, r); err != nil || known {
+	if in, known, err := prepareNativeGoodsTradePolicy(ctx, s, tradeActor, r); err != nil || !known || len(in.Offers) != 1 || len(in.Offers[0].Destinations) != 0 {
 		t.Fatal("missing authorized quote must not be fabricated", known, err)
 	}
 	// Public relation Contact alone must not bypass the selected source contact getter.

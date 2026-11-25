@@ -522,6 +522,14 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runNativeSourceImprovementProgress(); err != nil {
 				return nil, err
 			}
+		case NativeSourceCallbackKillPop:
+			if err := session.runNativeStarvationEvent(); err != nil {
+				return nil, err
+			}
+		case NativeSourceCallbackGrantAdvance:
+			if err := session.runNativeScienceGrant(); err != nil {
+				return nil, err
+			}
 		case NativeSourceCallbackBeginSupport:
 			if err := session.runSupportEvent(); err != nil {
 				return nil, err

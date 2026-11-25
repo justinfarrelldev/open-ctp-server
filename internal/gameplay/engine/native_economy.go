@@ -634,7 +634,7 @@ func (i *NativeEconomicInspector) City(ctx context.Context, cityID, actor string
 	}
 	for _, effect := range city.Effects {
 		switch effect.Kind {
-		case EffectCapitol, EffectFranchise, EffectTemporaryFullHappiness, EffectHappiness:
+		case EffectWatchful, EffectInjunction, EffectCapitol, EffectFranchise, EffectTemporaryFullHappiness, EffectHappiness:
 		default:
 			return nil, fmt.Errorf("unsupported active native city effect %s", effect.Kind)
 		}

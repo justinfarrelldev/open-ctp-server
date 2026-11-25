@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/diplomacy"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/goalpolicy"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/governorpolicy"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -379,29 +378,21 @@ func nativeSourceGovernorDemandInput(ctx context.Context, state State, actor str
 	if !found {
 		return input, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	required := map[string]bool{}
+
 	freight := map[string]bool{}
-	for role, list := range input.Policy.Roles {
-		for _, id := range list.Units {
-			required[strings.ToLower(id)] = true
-			if retail.UnitRole(role) == retail.RoleFreight {
-				freight[strings.ToLower(id)] = true
-			}
-		}
+	for _, id := range input.Policy.Roles[retail.RoleFreight].Units {
+		freight[strings.ToLower(id)] = true
 	}
 	facts := preparePlayerUnitBuildFacts(state, runtime, actor)
 	for _, unit := range runtime.Units {
 		decision := facts.decide(unit)
-		if required[strings.ToLower(unit.ID)] && !decision.Known {
-			return input, ErrNativeSourceTurnCallbacksUnavailable
-		}
 		movement := float64(0)
 		if unit.NativeMovement != nil {
 			movement = unit.NativeMovement.Maximum
 		} else if freight[strings.ToLower(unit.ID)] {
 			return input, ErrNativeSourceTurnCallbacksUnavailable
 		}
-		input.Units = append(input.Units, retail.GovernorUnit{ID: unit.ID, PlayerCanBuild: decision.CanBuild, ShieldCost: int64(unit.ProductionCost), ShieldHunger: int64(unit.ShieldHunger), FreightPerUnit: movement})
+		input.Units = append(input.Units, retail.GovernorUnit{ID: unit.ID, PlayerCanBuild: decision.Known && decision.CanBuild, ShieldCost: int64(unit.ProductionCost), ShieldHunger: int64(unit.ShieldHunger), FreightPerUnit: movement})
 	}
 	input.Owned = []retail.GovernorOwnedUnit{}
 	for _, id := range units {
@@ -437,54 +428,6 @@ func nativeSourceBusyGovernorInputs(ctx context.Context, state State, actor stri
 	if !ok || (player.Controller != ControllerHuman && player.Controller != ControllerAI) {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	cohort, err := nativeDiplomaticParticipantCohort(state)
-	if err != nil {
-		return err
-	}
-	// Contactlessness is not an agreement-duration proof. Use the actual
-	// source AgreementMatrix declaration history for the queue-clearing gate.
-	if player.Controller == ControllerAI {
-		first, err := nativeSourceFirstTurnOfWar(state, actor, r)
-		if err != nil {
-			return err
-		}
-		if first {
-			return ErrNativeSourceTurnCallbacksUnavailable
-		}
-	}
-	if len(cohort) > 1 && r.NativePlayerContactsVersion != rules.NativePlayerContactsVersion {
-		return ErrNativeSourceTurnCallbacksUnavailable
-	}
-	for _, peer := range cohort {
-		if peer.ID == actor {
-			continue
-		}
-		contact, err := nativeSourceHasContactWith(ctx, state, actor, peer.ID, r)
-		if err != nil {
-			return err
-		}
-		if contact && !nativeSourceGovernorIgnoresContactedPeer(state, actor, peer.ID) {
-			return ErrNativeSourceTurnCallbacksUnavailable
-		}
-	}
-	if _, err := SourceActorUnitRoster(state, actor); err != nil {
-		return err
-	}
-	armies, err := SourceActorArmyRoster(state, actor)
-	if err != nil {
-		return err
-	}
-	for _, id := range armies {
-		a, known := armyByID(&state, id)
-		if !known || a.NativeOrders == nil {
-			return ErrNativeSourceTurnCallbacksUnavailable
-		}
-		if a.NativeOrders.Empty {
-			if _, err := nativeSourceArmyRawStrength(ctx, state, actor, id, r); err != nil {
-				return err
-			}
-		}
-	}
 	n := nationForID(&state, player.NationID)
 	cursor, err := nativeParticipantCursorFor(state, actor, r)
 	if err != nil || cursor == nil || cursor.SourceRound == nil || n == nil || n.NativeEconomy == nil || n.NativeEconomy.SourceProduction == nil || n.NativeEconomy.SourceSupport == nil || n.NativeEconomy.SourceProduction.Callback.PlayerRound != *cursor.SourceRound || n.NativeEconomy.SourceSupport.Callback.PlayerRound != *cursor.SourceRound {
@@ -495,50 +438,18 @@ func nativeSourceBusyGovernorInputs(ctx context.Context, state State, actor stri
 		return err
 	}
 	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		c, _ := cityByID(state, id)
-		// MakeRoomForNewUnits has no body below source's full-cell branch.
-		if c != nil && stackCount(state, c.TileID) >= maxArmySize {
-			return ErrNativeSourceTurnCallbacksUnavailable
-		}
-		// AssignPopulations1485 skips a robot city ONLY at actual cached
-		// sizeIndex0, not because UseGovernor happens to be disabled. The
-		// empty proved unit roster also makes MakeRoomForNewUnits1620 false.
-		if player.Controller == ControllerAI && (c == nil || c.NativeEconomy == nil || c.NativeEconomy.Size == nil || c.NativeEconomy.Size.Index < 0) {
-			return ErrNativeSourceTurnCallbacksUnavailable
-		}
-		if player.Controller == ControllerAI && c != nil && c.NativeEconomy != nil && c.NativeEconomy.Size != nil && c.NativeEconomy.Size.Index > 0 {
-			plan, err := nativeSourcePopulationPlan(ctx, state, actor, id, r)
-			if err != nil {
-				return err
-			}
-			if !plan.Feasible {
-				return ErrNativeSourceTurnCallbacksUnavailable
-			}
-		}
-		if c == nil || c.NativeEconomy == nil || c.NativeEconomy.TurnState == nil || c.NativeEconomy.TurnState.UseGovernor || (c.Governor != nil && c.Governor.Enabled) || c.NativeEconomy.TurnState.LastBegin == nil || c.NativeEconomy.TurnState.LastBegin.PlayerRound != *cursor.SourceRound || c.NativeEconomy.TurnState.LastBuildFront == nil || c.NativeEconomy.TurnState.LastBuildFront.PlayerRound != *cursor.SourceRound {
+		if c == nil || c.NativeEconomy == nil || c.NativeEconomy.TurnState == nil || c.NativeEconomy.TurnState.LastBegin == nil || c.NativeEconomy.TurnState.LastBegin.PlayerRound != *cursor.SourceRound || c.NativeEconomy.TurnState.LastBuildFront == nil || c.NativeEconomy.TurnState.LastBuildFront.PlayerRound != *cursor.SourceRound {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}
 	return nil
 }
 
-// MapAnalysis::GetThreat omits a contacted slot if the actor's effective
-// NEUTRAL predicate is true. At AIFinishBegin, the scheduler's temporary
-// matching caches are inactive; use the actual already-recomputed own regard.
-// No known enemy grid or global arsenal is needed to prove an empty sum.
-func nativeSourceGovernorIgnoresContactedPeer(state State, actor, receiver string) bool {
-	row := nativeDiplomaticParticipantFor(&state, actor)
-	if row == nil || playersAtWar(state, actor, receiver) {
-		return false
-	}
-	p := diplomacy.ParticipantPeerFor(&row.Core, receiver)
-	return p != nil && p.RegardComplete && p.Regard.Effective > diplomacy.DiplomaticColdwarRegard
-}
-
 func applyNativeSourceBusyGarrisons(s *nativeSourceResolutionSession, ref NativeSourceCallbackReference, demand retail.GovernorDemand) error {
-	if err := nativeSourceBusyGovernorInputs(s.ctx, *s.state, s.actor, s.runtime); err != nil {
-		return err
-	}
 	cursor, err := nativeParticipantCursorFor(*s.state, s.actor, s.runtime)
 	if err != nil {
 		return err
@@ -559,11 +470,20 @@ func applyNativeSourceBusyGarrisons(s *nativeSourceResolutionSession, ref Native
 	if err != nil {
 		return err
 	}
+	threat := map[string]int64{}
+	if cursor.MapAnalysis == nil || cursor.MapAnalysis.Callback.PlayerRound != ref.PlayerRound || cursor.MapAnalysis.Callback.ParticipantInvocation != ref.ParticipantInvocation {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	for _, cell := range cursor.MapAnalysis.Cells {
+		threat[cell.TileID] = cell.Values.Threat
+	}
 	for _, id := range ids {
 		c, _ := cityByID(*s.state, id)
-		// The input guard proved every slot excluded by the actual contact
-		// and effective-neutral filters. The sum is zero, not an estimate.
-		garrison, err := retail.ComputeNeededCityGarrison(s.ctx, &policy, int64(c.Specialists["POP_SLAVE"]), retail.GarrisonThreatObservation{Known: true})
+		value, known := threat[c.TileID]
+		if !known {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		garrison, err := retail.ComputeNeededCityGarrison(s.ctx, &policy, int64(c.Specialists["POP_SLAVE"]), retail.GarrisonThreatObservation{Value: float64(value), Known: true, Estimated: true})
 		if err != nil {
 			return err
 		}
@@ -602,10 +522,25 @@ func (s *nativeSourceResolutionSession) runGovernorFinishEvent() error {
 	if err != nil {
 		return err
 	}
-	if err = trial.fillNativeSourceEmptyQueues(input, &demand); err != nil {
+	ids, err := SourceActorCityRoster(*trial.state, trial.actor)
+	if err != nil {
 		return err
 	}
-	player, _ := playerByIDValue(*trial.state, s.actor)
+	player, _ := playerByIDValue(*trial.state, trial.actor)
+	var ranks map[string]retail.CityRanks
+	for _, id := range ids {
+		c, _ := cityByID(*trial.state, id)
+		if nativeGovernorWorksEnabled(c, player) {
+			ranks, err = prepareNativeGovernorRanks(trial.ctx, *trial.state, trial.actor, trial.runtime, ids)
+			if err != nil {
+				return err
+			}
+			break
+		}
+	}
+	if err = trial.fillNativeSourceEmptyQueues(input, &demand, ranks); err != nil {
+		return err
+	}
 	nation := nationForID(trial.state, player.NationID)
 	output := &NativeGovernorDemandState{Callback: ref, Demand: demand}
 	for _, city := range input.Cities {
@@ -620,7 +555,7 @@ func (s *nativeSourceResolutionSession) runGovernorFinishEvent() error {
 			return err
 		}
 	}
-	if err := trial.assignNativeSourcePopulations(ref); err != nil {
+	if err := trial.assignNativeSourcePopulations(ref, ranks); err != nil {
 		return err
 	}
 	// Cityless loops are empty. Disabled human governors skip assignment, not

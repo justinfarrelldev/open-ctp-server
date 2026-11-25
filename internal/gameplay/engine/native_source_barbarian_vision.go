@@ -12,14 +12,22 @@ import (
 // mask, wake and contact writes are on the owned StartNewYear trial. Slot zero
 // cannot enter the normal-empires' greeting branch of Player::ContactMade.
 func (s *nativeSourceResolutionSession) runNativeAnnualBarbarianVision(unit *Unit) error {
+	if !nativeSourceAnnualBarbarianCtorBound(s.state, unit, s) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	return s.applyMapBirthDiscovery(unit, false)
+}
+
+// Mutates only the private birth trial. Funded city births use server geometry
+// and ordinary directional contact, without dispatching desktop greetings.
+func (s *nativeSourceResolutionSession) applyMapBirthDiscovery(unit *Unit, funded bool) error {
 	state, r := s.state, s.runtime
 	grid, catalog := state.Topology, r.NativeUnitVision
-	unavailable := fmt.Errorf("source annual barbarian DoVision: %w", ErrNativeSourceTurnCallbacksUnavailable)
-	if !nativeSourceAnnualBarbarianCtorBound(state, unit, s) || r.NativePlayerContactsVersion != rules.NativePlayerContactsVersion ||
-		catalog == nil || rules.ValidateNativeUnitVision(catalog) != nil || math.Trunc(catalog.MaxRadius) != catalog.MaxRadius || len(catalog.Units) != len(r.Units) ||
-		grid == nil || grid.Validate() != nil || grid.Width > math.MaxInt16 || grid.Height > math.MaxInt16 ||
-		len(state.Wonders) != 0 || len(state.Overlays) != 0 || state.NativeSourceTurn.Wormhole == nil || validateNativeSourceWormhole(*state, r) != nil ||
-		!nativeSourcePlayerScriptsExclude(r, "contact") || !nativeSourcePlayerScriptsExclude(r, "sighted") {
+	unavailable := fmt.Errorf("map birth vision: %w", ErrNativeSourceTurnCallbacksUnavailable)
+	if catalog == nil || len(catalog.Units) != len(r.Units) || rules.ValidateNativeUnitVision(catalog) != nil || grid == nil || grid.Validate() != nil || grid.Width > math.MaxInt16 || grid.Height > math.MaxInt16 {
+		return unavailable
+	}
+	if !funded && (r.NativePlayerContactsVersion != rules.NativePlayerContactsVersion || math.Trunc(catalog.MaxRadius) != catalog.MaxRadius || len(state.Wonders) != 0 || len(state.Overlays) != 0 || state.NativeSourceTurn.Wormhole == nil || validateNativeSourceWormhole(*state, r) != nil || !nativeSourcePlayerScriptsExclude(r, "contact") || !nativeSourcePlayerScriptsExclude(r, "sighted")) {
 		return unavailable
 	}
 	visionRules := make(map[string]rules.NativeUnitVisionRule, len(catalog.Units))
@@ -35,7 +43,7 @@ func (s *nativeSourceResolutionSession) runNativeAnnualBarbarianVision(unit *Uni
 	tiles := make(map[string]*Tile, len(state.Tiles))
 	for i := range state.Tiles {
 		tile := &state.Tiles[i]
-		if tile.NativeEnvironment != nil && tile.NativeEnvironment.Categories != nil && tile.NativeEnvironment.Categories.Installation {
+		if !funded && tile.NativeEnvironment != nil && tile.NativeEnvironment.Categories != nil && tile.NativeEnvironment.Categories.Installation {
 			return unavailable
 		}
 		tiles[tile.ID] = tile
@@ -44,12 +52,12 @@ func (s *nativeSourceResolutionSession) runNativeAnnualBarbarianVision(unit *Uni
 	origin, known := tiles[unit.TileID]
 	owner, ownerKnown := playerByIDValue(*state, unit.OwnerID)
 	unitRule, ruleKnown := visionRules[unit.TypeID]
-	if !known || !validTile(origin) || !ownerKnown || owner.NativeIndex == nil || *owner.NativeIndex != 0 || !ruleKnown || unitRule.CityOrTrader || unit.NativeVision != nil {
+	if !known || !validTile(origin) || !ownerKnown || owner.NativeIndex == nil || *owner.NativeIndex < 0 || *owner.NativeIndex >= rules.OriginalMaxPlayers || (!funded && *owner.NativeIndex != 0) || !ruleKnown || unitRule.CityOrTrader || unit.NativeVision != nil {
 		return unavailable
 	}
-	const barbarianBit uint32 = 1
-	initial := NativeUnitVision{Version: nativeUnitVisionVersion, Direct: barbarianBit, Temporary: barbarianBit, Ever: barbarianBit, Radar: barbarianBit}
-	born := discoverySubject(barbarianBit, unitRule, unitRule.Radius, initial)
+	ownerBit := uint32(1) << uint(*owner.NativeIndex)
+	initial := NativeUnitVision{Version: nativeUnitVisionVersion, Direct: ownerBit, Temporary: ownerBit, Ever: 1 | ownerBit, Radar: ownerBit}
+	born := discoverySubject(ownerBit, unitRule, unitRule.Radius, initial)
 	maxRadius := catalog.MaxRadius + .5
 	wakeByViewer := map[uint32]string{}
 	wakeArmies := map[string]bool{}
@@ -64,7 +72,7 @@ func (s *nativeSourceResolutionSession) runNativeAnnualBarbarianVision(unit *Uni
 		if nativeInitialVisionDefinitelySeparated(*grid, origin.X, origin.Y, tile.X, tile.Y, catalog.MaxRadius) {
 			return nil // Preserve even unknown history when there is no possible pair.
 		}
-		if grid.Shape == topology.Earth && (float64(origin.Y+tile.Y) <= maxRadius || float64(2*(grid.Height-1)-origin.Y-tile.Y) <= maxRadius) {
+		if !funded && grid.Shape == topology.Earth && (float64(origin.Y+tile.Y) <= maxRadius || float64(2*(grid.Height-1)-origin.Y-tile.Y) <= maxRadius) {
 			return unavailable // Positive pole shortcuts need the source tree order/geometry.
 		}
 		dx, dy := grid.Delta(origin.X, origin.Y, tile.X, tile.Y)
@@ -74,7 +82,7 @@ func (s *nativeSourceResolutionSession) runNativeAnnualBarbarianVision(unit *Uni
 		}
 		p, known := playerByIDValue(*state, actor)
 		v, ruleKnown := visionRules[kind]
-		if !known || p.NativeIndex == nil || *p.NativeIndex <= 0 || *p.NativeIndex >= rules.OriginalMaxPlayers || !ruleKnown || v.CityOrTrader != (city != nil) || vision == nil || vision.Version != nativeUnitVisionVersion {
+		if !known || p.NativeIndex == nil || *p.NativeIndex < 0 || (!funded && *p.NativeIndex == 0) || *p.NativeIndex >= rules.OriginalMaxPlayers || !ruleKnown || v.CityOrTrader != (city != nil) || vision == nil || vision.Version != nativeUnitVisionVersion {
 			return unavailable
 		}
 		bit := uint32(1) << uint(*p.NativeIndex)
@@ -88,7 +96,7 @@ func (s *nativeSourceResolutionSession) runNativeAnnualBarbarianVision(unit *Uni
 		// DoVision can wake only the first detector per foreign owner. Refuse
 		// absent quadtree order when plausible first detectors could wake different armies.
 		if distance <= int64((radius+.5)*(radius+.5)) && v.CanSee&unitRule.VisionClass != 0 {
-			if previous, seen := wakeByViewer[bit]; seen && previous != sleepingArmy {
+			if previous, seen := wakeByViewer[bit]; !funded && seen && previous != sleepingArmy {
 				return unavailable
 			}
 			wakeByViewer[bit] = sleepingArmy
@@ -108,9 +116,9 @@ func (s *nativeSourceResolutionSession) runNativeAnnualBarbarianVision(unit *Uni
 				*me.NativeParticipant.ContactedPlayers |= bit
 			}
 			if seenByPeer {
-				*them.NativeParticipant.ContactedPlayers |= barbarianBit
+				*them.NativeParticipant.ContactedPlayers |= ownerBit
 			}
-			if *me.NativeParticipant.ContactedPlayers&bit != 0 && *them.NativeParticipant.ContactedPlayers&barbarianBit != 0 {
+			if *me.NativeParticipant.ContactedPlayers&bit != 0 && *them.NativeParticipant.ContactedPlayers&ownerBit != 0 {
 				ensureRelation(state, owner.ID, actor).Contact = true
 			}
 		}
@@ -159,6 +167,44 @@ func (s *nativeSourceResolutionSession) runNativeAnnualBarbarianVision(unit *Uni
 			u.Asleep = false
 		}
 	}
+	if funded {
+		// Radar and installations disclose eligible map units, not every stealth class.
+		for _, p := range state.Players {
+			if p.ID == unit.OwnerID {
+				continue
+			}
+			seen := unitRule.VisionClass&1 != 0 && !hasEffect(unit.Effects, EffectInvisibleForGlobeSat) && HasActiveWonderEffect(*state, p.ID, EffectGlobalRadar)
+			seen = seen || installationDetectsUnit(*state, p.ID, *origin, unitRule.VisionClass)
+			if seen {
+				if p.NativeIndex == nil || *p.NativeIndex < 0 || *p.NativeIndex >= 32 {
+					return unavailable
+				}
+				bit := uint32(1) << uint(*p.NativeIndex)
+				born.vision.Temporary |= bit
+				born.vision.Ever |= bit
+			}
+		}
+	}
 	unit.NativeVision = &born.vision
 	return nil
+}
+
+func installationDetectsUnit(state State, actor string, origin Tile, class uint32) bool {
+	for _, o := range state.Overlays {
+		if o.OwnerID != actor || o.Kind != "improvement" || o.Remaining != 0 {
+			continue
+		}
+		radius := max(o.VisionRange, o.RadarRange)
+		if o.ListeningPost {
+			radius = max(radius, 2)
+		}
+		tile, ok := tileByID(state, o.TileID)
+		if radius <= 0 || !ok || state.TileDistance(origin, tile) > radius {
+			continue
+		}
+		if class&1 != 0 || class&2 != 0 && containsString(o.CanSee, "Underwater") || class&4 != 0 && containsString(o.CanSee, "Stealth") {
+			return true
+		}
+	}
+	return false
 }

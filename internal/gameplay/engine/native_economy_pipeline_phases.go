@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"math"
 )
 
@@ -60,27 +61,17 @@ func (c *nativeAnnualContext) prepareProduction(ids []string) error {
 		if err := refreshNativePipelineHappiness(c.state, c.inspector, city, true); err != nil {
 			return err
 		}
-		city.Rioting = false
-		happy := city.NativeEconomy.Happiness
-		level := c.inspector.runtime.NativeEconomy.Constants.RiotLevel
-		if happy < float64(level) {
-			if c.state.RetailRNG == nil {
-				return fmt.Errorf("native riot requires actual global RNG")
-			}
-			difficulty := c.inspector.runtime.DifficultyEffects()
-			if difficulty == nil {
-				return ErrNativeEconomyUnavailable
-			}
-			city.Rioting = float64(c.state.RetailRNG.Next(100)) < (float64(level)-happy)*difficulty.RiotChance
+		if err := rollNativeCityRiot(c.state, city, c.inspector.runtime); err != nil {
+			return err
 		}
 	}
-	return c.collectProductionAndPay(ids, true)
+	return c.collectProductionAndPay(ids)
 }
 
 // Shared CollectResources/ProcessProduction/federal-payment body. The typed
 // source event has ALREADY run every first-pass city callback; never rerun those
 // or start a second income/year context here.
-func (c *nativeAnnualContext) collectProductionAndPay(ids []string, allowBudgetDeath bool) error {
+func (c *nativeAnnualContext) collectProductionAndPay(ids []string) error {
 	if c.production == nil {
 		c.production = map[string]NativeCityEconomicResult{}
 	} else {
@@ -118,7 +109,7 @@ func (c *nativeAnnualContext) collectProductionAndPay(ids []string, allowBudgetD
 		}
 		c.production[id] = *result
 		c.totalProduction += int64(result.NetProduction)
-		if !allowBudgetDeath && (c.totalProduction < math.MinInt32 || c.totalProduction > math.MaxInt32) {
+		if c.totalProduction < math.MinInt32 || c.totalProduction > math.MaxInt32 {
 			return fmt.Errorf("source total production exceeds int32")
 		}
 		city.Yields = result.Yield()
@@ -133,23 +124,6 @@ func (c *nativeAnnualContext) collectProductionAndPay(ids []string, allowBudgetD
 	if nativeMaterialEnabled(c.inspector.runtime) {
 		if c.actor == "" {
 			return fmt.Errorf("native retained readiness requires actual own player callback")
-		}
-		if !allowBudgetDeath {
-			nation := nationForID(c.state, nationForPlayer(*c.state, c.actor))
-			ledger, _, _, err := nativeMaterialForActor(*c.state, c.actor)
-			if err != nil {
-				return err
-			}
-			if nation == nil || nation.NativeEconomy == nil || nation.NativeEconomy.CapitalIdentity == nil {
-				return ErrNativeEconomyUnavailable
-			}
-			cost, err := nativeReadinessIntegerCost(ledger.Cost, false)
-			if err != nil {
-				return err
-			}
-			if !nation.NativeEconomy.CapitalIdentity.FirstCity && int64(cost) > c.totalProduction+int64(nation.FranchiseProduction) {
-				return ErrNativeSourceTurnCallbacksUnavailable
-			}
 		}
 		if err := applyNativeReadinessSupport(c.ctx, c.state, c.actor, ids, c.inspector.runtime); err != nil {
 			return err
@@ -203,6 +177,23 @@ func refreshNativePipelinePostCityHappiness(state *State, runtimeInspector *Nati
 		if err := refreshNativePipelineHappiness(state, runtimeInspector, city, false); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func rollNativeCityRiot(state *State, city *City, r *rules.RuntimeRules) error {
+	city.Rioting = false
+	happy := city.NativeEconomy.Happiness
+	level := r.NativeEconomy.Constants.RiotLevel
+	if happy < float64(level) {
+		if state.RetailRNG == nil {
+			return fmt.Errorf("native riot requires actual global RNG")
+		}
+		difficulty := r.DifficultyEffects()
+		if difficulty == nil {
+			return ErrNativeEconomyUnavailable
+		}
+		city.Rioting = float64(state.RetailRNG.Next(100)) < (float64(level)-happy)*difficulty.RiotChance
 	}
 	return nil
 }

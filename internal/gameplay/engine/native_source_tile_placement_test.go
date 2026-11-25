@@ -38,6 +38,8 @@ func governorPublicWorksFixture(t *testing.T, materials, maxEval int, round int3
 		r.NativeWorldUnion, err = rules.CompileNativeWorldUnion([]byte(`ENDGAME_PROCESSING_TOWER {
 TerrainImprovement TILEIMP_TOWER
 MinNeeded 3
+MinRadius 1
+MaxRadius 1
 }
 ENDGAME_GAIA_COMPUTER {} ENDGAME_POWER_SATELLITE {}`))
 		if err != nil {
@@ -45,7 +47,7 @@ ENDGAME_GAIA_COMPUTER {} ENDGAME_POWER_SATELLITE {}`))
 		}
 		r.TerrainImprovements = append(r.TerrainImprovements, rules.RuntimeTerrainImprovementDefinition{ID: "TILEIMP_TOWER"})
 		r.NativeConnectivity.Improvements = append(r.NativeConnectivity.Improvements, rules.NativeConnectivityImprovement{ID: "TILEIMP_TOWER"})
-		r.NativePublicWorks.Records = append(r.NativePublicWorks.Records, rules.NativePublicWorksRecord{ID: "TILEIMP_TOWER", CanSee: []string{}, CantBuildOn: []string{}, Effects: []rules.NativePublicWorksEffect{}, Flags: []string{}, Default: &rules.NativePublicWorksEffect{Terrains: []string{}, Flags: []string{"Endgame"}, ObsoleteAdvances: []string{}, EnableAdvance: "ADVANCE_TOWERS", Cost: 1, Turns: 1}})
+		r.NativePublicWorks.Records = append(r.NativePublicWorks.Records, rules.NativePublicWorksRecord{ID: "TILEIMP_TOWER", CanSee: []string{}, CantBuildOn: []string{}, Effects: []rules.NativePublicWorksEffect{}, Flags: []string{}, Default: &rules.NativePublicWorksEffect{Terrains: []string{}, Flags: []string{"Endgame"}, ObsoleteAdvances: []string{}, EnableAdvance: "ADVANCE_TOWERS", Cost: 3000, Turns: 2, VisionRange: 2, RadarRange: 2}})
 		for i := range r.TerrainImprovements {
 			d := &r.TerrainImprovements[i]
 			if d.ID == "DUP" || d.ID == "ROAD" {

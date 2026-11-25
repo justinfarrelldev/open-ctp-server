@@ -78,5 +78,59 @@ func destroyWonderAt(s *State, index int, r *rules.RuntimeRules) error {
 		return err
 	}
 	s.Wonders[index].Destroyed = true
+	return refreshLostWonderEffects(s, wonder, r)
+}
+
+func refreshLostWonderEffects(s *State, wonder Wonder, r *rules.RuntimeRules) error {
+	if err := refreshWonderReadiness(s, wonder, r); err != nil {
+		return err
+	}
+	if hasEffect(wonder.Effects, EffectIncreaseHP) {
+		for _, p := range s.Players {
+			if wonder.Scope == "global" || p.ID == wonder.OwnerID {
+				if err := refreshNativeUnitHealthMaximums(s, p.ID, r); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// Reprice existing forces when a support wonder changes. The current cost is
+// for all supported physical units, including embarked passengers.
+func refreshWonderReadiness(s *State, w Wonder, r *rules.RuntimeRules) error {
+	if !nativeMaterialEnabled(r) || !hasEffect(w.Effects, EffectReduceReadinessCost) {
+		return nil
+	}
+	for _, p := range s.Players {
+		if p.ID != w.OwnerID && w.Scope != "global" {
+			continue
+		}
+		ledger, ready, _, err := nativeMaterialForActor(*s, p.ID)
+		if err != nil {
+			return err
+		}
+		ids, err := SourceActorUnitRoster(*s, p.ID)
+		if err != nil {
+			return err
+		}
+		total := 0.0
+		for _, id := range ids {
+			u, ok := unitByID(*s, id)
+			if !ok {
+				return ErrNativeEconomyUnavailable
+			}
+			cost, err := nativeSupportCost(*s, *u, ready.Level, r)
+			if err != nil {
+				return err
+			}
+			total += cost
+		}
+		if !finiteNativeMaterial(total) || total < 0 {
+			return ErrNativeEconomyUnavailable
+		}
+		ledger.Cost = total
+	}
 	return nil
 }

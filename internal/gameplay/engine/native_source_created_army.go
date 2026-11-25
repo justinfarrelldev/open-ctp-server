@@ -135,8 +135,12 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreatedArmy() error {
 	if !known {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if err := nativeCreatedArmyEscortAdmission(trial.ctx, *trial.state, s.actor, d.NativeSettlement, trial.runtime); err != nil {
-		return err
+	// A funded settler is already safe in its own city; its next move and
+	// escort assignment belong to the ordinary scheduler, not production.
+	if !nativePendingCityCreatedArmy(*trial.state, e.Actor, e.SubjectID, e.Serial) {
+		if err := nativeCreatedArmyEscortAdmission(trial.ctx, *trial.state, s.actor, d.NativeSettlement, trial.runtime); err != nil {
+			return err
+		}
 	}
 	program, err := trial.runtime.NativeController.Program()
 	if err != nil {

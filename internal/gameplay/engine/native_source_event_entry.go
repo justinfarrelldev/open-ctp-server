@@ -94,6 +94,10 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 		callback = NativeSourceCallbackPlayerEnd
 	case NativeSourceEventKillTradeRoute:
 		callback = NativeSourceCallbackKillTradeRoute
+	case NativeSourceEventKillPop:
+		callback = NativeSourceCallbackKillPop
+	case NativeSourceEventGrantAdvance:
+		callback = NativeSourceCallbackGrantAdvance
 	case NativeSourceEventSendGood:
 		callback = NativeSourceCallbackSendGood
 	case NativeSourceEventBuyFront:

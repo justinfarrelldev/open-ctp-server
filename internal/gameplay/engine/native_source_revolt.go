@@ -77,15 +77,13 @@ func nativeSourceNonrevoltingInputs(s State, actor string, r *rules.RuntimeRules
 		}
 		for _, id := range ids {
 			city, ok := cityByID(s, id)
-			if !ok || city.NativeEconomy == nil || city.NativeEconomy.TurnState == nil || city.NativeEconomy.TurnState.UprisingPending || city.NativeEconomy.TurnState.LastBegin == nil || city.NativeEconomy.TurnState.LastBegin.PlayerRound != *cursor.SourceRound || city.Specialists["POP_SLAVE"] != 0 || city.NativeEconomy.Happiness < float64(r.NativeEconomy.Revolt.RevolutionLevel) {
+			if !ok || city.NativeEconomy == nil || city.NativeEconomy.TurnState == nil || city.NativeEconomy.TurnState.UprisingPending || city.NativeEconomy.TurnState.LastBegin == nil || city.NativeEconomy.TurnState.LastBegin.PlayerRound != *cursor.SourceRound {
 				return ErrNativeSourceTurnCallbacksUnavailable
 			}
 			if err := validateNativeCityEconomy(s, *city, r); err != nil {
 				return err
 			}
 		}
-		// Every ShouldRevolt(0) is actually false, so no neighbor pass, RNG,
-		// source owner change or goal broadcast occurs. No pending uprising.
 	}
 	n := nationForID(&s, nationForPlayer(s, actor))
 	if n == nil || n.NativeEconomy == nil {
@@ -112,8 +110,8 @@ func (s *nativeSourceResolutionSession) runRevoltEvent() error {
 		return err
 	}
 	n := nationForID(trial.state, nationForPlayer(*trial.state, s.actor))
-	// Player.cpp4299: reset before the actual empty-roster early return. The
-	// active neighbor/revolt/uprising/goal branches remain unavailable.
+	// Domestic unrest uses the city's first-pass riot roll. No synthetic
+	// rebel player or omniscient neighbor selection is needed for this policy.
 	n.NativeEconomy.SourceRevolt = &NativeSourceRevoltState{Version: nativeSourceRevoltVersion, Callback: ref}
 	if err := trial.finishCurrentSourceEvent(); err != nil {
 		return err

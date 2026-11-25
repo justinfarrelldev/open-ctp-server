@@ -12,6 +12,7 @@ const nativeCityTurnVersion = "ctp2-source-city-turn-state-v1"
 // Actual CityData construction/turn fields. Optional historical absence is
 // unknown, not evidence that a flag, timer or message was never set.
 type NativeCityTurnState struct {
+	StarvationSerial         uint64                         `json:"starvation_serial,omitempty"`
 	BuildingBuild            *NativeSourceBuildingBuild     `json:"building_build,omitempty"`
 	UnitBuild                *NativeSourceUnitBuild         `json:"unit_build,omitempty"`
 	PendingAIRush            *NativeSourceAIRushBuy         `json:"pending_ai_rush,omitempty"`
@@ -96,6 +97,9 @@ func validateNativeCityTurnState(s State, city City, r *rules.RuntimeRules) erro
 	p := city.NativeEconomy.TurnState
 	if r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || p.Version != nativeCityTurnVersion || p.CityID != city.ID || p.PendingSaleIndex < -1 || p.WonderStarted < 0 || p.WonderStopped < 0 || p.WonderComplete < 0 || math.IsNaN(p.DefensiveBonus) || math.IsInf(p.DefensiveBonus, 0) || p.CurrentGarrison < 0 || p.NeededGarrison < 0 || p.CurrentGarrisonStrength < 0 || p.NeededGarrisonStrength < 0 || math.IsNaN(p.CurrentGarrisonStrength) || math.IsInf(p.CurrentGarrisonStrength, 0) || math.IsNaN(p.NeededGarrisonStrength) || math.IsInf(p.NeededGarrisonStrength, 0) {
 		return ErrNativeEconomyUnavailable
+	}
+	if p.StarvationSerial != 0 && (s.NativeSourceTurn == nil || s.NativeSourceTurn.Events == nil || p.LastBegin == nil || !nativeSourceBuildingEventPending(s, city, p.StarvationSerial, NativeSourceEventKillPop, *p.LastBegin)) {
+		return ErrNativeSourceFrameUnavailable
 	}
 	if b, u := p.BuildingBuild, p.UnitBuild; b != nil && u != nil {
 		for _, serial := range []uint64{u.CreateSerial, u.CreatedArmySerial, u.ZeroSerials[0], u.ZeroSerials[1]} {

@@ -702,19 +702,10 @@ func advanceResearch(state *State, runtime *rules.RuntimeRules) error {
 			if nation.ResearchProgress < cost {
 				break
 			}
-			if err := recordNativeAdvanceKnowledge(state, nation, advance, runtime); err != nil {
-				return err
-			}
 			nation.ResearchProgress -= cost
-			nation.Advances = append(nation.Advances, advance.ID)
-			sort.Strings(nation.Advances)
-			maybeEnterAdvanceAge(nation, advance, *runtime)
-			applyAdvanceTriggerFeat(state, nation, advance, runtime)
-			clearCompletedResearchGoal(nation)
-			if err := recordNativeResearchDiscovery(state, nation, runtime, advance.ID); err != nil {
+			if err := grantNativeResearchAdvance(state, nation, runtime, advance.ID); err != nil {
 				return err
 			}
-			nation.ResearchTargetID = nextResearchAdvance(*nation, *runtime)
 			if nation.ResearchTargetID == "" {
 				nation.ResearchProgress = 0
 			}
@@ -867,7 +858,8 @@ func wonderGoldForPlayerWithRules(state State, playerID string, runtime *rules.R
 	tvGold := ownerWonderEffectSum(state, playerID, EffectGoldPerTelevision)
 	if tvGold > 0 {
 		for _, city := range state.Cities {
-			if city.OwnerID == playerID || city.Population <= 0 || !cityHasTelevision(state, city) {
+			// Native broadcasts earn from domestic receivers, not a hidden world census.
+			if (city.OwnerID == playerID) != ownedRoutesOnly || city.Population <= 0 || !cityHasTelevision(state, city) {
 				continue
 			}
 			gold += tvGold * city.Population

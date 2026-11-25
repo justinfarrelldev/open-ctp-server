@@ -134,7 +134,7 @@ func nativeSourceFundedUnitInputs(state State, event NativeSourceEvent, r *rules
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	d, known := r.Unit(head.ID)
-	if !known || d.SourceIndex < 1 || d.TransportCapacity != 0 || d.MaxFuel != 0 || d.NativeBegin == nil {
+	if !known || d.SourceIndex < 1 || d.NativeBegin == nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	if !nativeSourceScriptsExcludeEvent(r, "CreateUnit") || !nativeSourceScriptsExcludeEvent(r, "ZeroProduction") || !nativeSourceUnitCompletionMessagesClosed(r) {
@@ -146,7 +146,7 @@ func nativeSourceFundedUnitInputs(state State, event NativeSourceEvent, r *rules
 		}
 		return nativeTradeHeader(state, r)
 	}
-	if d.Domain != DomainLand || !nativeSourcePlayerScriptsExclude(r, "CreatedArmy") || stackCount(state, c.TileID) >= maxArmySize || !nativeSourceFundedUnitVisionClosed(state, event.Actor, c.TileID, r) {
+	if !nativeSourcePlayerScriptsExclude(r, "CreatedArmy") || stackCount(state, c.TileID) >= maxArmySize {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	if runtimeUnitDefinitionHasEffect(d, EffectBuildingRemovesPopulation) {

@@ -2,22 +2,22 @@ package engine
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"math"
 	"reflect"
-	"strings"
+	"strconv"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 const nativeSourceSupportVersion = "ctp2-source-empty-support-v1"
 
-// The actual WonderTracker::RecomputeIsBuilding assignment at BeginSupport.
-// The historical version string remains readable. Supported callbacks have no
-// owned wonder/queued-wonder contribution and zero pact science; owned cities
-// must have completed their real CityBegin/BuildFront, not forecast values.
-// This state is never inferred on load or used as whole-turn admission.
+// BeginSupport records the owned wonder queue mask and, until consumed,
+// the identity of the one deferred discovery paid for by this callback.
 type NativeSourceSupportState struct {
+	GrantSerial     uint64                        `json:"grant_serial,omitempty"`
+	GrantAdvanceID  string                        `json:"grant_advance_id,omitempty"`
 	Version         string                        `json:"version"`
 	BuildingWonders uint64                        `json:"building_wonders"`
 	Callback        NativeSourceCallbackReference `json:"callback"`
@@ -29,7 +29,7 @@ func (p *NativeSourceSupportState) UnmarshalJSON(raw []byte) error {
 	if err := decodeNativeEconomyCache(raw, &next); err != nil {
 		return err
 	}
-	if next.Version != nativeSourceSupportVersion || next.BuildingWonders != 0 {
+	if next.Version != nativeSourceSupportVersion || (next.GrantSerial == 0) != (next.GrantAdvanceID == "") {
 		return fmt.Errorf("unsupported source support history")
 	}
 	*p = NativeSourceSupportState(next)
@@ -45,63 +45,54 @@ func validateNativeSourceSupport(state State, n Nation, r *rules.RuntimeRules) e
 	if err != nil || cursor == nil || cursor.SourceRound == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || p.Version != nativeSourceSupportVersion || p.BuildingWonders != 0 || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || ref.Actor != n.NativeEconomy.OwnerID || ref.EventActor != ref.Actor || ref.EventKind != NativeSourceEventBeginSupport || ref.Callback != NativeSourceCallbackBeginSupport || ref.FrameStage != NativeSourceStageCallback || ref.FrameTurn < n.NativeEconomy.CreatedTurn || ref.FrameTurn > state.Phase.Turn || ref.PlayerRound < 1 || ref.PlayerRound > *cursor.SourceRound || ref.EventSerial == 0 || ref.FrameGeneration == 0 || ref.ParticipantInvocation == 0 {
+	if r == nil || r.NativeEconomy == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || p.Version != nativeSourceSupportVersion || (len(r.NativeEconomy.Wonders) < 64 && p.BuildingWonders>>len(r.NativeEconomy.Wonders) != 0) || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || ref.Actor != n.NativeEconomy.OwnerID || ref.EventActor != ref.Actor || ref.EventKind != NativeSourceEventBeginSupport || ref.Callback != NativeSourceCallbackBeginSupport || ref.FrameStage != NativeSourceStageCallback || ref.FrameTurn < n.NativeEconomy.CreatedTurn || ref.FrameTurn > state.Phase.Turn || ref.PlayerRound < 1 || ref.PlayerRound > *cursor.SourceRound || ref.EventSerial == 0 || ref.FrameGeneration == 0 || ref.ParticipantInvocation == 0 {
 		return fmt.Errorf("unbound source support history")
 	}
-	return validateNativeAllCitiesReferenceHistory(state.NativeSourceTurn, r, cursor, &ref)
+	if err := validateNativeAllCitiesReferenceHistory(state.NativeSourceTurn, r, cursor, &ref); err != nil {
+		return err
+	}
+	if (p.GrantSerial == 0) != (p.GrantAdvanceID == "") {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if p.GrantSerial != 0 {
+		q := state.NativeSourceTurn.Events
+		if q == nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		matches := func(e NativeSourceEvent) bool {
+			return e.Kind == NativeSourceEventGrantAdvance && e.Serial == p.GrantSerial && validateNativeScienceGrant(state, e, r) == nil
+		}
+		if q.Current != nil && matches(*q.Current) {
+			return nil
+		}
+		for _, e := range q.Queue {
+			if matches(e) {
+				return nil
+			}
+		}
+		return ErrNativeSourceFrameUnavailable
+	}
+	return nil
 }
 
-// Prove the source's real closed branch BEFORE publishing Current. No current
-// foreign science exists when the world is cityless, or when the actor has no
-// active research pact. No wonder modifier can draw RNG. The shared
-// controller-neutral price (or retained legacy human price)
-// is strictly positive, so zero bank+zero income cannot enqueue GrantAdvance.
-// Positive own science is accepted only after real source city callbacks and
-// only when no deferred grant is needed. Foreign pacts, legacy AI multipliers,
-// wonder RNG and GrantAdvance still require their actual producers.
 func nativeSourceSupportInputs(state State, actor string, r *rules.RuntimeRules) error {
 	_, _, err := nativeSourceActualSupportScience(state, actor, r)
 	return err
 }
 
-func nativeSourceEmptySupportPrice(state State, actor string, r *rules.RuntimeRules) (int32, error) {
-	return nativeSourceSupportPrice(state, actor, r, false)
-}
-
-func nativeSourceSupportPrice(state State, actor string, r *rules.RuntimeRules, completedCities bool) (int32, error) {
+func nativeSourceSupportPrice(state State, actor string, r *rules.RuntimeRules) (int32, error) {
 	if r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 		return 0, ErrNativeSourceFrameUnavailable
 	}
-	if r.CombatModifierAbsence == nil || rules.ValidateCombatModifierAbsence(r.CombatModifierAbsence) != nil {
+	if !nativeSourceScriptsExcludeEvent(r, "BeginTurnSupport") {
 		return 0, ErrNativeSourceTurnCallbacksUnavailable
-	}
-	for _, f := range r.CombatModifierAbsence.Files {
-		if strings.Contains(strings.ToLower(f.Source), "beginturnsupport") {
-			return 0, ErrNativeSourceTurnCallbacksUnavailable
-		}
 	}
 	player, known := playerByIDValue(state, actor)
 	if !known || (player.Controller != ControllerHuman && player.Controller != ControllerAI) {
 		return 0, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	cities, err := SourceActorCityRoster(state, actor)
-	if err != nil || (!completedCities && len(cities) != 0) {
+	if (r.DiplomaticCommandsVersion != "" && state.DiplomaticProtocol == nil && len(state.Cities) > 0) || validateDiplomaticProtocol(state) != nil {
 		return 0, ErrNativeSourceTurnCallbacksUnavailable
-	}
-	if len(state.Cities) != 0 {
-		// WonderTracker::RecomputeIsBuilding and Player::BeginTurnScience
-		// traverse OWN cities. Foreign city science is read only behind an
-		// active AgreementMatrix research pact (Sci.cpp71–97). Prove the
-		// negative from complete current protocol history, never from absent
-		// diplomacy data or a foreign-city census projected to the AI.
-		if state.DiplomaticProtocol == nil || validateDiplomaticProtocol(state) != nil {
-			return 0, ErrNativeSourceTurnCallbacksUnavailable
-		}
-		for _, pact := range state.DiplomaticProtocol.Pacts {
-			if pact.Kind == "research-pact" && pact.EndedTurn == nil && (pact.A == actor || pact.B == actor) {
-				return 0, ErrNativeSourceTurnCallbacksUnavailable
-			}
-		}
 	}
 	n := nationForID(&state, nationForPlayer(state, actor))
 	if n == nil || n.NativeEconomy == nil || n.NativeEconomy.Knowledge == nil || n.NativeEconomy.GoldStats == nil {
@@ -113,17 +104,15 @@ func nativeSourceSupportPrice(state State, actor string, r *rules.RuntimeRules, 
 	if err := validateNativeGoldStats(state, *n, r); err != nil {
 		return 0, err
 	}
-	if n.ResearchProgress < 0 || n.ResearchProgress > math.MaxInt32 || (!completedCities && n.ResearchProgress != 0) {
+	if n.ResearchProgress < 0 || n.ResearchProgress > math.MaxInt32 {
 		return 0, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	for _, w := range state.Wonders {
-		if w.OwnerID == actor {
-			return 0, ErrNativeSourceTurnCallbacksUnavailable
-		}
-	}
+	if n.ResearchTargetID == "" {
+		return 0, nil
+	} // No active research: record output, never grant an invalid DB row.
 	advance, known := r.Advance(n.ResearchTargetID)
 	d := r.DifficultyEffects()
-	if !known || advance.Cost <= 0 || advance.Cost > math.MaxInt32 || d == nil || d.ScienceHandicap < 0 || math.IsNaN(d.HumanScienceBonus) || math.IsInf(d.HumanScienceBonus, 0) || d.HumanScienceBonus <= -1 {
+	if !known || containsString(n.Advances, advance.ID) || advance.Cost <= 0 || advance.Cost > math.MaxInt32 || d == nil || d.ScienceHandicap < 0 || math.IsNaN(d.HumanScienceBonus) || math.IsInf(d.HumanScienceBonus, 0) || d.HumanScienceBonus <= -1 {
 		return 0, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	if player.Controller == ControllerAI && d.ControllerPolicy != rules.ControllerNeutralDifficultyV1 {
@@ -147,17 +136,13 @@ func nativeSourceSupportPrice(state State, actor string, r *rules.RuntimeRules, 
 }
 
 // Source Player::BeginTurnScience1893 consumes actual completed OWN city
-// science. No private foreign production is read through the research-pact gate.
+// science plus active treaty contributions in the authoritative economy only.
 func nativeSourceActualSupportScience(state State, actor string, r *rules.RuntimeRules) (int32, int32, error) {
 	ids, err := SourceActorCityRoster(state, actor)
 	if err != nil {
 		return 0, 0, err
 	}
-	if len(ids) == 0 {
-		price, err := nativeSourceEmptySupportPrice(state, actor, r)
-		return 0, price, err
-	}
-	price, err := nativeSourceSupportPrice(state, actor, r, true)
+	price, err := nativeSourceSupportPrice(state, actor, r)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -178,20 +163,33 @@ func nativeSourceActualSupportScience(state State, actor string, r *rules.Runtim
 		if p.LastBegin.PlayerRound != *cursor.SourceRound || p.LastBuildFront.PlayerRound != *cursor.SourceRound || p.LastBegin.FrameTurn != state.Phase.Turn || p.LastBuildFront.FrameGeneration >= state.NativeSourceTurn.Generation || city.NativeEconomy.Science < 0 {
 			return 0, 0, ErrNativeSourceTurnCallbacksUnavailable
 		}
-		if len(city.Queue) != 0 && city.Queue[0].Kind == ProductionWonder {
-			return 0, 0, ErrNativeSourceTurnCallbacksUnavailable
-		}
 		science += int64(city.NativeEconomy.Science)
 		if science > math.MaxInt32 {
 			return 0, 0, fmt.Errorf("source city science aggregate overflow")
 		}
+	}
+	// A treaty improves domestic research productivity. Its dividend uses the
+	// same pre-treaty base for every partner, never a hidden foreign city census.
+	domestic := science
+	if state.DiplomaticProtocol != nil {
+		for _, pact := range state.DiplomaticProtocol.Pacts {
+			if pact.Kind == "research-pact" && pact.EndedTurn == nil && (pact.A == actor || pact.B == actor) {
+				science += domestic / 20
+				if science > math.MaxInt32 {
+					return 0, 0, ErrNativeEconomyUnavailable
+				}
+			}
+		}
+	}
+	if price == 0 {
+		return int32(science), price, nil
 	}
 	n := nationForID(&state, nationForPlayer(state, actor))
 	_, grant, err := nativeSourceScienceBalance(int32(n.ResearchProgress), int32(science), price, false)
 	if err != nil {
 		return 0, 0, err
 	}
-	if grant {
+	if grant && !nativeSourceScriptsExcludeEvent(r, "GrantAdvance") {
 		return 0, 0, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	return int32(science), price, nil
@@ -224,16 +222,55 @@ func (s *nativeSourceResolutionSession) runSupportEvent() error {
 		return err
 	}
 	n := nationForID(trial.state, nationForPlayer(*trial.state, s.actor))
-	// Player::BeginTurnWonders: CalcWonderGold=0; reset this owner's queued
-	// wonder mask. BeginTurnScience sums actual completed own city science;
-	// only the proved empty-pact/no-grant branch is supported here.
-	next, grant, err := nativeSourceScienceBalance(int32(n.ResearchProgress), delta, price, false)
-	if err != nil || grant {
-		return ErrNativeSourceTurnCallbacksUnavailable
+	randomGrant := false
+	if price > 0 {
+		randomGrant, err = rollNativeSupportDiscovery(trial.state, s.actor, s.runtime)
+		if err != nil {
+			return err
+		}
+	}
+	next, grant, err := nativeSourceScienceBalance(int32(n.ResearchProgress), delta, price, randomGrant)
+	if err != nil {
+		return err
+	}
+	if n.ResearchTargetID == "" {
+		grant = false
+		next = 0
 	}
 	n.ResearchProgress = int(next)
+	gold := wonderGoldForPlayerWithRules(*trial.state, s.actor, s.runtime)
+	if gold < 0 || gold > math.MaxInt32-n.Gold {
+		return ErrNativeEconomyUnavailable
+	}
+	n.Gold += gold
 	n.NativeEconomy.GoldStats.ScienceThisTurn = delta
 	n.NativeEconomy.SourceSupport = &NativeSourceSupportState{Version: nativeSourceSupportVersion, Callback: ref}
+	for _, city := range trial.state.Cities {
+		if city.OwnerID != s.actor || len(city.Queue) == 0 || city.Queue[0].Kind != ProductionWonder {
+			continue
+		}
+		found := false
+		for i, w := range trial.runtime.NativeEconomy.Wonders {
+			if w.ID == city.Queue[0].ID && i < 64 {
+				n.NativeEconomy.SourceSupport.BuildingWonders |= 1 << uint(i)
+				found = true
+				break
+			}
+		}
+		if !found {
+			return ErrNativeEconomyUnavailable
+		}
+	}
+	if grant {
+		if !nativeSourceScriptsExcludeEvent(trial.runtime, "GrantAdvance") {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		n.NativeEconomy.SourceSupport.GrantSerial = trial.state.NativeSourceTurn.Events.NextSerial
+		n.NativeEconomy.SourceSupport.GrantAdvanceID = n.ResearchTargetID
+		if err := trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventGrantAdvance, Actor: s.actor, SubjectID: n.ResearchTargetID}); err != nil {
+			return err
+		}
+	}
 	if err := trial.finishCurrentSourceEvent(); err != nil {
 		return err
 	}
@@ -255,4 +292,40 @@ func (s *nativeSourceResolutionSession) runSupportEvent() error {
 	}
 	*s.state = *trial.state
 	return nil
+}
+
+// Both wonder chances accelerate the selected domestic target. Never select
+// an advance from a foreign inventory. At most one grant can be queued.
+func rollNativeSupportDiscovery(s *State, actor string, r *rules.RuntimeRules) (bool, error) {
+	assets, err := nativeSourceOwnedActiveWonders(context.Background(), *s, actor, r)
+	if err != nil {
+		return false, err
+	}
+	chance := 0
+	for _, asset := range assets {
+		fields, err := asset.Fields()
+		if err != nil {
+			return false, err
+		}
+		for _, f := range fields {
+			if f.Key != "RandomAdvanceChance" && f.Key != "OtherCivRandomAdvanceChance" {
+				continue
+			}
+			if len(f.Values) != 1 || len(f.Fields) != 0 {
+				return false, ErrNativeEconomyUnavailable
+			}
+			n, err := strconv.Atoi(f.Values[0])
+			if err != nil || n < 0 || n > 100 {
+				return false, ErrNativeEconomyUnavailable
+			}
+			chance = min(100, chance+n)
+		}
+	}
+	if chance == 0 {
+		return false, nil
+	}
+	if s.RetailRNG == nil || s.RetailRNG.Validate() != nil || s.RetailRNG.Calls == math.MaxUint64 {
+		return false, ErrNativeEconomyUnavailable
+	}
+	return s.RetailRNG.Next(100) < chance, nil
 }

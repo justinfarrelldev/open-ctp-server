@@ -76,7 +76,7 @@ func validateNativeSourceBuildingBuild(s State, city City, r *rules.RuntimeRules
 		}
 		// A later genuine sale/capture may remove the building. A consumed
 		// historical completion is not repaired or invalidated from a census.
-		if !b.ZeroConsumed && !cityHasBuilding(city, b.BuildingID) {
+		if !b.ZeroConsumed && !cityHasBuilding(city, b.BuildingID) && !nativeGaiaSatellite(r, b.BuildingID) {
 			return ErrNativeSourceFrameUnavailable
 		}
 	}
@@ -99,21 +99,11 @@ func nativeSourceFundedBuildingInputs(s State, e NativeSourceEvent, r *rules.Run
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	d, known := r.ProductionDefinition(head.ID)
-	if !known || d.Kind != ProductionBuilding || d.OriginalDefense == nil || d.OriginalDefense.SourceIndex < 1 || d.OriginalDefense.SourceIndex > 64 || runtimeProductionHasEffect(d, EffectCapitol) {
-		return ErrNativeSourceTurnCallbacksUnavailable
-	}
-	// FinishBuildFront has no immediate side effect for a following building.
-	// Wonder/mode/probe-start branches are not silently treated as empty here.
-	if len(city.Queue) > 1 && city.Queue[1].Kind != ProductionBuilding {
+	if !known || d.Kind != ProductionBuilding || d.OriginalDefense == nil || d.OriginalDefense.SourceIndex < 1 || d.OriginalDefense.SourceIndex > 64 {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	if err := rules.ValidateNativeBuildingProduction(r.NativeBuildingProduction); err != nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
-	}
-	for _, id := range r.NativeBuildingProduction.FeatBuildingIDs {
-		if id == head.ID {
-			return ErrNativeSourceTurnCallbacksUnavailable
-		}
 	}
 	if !nativeSourceScriptsExcludeEvent(r, "CreateBuilding") || !nativeSourceScriptsExcludeEvent(r, "ZeroProduction") || !nativeSourcePresentationMessagesClosed(r, map[string][]string{
 		"38buildingbuilt":           nativeSourceSLICTokens(`Text(ID_BUILDING_BUILT);Duration(1);MessageType("NEW_BUILDING");EyePoint(city[0],city[0].owner,'OpenProductionCallback');`),
@@ -121,35 +111,9 @@ func nativeSourceFundedBuildingInputs(s State, e NativeSourceEvent, r *rules.Run
 	}) {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	// Completion must not silently execute/skip the Gaia message branches or a
-	// satellite-consumption/capitol writer. Static bindings and actual controller
-	// counters, not a current building census, establish their closed branch.
+	// Gaia changes are settled by the bound CreateBuilding post callback.
 	n := nationForID(&s, nationForPlayer(s, e.Actor))
 	if n == nil || n.NativeEconomy == nil || n.NativeEconomy.RulesHash != s.Rules.ContentHash || n.NativeEconomy.Gaia == nil || validateNativeGaiaControllerState(n.NativeEconomy.Gaia) != nil || !nativeGaiaProfileEnabled(r) {
-		return ErrNativeSourceTurnCallbacksUnavailable
-	}
-	seen := 0
-	for _, o := range r.NativeWorldUnion.Objects {
-		if o.Gaia == nil {
-			continue
-		}
-		if o.Gaia.BuildingID == head.ID {
-			return ErrNativeSourceTurnCallbacksUnavailable
-		}
-		switch o.ID {
-		case "ENDGAME_GAIA_COMPUTER":
-			if n.NativeEconomy.Gaia.Mainframes >= o.Gaia.MinNeeded {
-				return ErrNativeSourceTurnCallbacksUnavailable
-			}
-			seen++
-		case "ENDGAME_POWER_SATELLITE":
-			if n.NativeEconomy.Gaia.Satellites >= o.Gaia.MinNeeded || n.NativeEconomy.Gaia.Satellites >= o.Gaia.MaxNeeded {
-				return ErrNativeSourceTurnCallbacksUnavailable
-			}
-			seen++
-		}
-	}
-	if seen != 2 {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	return nil

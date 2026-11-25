@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"context"
 	"fmt"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"math"
 	"strconv"
 
@@ -31,110 +33,116 @@ func (p *NativeSourceAIRushBuy) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// This city-only reader has exactly one actual own city, so no ambiguous pair
-// sort. Army opportunity/refuel/disband branches have their own admission; an
-// ordinary unit cannot veto this independent city arithmetic.
-// Use the shared corrected production forecast (CTP production-ceil exclusion),
-// source retained Gold costs/reserve and the same exact owner overtime price.
-func nativeSourceAICityRushCandidate(state State, actor string, r *rules.RuntimeRules) (*City, int, int, error) {
+type nativeRushOffer struct {
+	city       *City
+	cost, gold int
+}
+
+func nativeSourceRushOffers(ctx context.Context, state State, actor string, r *rules.RuntimeRules) ([]nativeRushOffer, error) {
 	ids, err := SourceActorCityRoster(state, actor)
 	if err != nil {
-		return nil, 0, 0, err
+		return nil, err
 	}
 	if len(ids) == 0 {
-		return nil, 0, 0, nil
-	}
-	_, err = SourceActorArmyRoster(state, actor)
-	if err != nil {
-		return nil, 0, 0, err
-	}
-	_, err = SourceActorUnitRoster(state, actor)
-	if err != nil {
-		return nil, 0, 0, err
-	}
-	if len(ids) != 1 {
-		return nil, 0, 0, ErrNativeSourceTurnCallbacksUnavailable
-	}
-	city, _ := cityByID(state, ids[0])
-	if city == nil || city.NativeEconomy == nil || city.NativeEconomy.Federal == nil || city.NativeEconomy.TurnState == nil {
-		return nil, 0, 0, ErrNativeSourceTurnCallbacksUnavailable
+		return nil, nil
 	}
 	n := nationForID(&state, nationForPlayer(state, actor))
 	if n == nil || n.NativeEconomy == nil || n.NativeEconomy.GoldStats == nil || n.NativeEconomy.Readiness == nil || n.NativeEconomy.Readiness.Material == nil {
-		return nil, 0, 0, fmt.Errorf("AI rush requires retained readiness payment: %w", ErrNativeSourceTurnCallbacksUnavailable)
+		return nil, fmt.Errorf("AI rush requires retained readiness payment: %w", ErrNativeSourceTurnCallbacksUnavailable)
 	}
 	if err = validateNativeReadinessState(state, *n, r); err != nil {
-		return nil, 0, 0, err
+		return nil, err
 	}
 	// SpendGoldToRushBuy reads retained Gold levels, not a zero-army or
 	// zero-material special case. Production forecast owns the actual paid
 	// readiness cost; never subtract it again from these gold statistics.
 	if err = validateNativeGoldStats(state, *n, r); err != nil {
-		return nil, 0, 0, err
+		return nil, err
 	}
 	cursor, err := nativeParticipantCursorFor(state, actor, r)
 	if err != nil {
-		return nil, 0, 0, err
+		return nil, err
 	}
 	program, err := r.NativeController.Program()
 	if err != nil {
-		return nil, 0, 0, err
+		return nil, err
 	}
 	_, strategy, err := program.AdvanceRetainedStrategy(cursor.CurrentStrategy, nil)
 	if err != nil {
-		return nil, 0, 0, err
+		return nil, err
 	}
 	reservePercent := 0.0
 	if raw, present := strategy.Scalar("RushBuyReservePercent"); present {
 		reservePercent, err = strconv.ParseFloat(raw, 64)
 		if err != nil || math.IsNaN(reservePercent) || math.IsInf(reservePercent, 0) || reservePercent < 0 {
-			return nil, 0, 0, ErrNativeSourceTurnCallbacksUnavailable
+			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}
-	// One candidate does not consume threat rank or its additive sort bonus.
+	budget := retail.RushBudget{Savings: int64(n.Gold), ReservePercent: reservePercent}
 	stats := n.NativeEconomy.GoldStats
-	costs := int64(stats.LostToCleric) + int64(stats.LostToCrime) + int64(stats.MaintenanceThisTurn) + int64(stats.WagesThisTurn) + int64(stats.ScienceThisTurn)
-	if costs < 0 || costs > math.MaxInt32 {
-		return nil, 0, 0, fmt.Errorf("AI rush reserve statistics invalid: %w", ErrNativeSourceTurnCallbacksUnavailable)
+	budget.Expenses = []int64{int64(stats.LostToCleric), int64(stats.LostToCrime), int64(stats.MaintenanceThisTurn), int64(stats.WagesThisTurn), int64(stats.ScienceThisTurn)}
+	if raw, ok := strategy.Scalar("RushBuyThreatBonus"); ok {
+		budget.ThreatBonus, err = strconv.ParseInt(raw, 10, 32)
+		if err != nil {
+			return nil, err
+		}
 	}
-	reserveRaw := float64(costs) * reservePercent
-	if math.IsNaN(reserveRaw) || math.IsInf(reserveRaw, 0) || reserveRaw > math.MaxInt32 {
-		return nil, 0, 0, ErrNativeSourceTurnCallbacksUnavailable
-	}
-	reserve := int64(math.Trunc(reserveRaw))
-	budget := int64(n.Gold) - reserve
-	// CTP-RUSHBUY-002: HowMuchLonger returns INT_MAX for an empty queue,
-	// which SpendGoldToRushBuy can overflow by adding its sort bonus. There
-	// is no purchasable node. Do not fabricate an estimate or queue a no-op
-	// BuyFront; the known empty source list proves no candidate independently.
-	if len(city.Queue) == 0 {
-		return nil, 0, 0, nil
-	}
-	inspector, err := NewInspector(state)
+	inspector, err := NewInspectorContext(ctx, state)
 	if err != nil {
-		return nil, 0, 0, err
+		return nil, err
 	}
-	forecast := inspector.Production(city.ID, actor)
-	if forecast == nil || forecast.Status == "unavailable" || forecast.Status == "continuous" || forecast.Status == "no-target" {
-		return nil, 0, 0, fmt.Errorf("AI rush production estimate unavailable: %w", ErrNativeSourceTurnCallbacksUnavailable)
+	quotes := map[string]nativeRushOffer{}
+	var candidates []retail.RushCity
+	for ordinal, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		city, ok := cityByID(state, id)
+		if !ok || city.NativeEconomy == nil || city.NativeEconomy.TurnState == nil {
+			return nil, ErrNativeEconomyUnavailable
+		}
+		if len(city.Queue) == 0 || city.PaidRush != nil || city.NativeEconomy.TurnState.BuyFront || city.NativeEconomy.TurnState.PendingAIRush != nil {
+			continue
+		}
+		forecast := inspector.Production(id, actor)
+		if forecast == nil || forecast.Status == "unavailable" || forecast.Status == "continuous" || forecast.Status == "no-target" {
+			continue
+		}
+		turns := int64(math.MaxInt32)
+		if forecast.Turns != nil {
+			turns = int64(*forecast.Turns)
+		}
+		if turns <= 1 {
+			continue
+		}
+		cost, gold, err := nativeSourceRushBuyPrice(&state, actor, city, r)
+		if err != nil {
+			return nil, err
+		}
+		quotes[id] = nativeRushOffer{city, cost, gold}
+		candidates = append(candidates, retail.RushCity{ID: id, Ordinal: uint64(ordinal), Turns: turns, Cost: int64(gold)})
 	}
-	if city.PaidRush != nil || city.NativeEconomy.TurnState.BuyFront {
-		return nil, 0, 0, nil
+	if len(candidates) > 1 && budget.ThreatBonus != 0 {
+		ranks, err := prepareNativeGovernorRanks(ctx, state, actor, r, ids)
+		if err != nil {
+			return nil, err
+		}
+		for i, c := range candidates {
+			candidates[i].ThreatRank = ranks[c.ID].Threat
+		}
 	}
-	if forecast.Turns != nil && *forecast.Turns <= 1 {
-		return nil, 0, 0, nil
-	}
-	cost, gold, err := nativeSourceRushBuyPrice(&state, actor, city, r)
+	chosen, err := retail.PlanRushBuys(budget, candidates)
 	if err != nil {
-		return nil, 0, 0, err
+		return nil, err
 	}
-	if budget < int64(gold) {
-		return nil, 0, 0, nil
+	if len(chosen) > 0 && !nativeSourceScriptsExcludeEvent(r, "BuyFront") {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if !nativeSourceScriptsExcludeEvent(r, "BuyFront") {
-		return nil, 0, 0, ErrNativeSourceTurnCallbacksUnavailable
+	offers := make([]nativeRushOffer, 0, len(chosen))
+	for _, id := range chosen {
+		offers = append(offers, quotes[id])
 	}
-	return city, cost, gold, nil
+	return offers, nil
 }
 
 func (s *nativeSourceResolutionSession) queueNativeSourceAICityRush(ref NativeSourceCallbackReference) error {
@@ -144,25 +152,19 @@ func (s *nativeSourceResolutionSession) queueNativeSourceAICityRush(ref NativeSo
 	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackMatchResources, s.actor); err != nil {
 		return err
 	}
-	city, cost, gold, err := nativeSourceAICityRushCandidate(*s.state, s.actor, s.runtime)
+	offers, err := nativeSourceRushOffers(s.ctx, *s.state, s.actor, s.runtime)
 	if err != nil {
 		return err
 	}
-	if city == nil {
-		return nil
+	events := make([]NativeSourceEvent, 0, len(offers))
+	for i, offer := range offers {
+		city := offer.city
+		item := city.Queue[0]
+		city.NativeEconomy = cloneNativeCityEconomy(city.NativeEconomy)
+		city.NativeEconomy.TurnState.PendingAIRush = &NativeSourceAIRushBuy{Producer: ref, Serial: s.state.NativeSourceTurn.Events.NextSerial + uint64(i), EntryID: item.EntryID, ProductionID: item.ID, Kind: item.Kind, ProductionCost: offer.cost, QuotedGold: offer.gold}
+		events = append(events, NativeSourceEvent{Kind: NativeSourceEventBuyFront, Actor: s.actor, SubjectID: city.ID})
 	}
-	if city.NativeEconomy.TurnState.PendingAIRush != nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	binding := &NativeSourceAIRushBuy{Producer: ref, Serial: s.state.NativeSourceTurn.Events.NextSerial, EntryID: city.Queue[0].EntryID, ProductionID: city.Queue[0].ID, Kind: city.Queue[0].Kind, ProductionCost: cost, QuotedGold: gold}
-	id := city.ID
-	if err = s.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventBuyFront, Actor: s.actor, SubjectID: id}); err != nil {
-		return err
-	}
-	city, _ = cityByID(*s.state, id)
-	city.NativeEconomy = cloneNativeCityEconomy(city.NativeEconomy)
-	city.NativeEconomy.TurnState.PendingAIRush = binding
-	return nil
+	return s.insertBatch(nativeSourceTail, events)
 }
 
 func validateNativeSourceAIRush(s State, city City, r *rules.RuntimeRules) error {

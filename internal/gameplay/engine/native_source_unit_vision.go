@@ -91,7 +91,17 @@ func (s *nativeSourceResolutionSession) runUnitVisionEvent() error {
 	}
 	player, _ := playerByIDValue(*trial.state, trial.actor)
 	definition, _ := trial.runtime.Unit(typeID)
-	vision.begin(uint(*player.NativeIndex), radar, definition.OriginalClass.VisionStandard)
+	seen := radar && definition.OriginalClass.VisionStandard
+	if p.Current.Kind == NativeSourceEventUnitVision {
+		u, _ := unitByID(*trial.state, p.Current.SubjectID)
+		seen = seen && physicalOnMap(*u) && !hasEffect(u.Effects, EffectInvisibleForGlobeSat)
+		if row, ok := trial.runtime.NativeUnitVision.Unit(typeID); ok && physicalOnMap(*u) {
+			if tile, ok := tileByID(*trial.state, u.TileID); ok {
+				seen = seen || installationDetectsUnit(*trial.state, player.ID, tile, row.VisionClass)
+			}
+		}
+	}
+	vision.begin(uint(*player.NativeIndex), seen)
 	if err = trial.finishCurrentSourceEvent(); err != nil {
 		return err
 	}

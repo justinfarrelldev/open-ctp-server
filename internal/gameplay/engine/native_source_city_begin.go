@@ -23,11 +23,6 @@ func nativeSourceCityBeginInputs(s State, event NativeSourceEvent, r *rules.Runt
 	if ref.Actor != event.Actor || ref.PlayerRound != event.PlayerRound || ref.FrameTurn != event.Turn || ref.EventSerial >= event.Serial {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	// These positive branches need their actual SLIC/encounter/removal writers.
-	// Refusing them does not invent a successful false outcome or new history.
-	if city.NativeEconomy.Infection.BioTurns > 0 || city.NativeEconomy.Infection.NanoTurns > 0 || cityFranchiseOwnerID(*city) != "" || city.NativeEconomy.TurnState.FranchiseTurns >= 0 || hasEffect(city.Effects, EffectInjunction) || city.Specialists["POP_SLAVE"] != 0 || city.NativeEconomy.Happiness >= float64(r.NativeEconomy.Constants.VeryHappyThreshold) || len(s.Wonders) != 0 || !nativeSourcePlainWorldImprovements(s, r) {
-		return ErrNativeSourceTurnCallbacksUnavailable
-	}
 	// CityData::ImprovementHealUnitsInCity2743 and Refuel2764 are
 	// compiled out (#if 0) in the released source. An actual occupied city
 	// must not be rejected or healed/refuelled by invented active loops.
@@ -48,7 +43,7 @@ func nativeSourceCityBeginInputs(s State, event NativeSourceEvent, r *rules.Runt
 		return nil
 	}
 	head := city.Queue[0]
-	if (head.Kind != ProductionUnit && head.Kind != ProductionBuilding && head.Kind != ProductionWonder) || head.Cost <= 0 || head.Cost > math.MaxInt32 {
+	if (head.Kind != ProductionUnit && head.Kind != ProductionBuilding && head.Kind != ProductionWonder && head.Kind != ProductionCapitalization && head.Kind != ProductionInfrastructure) || head.Cost <= 0 || head.Cost > math.MaxInt32 {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	return nil
@@ -78,8 +73,7 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 	if p.LastBegin != nil && p.LastBegin.EventSerial == ref.EventSerial {
 		return fmt.Errorf("source CityBegin replayed")
 	}
-	// CityData::InitBeginTurnVariables/DoTurnCounters2065. Inactive infection
-	// sentinels are retained, not ticked/reinitialized or turned into guessed0.
+	// CityData::InitBeginTurnVariables/DoTurnCounters2065.
 	p.Captured, p.TerrainPolluted, p.HappinessAttacked, p.TerrainImprovementBuilt, p.ImprovementBuilt, p.AlreadySoldBuilding, p.WallsNullified = false, false, false, false, false, false, false
 	if p.SpiedUpon > 0 {
 		p.SpiedUpon--
@@ -96,7 +90,7 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 	// TryToBuild uses the ACTUAL previously federal-paid shields; do not call
 	// completeProduction (which would collect/tax again and build too early).
 	addition := max(0, city.Yields.Production)
-	if city.Rioting {
+	if city.Rioting || hasEffect(city.Effects, EffectInjunction) {
 		addition = 0
 	}
 	if addition > math.MaxInt32-city.StoredProduction {
@@ -125,10 +119,9 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 	if result == nil || !result.ProductionKnown {
 		return ErrNativeEconomyUnavailable
 	}
-	// Source unsupported automatic-sale/message branches are not replaced by
-	// arbitrary annual side effects. Ordinary affordable support is real.
+	// Pay wages and building upkeep against this city’s actual income and treasury.
 	owner := nationForID(trial.state, nationForPlayer(*trial.state, city.OwnerID))
-	if owner == nil || int64(result.GrossGold)+int64(owner.Gold) < int64(result.Wages)+int64(result.Upkeep) {
+	if owner == nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	beforeFood := *result
@@ -136,6 +129,7 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 	if err != nil {
 		return err
 	}
+	inspector.effects = map[string]nativeEconomicEffects{}
 	inspector.actualSupport = map[string]nativeSupportResult{city.ID: support}
 	inspector.state = *trial.state
 	result, err = inspector.City(trial.ctx, city.ID, city.OwnerID, nil, nil)
@@ -156,10 +150,27 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 	result.NetProduction = city.Yields.Production
 	result.GrossProduction = city.NativeEconomy.GrossProduction
 	partial := int64(city.NativeEconomy.PartialPopulation) + int64(result.GrowthRate)
-	if result.FoodDelta < 0 || partial < 0 {
-		return ErrNativeSourceTurnCallbacksUnavailable
+	protected := result.FoodDelta < 0 && result.GrowthRate < 0 && city.StarvationTurns > 0
+	if protected {
+		partial = int64(city.NativeEconomy.PartialPopulation)
+		city.StarvationTurns--
 	}
-	if partial > math.MaxInt32 {
+	if !protected && result.FoodDelta < 0 {
+		if result.GrowthRate < 0 {
+			partial -= 10000
+		}
+		if partial < 0 {
+			if !nativeSourceScriptsExcludeEvent(trial.runtime, "KillPop") {
+				return ErrNativeSourceTurnCallbacksUnavailable
+			}
+			city.NativeEconomy.TurnState.StarvationSerial = trial.state.NativeSourceTurn.Events.NextSerial
+			if err := trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventKillPop, Actor: trial.actor, SubjectID: city.ID}); err != nil {
+				return err
+			}
+			partial += 10000
+		}
+	}
+	if partial < math.MinInt32 || partial > math.MaxInt32 {
 		return ErrNativeEconomyUnavailable
 	}
 	if partial >= 10000 {
@@ -178,7 +189,9 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 	if protection < 0 || protection > math.MaxInt32 {
 		return ErrNativeEconomyUnavailable
 	}
-	city.StarvationTurns = protection
+	if result.FoodDelta >= 0 {
+		city.StarvationTurns = protection
+	}
 	city.Yields = result.Yield()
 	city.NativeEconomy = result.State()
 	value, err := SourceOwnedCityAnalysisValue(trial.ctx, *trial.state, trial.actor, city.ID, trial.runtime)
@@ -192,9 +205,11 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 	if err = creditNativeCityIncome(trial.state, city, result); err != nil {
 		return err
 	}
-	// No slaves/celebration/empty queue/physical improvements: the actual source
-	// conditions above prove those loops/branches empty. No SLIC was skipped.
+	// Keep the presentation cooldown without replaying the desktop message.
 	p = city.NativeEconomy.TurnState
+	if city.NativeEconomy.Happiness >= float64(trial.runtime.NativeEconomy.Constants.VeryHappyThreshold) && (p.LastCelebration < 0 || int64(p.LastCelebration)+10 < int64(ref.PlayerRound)) {
+		p.LastCelebration = ref.PlayerRound
+	}
 	p.SentInefficient = false
 	p.DefensiveBonus, err = nativeSourceCityDefensiveBonus(trial, city.ID)
 	if err != nil {
@@ -264,17 +279,20 @@ func nativeSourceUnfundedOrEmptyBuildFrontInputs(s State, event NativeSourceEven
 	if city.StoredProduction < 0 || city.StoredProduction > math.MaxInt32 {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if len(city.Queue) > 0 {
+	if !nativeCityBuildSuspended(city) && len(city.Queue) > 0 {
 		head := city.Queue[0]
-		if (head.Kind != ProductionUnit && head.Kind != ProductionBuilding && head.Kind != ProductionWonder) || head.Cost <= 0 {
+		if (head.Kind != ProductionUnit && head.Kind != ProductionBuilding && head.Kind != ProductionWonder && head.Kind != ProductionCapitalization && head.Kind != ProductionInfrastructure) || head.Cost <= 0 {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
-		if city.StoredProduction >= head.Cost {
+		if head.Kind == ProductionWonder && city.StoredProduction >= head.Cost && !nativeSourceScriptsExcludeEvent(r, "CreateWonder") {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if city.StoredProduction >= head.Cost && (head.Kind == ProductionUnit || head.Kind == ProductionBuilding) {
 			if head.Kind == ProductionBuilding {
 				if err := nativeSourceFundedBuildingInputs(s, event, r); err != nil {
 					return err
 				}
-			} else if !nativeSourceFundedSettlerWaitsForCitizen(s, *city, r) {
+			} else if !nativeSourceFundedSettlerWaitsForCitizen(s, *city, r) && !nativeSourceUnitWaitsForStack(s, *city, r) {
 				if err := nativeSourceFundedUnitInputs(s, event, r); err != nil {
 					return err
 				}
@@ -288,11 +306,23 @@ func nativeSourceUnfundedOrEmptyBuildFrontInputs(s State, event NativeSourceEven
 	return validateNativeCityTurnState(s, *city, r)
 }
 
+func nativeSourceUnitWaitsForStack(s State, c City, r *rules.RuntimeRules) bool {
+	if len(c.Queue) == 0 || c.Queue[0].Kind != ProductionUnit {
+		return false
+	}
+	u, ok := r.Unit(c.Queue[0].ID)
+	return ok && !runtimeUnitDefinitionHasEffect(u, EffectIsTrader) && stackCount(s, c.TileID) >= maxArmySize
+}
+
 // BuildUnit defers a paid-in-shields settler that would remove the last
 // citizen. Apply the original human safeguard to robots as well, without
 // clearing stock or using the separate paid-rush path.
 func nativeSourceFundedSettlerWaitsForCitizen(state State, city City, r *rules.RuntimeRules) bool {
-	if r == nil || city.Population != 1 || len(city.Queue) == 0 || city.PaidRush != nil || city.NativeEconomy == nil || city.NativeEconomy.TurnState == nil || city.NativeEconomy.TurnState.PendingAIRush != nil || stackCount(state, city.TileID) >= maxArmySize {
+	if r == nil || len(city.Queue) == 0 || city.PaidRush != nil || city.NativeEconomy == nil || city.NativeEconomy.TurnState == nil || city.NativeEconomy.TurnState.PendingAIRush != nil || stackCount(state, city.TileID) >= maxArmySize {
+		return false
+	}
+	workers, err := conservedPopulation(city, city.Specialists)
+	if err != nil || city.Population > 1 && workers > city.Specialists["POP_SLAVE"] {
 		return false
 	}
 	head := city.Queue[0]
@@ -333,15 +363,48 @@ func (s *nativeSourceResolutionSession) runUnfundedOrEmptyBuildFrontEvent() erro
 		city.StoredProduction = 0
 	}
 	city.NativeEconomy.TurnState.LastBuildFront = &ref
-	if !settlerPending && len(city.Queue) > 0 && city.StoredProduction >= city.Queue[0].Cost {
+	suspended := nativeCityBuildSuspended(city)
+	// Expire pre-existing effects, not a wonder bonus about to be created.
+	advanceNativeSourceCityConditions(city, trial.state.Phase.Turn)
+	if !suspended && len(city.Queue) > 0 && (city.Queue[0].Kind == ProductionInfrastructure || city.Queue[0].Kind == ProductionCapitalization) {
+		n := nationForID(trial.state, nationForPlayer(*trial.state, s.actor))
+		if n == nil {
+			return ErrNativeEconomyUnavailable
+		}
+		item := city.Queue[0]
+		amount := math.Ceil(float64(city.StoredProduction) * advanceProductionCoefficient(*n, item.Kind, trial.runtime))
+		balance := n.Gold
+		if item.Kind == ProductionInfrastructure {
+			balance = n.PublicWorks
+		}
+		if math.IsNaN(amount) || amount < 0 || amount > math.MaxInt32 || balance < 0 || balance > math.MaxInt32-int(amount) {
+			return ErrNativeEconomyUnavailable
+		}
+		completeAdvanceProduction(trial.state, city, item, trial.runtime)
+		if item.Kind == ProductionInfrastructure {
+			city.NativeEconomy.TurnState.InfrastructurePW = int32(amount)
+		} else {
+			city.NativeEconomy.TurnState.CapitalizationGold = int32(amount)
+		}
+	} else if !suspended && !settlerPending && !nativeSourceUnitWaitsForStack(*trial.state, *city, trial.runtime) && len(city.Queue) > 0 && city.StoredProduction >= city.Queue[0].Cost {
 		if city.Queue[0].Kind == ProductionBuilding {
 			err = trial.queueNativeSourceBuildingBuild(ref, city)
+		} else if city.Queue[0].Kind == ProductionWonder {
+			item := city.Queue[0]
+			city.Queue = append([]ProductionItem{}, city.Queue[1:]...)
+			city.StoredProduction = 0
+			err = completeCityWonder(trial.state, city, item, trial.runtime)
 		} else {
 			err = trial.queueNativeSourceUnitBuild(ref, city)
 		}
 		if err != nil {
 			return err
 		}
+	}
+	// Completion effects may have removed another city and moved this slice element.
+	city, ok := cityByID(*trial.state, event.SubjectID)
+	if !ok {
+		return ErrNativeSourceFrameUnavailable
 	}
 	if err = recordProductionTurnBaseline(trial.state, city, trial.runtime); err != nil {
 		return err
@@ -354,4 +417,34 @@ func (s *nativeSourceResolutionSession) runUnfundedOrEmptyBuildFrontEvent() erro
 	}
 	*s.state = *trial.state
 	return nil
+}
+
+// The server models infections locally: decrement their economic duration,
+// without spreading them to hidden trade partners. Native happiness timers
+// have a separate owner; advanceTemporaryCityEffects leaves those untouched.
+func advanceNativeSourceCityConditions(c *City, turn int) {
+	infection := c.NativeEconomy.Infection
+	if infection != nil {
+		if infection.BioTurns > 0 {
+			infection.BioTurns--
+		}
+		if infection.NanoTurns > 0 {
+			infection.NanoTurns--
+		}
+		infection.Turn = turn
+	}
+	p := c.NativeEconomy.TurnState
+	if p.FranchiseTurns > 0 {
+		p.FranchiseTurns--
+	} else if p.FranchiseTurns == 0 {
+		c.Effects = removeEffectsByKind(c.Effects, EffectFranchise)
+		p.FranchiseTurns = -1
+	}
+	c.Effects = removeEffectsByKind(c.Effects, EffectInjunction) // one blocked production phase
+	advanceTemporaryCityEffects(c)
+}
+
+// A dying city cannot own the deferred CreatedArmy/zero-production receipts.
+func nativeCityBuildSuspended(city *City) bool {
+	return hasEffect(city.Effects, EffectInjunction) || city.Population == 1 && city.NativeEconomy.TurnState.StarvationSerial != 0
 }

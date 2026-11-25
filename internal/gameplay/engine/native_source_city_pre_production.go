@@ -138,14 +138,14 @@ func (s *nativeSourceResolutionSession) runCityPreProductionEvent() error {
 		if err := refreshNativePipelineHappiness(&owned, inspector, city, true); err != nil {
 			return err
 		}
-		// CheckRiot resets FALSE before flag/tutorial checks. Above/equal threshold
-		// has this SAME no-draw result regardless of those otherwise required facts.
-		// Below threshold needs actual city flag/tutorial, RNG, SLIC and score writers;
-		// never replace an unavailable positive branch with a fabricated no-riot.
-		if city.NativeEconomy.Happiness < float64(actual.NativeEconomy.Constants.RiotLevel) {
-			return ErrNativeSourceTurnCallbacksUnavailable
+		if err := rollNativeCityRiot(&owned, city, actual); err != nil {
+			return err
 		}
-		city.Rioting = false
+		// Resolve a pending local uprising as one riot rather than inventing a rebel nation.
+		if p := city.NativeEconomy.TurnState; p != nil && p.UprisingPending {
+			city.Rioting = true
+			p.UprisingPending = false
+		}
 		city.NativeEconomy.SourcePreProduction = &NativeCityPreProductionState{Version: NativeCityPreProductionVersion, CityID: city.ID, OwnerID: city.OwnerID, Callback: ref}
 	}
 	if err := trial.finishCurrentSourceEvent(); err != nil {

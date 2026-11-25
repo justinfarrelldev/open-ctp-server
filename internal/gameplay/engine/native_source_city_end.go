@@ -4,24 +4,6 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-func invalidateNativeCityTurnHistory(city *City) {
-	if city.NativeEconomy == nil || city.NativeEconomy.TurnState == nil {
-		return
-	}
-	city.NativeEconomy = cloneNativeCityEconomy(city.NativeEconomy)
-	city.NativeEconomy.TurnState = nil
-}
-func invalidateNativeCityWonderQueueHistory(city *City, before, after []ProductionItem) {
-	for _, queue := range [][]ProductionItem{before, after} {
-		for _, item := range queue {
-			if item.Kind == ProductionWonder {
-				invalidateNativeCityTurnHistory(city)
-				return
-			}
-		}
-	}
-}
-
 // Player::EndTurn visits the actual source city roster before units. This
 // bounded branch proves CityData's deferred sale/buy and BuildQueue's wonder
 // messages inactive from constructor/writer history, not from queue emptiness.

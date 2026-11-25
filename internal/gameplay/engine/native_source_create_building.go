@@ -41,6 +41,9 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreateBuilding() error {
 	// CityData::AddImprovement: source built bit, actual flag and recomputed
 	// cached defense. RegisterCreateBuilding is source-empty (PlayerAI.cpp231).
 	city.Buildings = append(city.Buildings, Building{ID: item.ID, Upkeep: item.Upkeep, ObsoletedBy: item.ObsoletedBy, Effects: item.Effects})
+	if err := registerNativeCapitalBuilding(trial.state, city.OwnerID, city.ID, item.ID, trial.runtime); err != nil {
+		return err
+	}
 	city.NativeEconomy.TurnState.ImprovementBuilt = true
 	city.NativeEconomy.TurnState.DefensiveBonus, err = nativeSourceCityDefensiveBonus(trial, city.ID)
 	if err != nil {
@@ -68,13 +71,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreateBuilding() error {
 	if err = enterNativeSourceCallback(trial.state, NativeSourceCallbackCreateBuildingFeat); err != nil {
 		return err
 	}
-	// Complete selected FindBuildingFeats data proves this actual no-op;
-	// active feat targets were rejected before publication, not counted away.
-	for _, id := range trial.runtime.NativeBuildingProduction.FeatBuildingIDs {
-		if id == b.BuildingID {
-			return ErrNativeSourceTurnCallbacksUnavailable
-		}
-	}
+	applyBuildingTriggerFeats(trial.state, city.OwnerID, item.ID, trial.runtime)
 	if err = trial.finishCurrentSourceEvent(); err != nil {
 		return err
 	}

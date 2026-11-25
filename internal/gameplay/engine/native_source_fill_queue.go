@@ -3,40 +3,38 @@ package engine
 import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/governorpolicy"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-// Actual FillEmptyBuildQueues after ComputeDesiredUnits. Currently the rank
-// reader is joined for the actual OWN singleton only (AI-001/016 corrected),
-// not an inferred foreign/global maximum. Busy queues remain untouched.
-// Use the owner's Map snapshot for this Begin, never a global city census.
-// Old singleton snapshots attest tied ranges without storing absolute metrics.
-func nativeSourceProductionRanks(cursor *NativeParticipantCursor, cityID string) (retail.CityRanks, bool) {
-	if cursor == nil || cursor.SourceRound == nil || cursor.MapAnalysis == nil || cityID == "" {
-		return retail.CityRanks{}, false
+// Use the ordinary switch operation: validate the owner-begin baseline,
+// apply stock retention once, and preserve the identities of later orders.
+func nativeGovernorChangeCurrent(city City, itemID string) EditProductionPayload {
+	entries := []QueueSelection{{ItemID: itemID}}
+	for i := 1; i < len(city.Queue); i++ {
+		entries = append(entries, QueueSelection{EntryID: city.Queue[i].EntryID})
 	}
-	m := cursor.MapAnalysis
-	if m.Callback.Actor != cursor.PlayerID || m.Callback.PlayerRound != *cursor.SourceRound || m.Callback.ParticipantInvocation != cursor.Invocation {
-		return retail.CityRanks{}, false
-	}
-	if m.OwnCityRanks == nil {
-		return retail.CityRanks{}, m.SingletonRankCityID == cityID
-	}
-	return m.ObservedOwnCityRanks(cityID)
+	return EditProductionPayload{CityID: city.ID, Operation: "change-current", QueueVersion: rules.ProductionQueuePolicyVersion, Entries: entries}
 }
 
-func (s *nativeSourceResolutionSession) fillNativeSourceEmptyQueues(input retail.GovernorDemandInput, demand *retail.GovernorDemand) error {
-	empty := false
-	for _, facts := range input.Cities {
-		c, known := cityByID(*s.state, facts.ID)
-		if !known {
-			return ErrNativeSourceFrameUnavailable
-		}
-		empty = empty || len(c.Queue) == 0
-	}
-	if !empty {
+// Compute demand before wartime queue replacement; preserve already paid fronts.
+func (s *nativeSourceResolutionSession) fillNativeSourceEmptyQueues(input retail.GovernorDemandInput, demand *retail.GovernorDemand, ranks map[string]retail.CityRanks) error {
+	player, _ := playerByIDValue(*s.state, s.actor)
+	if len(input.Cities) == 0 {
 		return nil
 	}
-	player, _ := playerByIDValue(*s.state, s.actor)
+	if player.Controller == ControllerHuman {
+		for _, facts := range input.Cities {
+			c, _ := cityByID(*s.state, facts.ID)
+			if err := fillGovernorQueue(s.state, c, s.runtime); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	first, err := nativeSourceFirstTurnOfWar(*s.state, s.actor, s.runtime)
+	if err != nil {
+		return err
+	}
 	cursor, err := nativeParticipantCursorFor(*s.state, s.actor, s.runtime)
 	if err != nil {
 		return err
@@ -58,21 +56,25 @@ func (s *nativeSourceResolutionSession) fillNativeSourceEmptyQueues(input retail
 		if !known {
 			return ErrNativeSourceFrameUnavailable
 		}
-		if len(city.Queue) > 0 {
+		replace := len(city.Queue) > 0 && first && sourceProductionQueuePolicy(s.runtime) && city.PaidRush == nil && city.NativeEconomy.TurnState.PendingAIRush == nil
+		if len(city.Queue) > 0 && !replace {
 			continue
 		}
-		ranks, ok := nativeSourceProductionRanks(cursor, city.ID)
-		if !ok {
-			return ErrNativeSourceTurnCallbacksUnavailable
-		}
 		inspector := &Inspector{state: *s.state, runtime: s.runtime}
-		options := inspector.productionOptions(city.ID, s.actor, true, false)
+		options := inspector.productionOptions(city.ID, s.actor, true, replace)
 		if options == nil || options.Status != "complete" {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 		allowed := map[string]ProductionItem{}
 		for _, item := range options.Items {
 			allowed[item.ID] = item
+		}
+		if replace {
+			for _, queued := range city.Queue[1:] {
+				if queued.Kind != ProductionUnit {
+					delete(allowed, queued.ID)
+				}
+			}
 		}
 		build := retail.CityBuildInput{Inventory: input, Demand: *demand, City: retail.GovernorBuildContext{Robot: player.Controller == ControllerAI, AdjacentOcean: cityIsCoastal(*s.state, *city, s.runtime), GarrisonComplete: demand.GarrisonComplete[city.ID], GarrisonUnitTypeIDs: facts.GarrisonUnitTypeIDs}, Full: stackCount(*s.state, city.TileID) >= maxArmySize}
 		for _, unit := range input.Units {
@@ -93,13 +95,11 @@ func (s *nativeSourceResolutionSession) fillNativeSourceEmptyQueues(input retail
 				build.CanCapitalization = legal
 			}
 		}
-		decision, err := policy.ChooseCityBuild(build, ranks)
+		decision, err := policy.ChooseCityBuild(build, ranks[city.ID])
 		if err != nil {
 			return err
 		}
-		if player.Controller != ControllerAI && !city.NativeEconomy.TurnState.UseGovernor {
-			continue
-		}
+
 		choice := decision.Choice
 		if choice.Kind == "" {
 			continue
@@ -107,7 +107,7 @@ func (s *nativeSourceResolutionSession) fillNativeSourceEmptyQueues(input retail
 		item, known := allowed[choice.ItemID]
 		if choice.Kind == ProductionInfrastructure || choice.Kind == ProductionCapitalization {
 			for _, candidate := range options.Items {
-				if candidate.Kind == choice.Kind {
+				if _, legal := allowed[candidate.ID]; legal && candidate.Kind == choice.Kind {
 					item, known = candidate, true
 					break
 				}
@@ -116,7 +116,14 @@ func (s *nativeSourceResolutionSession) fillNativeSourceEmptyQueues(input retail
 		if !known || item.Kind != choice.Kind {
 			return ErrNativeSourceFrameUnavailable
 		}
-		if err = queueProduction(s.state, s.actor, QueueProductionPayload{CityID: city.ID, Item: item}, s.runtime); err != nil {
+		if replace {
+			if city.Queue[0].ID == item.ID {
+				continue
+			}
+			if err = editProduction(s.state, s.actor, nativeGovernorChangeCurrent(*city, item.ID), s.runtime); err != nil {
+				return err
+			}
+		} else if err = queueProduction(s.state, s.actor, QueueProductionPayload{CityID: city.ID, Item: item}, s.runtime); err != nil {
 			return err
 		}
 		if choice.Kind == ProductionUnit && choice.Role < retail.UnitRoleCount {

@@ -79,9 +79,7 @@ func nativeSourcePopulationRule(strategy *rules.OriginalAIEffectiveRecord, ranks
 	return value, nil
 }
 
-// Population and queue selection share the same owned Map ranks. Neither
-// rebuilds missing ranges from foreign cities or a newer census (AI-001).
-func nativeSourcePopulationPlan(ctx context.Context, state State, actor, cityID string, r *rules.RuntimeRules) (retail.SpecialistAssignment, error) {
+func nativeSourcePopulationPlan(ctx context.Context, state State, actor, cityID string, r *rules.RuntimeRules, ranks retail.CityRanks) (retail.SpecialistAssignment, error) {
 	if ctx == nil || r == nil || r.NativeController == nil {
 		return retail.SpecialistAssignment{}, ErrNativeSourceFrameUnavailable
 	}
@@ -89,8 +87,7 @@ func nativeSourcePopulationPlan(ctx context.Context, state State, actor, cityID 
 	if err != nil {
 		return retail.SpecialistAssignment{}, err
 	}
-	ranks, ok := nativeSourceProductionRanks(cursor, cityID)
-	if !ok {
+	if cursor == nil || cursor.MapAnalysis == nil || cursor.SourceRound == nil || cursor.MapAnalysis.Callback.PlayerRound != *cursor.SourceRound {
 		return retail.SpecialistAssignment{}, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	program, err := r.NativeController.Program()
@@ -125,7 +122,7 @@ func nativeSourcePopulationPlan(ctx context.Context, state State, actor, cityID 
 	}
 	bounds := quote.NativePopulation
 	if !bounds.FoodWorkersFeasible {
-		return retail.SpecialistAssignment{}, ErrNativeSourceTurnCallbacksUnavailable
+		return retail.SpecialistAssignment{}, nil
 	}
 	facts := retail.SpecialistFacts{Population: int64(quote.Population), Slaves: int64(quote.Specialists["POP_SLAVE"]), MinimumWorkers: bounds.MinimumWorkers, MaximumWorkers: bounds.MaximumWorkers, Available: bounds.Available, Entertainers: retail.EntertainerBounds{Minimum: bounds.EntertainerMinimum, Maximum: bounds.EntertainerMaximum}}
 	for n, key := range nativePopulationKinds {
@@ -152,7 +149,7 @@ func nativeSourcePopulationPlan(ctx context.Context, state State, actor, cityID 
 	})
 }
 
-func (s *nativeSourceResolutionSession) assignNativeSourcePopulations(ref NativeSourceCallbackReference) error {
+func (s *nativeSourceResolutionSession) assignNativeSourcePopulations(ref NativeSourceCallbackReference, ranks map[string]retail.CityRanks) error {
 	if !s.processing {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -160,27 +157,28 @@ func (s *nativeSourceResolutionSession) assignNativeSourcePopulations(ref Native
 		return err
 	}
 	player, _ := playerByIDValue(*s.state, s.actor)
-	if player.Controller != ControllerAI {
-		return nil
-	} // bounded disabled human branch
+
 	ids, err := SourceActorCityRoster(*s.state, s.actor)
 	if err != nil {
 		return err
 	}
 	for _, id := range ids {
 		city, _ := cityByID(*s.state, id)
+		if !nativeGovernorWorksEnabled(city, player) {
+			continue
+		}
 		if city.NativeEconomy == nil || city.NativeEconomy.Size == nil {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 		if city.NativeEconomy.Size.Index == 0 {
 			continue
 		}
-		plan, err := nativeSourcePopulationPlan(s.ctx, *s.state, s.actor, id, s.runtime)
+		plan, err := nativeSourcePopulationPlan(s.ctx, *s.state, s.actor, id, s.runtime, ranks[id])
 		if err != nil {
 			return err
 		}
 		if !plan.Feasible {
-			return ErrNativeSourceTurnCallbacksUnavailable
+			continue // Preserve the current legal assignment when no feasible plan exists.
 		}
 		counts := map[string]int{"POP_SLAVE": city.Specialists["POP_SLAVE"]}
 		for n, key := range nativePopulationKinds {

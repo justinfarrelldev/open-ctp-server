@@ -72,14 +72,24 @@ func nativeGovernorRoadGoals(ctx context.Context, s State, ids []string, cities 
 		if !known || !governed[id] {
 			continue
 		}
-		built, err := nativeGovernorRoadPath(ctx, s, cells, origin, true)
-		if err != nil {
-			return nil, nil, err
+		// A completed link to one city must not prevent joining two
+		// already connected clusters. Exclude the entire built component.
+		connected := map[[2]int]bool{origin: true}
+		queue := [][2]int{origin}
+		for i := 0; i < len(queue); i++ {
+			if err := ctx.Err(); err != nil {
+				return nil, nil, err
+			}
+			pos := queue[i]
+			for _, next := range s.Topology.Neighbors(pos[0], pos[1], false) {
+				cell := cells[next]
+				if !connected[next] && (cell.city || cell.built) {
+					connected[next] = true
+					queue = append(queue, next)
+				}
+			}
 		}
-		if len(built) != 0 {
-			continue
-		}
-		path, err := nativeGovernorRoadPath(ctx, s, cells, origin, false)
+		path, err := nativeGovernorRoadPath(ctx, s, cells, origin, connected)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -93,7 +103,7 @@ func nativeGovernorRoadGoals(ctx context.Context, s State, ids []string, cities 
 	return goals, used, nil
 }
 
-func nativeGovernorRoadPath(ctx context.Context, s State, cells map[[2]int]nativeGovernorRoadCell, origin [2]int, builtOnly bool) ([]nativeGovernorRoadCell, error) {
+func nativeGovernorRoadPath(ctx context.Context, s State, cells map[[2]int]nativeGovernorRoadCell, origin [2]int, connected map[[2]int]bool) ([]nativeGovernorRoadCell, error) {
 	queue := [][2]int{origin}
 	parent := map[[2]int][2]int{origin: origin}
 	for head := 0; head < len(queue); head++ {
@@ -101,7 +111,7 @@ func nativeGovernorRoadPath(ctx context.Context, s State, cells map[[2]int]nativ
 			return nil, err
 		}
 		pos := queue[head]
-		if pos != origin && cells[pos].city {
+		if !connected[pos] && cells[pos].city {
 			path := []nativeGovernorRoadCell{cells[pos]}
 			for pos != origin {
 				pos = parent[pos]
@@ -114,8 +124,8 @@ func nativeGovernorRoadPath(ctx context.Context, s State, cells map[[2]int]nativ
 			return path, nil
 		}
 		for _, next := range s.Topology.Neighbors(pos[0], pos[1], false) {
-			cell, known := cells[next]
-			if !known || builtOnly && !cell.city && !cell.built {
+			_, known := cells[next]
+			if !known {
 				continue
 			}
 			if _, visited := parent[next]; !visited {

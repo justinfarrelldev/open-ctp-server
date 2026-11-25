@@ -23,55 +23,59 @@ const (
 )
 
 const (
-	NativeSourceEventWormholeTurn             NativeSourceEventKind = "wormhole-turn"
-	NativeSourceEventPlayerPatience           NativeSourceEventKind = "player-patience"
-	NativeSourceEventPeaceMovement            NativeSourceEventKind = "peace-movement"
-	NativeSourceEventPollutionTurn            NativeSourceEventKind = "pollution-turn"
-	NativeSourceEventBeginAllCities           NativeSourceEventKind = "begin-all-cities"
-	NativeSourceEventCityPreProduction        NativeSourceEventKind = "city-pre-production"
-	NativeSourceEventBeginProduction          NativeSourceEventKind = "begin-production"
-	NativeSourceEventCityBegin                NativeSourceEventKind = "city-begin"
-	NativeSourceEventBuildFront               NativeSourceEventKind = "build-front"
-	NativeSourceEventSettle                   NativeSourceEventKind = "settle"
-	NativeSourceEventCreateCity               NativeSourceEventKind = "create-city"
-	NativeSourceEventKillFounder              NativeSourceEventKind = "kill-founding-unit"
-	NativeSourceEventCreateBuilding           NativeSourceEventKind = "create-building"
-	NativeSourceEventCreateUnit               NativeSourceEventKind = "create-unit"
-	NativeSourceEventCreatedArmy              NativeSourceEventKind = "created-army"
-	NativeSourceEventZeroProduction           NativeSourceEventKind = "zero-production"
-	NativeSourceEventClearOrders              NativeSourceEventKind = "clear-orders"
-	NativeSourceEventSettleOrder              NativeSourceEventKind = "settle-order"
-	NativeSourceEventEntrenchOrder            NativeSourceEventKind = "entrench-order"
-	NativeSourceEventEntrenchUnit             NativeSourceEventKind = "entrench-unit"
-	NativeSourceEventBeginSupport             NativeSourceEventKind = "begin-support"
-	NativeSourceEventBeginImprovements        NativeSourceEventKind = "begin-improvements"
-	NativeSourceEventCreateImprovement        NativeSourceEventKind = "create-improvement"
-	NativeSourceEventImprovementAddTurn       NativeSourceEventKind = "improvement-add-turn"
-	NativeSourceEventImprovementComplete      NativeSourceEventKind = "improvement-complete"
-	NativeSourceEventUnitVision               NativeSourceEventKind = "unit-vision"
-	NativeSourceEventCityVision               NativeSourceEventKind = "city-vision"
-	NativeSourceEventBeginAgreements          NativeSourceEventKind = "begin-agreements"
-	NativeSourceEventResetMovement            NativeSourceEventKind = "reset-all-movement"
-	NativeSourceEventAttemptRevolt            NativeSourceEventKind = "attempt-revolt"
-	NativeSourceEventBeginEndGame             NativeSourceEventKind = "begin-endgame"
-	NativeSourceEventBeginUnit                NativeSourceEventKind = "begin-unit"
-	NativeSourceEventBeginTurnExecute         NativeSourceEventKind = "begin-turn-execute"
-	NativeSourceEventBeginArmy                NativeSourceEventKind = "begin-army"
-	NativeSourceEventBeginGovernment          NativeSourceEventKind = "begin-government"
-	NativeSourceEventAIFinishBegin            NativeSourceEventKind = "ai-finish-begin-turn"
-	NativeSourceEventStartMovePhase           NativeSourceEventKind = "start-move-phase"
-	NativeSourceEventStartNegotiations        NativeSourceEventKind = "start-negotiations"
-	NativeSourceEventFinishBuildPhase         NativeSourceEventKind = "finish-build-phase"
-	NativeSourceEventFinishBegin              NativeSourceEventKind = "finish-begin"
-	NativeSourceEventKillTile                 NativeSourceEventKind = "kill-tile"
-	NativeSourceEventNukeCity                 NativeSourceEventKind = "nuke-city"
-	NativeSourceEventKillTradeRoute           NativeSourceEventKind = "kill-trade-route"
-	NativeSourceEventSendGood                 NativeSourceEventKind = "send-good"
-	NativeSourceEventBuyFront                 NativeSourceEventKind = "buy-front"
-	NativeSourceEventSellBuilding             NativeSourceEventKind = "sell-building"
-	NativeSourceEventMakePop                  NativeSourceEventKind = "make-pop"
-	NativeSourceEventOpenInitialCityInterface NativeSourceEventKind = "open-initial-city-interface"
-	NativeSourceEventCityInfluenceChanged     NativeSourceEventKind = "city-influence-changed"
+	NativeSourceEventWormholeTurn             NativeSourceEventKind    = "wormhole-turn"
+	NativeSourceEventPlayerPatience           NativeSourceEventKind    = "player-patience"
+	NativeSourceEventPeaceMovement            NativeSourceEventKind    = "peace-movement"
+	NativeSourceEventPollutionTurn            NativeSourceEventKind    = "pollution-turn"
+	NativeSourceEventBeginAllCities           NativeSourceEventKind    = "begin-all-cities"
+	NativeSourceEventCityPreProduction        NativeSourceEventKind    = "city-pre-production"
+	NativeSourceEventBeginProduction          NativeSourceEventKind    = "begin-production"
+	NativeSourceEventCityBegin                NativeSourceEventKind    = "city-begin"
+	NativeSourceEventBuildFront               NativeSourceEventKind    = "build-front"
+	NativeSourceEventSettle                   NativeSourceEventKind    = "settle"
+	NativeSourceEventCreateCity               NativeSourceEventKind    = "create-city"
+	NativeSourceEventKillFounder              NativeSourceEventKind    = "kill-founding-unit"
+	NativeSourceEventCreateBuilding           NativeSourceEventKind    = "create-building"
+	NativeSourceEventCreateUnit               NativeSourceEventKind    = "create-unit"
+	NativeSourceEventCreatedArmy              NativeSourceEventKind    = "created-army"
+	NativeSourceEventZeroProduction           NativeSourceEventKind    = "zero-production"
+	NativeSourceEventClearOrders              NativeSourceEventKind    = "clear-orders"
+	NativeSourceEventSettleOrder              NativeSourceEventKind    = "settle-order"
+	NativeSourceEventEntrenchOrder            NativeSourceEventKind    = "entrench-order"
+	NativeSourceEventEntrenchUnit             NativeSourceEventKind    = "entrench-unit"
+	NativeSourceEventBeginSupport             NativeSourceEventKind    = "begin-support"
+	NativeSourceEventBeginImprovements        NativeSourceEventKind    = "begin-improvements"
+	NativeSourceEventCreateImprovement        NativeSourceEventKind    = "create-improvement"
+	NativeSourceEventImprovementAddTurn       NativeSourceEventKind    = "improvement-add-turn"
+	NativeSourceEventImprovementComplete      NativeSourceEventKind    = "improvement-complete"
+	NativeSourceEventUnitVision               NativeSourceEventKind    = "unit-vision"
+	NativeSourceEventCityVision               NativeSourceEventKind    = "city-vision"
+	NativeSourceEventBeginAgreements          NativeSourceEventKind    = "begin-agreements"
+	NativeSourceEventResetMovement            NativeSourceEventKind    = "reset-all-movement"
+	NativeSourceEventAttemptRevolt            NativeSourceEventKind    = "attempt-revolt"
+	NativeSourceEventBeginEndGame             NativeSourceEventKind    = "begin-endgame"
+	NativeSourceEventBeginUnit                NativeSourceEventKind    = "begin-unit"
+	NativeSourceEventBeginTurnExecute         NativeSourceEventKind    = "begin-turn-execute"
+	NativeSourceEventBeginArmy                NativeSourceEventKind    = "begin-army"
+	NativeSourceEventBeginGovernment          NativeSourceEventKind    = "begin-government"
+	NativeSourceEventAIFinishBegin            NativeSourceEventKind    = "ai-finish-begin-turn"
+	NativeSourceEventStartMovePhase           NativeSourceEventKind    = "start-move-phase"
+	NativeSourceEventStartNegotiations        NativeSourceEventKind    = "start-negotiations"
+	NativeSourceEventFinishBuildPhase         NativeSourceEventKind    = "finish-build-phase"
+	NativeSourceEventFinishBegin              NativeSourceEventKind    = "finish-begin"
+	NativeSourceEventKillTile                 NativeSourceEventKind    = "kill-tile"
+	NativeSourceEventNukeCity                 NativeSourceEventKind    = "nuke-city"
+	NativeSourceEventKillTradeRoute           NativeSourceEventKind    = "kill-trade-route"
+	NativeSourceEventKillPop                  NativeSourceEventKind    = "kill-pop"
+	NativeSourceEventGrantAdvance             NativeSourceEventKind    = "grant-advance"
+	NativeSourceCallbackKillPop               NativeSourceCallbackKind = "kill-pop"
+	NativeSourceCallbackGrantAdvance          NativeSourceCallbackKind = "grant-advance"
+	NativeSourceEventSendGood                 NativeSourceEventKind    = "send-good"
+	NativeSourceEventBuyFront                 NativeSourceEventKind    = "buy-front"
+	NativeSourceEventSellBuilding             NativeSourceEventKind    = "sell-building"
+	NativeSourceEventMakePop                  NativeSourceEventKind    = "make-pop"
+	NativeSourceEventOpenInitialCityInterface NativeSourceEventKind    = "open-initial-city-interface"
+	NativeSourceEventCityInfluenceChanged     NativeSourceEventKind    = "city-influence-changed"
 )
 
 type NativeSourceCallbackKind string
@@ -362,6 +366,10 @@ func nativeSourceCallbackOrdinal(event NativeSourceEventKind, callback NativeSou
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackStrategicDefense, NativeSourceCallbackStrategicExploration, NativeSourceCallbackStrategicExpansion, NativeSourceCallbackStrategicIsland, NativeSourceCallbackStrategicOpening, NativeSourceCallbackStrategicNuclearStrike, NativeSourceCallbackStrategicNuclearReadiness, NativeSourceCallbackStrategicSiege, NativeSourceCallbackStrategicBuildup, NativeSourceCallbackStrategicAttack, NativeSourceCallbackStrategicInit, NativeSourceCallbackSelectStrategicState}
 	case NativeSourceEventKillTradeRoute:
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackKillTradeRoute}
+	case NativeSourceEventKillPop:
+		kinds = []NativeSourceCallbackKind{NativeSourceCallbackKillPop}
+	case NativeSourceEventGrantAdvance:
+		kinds = []NativeSourceCallbackKind{NativeSourceCallbackGrantAdvance}
 	case NativeSourceEventSendGood:
 		kinds = []NativeSourceCallbackKind{NativeSourceCallbackSendGood}
 	case NativeSourceEventBuyFront:
@@ -534,6 +542,14 @@ func validateNativeSourceEvents(state State, runtime *rules.RuntimeRules) error 
 			return fmt.Errorf("improvement type on unrelated source event")
 		}
 		switch event.Kind {
+		case NativeSourceEventKillPop:
+			if err := validateNativeStarvationEvent(state, event); err != nil {
+				return err
+			}
+		case NativeSourceEventGrantAdvance:
+			if err := validateNativeScienceGrant(state, event, runtime); err != nil {
+				return err
+			}
 		case NativeSourceEventCreateImprovement:
 			if err := validateNativeSourceCreateImprovement(state, event, runtime); err != nil {
 				return err

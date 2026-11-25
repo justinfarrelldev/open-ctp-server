@@ -165,7 +165,7 @@ func collectNativeSourceProduction(ctx context.Context, s *State, r *rules.Runti
 		return err
 	}
 	c := &nativeAnnualContext{actor: actor, state: s, inspector: inspector, ctx: ctx}
-	if err = c.collectProductionAndPay(ids, false); err != nil {
+	if err = c.collectProductionAndPay(ids); err != nil {
 		return err
 	}
 	for _, id := range ids {

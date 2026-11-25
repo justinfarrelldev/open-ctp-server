@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
@@ -40,7 +41,7 @@ func nativeSourceUnrankedMatchInputs(state State, actor string, runtime *rules.R
 			return err
 		}
 		if len(cities) != 0 {
-			if _, _, _, err := nativeSourceAICityRushCandidate(state, actor, runtime); err != nil {
+			if _, err := nativeSourceRushOffers(context.Background(), state, actor, runtime); err != nil {
 				return err
 			}
 		}

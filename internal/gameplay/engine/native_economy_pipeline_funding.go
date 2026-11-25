@@ -56,13 +56,10 @@ func applyNativePipelineSupport(state *State, city *City, runtime *rules.Runtime
 			return result, fmt.Errorf("native building sale trade overflow")
 		}
 		result.Trade += value
-		kept := city.Buildings[:0]
-		for _, built := range city.Buildings {
-			if built.ID != asset.ID {
-				kept = append(kept, built)
-			}
+		if err := recordNativeGaiaBuildingChange(state, city, asset.ID, -1, runtime); err != nil {
+			return result, err
 		}
-		city.Buildings = kept
+		removeBuildingByID(city, asset.ID)
 		queue := city.Queue[:0]
 		for _, item := range city.Queue {
 			if requireProductionUnlock(*state, *city, item, runtime) == nil {
@@ -70,6 +67,7 @@ func applyNativePipelineSupport(state *State, city *City, runtime *rules.Runtime
 			}
 		}
 		city.Queue = queue
+		discardRushIfFrontRemoved(city)
 	}
 	// Source unconditionally discards a sale's positive surplus at the end of
 	// this shortage branch. Preserve forfeiture, exclude unrelated wallet wipe

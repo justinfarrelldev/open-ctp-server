@@ -423,19 +423,31 @@ func buildTerrainImprovement(state *State, actorID string, payload BuildImprovem
 			(definition.RequiredAdvanceID == "" || containsString(actorNation.Advances, definition.RequiredAdvanceID)) &&
 			terraformAdvancesMet(*state, runtime, actorID, tile.Terrain, definition.TargetTerrain)
 	}
-	if !ok || effective.PublicWorksCost < 1 || effective.BuildTurns < 1 || actorNation.PublicWorks < effective.PublicWorksCost {
+	if !ok {
 		return "", nil, errors.New("terrain action is not eligible")
+	}
+	if err := queuePaidTerrainImprovement(state, actorID, actorNation, tile, effective, unit, runtime); err != nil {
+		return "", nil, err
+	}
+	return EventImprovementQueued, json.RawMessage(`{"disclosed":false}`), nil
+}
+
+// Shared paid constructor after the caller has admitted the actual tile and
+// resolved its current terrain terms. It does not grant placement eligibility.
+func queuePaidTerrainImprovement(state *State, actorID string, actorNation *Nation, tile Tile, effective rules.RuntimeTerrainImprovementDefinition, unit *Unit, runtime *rules.RuntimeRules) error {
+	if effective.PublicWorksCost < 1 || effective.BuildTurns < 1 || actorNation.PublicWorks < effective.PublicWorksCost {
+		return errors.New("terrain action is not eligible")
 	}
 	id, work, pool, err := prepareNativeTerrainWorkCreation(*state, actorID, effective.PublicWorksCost, runtime)
 	if err != nil {
-		return "", nil, err
+		return err
 	}
 	if id == "" {
-		id = "improvement:" + tile.ID + ":" + definition.ID
+		id = "improvement:" + tile.ID + ":" + effective.ID
 	}
 	if unit != nil {
 		if err := spendSpecialMove(unit, runtime); err != nil {
-			return "", nil, err
+			return err
 		}
 	}
 	if pool != nil {
@@ -444,8 +456,8 @@ func buildTerrainImprovement(state *State, actorID string, payload BuildImprovem
 		actorNation.NativeEconomy = next
 	}
 	actorNation.PublicWorks -= effective.PublicWorksCost
-	state.Overlays = append(state.Overlays, TileOverlay{NativeWork: work, NativeConnectivity: nativeImprovementConnectivity(runtime, definition.ID), ID: id, TileID: tile.ID, Kind: "improvement", OwnerID: actorID, Remaining: effective.BuildTurns, TargetTerrain: effective.TargetTerrain, ImprovementID: definition.ID, MovementCostDelta: effective.MovementCostDelta, YieldFood: effective.YieldFood, YieldProduction: effective.YieldProduction, YieldGold: effective.YieldGold, PollutionDelta: effective.PollutionDelta, DefenseBonusPercent: effective.DefenseBonusPercent, HealRatePercent: effective.HealRatePercent, VisionRange: effective.VisionRange, RadarRange: effective.RadarRange, Airport: effective.Airport, Radar: effective.Radar, ListeningPost: effective.ListeningPost, CanUpgrade: effective.CanUpgrade, Endgame: effective.Endgame, CanSee: append([]string(nil), effective.CanSee...), Freight: effective.Freight, IntBorderRadius: effective.IntBorderRadius, SquaredBorderRadius: effective.SquaredBorderRadius})
-	return EventImprovementQueued, json.RawMessage(`{"disclosed":false}`), nil
+	state.Overlays = append(state.Overlays, TileOverlay{NativeWork: work, NativeConnectivity: nativeImprovementConnectivity(runtime, effective.ID), ID: id, TileID: tile.ID, Kind: "improvement", OwnerID: actorID, Remaining: effective.BuildTurns, TargetTerrain: effective.TargetTerrain, ImprovementID: effective.ID, MovementCostDelta: effective.MovementCostDelta, YieldFood: effective.YieldFood, YieldProduction: effective.YieldProduction, YieldGold: effective.YieldGold, PollutionDelta: effective.PollutionDelta, DefenseBonusPercent: effective.DefenseBonusPercent, HealRatePercent: effective.HealRatePercent, VisionRange: effective.VisionRange, RadarRange: effective.RadarRange, Airport: effective.Airport, Radar: effective.Radar, ListeningPost: effective.ListeningPost, CanUpgrade: effective.CanUpgrade, Endgame: effective.Endgame, CanSee: append([]string(nil), effective.CanSee...), Freight: effective.Freight, IntBorderRadius: effective.IntBorderRadius, SquaredBorderRadius: effective.SquaredBorderRadius})
+	return nil
 }
 
 func publicWorksTileEligible(state State, actorID, tileID string) bool {
@@ -847,9 +859,12 @@ func createPark(state *State, actorID string, payload CreateParkPayload, runtime
 	if err := spendSpecialMove(unit, runtime); err != nil {
 		return "", nil, err
 	}
+	placeCityPark(state, actorID, tile)
+	return EventParkCreated, json.RawMessage(`{"disclosed":false}`), nil
+}
+func placeCityPark(state *State, actorID string, tile *Tile) {
 	tile.Pollution = 0
 	state.Overlays = append(state.Overlays, TileOverlay{ID: "park:" + actorID + ":" + tile.ID, TileID: tile.ID, Kind: "park", OwnerID: actorID})
-	return EventParkCreated, json.RawMessage(`{"disclosed":false}`), nil
 }
 
 func parkForTile(state State, tileID string) *TileOverlay {
@@ -1300,6 +1315,9 @@ func specialActionChance(city City, unitEffects []Effect, actionKind string, vet
 }
 
 func setCityWatchful(city *City) {
+	if city.NativeEconomy != nil && city.NativeEconomy.TurnState != nil {
+		city.NativeEconomy.TurnState.WatchfulTurns = 7
+	}
 	upsertCityEffect(city, Effect{ID: "watchful", Kind: EffectWatchful, Value: 7})
 }
 
