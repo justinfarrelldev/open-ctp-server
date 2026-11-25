@@ -1,0 +1,15 @@
+# New-game government and fiscal initialization
+
+New playable retail setup pins `ctp2-player-fiscal-initialization-v1`, including the selected installation's government database order and the released 20% public-works default. Generic retail projection and existing pins are unchanged. Setup rejects missing or ambiguous source cap declarations and caps that cannot be represented exactly by the ordinary whole-percent fiscal commands.
+
+After starting discoveries, each human and AI nation selects the first enabled government at source index 1 or later, otherwise index 0. The actual selection supplies the initial science rate, ordinary cap and ongoing government effects. Social sliders still start at the government-1 expectations, and readiness starts at war. Initialization grants no government-change public works, consumes no RNG, and preserves starting discoveries and treasury. An explicitly selected native constructor uses the same fiscal policy; the selector does not enable native construction or AI execution. No loads or reconnects initialize a missing policy or change a player's choices.
+
+The released and locally installed default `ctp2_data/default/gamedata/govern.txt` both give Tyranny `MaxScienceRate 0.5`; Anarchy is `0`, and other governments have different caps. A 60% observation from a different selection is not an installation-independent default. Rates come from the actual pinned source record, not a hardcoded Tyranny percentage. Existing owner projections use the same cap as ordinary command execution.
+
+## CTP-STARTUP-001 — Inconsistent source fallback government
+
+In `gs/gameobj/Player.cpp:401–411,580–586,609–626`, `Player::InitPlayer` starts at government 1, sets the initial social expectations, scans for an eligible government, initializes science and readiness, and **only then** sets government 0 when none is eligible. `gs/gameobj/TaxRate.cpp:84–87` stores the passed science fraction directly, and `gs/gameobj/Readiness.cpp:165–193` uses the passed government for readiness. The no-eligible path can therefore use government 1's fiscal/readiness basis with actual government 0. The selected server constructor binds both to the actual fallback. This is a source failure-path consistency defect, not a reproduced default-installation failure. The separate missing nonnative startup initialization was a server defect, not an additional source flaw. The public-works default comes from `gs/gameobj/MaterialPool.h:16` and `Player.cpp:411`.
+
+## Evidence and scope
+
+Basic tests cover all four playable startup modes with human and AI nations, owner fiscal projection after canonical reload, configured order and exact caps, the selected native fallback, and controlled ordinary gold/public-works accrual with a restart. The accrual fixture has an unfinished queue target: it does not test empty-queue accrual, paid production, or owner cadence. No AI Driver, SQL receipt/reconnect, native source-year, or full-game acceptance is claimed. No historical repair or client change is included.

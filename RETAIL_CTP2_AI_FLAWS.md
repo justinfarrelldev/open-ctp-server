@@ -894,6 +894,10 @@ Do NOT replace DisbandNanoWeapons' CreateParks predicate with NanoTerror based o
 
 **Status:** The new shared native deletion primitive and eligible KillTile/CutImprovements kernels exclude this ignored-type deletion. Tests cover unrelated road/tunnel/DB records and trade-route entries, valid absent-record idempotence, independent cache retention and rejected mutation rollback. Actual installation-tree and positive-border teardown remain explicitly unavailable; their source/ownership suppliers must be implemented before whole source nuclear/destruction acceptance. Native global event/RNG/ordinary-CAS integration is still unfinished and unactivated.
 
+## CTP-STARTUP-001 — Fallback government can inherit another government's fiscal basis
+
+`gs/gameobj/Player.cpp:609–626` initializes science and readiness before switching the no-eligible-government case to government 0. The selected new-game policy binds them to the actual fallback instead, while preserving the source's earlier social-slider initialization. This is a source failure-path inconsistency, not a default-installation reproduction or an AI-policy flaw. See [new-game fiscal initialization](docs/player-fiscal-initialization.md) for citations and the scope of the correction.
+
 ## DATA-001 — Local installation AI data is not unmodified retail
 
 This is an integration/provenance hazard, not a defect in the original AI. `ctp2_released_game/ctp2_data/default/aidata/{Goals.txt,strategies.txt,BuildListSequences.txt}` contain explicit Apolyton changes from 2005–2019; `personalities.txt` also contains fields absent from the supplied original schema. The supplied original `gs/newdb/goal.cdb` does not declare `UnGroupFirst`, `InVisionRangeBonus` or `ConnectionBoni`. The bundled Orders.txt also contains `UnitPretest_CanUpgrade`, absent from original `order.cdb`; it cannot be silently admitted as original execution policy.

@@ -47,6 +47,7 @@ type RuntimeRules struct {
 	PopulationVersion                 string                                `json:"population_version,omitempty"`
 	ResearchGoalAliasesVersion        string                                `json:"research_goal_aliases_version,omitempty"`
 	NativeController                  *RuntimeNativeController              `json:"native_controller,omitempty"`
+	PlayerFiscalInitialization        *RuntimePlayerFiscalInitialization    `json:"player_fiscal_initialization,omitempty"`
 	PlayerIndexVersion                string                                `json:"player_index_version,omitempty"`
 	ResearchStopsVersion              string                                `json:"research_stops_version,omitempty"`
 	ResearchCommandsVersion           string                                `json:"research_commands_version,omitempty"`
@@ -748,6 +749,9 @@ func compileRuntime(definitions []byte, contentHash string) (RuntimeRules, error
 	if err := validateManagementTimingJSON(definitions); err != nil {
 		return RuntimeRules{}, err
 	}
+	if err := validatePlayerFiscalInitializationJSON(definitions, top); err != nil {
+		return RuntimeRules{}, err
+	}
 	if _, hasRecords := top["records"]; !hasRecords {
 		return compileRuntimeProjectionDefinitions(definitions, contentHash)
 	}
@@ -968,6 +972,9 @@ func validateRuntimeProjection(runtime RuntimeRules) error {
 		return err
 	}
 	if err := validateNativeController(runtime); err != nil {
+		return err
+	}
+	if err := validatePlayerFiscalInitialization(runtime); err != nil {
 		return err
 	}
 	if runtime.NativePhysicalOrderVersion != "" && runtime.NativePhysicalOrderVersion != NativePhysicalOrderVersion {

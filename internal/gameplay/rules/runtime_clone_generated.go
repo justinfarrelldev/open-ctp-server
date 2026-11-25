@@ -1066,6 +1066,20 @@ func runtimeOwnRuntimeOrderDefinition(v RuntimeOrderDefinition) RuntimeOrderDefi
 	return out
 }
 
+var _ = func(v RuntimePlayerFiscalInitialization) {
+	_ = struct {
+		Version            string
+		GovernmentOrder    []string
+		PublicWorksPercent int
+	}(v)
+}
+
+func runtimeOwnRuntimePlayerFiscalInitialization(v RuntimePlayerFiscalInitialization) RuntimePlayerFiscalInitialization {
+	out := v
+	out.GovernmentOrder = runtimeOwnBulkSlice(v.GovernmentOrder)
+	return out
+}
+
 var _ = func(v RuntimePollutionModel) {
 	_ = struct {
 		PopulationStart int
@@ -1186,6 +1200,7 @@ var _ = func(v RuntimeRules) {
 		PopulationVersion                 string
 		ResearchGoalAliasesVersion        string
 		NativeController                  *RuntimeNativeController
+		PlayerFiscalInitialization        *RuntimePlayerFiscalInitialization
 		PlayerIndexVersion                string
 		ResearchStopsVersion              string
 		ResearchCommandsVersion           string
@@ -1246,6 +1261,7 @@ func cloneRuntimeRulesOwned(v RuntimeRules) RuntimeRules {
 	out.NativeConnectivity = runtimeOwnPointer(v.NativeConnectivity, runtimeOwnRuntimeNativeConnectivity)
 	out.NativeEconomy = runtimeOwnPointer(v.NativeEconomy, runtimeOwnRuntimeNativeEconomy)
 	out.NativeController = runtimeOwnPointer(v.NativeController, runtimeOwnRuntimeNativeController)
+	out.PlayerFiscalInitialization = runtimeOwnPointer(v.PlayerFiscalInitialization, runtimeOwnRuntimePlayerFiscalInitialization)
 	out.ResearchOffers = runtimeOwnPointer(v.ResearchOffers, func(v RuntimeResearchOfferPolicy) RuntimeResearchOfferPolicy { return v })
 	out.OrderBindings = runtimeOwnBulkSlice(v.OrderBindings)
 	out.Orders = runtimeOwnSlice(v.Orders, runtimeOwnRuntimeOrderDefinition)

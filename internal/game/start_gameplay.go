@@ -91,6 +91,10 @@ func retailRuntimePin(dataDir string, options ...string) (engine.RulesPin, error
 	runtime := rules.ProjectRetailRuntime(db)
 	runtime.ProductionTimingVersion = rules.OwnerProductionCadenceVersion
 	runtime.ManagementTimingVersion = rules.OriginalManagementTimingVersion
+	runtime.PlayerFiscalInitialization, err = rules.ProjectPlayerFiscalInitialization(db)
+	if err != nil {
+		return engine.RulesPin{}, err
+	}
 	if err := configureRetailStartingAdvances(&runtime, options); err != nil {
 		return engine.RulesPin{}, err
 	}
@@ -321,7 +325,12 @@ func initialGameplayStateWithNativeSetup(ctx context.Context, snapshot world.Wor
 	if err != nil {
 		return engine.State{}, fmt.Errorf("initialize starting advances: %w", err)
 	}
-	if err := engine.ValidateState(state); err != nil {
+	if runtime.PlayerFiscalInitialization != nil {
+		state, err = engine.InitializePlayerFiscalState(state)
+		if err != nil {
+			return engine.State{}, fmt.Errorf("initialize player fiscal state: %w", err)
+		}
+	} else if err := engine.ValidateState(state); err != nil {
 		return engine.State{}, err
 	}
 	// Initial vision must be canonical before the first command can move its

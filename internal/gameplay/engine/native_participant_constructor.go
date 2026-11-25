@@ -93,10 +93,6 @@ func ConstructNativeParticipant(ctx context.Context, state State, setup NativePa
 	if err != nil {
 		return State{}, err
 	}
-	initialGovernment, ok := runtime.Government(runtime.NativeController.GovernmentOrder[1])
-	if !ok {
-		return State{}, fmt.Errorf("source constructor government1 unavailable")
-	}
 	start, ok := runtime.Age(runtime.StartAgeID)
 	if !ok {
 		return State{}, fmt.Errorf("source constructor start age unavailable")
@@ -188,35 +184,10 @@ func ConstructNativeParticipant(ctx context.Context, state State, setup NativePa
 		strengths := computeDifficultyStrengths(candidate, *nation, &runtime)
 		nation.DifficultyStrengths = &strengths
 	}
-	// Source sliders are set against government1 BEFORE the eligible-government
-	// scan. Tax/readiness use the selected government; the no-eligible source path
-	// resets government to0 only AFTER initializing those two properties.
-	nation.Workday = newNativeConstructorInt(initialGovernment.WorkdayExpectation)
-	nation.Wages = newNativeConstructorInt(initialGovernment.WagesExpectation)
-	nation.Rations = newNativeConstructorInt(initialGovernment.RationsExpectation)
-	selected := initialGovernment
-	found := false
-	for _, id := range runtime.NativeController.GovernmentOrder[1:] {
-		gov, _ := runtime.Government(id)
-		if gov.EnableAdvanceID == "" || owned[gov.EnableAdvanceID] {
-			selected = gov
-			found = true
-			break
-		}
-	}
-	if selected.Fiscal == nil {
-		return State{}, fmt.Errorf("native constructor science cap unavailable")
-	}
-	science, exact := selected.Fiscal.ExactSciencePercent()
-	if !exact {
-		return State{}, fmt.Errorf("native constructor cannot round source science fraction")
-	}
-	nation.SciencePercent = newNativeConstructorInt(science)
-	nation.PublicWorksPercent = newNativeConstructorInt(20) // MaterialPool.h k_DEFAULT_MATERIALS_TAX=0.2.
-	nation.Readiness = "war"
-	nation.GovernmentID = selected.ID
-	if !found {
-		nation.GovernmentID = runtime.NativeController.GovernmentOrder[0]
+	if runtime.PlayerFiscalInitialization != nil {
+		initializeSelectedPlayerFiscalState(nation, &runtime)
+	} else if err := initializeLegacyNativeGovernment(nation, &runtime, owned); err != nil {
+		return State{}, err
 	}
 	if err := InitializeNativeEconomyPlayer(&candidate, setup.PlayerID); err != nil {
 		return State{}, err
@@ -242,6 +213,37 @@ func ConstructNativeParticipant(ctx context.Context, state State, setup NativePa
 		return State{}, err
 	}
 	return candidate, nil
+}
+
+// Unselected pins retain the previous native birth semantics.
+func initializeLegacyNativeGovernment(nation *Nation, runtime *rules.RuntimeRules, owned map[string]bool) error {
+	initial, ok := runtime.Government(runtime.NativeController.GovernmentOrder[1])
+	if !ok {
+		return fmt.Errorf("source constructor government1 unavailable")
+	}
+	nation.Workday = newNativeConstructorInt(initial.WorkdayExpectation)
+	nation.Wages = newNativeConstructorInt(initial.WagesExpectation)
+	nation.Rations = newNativeConstructorInt(initial.RationsExpectation)
+	selected, actualID := initial, runtime.NativeController.GovernmentOrder[0]
+	for _, id := range runtime.NativeController.GovernmentOrder[1:] {
+		government, _ := runtime.Government(id)
+		if government.EnableAdvanceID == "" || owned[government.EnableAdvanceID] {
+			selected, actualID = government, id
+			break
+		}
+	}
+	if selected.Fiscal == nil {
+		return fmt.Errorf("native constructor science cap unavailable")
+	}
+	science, exact := selected.Fiscal.ExactSciencePercent()
+	if !exact {
+		return fmt.Errorf("native constructor cannot round source science fraction")
+	}
+	nation.SciencePercent = newNativeConstructorInt(science)
+	nation.PublicWorksPercent = newNativeConstructorInt(20) // MaterialPool.h k_DEFAULT_MATERIALS_TAX=0.2.
+	nation.Readiness = "war"
+	nation.GovernmentID = actualID
+	return nil
 }
 
 func newNativeConstructorInt(value int) *int { return &value }

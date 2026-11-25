@@ -63,7 +63,7 @@
     },
     {
       "path": "internal/game/start_gameplay.go",
-      "sha256": "42019b0e7416f42b8c6e8bb23651a7b910ac96f38a40bafb5b2274954d4a8385"
+      "sha256": "195095e139375ec8bd466f4f37b9c82f4b0860ca64636e007d1dc4680c6f0c99"
     },
     {
       "path": "internal/game/starting_advances.go",
@@ -1099,7 +1099,7 @@
     },
     {
       "path": "internal/gameplay/engine/government.go",
-      "sha256": "45552ca30df9f7e1e5d03c73367635cd58216edc6f9a0297d20ce0579b2ba909"
+      "sha256": "f19c8603704059f8bfbf4a4976af4ce05aa10ef54a681bc04e16055ad39615ff"
     },
     {
       "path": "internal/gameplay/engine/governors.go",
@@ -1355,7 +1355,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_participant_constructor.go",
-      "sha256": "0f7068e38d63e79812d18c1fdc125b3c1f614daa3a4e07352948fd01488c7bc3"
+      "sha256": "b673f8c46980897b95e9d9e3cd539a6e3c84a414e0fc68c9062f34015fd1793e"
     },
     {
       "path": "internal/gameplay/engine/native_participant_lifecycle.go",
@@ -1512,6 +1512,10 @@
     {
       "path": "internal/gameplay/engine/owner_production_cadence_json.go",
       "sha256": "3bd6aba08d8bc284d18586ae8fa9d7621dff52febc26c8a17c72e6a833a66ab6"
+    },
+    {
+      "path": "internal/gameplay/engine/player_fiscal_initialization.go",
+      "sha256": "14a8273ad623954a1aaecc7eac44a5a379fb1201fc8d5c560c352686c9e16237"
     },
     {
       "path": "internal/gameplay/engine/policy_state.go",
@@ -1958,6 +1962,10 @@
       "sha256": "cc89eb6269f4c797ccc316f0a74e87344a7e79fca8a05a124cff9bde99f6e1d0"
     },
     {
+      "path": "internal/gameplay/rules/player_fiscal_initialization.go",
+      "sha256": "57d6ae5557428f1c2a4af8c54b8cad04da902734a7605767369917a80c713b9a"
+    },
+    {
       "path": "internal/gameplay/rules/player_indices.go",
       "sha256": "a29cf117b83b7e08d1f6bba808963ddf6e2ac53f39dce88737cd480fd75950b8"
     },
@@ -2011,11 +2019,11 @@
     },
     {
       "path": "internal/gameplay/rules/runtime.go",
-      "sha256": "bdc817f0e355bb59ac7b6ad504ec12edded19142b861d53df26939fdb87c67ca"
+      "sha256": "d6ea4438998c5b830867c9573db081fe72048b444f9adaa5c118d787eea4de01"
     },
     {
       "path": "internal/gameplay/rules/runtime_clone_generated.go",
-      "sha256": "599aa88e8becfe188e1c1660e035d4232fbdceafd33d0e2953fc2781d0bbc0e2"
+      "sha256": "05b6a6673bf07cc8b623767f8cd85624aa595ee7799ae1426782bea1a8d6426b"
     },
     {
       "path": "internal/gameplay/rules/runtime_policy_profiles_json.go",

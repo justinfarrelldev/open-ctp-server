@@ -160,6 +160,13 @@ func applyPublicWorksRateCommand(state *State, command Command) (string, json.Ra
 }
 
 func upsertGovernmentEffects(nation *Nation, government rules.RuntimeGovernmentDefinition) {
+	replaceGovernmentEffects(nation, government)
+	if government.PublicWorksBonus > 0 {
+		nation.PublicWorks += government.PublicWorksBonus
+	}
+}
+
+func replaceGovernmentEffects(nation *Nation, government rules.RuntimeGovernmentDefinition) {
 	filtered := nation.Effects[:0]
 	for _, effect := range nation.Effects {
 		if len(effect.ID) >= len("government:") && effect.ID[:len("government:")] == "government:" {
@@ -244,9 +251,6 @@ func upsertGovernmentEffects(nation *Nation, government rules.RuntimeGovernmentD
 	appendReadinessHPEffect(nation, government.ID, "peace", EffectReadyPeaceHP, government.ReadyPeaceHP)
 	appendReadinessHPEffect(nation, government.ID, "alert", EffectReadyAlertHP, government.ReadyAlertHP)
 	appendReadinessHPEffect(nation, government.ID, "war", EffectReadyWarHP, government.ReadyWarHP)
-	if government.PublicWorksBonus > 0 {
-		nation.PublicWorks += government.PublicWorksBonus
-	}
 }
 
 func appendReadinessHPEffect(nation *Nation, governmentID, level, kind string, modifier float64) {

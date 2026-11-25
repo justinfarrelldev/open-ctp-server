@@ -82,9 +82,10 @@ Two further server observation/preview requests are also required (no client edi
   53engine/124named,88game/143named,330rules,548AInormal,244visibility/831named,
   HTTP2/10namedcancel/rollback/exactreplay pass. Publication/actualAI Driver/full
   default/nativeowner-year gates remainOPEN; [scoped checklist](production-queue-progress.md).
-- [ ] Coherent selected-government/fiscal human initialization on playable new-game
+- [x] Coherent selected-government/fiscal human initialization on playable new-game
   startup, including nonnative path; actual caps/effects/defaults, all modes/
   controllers and first-turn/spending/accrual/receipt/reconnect/privacy evidence.
+  See [player fiscal initialization](../../docs/player-fiscal-initialization.md).
 - [ ] Source resource collection beyond additive city center on playable new-game
   economy; actual radii/worker/slave/specialist/overlap/modifiers/goods/support/PW,
   effective server city rates/prices/forecasts and execution/privacy agreement.
