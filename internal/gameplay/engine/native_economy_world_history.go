@@ -72,11 +72,33 @@ func (p *NativePlayerEcology) UnmarshalJSON(raw []byte) error {
 	if err := decodeNativeEconomyCache(raw, &next); err != nil {
 		return err
 	}
-	if err := decodeNativeHistoryArray(raw, "pollution_history", nativePollutionHistoryLength, 0, math.MaxUint32); err != nil {
-		return err
-	}
-	if err := decodeNativeHistoryArray(raw, "event_history", nativeEventPollutionLength, math.MinInt32, math.MaxInt32); err != nil {
-		return err
+	// encoding/json already checked integer syntax/types/representability,
+	// but silently turns a null element into zero. In that uncommon case
+	// locate the actual raw entries to preserve null and source-error order.
+	mayContainNull := bytes.Contains(raw, []byte("null"))
+	for _, h := range [...]struct {
+		key      string
+		values   []int64
+		length   int
+		min, max int64
+	}{
+		{"pollution_history", next.PollutionHistory, nativePollutionHistoryLength, 0, math.MaxUint32},
+		{"event_history", next.EventHistory, nativeEventPollutionLength, math.MinInt32, math.MaxInt32},
+	} {
+		if mayContainNull {
+			if err := decodeNativeHistoryArray(raw, h.key, h.length, h.min, h.max); err != nil {
+				return err
+			}
+			continue
+		}
+		if len(h.values) != h.length {
+			return fmt.Errorf("invalid source %s length", h.key)
+		}
+		for _, v := range h.values {
+			if v < h.min || v > h.max {
+				return fmt.Errorf("source history entry overflow")
+			}
+		}
 	}
 	*p = NativePlayerEcology(next)
 	return nil

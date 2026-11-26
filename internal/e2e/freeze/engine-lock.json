@@ -1707,7 +1707,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_world_history.go",
-      "sha256": "20272b9e1aa363b2fc06e6b72b87814fd9abdfaf45d31c933f279d96a97e2dbc"
+      "sha256": "ee4dc54f9498b917671d8c5cd7006f6a244e4513938e3eb543ba33d1dc075883"
     },
     {
       "path": "internal/gameplay/engine/native_economy_world_warming.go",
