@@ -62,7 +62,7 @@ func validateNativeGovernorTrade(s State, cursor *NativeParticipantCursor, r *ru
 // from the actual retained pool, not snapshot defaults or source-city ownership
 // after a payer/city capture. Missing old membership remains UNKNOWN.
 func OwnNativeFreight(s State, actor string) (total, used int32, err error) {
-	r, err := runtimeRulesForState(s)
+	r, err := readOnlyRuntimeForState(s)
 	if err != nil {
 		return 0, 0, err
 	}

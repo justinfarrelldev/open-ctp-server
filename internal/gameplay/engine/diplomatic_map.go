@@ -311,7 +311,7 @@ func BeginNativeMapUnitVisionAtCallback(ctx context.Context, s *State, ref Nativ
 	if err := ValidateNativeSourceCallbackReference(*s, ref, NativeSourceCallbackPlayerBegin, ref.Actor); err != nil {
 		return err
 	}
-	r, err := runtimeRulesForState(*s)
+	r, err := readOnlyRuntimeForState(*s)
 	if err != nil {
 		return err
 	}

@@ -5,11 +5,10 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-// One ValidateState invocation, one pinned input, no callbacks or mutation. This
-// graph is an owned CompileRuntime result shared ONLY by audited read-only
-// validators. It never escapes into State, a factory, a cache or an Inspector.
-// Each new validation (especially after a verifier callback) starts from scratch.
-// Standalone validators pass nil and retain their old admission behavior.
+// One ValidateState invocation, one pin, no callbacks or mutation. The root
+// can seed these read-only rules; standalone optional reads use the exact-pin
+// engine cache. A strict read must compile even a legacy/absent definition
+// rather than treating an unavailable graph as success.
 type stateValidationRules struct {
 	pin     RulesPin
 	loaded  bool
@@ -18,6 +17,9 @@ type stateValidationRules struct {
 }
 
 func validationRuntime(state State, prepared *stateValidationRules, required bool) (*rules.RuntimeRules, error) {
+	if prepared == nil && !required {
+		return readOnlyRuntimeForState(state)
+	}
 	if !required && !hasRuntimeDefinitions(state.Rules.Definitions) {
 		return nil, nil
 	}

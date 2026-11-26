@@ -1036,7 +1036,7 @@ func effectiveResearchRate(state State, nation Nation) int {
 }
 
 func researchRate(state State, nation Nation) int {
-	if runtime, err := runtimeRulesForState(state); err == nil && runtime != nil && runtime.NativeEconomy != nil {
+	if runtime, err := readOnlyRuntimeForState(state); err == nil && runtime != nil && runtime.NativeEconomy != nil {
 		return nativeResearchRate(state, nation)
 	}
 	native := stateDifficulty(state) != nil

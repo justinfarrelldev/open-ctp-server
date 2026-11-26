@@ -122,7 +122,7 @@ func nativeReadinessForActor(state State, actor string) (*Nation, *NativeReadine
 	if nation == nil || nation.NativeEconomy == nil || nation.NativeEconomy.Readiness == nil {
 		return nil, nil, nil, ErrNativeEconomyUnavailable
 	}
-	runtime, err := runtimeRulesForState(state)
+	runtime, err := readOnlyRuntimeForState(state)
 	if err != nil {
 		return nil, nil, nil, err
 	}

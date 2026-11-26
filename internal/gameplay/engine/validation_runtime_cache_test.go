@@ -2,9 +2,10 @@ package engine
 
 import (
 	"bytes"
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"sync"
 	"testing"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 func TestValidationRulesShareOnlyVerifiedDefinitions(t *testing.T) {
@@ -58,4 +59,38 @@ func TestValidationRulesShareOnlyVerifiedDefinitions(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+func TestStandaloneValidationAndInspectionBorrowVerifiedGraph(t *testing.T) {
+	s := validationRulesFixture(t)
+	want, err := readOnlyRuntimeForState(s)
+	if err != nil || want == nil {
+		t.Fatal(err)
+	}
+	got, err := validationRuntime(s, nil, false)
+	if err != nil || got != want {
+		t.Errorf("standalone validation copied rules: %v", err)
+	}
+	i, err := NewInspector(s)
+	if err != nil || i.runtime != want {
+		t.Errorf("inspection copied rules: %v", err)
+	}
+}
+
+// These source queries return scalar observations or unavailable, never a
+// writable rule graph. Even unavailable observations still check the pin.
+func TestOwnSourceObservationsDoNotCopyCompiledRules(t *testing.T) {
+	s := validationRulesFixture(t)
+	for name, read := range map[string]func(){
+		"freight":       func() { _, _, _ = OwnNativeFreight(s, "player-a") },
+		"advance-cost":  func() { _, _, _ = SourceAdvanceKnowledgeCost(s, "player-a") },
+		"empire-bounds": func() { _, _, _ = OwnNativeSourceEmpireBounds(s, "player-a") },
+		"matching-task": func() { _, _ = currentNativeSourceMatchingTask(s, "player-a", nil) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			if n := testing.AllocsPerRun(10, read); n > 3 {
+				t.Fatalf("warm observation allocated %.0f times", n)
+			}
+		})
+	}
 }

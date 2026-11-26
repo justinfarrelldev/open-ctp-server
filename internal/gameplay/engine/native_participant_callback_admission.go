@@ -39,7 +39,7 @@ func validateNativeParticipantCallbackWork(state State, request NativeParticipan
 	if state.AIControl == nil || state.AIControl.GameID != request.GameID || state.AIControl.RulesHash != request.RulesHash || state.AIControl.CatalogHash != request.CatalogHash || state.Rules.ContentHash != request.RulesHash || state.Revision != request.Revision || state.EventSequence != request.Sequence || state.Phase.Turn != request.Turn {
 		return fmt.Errorf("native callback lost original actor/pins/frontier")
 	}
-	runtime, err := runtimeRulesForState(state)
+	runtime, err := readOnlyRuntimeForState(state)
 	if err != nil {
 		return err
 	}

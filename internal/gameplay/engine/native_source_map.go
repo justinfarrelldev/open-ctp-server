@@ -152,7 +152,7 @@ func validateNativeParticipantMap(state State, cursor *NativeParticipantCursor) 
 	if cursor.MapAnalysis == nil {
 		return nil
 	}
-	runtime, err := runtimeRulesForState(state)
+	runtime, err := readOnlyRuntimeForState(state)
 	if err != nil {
 		return err
 	}

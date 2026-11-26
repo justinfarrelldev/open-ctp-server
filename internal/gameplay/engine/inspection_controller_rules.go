@@ -27,7 +27,7 @@ func (v ControllerRulesView) NativeProgram() (string, *rules.OriginalAIProgram, 
 	return v.native.Version, program, err
 }
 
-// ControllerRules reuses this inspector's same-snapshot owned static graph.
+// ControllerRules reuses this inspector's same-snapshot read-only static graph.
 // It is deliberately not a world/revision cache or a body/graph admission result.
 func (i *Inspector) ControllerRules() (ControllerRulesView, error) {
 	if raw := bytes.TrimSpace(i.state.Rules.Definitions); len(raw) == 0 || bytes.Equal(raw, []byte("null")) {

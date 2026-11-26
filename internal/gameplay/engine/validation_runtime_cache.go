@@ -7,7 +7,7 @@ import (
 )
 
 // The engine privately owns a compiled graph for synchronous, read-only
-// validators. Do not return it to a policy/factory, publish it in State, or
+// validators and canonical-side inspectors. Do not return it to a policy/factory, publish it in State, or
 // use it as execution admission. Consumers requiring writable results still
 // use runtimeRulesForState. Retain only the last bounded verified input;
 // eviction and simultaneous misses affect cost, never which rules are used.

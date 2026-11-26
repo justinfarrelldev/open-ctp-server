@@ -128,7 +128,7 @@ func RecomputeNativeDiplomaticOwnRegardCaches(ctx context.Context, s *State, ref
 	if err := ValidateNativeSourceClock(*s, clock, NativeSourceCallbackDiplomatRegard, ref.Actor); err != nil {
 		return err
 	}
-	runtime, err := runtimeRulesForState(*s)
+	runtime, err := readOnlyRuntimeForState(*s)
 	if err != nil {
 		return err
 	}

@@ -180,8 +180,9 @@ func adjustedProductionCost(base int, multiplier float64) (int, error) {
 	return max(1, int(cost)), nil
 }
 
+// stateDifficulty borrows static effects for scalar reads only.
 func stateDifficulty(state State) *rules.DifficultyEffects {
-	runtime, err := runtimeRulesForState(state)
+	runtime, err := readOnlyRuntimeForState(state)
 	if err != nil || runtime == nil {
 		return nil
 	}

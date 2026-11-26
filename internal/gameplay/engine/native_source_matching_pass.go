@@ -781,7 +781,7 @@ func OwnNativeSourceMatchingTask(state State, actor string) (*NativeSourceMatchi
 // synchronous scope. Only task data escapes; no caller can retain admission
 // or pass a context/factory between verification and selection.
 func currentNativeSourceMatchingTask(state State, actor string, expected *NativeSourceCallbackReference) (*NativeSourceMatchingTask, error) {
-	r, err := runtimeRulesForState(state)
+	r, err := readOnlyRuntimeForState(state)
 	if err != nil {
 		return nil, err
 	}

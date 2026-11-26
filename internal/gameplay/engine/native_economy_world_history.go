@@ -363,7 +363,7 @@ func nativePlayerEcologyForCallback(ctx context.Context, state *State, actor str
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	runtime, err := runtimeRulesForState(*state)
+	runtime, err := readOnlyRuntimeForState(*state)
 	if err != nil {
 		return nil, nil, err
 	}

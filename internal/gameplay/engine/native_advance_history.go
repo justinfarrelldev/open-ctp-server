@@ -112,7 +112,7 @@ func SourceAdvanceKnowledgeCost(state State, actor string) (int32, bool, error) 
 	if state.NativeSourcePreflight {
 		return 0, false, ErrNativeSourceFrameUnavailable
 	}
-	runtime, err := runtimeRulesForState(state)
+	runtime, err := readOnlyRuntimeForState(state)
 	if err != nil {
 		return 0, false, err
 	}

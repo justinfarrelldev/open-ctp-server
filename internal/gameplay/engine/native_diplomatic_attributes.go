@@ -233,7 +233,7 @@ func tryCompleteNativeSourceAttributes(ctx context.Context, state *State) (bool,
 		// propagates missing power to unavailable motives, and an eligible
 		// negotiation cannot traverse an unavailable motive list. Preserve
 		// the independent count and trust results without inventing power.
-		runtime, err := runtimeRulesForState(candidate)
+		runtime, err := readOnlyRuntimeForState(candidate)
 		if err != nil || runtime.NativeFairMotivationsVersion != rules.NativeFairMotivationsVersion {
 			return false, err
 		}
@@ -243,7 +243,7 @@ func tryCompleteNativeSourceAttributes(ctx context.Context, state *State) (bool,
 			return false, nil
 		}
 	}
-	runtime, err := runtimeRulesForState(candidate)
+	runtime, err := readOnlyRuntimeForState(candidate)
 	if err != nil {
 		return false, err
 	}

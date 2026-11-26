@@ -92,7 +92,7 @@ func OwnNativeSourceEmpireBounds(s State, actor string) (retail.EmpireBoundsChec
 	if s.NativeSourcePreflight {
 		return zero, false, ErrNativeSourceFrameUnavailable
 	}
-	r, err := runtimeRulesForState(s)
+	r, err := readOnlyRuntimeForState(s)
 	if err != nil {
 		return zero, false, err
 	}

@@ -75,7 +75,7 @@ func newInspectorContext(ctx context.Context, state State, captureControllerPin 
 		pin.Definitions = append([]byte(nil), state.Rules.Definitions...)
 		controllerPin = &pin
 	}
-	runtime, err := runtimeRulesForState(state)
+	runtime, err := readOnlyRuntimeForState(state)
 	if err != nil {
 		return nil, err
 	}
