@@ -57,7 +57,7 @@ func beginSourceEventWithClone(state *State, clone func(*NativeSourceTurnState) 
 }
 
 // Used only between private FIFO consumption and entry. The consumption
-// candidate just passed validateNativeSourceTurn under trial.runtime; reads
+// candidate was admitted under trial.runtime; reads
 // of the next head do not change that result. Borrowed polls still require
 // independent admission, as do other rules or codecs. The new candidate
 // below is always validated: its changed generation is not a read epoch.
@@ -86,12 +86,12 @@ func (trial *nativeSourceResolutionSession) beginAdmittedFIFOEvent(clone func(*N
 			return err
 		}
 	}
-	return beginValidatedNativeSourceEvent(trial.state, pinned, clone, nil, trial)
+	return beginValidatedNativeSourceEvent(trial.state, pinned, clone, publishAdmittedFIFOEntry, trial)
 }
 
 // Callers validated this exact input. The newly entered callback gets
-// its own validation; only the private vision loop may inherit scheduler data.
-func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, clone func(*NativeSourceTurnState) *NativeSourceTurnState, history *visionSchedulerFrontier, execution ...*nativeSourceResolutionSession) error {
+// its own validation; the publisher sees only its header, never a proposed world.
+func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, clone func(*NativeSourceTurnState) *NativeSourceTurnState, publishHeader fifoHeaderPublisher, execution ...*nativeSourceResolutionSession) error {
 	p := state.NativeSourceTurn.Events
 	if p.Current != nil || p.Pause != "" || len(p.Queue) == 0 {
 		return ErrNativeSourceFrameUnavailable
@@ -467,8 +467,8 @@ func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, 
 	event.CallbackOrdinal = 0
 	event.CallbackFrameGeneration = header.Generation
 	frontier.Current = &event
-	if history != nil && isVisionEvent(event.Kind) {
-		return history.publishAdvance(state, header, runtime)
+	if publishHeader != nil && event.Kind != NativeSourceEventBeginTurn {
+		return publishHeader(state, header, runtime)
 	}
 	if err := validateNativeSourceTurn(next, runtime); err != nil {
 		return err

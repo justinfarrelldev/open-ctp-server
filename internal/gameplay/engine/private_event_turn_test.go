@@ -79,7 +79,7 @@ func TestDispatcherEntryAfterPrivateWriter(t *testing.T) {
 	}{{name: "uninterrupted"}, {name: "borrowed poll", borrowed: true}, {name: "borrowed poll replaced session context", borrowed: true, rebound: true}, {name: "different root", stale: true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
-			if err := s.appendPrivateTailAndFinish(NativeSourceEvent{Kind: NativeSourceEventFinishBuildPhase, Actor: s.actor}); err != nil {
+			if err := s.appendPrivateTailAndFinish(NativeSourceEvent{Kind: NativeSourceEventFinishBuildPhase, Actor: s.actor}, nil); err != nil {
 				t.Fatal(err)
 			}
 			prior := s.state.NativeSourceTurn

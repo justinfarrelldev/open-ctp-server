@@ -91,6 +91,10 @@ func (s *nativeSourceResolutionSession) runUnitVisionEvents() error {
 
 // Only called inside the owned trial, after validation of its first Current.
 func (trial *nativeSourceResolutionSession) drainValidatedVisionRun(history *visionSchedulerFrontier) error {
+	var publish fifoHeaderPublisher
+	if history != nil {
+		publish = history.publishAdvance
+	}
 	for {
 		if _, err := callbackReferenceForValidatedTurn(*trial.state, trial.actor, NativeSourceCallbackUnitVision, trial.runtime); err != nil {
 			return err
@@ -98,7 +102,7 @@ func (trial *nativeSourceResolutionSession) drainValidatedVisionRun(history *vis
 		if err := trial.writeCurrentVision(history); err != nil {
 			return err
 		}
-		if err := trial.finishSourceEventCandidate(trial.state.Phase.Turn, clonePrivateEventFrontier, history); err != nil {
+		if err := trial.finishSourceEventCandidate(trial.state.Phase.Turn, clonePrivateEventFrontier, publish); err != nil {
 			return err
 		}
 		p := trial.state.NativeSourceTurn.Events
@@ -111,7 +115,7 @@ func (trial *nativeSourceResolutionSession) drainValidatedVisionRun(history *vis
 		if !trial.canContinueCallbackRun() {
 			break // Return control to the dispatcher at its normal stop boundary.
 		}
-		if err := beginValidatedNativeSourceEvent(trial.state, trial.runtime, clonePrivateEventFrontier, history, trial); err != nil {
+		if err := beginValidatedNativeSourceEvent(trial.state, trial.runtime, clonePrivateEventFrontier, publish, trial); err != nil {
 			return err
 		}
 		if err := trial.normalizeEnteredVisionFrontier(history); err != nil {

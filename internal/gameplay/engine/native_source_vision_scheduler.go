@@ -39,6 +39,26 @@ func visionSchedulerHistoryStable(s State) bool {
 // Pending execution and diplomacy may depend on the exact current event or
 // generation. Other scheduler references constrain it as an upper bound.
 func schedulerHistoryHasOnlyGenerationBounds(s State) bool {
+	if !schedulerFIFOWithoutProposals(s) {
+		return false
+	}
+	for _, slot := range s.NativeSourceTurn.Scheduler.Slots {
+		if schedulerMatchingNeedsFIFO(slot.Work) {
+			return false
+		}
+	}
+	return true
+}
+
+func schedulerMatchingNeedsFIFO(w *NativeSourceSchedulerWork) bool {
+	if w == nil || w.Matching == nil {
+		return false
+	}
+	p := w.Matching
+	return p.Batch != nil || p.Paired != nil || p.RuinFollowup != nil
+}
+
+func schedulerFIFOWithoutProposals(s State) bool {
 	h := s.NativeSourceTurn
 	if h == nil || h.Events == nil || h.Scheduler == nil || len(s.Proposals) != 0 {
 		return false
@@ -51,14 +71,6 @@ func schedulerHistoryHasOnlyGenerationBounds(s State) bool {
 	if s.NativeDiplomacy != nil {
 		for _, a := range s.NativeDiplomacy.Actors {
 			if a.Negotiations != nil && a.Negotiations.OutstandingProposals != 0 {
-				return false
-			}
-		}
-	}
-	for _, slot := range h.Scheduler.Slots {
-		if w := slot.Work; w != nil && w.Matching != nil {
-			p := w.Matching
-			if p.Batch != nil || p.Paired != nil || p.RuinFollowup != nil {
 				return false
 			}
 		}

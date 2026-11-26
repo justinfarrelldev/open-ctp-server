@@ -1,5 +1,11 @@
 package engine
 
+import (
+	"context"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
 // This dispatcher is an authoritative headless server, not a retail DirectPlay
 // client. Server phase modes are NOT g_network.IsActive. UI selection/autosave,
 // game sounds and retail packet synchronization have no canonical server state;
@@ -30,12 +36,12 @@ func (s *nativeSourceResolutionSession) enteredPhaseTailReference(read callbackI
 
 // Only for private callback trials. Insertion creates the writer image of the
 // turn; consumption immediately after it writes only the header and FIFO.
-// Both candidates still undergo the ordinary full admission.
-func (trial *nativeSourceResolutionSession) appendPrivateTailAndFinish(next NativeSourceEvent) error {
+// A phase-tail publisher may check the combined insertion/consumption delta.
+func (trial *nativeSourceResolutionSession) appendPrivateTailAndFinish(next NativeSourceEvent, publish fifoHeaderPublisher) error {
 	if err := trial.insertPrivateEvent(nativeSourceTail, next); err != nil {
 		return err
 	}
-	return trial.finishPrivateInsertedEvent()
+	return trial.finishSourceEventCandidate(trial.state.Phase.Turn, clonePrivateEventFrontier, publish)
 }
 
 func (trial *nativeSourceResolutionSession) finishPrivateInsertedEvent() error {
@@ -67,7 +73,7 @@ func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef Nativ
 		if !nativeSourcePlayerScriptsExclude(trial.runtime, script) {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
-		ref, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, callback)
+		ref, pinned, err := currentSourceReferenceAndRules(*trial.state, trial.actor, callback)
 		if err != nil {
 			return err
 		}
@@ -77,7 +83,16 @@ func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef Nativ
 		if ref != sourceRef {
 			return ErrNativeSourceFrameUnavailable
 		}
-		if err := trial.appendPrivateTailAndFinish(NativeSourceEvent{Kind: next, Actor: trial.actor}); err != nil {
+		// No body writes after this trial's full reference admission. Only the
+		// private writer, insertion and consumption run before publication.
+		var publish fifoHeaderPublisher
+		if trial.ctx == context.Background() && rules.EqualRuntimeRules(pinned, trial.runtime) {
+			admitted := *trial.state
+			publish = func(world *State, h *NativeSourceTurnState, r *rules.RuntimeRules) error {
+				return publishFIFOHeader(world, h, r, phaseTailDelta(admitted, h))
+			}
+		}
+		if err := trial.appendPrivateTailAndFinish(NativeSourceEvent{Kind: next, Actor: trial.actor}, publish); err != nil {
 			return err
 		}
 		// Only the just-produced FIFO head can continue this three-link chain.

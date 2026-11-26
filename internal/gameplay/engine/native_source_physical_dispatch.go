@@ -117,7 +117,7 @@ func (s *nativeSourceResolutionSession) finishCurrentSourceEventAtTurn(turn int)
 	return s.finishSourceEventCandidate(turn, cloneNativeSourceTurn, nil)
 }
 
-func (s *nativeSourceResolutionSession) finishSourceEventCandidate(turn int, clone func(*NativeSourceTurnState) *NativeSourceTurnState, history *visionSchedulerFrontier) error {
+func (s *nativeSourceResolutionSession) finishSourceEventCandidate(turn int, clone func(*NativeSourceTurnState) *NativeSourceTurnState, publish fifoHeaderPublisher) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -147,8 +147,8 @@ func (s *nativeSourceResolutionSession) finishSourceEventCandidate(turn int, clo
 		candidate.Phase.ResolutionLocked = false
 		header.Turn = turn
 	}
-	if history != nil && turn == s.state.Phase.Turn && isVisionEvent(s.state.NativeSourceTurn.Events.Current.Kind) {
-		return history.publishAdvance(s.state, header, s.runtime)
+	if publish != nil && turn == s.state.Phase.Turn {
+		return publish(s.state, header, s.runtime)
 	}
 	if err := validateNativeSourceTurn(candidate, s.runtime); err != nil {
 		return err

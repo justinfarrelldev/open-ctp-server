@@ -10,7 +10,7 @@ import (
 
 func TestFinishedPrivateFIFODoesNotReadmitInput(t *testing.T) {
 	base := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
-	if err := base.appendPrivateTailAndFinish(NativeSourceEvent{Kind: NativeSourceEventFinishBuildPhase, Actor: base.actor}); err != nil {
+	if err := base.appendPrivateTailAndFinish(NativeSourceEvent{Kind: NativeSourceEventFinishBuildPhase, Actor: base.actor}, nil); err != nil {
 		t.Fatal(err)
 	}
 	run := func(ctx context.Context) (State, float64) {
