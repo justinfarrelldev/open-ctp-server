@@ -635,7 +635,7 @@ func (c *conn) exec(query string, args []driver.NamedValue) (driver.Result, erro
 	c.record(query)
 	normalized := normalize(query)
 	const patchStart = "with advanced as (update world_turn_heads set "
-	const patchEnd = "revision=$5,last_event_sequence=$2,updated_at=now() where game_id=$3 and state_schema_version=1 and revision=$4 and last_event_sequence=$6 returning game_id) select public.gameplay_apply_state_parts(game_id,$1::jsonb) from advanced"
+	const patchEnd = "revision=$5,last_event_sequence=$2,updated_at=now() where game_id=$3 and state_schema_version=1 and revision=$4 and last_event_sequence=$6 returning game_id) select public.gameplay_apply_archive_parts(game_id,$1::jsonb) from advanced"
 	switch normalized {
 	case patchStart + "batch_base_revision=$4," + patchEnd:
 		return c.patchWorld(args, true)

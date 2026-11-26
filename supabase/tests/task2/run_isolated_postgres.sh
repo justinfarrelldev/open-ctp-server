@@ -87,8 +87,11 @@ apply_sql postgres "$tests_dir/isolated_fresh_assertions.sql"
 apply_sql postgres "$tests_dir/scheduler_slot_backfill.sql"
 apply_migrations postgres 20260811160000_gameplay_ai_discovery_sections.sql 20260811154000_gameplay_batch_header.sql
 apply_sql postgres "$tests_dir/part_compression_fixture.sql"
-apply_migrations postgres "" 20260811160000_gameplay_ai_discovery_sections.sql
+apply_migrations postgres 20260811164000_gameplay_read_slot_groups.sql 20260811160000_gameplay_ai_discovery_sections.sql
 apply_sql postgres "$tests_dir/part_compression_assertions.sql"
+apply_sql postgres "$tests_dir/pass_archive_upgrade_fixture.sql"
+apply_migrations postgres "" 20260811164000_gameplay_read_slot_groups.sql
+apply_sql postgres "$tests_dir/pass_archive_upgrade_assertions.sql"
 apply_sql postgres "$tests_dir/pass_archive_codec_assertions.sql"
 apply_sql postgres "$tests_dir/pass_archive_reader_assertions.sql"
 apply_sql postgres "$tests_dir/scheduler_slot_assertions.sql"

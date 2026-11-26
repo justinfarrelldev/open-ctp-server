@@ -74,6 +74,9 @@ func (a *passArchives) appendRows(d Document, slot int, keys []string) []string 
 	envelope := make([]byte, 0, len(a.shell)+32)
 	envelope = append(envelope, '[')
 	envelope = append(envelope, a.shell...)
+	return a.appendEnvelopeRows(envelope, d, slot, keys)
+}
+func (a *passArchives) appendEnvelopeRows(envelope []byte, d Document, slot int, keys []string) []string {
 	for i, rows := range a.rows {
 		n := len(rows)
 		if a.current[i] {

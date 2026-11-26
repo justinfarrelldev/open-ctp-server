@@ -41,13 +41,14 @@ func TestSchedulerSlotWritesAndReconstruction(t *testing.T) {
 
 func TestAdmittedSchedulerSectionsOwnTheirSlotRows(t *testing.T) {
 	field := []byte(`"native_source_turn":{"stage":"s","scheduler":{"slots":null,"meta":4}}`)
-	slots := [][]byte{[]byte(`{"goals":[1]}`), []byte(`null`)}
+	raw := []byte(`{"goals":[1]}`)
+	slots := []SlotWire{PlainSlot(raw), PlainSlot([]byte(`null`))}
 	section, ok, err := SchedulerSection(field, slots)
 	if err != nil || !ok {
 		t.Fatal(err)
 	}
 	old := EncodeWorld([]Section{section})
-	slots[0][10] = '2'
+	raw[10] = '2'
 	next := EncodeWorld([]Section{section})
 	if len(old.schedulerRows) != 4 || len(next.schedulerRows) != 4 {
 		t.Fatal("missing exact admitted slot windows")

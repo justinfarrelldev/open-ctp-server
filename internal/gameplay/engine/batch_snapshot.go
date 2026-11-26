@@ -42,8 +42,9 @@ func (f batchField) encode(state reflect.Value) ([]byte, error) {
 	return json.Marshal(one.Interface())
 }
 
-var batchFields = func() []batchField {
-	typ := reflect.TypeFor[State]()
+var batchFields = batchFieldsFor(reflect.TypeFor[State]())
+
+func batchFieldsFor(typ reflect.Type) []batchField {
 	var fields []batchField
 	for i := 0; i < typ.NumField(); i++ {
 		f := typ.Field(i)
@@ -57,7 +58,7 @@ var batchFields = func() []batchField {
 		fields = append(fields, batchField{i, name, reflect.StructOf([]reflect.StructField{{Name: f.Name, Type: f.Type, Tag: f.Tag}})})
 	}
 	return fields
-}()
+}
 
 func PrepareBatchStateSnapshot(state State) (*BatchStateSnapshot, error) {
 	normalized, err := prepareCanonicalState(state)
@@ -150,9 +151,9 @@ func batchSchedulerSection(turn *NativeSourceTurnState) (stateparts.Section, boo
 	if err != nil {
 		return stateparts.Section{}, false, err
 	}
-	slots := make([][]byte, len(turn.Scheduler.Slots))
+	slots := make([]stateparts.SlotWire, len(turn.Scheduler.Slots))
 	for i := range slots {
-		slots[i], err = json.Marshal(&turn.Scheduler.Slots[i])
+		slots[i], err = batchSlotWire(&turn.Scheduler.Slots[i])
 		if err != nil {
 			return stateparts.Section{}, false, err
 		}

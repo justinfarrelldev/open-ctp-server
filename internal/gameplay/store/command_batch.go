@@ -92,7 +92,7 @@ func (b *CommandBatch) Flush(ctx context.Context) (*stateparts.World, error) {
 
 const writeStatePatchQuery = `WITH advanced AS (UPDATE world_turn_heads SET batch_base_revision=$4,` + patchRevisionAndParts
 const writeSinglePatchQuery = `WITH advanced AS (UPDATE world_turn_heads SET ` + patchRevisionAndParts
-const patchRevisionAndParts = `revision=$5,last_event_sequence=$2,updated_at=NOW() WHERE game_id=$3 AND state_schema_version=1 AND revision=$4 AND last_event_sequence=$6 RETURNING game_id) SELECT public.gameplay_apply_state_parts(game_id,$1::jsonb) FROM advanced`
+const patchRevisionAndParts = `revision=$5,last_event_sequence=$2,updated_at=NOW() WHERE game_id=$3 AND state_schema_version=1 AND revision=$4 AND last_event_sequence=$6 RETURNING game_id) SELECT public.gameplay_apply_archive_parts(game_id,$1::jsonb) FROM advanced`
 
 func writeChangedParts(ctx context.Context, tx *sqlx.Tx, base, after Aggregate, body *stateparts.World, query string) error {
 	old := base.published

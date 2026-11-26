@@ -29,7 +29,7 @@ func EncodeWorld(fields []Section) *World {
 		n += len(f.Field) + 1
 		if f.scheduler != nil {
 			for _, slot := range f.scheduler.slots {
-				n += len(slot) + 1
+				n += slot.size + 1
 			}
 		}
 	}

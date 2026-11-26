@@ -10,7 +10,7 @@ import (
 const sourceTurnSection = "native_source_turn"
 
 // A turn with an actual slots array has an ordered manifest: the first member
-// holds the turn minus that array; all remaining members are exact slot values.
+// holds the turn minus that array; each remaining group rebuilds one slot.
 // Missing/null/non-array shapes remain scalar rows, just as in PostgreSQL.
 func splitSchedulerSlots(d Document, value json.RawMessage) (bool, error) {
 	var turn, scheduler map[string]json.RawMessage
@@ -41,10 +41,21 @@ func splitSchedulerSlots(d Document, value json.RawMessage) (bool, error) {
 		return false, err
 	}
 	d[Key{sourceTurnSection, "header"}] = Value{JSON: header}
+	keys := []string{"header"}
 	for i, slot := range slots {
-		d[Key{sourceTurnSection, slotMember(i)}] = Value{JSON: json.RawMessage(slot)}
+		a, err := splitPassArchives(json.RawMessage(slot))
+		if err != nil {
+			return false, err
+		}
+		if a != nil {
+			keys = a.appendRows(d, i, keys)
+			continue
+		}
+		k := slotMember(i)
+		keys = append(keys, k)
+		d[Key{sourceTurnSection, k}] = Value{JSON: json.RawMessage(slot)}
 	}
-	d[Key{sourceTurnSection, ""}] = slotManifest(len(slots))
+	d[Key{sourceTurnSection, ""}] = slotManifest(keys)
 	return true, nil
 }
 
@@ -100,7 +111,7 @@ func joinSchedulerSlots(keys []string, items []json.RawMessage) (json.RawMessage
 // SchedulerSection takes the actual encoded slots and a small encoded turn in
 // which only scheduler.slots was set to null. Never substitute an ambiguous
 // marker: the engine then uses its ordinary complete field encoder instead.
-func SchedulerSection(field []byte, slots [][]byte) (Section, bool, error) {
+func SchedulerSection(field []byte, slots []SlotWire) (Section, bool, error) {
 	prefix := []byte(`"native_source_turn":`)
 	marker := []byte(`"slots":null`)
 	if !bytes.HasPrefix(field, prefix) || bytes.Count(field, marker) != 1 {
@@ -129,7 +140,7 @@ func SchedulerSection(field []byte, slots [][]byte) (Section, bool, error) {
 type slotEncoding struct {
 	offset int
 	header []byte
-	slots  [][]byte
+	slots  []SlotWire
 }
 
 func (s *slotEncoding) appendField(w *World, field []byte) {
@@ -137,29 +148,22 @@ func (s *slotEncoding) appendField(w *World, field []byte) {
 	w.body = append(w.body, '[')
 	rows := Document{}
 	rows[Key{sourceTurnSection, "header"}] = Value{JSON: json.RawMessage(s.header)}
-	for i, raw := range s.slots {
+	keys := []string{"header"}
+	for i, slot := range s.slots {
 		if i > 0 {
 			w.body = append(w.body, ',')
 		}
-		start := len(w.body)
-		w.body = append(w.body, raw...)
-		key := slotMember(i)
-		rows[Key{sourceTurnSection, key}] = Value{JSON: json.RawMessage(w.body[start:])}
+		keys = slot.appendRows(w, rows, i, keys)
 	}
 	w.body = append(w.body, ']')
 	w.body = append(w.body, field[s.offset+len("null"):]...)
-	rows[Key{sourceTurnSection, ""}] = slotManifest(len(s.slots))
+	rows[Key{sourceTurnSection, ""}] = slotManifest(keys)
 	w.schedulerRows = rows
 }
 
 func slotMember(i int) string { return "slot:" + strconv.Itoa(i) }
 
-func slotManifest(count int) Value {
-	keys := make([]string, count+1)
-	keys[0] = "header"
-	for i := 0; i < count; i++ {
-		keys[i+1] = slotMember(i)
-	}
+func slotManifest(keys []string) Value {
 	raw, _ := json.Marshal(keys) // []string is infallible.
 	return Value{JSON: raw, Manifest: true}
 }
