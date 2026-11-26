@@ -149,7 +149,12 @@ func validateSquadChangeGoals(state State, actor string, r *rules.RuntimeRules, 
 	return nil
 }
 
-func (s *nativeSourceResolutionSession) processNativeSourceSquads(ref NativeSourceCallbackReference) error {
+// Both entry paths (primaryRosterAdmission and admitMatchCallback) just read
+// the live callback under complete turn admission. No factory or write takes
+// place before the first squad mutation below. A borrowed context, however,
+// can change the world at a poll, so keep both original live checks for it.
+func (s *nativeSourceResolutionSession) processSquadsAtCurrentCallback(ref NativeSourceCallbackReference) error {
+	borrowed := s.ctx != context.Background() // capture before the first poll
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -159,8 +164,10 @@ func (s *nativeSourceResolutionSession) processNativeSourceSquads(ref NativeSour
 	if err := validateNativeSourceSquadClassReference(*s.state, s.actor, ref, s.runtime); err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
-		return err
+	if borrowed {
+		if err := ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
+			return err
+		}
 	}
 	player, _ := playerByIDValue(*s.state, s.actor)
 	slot := &s.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
@@ -189,8 +196,22 @@ func (s *nativeSourceResolutionSession) processNativeSourceSquads(ref NativeSour
 	if err := validateSquadChangeGoals(*s.state, s.actor, s.runtime, slot.Goals, work); err != nil {
 		return err
 	}
-	if err := s.removeNativeSourceDeadSquads(ref, work); err != nil {
+	deaths, err := validateNativeSourceAgentDeaths(*s.state, s.actor, work, s.runtime)
+	if err != nil {
 		return err
+	}
+	if !s.processing {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if borrowed {
+		if err := ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
+			return err
+		}
+	}
+	if len(deaths) != 0 {
+		if err := removeNativeSourceDeadSquadsData(work, ref, deaths); err != nil {
+			return err
+		}
 	}
 	all := append(append([]retail.AllocationSquad{}, work.Squads...), work.NewSquads...)
 	if len(all) == 0 {

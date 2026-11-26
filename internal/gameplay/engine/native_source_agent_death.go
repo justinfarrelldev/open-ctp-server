@@ -178,24 +178,7 @@ func nativeSourceFounderAgentRetirement(s *nativeSourceResolutionSession) (func(
 
 func sameNativeSourceAgentBirth(a, b NativeSourceSquadBirth) bool { return reflect.DeepEqual(a, b) }
 
-func (s *nativeSourceResolutionSession) removeNativeSourceDeadSquads(ref NativeSourceCallbackReference, w *NativeSourceSchedulerWork) error {
-	deaths, err := validateNativeSourceAgentDeaths(*s.state, s.actor, w, s.runtime)
-	if err != nil {
-		return err
-	}
-	if !s.processing {
-		return ErrNativeSourceFrameUnavailable
-	}
-	if err = ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
-		return err
-	}
-	if len(deaths) == 0 {
-		return nil
-	}
-	return removeNativeSourceDeadSquadsData(w, ref, deaths)
-}
-
-// Data transition only, below the live callback check above. A supplied ref is
+// Data transition only, below the live squad callback admission. A supplied ref is
 // recorded as history here; it cannot authorize this transition or a body.
 func removeNativeSourceDeadSquadsData(w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference, deaths map[string]NativeSourceAgentDeath) error {
 	kept := w.Squads[:0]

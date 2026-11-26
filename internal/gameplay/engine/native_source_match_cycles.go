@@ -138,7 +138,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSquadChangesInTrial() error {
 		return err
 	}
 	// The caller already owns this trial and discards it on any error.
-	if err := s.processNativeSourceSquads(ref); err != nil {
+	if err := s.processSquadsAtCurrentCallback(ref); err != nil {
 		return err
 	}
 	if err := enterNativeSourceCallback(s.state, NativeSourceCallbackMatchResources); err != nil {

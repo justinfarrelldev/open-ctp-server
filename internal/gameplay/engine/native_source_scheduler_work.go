@@ -466,7 +466,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 	}
 	index := *player.NativeIndex
 	original := s.state.NativeSourceTurn.Scheduler.Slots[index]
-	if err := s.processNativeSourceSquads(ref); err != nil {
+	if err := s.processSquadsAtCurrentCallback(ref); err != nil {
 		return err
 	}
 	program, err := s.runtime.NativeController.Program()

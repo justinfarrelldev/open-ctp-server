@@ -1959,7 +1959,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_agent_death.go",
-      "sha256": "84416a5878ae5f465de1cd9e926a77cddff35bb97359a924c9003ef77d4dbbfd"
+      "sha256": "247bb22e76447176b3cbc641a2f359f630d40993dc2d12f609ad8cb23f04f4ca"
     },
     {
       "path": "internal/gameplay/engine/native_source_agreements.go",
@@ -2315,7 +2315,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_match_cycles.go",
-      "sha256": "8c2a230c27da0826b3cceb1be4882718e2d7b82ca98c12ce666e4d8a5970452c"
+      "sha256": "a0595f29ca87bffaa593cd76bdb1981df1e51934c50deaa98e6e451ee50f171c"
     },
     {
       "path": "internal/gameplay/engine/native_source_match_sort.go",
@@ -2579,7 +2579,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "c7cdd52a5193adfcd4a27df6ede5ba49ea1157ec44087d2eead30466c698c66a"
+      "sha256": "284e2385be72aa997ec3463c84fc51bc596a32c8e07c965e9a5fb4ab5daa582c"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",
@@ -2643,7 +2643,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_squad_changes.go",
-      "sha256": "3bc3075d6456fdbc4a539c29cdcb6b55b44b94433112b9dc4ead2fad1bcf9a90"
+      "sha256": "cc8cc43619a1bb47dfde4acee59178b14756869dc92f789f1cb378e3731e464a"
     },
     {
       "path": "internal/gameplay/engine/native_source_squad_entry.go",
