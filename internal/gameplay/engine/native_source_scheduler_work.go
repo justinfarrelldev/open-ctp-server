@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -312,37 +311,31 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 			return err
 		}
 		expectedUndercommitted := int64(retail.BadUtility)
-		pruned := map[string]int32{}
+		var summary nativePruningSummary
 		var prunedRaw []byte
+		var digest string
 		if w.HumanSort != nil && w.LastGoalChanges != nil && w.HumanSort.Callback == *w.LastGoalChanges {
-			prunedRaw = w.HumanSort.Checkpoint
+			prunedRaw, digest = w.HumanSort.Checkpoint, w.HumanSort.Digest
 		}
 		if w.Sort != nil && w.LastGoalChanges != nil && w.Sort.Callback == *w.LastGoalChanges {
-			prunedRaw = w.Sort.Checkpoint
+			prunedRaw, digest = w.Sort.Checkpoint, w.Sort.Digest
 		}
 		if w.Matching != nil && (w.LastGoalChanges == nil || w.LastGoalChanges.FrameGeneration <= w.Matching.Callback.FrameGeneration) {
-			prunedRaw = w.Matching.Checkpoint
+			prunedRaw, digest = w.Matching.Checkpoint, w.Matching.Digest
 		}
 		if prunedRaw != nil {
-			var cp retail.ScheduleCheckpoint
-			if err := json.Unmarshal(prunedRaw, &cp); err != nil {
+			summary, err = readNativePruningSummary(prunedRaw, digest)
+			if err != nil {
 				return err
 			}
 			if w.Matching != nil && w.Matching.Batch != nil && w.LastGoalChanges != nil && w.LastGoalChanges.FrameGeneration <= w.Matching.Callback.FrameGeneration {
-				expectedUndercommitted = int64(cp.Allocation.HighestUndercommitted)
-			}
-			for _, id := range cp.Allocation.PrunedGoalIDs {
-				for _, g := range cp.Input.Goals {
-					if g.ID == id {
-						pruned[g.TypeID]++
-					}
-				}
+				expectedUndercommitted = summary.highest
 			}
 		}
 		for _, id := range definitions {
 			a, known := w.ExecCounts[id]
 			b, other := w.PrunedCounts[id]
-			if !known || !other || a != 0 || b != pruned[id] {
+			if !known || !other || a != 0 || b != summary.counts[id] {
 				return fmt.Errorf("unsupported source scheduler quota writer")
 			}
 		}

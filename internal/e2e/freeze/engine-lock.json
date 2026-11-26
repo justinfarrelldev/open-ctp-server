@@ -1846,6 +1846,10 @@
       "sha256": "c46693e35e1b77e972a69ce95d9f5b4f30c6a19742256122891724628d55e8cb"
     },
     {
+      "path": "internal/gameplay/engine/native_pruning_summary.go",
+      "sha256": "ccd817dfca2481dd28af1c84086590245ce52c746adaa6a8e855a1e4d347a350"
+    },
+    {
       "path": "internal/gameplay/engine/native_public_works_effect.go",
       "sha256": "0f59476766b6c635272632a68fc6bc50297ea4627d93ff0d493906663c8d69d2"
     },
@@ -2523,7 +2527,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "217f88755f69644ddba5b6938671678843bf277c81b6f791d31f6e92100a746f"
+      "sha256": "3e50c4f468d9f783efb79dc88795f3597ba6d1e7d29cb38bb160f047c5202524"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",
