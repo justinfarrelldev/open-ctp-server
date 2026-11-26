@@ -339,7 +339,7 @@ func (s *nativeSourceResolutionSession) applyStrategicSelection(trial *nativeSou
 // event; detach the strategy writer (two cursor field replacements) so a
 // late selection failure retains exactly the entered but unexecuted frontier.
 func (trial *nativeSourceResolutionSession) continueStrategicSelection() error {
-	if err := beginNativeSourceEvent(trial.state, trial); err != nil {
+	if err := trial.beginPrivateWriterSuccessor(); err != nil {
 		return err
 	}
 	if err := trial.checkStrategicSelection(); err != nil {

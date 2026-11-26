@@ -26,7 +26,7 @@ func (s *nativeSourceResolutionSession) runSchedulerMatchingPrefix() (*nativeMat
 		// Entry is atomic. Preserve its writer image on handler failure. Matching
 		// writes only to the renewed turn; scheduler POST may also have stamped
 		// the negotiations traversal. Renew both at the former world codec boundary.
-		err = beginNativeSourceEvent(trial.state, trial)
+		err = trial.beginPrivateWriterSuccessor()
 		if err == nil {
 			entered := *trial.state
 			err = trial.renewOwnedSourceTurn()

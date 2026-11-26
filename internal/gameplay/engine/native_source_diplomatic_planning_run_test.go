@@ -68,6 +68,23 @@ func TestDiplomaticPlanningRunCaptured(t *testing.T) {
 	}
 }
 
+func TestPrivateStrategyEntryRetainsSchedulerOnLateFailure(t *testing.T) {
+	s := motivationRunCapture(t)
+	s.state.NativeSourceTurn.Generation = math.MaxUint64 - 21
+	s.state.NativeSourceTurn.Events.Current.CallbackFrameGeneration = s.state.NativeSourceTurn.Generation
+	if err := s.runMotivationsWithStrategy(false); err != nil {
+		t.Fatal(err)
+	}
+	before := s.state.NativeSourceTurn
+	if err := s.continueStrategicSelection(); err == nil {
+		t.Fatal("expected late strategic failure")
+	}
+	after := s.state.NativeSourceTurn
+	if after == before || after.Events.Current == nil || after.Scheduler == nil || after.Scheduler != before.Scheduler {
+		t.Fatal("private entry copied scheduler or lost entered callback")
+	}
+}
+
 func BenchmarkDiplomaticPlanningRun(b *testing.B) {
 	base := motivationRunCapture(b)
 	for _, name := range []string{"separate", "joined"} {

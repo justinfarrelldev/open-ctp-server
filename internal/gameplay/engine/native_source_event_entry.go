@@ -21,14 +21,20 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 // factories cannot preserve it. Do not inherit admission; both checks still run.
 func (s *nativeSourceResolutionSession) beginAfterPrivateWriter(state *State, dispatcherContext context.Context, prior *NativeSourceTurnState) error {
 	if prior != nil && state == s.state && prior == state.NativeSourceTurn && dispatcherContext == context.Background() && s.ctx == context.Background() {
-		clone := func(h *NativeSourceTurnState) *NativeSourceTurnState {
-			next := cloneSourceTurnWithoutScheduler(h)
-			next.Scheduler = h.Scheduler
-			return next
-		}
-		return beginSourceEventWithClone(state, clone, s)
+		return s.beginPrivateWriterSuccessor()
 	}
 	return beginNativeSourceEvent(state, s)
+}
+
+// The preceding event completed on this private branch and applied the
+// scheduler's writer normalization. No factory, external poll, or scheduler
+// write intervened. Preserve ordinary validation of both FIFO states.
+func (s *nativeSourceResolutionSession) beginPrivateWriterSuccessor() error {
+	return beginSourceEventWithClone(s.state, func(h *NativeSourceTurnState) *NativeSourceTurnState {
+		next := cloneSourceTurnWithoutScheduler(h)
+		next.Scheduler = h.Scheduler
+		return next
+	}, s)
 }
 
 func beginSourceEventWithClone(state *State, clone func(*NativeSourceTurnState) *NativeSourceTurnState, execution ...*nativeSourceResolutionSession) error {
