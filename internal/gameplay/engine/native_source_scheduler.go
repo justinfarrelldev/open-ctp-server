@@ -76,6 +76,11 @@ func (p *NativeSourceGoal) UnmarshalJSON(raw []byte) error {
 	if err := decodeNativeGenesisObject(raw, &next); err != nil {
 		return err
 	}
+	// Thousands of retained rows may name the same retail record. Reuse
+	// its immutable spelling, not its policy or any validation result.
+	if next.TypeID == "GOAL_EXPLORE" {
+		next.TypeID = "GOAL_EXPLORE"
+	}
 	*p = NativeSourceGoal(next)
 	return nil
 }

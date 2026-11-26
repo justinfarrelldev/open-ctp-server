@@ -37,6 +37,9 @@ func (p *NativeSourceExploreDecision) UnmarshalJSON(raw []byte) error {
 	if err := decodePhysicalOrderObject(raw, map[string]any{"version": &next.Version, "map_callback": &next.MapCallback, "strategy": &next.Strategy, "home_x": &next.HomeX, "home_y": &next.HomeY, "priority": &next.Priority, "needed_witness": &next.NeededWitness, "estimated": &next.Estimated}); err != nil {
 		return err
 	}
+	if next.Version == nativeExploreDecisionVersion {
+		next.Version = nativeExploreDecisionVersion
+	}
 	*p = next
 	return nil
 }
