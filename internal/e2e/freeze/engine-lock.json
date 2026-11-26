@@ -2543,11 +2543,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler.go",
-      "sha256": "f954b50b8f1bd508d04857e878bdcdc65c49d66c32bd3dc0a46080cc8d89c9bd"
+      "sha256": "d3f5a3c9afc87c55799fad147ebb06d36f4f2b6d5a32cbc0cf5076c712b4cb12"
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "717348b9bcc9408712561c5afef881f039a579e4ce5fbdcb2a279bb2424716c9"
+      "sha256": "3f46c03d56722924d31f628454a489ecf57ff072660d24b1d007502cc98e3bea"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",

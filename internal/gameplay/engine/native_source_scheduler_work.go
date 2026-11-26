@@ -261,7 +261,15 @@ func nativeSourceUnrankedGoal(goal NativeSourceGoal) bool {
 	return e != nil && e.Explore == nil && e.Hut == nil && e.RawPriority == nil && e.Needed == nil && (nativeSourceFieldGoal(goal) || e.Unavailable == "unobserved-target" || (e.Unavailable == "unjoined-city-map" && goal.TargetCityID != ""))
 }
 
+// A lane writes its own slot only. After all lanes have joined successfully,
+// the goal-row validator may read these cursors on the same synchronous state.
+// Never retain this table on a session or reuse it across mutations.
+type schedulerRowCursors [rules.OriginalMaxPlayers]*NativeParticipantCursor
+
 func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules) error {
+	return scanNativeSourceSchedulerWork(state, runtime, nil)
+}
+func scanNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules, cursors *schedulerRowCursors) error {
 	program, err := runtime.NativeController.Program()
 	if err != nil {
 		return err
@@ -274,12 +282,12 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 		catalog := newSchedulerCatalogScan(program)
 		preparation := nativeExploreStaticPreparation{runtime: runtime, rulesHash: state.Rules.ContentHash, scanProgram: program}
 		return func(index int) error {
-			return validateSchedulerSlotWork(state, index, slots[index], runtime, definitions, &catalog, &preparation)
+			return validateSchedulerSlotWork(state, index, slots[index], runtime, definitions, &catalog, &preparation, cursors)
 		}
 	})
 }
 
-func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedulerSlot, runtime *rules.RuntimeRules, definitions []string, catalog *schedulerCatalogScan, preparation *nativeExploreStaticPreparation) error {
+func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedulerSlot, runtime *rules.RuntimeRules, definitions []string, catalog *schedulerCatalogScan, preparation *nativeExploreStaticPreparation, cursors *schedulerRowCursors) error {
 	actor := ""
 	for _, player := range state.Players {
 		if player.NativeIndex != nil && *player.NativeIndex == index {
@@ -288,6 +296,9 @@ func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedule
 		}
 	}
 	refs := newNativeSchedulerReferenceValidator(state, actor, runtime)
+	if cursors != nil {
+		defer func() { cursors[index] = refs.cursor }()
+	}
 	w := slot.Work
 	for _, goals := range [][]NativeSourceGoal{slot.Goals, slot.NewGoals} {
 		for _, goal := range goals {

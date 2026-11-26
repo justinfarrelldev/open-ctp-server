@@ -86,7 +86,7 @@ func TestHugeSchedulerParallelErrorsMatchSerial(t *testing.T) {
 		prep := nativeExploreStaticPreparation{runtime: r, rulesHash: s.Rules.ContentHash, scanProgram: program}
 		var want error
 		for i, slot := range slots {
-			want = validateSchedulerSlotWork(s, i, slot, r, definitions, &catalog, &prep)
+			want = validateSchedulerSlotWork(s, i, slot, r, definitions, &catalog, &prep, nil)
 			if want != nil {
 				break
 			}
