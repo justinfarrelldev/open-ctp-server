@@ -1494,6 +1494,10 @@
       "sha256": "0bbe04f47c1f4c11d47219446f662caccfb153e597dde248f7679652a9c5fe84"
     },
     {
+      "path": "internal/gameplay/engine/native_completion_replay.go",
+      "sha256": "11b96f605eff5a9bdfba3f0cfbf823bfc083693a072fe17f4ff4c468f5d2c9b7"
+    },
+    {
       "path": "internal/gameplay/engine/native_connectivity.go",
       "sha256": "c614b611efa9199051a94502ff54ada510a0f1ff41fe3331faea0000bb085250"
     },
@@ -2267,7 +2271,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_completion.go",
-      "sha256": "8ebc5f75a303d956e41e66c332c030e926850c39d11f1f1a206a08ccbc5bb51f"
+      "sha256": "e4e093de74a5a32ae23a41b6cc24a154efda98176889f726dd67ea3a507333f0"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_finish.go",

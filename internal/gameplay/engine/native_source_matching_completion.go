@@ -351,7 +351,11 @@ func validateNativeSourceMatchingCompletion(state State, actor string, w *Native
 	if !slices.Equal(removed, proof.RemovedSquadIDs) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	next, err := retail.ResumeRetainedCycle(context.Background(), prior, nativeSourceMatchingIdentity(state, actor, p.Callback), removed)
+	identity := nativeSourceMatchingIdentity(state, actor, p.Callback)
+	if historicalCompletions.matches(previous, p, identity, goalID, removed) {
+		return nil
+	}
+	next, err := retail.ResumeRetainedCycle(context.Background(), prior, identity, removed)
 	if err != nil {
 		return err
 	}
@@ -366,6 +370,7 @@ func validateNativeSourceMatchingCompletion(state State, actor string, w *Native
 	if !slices.Equal(tasks, proof.TaskIDs) || digest != p.Digest || !slices.Equal(raw, p.Checkpoint) {
 		return ErrNativeSourceFrameUnavailable
 	}
+	historicalCompletions.remember(previous, p, identity, goalID, removed)
 	return nil
 }
 

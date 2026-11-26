@@ -15,5 +15,6 @@
 - [ ] Remove whole-world transfer and rewrite per action while preserving durable command/revision history, CAS, replay, recovery, and independent reader consistency.
 - [x] Reuse validated, exact AI scheduler checkpoint bytes for non-cancellable historical replay, never substituting a digest, identity alone, or shared mutable graph. The isolated restore dropped from 107 allocations to at most 25; the retail race suite passed.
 - [x] Reuse immutable bound goal policies when the exact order definitions and source program still match. Dynamic priority, strength and diplomacy inputs remain separate. Repeated static compilation fell from 75 allocations to at most four on the binding fixture.
+- [x] Avoid replaying the deterministic retained completion cycle when both checkpoints, next identity, goal, ordered removals and tasks match. Each call still checks founding, callbacks, goal policy and agent deaths against current authority.
 - [ ] Profile and optimize remaining command, observation, callback, scheduling and persistence costs without changing decisions or disabling any features.
 - [ ] Compare full deterministic traces and verify human pass through next playable human turn takes <500 ms over multiple turns including established empires; do not count startup, shorten turns or substitute a per-action microbenchmark.
