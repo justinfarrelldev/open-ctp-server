@@ -156,11 +156,12 @@ func nativeStartupArmyAgentRegistered(state State, actor, armyID string) bool {
 	return false
 }
 
-func validateNativeSourceArmyAgents(state State, actor string, work *NativeSourceSchedulerWork, runtime *rules.RuntimeRules) error {
+func (v *nativeSchedulerReferenceValidator) validateArmyAgents(work *NativeSourceSchedulerWork) error {
+	state, actor, runtime := v.state, v.actor, v.runtime
 	// Existing processed squads retain their class receipt while genuine new
 	// births wait in the separate source list. Add_New_Squad does not reset
 	// m_total_agents or reclassify existing agents (scheduler.cpp934/364).
-	deaths, err := validateNativeSourceAgentDeaths(state, actor, work, runtime)
+	deaths, err := v.validateAgentDeaths(work)
 	if err != nil {
 		return err
 	}
@@ -173,7 +174,7 @@ func validateNativeSourceArmyAgents(state State, actor string, work *NativeSourc
 		if len(work.Classes.Armies) != len(work.Squads) || int64(work.TotalAgents) != int64(len(work.Squads)) {
 			return fmt.Errorf("processed source squad class/count mismatch")
 		}
-		if err := validateNativeSourceSquadClassReference(state, actor, work.Classes.Callback, runtime); err != nil {
+		if err := v.validateSquadClassReference(work.Classes.Callback); err != nil {
 			return err
 		}
 	}
@@ -183,7 +184,7 @@ func validateNativeSourceArmyAgents(state State, actor string, work *NativeSourc
 	var cursor *NativeParticipantCursor
 	if len(work.SquadBirths) > 0 {
 		var err error
-		cursor, err = nativeParticipantCursorFor(state, actor, runtime)
+		cursor, err = v.readActorCursor()
 		if err != nil || cursor == nil {
 			return ErrNativeSourceFrameUnavailable
 		}
@@ -220,7 +221,7 @@ func validateNativeSourceArmyAgents(state State, actor string, work *NativeSourc
 				}
 				allocation = cp.Allocation
 			} else {
-				sched, err := nativeSourceMatchingSchedule(context.Background(), state, actor, old, runtime)
+				sched, err := v.matchingSchedule(context.Background(), old)
 				if err != nil {
 					return err
 				}
@@ -236,7 +237,7 @@ func validateNativeSourceArmyAgents(state State, actor string, work *NativeSourc
 		var input retail.AllocationInput
 		var allocation retail.Allocation
 		if work.Matching.Human {
-			if err := validateNativeSourceMatchingReference(state, actor, work.Matching, runtime); err != nil {
+			if err := v.validateMatchingReference(work.Matching); err != nil {
 				return err
 			}
 			player, known := playerByIDValue(state, actor)
@@ -249,7 +250,7 @@ func validateNativeSourceArmyAgents(state State, actor string, work *NativeSourc
 			}
 			input, allocation = cp.Input, cp.Allocation
 		} else {
-			schedule, err := nativeSourceMatchingSchedule(context.Background(), state, actor, work.Matching, runtime)
+			schedule, err := v.matchingSchedule(context.Background(), work.Matching)
 			if err != nil {
 				return err
 			}

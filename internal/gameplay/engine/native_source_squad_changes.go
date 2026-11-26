@@ -96,13 +96,18 @@ func nativeSourceRecordedArmyClass(ctx context.Context, input NativeSourceArmyCl
 }
 
 func validateNativeSourceSquadClassReference(state State, actor string, ref NativeSourceCallbackReference, runtime *rules.RuntimeRules) error {
+	return newNativeSchedulerReferenceValidator(state, actor, runtime).validateSquadClassReference(ref)
+}
+
+func (v *nativeSchedulerReferenceValidator) validateSquadClassReference(ref NativeSourceCallbackReference) error {
+	state, actor, runtime := v.state, v.actor, v.runtime
 	if ref.EventKind == NativeSourceEventBeginScheduler && ref.Callback == NativeSourceCallbackBeginScheduler {
-		return validateNativeSchedulerDataReference(state, ref, actor, runtime)
+		return v.validate(ref)
 	}
 	if ref.EventKind != NativeSourceEventProcessMatches || ref.Callback != NativeSourceCallbackProcessSquadChanges || ref.CallbackOrdinal != 0 || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || ref.Actor != actor || ref.EventActor != actor || ref.FrameStage != NativeSourceStageCallback || runtime.NativeController == nil || ref.ProgramHash != runtime.NativeController.CatalogHash {
 		return fmt.Errorf("unsupported source squad class callback")
 	}
-	frontier, present, err := nativeParticipantFrontierFor(state, actor, runtime)
+	present, err := v.resolveCursor()
 	if err != nil {
 		return err
 	}
@@ -110,7 +115,7 @@ func validateNativeSourceSquadClassReference(state State, actor string, ref Nati
 	if err != nil {
 		return err
 	}
-	if !present || !frontier.hasRound || ref.NativeIdentityHash != frontier.identity || ref.PlayerRound < 1 || ref.PlayerRound > frontier.round || ref.MatchCycle < 0 || ref.MatchCycle >= cycles || ref.ParticipantInvocation == 0 || ref.ParticipantInvocation > frontier.invocation || ref.FrameTurn < frontier.genesisTurn || ref.FrameTurn > state.Phase.Turn || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation {
+	if !present || ref.NativeIdentityHash != v.identity || ref.PlayerRound < 1 || ref.PlayerRound > v.round || ref.MatchCycle < 0 || ref.MatchCycle >= cycles || ref.ParticipantInvocation == 0 || ref.ParticipantInvocation > v.invocation || ref.FrameTurn < v.birthTurn || ref.FrameTurn > state.Phase.Turn || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation {
 		return fmt.Errorf("unbound source squad class clock")
 	}
 	return nil

@@ -31,6 +31,11 @@ func (p *NativeSourceAgentDeath) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func validateNativeSourceAgentDeaths(state State, actor string, w *NativeSourceSchedulerWork, r *rules.RuntimeRules) (map[string]NativeSourceAgentDeath, error) {
+	return newNativeSchedulerReferenceValidator(state, actor, r).validateAgentDeaths(w)
+}
+
+func (v *nativeSchedulerReferenceValidator) validateAgentDeaths(w *NativeSourceSchedulerWork) (map[string]NativeSourceAgentDeath, error) {
+	state, actor, r := v.state, v.actor, v.runtime
 	if len(w.AgentDeaths) == 0 {
 		return nil, nil
 	}
@@ -38,7 +43,7 @@ func validateNativeSourceAgentDeaths(state State, actor string, w *NativeSourceS
 	if len(w.AgentDeaths) > maxNativeSourceGoals {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	cursor, err := nativeParticipantCursorFor(state, actor, r)
+	cursor, err := v.readActorCursor()
 	if err != nil || cursor == nil || cursor.SourceRound == nil {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
@@ -61,7 +66,7 @@ func validateNativeSourceAgentDeaths(state State, actor string, w *NativeSourceS
 			return nil, fmt.Errorf("source agent death has live founding member")
 		}
 		if d.Removed != nil {
-			if err := validateNativeSourceSquadClassReference(state, actor, *d.Removed, r); err != nil || d.Removed.FrameGeneration <= ref.FrameGeneration {
+			if err := v.validateSquadClassReference(*d.Removed); err != nil || d.Removed.FrameGeneration <= ref.FrameGeneration {
 				return nil, ErrNativeSourceFrameUnavailable
 			}
 		}

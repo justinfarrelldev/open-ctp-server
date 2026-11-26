@@ -178,6 +178,7 @@ type nativeSchedulerReferenceValidator struct {
 	state      State
 	actor      string
 	runtime    *rules.RuntimeRules
+	cursor     *NativeParticipantCursor // borrowed for this actor's read-only scan
 	resolved   bool
 	identity   string
 	invocation uint64
@@ -208,11 +209,24 @@ func (v *nativeSchedulerReferenceValidator) resolveCursor() (bool, error) {
 	if v.resolved {
 		return true, nil
 	}
-	cursor, err := validatedParticipantCursor(v.state, v.actor, v.runtime)
+	cursor, err := v.readActorCursor()
 	if err != nil {
 		return false, err
 	}
 	return v.bindValidatedCursor(cursor), nil
+}
+
+// Never returned to a mutator or used across a caller checkpoint. Spawn a new
+// validator on actor/world changes, including foreign combat-death witnesses.
+func (v *nativeSchedulerReferenceValidator) readActorCursor() (*NativeParticipantCursor, error) {
+	if v.cursor != nil {
+		return v.cursor, nil
+	}
+	c, err := validatedParticipantCursor(v.state, v.actor, v.runtime)
+	if err == nil {
+		v.cursor = c
+	}
+	return c, err
 }
 
 // The caller has validated this actor's cursor against the same read-only state
@@ -347,7 +361,7 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 				return fmt.Errorf("unsupported source scheduler quota writer")
 			}
 		}
-		if err := validateNativeSourceArmyAgents(state, actor, w, runtime); err != nil {
+		if err := refs.validateArmyAgents(w); err != nil {
 			return err
 		}
 		if w.LastGoalChanges != nil {

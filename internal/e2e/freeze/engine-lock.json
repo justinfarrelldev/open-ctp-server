@@ -1915,7 +1915,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_agent_death.go",
-      "sha256": "a74a9f8b7fac6d7e7f9dd2a657cd9b8cb2f4e317f98f4da83d16235184d79166"
+      "sha256": "84416a5878ae5f465de1cd9e926a77cddff35bb97359a924c9003ef77d4dbbfd"
     },
     {
       "path": "internal/gameplay/engine/native_source_agreements.go",
@@ -1931,7 +1931,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_army_agent_birth.go",
-      "sha256": "9edd2bbefd4f253fae960d9b0867db31dbb089617699eaa6dc8b3cd69a6a5968"
+      "sha256": "265bf6bf367d075aa8df103e72ad0c26eda8194e49e6829cc7de287a2475d0d2"
     },
     {
       "path": "internal/gameplay/engine/native_source_army_begin.go",
@@ -2299,7 +2299,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_completion.go",
-      "sha256": "fa33d0acd136976b5bb4dba0fff5a79977cb3af61a2b7566d64e917cca7566df"
+      "sha256": "8abcf8a72f3b1789317cfebd09acdd92541c05d0f741203690bbc7833da1b294"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_finish.go",
@@ -2511,7 +2511,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_retired_founding.go",
-      "sha256": "0832f2b50c491d1100fc104f56c75409c75eb31757964556785ddc1bb4bc2790"
+      "sha256": "90f0ff622fa233e65609f433f1af8ccc13152f3df2526cf2c5e9b877a830dc45"
     },
     {
       "path": "internal/gameplay/engine/native_source_revolt.go",
@@ -2531,7 +2531,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "d75268371f513de51a3b04c03a032f23f784ffbba162431193c714038370d599"
+      "sha256": "6ac6ede2ffe86c38575042f51348927e2166ee2e8c02478feca5accd70b0a4b6"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",
@@ -2595,7 +2595,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_squad_changes.go",
-      "sha256": "84bded3834bc57b43547ba9b8b870db9c946b755ac888e12ae58b7a5f607ae18"
+      "sha256": "ddd033b2211c1d86757319e0a0ac10b76177b70a1d8313a46d5e4496258fea99"
     },
     {
       "path": "internal/gameplay/engine/native_source_squad_entry.go",

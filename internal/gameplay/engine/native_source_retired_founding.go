@@ -128,7 +128,7 @@ func (c *retiredFoundingCache) validatedPrefix(v *nativeMatchingWorkValidation, 
 	if err != nil || remove != best.remove {
 		return 0
 	}
-	deaths, err := validateNativeSourceAgentDeaths(s, v.actor, v.work, v.runtime)
+	deaths, err := v.validateAgentDeaths(v.work)
 	if err != nil {
 		return 0
 	}

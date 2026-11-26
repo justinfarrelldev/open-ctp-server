@@ -363,7 +363,7 @@ func (v *nativeMatchingWorkValidation) validateCompletion(p *NativeSourceMatchin
 		return ErrNativeSourceFrameUnavailable
 	}
 	if v.deaths == nil {
-		deaths, err := validateNativeSourceAgentDeaths(state, actor, w, r)
+		deaths, err := v.validateAgentDeaths(w)
 		if err != nil {
 			return err
 		}
