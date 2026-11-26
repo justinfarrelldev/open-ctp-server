@@ -1375,7 +1375,7 @@
     },
     {
       "path": "internal/gameplay/engine/guarded_geometry.go",
-      "sha256": "691b518459e319c74855f798440affd1f6ef774661f7d5fba00c005a3f071b5d"
+      "sha256": "34efdb761ebf1035c0ae17a2702bf920463ca362301e726904d114830ced596e"
     },
     {
       "path": "internal/gameplay/engine/guarded_rules_pin.go",
@@ -2911,7 +2911,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_scheduler_graph.go",
-      "sha256": "527f28730031096149b9b922636c43b93a2bd1aee2ae5e604afbb426b402a628"
+      "sha256": "80a9c9dde1279978e62b7d6ca61b66d1ecc271eb9fd7b157c0616317570bf2c0"
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
@@ -3023,7 +3023,7 @@
     },
     {
       "path": "internal/gameplay/engine/sealed_sort_geometry.go",
-      "sha256": "65747af353e86b3321f88ea32cfd88f2773b2ea7ca086400e7ab4c4f1dee5a75"
+      "sha256": "89f68e24732d7814c8b29eb7b6d259812039657f7cb534668f38cb3730a743d1"
     },
     {
       "path": "internal/gameplay/engine/settlement_site.go",

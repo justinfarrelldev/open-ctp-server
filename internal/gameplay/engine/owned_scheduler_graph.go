@@ -112,6 +112,26 @@ func schedulerWorkFitsWireBound(w *NativeSourceSchedulerWork, limit int) (bool, 
 		}
 		limit -= base64.StdEncoding.EncodedLen(n)
 	})
+	// withoutWorkCheckpoints detached the current and archived pass envelopes.
+	// Geometry is sealed at capture/decode. Account for its exact encoded
+	// length in place of [], without walking an unrelated map on each trial.
+	strip := func(h *NativeSourceHumanSort) {
+		g := separatePassGeometry(h)
+		if g == nil {
+			return
+		}
+		n := len(g.json) - len(emptySortGeometry.wire())
+		if n > limit || g.htmlBytes > (limit-n)/5 {
+			limit = -1
+		} else {
+			limit -= n + 5*g.htmlBytes
+		}
+	}
+	strip(rest.HumanSort)
+	for _, h := range rest.HumanSortHistory {
+		strip(h)
+	}
+	// Even when over budget, preserve encoding errors in other fields.
 	raw, err := json.Marshal(&rest)
 	return err == nil && len(raw) <= limit, err
 }

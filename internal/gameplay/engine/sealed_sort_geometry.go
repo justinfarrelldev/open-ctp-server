@@ -18,6 +18,10 @@ type sortGeometryData struct {
 	points    []nativeHumanSortPoint
 	json      string
 	validUTF8 bool
+	// Literal HTML-sensitive bytes in compact json. Each grows from one byte
+	// to six when the enclosing json.Marshal escapes it. The point encoder
+	// already escapes U+2028 and U+2029 even with HTML escaping disabled.
+	htmlBytes int
 }
 
 var lastSortGeometry atomic.Pointer[sortGeometryData]
@@ -53,7 +57,10 @@ func ownSortGeometry(owned []nativeHumanSortPoint) (frozenSortGeometry, error) {
 			return frozenSortGeometry{old}, nil
 		}
 	}
-	data := &sortGeometryData{points: owned, json: string(raw), validUTF8: valid}
+	wireText := string(raw)
+	data := &sortGeometryData{points: owned, json: wireText, validUTF8: valid,
+		htmlBytes: strings.Count(wireText, "<") + strings.Count(wireText, ">") + strings.Count(wireText, "&"),
+	}
 	if valid && len(raw) <= maxSharedBytes {
 		// A small tile ID may be a substring of a much larger caller buffer.
 		// Keep the shared entry bounded by its own observation, not that buffer.

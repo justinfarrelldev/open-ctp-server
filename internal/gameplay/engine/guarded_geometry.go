@@ -18,13 +18,9 @@ func separateGuardGeometry(s State) (out []guardedGeometry) {
 			continue
 		}
 		take := func(pass int, h *NativeSourceHumanSort) {
-			if h == nil || h.Provenance == nil || h.Provenance.Geometry.len() == 0 {
-				return
+			if g := separatePassGeometry(h); g != nil {
+				out = append(out, guardedGeometry{i, pass, g.json})
 			}
-			p := *h.Provenance
-			out = append(out, guardedGeometry{i, pass, p.Geometry.wire()})
-			p.Geometry = emptySortGeometry
-			h.Provenance = &p
 		}
 		take(-1, slot.Work.HumanSort)
 		for j, h := range slot.Work.HumanSortHistory {
@@ -32,4 +28,17 @@ func separateGuardGeometry(s State) (out []guardedGeometry) {
 		}
 	}
 	return out
+}
+
+// Only for a detached pass envelope. Preserve null and empty geometries;
+// replace a populated immutable array with [] in a private provenance copy.
+func separatePassGeometry(h *NativeSourceHumanSort) *sortGeometryData {
+	if h == nil || h.Provenance == nil || h.Provenance.Geometry.len() == 0 {
+		return nil
+	}
+	p := *h.Provenance
+	g := p.Geometry.data
+	p.Geometry = emptySortGeometry
+	h.Provenance = &p
+	return g
 }
