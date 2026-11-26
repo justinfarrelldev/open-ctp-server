@@ -11,6 +11,7 @@ type Section struct {
 	Name      string
 	Field     []byte
 	scheduler *slotEncoding
+	tiles     *encodedTiles
 }
 
 // World owns the exact canonical document. Section windows are private and
@@ -19,6 +20,7 @@ type World struct {
 	body          []byte
 	sections      map[string]rawSection
 	schedulerRows Document
+	tiles         *tileRows
 }
 
 // EncodeWorld joins admitted fields without decoding or re-encoding their values.
@@ -27,6 +29,9 @@ func EncodeWorld(fields []Section) *World {
 	n := 2
 	for _, f := range fields {
 		n += len(f.Field) + 1
+		if f.tiles != nil {
+			n += f.tiles.size
+		}
 		if f.scheduler != nil {
 			for _, slot := range f.scheduler.slots {
 				n += slot.size + 1
@@ -40,7 +45,9 @@ func EncodeWorld(fields []Section) *World {
 			w.body = append(w.body, ',')
 		}
 		start := len(w.body) + len(f.Name) + 3
-		if f.scheduler == nil {
+		if f.tiles != nil {
+			f.tiles.appendField(w)
+		} else if f.scheduler == nil {
 			w.body = append(w.body, f.Field...)
 		} else {
 			f.scheduler.appendField(w, f.Field)
@@ -64,7 +71,7 @@ func ReadWorld(raw []byte) (*World, error) {
 func (w *World) Bytes() []byte { return bytes.Clone(w.body) }
 func (w *World) Size() int     { return len(w.body) }
 func (w *World) PatchJSON(next *World) ([]byte, error) {
-	p, err := diffSections(w.sections, next.sections, w.schedulerRows, next.schedulerRows)
+	p, err := diffSections(w.sections, next.sections, w.schedulerRows, next.schedulerRows, w.tiles, next.tiles)
 	if err != nil {
 		return nil, err
 	}

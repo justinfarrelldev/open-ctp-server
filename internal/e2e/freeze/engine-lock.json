@@ -1083,7 +1083,7 @@
     },
     {
       "path": "internal/gameplay/engine/batch_snapshot.go",
-      "sha256": "852672dd39fc63add5e8770eb3df3dc825741020cfa8a290217f31b85a1ec4a3"
+      "sha256": "7bb8cf76bb1ab2ab9de020d072883fb54ca8be23cd93787998e4947d9b0425ae"
     },
     {
       "path": "internal/gameplay/engine/boarding.go",
@@ -3767,7 +3767,7 @@
     },
     {
       "path": "internal/gameplay/stateparts/raw_patch.go",
-      "sha256": "8e216ca28495ac192ca23fd3b5214871545209232b5a84fa5475e2ff4039dc92"
+      "sha256": "c181b069033e18295e7b2287402854601af9a64e145d508dcfb0e0f2d3cf8dc3"
     },
     {
       "path": "internal/gameplay/stateparts/scheduler_slots.go",
@@ -3778,8 +3778,12 @@
       "sha256": "5e7f3633f286d5038a368f201100a83dc50929dc0c425c52af71d065633a14fa"
     },
     {
+      "path": "internal/gameplay/stateparts/tile_rows.go",
+      "sha256": "a924c46fea17128792827e1b7be4a2cf7336a78d93c2a2286cbd5c971f20a1c0"
+    },
+    {
       "path": "internal/gameplay/stateparts/world.go",
-      "sha256": "49bbe5dd9166a7cfcaa37e50fccac8cc471e8397a904b3f04dff21c98f32cb5e"
+      "sha256": "60c39333c8201d2e3dc0c9f2a54cdca71e831c97675bb98680c5026931d6626b"
     },
     {
       "path": "internal/gameplay/store/aggregate_context.go",

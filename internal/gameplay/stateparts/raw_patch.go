@@ -38,14 +38,17 @@ func DiffRaw(before, after []byte) (Patch, error) {
 	if err != nil {
 		return Patch{}, err
 	}
-	return diffSections(old, next, nil, nil)
+	return diffSections(old, next, nil, nil, nil, nil)
 }
 
-func diffSections(old, next map[string]rawSection, oldSlots, newSlots Document) (Patch, error) {
+func diffSections(old, next map[string]rawSection, oldSlots, newSlots Document, oldTiles, newTiles *tileRows) (Patch, error) {
 	a, b := Document{}, Document{}
 
 	for name, raw := range old {
 		if bytes.Equal(raw, next[name]) {
+			continue
+		}
+		if name == "tiles" && indexedTileChanges(a, b, raw, next[name], oldTiles, newTiles) {
 			continue
 		}
 		if sparseAlignedRows(a, b, name, raw, next[name]) {

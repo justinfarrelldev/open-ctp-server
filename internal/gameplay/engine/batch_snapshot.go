@@ -117,14 +117,12 @@ func (s *BatchStateSnapshot) StorageWorld() (*stateparts.World, error) {
 	if s.locked != nil {
 		return stateparts.ReadWorld(s.locked)
 	}
-	raw, err := json.Marshal(struct {
-		Tiles []Tile `json:"tiles"`
-	}{s.tiles})
+	section, err := stateparts.EncodeTileSection(s.tiles, func(t *Tile) string { return t.ID })
 	if err != nil {
 		return nil, err
 	}
 	fields := append([]stateparts.Section(nil), s.fields...)
-	fields[s.tileIndex].Field = raw[1 : len(raw)-1]
+	fields[s.tileIndex] = section
 	return stateparts.EncodeWorld(fields), nil
 }
 func (s *BatchStateSnapshot) CanonicalJSON() ([]byte, error) {
