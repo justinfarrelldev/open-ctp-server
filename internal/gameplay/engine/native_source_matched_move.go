@@ -247,9 +247,6 @@ func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
 	if err != nil {
 		return err
 	}
-	if err = ValidateNativeSourceCallbackReference(*trial.state, ref, ref.Callback, s.actor); err != nil {
-		return err
-	}
 	p, err := nativeSourceMoveRecord(trial.state, s.actor)
 	if err != nil {
 		return err

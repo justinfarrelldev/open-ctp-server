@@ -782,6 +782,10 @@ func InitializeNativeSourceEvents(state *State) error {
 	return nil
 }
 
+// CurrentNativeSourceCallbackReference validates the source turn and binds the
+// requested actor and callback. Comparing its result immediately with itself
+// repeats that admission. Revalidate references received from callers, across
+// an owned copy, or after code that can change the input world.
 func CurrentNativeSourceCallbackReference(state State, actor string, required NativeSourceCallbackKind) (NativeSourceCallbackReference, error) {
 	var zero NativeSourceCallbackReference
 	if state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {

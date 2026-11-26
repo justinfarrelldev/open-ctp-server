@@ -144,9 +144,6 @@ func (s *nativeSourceResolutionSession) runGovernmentBeginEvent() error {
 	if err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*trial.state, ref, NativeSourceCallbackBeginGovernment, s.actor); err != nil {
-		return err
-	}
 	if err := nativeSourceGovernmentInputs(*trial.state, s.actor, s.runtime, ref.PlayerRound); err != nil {
 		return err
 	}

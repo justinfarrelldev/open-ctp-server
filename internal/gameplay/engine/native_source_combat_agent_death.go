@@ -11,9 +11,6 @@ func (s *nativeSourceResolutionSession) prepareNativeCombatAgentRetirement(unit 
 	if err != nil {
 		return nil, err
 	}
-	if err = ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
-		return nil, err
-	}
 	if !s.processing || s.combat == nil || ref.SubjectID != unit.ID {
 		return nil, ErrNativeSourceFrameUnavailable
 	}

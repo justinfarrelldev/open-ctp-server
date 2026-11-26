@@ -64,11 +64,7 @@ func (s *nativeSourceResolutionSession) runOpenInitialCityInterfaceEvent() error
 	if !s.processing {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, NativeSourceCallbackOpenInitialCityInterface)
-	if err != nil {
-		return err
-	}
-	if err = ValidateNativeSourceCallbackReference(*trial.state, ref, ref.Callback, trial.actor); err != nil {
+	if _, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, NativeSourceCallbackOpenInitialCityInterface); err != nil {
 		return err
 	}
 	if !nativeSourceScriptsExcludeEvent(trial.runtime, "OpenInitialCityInterface") {

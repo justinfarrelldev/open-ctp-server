@@ -139,11 +139,7 @@ func (s *nativeSourceResolutionSession) runLiteralBeginEndGameEvent() error {
 	if !nativeSourcePlayerScriptsExclude(s.runtime, "BeginTurnEndGame") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackBeginEndGame)
-	if err != nil {
-		return err
-	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackBeginEndGame, s.actor); err != nil {
+	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackBeginEndGame); err != nil {
 		return err
 	}
 	return s.finishCurrentSourceEvent()

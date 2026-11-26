@@ -74,11 +74,7 @@ func (s *nativeSourceResolutionSession) runMotivationsEvent() error {
 	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) || !nativeSourcePlayerScriptsExclude(s.runtime, "ComputeMotivations") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	first, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackMotivationFearPollution)
-	if err != nil {
-		return err
-	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, first, first.Callback, s.actor); err != nil {
+	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackMotivationFearPollution); err != nil {
 		return err
 	}
 	before, err := captureGuardedWorld(*s.state, s.runtime)

@@ -87,11 +87,7 @@ func (s *nativeSourceResolutionSession) runUnitBeginEvent() error {
 	if p.Current == nil || p.Current.Kind != NativeSourceEventBeginUnit || p.Current.Actor != s.actor {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackBeginUnit)
-	if err != nil {
-		return err
-	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
+	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackBeginUnit); err != nil {
 		return err
 	}
 	trial, err := s.cloneTrial()

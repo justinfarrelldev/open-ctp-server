@@ -229,11 +229,7 @@ func (s *nativeSourceResolutionSession) runStrategicSelectionEvent() error {
 	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) || !nativeSourcePlayerScriptsExclude(s.runtime, "NextStrategicState") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	first, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackStrategicDefense)
-	if err != nil {
-		return err
-	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, first, first.Callback, s.actor); err != nil {
+	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackStrategicDefense); err != nil {
 		return err
 	}
 	before, err := captureGuardedWorld(*s.state, s.runtime)

@@ -479,9 +479,6 @@ func (s *nativeSourceResolutionSession) runNativeCombatEvent() error {
 	if err != nil {
 		return err
 	}
-	if err = ValidateNativeSourceCallbackReference(*trial.state, ref, event.Callback, trial.actor); err != nil {
-		return err
-	}
 	record := trial.state.NativeSourceTurn.Events.Combat
 	private := trial.combat
 	if private.body != nil {

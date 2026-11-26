@@ -176,11 +176,7 @@ func (s *nativeSourceResolutionSession) runEmptyArmyExecution() error {
 	if err := nativeSourceEmptyArmyExecutionInputs(*s.state, event, s.runtime); err != nil {
 		return err
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackBeginTurnExecute)
-	if err != nil {
-		return err
-	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
+	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackBeginTurnExecute); err != nil {
 		return err
 	}
 	trial, err := s.cloneTrial()

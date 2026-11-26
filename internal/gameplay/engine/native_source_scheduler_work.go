@@ -408,9 +408,6 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 	if err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
-		return err
-	}
 	if _, err := SourceActorArmyRoster(*s.state, s.actor); err != nil {
 		return err
 	}

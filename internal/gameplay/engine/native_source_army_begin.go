@@ -174,9 +174,6 @@ func (s *nativeSourceResolutionSession) runArmyBeginEvent() error {
 	if err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
-		return err
-	}
 	sea, capacity, err := sourceArmyBeginFacts(*s.state, *p.Current, s.runtime)
 	if err != nil {
 		return err

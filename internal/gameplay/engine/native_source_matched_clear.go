@@ -184,9 +184,6 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedClear() error {
 	if err != nil {
 		return err
 	}
-	if err = ValidateNativeSourceCallbackReference(*trial.state, ref, ref.Callback, s.actor); err != nil {
-		return err
-	}
 	army, known := armyByID(trial.state, p.ArmyID)
 	if !known || army.OwnerID != s.actor || !nativeArmyOrdersKnownEmpty(*army) {
 		return ErrNativeSourceTurnCallbacksUnavailable

@@ -195,11 +195,7 @@ func (s *nativeSourceResolutionSession) runBuyFrontEvent() error {
 	if err != nil {
 		return err
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, NativeSourceCallbackBuyFront)
-	if err != nil {
-		return err
-	}
-	if err = ValidateNativeSourceCallbackReference(*trial.state, ref, ref.Callback, trial.actor); err != nil {
+	if _, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, NativeSourceCallbackBuyFront); err != nil {
 		return err
 	}
 	event := trial.state.NativeSourceTurn.Events.Current

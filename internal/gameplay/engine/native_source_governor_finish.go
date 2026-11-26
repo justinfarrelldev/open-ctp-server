@@ -514,9 +514,6 @@ func (s *nativeSourceResolutionSession) runGovernorFinishEvent() error {
 	if err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*trial.state, ref, ref.Callback, trial.actor); err != nil {
-		return err
-	}
 	ids, err := SourceActorCityRoster(*trial.state, trial.actor)
 	if err != nil {
 		return err

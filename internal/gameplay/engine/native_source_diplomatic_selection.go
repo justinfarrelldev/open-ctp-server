@@ -392,9 +392,6 @@ func (s *nativeSourceResolutionSession) deferNativeDiplomaticState() error {
 	if err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
-		return err
-	}
 	row := nativeDiplomaticParticipantFor(s.state, s.actor)
 	policy := row.PolicyCandidates
 	policy.Diplomatic = badNativeDiplomaticAIState()
@@ -409,9 +406,6 @@ func (s *nativeSourceResolutionSession) deferNativeDiplomaticState() error {
 func (s *nativeSourceResolutionSession) runDiplomaticSetStatePrimary(selected diplomacy.DiplomaticStateSelection, index int32) (*NativeParticipantProgressAdmission, error) {
 	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackDiplomaticSelect)
 	if err != nil {
-		return nil, err
-	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
 		return nil, err
 	}
 	row := nativeDiplomaticParticipantFor(s.state, s.actor)

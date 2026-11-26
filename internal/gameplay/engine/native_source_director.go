@@ -489,9 +489,6 @@ func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent() error {
 	if err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
-		return err
-	}
 	before, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
 	if err != nil {
 		return err
