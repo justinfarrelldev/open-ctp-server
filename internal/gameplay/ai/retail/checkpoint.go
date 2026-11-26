@@ -11,6 +11,8 @@ import (
 	"reflect"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/replaycache"
 )
 
 const MaxScheduleCheckpointBytes = 8 << 20
@@ -49,9 +51,19 @@ func EncodeSchedule(schedule *Schedule) ([]byte, string, error) {
 	sum := sha256.Sum256(raw)
 	return raw, hex.EncodeToString(sum[:]), nil
 }
+
+var decodedSchedules replaycache.Exact[ScheduleCheckpoint]
+
 func DecodeSchedule(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity) (*Schedule, error) {
 	if err := scheduleContext(ctx); err != nil {
 		return nil, err
+	}
+	// Live/cancellable contexts must still observe all kernel checkpoints.
+	cacheable := ctx == context.Background() && replaycache.Eligible(raw, hash)
+	if cacheable {
+		if cp, ok := decodedSchedules.Get(raw, hash); ok && cp.Identity == expected {
+			return &Schedule{checkpoint: cloneScheduleCheckpoint(cp)}, nil
+		}
 	}
 	if len(raw) == 0 || len(raw) > MaxScheduleCheckpointBytes || !validScheduleHash(hash) {
 		return nil, fmt.Errorf("invalid scheduler checkpoint size/hash")
@@ -78,6 +90,9 @@ func DecodeSchedule(ctx context.Context, raw []byte, hash string, expected Sched
 	}
 	if !bytes.Equal(canonical, raw) {
 		return nil, fmt.Errorf("scheduler checkpoint is not canonical")
+	}
+	if cacheable {
+		decodedSchedules.Put(raw, hash, cloneScheduleCheckpoint(cp))
 	}
 	return &Schedule{checkpoint: cp}, nil
 }

@@ -623,7 +623,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/checkpoint.go",
-      "sha256": "9f4d5ace6dc5ca1094aa72b536f6baaa77101cdb7d918d685fa48f078d0156b7"
+      "sha256": "dfe177d5456f10a082f009ae29dfe04f5e354c2d8e86ab2dc8442e7931473aac"
     },
     {
       "path": "internal/gameplay/ai/retail/choke.go",
@@ -1735,7 +1735,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_human_allocation_cache.go",
-      "sha256": "a11b67a58ff1b4a0bbf8f1da9c31643cd819a5c01666510cccea4087934ca44f"
+      "sha256": "3c3c8bbe81abe99c2574f41613f7c5c494e51c6aefc7454062be6e1ab1e712a9"
     },
     {
       "path": "internal/gameplay/engine/native_identity.go",
@@ -2984,6 +2984,10 @@
     {
       "path": "internal/gameplay/jsoncopy/scalar_struct_slice.go",
       "sha256": "27f616e23e88f16c1b6a50daef0f789a3d30bb004bd81c81df6b26cf6e6cd0f3"
+    },
+    {
+      "path": "internal/gameplay/replaycache/exact.go",
+      "sha256": "0484d2bd8ce9c996750691ed426e3c784a55df89973bd680b9dab1389f1fbdec"
     },
     {
       "path": "internal/gameplay/rules/air_defense.go",

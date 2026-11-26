@@ -18,6 +18,28 @@ func checkpointHash(raw []byte) string { sum := sha256.Sum256(raw); return hex.E
 // are not a portable server protocol. Version and actor/game/rules/catalog/turn
 // binding are required adaptations. Every pending task resumes with the same ID,
 // committed order, cursor and subsequent source transitions; no RNG is consumed.
+func TestRepeatedPureScheduleDecodeOwnsCheckpoint(t *testing.T) {
+	s := newTestSchedule(t, completionFixture())
+	raw, hash, err := EncodeSchedule(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func() {
+		replayed, err := DecodeSchedule(context.Background(), raw, hash, scheduleIdentity())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if replayed.checkpoint.Input.Goals[0].ID != s.checkpoint.Input.Goals[0].ID {
+			t.Fatal("aliased replay")
+		}
+		replayed.checkpoint.Input.Goals[0].ID = "mutated"
+	}
+	run()
+	if n := testing.AllocsPerRun(5, run); n > 25 {
+		t.Fatalf("exact background checkpoint replay allocated %.0f times", n)
+	}
+}
+
 func TestScheduleCheckpointEveryTaskBoundary(t *testing.T) {
 	run := func(restart bool) (ScheduleCheckpoint, []ExecutionTask) {
 		s := newTestSchedule(t, allocationFixture())
