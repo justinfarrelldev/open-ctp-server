@@ -12,13 +12,13 @@ func TestRulesProvenanceIsPinnedNotGuessedFromCompatibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	pin := engine.RulesPin{Version: synthetic.CompatibilityVersion, Definitions: synthetic.CanonicalJSON, ContentHash: synthetic.ContentHash}
-	p := rulesProjection(engine.State{Rules: pin})
+	p := rulesProjection(engine.State{Rules: pin}, &projectionRules{})
 	wire := metadataWire(t, p)
 	if wire["family"] != "synthetic" {
 		t.Fatalf("ambiguous provenance: %v", wire["family"])
 	}
 	legacy := productionOptionsState(t)
-	if got := metadataWire(t, rulesProjection(legacy))["family"]; got != "unknown" {
+	if got := metadataWire(t, rulesProjection(legacy, &projectionRules{}))["family"]; got != "unknown" {
 		t.Fatalf("guessed legacy family: %v", got)
 	}
 	retail := rules.ProjectRetailRuntime(rules.RetailRules{})

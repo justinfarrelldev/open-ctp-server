@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"os"
 	"reflect"
@@ -224,5 +225,45 @@ func TestControllerInputDoesNotRebuildOwnedStaticRulesAfterProjection(t *testing
 	t.Logf("full projection %.0f allocations; controller input %.0f", projection, input)
 	if input > projection+16 {
 		t.Fatal("same immutable snapshot's static rules reconstructed after projection")
+	}
+}
+
+// Benchmark the complete warm projection/adapter, not just the cache lookup.
+func BenchmarkCapturedControllerRulesInput(b *testing.B) {
+	path := os.Getenv("CTP_NATIVE_BATCH_CAPTURE")
+	if path == "" {
+		b.Skip("requires captured due native AI frontier")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		b.Fatal(err)
+	}
+	s, err := engine.DecodeCanonicalStateJSON(raw)
+	if err != nil {
+		b.Fatal(err)
+	}
+	due := dueAIPlayersForState(s.AIControl.GameID, s)
+	if len(due) != 1 {
+		b.Fatalf("expected one due actor, got %v", due)
+	}
+	read := func() {
+		_, err := controllerInputFromSnapshot(context.Background(), s, s.AIControl.GameID, due[0].PlayerID)
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+	warm, err := controllerInputFromSnapshot(context.Background(), s, s.AIControl.GameID, due[0].PlayerID)
+	if err != nil {
+		b.Fatal(err)
+	}
+	wire, err := json.Marshal(warm)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Logf("revision %d actor %s encoded input SHA256 %x", s.Revision, due[0].PlayerID, sha256.Sum256(wire))
+	b.ReportAllocs()
+	b.ResetTimer()
+	for j := 0; j < b.N; j++ {
+		read()
 	}
 }

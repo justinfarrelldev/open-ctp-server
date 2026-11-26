@@ -20,7 +20,7 @@ func TestRulesProjectionIncludesRetailAILists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	projection := rulesProjection(engine.State{Rules: engine.RulesPin{Definitions: definitions, ContentHash: contentHash}})
+	projection := rulesProjection(engine.State{Rules: engine.RulesPin{Definitions: definitions, ContentHash: contentHash}}, &projectionRules{})
 	if projection == nil || projection.AI == nil || len(projection.AI.UnitBuildLists) != 1 || projection.AI.UnitBuildLists[0].Items[0] != "UNIT_SETTLER" {
 		t.Fatalf("rules projection AI = %+v", projection)
 	}

@@ -40,11 +40,12 @@ func ProjectRouteNavigation(ctx context.Context, state engine.State, viewer stri
 		return Projection{}, err
 	}
 	visible, rows := engine.ObserverTileRows(state, viewer, nil)
-	planning, err := planningTiles(state, viewer, visible, rows, inspector)
+	var preparedRules projectionRules
+	planning, err := planningTiles(state, viewer, visible, rows, inspector, &preparedRules)
 	if err != nil {
 		return Projection{}, err
 	}
-	result := Projection{ViewerPlayerID: viewer, Revision: state.Revision, Turn: state.Phase.Turn, Rules: rulesProjection(state), World: worldProjection(state), PlanningStatus: planningStatus(state, viewer), TurnContext: turnContext(state)}
+	result := Projection{ViewerPlayerID: viewer, Revision: state.Revision, Turn: state.Phase.Turn, Rules: rulesProjection(state, &preparedRules), World: worldProjection(state), PlanningStatus: planningStatus(state, viewer), TurnContext: turnContext(state)}
 	if state.NativePhysicalOrder != nil {
 		result.NativePhysicalOrder, err = inspector.OwnNativePhysicalOrder(viewer)
 		if err != nil {

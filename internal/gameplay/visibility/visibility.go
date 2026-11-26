@@ -487,11 +487,12 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 	if err := inspector.PrepareTileInspections(ctx, inspectionIDs); err != nil {
 		return Projection{}, err
 	}
-	planning, err := planningTiles(state, playerID, visible, rows, inspector)
+	var preparedRules projectionRules
+	planning, err := planningTiles(state, playerID, visible, rows, inspector, &preparedRules)
 	if err != nil {
 		return Projection{}, err
 	}
-	result := Projection{sourceCombat: state.NativeSourceTurn != nil && state.NativeSourceTurn.Events != nil, Revision: state.Revision, Turn: state.Phase.Turn, PlanningStatus: planningStatus(state, playerID), Rules: rulesProjection(state), World: worldProjection(state), Calendar: inspector.Calendar()}
+	result := Projection{sourceCombat: state.NativeSourceTurn != nil && state.NativeSourceTurn.Events != nil, Revision: state.Revision, Turn: state.Phase.Turn, PlanningStatus: planningStatus(state, playerID), Rules: rulesProjection(state, &preparedRules), World: worldProjection(state), Calendar: inspector.Calendar()}
 	result.GlobalPollution, err = inspector.GlobalPollution(ctx)
 	if err != nil {
 		return Projection{}, err
@@ -549,7 +550,7 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 			round := economy.Gaia.CompletedTurn
 			result.OwnGaiaCompletionRound = &round
 		}
-		result.Research = researchProjection(state, nation)
+		result.Research = researchProjection(state, nation, &preparedRules)
 		if result.Research == nil {
 			result.Research = &ResearchProjection{}
 		}
@@ -559,7 +560,7 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 				result.Research.CandidateForecasts = append(result.Research.CandidateForecasts, *forecast)
 			}
 		}
-		result.Diplomacy = diplomacyProjection(state, playerID, nation)
+		result.Diplomacy = diplomacyProjection(state, playerID, nation, &preparedRules)
 		if rates := inspector.OwnFiscalRates(playerID); rates != nil {
 			if result.Diplomacy == nil {
 				result.Diplomacy = &DiplomacyProjection{}
@@ -790,7 +791,7 @@ func tradeRouteProjection(state engine.State, playerID string, visible map[strin
 	return projection
 }
 
-func diplomacyProjection(state engine.State, playerID string, nation engine.Nation) *DiplomacyProjection {
+func diplomacyProjection(state engine.State, playerID string, nation engine.Nation, prepared *projectionRules) *DiplomacyProjection {
 	projection := &DiplomacyProjection{GovernmentID: nation.GovernmentID, PublicWorks: nation.PublicWorks, Gold: nation.Gold, Readiness: nation.Readiness, TradeTransportPoints: nation.TradeTransportPoints, UsedTradeTransportPoints: projectedUsedTradeTransportPoints(state, nation.ID)}
 	if nation.SciencePercent != nil {
 		science := *nation.SciencePercent
@@ -845,7 +846,7 @@ func diplomacyProjection(state engine.State, playerID string, nation engine.Nati
 	})
 	sort.Slice(projection.Proposals, func(i, j int) bool { return projection.Proposals[i].ID < projection.Proposals[j].ID })
 	freightModelEnabled := false
-	if runtime, ok := runtimeRules(state); ok {
+	if runtime, err := prepared.compile(state.Rules); err == nil && runtime != nil {
 		freightModelEnabled = runtime.Constants.CaravanCoefPercent > 0
 		if runtime.WarHistoryVersion == rules.OriginalWarHistoryVersion {
 			projection.OwnWars = projectOwnWars(state, playerID)
@@ -922,11 +923,11 @@ func projectCity(city engine.City, playerID string, observed int) CityProjection
 	return projection
 }
 
-func researchProjection(state engine.State, nation engine.Nation) *ResearchProjection {
+func researchProjection(state engine.State, nation engine.Nation, prepared *projectionRules) *ResearchProjection {
 	projection := &ResearchProjection{NativeOffers: engine.SnapshotNativeResearchOffers(nation), Advances: append([]string(nil), nation.Advances...), TargetID: nation.ResearchTargetID, GoalID: nation.ResearchGoalID, Progress: nation.ResearchProgress}
-	if runtime, ok := runtimeRules(state); ok {
+	if runtime, err := prepared.compile(state.Rules); err == nil && runtime != nil {
 		for _, advance := range runtime.Advances {
-			if projectionAdvanceAvailable(nation, runtime, advance.ID) {
+			if projectionAdvanceAvailable(nation, *runtime, advance.ID) {
 				projection.Available = append(projection.Available, advance.ID)
 			}
 		}
@@ -939,11 +940,12 @@ func researchProjection(state engine.State, nation engine.Nation) *ResearchProje
 	return projection
 }
 
-func rulesProjection(state engine.State) *RulesProjection {
-	runtime, ok := runtimeRules(state)
-	if !ok {
+func rulesProjection(state engine.State, prepared *projectionRules) *RulesProjection {
+	value, err := prepared.compile(state.Rules)
+	if value == nil || err != nil {
 		return nil
 	}
+	runtime := *value
 	movement := runtime.Movement
 	ai := cloneRuntimeAI(runtime.AI)
 	family := runtime.Family
@@ -2751,7 +2753,7 @@ func planningStatus(state engine.State, playerID string) string {
 	return PlanningStatusOpen
 }
 
-func planningTiles(state engine.State, playerID string, visible map[string]bool, rows []int, inspector *engine.Inspector) (map[string]*TilePlanning, error) {
+func planningTiles(state engine.State, playerID string, visible map[string]bool, rows []int, inspector *engine.Inspector, prepared *projectionRules) (map[string]*TilePlanning, error) {
 	result := make(map[string]*TilePlanning)
 	if len(state.Rules.Definitions) == 0 || string(state.Rules.Definitions) == "null" {
 		return result, nil
@@ -2763,14 +2765,14 @@ func planningTiles(state engine.State, playerID string, visible map[string]bool,
 	if version != rules.CTP2CompatibilityVersion {
 		return result, nil
 	}
-	runtime, err := rules.CompileRuntime(state.Rules.Definitions, state.Rules.ContentHash)
+	runtime, err := prepared.compile(state.Rules)
 	if err != nil {
 		return nil, err
 	}
 	if !runtime.Movement.Configured {
 		return result, nil
 	}
-	sourceCells, err := engine.PrepareSourceMovementCells(state, &runtime, playerID)
+	sourceCells, err := engine.PrepareSourceMovementCells(state, runtime, playerID)
 	if err != nil {
 		return nil, err
 	}
@@ -2795,7 +2797,7 @@ func planningTiles(state engine.State, playerID string, visible map[string]bool,
 			SourceMovement: sourceMovement,
 			Cost:           *cost,
 			Domains:        append([]string(nil), terrain.Domains...),
-			Accessible:     engine.CanAccessMovementTerrain(state, &runtime, playerID, tile),
+			Accessible:     engine.CanAccessMovementTerrain(state, runtime, playerID, tile),
 		}
 	}
 	if !runtime.Movement.ZOCStopsPath {
