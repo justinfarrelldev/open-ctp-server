@@ -2071,7 +2071,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_city_pre_production.go",
-      "sha256": "e96d4392b835aee39ee3ea9d911fd0845fa9fbc3ef2b736e8e192caad6ab486a"
+      "sha256": "1da5803647056b7351dd3e3925f373697e1f1a54f5d4bc06e92a24aa59d30f2d"
     },
     {
       "path": "internal/gameplay/engine/native_source_city_size.go",
@@ -2127,7 +2127,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_director.go",
-      "sha256": "b75cc30ff2f7100c87a17d815570bb92ae83c67f4c5e60b8d2629786098c28b4"
+      "sha256": "add68aaac8bcb82104f3a66c28d81abfdcfa886f15c0ed1e73328e86b1366fcc"
     },
     {
       "path": "internal/gameplay/engine/native_source_director_end.go",

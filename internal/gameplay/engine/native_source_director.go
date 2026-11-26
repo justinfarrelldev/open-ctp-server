@@ -1,9 +1,9 @@
 package engine
 
 import (
-	"bytes"
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -437,7 +437,7 @@ func (s *nativeSourceResolutionSession) dispatchSourceDirector() error {
 	if err := validateNativeSourceDirector(*s.state, s.runtime); err != nil {
 		return err
 	}
-	before, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	before, err := s.captureDirectorGuard()
 	if err != nil {
 		return err
 	}
@@ -461,18 +461,7 @@ func (s *nativeSourceResolutionSession) dispatchSourceDirector() error {
 	if err := s.check(); err != nil {
 		return err
 	}
-	after, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	if !bytes.Equal(before, after) {
-		return ErrNativeSourceFrameUnavailable
-	}
-	if err := s.ctx.Err(); err != nil {
-		return err
-	}
-	*s.state = *trial.state
-	return nil
+	return s.publishDirectorTrial(before, trial.state)
 }
 
 func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent() error {
@@ -489,7 +478,7 @@ func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent() error {
 	if err != nil {
 		return err
 	}
-	before, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	before, err := s.captureDirectorGuard()
 	if err != nil {
 		return err
 	}
@@ -535,16 +524,67 @@ func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent() error {
 	if err := s.check(); err != nil {
 		return err
 	}
-	after, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	return s.publishDirectorTrial(before, trial.state)
+}
+
+type directorWorldGuard struct {
+	world guardedWorld
+	root  *State
+	actor string
+	trace *aiObservationTrace
+}
+
+func (s *nativeSourceResolutionSession) captureDirectorGuard() (directorWorldGuard, error) {
+	world, err := captureGuardedWorld(*s.state, s.runtime)
+	if err != nil {
+		return directorWorldGuard{}, err
+	}
+	if s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil {
+		return directorWorldGuard{}, ErrNativeSourceFrameUnavailable
+	}
+	var private State
+	copyAIObservationTrace(&private, *s.state)
+	return directorWorldGuard{world: world, root: s.state, actor: s.actor, trace: private.AIObservationTrace}, nil
+}
+func (g directorWorldGuard) matches(s *nativeSourceResolutionSession) (bool, error) {
+	if s.state != g.root || s.actor != g.actor {
+		return false, nil
+	}
+	same, err := g.world.matches(*s.state, s.runtime)
+	if err != nil || !same {
+		return false, err
+	}
+	if err := s.state.NativePhysicalOrderError; err != nil {
+		return false, err
+	}
+	return reflect.DeepEqual(g.trace, s.state.AIObservationTrace), nil
+}
+
+func (s *nativeSourceResolutionSession) publishDirectorTrial(before directorWorldGuard, trial *State) error {
+	same, err := before.matches(s)
 	if err != nil {
 		return err
 	}
-	if !bytes.Equal(before, after) {
+	if !same {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := s.ctx.Err(); err != nil {
+	ctx := s.ctx
+	if err := ctx.Err(); err != nil {
 		return err
 	}
-	*s.state = *trial.state
+	if ctx != context.Background() && ctx != context.TODO() {
+		// A borrowed Err can edit the world. Never publish over those edits.
+		if err := s.checkRoots(); err != nil {
+			return err
+		}
+		same, err = before.matches(s)
+		if err != nil {
+			return err
+		}
+		if !same {
+			return ErrNativeSourceFrameUnavailable
+		}
+	}
+	*s.state = *trial
 	return nil
 }
