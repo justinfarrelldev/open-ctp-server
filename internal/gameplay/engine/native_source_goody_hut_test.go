@@ -67,3 +67,22 @@ func TestNativeSourceBeginSchedulerEvaluatesObservedGoodyHut(t *testing.T) {
 	}
 	t.Fatal("Begin did not retain an evaluated Goody Hut")
 }
+
+func TestNativeSourceHutSiteAfterTerritoryClaim(t *testing.T) {
+	state := sourceEnvironmentGetterFixture(t)
+	r := mustNativeRuntime(t, state)
+	actor := state.Players[0].ID
+	tile := state.Tiles[0]
+	tile.Ruin = &Ruin{}
+	state.Fog = []FogObservation{{PlayerID: actor, TileID: tile.ID}}
+	for _, tc := range []struct {
+		owner string
+		want  bool
+	}{{"", true}, {actor, true}, {"other", false}} {
+		tile.OwnerID = tc.owner
+		got, err := nativeSourceHutSite(state, actor, tile, r)
+		if err != nil || got != tc.want {
+			t.Errorf("hut with owner %q: got %v, %v; want %v", tc.owner, got, err, tc.want)
+		}
+	}
+}

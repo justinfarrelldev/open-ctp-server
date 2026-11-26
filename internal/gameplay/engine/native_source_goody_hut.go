@@ -57,7 +57,7 @@ func nativeSourceHutTarget(state State, actor string, goal NativeSourceGoal) (Ti
 }
 
 func nativeSourceHutSite(state State, actor string, tile Tile, r *rules.RuntimeRules) (bool, error) {
-	if tile.OwnerID != "" || tile.Ruin == nil {
+	if (tile.OwnerID != "" && tile.OwnerID != actor) || tile.Ruin == nil {
 		return false, nil
 	}
 	environment, err := sourceCellEnvironmentPrepared(state, tile, r)
@@ -301,7 +301,29 @@ func nativeSourceHutBid(ctx context.Context, state State, actor string, goal Nat
 	if err != nil {
 		return bid, fresh, err
 	}
-	bid.Value, err = retail.MatchingValue(retail.Utility(goal.Evaluation.Hut.Priority), retail.BidWeights{DistanceModifier: retail.Utility(modifier), Obsolete: d.ObsoleteArmyBonus, Trespassing: d.TrespassingArmyBonus}, retail.BidFacts{PretestPassed: true, TargetOwner: -1, Obsolete: obsolete, MinimumMovement: unit.NativeMovement.Current, SquaredDistance: float64(dx)*float64(dx) + float64(dy)*float64(dy)})
+	// Get_Target_Owner reads the hut tile, not the mover's current cell.
+	target, known := nativeSourceSettlementPosition(state, goal)
+	if !known {
+		return bid, fresh, ErrNativeSourceFrameUnavailable
+	}
+	owner, allowed := -1, false
+	if target.OwnerID != "" {
+		self, found := playerByIDValue(state, actor)
+		row := nativeDiplomaticParticipantFor(&state, actor)
+		if target.OwnerID != actor || !found || self.NativeIndex == nil || row == nil || row.Incursion == nil {
+			return bid, fresh, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		owner = *self.NativeIndex
+		allowed = row.Incursion.Mask&(uint32(1)<<uint(owner)) != 0
+	}
+	weights := retail.BidWeights{DistanceModifier: retail.Utility(modifier), Obsolete: d.ObsoleteArmyBonus, Trespassing: d.TrespassingArmyBonus}
+	facts := retail.BidFacts{
+		PretestPassed: true, TargetOwner: owner, IncursionAllowed: allowed,
+		Special: a.Class&retail.ClassSpecial != 0, Attack: unitType.Attack, ZOC: unitType.ZOC,
+		Obsolete: obsolete, MinimumMovement: unit.NativeMovement.Current,
+		SquaredDistance: float64(dx)*float64(dx) + float64(dy)*float64(dy),
+	}
+	bid.Value, err = retail.MatchingValue(retail.Utility(goal.Evaluation.Hut.Priority), weights, facts)
 	if err != nil {
 		return bid, fresh, err
 	}

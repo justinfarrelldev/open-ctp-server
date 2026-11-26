@@ -2191,7 +2191,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_goody_hut.go",
-      "sha256": "c2e9245a472147fc33777525252bcb0c3ca8d25ab0025dfee249644baafdd66d"
+      "sha256": "a62513391233a8a1a5c39e90ebb50e2c0f4277a5dc5d5a5750602c5440c84891"
     },
     {
       "path": "internal/gameplay/engine/native_source_governor_finish.go",
