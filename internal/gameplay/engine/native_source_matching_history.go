@@ -54,11 +54,11 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 	}
 	if len(links) != 0 {
 		first := links[0].previous
-		cp, err := decodeNativeSourceHumanMatching(context.Background(), first, nativeSourceMatchingIdentity(state, actor, first.Callback))
+		cp, err := readHumanMatching(context.Background(), first, nativeSourceMatchingIdentity(state, actor, first.Callback))
 		if err != nil {
 			return err
 		}
-		if len(cp.Input.Initial) != 0 || len(cp.Input.Previous) != 0 || cp.Input.PriorDemand != nil || cp.Input.ResetPrior {
+		if !cp.emptyPredecessor() {
 			return ErrNativeSourceFrameUnavailable
 		}
 		// The current Sort is independently validated by Matching work. Every
@@ -94,7 +94,7 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 			if err := v.validateMatchingReference(p); err != nil {
 				return err
 			}
-			if _, err := decodeNativeSourceHumanMatching(context.Background(), p, nativeSourceMatchingIdentity(state, actor, p.Callback)); err != nil {
+			if _, err := readHumanMatching(context.Background(), p, nativeSourceMatchingIdentity(state, actor, p.Callback)); err != nil {
 				return err
 			}
 			previous = p.Callback.FrameGeneration

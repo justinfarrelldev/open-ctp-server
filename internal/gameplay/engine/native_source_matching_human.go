@@ -35,18 +35,46 @@ func newNativeSourceHumanMatching(ctx context.Context, identity retail.ScheduleI
 }
 
 func decodeNativeSourceHumanMatching(ctx context.Context, p *NativeSourceMatchingPass, identity retail.ScheduleIdentity) (nativeSourceHumanAllocation, error) {
-	var cp nativeSourceHumanAllocation
+	read, err := readHumanMatching(ctx, p, identity)
+	if read.cached {
+		return cloneHumanAllocation(read.replay), err
+	}
+	return read.replay, err
+}
+
+// A cache hit is immutable. Observers can test historical facts without
+// receiving writable slices; only decodeNativeSourceHumanMatching detaches it.
+type humanMatchingRead struct {
+	replay nativeSourceHumanAllocation
+	cached bool
+}
+
+func (h humanMatchingRead) emptyPredecessor() bool {
+	in := h.replay.Input
+	return len(in.Initial) == 0 && len(in.Previous) == 0 && in.PriorDemand == nil && !in.ResetPrior
+}
+func (h humanMatchingRead) sameInput(in retail.AllocationInput) bool {
+	return equalSortAllocationInput(h.replay.Input, in)
+}
+
+func readHumanMatching(ctx context.Context, p *NativeSourceMatchingPass, identity retail.ScheduleIdentity) (humanMatchingRead, error) {
 	if p == nil || !p.Human || p.Move != nil || p.ClearOnly != nil || p.Founding != nil || p.Completion != nil || p.NoActionTail != nil {
-		return cp, ErrNativeSourceFrameUnavailable
+		return humanMatchingRead{}, ErrNativeSourceFrameUnavailable
 	}
 	// Only non-cancellable validation replays may reuse a result. Live
 	// contexts still observe every kernel cancellation checkpoint.
 	cacheable := ctx == context.Background() && replaycache.EligibleTiered(p.Checkpoint, p.Digest)
 	if cacheable {
-		if cached, ok := cachedHumanAllocation(p, identity); ok {
-			return cached, nil
+		if cached, ok := humanAllocationReplays.Get(p.Checkpoint, p.Digest); ok && cached.Identity == identity {
+			return humanMatchingRead{replay: cached, cached: true}, nil
 		}
 	}
+	cp, err := decodeHumanMatchingMiss(ctx, p, identity, cacheable)
+	return humanMatchingRead{replay: cp}, err
+}
+
+func decodeHumanMatchingMiss(ctx context.Context, p *NativeSourceMatchingPass, identity retail.ScheduleIdentity, cacheable bool) (nativeSourceHumanAllocation, error) {
+	var cp nativeSourceHumanAllocation
 	if err := decodeNativeGenesisObject(p.Checkpoint, &cp); err != nil {
 		return cp, err
 	}

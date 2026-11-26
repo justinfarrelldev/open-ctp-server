@@ -423,11 +423,11 @@ func (refs *nativeSchedulerReferenceValidator) humanSortTransition(ctx context.C
 		if err := refs.validateMatchingReference(next); err != nil {
 			return zero, err
 		}
-		matched, err := decodeNativeSourceHumanMatching(ctx, next, identity)
+		matched, err := readHumanMatching(ctx, next, identity)
 		if err != nil {
 			return zero, err
 		}
-		if !equalSortAllocationInput(matched.Input, cp.Input) {
+		if !matched.sameInput(cp.Input) {
 			return zero, ErrNativeSourceFrameUnavailable
 		}
 	}

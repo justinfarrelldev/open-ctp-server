@@ -17,13 +17,6 @@ func cloneHumanAllocation(cp nativeSourceHumanAllocation) nativeSourceHumanAlloc
 	cp.Input, cp.Allocation = retail.CloneAllocationReplay(cp.Input, cp.Allocation)
 	return cp
 }
-func cachedHumanAllocation(p *NativeSourceMatchingPass, id retail.ScheduleIdentity) (nativeSourceHumanAllocation, bool) {
-	cp, ok := humanAllocationReplays.Get(p.Checkpoint, p.Digest)
-	if !ok || cp.Identity != id {
-		return nativeSourceHumanAllocation{}, false
-	}
-	return cloneHumanAllocation(cp), true
-}
 func rememberHumanAllocation(p *NativeSourceMatchingPass, cp nativeSourceHumanAllocation) {
 	humanAllocationReplays.Put(p.Checkpoint, p.Digest, cloneHumanAllocation(cp))
 }
