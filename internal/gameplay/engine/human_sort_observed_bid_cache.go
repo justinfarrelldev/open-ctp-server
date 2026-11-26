@@ -152,8 +152,15 @@ func (k humanSortBidInputs) remember(bids []retail.AllocationBid, strengths []re
 		v.NativeIndex = copyMapValue(v.NativeIndex)
 		v.ColorIndex = copyMapValue(v.ColorIndex)
 	}
-	runtime := rules.CloneRuntimeRules(*k.runtime)
-	k.runtime = &runtime
+	// Prefer the engine-owned graph, but compare the entire runtime. Callers
+	// may supply modified rules under an unchanged pin. The pin itself is
+	// independently copied and compared above; interning is not admission.
+	if entry := recentValidationRules.Load(); entry != nil && rules.EqualRuntimeRules(entry.graph, k.runtime) {
+		k.runtime = entry.graph
+	} else {
+		runtime := rules.CloneRuntimeRules(*k.runtime)
+		k.runtime = &runtime
+	}
 	k.squads = slices.Clone(k.squads)
 	for i := range k.squads {
 		k.squads[i].Agents = slices.Clone(k.squads[i].Agents)

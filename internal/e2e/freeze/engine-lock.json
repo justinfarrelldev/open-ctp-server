@@ -1375,7 +1375,7 @@
     },
     {
       "path": "internal/gameplay/engine/human_sort_observed_bid_cache.go",
-      "sha256": "8c188302e422946ce71228dbcf1225728b7ee0514f7e89353eb2bef8ec30f443"
+      "sha256": "50c3522c9207b429ddbfc9cf6f6cfe75fa9819e6e11229edd13f10e79eaf1035"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance.go",

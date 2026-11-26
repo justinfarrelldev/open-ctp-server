@@ -59,6 +59,35 @@ func TestHumanSortBidInputsOwnMutableDependencies(t *testing.T) {
 	}
 }
 
+func TestBidReplaySharesOnlyVerifiedImmutableRules(t *testing.T) {
+	state, _ := nativeSourceYearFixture(t, sourceYearWarningScript)
+	r, err := readOnlyRuntimeForState(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := bidInputsFixture(nil, nil)
+	k.runtime, k.pin = r, state.Rules
+	k.remember(nil, nil, nil)
+	hit := k.lookup()
+	if hit == nil || hit.inputs.runtime != r {
+		t.Fatal("verified graph copied into each historical key")
+	}
+	mutable := rules.CloneRuntimeRules(*r)
+	k.runtime = &mutable
+	k.remember(nil, nil, nil)
+	if hit = k.lookup(); hit == nil || hit.inputs.runtime != r {
+		t.Fatal("equal caller graph not interned by value")
+	}
+	mutable.ContentHash += "wrong"
+	if k.lookup() != nil {
+		t.Fatal("mutable runtime admitted after write")
+	}
+	k.remember(nil, nil, nil)
+	if hit = k.lookup(); hit == nil || hit.inputs.runtime == k.runtime || hit.inputs.runtime == r {
+		t.Fatal("different graph not privately owned")
+	}
+}
+
 func TestObservedBidReplayAcrossAdjacentSorts(t *testing.T) {
 	first := bidInputsFixture(nil, nil)
 	first.provenance.Callback.EventSerial = 540
