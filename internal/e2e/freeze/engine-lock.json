@@ -1591,7 +1591,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_participant.go",
-      "sha256": "89782534a1df6597ca09681f19157d8ff6b1c40fd88e9d0d1b15e54de7a53681"
+      "sha256": "5076bb98a88df9ab2bc3610240ed59e10a5f54db0f0554045fa0812ccc8fc42b"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_piracy.go",
@@ -2858,6 +2858,10 @@
       "sha256": "652ac419a06a2769b0c9d60b6d7ff7a814db30267b47115ccdbe7ea8daa42c02"
     },
     {
+      "path": "internal/gameplay/engine/owned_diplomacy.go",
+      "sha256": "0911768290894453d848b13b21c28e3df6c7929e7f0d269d10d3621368c8722a"
+    },
+    {
       "path": "internal/gameplay/engine/owned_explore_evaluation.go",
       "sha256": "c81cb733ec43aae15f2e294ff68f85c826a1262c999227ede2993e56e8359c48"
     },
@@ -2867,7 +2871,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "5d9ace67f30b4d73f98860f966330fd933911ccd5e515cc5078ea17e064823a5"
+      "sha256": "395a98c163d0d2eeb355b0278aa8d2a00f9dbd10ddfa71662c2a50401838a5f5"
     },
     {
       "path": "internal/gameplay/engine/owned_tile_batch.go",

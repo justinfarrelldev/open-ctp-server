@@ -63,10 +63,13 @@ func (p *NativeDiplomaticParticipant) UnmarshalJSON(raw []byte) error {
 	*p = NativeDiplomaticParticipant(v)
 	return nil
 }
+
+const maxNativeDiplomacyBytes = 32 << 20
+
 func (p *NativeDiplomacyState) UnmarshalJSON(raw []byte) error {
 	type plain NativeDiplomacyState
 	var v plain
-	if len(raw) > 32<<20 {
+	if len(raw) > maxNativeDiplomacyBytes {
 		return fmt.Errorf("all-participant diplomacy cache exceeds bound")
 	}
 	if err := decodeNativeGenesisObject(raw, &v); err != nil {

@@ -61,6 +61,7 @@ func newOwnedStateCopier() *jsoncopy.Copier {
 		reflect.TypeFor[NativeCellCategories](), reflect.TypeFor[*NativeCellCategories](),
 		reflect.TypeOf(AIControlState{}), reflect.TypeOf((*AIControlState)(nil)),
 	}, map[reflect.Type]jsoncopy.Transform{
+		reflect.TypeFor[*NativeDiplomacyState]():       copyOwnedDiplomacy,
 		reflect.TypeFor[*NativeNationEconomyState]():   copyOwnedEconomy,
 		reflect.TypeFor[*NativeCityEconomyState]():     copyOwnedEconomy,
 		reflect.TypeFor[*NativeCellObjects]():          copyOwnedCellInventory,
