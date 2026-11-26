@@ -55,12 +55,38 @@ func newNativeSourceHumanSort(ctx context.Context, identity retail.ScheduleIdent
 	return &NativeSourceHumanSort{Callback: ref, PreviousDigest: previous, Checkpoint: raw, Digest: hex.EncodeToString(sum[:])}, nil
 }
 func decodeNativeSourceHumanSort(ctx context.Context, p *NativeSourceHumanSort, identity retail.ScheduleIdentity) (nativeSourceHumanAllocation, error) {
+	return decodeHumanSortInWindow(ctx, p, identity, nil)
+}
+
+// Archived BeginScheduler binds a later ProcessMatches pass, strictly between
+// its own serial and the live FIFO frontier. Other callers bind an exact pass.
+type humanSortPassWindow struct{ after, before uint64 }
+
+func decodeHumanSortInWindow(ctx context.Context, p *NativeSourceHumanSort, identity retail.ScheduleIdentity, window *humanSortPassWindow) (nativeSourceHumanAllocation, error) {
 	var cp nativeSourceHumanAllocation
 	if p == nil {
 		return cp, ErrNativeSourceFrameUnavailable
 	}
-	if err := decodeNativeGenesisObject(p.Checkpoint, &cp); err != nil {
+	var hit bool
+	if ctx == context.Background() {
+		cp, hit = humanSortReplays.Get(p.Checkpoint, p.Digest)
+	}
+	if hit {
+		cp = cloneHumanAllocation(cp)
+	} else if err := decodeNativeGenesisObject(p.Checkpoint, &cp); err != nil {
 		return cp, err
+	}
+	if window != nil {
+		identity.Pass = cp.Identity.Pass
+		if identity.Pass <= window.after || identity.Pass >= window.before {
+			return cp, ErrNativeSourceFrameUnavailable
+		}
+	}
+	if hit {
+		if cp.Identity != identity {
+			return cp, ErrNativeSourceFrameUnavailable
+		}
+		return cp, nil
 	}
 	raw, err := json.Marshal(cp)
 	if err != nil {
@@ -76,6 +102,9 @@ func decodeNativeSourceHumanSort(ctx context.Context, p *NativeSourceHumanSort, 
 	}
 	if !reflect.DeepEqual(allocation, cp.Allocation) {
 		return cp, ErrNativeSourceFrameUnavailable
+	}
+	if ctx == context.Background() && humanSortReplays.Eligible(p.Checkpoint, p.Digest) {
+		humanSortReplays.Put(p.Checkpoint, p.Digest, cloneHumanAllocation(cp))
 	}
 	return cp, nil
 }
@@ -349,19 +378,12 @@ func validateNativeSourceHumanSortTransition(ctx context.Context, state State, a
 	if err != nil {
 		return zero, err
 	}
-	var header nativeSourceHumanAllocation
-	if err := decodeNativeGenesisObject(p.Checkpoint, &header); err != nil {
-		return zero, err
-	}
 	identity := nativeSourceMatchingIdentity(state, actor, p.Callback)
-	identity.Pass = header.Identity.Pass
-	if identity.Pass <= p.Callback.EventSerial || identity.Pass >= state.NativeSourceTurn.Events.NextSerial {
-		return zero, ErrNativeSourceFrameUnavailable
-	}
-	cp, err := decodeNativeSourceHumanSort(ctx, p, identity)
+	cp, err := decodeHumanSortInWindow(ctx, p, identity, &humanSortPassWindow{p.Callback.EventSerial, state.NativeSourceTurn.Events.NextSerial})
 	if err != nil {
 		return zero, err
 	}
+	identity = cp.Identity
 	if !nativeSourceHumanSortPreservesPredecessor(prior, cp) {
 		return zero, ErrNativeSourceFrameUnavailable
 	}

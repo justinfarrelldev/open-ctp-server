@@ -8,6 +8,53 @@ import (
 	"testing"
 )
 
+func TestHumanSortCheckpointExactOwned(t *testing.T) {
+	ctx := context.Background()
+	id := retail.ScheduleIdentity{Pass: 19}
+	var in retail.AllocationInput
+	for i := 0; i < 750; i++ {
+		in.Squads = append(in.Squads, retail.AllocationSquad{ID: fmt.Sprintf("squad-%d-%s", i, strings.Repeat("y", 100))})
+	}
+	s, e := newNativeSourceHumanSort(ctx, id, in, NativeSourceCallbackReference{}, "")
+	if e != nil {
+		t.Fatal(e)
+	}
+	run := func() {
+		cp, e := decodeNativeSourceHumanSort(ctx, s, id)
+		if e != nil || cp.Input.Squads[0].ID != in.Squads[0].ID {
+			t.Fatal("lost exact result", e)
+		}
+		cp.Input.Squads[0].ID = "different"
+	}
+	run()
+	n := testing.AllocsPerRun(3, run)
+	other := id
+	other.Pass++
+	for _, w := range []humanSortPassWindow{{18, 19}, {19, 20}} {
+		if _, e := decodeHumanSortInWindow(ctx, s, id, &w); e == nil {
+			t.Fatal("crossed live pass boundary", w)
+		}
+	}
+	if cp, e := decodeHumanSortInWindow(ctx, s, other, &humanSortPassWindow{18, 20}); e != nil || cp.Identity != id {
+		t.Fatal("missing retained pass", e)
+	}
+	if _, e := decodeNativeSourceHumanSort(ctx, s, other); e == nil {
+		t.Fatal("wrong pass admitted")
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, e := decodeNativeSourceHumanSort(cancelled, s, id); e != context.Canceled {
+		t.Fatal("ignored cancellation", e)
+	}
+	s.Checkpoint[len(s.Checkpoint)-1] = '!'
+	if _, e := decodeNativeSourceHumanSort(ctx, s, id); e == nil {
+		t.Fatal("accepted modified bytes")
+	}
+	if n > 20 {
+		t.Fatalf("re-decoded or sorted: %.0f allocations", n)
+	}
+}
+
 func TestRepeatedHugeHumanAllocationReplayWork(t *testing.T) {
 	var in retail.AllocationInput
 	for i := 0; i < 750; i++ {

@@ -9,6 +9,10 @@ import (
 // command, or work revision. Identity is checked separately from raw bytes.
 var humanAllocationReplays replaycache.Tiered[nativeSourceHumanAllocation]
 
+// SortAllocation and MatchResources may produce different results on the same
+// input. A successful matching replay is never a validated Sort result.
+var humanSortReplays replaycache.Tiered[nativeSourceHumanAllocation]
+
 func cloneHumanAllocation(cp nativeSourceHumanAllocation) nativeSourceHumanAllocation {
 	cp.Input, cp.Allocation = retail.CloneAllocationReplay(cp.Input, cp.Allocation)
 	return cp
