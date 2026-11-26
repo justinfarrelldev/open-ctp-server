@@ -650,7 +650,7 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 	}
 	player, _ := playerByIDValue(state, actor)
 	slot := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
-	if slot.Work != nil && slot.Work.LastGoalChanges != nil && *slot.Work.LastGoalChanges == ref && !reflect.DeepEqual(slot.Goals, p.Goals) {
+	if slot.Work != nil && slot.Work.LastGoalChanges != nil && *slot.Work.LastGoalChanges == ref && !equalHistoricalGoals(slot.Goals, p.Goals) {
 		return fmt.Errorf("human Sort original goals changed: %w", ErrNativeSourceFrameUnavailable)
 	}
 	program, err := r.NativeController.Program()

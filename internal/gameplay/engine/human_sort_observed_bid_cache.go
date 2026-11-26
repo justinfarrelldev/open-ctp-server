@@ -72,6 +72,12 @@ func (k humanSortBidInputs) equal(other humanSortBidInputs) bool {
 		return false
 	}
 	k.runtime, other.runtime = nil, nil
+	a, b := *k.provenance, *other.provenance
+	if (a.Geometry == nil) != (b.Geometry == nil) || !slices.Equal(a.Geometry, b.Geometry) || !equalHistoricalGoals(a.Goals, b.Goals) {
+		return false
+	}
+	a.Geometry, b.Geometry, a.Goals, b.Goals = nil, nil, nil, nil
+	k.provenance, other.provenance = &a, &b
 	return reflect.DeepEqual(k, other)
 }
 

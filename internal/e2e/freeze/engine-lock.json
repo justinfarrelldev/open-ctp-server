@@ -1335,11 +1335,11 @@
     },
     {
       "path": "internal/gameplay/engine/human_sort_observed_bid_cache.go",
-      "sha256": "9112d6f2c4d49ad815ca29fe468d578908855e7f8b7d0a1af4580c353961bf67"
+      "sha256": "a6a80c1781b8da029ff5bc5d12d7729346acfb9b8264d17c11c66b294689c9e2"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance.go",
-      "sha256": "c2855c55803ff3999e3cad8c7dae61690dc256aad552cacdefe3dd21e270c26c"
+      "sha256": "59ad89bc1f504ecd5f5a356c5feedc51875e89d457b238a19e0cc7582fb6c0c5"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance_event.go",
@@ -2920,6 +2920,10 @@
     {
       "path": "internal/gameplay/engine/settlement_site.go",
       "sha256": "f03e244aa383550e345d2f1f2035365b5f1206862c2501d2d6c18a4fa2ffd111"
+    },
+    {
+      "path": "internal/gameplay/engine/sort_goal_equality.go",
+      "sha256": "e97acba4cbece6d3c70fc41baab48bb8fa04218aa6504ae63e6b169ac31dd9e8"
     },
     {
       "path": "internal/gameplay/engine/source_actor_city_roster.go",
