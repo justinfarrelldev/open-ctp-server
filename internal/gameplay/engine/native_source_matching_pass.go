@@ -615,10 +615,11 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 		if !known || player.Controller != ControllerHuman || work.Sort != nil {
 			return ErrNativeSourceFrameUnavailable
 		}
-		cp, err := decodeNativeSourceHumanMatching(context.Background(), work.Matching, nativeSourceMatchingIdentity(state, actor, work.Matching.Callback))
+		read, err := readHumanMatching(context.Background(), work.Matching, nativeSourceMatchingIdentity(state, actor, work.Matching.Callback))
 		if err != nil {
 			return err
 		}
+		cp := read.replay // Bounds and plan comparisons only; never published.
 		if b := work.Matching.SelectionBounds; b != nil {
 			if b.Min > b.Max || b.Min <= int64(retail.BadUtility) || b.Max > int64(retail.MaxUtility) || len(cp.Input.Goals) != 1 || len(cp.Input.Squads) != 1 || int64(cp.Input.Goals[0].Priority) != b.Min {
 				return ErrNativeSourceFrameUnavailable
@@ -627,7 +628,7 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 		if cp.Allocation.ReleasedGoalID != "" || cp.Allocation.HighestUndercommitted != retail.BadUtility {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
-		if work.HumanSort == nil && (len(cp.Input.Initial) != 0 || len(cp.Input.Previous) != 0 || cp.Input.PriorDemand != nil || cp.Input.ResetPrior) {
+		if work.HumanSort == nil && !read.emptyPredecessor() {
 			return ErrNativeSourceFrameUnavailable
 		}
 		projection := cp

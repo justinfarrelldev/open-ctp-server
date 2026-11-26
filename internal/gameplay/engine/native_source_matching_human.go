@@ -36,17 +36,21 @@ func newNativeSourceHumanMatching(ctx context.Context, identity retail.ScheduleI
 
 func decodeNativeSourceHumanMatching(ctx context.Context, p *NativeSourceMatchingPass, identity retail.ScheduleIdentity) (nativeSourceHumanAllocation, error) {
 	read, err := readHumanMatching(ctx, p, identity)
-	if read.cached {
-		return cloneHumanAllocation(read.replay), err
-	}
-	return read.replay, err
+	return read.owned(), err
 }
 
 // A cache hit is immutable. Observers can test historical facts without
-// receiving writable slices; only decodeNativeSourceHumanMatching detaches it.
+// receiving writable slices; owned detaches it for mutable consumers.
 type humanMatchingRead struct {
 	replay nativeSourceHumanAllocation
 	cached bool
+}
+
+func (h humanMatchingRead) owned() nativeSourceHumanAllocation {
+	if h.cached {
+		return cloneHumanAllocation(h.replay)
+	}
+	return h.replay
 }
 
 func (h humanMatchingRead) emptyPredecessor() bool {

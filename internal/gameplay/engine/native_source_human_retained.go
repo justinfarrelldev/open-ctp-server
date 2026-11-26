@@ -114,8 +114,13 @@ func nativeSourceRetainedHumanBegin(ctx context.Context, state State, actor stri
 }
 
 func (v *nativeSchedulerReferenceValidator) retainedHumanBegin(ctx context.Context, w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference) (nativeSourceHumanAllocation, error) {
+	read, err := v.readRetainedHumanBegin(ctx, w, ref)
+	return read.owned(), err
+}
+
+func (v *nativeSchedulerReferenceValidator) readRetainedHumanBegin(ctx context.Context, w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference) (humanMatchingRead, error) {
 	state, actor := v.state, v.actor
-	var zero nativeSourceHumanAllocation
+	var zero humanMatchingRead
 	player, known := playerByIDValue(state, actor)
 	if !known || player.Controller != ControllerHuman || w == nil || w.Matching == nil || !w.Matching.Human || ref.Callback != NativeSourceCallbackBeginScheduler || ref.EventKind != NativeSourceEventBeginScheduler || ref.Actor != actor || ref.EventActor != actor || ref.SubjectID != "" || ref.MatchCycle != 0 || ref.FrameStage != NativeSourceStageCallback {
 		return zero, ErrNativeSourceTurnCallbacksUnavailable
@@ -127,7 +132,7 @@ func (v *nativeSchedulerReferenceValidator) retainedHumanBegin(ctx context.Conte
 	if ref.PlayerRound != old.PlayerRound+1 || ref.ParticipantInvocation != old.ParticipantInvocation+1 || ref.FrameTurn < old.FrameTurn || ref.FrameGeneration <= old.FrameGeneration || ref.EventSerial <= old.EventSerial || ref.NativeIdentityHash != old.NativeIdentityHash || ref.RulesHash != old.RulesHash || ref.ProgramHash != old.ProgramHash {
 		return zero, ErrNativeSourceFrameUnavailable
 	}
-	return decodeNativeSourceHumanMatching(ctx, w.Matching, nativeSourceMatchingIdentity(state, actor, old))
+	return readHumanMatching(ctx, w.Matching, nativeSourceMatchingIdentity(state, actor, old))
 }
 
 // Source Sort retains cached strength and plan agent order from the actual old
@@ -377,14 +382,16 @@ func (refs *nativeSchedulerReferenceValidator) humanSortTransition(ctx context.C
 		return zero, err
 	}
 	shadow := NativeSourceSchedulerWork{Matching: previous}
-	prior, err := refs.retainedHumanBegin(ctx, &shadow, p.Callback)
+	predecessor, err := refs.readRetainedHumanBegin(ctx, &shadow, p.Callback)
 	if err != nil {
 		return zero, err
 	}
 	if p.Provenance == nil {
 		return zero, ErrNativeSourceFrameUnavailable
 	}
-	prior, err = nativeSourceHumanPriorAfterGoalRemovals(prior, w, previous.Digest, p.Callback, p.Provenance.Goals)
+	// Historical comparisons are read-only. The removal projection copies
+	// any slices it filters; neither the caller nor the successor owns this replay.
+	prior, err := nativeSourceHumanPriorAfterGoalRemovals(predecessor.replay, w, previous.Digest, p.Callback, p.Provenance.Goals)
 	if err != nil {
 		return zero, err
 	}
