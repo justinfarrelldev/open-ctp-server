@@ -60,6 +60,16 @@ type exploreGoalReader struct {
 	definition goalpolicy.OriginalGoalPolicy
 	strategy   *rules.OriginalAIEffectiveRecord
 	force      retail.GoalStrengthPolicy
+	terms      exploreStaticTerms
+}
+
+// Valid only inside the historical scan's current immutable goal reader.
+// No coordinates, priority result, callback or persisted witness is reused.
+type exploreStaticTerms struct {
+	strategy *rules.OriginalAIEffectiveRecord
+	goalID   string
+	weights  retail.PriorityWeights
+	needed   retail.Strength
 }
 
 func (g *exploreGoalReader) strengthPolicy(s *rules.OriginalAIEffectiveRecord) (retail.GoalStrengthPolicy, error) {
@@ -88,27 +98,14 @@ func (g *exploreGoalReader) decisionValues(ctx context.Context, grid *topology.G
 	if err != nil {
 		return 0, retail.Strength{}, err
 	}
-	elements, err := preparation.strategyGoals(strategy)
-	if err != nil {
-		return 0, retail.Strength{}, err
-	}
-	found := false
-	priority := int64(0)
-	for _, element := range elements {
-		if element.GoalID == goal.TypeID {
-			if found {
-				return 0, retail.Strength{}, ErrNativeSourceFrameUnavailable
-			}
-			found = true
-			priority = int64(element.Priority)
+	cacheable := preparation != nil && preparation.scanProgram == program && &preparation.reader == g && ctx == context.Background()
+	hit := cacheable && g.terms.strategy == strategy && g.terms.goalID == goal.TypeID
+	w := g.terms.weights
+	if !hit {
+		w, err = g.exploreWeights(preparation, strategy, goal.TypeID)
+		if err != nil {
+			return 0, retail.Strength{}, err
 		}
-	}
-	if !found {
-		return 0, retail.Strength{}, ErrNativeSourceFrameUnavailable
-	}
-	w := definition.PriorityWeights(retail.Utility(priority))
-	if w.Threat != 0 || w.EnemyValue != 0 || w.AlliedValue != 0 || w.Power != 0 {
-		return 0, retail.Strength{}, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	dx, dy := math.Abs(float64(goal.X-p.HomeX)), math.Abs(float64(goal.Y-p.HomeY))
 	if grid.WrapX() {
@@ -120,6 +117,9 @@ func (g *exploreGoalReader) decisionValues(ctx context.Context, grid *topology.G
 	value := float64(w.Priority) + float64(w.Unexplored) + math.Sqrt(dx*dx+dy*dy)*float64(w.DistanceHome)
 	if math.IsNaN(value) || math.IsInf(value, 0) || value <= float64(retail.BadUtility) || value >= float64(retail.MaxUtility) {
 		return 0, retail.Strength{}, fmt.Errorf("observer exploration decision outside utility range")
+	}
+	if hit {
+		return int64(math.Trunc(value)), g.terms.needed, nil
 	}
 	force, err := g.strengthPolicy(strategy)
 	if err != nil {
@@ -134,7 +134,37 @@ func (g *exploreGoalReader) decisionValues(ctx context.Context, grid *topology.G
 	if err != nil || !witness.Known {
 		return 0, retail.Strength{}, ErrNativeSourceTurnCallbacksUnavailable
 	}
+	if cacheable {
+		g.terms = exploreStaticTerms{strategy: strategy, goalID: goal.TypeID, weights: w, needed: witness.Strength}
+	}
 	return int64(math.Trunc(value)), witness.Strength, nil
+}
+
+func (g *exploreGoalReader) exploreWeights(preparation *nativeExploreStaticPreparation, strategy *rules.OriginalAIEffectiveRecord, id string) (retail.PriorityWeights, error) {
+	var zero retail.PriorityWeights
+	elements, err := preparation.strategyGoals(strategy)
+	if err != nil {
+		return zero, err
+	}
+	found := false
+	var priority retail.Utility
+	for _, element := range elements {
+		if element.GoalID == id {
+			if found {
+				return zero, ErrNativeSourceFrameUnavailable
+			}
+			found = true
+			priority = retail.Utility(element.Priority)
+		}
+	}
+	if !found {
+		return zero, ErrNativeSourceFrameUnavailable
+	}
+	w := g.definition.PriorityWeights(priority)
+	if w.Threat != 0 || w.EnemyValue != 0 || w.AlliedValue != 0 || w.Power != 0 {
+		return zero, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	return w, nil
 }
 
 func (s *nativeSourceResolutionSession) beginAIExploreRun() (exploreWriterRead, error) {
