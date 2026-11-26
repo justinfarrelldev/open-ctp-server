@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/jmoiron/sqlx"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 )
 
 const (
@@ -153,6 +154,7 @@ type RulesetPin struct {
 
 // Aggregate is the one mutable gameplay authority per game.
 type Aggregate struct {
+	published          *stateparts.World
 	GameID             int64
 	StateSchemaVersion int
 	Revision           int64

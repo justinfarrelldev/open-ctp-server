@@ -328,7 +328,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		if err := validateBatchFrontier(after, next); err != nil {
 			return Result{}, err
 		}
-		err = s.batch.writes.Append(ctx, aggregate.Revision, after, frontier.CanonicalJSON, receipt, persistedEvents, exploration...)
+		err = s.batch.writes.Append(ctx, aggregate.Revision, after, frontier.StorageWorld, receipt, persistedEvents, exploration...)
 	}
 	if err != nil {
 		if errors.Is(err, store.ErrStaleRevision) {

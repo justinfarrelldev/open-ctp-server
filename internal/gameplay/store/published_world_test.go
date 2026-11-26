@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 )
 
 func TestPublishedWorldRequiresLockedDatabaseToken(t *testing.T) {
@@ -21,7 +22,8 @@ func TestPublishedWorldRequiresLockedDatabaseToken(t *testing.T) {
 	var w PublishedWorld
 	a := fixtureAggregate()
 	original := string(a.CanonicalStateJSON)
-	w.Publish("first", a)
+	world, _ := stateparts.ReadWorld(a.CanonicalStateJSON)
+	w.Publish("first", a.GameID, world)
 	a.CanonicalStateJSON[0] = '!'
 	for _, token := range []string{"first", "first", "second"} {
 		m.ExpectQuery(regexp.QuoteMeta(lockWorldTokenQuery)).WithArgs(a.GameID).WillReturnRows(sqlmock.NewRows([]string{"token"}).AddRow(token))
@@ -49,6 +51,19 @@ func TestPublishedWorldRequiresLockedDatabaseToken(t *testing.T) {
 	}
 }
 
+func TestPublishedWorldEmptyFrontierDropsCachedWorld(t *testing.T) {
+	var w PublishedWorld
+	world, err := stateparts.ReadWorld([]byte(`{"old":true}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Publish("old", 1, world)
+	w.Publish("next", 1, nil)
+	if w.canonical != nil {
+		t.Fatal("retained stale world")
+	}
+}
+
 func TestPublishedWorldMissingTokenFailsClosed(t *testing.T) {
 	db, m := newSQLMock(t)
 	m.ExpectBegin()
@@ -59,7 +74,8 @@ func TestPublishedWorldMissingTokenFailsClosed(t *testing.T) {
 	defer tx.Rollback()
 	a := fixtureAggregate()
 	var w PublishedWorld
-	w.Publish("deleted", a)
+	world, _ := stateparts.ReadWorld(a.CanonicalStateJSON)
+	w.Publish("deleted", a.GameID, world)
 	m.ExpectQuery(regexp.QuoteMeta(lockWorldTokenQuery)).WithArgs(a.GameID).WillReturnRows(sqlmock.NewRows([]string{"token"}))
 	if _, err := w.LoadForUpdate(context.Background(), tx, a.GameID); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("missing guard returned %v", err)

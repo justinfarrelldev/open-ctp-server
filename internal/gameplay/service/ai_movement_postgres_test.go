@@ -168,7 +168,9 @@ func TestLockedAIMovementPostgres(t *testing.T) {
 			return a
 		}
 		flushStart := w.sent.Load()
+		started := time.Now()
 		body, e := local.batch.writes.Flush(ctx)
+		t.Logf("x=%d final frontier encoding + diff + PostgreSQL flush: %s", x, time.Since(started))
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -180,11 +182,11 @@ func TestLockedAIMovementPostgres(t *testing.T) {
 		received, sent := w.received.Load()-startRead, w.sent.Load()-startSent
 		checkMovementIO(t, tx, before, x, received, sent, flushSent, worldBytes)
 		after := local.batch.aggregate
-		after.CanonicalStateJSON = body
+		after.CanonicalStateJSON = body.Bytes()
 		if e = tx.Commit(); e != nil {
 			t.Fatal(e)
 		}
-		published.Publish(token, after)
+		published.Publish(token, after.GameID, body)
 		// Reconstruct against ordinary canonical encoding of the typed engine
 		// result, independent of the batch encoder and the SQL patch codec.
 		owned, e := local.batch.readOwned(44)

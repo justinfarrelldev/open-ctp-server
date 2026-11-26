@@ -4,101 +4,123 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"reflect"
+	"strings"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 )
 
-// BatchStateSnapshot owns both representations. Canonical bytes can differ
-// from re-encoding a read (e.g. JSON's escaping of invalid UTF-8), and the
-// storage normalization copy alone does not own all nested state pointers.
+// BatchStateSnapshot owns both representations. A read normalizes fields
+// (including invalid UTF-8) and must not be used to recreate storage bytes.
 type BatchStateSnapshot struct {
-	state State
-	// prefix is the complete admitted document unless suffix is non-nil.
-	prefix, suffix []byte
-	tiles          []Tile
+	state     State
+	locked    []byte
+	fields    []stateparts.Section
+	tiles     []Tile
+	tileIndex int
 }
 
-// DecodeBatchStateSnapshot retains the exact admitted storage bytes, including
-// database key order, separately from the normalized private read graph.
 func DecodeBatchStateSnapshot(raw []byte) (*BatchStateSnapshot, error) {
 	state, err := DecodeCanonicalStateJSON(raw)
 	if err != nil {
 		return nil, err
 	}
-	return &BatchStateSnapshot{state: state, prefix: bytes.Clone(raw)}, nil
+	return &BatchStateSnapshot{state: state, locked: bytes.Clone(raw)}, nil
 }
 
-// PrepareBatchStateSnapshot admits the actual post-visibility frontier before
-// history can be staged. Only final flush serializes the terrain.
+// Encode one field with its original struct tag. In particular, encoding/json
+// (not a zero-value heuristic) decides omission and invokes every field codec.
+type batchField struct {
+	index   int
+	name    string
+	wrapper reflect.Type
+}
+
+var batchFields = func() []batchField {
+	typ := reflect.TypeFor[State]()
+	var fields []batchField
+	for i := 0; i < typ.NumField(); i++ {
+		f := typ.Field(i)
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if name == "-" {
+			continue
+		}
+		if name == "" || f.Anonymous || strings.ContainsAny(name, `"\`) {
+			panic("unsupported canonical State field: " + f.Name)
+		}
+		fields = append(fields, batchField{i, name, reflect.StructOf([]reflect.StructField{{Name: f.Name, Type: f.Type, Tag: f.Tag}})})
+	}
+	return fields
+}()
+
 func PrepareBatchStateSnapshot(state State) (*BatchStateSnapshot, error) {
 	normalized, err := prepareCanonicalState(state)
 	if err != nil {
 		return nil, err
 	}
 	actor := NativeDiplomaticReplyActor(normalized)
-	tiles := normalized.Tiles
-	normalized.Tiles = nil
-	// Admit every fallible JSON field now. TestBatchWorldTileEncodingIsInfallible
-	// guards the only deferred field; cloneStateForNormalization owns its leaves.
-	header, err := marshalCanonicalState(normalized, actor)
-	if err != nil {
-		return nil, err
-	}
-	owned, err := copyAndNormalizeState(state)
-	if err != nil {
-		return nil, err
-	}
-	offset, err := batchTilesNullOffset(header)
-	if err != nil {
-		return nil, err
-	}
-	return &BatchStateSnapshot{state: owned, prefix: header[:offset], suffix: header[offset+len("null"):], tiles: tiles}, nil
-}
-
-// The encoder emits the required top-level tiles field exactly once. When a
-// raw nested object has the same spelling, resolve the top-level field with
-// the JSON decoder rather than substituting into that nested object.
-func batchTilesNullOffset(header []byte) (int, error) {
-	marker := []byte(`"tiles":null`)
-	before, after, found := bytes.Cut(header, marker)
-	if found && !bytes.Contains(after, marker) {
-		return len(before) + len(marker) - len("null"), nil
-	}
-	dec := json.NewDecoder(bytes.NewReader(header))
-	if _, err := dec.Token(); err != nil {
-		return 0, err
-	}
-	var value json.RawMessage
-	for dec.More() {
-		key, err := dec.Token()
+	s := &BatchStateSnapshot{tiles: normalized.Tiles}
+	v := reflect.ValueOf(normalized)
+	for _, f := range batchFields {
+		if f.name == "tiles" {
+			s.tileIndex = len(s.fields)
+			s.fields = append(s.fields, stateparts.Section{Name: "tiles"})
+			continue
+		}
+		one := reflect.New(f.wrapper).Elem()
+		one.Field(0).Set(v.Field(f.index))
+		raw, err := json.Marshal(one.Interface())
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
-		if err := dec.Decode(&value); err != nil {
-			return 0, err
-		}
-		if key == "tiles" && bytes.Equal(value, []byte("null")) {
-			return int(dec.InputOffset()) - len("null"), nil
+		if len(raw) > 2 {
+			s.fields = append(s.fields, stateparts.Section{Name: f.name, Field: raw[1 : len(raw)-1]})
 		}
 	}
-	return 0, errors.New("canonical batch header is missing its tiles field")
+	if actor != "" {
+		raw, err := json.Marshal(actor)
+		if err != nil {
+			return nil, err
+		}
+		s.fields = append(s.fields, stateparts.Section{Name: "diplomatic_reply_actor", Field: append([]byte(`"diplomatic_reply_actor":`), raw...)})
+	}
+	s.state, err = copyAndNormalizeState(state)
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 func (s *BatchStateSnapshot) ReadOwned() (State, error) {
-	if s == nil || s.prefix == nil {
+	if s == nil || s.locked == nil && s.fields == nil {
 		return State{}, errors.New("missing canonical batch snapshot")
 	}
 	return copyOwnedStateFields(s.state)
 }
-
-func (s *BatchStateSnapshot) CanonicalJSON() ([]byte, error) {
-	if s == nil || s.prefix == nil {
+func (s *BatchStateSnapshot) StorageWorld() (*stateparts.World, error) {
+	if s == nil || s.locked == nil && s.fields == nil {
 		return nil, errors.New("missing canonical batch snapshot")
 	}
-	if s.suffix == nil {
-		return bytes.Clone(s.prefix), nil
+	if s.locked != nil {
+		return stateparts.ReadWorld(s.locked)
 	}
-	tiles, err := json.Marshal(s.tiles)
+	raw, err := json.Marshal(struct {
+		Tiles []Tile `json:"tiles"`
+	}{s.tiles})
 	if err != nil {
 		return nil, err
 	}
-	return bytes.Join([][]byte{s.prefix, tiles, s.suffix}, nil), nil
+	fields := append([]stateparts.Section(nil), s.fields...)
+	fields[s.tileIndex].Field = raw[1 : len(raw)-1]
+	return stateparts.EncodeWorld(fields), nil
+}
+func (s *BatchStateSnapshot) CanonicalJSON() ([]byte, error) {
+	if s != nil && s.locked != nil {
+		return bytes.Clone(s.locked), nil
+	}
+	w, e := s.StorageWorld()
+	if e != nil {
+		return nil, e
+	}
+	return w.Bytes(), nil
 }

@@ -1,11 +1,11 @@
 package store
 
 import (
-	"bytes"
 	"context"
 	"sync"
 
 	"github.com/jmoiron/sqlx"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 )
 
 const lockWorldTokenQuery = `SELECT token::text FROM gameplay_world_tokens WHERE game_id=$1 FOR UPDATE`
@@ -19,7 +19,7 @@ type PublishedWorld struct {
 	mu        sync.Mutex
 	gameID    int64
 	token     string
-	canonical []byte
+	canonical *stateparts.World
 }
 
 // LockedWorldToken must be read in the command transaction. Every mutation
@@ -36,7 +36,7 @@ func (w *PublishedWorld) LoadForUpdate(ctx context.Context, tx *sqlx.Tx, gameID 
 		return Aggregate{}, err
 	}
 	w.mu.Lock()
-	var canonical []byte
+	var canonical *stateparts.World
 	if gameID == w.gameID && token == w.token {
 		canonical = w.canonical
 	}
@@ -44,7 +44,7 @@ func (w *PublishedWorld) LoadForUpdate(ctx context.Context, tx *sqlx.Tx, gameID 
 	if canonical == nil {
 		return loadAggregate(contextualAggregateGetter{ctx: ctx, db: tx}, selectAggregateForUpdateQuery, gameID)
 	}
-	a := Aggregate{GameID: gameID, CanonicalStateJSON: bytes.Clone(canonical)}
+	a := Aggregate{GameID: gameID, CanonicalStateJSON: canonical.Bytes(), published: canonical}
 	err = tx.QueryRowxContext(ctx, selectPublishedHeaderQuery, gameID).Scan(&a.StateSchemaVersion, &a.Revision, &a.LastEventSequence, &a.Ruleset.CanonicalJSON, &a.Ruleset.ContentHash, &a.Ruleset.Version)
 	if err != nil {
 		return Aggregate{}, err
@@ -56,11 +56,11 @@ func (w *PublishedWorld) LoadForUpdate(ctx context.Context, tx *sqlx.Tx, gameID 
 }
 
 // Publish only after a successful commit, using the token read after Flush.
-func (w *PublishedWorld) Publish(token string, a Aggregate) {
+func (w *PublishedWorld) Publish(token string, gameID int64, world *stateparts.World) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.gameID, w.token, w.canonical = a.GameID, token, nil
-	if len(a.CanonicalStateJSON) <= 64<<20 {
-		w.canonical = bytes.Clone(a.CanonicalStateJSON)
+	w.gameID, w.token, w.canonical = gameID, token, nil
+	if world != nil && world.Size() <= 64<<20 {
+		w.canonical = world
 	}
 }

@@ -1,0 +1,61 @@
+package stateparts
+
+import (
+	"bytes"
+	"encoding/json"
+)
+
+// Section is one field emitted by the canonical State encoder, in wire order.
+// Field contains the quoted key, colon and encoded value (no outer braces).
+type Section struct {
+	Name  string
+	Field []byte
+}
+
+// World owns the exact canonical document. Section windows are private and
+// immutable, including while the same committed world is used by two readers.
+type World struct {
+	body     []byte
+	sections map[string]rawSection
+}
+
+// EncodeWorld joins admitted fields without decoding or re-encoding their values.
+// Canonical State section names are plain ASCII identifiers (no JSON escaping).
+func EncodeWorld(fields []Section) *World {
+	n := 2
+	for _, f := range fields {
+		n += len(f.Field) + 1
+	}
+	w := &World{body: make([]byte, 0, n), sections: make(map[string]rawSection, len(fields))}
+	w.body = append(w.body, '{')
+	for i, f := range fields {
+		if i > 0 {
+			w.body = append(w.body, ',')
+		}
+		start := len(w.body) + len(f.Name) + 3
+		w.body = append(w.body, f.Field...)
+		w.sections[f.Name] = w.body[start:]
+	}
+	w.body = append(w.body, '}')
+	return w
+}
+
+// ReadWorld indexes untrusted or PostgreSQL-reordered bytes using the ordinary
+// JSON decoder. Keep its storage independent of the caller's buffer.
+func ReadWorld(raw []byte) (*World, error) {
+	body := bytes.Clone(raw)
+	m, e := readSections(body)
+	if e != nil {
+		return nil, e
+	}
+	return &World{body, m}, nil
+}
+func (w *World) Bytes() []byte { return bytes.Clone(w.body) }
+func (w *World) Size() int     { return len(w.body) }
+func (w *World) PatchJSON(next *World) ([]byte, error) {
+	p, err := diffSections(w.sections, next.sections)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(p)
+}

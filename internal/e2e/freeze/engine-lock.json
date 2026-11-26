@@ -1063,7 +1063,7 @@
     },
     {
       "path": "internal/gameplay/engine/batch_snapshot.go",
-      "sha256": "3af6f8c50aebcaea45302d9c1884d2caf89c79efad66fbdb6f5a788355e7a22d"
+      "sha256": "3fed55191348632773cb294db07b7c45021121f9c53e709a40fa1aef8b4dee6c"
     },
     {
       "path": "internal/gameplay/engine/boarding.go",
@@ -3575,7 +3575,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_command_batch.go",
-      "sha256": "dabaafdb066a116993c76b63ef70e7d199053acdcbce4155c7b9fb2e8c4e2573"
+      "sha256": "538b3e52a9b30800867d76654e05e8a5d7a48604ee8cc7708ce5c6d596c8c48c"
     },
     {
       "path": "internal/gameplay/service/ai_history.go",
@@ -3667,7 +3667,7 @@
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "157d469bc92f5090d2a857f89847d6f572ca3bca6b580219c97e34f7cb48866d"
+      "sha256": "733e289b17dcd45a9dab916e0e3d1467ea70a236f7a81a8f1ed7a3009ed9bf88"
     },
     {
       "path": "internal/gameplay/service/takeover.go",
@@ -3691,7 +3691,11 @@
     },
     {
       "path": "internal/gameplay/stateparts/raw_patch.go",
-      "sha256": "27b9bc62b53f81dbc5b9752a7e9f5270d3d4f0ac962fc8e90545ecd471127698"
+      "sha256": "0d5ccb775b4cf0c542e617802ec8e8c660faf3de3c1815cd6c75f6b81310f843"
+    },
+    {
+      "path": "internal/gameplay/stateparts/world.go",
+      "sha256": "802c99032f74d8fbeac2e785b1d3731b8fdf8136c15150b79804b721dd948b48"
     },
     {
       "path": "internal/gameplay/store/aggregate_context.go",
@@ -3715,7 +3719,7 @@
     },
     {
       "path": "internal/gameplay/store/command_batch.go",
-      "sha256": "77d91ae9e80aeda70224415161b92b8e3fef952b046bdfd2249b3e24bc53a625"
+      "sha256": "8a2f448f57098b29878866dde8bc287e050e35883167538a0ce916ac8d07525c"
     },
     {
       "path": "internal/gameplay/store/diplomatic_history.go",
@@ -3731,11 +3735,11 @@
     },
     {
       "path": "internal/gameplay/store/published_world.go",
-      "sha256": "04bb8c2fc486556d0b9e55578cd03758b0e3e12fb89e4541fbf1f7510e4931d4"
+      "sha256": "ecc7ee74e9e1e56bfd3550dad2ee0219255eadb44a17d1fc7c6680b78cfa7d41"
     },
     {
       "path": "internal/gameplay/store/store.go",
-      "sha256": "bf5cca0c2f180ee4279f3713afcc7e440cbae2bb725140e35c42c834766729c3"
+      "sha256": "ef7370dd3504c07b8d05896feee55545961abba8c48dac57f5868440f53d861d"
     },
     {
       "path": "internal/gameplay/visibility/action_neighborhood.go",

@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/jmoiron/sqlx"
@@ -17,7 +16,7 @@ type CommandBatch struct {
 	tx          *sqlx.Tx
 	base        Aggregate
 	pending     *Aggregate
-	encodeWorld func() ([]byte, error)
+	encodeWorld func() (*stateparts.World, error)
 	closed      bool
 }
 
@@ -27,7 +26,7 @@ func NewCommandBatch(tx *sqlx.Tx, base Aggregate) *CommandBatch {
 
 // Append records evidence immediately. The caller supplies an admitted world
 // encoder, not serialized world bytes, and keeps its frontier immutable.
-func (b *CommandBatch) Append(ctx context.Context, expected int64, after Aggregate, encodeWorld func() ([]byte, error), r CommandReceipt, events []Event, steps ...AIExplorationStep) (err error) {
+func (b *CommandBatch) Append(ctx context.Context, expected int64, after Aggregate, encodeWorld func() (*stateparts.World, error), r CommandReceipt, events []Event, steps ...AIExplorationStep) (err error) {
 	predecessor := &b.base
 	if b.pending != nil {
 		predecessor = b.pending
@@ -66,8 +65,8 @@ func (b *CommandBatch) Append(ctx context.Context, expected int64, after Aggrega
 	return nil
 }
 
-// Flush returns the admitted world bytes for post-commit publication only.
-func (b *CommandBatch) Flush(ctx context.Context) ([]byte, error) {
+// Flush returns the immutable indexed world for post-commit publication only.
+func (b *CommandBatch) Flush(ctx context.Context) (*stateparts.World, error) {
 	if b.closed {
 		return nil, ErrStaleRevision
 	}
@@ -80,8 +79,10 @@ func (b *CommandBatch) Flush(ctx context.Context) ([]byte, error) {
 		if err != nil {
 			return nil, fmt.Errorf("encoding batched gameplay state: %w", err)
 		}
-		p.CanonicalStateJSON = body
-		if err := writeChangedParts(ctx, b.tx, b.base, *p); err != nil {
+		if body == nil {
+			return nil, fmt.Errorf("missing encoded batched world")
+		}
+		if err := writeChangedParts(ctx, b.tx, b.base, *p, body); err != nil {
 			return nil, err
 		}
 		return body, nil
@@ -91,12 +92,16 @@ func (b *CommandBatch) Flush(ctx context.Context) ([]byte, error) {
 
 const writeStatePatchQuery = `WITH advanced AS (UPDATE world_turn_heads SET batch_base_revision=$4,revision=$5,last_event_sequence=$2,updated_at=NOW() WHERE game_id=$3 AND state_schema_version=1 AND revision=$4 AND last_event_sequence=$6 RETURNING game_id) SELECT public.gameplay_apply_state_parts(game_id,$1::jsonb) FROM advanced`
 
-func writeChangedParts(ctx context.Context, tx *sqlx.Tx, base, after Aggregate) error {
-	patch, err := stateparts.DiffRaw(base.CanonicalStateJSON, after.CanonicalStateJSON)
-	if err != nil {
-		return err
+func writeChangedParts(ctx context.Context, tx *sqlx.Tx, base, after Aggregate, body *stateparts.World) error {
+	old := base.published
+	if old == nil {
+		var err error
+		old, err = stateparts.ReadWorld(base.CanonicalStateJSON)
+		if err != nil {
+			return err
+		}
 	}
-	payload, err := json.Marshal(patch)
+	payload, err := old.PatchJSON(body)
 	if err != nil {
 		return err
 	}

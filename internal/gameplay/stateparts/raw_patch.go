@@ -37,23 +37,33 @@ func DiffRaw(before, after []byte) (Patch, error) {
 	if err != nil {
 		return Patch{}, err
 	}
+	return diffSections(old, next)
+}
+
+func diffSections(old, next map[string]rawSection) (Patch, error) {
 	a, b := Document{}, Document{}
+
 	for name, raw := range old {
 		if bytes.Equal(raw, next[name]) {
-			delete(next, name)
 			continue
 		}
 		if sparseAlignedRows(a, b, name, raw, next[name]) {
-			delete(next, name)
 			continue
 		}
 		if err := splitSection(a, name, json.RawMessage(raw)); err != nil {
 			return Patch{}, err
 		}
+		if n, exists := next[name]; exists {
+			if err := splitSection(b, name, json.RawMessage(n)); err != nil {
+				return Patch{}, err
+			}
+		}
 	}
 	for name, raw := range next {
-		if err := splitSection(b, name, json.RawMessage(raw)); err != nil {
-			return Patch{}, err
+		if _, exists := old[name]; !exists {
+			if err := splitSection(b, name, json.RawMessage(raw)); err != nil {
+				return Patch{}, err
+			}
 		}
 	}
 	return Diff(a, b), nil

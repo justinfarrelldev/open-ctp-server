@@ -181,7 +181,7 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 		}
 		return result, nil
 	}
-	batch.aggregate.CanonicalStateJSON, err = batch.writes.Flush(ctx)
+	world, err := batch.writes.Flush(ctx)
 	if err != nil {
 		return ai.Result{}, err
 	}
@@ -192,7 +192,7 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 	if err := tx.Commit(); err != nil {
 		return ai.Result{}, err
 	}
-	d.published.Publish(token, batch.aggregate)
+	d.published.Publish(token, gameID, world)
 	if d.service.AfterCommit != nil {
 		d.service.AfterCommit(gameID)
 	}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	gameplayevents "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/events"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 	gameplaystore "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
 )
 
@@ -247,7 +248,7 @@ func TestGameplaySparseBatchRestoresFinalDocument(t *testing.T) {
 	next.CanonicalStateJSON = nil
 	ctx := context.Background()
 	r := gameplaystore.CommandReceipt{GameID: 41, ActorPlayerID: 8, IdempotencyKey: "first", PayloadSHA256: payloadHash, ResultJSON: []byte(`{}`), ResultingRevision: next.Revision, ResultingEventSequence: base.LastEventSequence}
-	if err = batch.Append(ctx, base.Revision, next, func() ([]byte, error) { return nil, fmt.Errorf("intermediate encode") }, r, nil); err != nil {
+	if err = batch.Append(ctx, base.Revision, next, func() (*stateparts.World, error) { return nil, fmt.Errorf("intermediate encode") }, r, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := gameplaystore.FindReceipt(tx, 41, 8, "first"); err != nil || got.ResultingRevision != next.Revision {
@@ -258,10 +259,10 @@ func TestGameplaySparseBatchRestoresFinalDocument(t *testing.T) {
 	r.ResultingRevision, r.ResultingEventSequence, r.IdempotencyKey = next.Revision, next.LastEventSequence, "second"
 	event := gameplaystore.Event{GameID: 41, Revision: next.Revision, Sequence: next.LastEventSequence, ID: "second-event", Type: "turn", PayloadJSON: []byte(`{}`)}
 	body := []byte(`{"revision":3}`)
-	if err := batch.Append(ctx, next.Revision-1, next, func() ([]byte, error) { return body, nil }, r, []gameplaystore.Event{event}); err != nil {
+	if err := batch.Append(ctx, next.Revision-1, next, func() (*stateparts.World, error) { return stateparts.ReadWorld(body) }, r, []gameplaystore.Event{event}); err != nil {
 		t.Fatal(err)
 	}
-	next.CanonicalStateJSON, err = batch.Flush(ctx)
+	world, err := batch.Flush(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +274,7 @@ func TestGameplaySparseBatchRestoresFinalDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 	var published gameplaystore.PublishedWorld
-	published.Publish(token, next)
+	published.Publish(token, next.GameID, world)
 	readTx, err := s.BeginCommand()
 	if err != nil {
 		t.Fatal(err)
