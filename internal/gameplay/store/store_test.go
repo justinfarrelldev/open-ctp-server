@@ -97,6 +97,22 @@ func TestStorePersistCommandRollsBackAfterStagedWriteFailure(t *testing.T) {
 	}
 }
 
+func TestStoreValidatesJSONObjectsWithoutMaterializingTheirFields(t *testing.T) {
+	raw := []byte(` {"tiles":[` + strings.Repeat(`{"id":"cell"},`, 1024) + `{}],"same":1,"same":2} `)
+	if n := testing.AllocsPerRun(5, func() {
+		if err := requireJSONObject("state", raw); err != nil {
+			t.Fatal(err)
+		}
+	}); n > 1 {
+		t.Fatalf("object check allocated %.0f times", n)
+	}
+	for _, s := range []string{"[]", "null", `{} trailing`, `{"a":[1,]}`, "\u00a0{}"} {
+		if requireJSONObject("state", []byte(s)) == nil {
+			t.Fatalf("accepted %q", s)
+		}
+	}
+}
+
 func TestValidateAggregateRejectsUnpinnedOrInvalidV1State(t *testing.T) {
 	aggregate := fixtureAggregate()
 	aggregate.Ruleset.ContentHash = ""

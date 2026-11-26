@@ -4,6 +4,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -481,8 +482,10 @@ func requireJSONObject(name string, value []byte) error {
 	if len(value) == 0 {
 		return fmt.Errorf("%s must be non-empty canonical JSON", name)
 	}
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(value, &object); err != nil || object == nil {
+	// This boundary checks the JSON type and syntax, not gameplay fields.
+	// Do not copy a multi-megabyte map just to discard every value.
+	trimmed := bytes.TrimSpace(value)
+	if len(trimmed) == 0 || trimmed[0] != '{' || !json.Valid(value) {
 		return fmt.Errorf("%s must be a JSON object", name)
 	}
 	return nil

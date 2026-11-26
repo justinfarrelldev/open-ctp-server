@@ -3647,7 +3647,7 @@
     },
     {
       "path": "internal/gameplay/store/store.go",
-      "sha256": "8caa14035e9351e176455d3451bade05b2261519e7428db4e3539e510a0e32a0"
+      "sha256": "40575b3541e8edcc052ebaa97709a82ed8bcae33e1b36a496d51dd7242099606"
     },
     {
       "path": "internal/gameplay/visibility/action_neighborhood.go",
