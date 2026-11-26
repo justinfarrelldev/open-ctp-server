@@ -108,10 +108,10 @@ func (s *nativeSourceResolutionSession) finishCurrentSourceEvent() error {
 // phase epoch. End callbacks retain their original frame; the new Begin was
 // queued for the next epoch. No all-player annual simulator/reset runs here.
 func (s *nativeSourceResolutionSession) finishCurrentSourceEventAtTurn(turn int) error {
-	return s.finishSourceEventCandidate(turn, cloneNativeSourceTurn)
+	return s.finishSourceEventCandidate(turn, cloneNativeSourceTurn, nil)
 }
 
-func (s *nativeSourceResolutionSession) finishSourceEventCandidate(turn int, clone func(*NativeSourceTurnState) *NativeSourceTurnState) error {
+func (s *nativeSourceResolutionSession) finishSourceEventCandidate(turn int, clone func(*NativeSourceTurnState) *NativeSourceTurnState, history *visionSchedulerFrontier) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -140,6 +140,9 @@ func (s *nativeSourceResolutionSession) finishSourceEventCandidate(turn int, clo
 		candidate.Phase.Turn = turn
 		candidate.Phase.ResolutionLocked = false
 		header.Turn = turn
+	}
+	if history != nil && turn == s.state.Phase.Turn && isVisionEvent(s.state.NativeSourceTurn.Events.Current.Kind) {
+		return history.publishAdvance(s.state, header, s.runtime)
 	}
 	if err := validateNativeSourceTurn(candidate, s.runtime); err != nil {
 		return err

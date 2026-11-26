@@ -25,12 +25,12 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 	if err := validateNativeSourceTurn(*state, runtime); err != nil {
 		return err
 	}
-	return beginValidatedNativeSourceEvent(state, runtime, cloneNativeSourceTurn, execution...)
+	return beginValidatedNativeSourceEvent(state, runtime, cloneNativeSourceTurn, nil, execution...)
 }
 
 // Both callers validated this exact input. The newly entered callback gets
-// its own full validation regardless of how its candidate was copied.
-func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, clone func(*NativeSourceTurnState) *NativeSourceTurnState, execution ...*nativeSourceResolutionSession) error {
+// its own validation; only the private vision loop may inherit scheduler data.
+func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, clone func(*NativeSourceTurnState) *NativeSourceTurnState, history *visionSchedulerFrontier, execution ...*nativeSourceResolutionSession) error {
 	p := state.NativeSourceTurn.Events
 	if p.Current != nil || p.Pause != "" || len(p.Queue) == 0 {
 		return ErrNativeSourceFrameUnavailable
@@ -402,6 +402,9 @@ func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, 
 	event.CallbackOrdinal = 0
 	event.CallbackFrameGeneration = header.Generation
 	frontier.Current = &event
+	if history != nil && isVisionEvent(event.Kind) {
+		return history.publishAdvance(state, header, runtime)
+	}
 	if err := validateNativeSourceTurn(next, runtime); err != nil {
 		return err
 	}

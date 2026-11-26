@@ -75,14 +75,30 @@ func (s *nativeSourceResolutionSession) runUnitVisionEvents() error {
 	if err := validateNativeSourceTurn(*trial.state, trial.runtime); err != nil {
 		return err
 	}
+	var history *visionSchedulerFrontier
+	if visionSchedulerHistoryStable(*trial.state) {
+		history = &visionSchedulerFrontier{runtime: trial.runtime, world: trial.state, admitted: trial.state.NativeSourceTurn}
+	}
+	if err := trial.drainValidatedVisionRun(history); err != nil {
+		return err
+	}
+	if err = checkOwned(); err != nil {
+		return err
+	}
+	*s.state = *trial.state
+	return nil
+}
+
+// Only called inside the owned trial, after validation of its first Current.
+func (trial *nativeSourceResolutionSession) drainValidatedVisionRun(history *visionSchedulerFrontier) error {
 	for {
 		if _, err := callbackReferenceForValidatedTurn(*trial.state, trial.actor, NativeSourceCallbackUnitVision, trial.runtime); err != nil {
 			return err
 		}
-		if err := trial.writeCurrentVision(); err != nil {
+		if err := trial.writeCurrentVision(history); err != nil {
 			return err
 		}
-		if err := trial.finishSourceEventCandidate(trial.state.Phase.Turn, clonePrivateVisionFrontier); err != nil {
+		if err := trial.finishSourceEventCandidate(trial.state.Phase.Turn, clonePrivateVisionFrontier, history); err != nil {
 			return err
 		}
 		p := trial.state.NativeSourceTurn.Events
@@ -95,17 +111,13 @@ func (s *nativeSourceResolutionSession) runUnitVisionEvents() error {
 		if !trial.canContinueCallbackRun() {
 			break // Return control to the dispatcher at its normal stop boundary.
 		}
-		if err := beginValidatedNativeSourceEvent(trial.state, trial.runtime, clonePrivateVisionFrontier, trial); err != nil {
+		if err := beginValidatedNativeSourceEvent(trial.state, trial.runtime, clonePrivateVisionFrontier, history, trial); err != nil {
 			return err
 		}
-		if err := trial.normalizeEnteredVisionFrontier(); err != nil {
+		if err := trial.normalizeEnteredVisionFrontier(history); err != nil {
 			return err
 		}
 	}
-	if err = checkOwned(); err != nil {
-		return err
-	}
-	*s.state = *trial.state
 	return nil
 }
 
@@ -120,7 +132,7 @@ func clonePrivateVisionFrontier(turn *NativeSourceTurnState) *NativeSourceTurnSt
 // Entry validated the proposed state. Apply the event decoder's size bound
 // to its new Current; a codec-changing representation is another new state,
 // not the state the entry validator just approved.
-func (s *nativeSourceResolutionSession) normalizeEnteredVisionFrontier() error {
+func (s *nativeSourceResolutionSession) normalizeEnteredVisionFrontier(history *visionSchedulerFrontier) error {
 	h := s.state.NativeSourceTurn
 	events, err := ownedSourceTurnCopier.CopyReflect(reflect.ValueOf(h.Events))
 	if err != nil {
@@ -128,13 +140,16 @@ func (s *nativeSourceResolutionSession) normalizeEnteredVisionFrontier() error {
 	}
 	normalized := events.Interface().(*NativeSourceEventFrontier)
 	if !reflect.DeepEqual(h.Events, normalized) {
+		if history != nil {
+			history.disabled = true
+		}
 		h.Events = normalized
 		return validateNativeSourceTurn(*s.state, s.runtime)
 	}
 	return nil
 }
 
-func (trial *nativeSourceResolutionSession) writeCurrentVision() error {
+func (trial *nativeSourceResolutionSession) writeCurrentVision(history *visionSchedulerFrontier) error {
 	p := trial.state.NativeSourceTurn.Events
 	if err := nativeSourceUnitVisionInputs(*trial.state, *p.Current, trial.runtime); err != nil {
 		return err
@@ -159,6 +174,10 @@ func (trial *nativeSourceResolutionSession) writeCurrentVision() error {
 			}
 		}
 	}
+	before := *vision
 	vision.begin(uint(*player.NativeIndex), seen)
+	if history != nil && schedulerVisionChanged(before, *vision) {
+		history.admitted = nil
+	}
 	return nil
 }

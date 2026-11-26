@@ -12,6 +12,7 @@ import (
 func nativeSourceVisionQueue(t *testing.T) *nativeSourceResolutionSession {
 	t.Helper()
 	state, r := nativeSourceYearFixture(t, sourceYearWarningScript, func(r *rules.RuntimeRules) {
+		r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion
 		r.Units[0].OriginalClass = &rules.RuntimeUnitClass{Version: rules.OriginalUnitClassVersion}
 	})
 	h := state.NativeSourceTurn
@@ -69,6 +70,7 @@ func TestOwnedVisionRunRejectsBorrowedMutation(t *testing.T) {
 		mutate func(*nativeSourceResolutionSession)
 	}{
 		{"world", func(s *nativeSourceResolutionSession) { s.state.Tiles[0].Pollution++ }},
+		{"same revision scheduler", func(s *nativeSourceResolutionSession) { s.state.NativeSourceTurn.Scheduler.NextGoalSequence = 0 }},
 		{"trace", func(s *nativeSourceResolutionSession) {
 			s.state.AIObservationTrace = &aiObservationTrace{cities: []AICityObservation{{CityID: "changed"}}}
 		}},
@@ -205,7 +207,7 @@ func (trial *nativeSourceResolutionSession) applyCurrentVisionEvent() error {
 	if _, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, NativeSourceCallbackUnitVision); err != nil {
 		return err
 	}
-	if err := trial.writeCurrentVision(); err != nil {
+	if err := trial.writeCurrentVision(nil); err != nil {
 		return err
 	}
 	return trial.finishCurrentSourceEvent()

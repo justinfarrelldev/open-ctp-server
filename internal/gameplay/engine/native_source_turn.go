@@ -111,6 +111,18 @@ func validateNativeSourceTurn(state State, runtime *rules.RuntimeRules) error {
 			return err
 		}
 	}
+	if err := validateNativeSourceTurnBeforeScheduler(state, runtime); err != nil {
+		return err
+	}
+	if err := validateNativeSourceSchedulerState(state, runtime); err != nil {
+		return err
+	}
+	return validateNativeSourceTurnAfterScheduler(state, runtime)
+}
+
+// Keep the original diagnostic order in full and private incremental checks.
+func validateNativeSourceTurnBeforeScheduler(state State, runtime *rules.RuntimeRules) error {
+	p := state.NativeSourceTurn
 	if !nativeSourceTurnSelected(runtime) || p.Version != rules.NativeTurnLifecycleVersion || p.RulesHash != state.Rules.ContentHash || p.Turn != state.Phase.Turn || p.Turn < 1 || p.Generation == 0 || p.EnteredRevision < 0 || p.EnteredRevision > state.Revision || p.EnteredSequence < 0 || p.EnteredSequence > state.EventSequence {
 		return fmt.Errorf("invalid native actual source frame header/frontier")
 	}
@@ -160,9 +172,10 @@ func validateNativeSourceTurn(state State, runtime *rules.RuntimeRules) error {
 	if err := validateNativeSourceDirector(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeSourceSchedulerState(state, runtime); err != nil {
-		return err
-	}
+	return nil
+}
+
+func validateNativeSourceTurnAfterScheduler(state State, runtime *rules.RuntimeRules) error {
 	if err := validateNativeSourceEmpireBounds(state, runtime); err != nil {
 		return err
 	}
