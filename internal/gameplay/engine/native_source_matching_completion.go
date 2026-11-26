@@ -95,6 +95,12 @@ func nativeSourceGoalForFoundingPass(ctx context.Context, state State, actor str
 }
 
 func nativeSourceCompletionPolicy(ctx context.Context, state State, actor, goalID string, founding *NativeSourceMatchingPass, r *rules.RuntimeRules) (bool, error) {
+	return completionPolicyWithRetainedType(ctx, state, actor, goalID, founding, r, "")
+}
+
+// Only an exact retired-prefix hit can supply a historical type. It replaces
+// the checkpoint lookup, not the live goal search or current policy binding.
+func completionPolicyWithRetainedType(ctx context.Context, state State, actor, goalID string, founding *NativeSourceMatchingPass, r *rules.RuntimeRules, historicalType string) (bool, error) {
 	player, known := playerByIDValue(state, actor)
 	if !known || player.Controller != ControllerAI || player.NativeIndex == nil {
 		return false, ErrNativeSourceFrameUnavailable
@@ -123,6 +129,9 @@ func nativeSourceCompletionPolicy(ctx context.Context, state State, actor, goalI
 	if founding == nil || founding.Callback.Actor != actor {
 		return false, ErrNativeSourceFrameUnavailable
 	}
+	if historicalType != "" {
+		return retainedSettlerPolicy(historicalType, policies)
+	}
 	schedule, err := nativeSourceMatchingSchedule(ctx, state, actor, founding, r)
 	if err != nil {
 		return false, err
@@ -133,20 +142,32 @@ func nativeSourceCompletionPolicy(ctx context.Context, state State, actor, goalI
 // Historical policy DATA only. Its caller has already validated the same
 // physical founding pass/committed goal and army; these bytes grant no task.
 func nativeSourceRetainedCompletionPolicy(goals []retail.AllocationGoal, goalID string, policies *goalpolicy.OriginalGoalPolicies) (bool, error) {
+	typ, ok := uniqueAllocationGoalType(goals, goalID)
+	if !ok {
+		return false, ErrNativeSourceFrameUnavailable
+	}
+	return retainedSettlerPolicy(typ, policies)
+}
+
+func uniqueAllocationGoalType(goals []retail.AllocationGoal, goalID string) (string, bool) {
 	var matched *retail.AllocationGoal
 	for i := range goals {
 		if goals[i].ID != goalID {
 			continue
 		}
 		if matched != nil {
-			return false, ErrNativeSourceFrameUnavailable
+			return "", false
 		}
 		matched = &goals[i]
 	}
 	if matched == nil {
-		return false, ErrNativeSourceFrameUnavailable
+		return "", false
 	}
-	policy, known := policies.Goal(matched.TypeID)
+	return matched.TypeID, true
+}
+
+func retainedSettlerPolicy(typ string, policies *goalpolicy.OriginalGoalPolicies) (bool, error) {
+	policy, known := policies.Goal(typ)
 	if !known || policy.Order.ID != "ORDER_SETTLE" || policy.Targets != retail.GoalTargetSettleLand {
 		return false, ErrNativeSourceTurnCallbacksUnavailable
 	}

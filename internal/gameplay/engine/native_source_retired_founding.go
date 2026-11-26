@@ -32,11 +32,12 @@ func retiredFoundingPrefix(history []*NativeSourceMatchingPass) []*NativeSourceM
 }
 
 type retiredFoundingReplay struct {
-	identity retail.ScheduleIdentity
-	passes   []*NativeSourceMatchingPass
-	deaths   []NativeSourceAgentDeath
-	goalID   string
-	remove   bool
+	identity         retail.ScheduleIdentity
+	passes           []*NativeSourceMatchingPass
+	deaths           []NativeSourceAgentDeath
+	goalID           string
+	retainedGoalType string // unique type of goalID in the exact founding checkpoint, if present
+	remove           bool
 }
 
 // At most 32 immutable receipts of <=256 KiB serialized input. Looking up a
@@ -74,6 +75,11 @@ func (c *retiredFoundingCache) remember(v *nativeMatchingWorkValidation, prefix 
 	entry := &retiredFoundingReplay{
 		identity: nativeSourceMatchingIdentity(v.state, v.actor, first.Callback),
 		passes:   owned.MatchingHistory, deaths: owned.AgentDeaths, goalID: v.goalID, remove: v.remove,
+	}
+	// The live goal can disappear at a later Begin. Record what the original
+	// checkpoint actually contained, never the current city's goal type.
+	if schedule, err := retail.DecodeSchedule(context.Background(), first.Checkpoint, first.Digest, entry.identity); err == nil {
+		entry.retainedGoalType, _ = uniqueAllocationGoalType(schedule.Checkpoint().Input.Goals, entry.goalID)
 	}
 	c.Lock()
 	c.entries[c.next] = entry
@@ -124,7 +130,7 @@ func (c *retiredFoundingCache) validatedPrefix(v *nativeMatchingWorkValidation, 
 	// and removed-squad projection. They do not prove the live policy or
 	// that those dead units/armies are still absent. A failed join is a
 	// miss: the cold path returns the original first validation error.
-	remove, err := nativeSourceCompletionPolicy(context.Background(), s, v.actor, best.goalID, first, v.runtime)
+	remove, err := completionPolicyWithRetainedType(context.Background(), s, v.actor, best.goalID, first, v.runtime, best.retainedGoalType)
 	if err != nil || remove != best.remove {
 		return 0
 	}

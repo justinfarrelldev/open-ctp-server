@@ -2299,7 +2299,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_completion.go",
-      "sha256": "8abcf8a72f3b1789317cfebd09acdd92541c05d0f741203690bbc7833da1b294"
+      "sha256": "f9d6c563f5c804b2c9e84071ee56c6c0d0252606b3db9d290b775f5dea034a95"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_finish.go",
@@ -2511,7 +2511,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_retired_founding.go",
-      "sha256": "90f0ff622fa233e65609f433f1af8ccc13152f3df2526cf2c5e9b877a830dc45"
+      "sha256": "b420a4ef58292725d12aa940b2d5ec8682fae765d9779988f0deaa6e44035fe6"
     },
     {
       "path": "internal/gameplay/engine/native_source_revolt.go",
