@@ -23,6 +23,27 @@ func nativeSourceMatchingCycles(runtime *rules.RuntimeRules) (int32, error) {
 	}
 	return 0, ErrNativeSourceTurnCallbacksUnavailable
 }
+
+// Called only in the read-only goal loop immediately after full scheduler
+// admission. Its work validator has checked each ranked decision, including
+// its actor reference and evidence. The matching pass additionally requires
+// an evaluation (scheduler state alone permits a pending unevaluated goal).
+func checkAdmittedMatchGoal(state State, actor string, runtime *rules.RuntimeRules, goal NativeSourceGoal, work *NativeSourceSchedulerWork) error {
+	e := goal.Evaluation
+	if !nativeSourceUnrankedGoal(goal) {
+		switch {
+		case e == nil || e.Explore == nil && e.Hut == nil && e.City == nil && e.Settlement == nil:
+			return validateNativeSourceSettlementEvaluation(state, actor, goal, runtime)
+		case e.Callback.Actor != actor:
+			return ErrNativeSourceFrameUnavailable
+		}
+	}
+	if e.Unavailable == "unjoined-city-map" && !nativeSourceCityEvaluationPrecedesCurrentAgents(e.Callback, work) {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	return nil
+}
+
 func nativeSourceUnrankedMatchInputs(state State, actor string, runtime *rules.RuntimeRules) error {
 	player, known := playerByIDValue(state, actor)
 	if !known || (player.Controller != ControllerHuman && player.Controller != ControllerAI) || player.NativeIndex == nil || state.NativeSourceTurn == nil || state.NativeSourceTurn.Scheduler == nil || state.NativeSourceTurn.StopPlayer == nil {
@@ -69,25 +90,8 @@ func nativeSourceUnrankedMatchInputs(state State, actor string, runtime *rules.R
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	for _, goal := range slot.Goals {
-		if !nativeSourceUnrankedGoal(goal) {
-			if goal.Evaluation != nil && goal.Evaluation.Explore != nil {
-				if err := validateNativeSourceExploreDecision(state, actor, goal, runtime); err != nil {
-					return err
-				}
-			} else if goal.Evaluation != nil && goal.Evaluation.Hut != nil {
-				if err := validateNativeSourceHutDecision(goal, nil, newNativeSchedulerReferenceValidator(state, actor, runtime)); err != nil {
-					return err
-				}
-			} else if goal.Evaluation != nil && goal.Evaluation.City != nil {
-				if err := validateNativeSourceCityEvaluation(state, actor, goal, runtime); err != nil {
-					return err
-				}
-			} else if err := validateNativeSourceSettlementEvaluation(state, actor, goal, runtime); err != nil {
-				return err
-			}
-		}
-		if goal.Evaluation.Unavailable == "unjoined-city-map" && !nativeSourceCityEvaluationPrecedesCurrentAgents(goal.Evaluation.Callback, slot.Work) {
-			return ErrNativeSourceTurnCallbacksUnavailable
+		if err := checkAdmittedMatchGoal(state, actor, runtime, goal, slot.Work); err != nil {
+			return err
 		}
 	}
 	armies, err := SourceActorArmyRoster(state, actor)

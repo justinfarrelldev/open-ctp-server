@@ -255,6 +255,37 @@ func TestNativeSourceSchedulerWorkExploreScan(t *testing.T) {
 	}
 }
 
+func TestMatchingExploreAfterSchedulerAdmission(t *testing.T) {
+	s, r := nativeSchedulerWorkCapture(t)
+	if err := validateNativeSourceSchedulerState(s, r); err != nil {
+		t.Fatal(err)
+	}
+	for _, slot := range s.NativeSourceTurn.Scheduler.Slots {
+		for _, g := range slot.Goals {
+			if e := g.Evaluation; e != nil && e.Explore != nil {
+				actor := e.Callback.Actor
+				n := testing.AllocsPerRun(3, func() {
+					if err := checkAdmittedMatchGoal(s, actor, r, g, slot.Work); err != nil {
+						t.Fatal(err)
+					}
+				})
+				if n != 0 {
+					t.Fatalf("already validated exploration allocated %.0f times", n)
+				}
+				if checkAdmittedMatchGoal(s, "other", r, g, slot.Work) == nil {
+					t.Fatal("wrong actor admitted")
+				}
+				g.Evaluation = nil
+				if checkAdmittedMatchGoal(s, actor, r, g, slot.Work) == nil {
+					t.Fatal("missing evaluation admitted")
+				}
+				return
+			}
+		}
+	}
+	t.Fatal("no explore decision in capture")
+}
+
 func TestNativeSourceSchedulerWorkExploreStrategyGoals(t *testing.T) {
 	state, runtime := nativeSourceSettleTargetsFixture(t)
 	program, err := runtime.NativeController.Program()
