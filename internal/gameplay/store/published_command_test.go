@@ -34,7 +34,9 @@ func TestPublishedCommandRequiresLockedBaseAndCASBeforeReceipt(t *testing.T) {
 				if mode == "success" {
 					n = 1
 				}
-				m.ExpectExec("WITH advanced AS").WithArgs([]byte(`{"set":[],"delete":[]}`), int64(0), base.GameID, int64(0), int64(1), int64(0)).WillReturnResult(sqlmock.NewResult(0, n))
+				// A single revision is admitted before its receipt. The batch marker
+				// instead requires every receipt to exist before advancing.
+				m.ExpectExec("WITH advanced AS \\(UPDATE world_turn_heads SET revision=").WithArgs([]byte(`{"set":[],"delete":[]}`), int64(0), base.GameID, int64(0), int64(1), int64(0)).WillReturnResult(sqlmock.NewResult(0, n))
 			}
 			if mode == "success" {
 				m.ExpectExec("INSERT INTO gameplay_command_receipts").WillReturnResult(sqlmock.NewResult(0, 1))

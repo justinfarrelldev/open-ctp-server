@@ -19,7 +19,7 @@ func jsonParameter(v driver.Value) ([]byte, error) {
 		return nil, fmt.Errorf("expected JSON, got %T", v)
 	}
 }
-func (c *conn) patchWorld(args []driver.NamedValue) (driver.Result, error) {
+func (c *conn) patchWorld(args []driver.NamedValue, batch bool) (driver.Result, error) {
 	c.store.mu.Lock()
 	defer c.store.mu.Unlock()
 	game := intArg(args, 2)
@@ -28,8 +28,12 @@ func (c *conn) patchWorld(args []driver.NamedValue) (driver.Result, error) {
 	if !ok || intArgFromValue(turn[9]) != 1 || intArgFromValue(turn[10]) != rev || intArgFromValue(turn[11]) != intArg(args, 5) {
 		return driver.RowsAffected(0), nil
 	}
-	if err := c.store.checkBatchHistory(game, rev, intArg(args, 5), intArg(args, 4), intArg(args, 1)); err != nil {
-		return nil, err
+	if batch {
+		if err := c.store.checkBatchHistory(game, rev, intArg(args, 5), intArg(args, 4), intArg(args, 1)); err != nil {
+			return nil, err
+		}
+	} else if intArg(args, 4) != rev+1 || intArg(args, 1) < intArg(args, 5) {
+		return nil, fmt.Errorf("memorysql: invalid single command frontier")
 	}
 	raw, err := jsonParameter(turn[12])
 	if err != nil {

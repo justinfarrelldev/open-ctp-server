@@ -634,8 +634,13 @@ func (c *conn) insertGamePlayer(gameID, accountID int64, country, controller str
 func (c *conn) exec(query string, args []driver.NamedValue) (driver.Result, error) {
 	c.record(query)
 	normalized := normalize(query)
-	if normalized == "with advanced as (update world_turn_heads set batch_base_revision=$4,revision=$5,last_event_sequence=$2,updated_at=now() where game_id=$3 and state_schema_version=1 and revision=$4 and last_event_sequence=$6 returning game_id) select public.gameplay_apply_state_parts(game_id,$1::jsonb) from advanced" {
-		return c.patchWorld(args)
+	const patchStart = "with advanced as (update world_turn_heads set "
+	const patchEnd = "revision=$5,last_event_sequence=$2,updated_at=now() where game_id=$3 and state_schema_version=1 and revision=$4 and last_event_sequence=$6 returning game_id) select public.gameplay_apply_state_parts(game_id,$1::jsonb) from advanced"
+	switch normalized {
+	case patchStart + "batch_base_revision=$4," + patchEnd:
+		return c.patchWorld(args, true)
+	case patchStart + patchEnd:
+		return c.patchWorld(args, false)
 	}
 	if normalized == "update game_players set controller_kind = 'ai', updated_at = now() where id = $1" {
 		c.store.mu.Lock()

@@ -670,7 +670,7 @@ func seedGameplayAggregate(t *testing.T, db *sql.DB, gameID int64) {
 func TestSparseBatchRejectsMissingReceiptAtFlush(t *testing.T) {
 	c := conn{store: &store{turns: map[int64][]driver.Value{41: {9: int64(1), 10: int64(1), 11: int64(1), 12: `{"revision":1}`}}}}
 	args := []driver.NamedValue{{Value: `{"set":[],"delete":[]}`}, {Value: int64(1)}, {Value: int64(41)}, {Value: int64(1)}, {Value: int64(3)}, {Value: int64(1)}}
-	if _, err := c.patchWorld(args); err == nil {
+	if _, err := c.patchWorld(args, true); err == nil {
 		t.Fatal("updated header without batch receipts")
 	}
 }

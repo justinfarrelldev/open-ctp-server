@@ -82,7 +82,7 @@ func (b *CommandBatch) Flush(ctx context.Context) (*stateparts.World, error) {
 		if body == nil {
 			return nil, fmt.Errorf("missing encoded batched world")
 		}
-		if err := writeChangedParts(ctx, b.tx, b.base, *p, body); err != nil {
+		if err := writeChangedParts(ctx, b.tx, b.base, *p, body, writeStatePatchQuery); err != nil {
 			return nil, err
 		}
 		return body, nil
@@ -90,9 +90,11 @@ func (b *CommandBatch) Flush(ctx context.Context) (*stateparts.World, error) {
 	return nil, ctx.Err()
 }
 
-const writeStatePatchQuery = `WITH advanced AS (UPDATE world_turn_heads SET batch_base_revision=$4,revision=$5,last_event_sequence=$2,updated_at=NOW() WHERE game_id=$3 AND state_schema_version=1 AND revision=$4 AND last_event_sequence=$6 RETURNING game_id) SELECT public.gameplay_apply_state_parts(game_id,$1::jsonb) FROM advanced`
+const writeStatePatchQuery = `WITH advanced AS (UPDATE world_turn_heads SET batch_base_revision=$4,` + patchRevisionAndParts
+const writeSinglePatchQuery = `WITH advanced AS (UPDATE world_turn_heads SET ` + patchRevisionAndParts
+const patchRevisionAndParts = `revision=$5,last_event_sequence=$2,updated_at=NOW() WHERE game_id=$3 AND state_schema_version=1 AND revision=$4 AND last_event_sequence=$6 RETURNING game_id) SELECT public.gameplay_apply_state_parts(game_id,$1::jsonb) FROM advanced`
 
-func writeChangedParts(ctx context.Context, tx *sqlx.Tx, base, after Aggregate, body *stateparts.World) error {
+func writeChangedParts(ctx context.Context, tx *sqlx.Tx, base, after Aggregate, body *stateparts.World, query string) error {
 	old := base.published
 	if old == nil {
 		var err error
@@ -105,7 +107,7 @@ func writeChangedParts(ctx context.Context, tx *sqlx.Tx, base, after Aggregate, 
 	if err != nil {
 		return err
 	}
-	r, err := tx.ExecContext(ctx, writeStatePatchQuery, payload, after.LastEventSequence, after.GameID, base.Revision, after.Revision, base.LastEventSequence)
+	r, err := tx.ExecContext(ctx, query, payload, after.LastEventSequence, after.GameID, base.Revision, after.Revision, base.LastEventSequence)
 	if err != nil {
 		return err
 	}

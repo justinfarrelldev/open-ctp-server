@@ -34,7 +34,7 @@ func PersistPublishedCommand(ctx context.Context, tx *sqlx.Tx, base, after Aggre
 	if after.LastEventSequence-int64(len(events)) != base.LastEventSequence {
 		return fmt.Errorf("command events must continue from sequence %d", base.LastEventSequence)
 	}
-	if err := writeChangedParts(ctx, tx, base, after, body); err != nil {
+	if err := writeChangedParts(ctx, tx, base, after, body, writeSinglePatchQuery); err != nil {
 		return err
 	}
 	return writeCommandHistory(ctx, tx, r, events, nil)

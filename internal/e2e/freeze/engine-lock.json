@@ -3771,7 +3771,7 @@
     },
     {
       "path": "internal/gameplay/store/command_batch.go",
-      "sha256": "8a2f448f57098b29878866dde8bc287e050e35883167538a0ce916ac8d07525c"
+      "sha256": "a67aebb80bf8a7d9e0aacc8008f229ebae515bb91fa6febf7cd5d618e5827554"
     },
     {
       "path": "internal/gameplay/store/diplomatic_history.go",
@@ -3787,7 +3787,7 @@
     },
     {
       "path": "internal/gameplay/store/published_command.go",
-      "sha256": "f954c8caaf4369117316c2a70f5791409d8d2fa4a24ba0e9415ab76ea9aeca69"
+      "sha256": "13c07c02ccc5ac402eb494b1caf2e2c5e9e7c4e8eb93e6fb48018dab89724bae"
     },
     {
       "path": "internal/gameplay/store/published_world.go",
