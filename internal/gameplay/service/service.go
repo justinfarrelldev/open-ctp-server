@@ -17,6 +17,7 @@ import (
 	auth "github.com/justinfarrelldev/open-ctp-server/internal/auth"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
@@ -293,7 +294,9 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	meter.step(&meter.metric.Persistence)
 	var nextJSON []byte
 	var frontier *engine.BatchStateSnapshot
-	if s.batch == nil {
+	publishedPass := s.batch == nil && controller == engine.ControllerHuman && request.Type == engine.CommandPass && aggregate.HasPublishedWorld()
+	var publishedBody *stateparts.World
+	if s.batch == nil && !publishedPass {
 		nextJSON, err = engine.CanonicalStateJSON(next)
 	} else {
 		frontier, err = engine.PrepareBatchStateSnapshot(next)
@@ -325,7 +328,15 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	if recordsExploration {
 		exploration = append(exploration, step)
 	}
-	if s.batch == nil {
+	if publishedPass {
+		if err := validateBatchFrontier(after, next); err != nil {
+			return Result{}, err
+		}
+		publishedBody, err = frontier.StorageWorld()
+		if err == nil {
+			err = store.PersistPublishedCommand(ctx, tx, aggregate, after, publishedBody, receipt, persistedEvents)
+		}
+	} else if s.batch == nil {
 		err = store.PersistCommandInTxContext(ctx, tx, aggregate.Revision, after, receipt, persistedEvents, exploration...)
 	} else {
 		if err := validateBatchFrontier(after, next); err != nil {
@@ -359,8 +370,20 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		s.batch.aggregate = after
 		s.batch.frontier = frontier
 		s.batch.due = dueAIPlayersForState(request.GameID, next)
-	} else if err := tx.Commit(); err != nil {
-		return Result{}, fmt.Errorf("finalizing gameplay command: %w", err)
+	} else {
+		var token string
+		if publishedPass {
+			token, err = store.LockedWorldToken(ctx, tx, request.GameID)
+			if err != nil {
+				return Result{}, err
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			return Result{}, fmt.Errorf("finalizing gameplay command: %w", err)
+		}
+		if publishedPass {
+			s.published.Publish(token, request.GameID, publishedBody)
+		}
 	}
 	committed = true
 	result.Receipt = resultJSON
