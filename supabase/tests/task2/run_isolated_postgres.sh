@@ -59,6 +59,10 @@ done
 database=postgres
 if [[ ${1:-} == --sparse-ai-movement ]]; then
     database=ctp_sparse_movement_test
+elif [[ ${1:-} == --huge-seven ]]; then
+    database=ctp_huge_seven_test
+fi
+if [[ $database != postgres ]]; then
     docker exec "$container_id" createdb --username postgres "$database"
 fi
 docker exec -i "$container_id" psql --username postgres --dbname "$database" --set ON_ERROR_STOP=1 --command "$bootstrap_sql" >/dev/null
@@ -67,6 +71,15 @@ if [[ ${1:-} == --sparse-ai-movement ]]; then
     cd "$repo_root"
     CTP_SPARSE_MOVEMENT_DSN="postgres://postgres@127.0.0.1:$port/ctp_sparse_movement_test?sslmode=disable" \
         go test ./internal/gameplay/service -run '^TestLockedAIMovementPostgres$' -count=1 -v
+    exit
+fi
+if [[ ${1:-} == --huge-seven ]]; then
+    : "${OPEN_CTP_RETAIL_GAMEDATA:?set to the installed retail gamedata directory}"
+    apply_migrations "$database"
+    cd "$repo_root"
+    OPEN_CTP_RULES_MODE=retail OPEN_CTP_NATIVE_PROFILE=source-v1 \
+        GOMAXPROCS=${GOMAXPROCS:-2} GOMEMLIMIT=${GOMEMLIMIT:-2500MiB} CTP_HUGE_SEVEN_TEST_PORT="$port" \
+        go test ./internal/e2e/turnlatency -run '^TestHugeSevenPlayableRounds$' -count=1 -timeout=45m -v
     exit
 fi
 apply_migrations postgres 20260811154000_gameplay_batch_header.sql
