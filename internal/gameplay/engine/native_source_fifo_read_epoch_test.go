@@ -89,3 +89,16 @@ func TestEnteredCallbackReadsUnderPinnedRules(t *testing.T) {
 		t.Fatal("borrowed context retained callback admission")
 	}
 }
+
+func TestPartialSchedulerCallbackEndsFIFORead(t *testing.T) {
+	s := unrankedMatchingFixture(t)
+	if s.finishedFIFORead(true) {
+		t.Fatal("a live callback is not a finished FIFO candidate")
+	}
+	if err := s.finishCurrentSourceEvent(); err != nil {
+		t.Fatal(err)
+	}
+	if !s.finishedFIFORead(true) || s.finishedFIFORead(false) {
+		t.Fatal("finished FIFO read ignored poll boundary")
+	}
+}

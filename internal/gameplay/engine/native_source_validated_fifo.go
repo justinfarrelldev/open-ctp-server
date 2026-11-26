@@ -47,6 +47,12 @@ func (read callbackInputRead) compareOriginal(s *nativeSourceResolutionSession, 
 	return nil
 }
 
+// BeginScheduler may stop at PRIMARY/POST rather than consume Current. Its
+// last callback/codec write does not authorize the next iteration's raw read.
+func (s *nativeSourceResolutionSession) finishedFIFORead(uninterrupted bool) bool {
+	return uninterrupted && s.state.NativeSourceTurn.Events.Current == nil
+}
+
 // When these handlers consume Current, they publish the entire world just
 // checked by finishSourceEventCandidate, without a subsequent mutation or
 // borrowed function (except context polls). The dispatcher keeps the input

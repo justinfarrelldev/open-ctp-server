@@ -342,7 +342,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err != nil {
 				return nil, err
 			}
-			nextFIFOAdmitted = uninterrupted
+			nextFIFOAdmitted = session.finishedFIFORead(uninterrupted)
 			continue
 		}
 		switch current.Callback {
