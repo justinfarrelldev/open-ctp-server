@@ -463,3 +463,48 @@ func TestMatchingSuccessorKeepsOnlyOwnedColdRows(t *testing.T) {
 		t.Fatal("expected only a turn fork and identical committed result")
 	}
 }
+
+func TestProcessSquadRenewalTransfersNormalizedGoalHistory(t *testing.T) {
+	s := unrankedMatchingFixture(t)
+	trial, _, err := s.ownedCallbackTrial()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := trial.runUnrankedSquadChangesInTrial(); err != nil {
+		t.Fatal(err)
+	}
+	slot := &trial.state.NativeSourceTurn.Scheduler.Slots[1]
+	ref := slot.Work.LastGoalChanges
+	want, err := copyOwnedSourceTurnFields(trial.state.NativeSourceTurn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := trial.renewProcessedSquads(); err != nil || !reflect.DeepEqual(trial.state.NativeSourceTurn, want) || slot.Work.LastGoalChanges != ref {
+		t.Fatal("changed codec or recopied immutable history", err)
+	}
+}
+
+// Sharing is a property of an uninterrupted owned producer, not of field
+// values which happen to compare equal. Do not share across arbitrary polls
+// or any mutable private observation trace.
+func TestSchedulerSuccessorFallback(t *testing.T) {
+	s := unrankedMatchingFixture(t)
+	s, _, err := s.ownedCallbackTrial()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.ctx = context.WithValue(context.Background(), struct{}{}, true)
+	if s.forkSchedulerSuccessor(finalMatchingWrites) != nil {
+		t.Fatal("borrowed poll allowed branch sharing")
+	}
+	s.ctx = context.Background()
+	s.state.AIObservationTrace = &aiObservationTrace{}
+	if s.forkSchedulerSuccessor(finalMatchingWrites) != nil {
+		t.Fatal("mutable trace allowed branch sharing")
+	}
+	s.state.AIObservationTrace = nil
+	s.state.NativeSourceTurn.Scheduler.Slots[0].Goals = nil
+	if s.forkSchedulerSuccessor(finalMatchingWrites) != nil {
+		t.Fatal("malformed scheduler allowed branch sharing")
+	}
+}

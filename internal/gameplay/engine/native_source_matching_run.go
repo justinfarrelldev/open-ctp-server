@@ -1,6 +1,9 @@
 package engine
 
-import "reflect"
+import (
+	"context"
+	"reflect"
+)
 
 // A dispatch result lives only until the next dispatcher action. In particular
 // a pending task is data, not an admission: the normal factory still runs.
@@ -71,10 +74,11 @@ func (trial *nativeSourceResolutionSession) runMatchingPrefixInTrial() (*nativeM
 		if !trial.canContinueCallbackRun() || trial.matchedMoveAt(serial) || trial.matchedFoundingAt(serial) {
 			break
 		}
-		if err := trial.renewMatchingWrites(); err != nil {
+		if err := trial.renewProcessedSquads(); err != nil {
 			return nil, err
 		}
-		positive, err := trial.prepareNativeSourceMatchingPassInTrial()
+		var retainedPass bool
+		positive, err := trial.prepareNativeSourceMatchingPassInTrial(&retainedPass)
 		if err != nil {
 			return nil, err
 		}
@@ -90,8 +94,10 @@ func (trial *nativeSourceResolutionSession) runMatchingPrefixInTrial() (*nativeM
 			decision = next
 			break
 		}
-		if err := trial.renewMatchingWrites(); err != nil {
-			return nil, err
+		if !retainedPass {
+			if err := trial.renewMatchingWrites(); err != nil {
+				return nil, err
+			}
 		}
 		if branches == nil {
 			player, ok := playerByIDValue(*trial.state, trial.actor)
@@ -153,6 +159,40 @@ func (s *nativeSourceResolutionSession) renewMatchingWrites() error {
 	// The whole session is speculative. Publish both privately only after both
 	// codecs succeeded; all surviving slot pointers stay inside this run.
 	h.Scheduler.Slots[i] = slot.Interface().(NativeSourceSchedulerSlot)
+	h.Events = events.Interface().(*NativeSourceEventFrontier)
+	return nil
+}
+
+// Process_Squad_Changes ran on a private normalized slot. Without deaths its
+// writes are precisely the agent class/flags in normalized squads, their move
+// from NewSquads to Squads, scalar TotalAgents, and the new Classes record.
+// No goal, bid, sort checkpoint or history needs another ownership copy. The
+// work size limit still applies to the entire changed row, not a projection.
+func (s *nativeSourceResolutionSession) renewProcessedSquads() error {
+	if s.ctx != context.Background() || s.state.AIObservationTrace != nil {
+		return s.renewMatchingWrites()
+	}
+	h := s.state.NativeSourceTurn
+	p, ok := playerByIDValue(*s.state, s.actor)
+	if !ok || p.NativeIndex == nil || h.Scheduler == nil || *p.NativeIndex < 0 || *p.NativeIndex >= len(h.Scheduler.Slots) || !copyableSchedulerEnvelope(h) {
+		return s.renewMatchingWrites()
+	}
+	w := h.Scheduler.Slots[*p.NativeIndex].Work
+	if w == nil || len(w.AgentDeaths) != 0 || w.Squads == nil || w.NewSquads == nil {
+		return s.renewMatchingWrites()
+	}
+	if fits, err := schedulerWorkFitsWireBound(w, maxNativeSchedulerWorkBytes); err != nil || !fits {
+		return s.renewMatchingWrites()
+	}
+	classes, err := ownedSchedulerWorkCopier.CopyReflect(reflect.ValueOf(w.Classes))
+	if err != nil {
+		return s.renewMatchingWrites()
+	}
+	events, err := ownedSourceTurnCopier.CopyReflect(reflect.ValueOf(h.Events))
+	if err != nil {
+		return s.renewMatchingWrites()
+	}
+	w.Classes = classes.Interface().(*NativeSourceSquadClassPass)
 	h.Events = events.Interface().(*NativeSourceEventFrontier)
 	return nil
 }

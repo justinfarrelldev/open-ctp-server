@@ -279,7 +279,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPass() (bool,
 	if err != nil {
 		return false, err
 	}
-	positive, err := trial.prepareNativeSourceMatchingPassInTrial()
+	positive, err := trial.prepareNativeSourceMatchingPassInTrial(nil)
 	if err != nil {
 		return false, err
 	}
@@ -291,7 +291,10 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPass() (bool,
 	return positive, nil
 }
 
-func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial() (bool, error) {
+func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial(retained *bool) (bool, error) {
+	if retained != nil {
+		*retained = false
+	}
 	if err := s.check(); err != nil {
 		return false, err
 	}
@@ -300,6 +303,15 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 	}
 	player, _ := playerByIDValue(*s.state, s.actor)
 	slot := s.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+	// Only explicit read-only returns can transfer a normalized pass. A
+	// coastal cancellation or any new producer (including sort) defaults
+	// to the ordinary codec.
+	noWrite := func() (bool, error) {
+		if retained != nil && s.ctx == context.Background() && s.state.AIObservationTrace == nil {
+			*retained = true
+		}
+		return false, nil
+	}
 	if w := slot.Work; w != nil && w.Coastal != nil {
 		m := w.Coastal
 		schedule, err := replayNativeSourceCoastalTender(s.ctx, m, nativeSourceMatchingIdentity(*s.state, s.actor, m.Callback))
@@ -309,6 +321,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 		t := schedule.Checkpoint().Pending
 		if !coastalAssignmentLive(*s.state, s.actor, *m, slot.Goals, t.GoalID, t.AgentIDs[1]) {
 			w.Coastal = nil
+			retained = nil
 		}
 	}
 	ranked := false
@@ -317,7 +330,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 	}
 	pendingHumanSort := nativeSourceHumanSortPending(slot.Work)
 	if (!ranked && !pendingHumanSort) || (nativeSourceMatchingFounded(*s.state, s.actor, slot.Work) && slot.Work.TotalAgents == 0 && slot.Work.CommittedAgents == 0 && len(slot.Work.Squads) == 0 && len(slot.Work.NewSquads) == 0 && len(slot.Work.Matches) == 0) {
-		return false, nil
+		return noWrite()
 	}
 	ref, err := s.admitMatchCallback(NativeSourceCallbackMatchResources)
 	if err != nil {
@@ -332,7 +345,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 		return s.prepareNativeSourceHumanSortedMatch(ref)
 	}
 	if nativeSourceHumanMatchingCycles(*s.state, s.actor, slot.Work, ref) {
-		return false, nil
+		return noWrite()
 	}
 	if nativeSourceSortedWaiting(*s.state, s.actor, slot.Work, ref) {
 		return s.prepareNativeSourceSortedMatch(ref)
