@@ -1354,6 +1354,10 @@
       "sha256": "a1e0fc95f8f0237b8ea63b5dae413e754170c92650cd93ddc5b53d6e71570013"
     },
     {
+      "path": "internal/gameplay/engine/guarded_geometry.go",
+      "sha256": "beb62a5b3be4849133ffbae5e1ad0007a40fe996b9ce80410621880b7b03fe95"
+    },
+    {
       "path": "internal/gameplay/engine/guarded_rules_pin.go",
       "sha256": "564fac93b5ff7d3a0ddd6a7d70622e699e635d7a71552c1c61576a1b9dcc3d5a"
     },
@@ -1931,7 +1935,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_snapshot_tiles.go",
-      "sha256": "476900a0db10de016208d4d49cdda8c9f38034f55f83ddd0cc9863906ea4c073"
+      "sha256": "e00a5bc5381dbe855d1bfefbf358b0ef9a0e102abb827f40bebe9bac61004e44"
     },
     {
       "path": "internal/gameplay/engine/native_social_policy.go",

@@ -17,29 +17,35 @@ type guardedWorld struct {
 	rest        []byte
 	checkpoints [][]byte
 	explore     []guardedExploreRow
+	geometry    []guardedGeometry
 }
 
 func captureGuardedWorld(state State, r *rules.RuntimeRules) (guardedWorld, error) {
 	tiles := state.Tiles
 	state.Tiles = nil
 	checkpoints := separateGuardCheckpoints(&state, true)
+	geometry := separateGuardGeometry(state, true)
 	explore := captureGuardExplore(state)
 	pin := separateGuardPin(&state.Rules)
 	rest, e := nativeWorldRuntimeSnapshot(state, r)
 	if e != nil {
 		return guardedWorld{}, e
 	}
-	return guardedWorld{tiles: cloneTileStorage(tiles, true), rest: rest, checkpoints: checkpoints, explore: explore, pin: pin}, nil
+	return guardedWorld{tiles: cloneTileStorage(tiles, true), rest: rest, checkpoints: checkpoints, explore: explore, geometry: geometry, pin: pin}, nil
 }
 func (g guardedWorld) matches(state State, r *rules.RuntimeRules) (bool, error) {
 	tiles := state.Tiles
 	state.Tiles = nil
 	checkpoints := separateGuardCheckpoints(&state, false)
+	geometry := separateGuardGeometry(state, false)
 	sameExplore := matchGuardExplore(state, g.explore)
 	samePin := g.pin.separateMatch(&state.Rules)
 	raw, e := nativeWorldRuntimeSnapshot(state, r)
 	if e != nil || !samePin || !sameExplore || !bytes.Equal(raw, g.rest) {
 		return false, e
+	}
+	if !slices.EqualFunc(g.geometry, geometry, sameGuardGeometry) {
+		return false, nil
 	}
 	if len(checkpoints) != len(g.checkpoints) {
 		return false, nil
