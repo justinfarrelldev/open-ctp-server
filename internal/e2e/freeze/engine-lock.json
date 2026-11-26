@@ -1335,11 +1335,11 @@
     },
     {
       "path": "internal/gameplay/engine/human_sort_observed_bid_cache.go",
-      "sha256": "a6a80c1781b8da029ff5bc5d12d7729346acfb9b8264d17c11c66b294689c9e2"
+      "sha256": "8c188302e422946ce71228dbcf1225728b7ee0514f7e89353eb2bef8ec30f443"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance.go",
-      "sha256": "aca436eeca395aa585ea1cf83a9889e1fdfb1c1843423aa0a70c1b400095b28a"
+      "sha256": "447070c28af60324b670f19d1434309a42b5b08b4a090129b13519e8d9eb86fc"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance_event.go",
@@ -2143,7 +2143,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_decision.go",
-      "sha256": "c234b142dec010a3ae15d93690f27a62ab606f59aafaee7972a47cab0d72b30e"
+      "sha256": "f2de4603f4105abca7d4b40d7efb24f18c92eaccb626e59a4eb14667a08071bc"
     },
     {
       "path": "internal/gameplay/engine/native_source_explore_targets.go",
@@ -2207,7 +2207,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_goody_hut.go",
-      "sha256": "a62513391233a8a1a5c39e90ebb50e2c0f4277a5dc5d5a5750602c5440c84891"
+      "sha256": "952f584a06403c7f0831f18be991e073a82f539d05fa5ad242351e22b5e22869"
     },
     {
       "path": "internal/gameplay/engine/native_source_governor_finish.go",

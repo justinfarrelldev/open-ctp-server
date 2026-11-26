@@ -695,7 +695,21 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 	var strengths []retail.AllocationStrength
 	sequences := map[uint64]bool{}
 	catalog := newSchedulerCatalogScan(program)
-	for _, g := range p.Goals {
+	for i := 0; i < len(p.Goals); i++ {
+		// On an exact key, every row in this previously processed run has
+		// the same callback. Its map bounds, strategy, runtime, historical
+		// evidence and topology are unchanged (Grid was checked above).
+		// The live actor/clock bounds are not part of that key. Check them
+		// at the first row, before any subsequent city/settlement checks.
+		if cached != nil && i == cached.exploration.start && len(cached.exploration.goals) != 0 {
+			if err := replayRefs.validate(ref); err != nil {
+				return err
+			}
+			goals = append(goals, cached.exploration.goals...)
+			i += len(cached.exploration.goals) - 1
+			continue
+		}
+		g := p.Goals[i]
 		definition, known := catalog.position(g.TypeID, g.Created.Callback)
 		if !known || definition.Ordinal != g.TypeIndex || g.Created.Actor != actor || g.Created.EventActor != actor || g.Created.RulesHash != ref.RulesHash || g.Created.ProgramHash != ref.ProgramHash || g.Created.NativeIdentityHash != ref.NativeIdentityHash || g.Created.Version != ref.Version || g.Created.FrameGeneration >= ref.FrameGeneration || g.Created.EventSerial >= ref.EventSerial {
 			return ErrNativeSourceFrameUnavailable
@@ -781,7 +795,7 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 		return fmt.Errorf("human Sort source input differs goals=%v bids=%v strengths=%v: %w", reflect.DeepEqual(goals, input.Goals), reflect.DeepEqual(bids, input.Bids), reflect.DeepEqual(strengths, input.FreshStrengths), ErrNativeSourceFrameUnavailable)
 	}
 	if ctx == context.Background() && cached == nil && len(bids) > 0 {
-		bidInputs.remember(bids, strengths)
+		bidInputs.remember(bids, strengths, goals)
 	}
 	return ctx.Err()
 }

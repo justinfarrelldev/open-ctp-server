@@ -203,7 +203,7 @@ func validateNativeSourceHutDecision(goal NativeSourceGoal, preparation *nativeE
 	if err != nil {
 		return err
 	}
-	policies, err := preparation.policies(refs.state, refs.runtime, program)
+	policies, err := preparation.policies(refs.state.Rules.ContentHash, refs.runtime, program)
 	if err != nil {
 		return err
 	}

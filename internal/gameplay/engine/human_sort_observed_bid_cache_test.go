@@ -31,7 +31,7 @@ func bidInputsFixture(index *int, river *bool) humanSortBidInputs {
 func TestHumanSortBidInputsOwnMutableDependencies(t *testing.T) {
 	index, river := 2, false
 	k := bidInputsFixture(&index, &river)
-	k.remember([]retail.AllocationBid{{Value: 7}}, nil)
+	k.remember([]retail.AllocationBid{{Value: 7}}, nil, nil)
 	hit := k.lookup()
 	if hit == nil || hit.bids[0].Value != 7 {
 		t.Fatal("no exact replay")
@@ -62,10 +62,10 @@ func TestHumanSortBidInputsOwnMutableDependencies(t *testing.T) {
 func TestObservedBidReplayAcrossAdjacentSorts(t *testing.T) {
 	first := bidInputsFixture(nil, nil)
 	first.provenance.Callback.EventSerial = 540
-	first.remember(nil, nil)
+	first.remember(nil, nil, nil)
 	second := bidInputsFixture(nil, nil)
 	second.provenance.Callback.EventSerial = 1009
-	second.remember(nil, nil)
+	second.remember(nil, nil, nil)
 	if first.lookup() == nil || second.lookup() == nil {
 		t.Fatal("alternating retained sorts evicted each other")
 	}
@@ -81,7 +81,7 @@ func TestHugeHumanSortBidGeometryDetachesInBulk(t *testing.T) {
 	for i := range k.provenance.Geometry {
 		k.provenance.Geometry[i] = nativeHumanSortPoint{ID: "tile", X: i % 140, Y: i / 140}
 	}
-	n := testing.AllocsPerRun(2, func() { k.remember(nil, nil) })
+	n := testing.AllocsPerRun(2, func() { k.remember(nil, nil, nil) })
 	if k.lookup() == nil {
 		t.Fatal("lossless key not retained")
 	}
@@ -156,6 +156,18 @@ func TestCapturedHumanSortObservedBidReuse(t *testing.T) {
 			t.Fatal("accepted duplicate geometry")
 		}
 	})
+	t.Run("retained contiguous exploration", func(t *testing.T) {
+		entry := key.lookup()
+		if entry == nil || len(entry.exploration.goals) < 380 {
+			t.Fatal("missing verified explore run")
+		}
+		start := entry.exploration.start
+		for i, g := range entry.exploration.goals {
+			if p.Goals[start+i].Sequence != g.Sequence || p.Goals[start+i].Evaluation.Explore == nil {
+				t.Fatal("changed historical order")
+			}
+		}
+	})
 	check := func(t *testing.T) {
 		t.Helper()
 		warm, cold := validate(context.Background()), validate(context.TODO())
@@ -196,6 +208,18 @@ func TestCapturedHumanSortObservedBidReuse(t *testing.T) {
 		if key.lookup() == nil {
 			t.Fatal("live goals should be checked independently of the bid key")
 		}
+	})
+	t.Run("live frame generation", func(t *testing.T) {
+		save := s.NativeSourceTurn.Generation
+		defer func() { s.NativeSourceTurn.Generation = save }()
+		s.NativeSourceTurn.Generation = h.Callback.FrameGeneration - 1
+		check(t)
+	})
+	t.Run("claimed projected goal", func(t *testing.T) {
+		i := len(cp.Input.Goals) - 1
+		cp.Input.Goals[i].Priority++
+		defer func() { cp.Input.Goals[i].Priority-- }()
+		check(t)
 	})
 	t.Run("claimed result", func(t *testing.T) {
 		cp.Input.Bids[0].Value++

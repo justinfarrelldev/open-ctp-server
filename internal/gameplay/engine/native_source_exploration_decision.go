@@ -9,6 +9,7 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/goalpolicy"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+	"github.com/justinfarrelldev/open-ctp-server/internal/topology"
 )
 
 const nativeExploreDecisionVersion = "ctp2-observer-exploration-decision-v1"
@@ -50,7 +51,7 @@ func cloneNativeSourceExploreDecision(p *NativeSourceExploreDecision) *NativeSou
 
 func nativeExploreDecisionValues(ctx context.Context, state State, goal NativeSourceGoal, p NativeSourceExploreDecision, definition goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) (int64, retail.Strength, error) {
 	reader := exploreGoalReader{definition: definition}
-	return reader.decisionValues(ctx, state, goal, p, program, nil)
+	return reader.decisionValues(ctx, state.Topology, goal, p, program, nil)
 }
 
 // A reader owns a single goal definition. Effective strategy records are
@@ -72,15 +73,15 @@ func (g *exploreGoalReader) strengthPolicy(s *rules.OriginalAIEffectiveRecord) (
 	return force, err
 }
 
-func (g *exploreGoalReader) decisionValues(ctx context.Context, state State, goal NativeSourceGoal, p NativeSourceExploreDecision, program *rules.OriginalAIProgram, preparation *nativeExploreStaticPreparation) (int64, retail.Strength, error) {
+func (g *exploreGoalReader) decisionValues(ctx context.Context, grid *topology.Grid, goal NativeSourceGoal, p NativeSourceExploreDecision, program *rules.OriginalAIProgram, preparation *nativeExploreStaticPreparation) (int64, retail.Strength, error) {
 	definition := g.definition
-	if p.Version != nativeExploreDecisionVersion || !p.Estimated || definition.Targets != retail.GoalTargetUnexplored || definition.Order.ID != "ORDER_MOVE" || state.Topology == nil {
+	if p.Version != nativeExploreDecisionVersion || !p.Estimated || definition.Targets != retail.GoalTargetUnexplored || definition.Order.ID != "ORDER_MOVE" || grid == nil {
 		return 0, retail.Strength{}, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if err := state.Topology.Validate(); err != nil {
+	if err := grid.Validate(); err != nil {
 		return 0, retail.Strength{}, err
 	}
-	if p.HomeX < 0 || p.HomeY < 0 || p.HomeX >= state.Topology.Width || p.HomeY >= state.Topology.Height || goal.X < 0 || goal.Y < 0 || goal.X >= state.Topology.Width || goal.Y >= state.Topology.Height {
+	if p.HomeX < 0 || p.HomeY < 0 || p.HomeX >= grid.Width || p.HomeY >= grid.Height || goal.X < 0 || goal.Y < 0 || goal.X >= grid.Width || goal.Y >= grid.Height {
 		return 0, retail.Strength{}, ErrNativeSourceFrameUnavailable
 	}
 	strategy, err := preparation.strategy(program, p.Strategy)
@@ -110,11 +111,11 @@ func (g *exploreGoalReader) decisionValues(ctx context.Context, state State, goa
 		return 0, retail.Strength{}, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	dx, dy := math.Abs(float64(goal.X-p.HomeX)), math.Abs(float64(goal.Y-p.HomeY))
-	if state.Topology.WrapX() {
-		dx = math.Min(dx, float64(state.Topology.Width)-dx)
+	if grid.WrapX() {
+		dx = math.Min(dx, float64(grid.Width)-dx)
 	}
-	if state.Topology.WrapY() {
-		dy = math.Min(dy, float64(state.Topology.Height)-dy)
+	if grid.WrapY() {
+		dy = math.Min(dy, float64(grid.Height)-dy)
 	}
 	value := float64(w.Priority) + float64(w.Unexplored) + math.Sqrt(dx*dx+dy*dy)*float64(w.DistanceHome)
 	if math.IsNaN(value) || math.IsInf(value, 0) || value <= float64(retail.BadUtility) || value >= float64(retail.MaxUtility) {
@@ -333,7 +334,6 @@ func validateNativeSourceExploreDecision(state State, actor string, goal NativeS
 }
 
 func validateNativeSourceExploreDecisionWithRefs(goal NativeSourceGoal, preparation *nativeExploreStaticPreparation, refs *nativeSchedulerReferenceValidator) error {
-	state, actor, r := refs.state, refs.actor, refs.runtime
 	e := goal.Evaluation
 	if e == nil || e.Explore == nil {
 		return nil
@@ -344,6 +344,14 @@ func validateNativeSourceExploreDecisionWithRefs(goal NativeSourceGoal, preparat
 	if err := refs.validate(e.Callback); err != nil {
 		return err
 	}
+	return validateHistoricalExploreDecision(goal, refs.actor, refs.state.Topology, refs.state.Rules.ContentHash, refs.runtime, preparation)
+}
+
+// After the live callback check, only pinned rule data, the bound grid and
+// the archived goal can affect the result. Keep this seam world-free: the
+// exact historical Sort run reuses this part, never the live clock check.
+func validateHistoricalExploreDecision(goal NativeSourceGoal, actor string, grid *topology.Grid, rulesHash string, r *rules.RuntimeRules, preparation *nativeExploreStaticPreparation) error {
+	e := goal.Evaluation
 	p := e.Explore
 	before, after := p.MapCallback, e.Callback
 	ordinal, known := nativeSourceCallbackOrdinal(NativeSourceEventBeginTurn, NativeSourceCallbackMapAnalysis)
@@ -357,7 +365,7 @@ func validateNativeSourceExploreDecisionWithRefs(goal NativeSourceGoal, preparat
 	if err != nil {
 		return err
 	}
-	policies, err := preparation.policies(state, r, program)
+	policies, err := preparation.policies(rulesHash, r, program)
 	if err != nil {
 		return err
 	}
@@ -365,7 +373,7 @@ func validateNativeSourceExploreDecisionWithRefs(goal NativeSourceGoal, preparat
 	if !known {
 		return ErrNativeSourceFrameUnavailable
 	}
-	priority, witness, err := reader.decisionValues(context.Background(), state, goal, *p, program, preparation)
+	priority, witness, err := reader.decisionValues(context.Background(), grid, goal, *p, program, preparation)
 	if err != nil {
 		return err
 	}
@@ -476,12 +484,12 @@ func (p *nativeExploreStaticPreparation) strategyGoals(strategy *rules.OriginalA
 	return goals, err
 }
 
-func (p *nativeExploreStaticPreparation) policies(state State, r *rules.RuntimeRules, program *rules.OriginalAIProgram) (*goalpolicy.OriginalGoalPolicies, error) {
-	if p != nil && p.runtime == r && p.rulesHash == state.Rules.ContentHash && p.program == program && p.goalPolicies != nil {
+func (p *nativeExploreStaticPreparation) policies(rulesHash string, r *rules.RuntimeRules, program *rules.OriginalAIProgram) (*goalpolicy.OriginalGoalPolicies, error) {
+	if p != nil && p.runtime == r && p.rulesHash == rulesHash && p.program == program && p.goalPolicies != nil {
 		return p.goalPolicies, nil
 	}
-	policies, err := goalpolicy.CompileOriginalGoalPolicies(context.Background(), program, goalpolicy.OrderPin{ContentHash: state.Rules.ContentHash, OrderSchemaVersion: r.OrderSchemaVersion, OrderSourceSHA256: r.OrderSourceSHA256, Orders: r.Orders})
-	if err == nil && p != nil && p.runtime == r && p.rulesHash == state.Rules.ContentHash {
+	policies, err := goalpolicy.CompileOriginalGoalPolicies(context.Background(), program, goalpolicy.OrderPin{ContentHash: rulesHash, OrderSchemaVersion: r.OrderSchemaVersion, OrderSourceSHA256: r.OrderSourceSHA256, Orders: r.Orders})
+	if err == nil && p != nil && p.runtime == r && p.rulesHash == rulesHash {
 		p.program = program
 		p.goalPolicies = policies
 	}

@@ -26,7 +26,7 @@ func BenchmarkCapturedHistoricalBidKey(b *testing.B) {
 			b.Fatal(err)
 		}
 		k := humanSortBidInputs{actor: h.Callback.Actor, pin: s.Rules, players: s.Players, provenance: h.Provenance, runtime: r, squads: cp.Input.Squads}
-		k.remember(nil, nil)
+		k.remember(nil, nil, nil)
 		hit := k.lookup()
 		if hit == nil {
 			b.Fatal("missing exact hit")

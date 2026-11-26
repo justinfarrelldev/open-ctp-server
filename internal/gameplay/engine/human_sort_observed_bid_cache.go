@@ -16,9 +16,10 @@ import (
 var recentHumanSortBids atomic.Pointer[[2]*humanSortObservedBids]
 
 type humanSortObservedBids struct {
-	inputs    humanSortBidInputs
-	bids      []retail.AllocationBid
-	strengths []retail.AllocationStrength
+	exploration historicalExploreProjection
+	inputs      humanSortBidInputs
+	bids        []retail.AllocationBid
+	strengths   []retail.AllocationStrength
 }
 
 // routeObservation reads only the Rules pin and Players from the live world.
@@ -81,7 +82,47 @@ func (k humanSortBidInputs) equal(other humanSortBidInputs) bool {
 	return reflect.DeepEqual(k, other)
 }
 
-func (k humanSortBidInputs) remember(bids []retail.AllocationBid, strengths []retail.AllocationStrength) {
+type historicalExploreProjection struct {
+	start int
+	goals []retail.AllocationGoal
+}
+
+// Extract the longest consecutive Explore run from a successful full replay.
+// Match the projected rows by sequence: unranked rows consume no allocation
+// index. Never retain supplied checkpoint goals in lieu of computed output.
+func projectedExploreRun(rows []NativeSourceGoal, output []retail.AllocationGoal) historicalExploreProjection {
+	start, length, run := 0, 0, 0
+	for i := range rows {
+		if rows[i].Evaluation == nil || rows[i].Evaluation.Explore == nil {
+			run = 0
+			continue
+		}
+		run++
+		if run > length {
+			start, length = i+1-run, run
+		}
+	}
+	if length >= 2 {
+		for i := range output {
+			if output[i].Sequence != rows[start].Sequence {
+				continue
+			}
+			if len(output)-i < length {
+				break
+			}
+			span := output[i : i+length]
+			for j := range span {
+				if span[j].Sequence != rows[start+j].Sequence {
+					return historicalExploreProjection{}
+				}
+			}
+			return historicalExploreProjection{start, slices.Clone(span)}
+		}
+	}
+	return historicalExploreProjection{}
+}
+
+func (k humanSortBidInputs) remember(bids []retail.AllocationBid, strengths []retail.AllocationStrength, goals []retail.AllocationGoal) {
 	// Provenance includes nested historical sight pointers. The writer's
 	// normalization clone is neither an exact copy nor an ownership oracle.
 	// Admit a detached codec copy only when it is lossless for this Go value.
@@ -118,7 +159,7 @@ func (k humanSortBidInputs) remember(bids []retail.AllocationBid, strengths []re
 		k.squads[i].Agents = slices.Clone(k.squads[i].Agents)
 	}
 	// Both result slices were computed locally; callers only compare their contents.
-	entries := [2]*humanSortObservedBids{{inputs: k, bids: bids, strengths: strengths}, nil}
+	entries := [2]*humanSortObservedBids{{inputs: k, bids: bids, strengths: strengths, exploration: projectedExploreRun(p.Goals, goals)}, nil}
 	if old := recentHumanSortBids.Load(); old != nil {
 		entries[1] = old[0]
 	}
