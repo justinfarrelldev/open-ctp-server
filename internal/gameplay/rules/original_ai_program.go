@@ -10,6 +10,7 @@ import (
 // verifies and owns the complete graph once; composition never rereads files,
 // recompiles schemas or consults world/player state. It is not the AI driver.
 type OriginalAIProgram struct {
+	compositionDomain *compositionDomain
 	hash              string
 	schemas           map[string]aiRecordSchema
 	records           map[string]map[string]RetailRawRecord
@@ -31,7 +32,7 @@ func NewOriginalAIProgram(catalog OriginalAICatalog) (*OriginalAIProgram, error)
 		return nil, err
 	}
 	program := &OriginalAIProgram{
-		hash: hash, schemas: schemas,
+		hash: hash, schemas: schemas, compositionDomain: new(compositionDomain),
 		records:           make(map[string]map[string]RetailRawRecord),
 		ordinals:          make(map[string]map[string]int),
 		orderedIdentities: make(map[string][]originalAIRecordIdentity),

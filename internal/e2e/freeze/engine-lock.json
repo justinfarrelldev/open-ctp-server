@@ -3387,7 +3387,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_program.go",
-      "sha256": "106a9343daf5882616e7cf09de06dce947edcec6be9bea82fd574dfc7150f495"
+      "sha256": "4ab7536994879c2ddf2a4cc36f9fa8b1298427b8971f3e9c927d2d01e86f5bac"
     },
     {
       "path": "internal/gameplay/rules/original_ai_record_identity.go",
@@ -3399,7 +3399,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_retained_strategy.go",
-      "sha256": "1d4b240eef59b28307dddcd8dc1e3f79ca7d5e03d6d5293c3278c2e997225f53"
+      "sha256": "435bb3a9982bdf591bb2786e2552605fb5c84c8471c013701f5b095edc3e0294"
     },
     {
       "path": "internal/gameplay/rules/original_ai_schema.go",
@@ -3484,6 +3484,10 @@
     {
       "path": "internal/gameplay/rules/retail_runtime.go",
       "sha256": "c11c3025e807268a66788b6bb6a48d1eaceff0745de080db7c6aaeb017e81792"
+    },
+    {
+      "path": "internal/gameplay/rules/retained_composition_cache.go",
+      "sha256": "f5de2c60ddcb2005b8c600e2130676528acbef27d0fac35356cd3ba783ff1510"
     },
     {
       "path": "internal/gameplay/rules/rules.go",

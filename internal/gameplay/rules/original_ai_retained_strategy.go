@@ -118,7 +118,7 @@ func (p *OriginalAIProgram) AdvanceRetainedStrategy(previous OriginalAIRetainedS
 	if err != nil {
 		return OriginalAIRetainedStrategy{}, nil, err
 	}
-	result, err := p.Strategy(next.Base, next.Overlays)
+	result, err := p.retainedFields(next)
 	if err != nil {
 		return OriginalAIRetainedStrategy{}, nil, err
 	}

@@ -20,6 +20,42 @@ func retainedStrategyProgram(t *testing.T) *OriginalAIProgram {
 	}
 	return program
 }
+func TestRepeatedRetainedCompositionOwnsVisibleResults(t *testing.T) {
+	p := retainedStrategyProgram(t)
+	key, e := p.NewRetainedStrategy("BASE")
+	if e != nil {
+		t.Fatal(e)
+	}
+	key.Overlays = []string{"ATTACK", "RECOVER"}
+	want, e := p.Strategy(key.Base, key.Overlays)
+	if e != nil {
+		t.Fatal(e)
+	}
+	run := func() {
+		next, r, e := p.AdvanceRetainedStrategy(key, nil)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if s, _ := r.Scalar("SciencePercent"); s != "10" {
+			t.Fatal(s)
+		}
+		next.Overlays[0] = "changed"
+		*r = OriginalAIEffectiveRecord{}
+	}
+	run()
+	if n := testing.AllocsPerRun(25, run); n > 16 {
+		t.Fatalf("recomposed retained fields: %.0f allocations", n)
+	}
+	_, got, e := p.AdvanceRetainedStrategy(key, nil)
+	if e != nil || !reflect.DeepEqual(got, want) {
+		t.Fatal("cache corrupted")
+	}
+	key.Overlays[0] = "absent"
+	if _, _, e := p.AdvanceRetainedStrategy(key, nil); e == nil {
+		t.Fatal("same slice with foreign overlay accepted")
+	}
+}
+
 func TestRetainedNativeStrategyMergesIntoPreviousNotReinitializedBase(t *testing.T) {
 	p := retainedStrategyProgram(t)
 	state, err := p.NewRetainedStrategy("BASE")
