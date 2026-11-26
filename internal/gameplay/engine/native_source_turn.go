@@ -414,7 +414,18 @@ func enterNativeSourceFrameContext(ctx context.Context, state *State, stage Nati
 	next.EnteredRevision, next.EnteredSequence = state.Revision, state.EventSequence
 	candidate := *state
 	candidate.NativeSourceTurn = &next
-	if err := validateNativeSourceTurn(candidate, runtime); err != nil {
+	// No writer or borrowed checkpoint after the full ingress check. Reuse
+	// only its scheduler result, and only for a one-counter header delta.
+	var err error
+	if generationOnlyCallbackAdvance(*state, &next) {
+		err = validateNativeSourceTurnBeforeScheduler(candidate, runtime)
+		if err == nil {
+			err = validateNativeSourceTurnAfterScheduler(candidate, runtime)
+		}
+	} else {
+		err = validateNativeSourceTurn(candidate, runtime)
+	}
+	if err != nil {
 		return err
 	}
 	state.NativeSourceTurn = &next
@@ -428,6 +439,25 @@ func enterNativeSourceFrameContext(ctx context.Context, state *State, stage Nati
 		}
 	}
 	return nil
+}
+
+func generationOnlyCallbackAdvance(state State, next *NativeSourceTurnState) bool {
+	old := state.NativeSourceTurn
+	if old == nil || next == nil || old.Stage != NativeSourceStageCallback || old.Generation <= 1 || old.Generation == math.MaxUint64 || old.Events == nil || old.Events.Current == nil {
+		return false
+	}
+	// Only scheduler event callbacks have been audited here. In particular,
+	// the transient PlayerBegin cursor is bound to its exact generation.
+	switch old.Events.Current.Kind {
+	case NativeSourceEventBeginScheduler, NativeSourceEventProcessMatches:
+	default:
+		return false
+	}
+	// Compare the complete header, not a revision token. In particular the
+	// actor, entered revision/sequence, and exact event/queue are unchanged.
+	want := *old
+	want.Generation++
+	return want == *next && schedulerHistoryHasOnlyGenerationBounds(state)
 }
 
 // The ordinary resolver's scheduling target is NOT the current source body

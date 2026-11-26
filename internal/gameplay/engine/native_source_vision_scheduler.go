@@ -27,10 +27,20 @@ func isVisionEvent(k NativeSourceEventKind) bool {
 // Current/queue. Never generalize their validation to a later candidate.
 func visionSchedulerHistoryStable(s State) bool {
 	h := s.NativeSourceTurn
-	if h == nil || h.Events == nil || h.Scheduler == nil || len(s.Proposals) != 0 {
+	if h == nil || h.Events == nil {
 		return false
 	}
 	if e := h.Events.Current; e == nil || !isVisionEvent(e.Kind) || e.Callback != NativeSourceCallbackUnitVision {
+		return false
+	}
+	return schedulerHistoryHasOnlyGenerationBounds(s)
+}
+
+// Pending execution and diplomacy may depend on the exact current event or
+// generation. Other scheduler references constrain it as an upper bound.
+func schedulerHistoryHasOnlyGenerationBounds(s State) bool {
+	h := s.NativeSourceTurn
+	if h == nil || h.Events == nil || h.Scheduler == nil || len(s.Proposals) != 0 {
 		return false
 	}
 	for _, e := range h.Events.Queue {
