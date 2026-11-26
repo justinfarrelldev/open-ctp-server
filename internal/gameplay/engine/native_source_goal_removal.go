@@ -2,7 +2,7 @@ package engine
 
 import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+
 	"reflect"
 )
 
@@ -18,7 +18,7 @@ type NativeSourceGoalRemoval struct {
 func (p *NativeSourceGoalRemoval) UnmarshalJSON(raw []byte) error {
 	return decodePhysicalOrderObject(raw, map[string]any{"goal_id": &p.GoalID, "callback": &p.Callback, "previous_digest": &p.PreviousDigest})
 }
-func nativeSourceGoalRemovalSet(state State, actor string, w *NativeSourceSchedulerWork, r *rules.RuntimeRules) (map[string]bool, error) {
+func (v *nativeSchedulerReferenceValidator) goalRemovalSet(w *NativeSourceSchedulerWork) (map[string]bool, error) {
 	out := map[string]bool{}
 	if w.Matching == nil {
 		return out, nil
@@ -27,7 +27,7 @@ func nativeSourceGoalRemovalSet(state State, actor string, w *NativeSourceSchedu
 		return nil, ErrNativeSourceFrameUnavailable
 	}
 	for _, entry := range w.GoalRemovals {
-		if err := validateNativeSchedulerDataReference(state, entry.Callback, actor, r); err != nil {
+		if err := v.validate(entry.Callback); err != nil {
 			return nil, err
 		}
 		if !physicalBodyToken(entry.GoalID) || entry.PreviousDigest == "" {

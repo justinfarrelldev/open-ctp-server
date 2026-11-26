@@ -218,6 +218,12 @@ func (s *nativeSourceResolutionSession) sortNativeSourceRetainedCity(ref NativeS
 }
 
 func nativeSourceSortSchedule(ctx context.Context, state State, actor string, w *NativeSourceSchedulerWork, r *rules.RuntimeRules) (*retail.Schedule, error) {
+	v := nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(state, actor, r), work: w}
+	return v.sortSchedule(ctx)
+}
+
+func (v *nativeMatchingWorkValidation) sortSchedule(ctx context.Context) (*retail.Schedule, error) {
+	w, state, actor, r := v.work, v.state, v.actor, v.runtime
 	p := w.Sort
 	if p == nil {
 		return nil, ErrNativeSourceFrameUnavailable
@@ -225,7 +231,7 @@ func nativeSourceSortSchedule(ctx context.Context, state State, actor string, w 
 	if w.Matching != nil && p.Callback.FrameGeneration > w.Matching.Callback.FrameGeneration && p.PreviousDigest != w.Matching.Digest {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	if err := validateNativeSchedulerDataReference(state, p.Callback, actor, r); err != nil {
+	if err := v.validate(p.Callback); err != nil {
 		return nil, err
 	}
 	pass, err := retail.ReadSchedulePass(p.Checkpoint, p.Digest)
@@ -261,7 +267,16 @@ func nativeSourceSortSchedule(ctx context.Context, state State, actor string, w 
 	if !completed || p.Callback.FrameGeneration <= completedGeneration {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	old, err := nativeSourceMatchingSchedule(ctx, state, actor, previous, r)
+	// DecodeSchedule above calls ctx.Err. A borrowed context can mutate the
+	// original state there; only the background slot scan can reuse history.
+	var old *retail.Schedule
+	if ctx != context.Background() {
+		old, err = nativeSourceMatchingSchedule(ctx, state, actor, previous, r)
+	} else if v.prior != nil && v.previous == previous {
+		old = v.prior
+	} else {
+		old, err = v.matchingSchedule(ctx, previous)
+	}
 	if err != nil {
 		return nil, err
 	}

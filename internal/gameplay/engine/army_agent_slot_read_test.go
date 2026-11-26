@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-func TestEstablishedArmyAgentSlotSharesItsActorRead(t *testing.T) {
+func establishedSlotState(t *testing.T) State {
+	t.Helper()
 	path := os.Getenv("CTP_ESTABLISHED_MOVE_CAPTURE")
 	if path == "" {
 		t.Skip("set rev97 established capture")
@@ -19,6 +20,10 @@ func TestEstablishedArmyAgentSlotSharesItsActorRead(t *testing.T) {
 	if err = json.Unmarshal(raw, &s); err != nil {
 		t.Fatal(err)
 	}
+	return s
+}
+func TestEstablishedArmyAgentSlotSharesItsActorRead(t *testing.T) {
+	s := establishedSlotState(t)
 	r, err := runtimeRulesForState(s)
 	if err != nil {
 		t.Fatal(err)

@@ -642,7 +642,7 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 			return fmt.Errorf("source bounded selection lost its single invariant task proof")
 		}
 	}
-	removedGoals, err := nativeSourceGoalRemovalSet(state, actor, work, r)
+	removedGoals, err := refs.goalRemovalSet(work)
 	if err != nil {
 		return err
 	}
@@ -654,7 +654,7 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 	}
 	projection := cp
 	if work.Sort != nil {
-		sorted, err := nativeSourceSortSchedule(context.Background(), state, actor, work, r)
+		sorted, err := validation.sortSchedule(context.Background())
 		if err != nil {
 			return err
 		}

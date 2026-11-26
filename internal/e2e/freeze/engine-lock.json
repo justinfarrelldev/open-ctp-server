@@ -2211,7 +2211,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_goal_removal.go",
-      "sha256": "6124112ed9fbb62d4a541c695c8d95583214329d431d3e7d7b2b07a0529b9420"
+      "sha256": "863b0b8a2a902daf480649f0bf18d32710dad3e8bba7a0144005ce0e56b36787"
     },
     {
       "path": "internal/gameplay/engine/native_source_goody_hut.go",
@@ -2283,7 +2283,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_match_sort.go",
-      "sha256": "9ec8c2af04cffda310b18d9275282f472aa6a7658591a64bae957e3c2de82f8f"
+      "sha256": "8956f74b68a8aa38bdbb5c0fbcdffa71affa42156ca7b31f32134052bcf6ce40"
     },
     {
       "path": "internal/gameplay/engine/native_source_matched_clear.go",
@@ -2327,7 +2327,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_pass.go",
-      "sha256": "bf4b7292f283a69a5149730ac477bc260dce01ec590ef7fde90eb34de4401ccf"
+      "sha256": "5178cf160b5c4d36fcaea824f8f549a475e97c4f69c641fe26651ca9fd220bdb"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_ruin_followup.go",
