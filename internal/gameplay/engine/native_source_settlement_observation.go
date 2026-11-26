@@ -9,13 +9,38 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
+// The row indices and sight belong to one read of one actor, never a later
+// callback or a command application (even at the same revision).
+type nativeSettlementCapture struct {
+	retail.SettlementObservation
+	visible  map[string]bool
+	tileRows []int
+}
+
+func (f nativeSettlementCapture) sightFor(ctx context.Context, s State, actor string) map[string]bool {
+	if ctx != context.Background() {
+		return MovementSight(s, actor, true)
+	}
+	return f.visible
+}
+
+// Background settlement reads have no borrowed cancellation checkpoints. For
+// any other context retain the original tile order, including hidden rows at
+// which Err may revoke the operation or change a subsequent live read.
+func (f nativeSettlementCapture) rowsFor(ctx context.Context, s State) (int, []int) {
+	if ctx != context.Background() {
+		return len(s.Tiles), nil
+	}
+	return len(f.tileRows), f.tileRows
+}
+
 // Numeric AI001/020 observer input, NOT private SettleMap cache/body authority.
 // Current terrain/cities are refreshed ONLY inside the same actual geometric
 // sight used by the viewer. Other OWN fog is conservative last-seen memory even
 // at the same turn: turn equality alone does not prove current observation.
 // MovementSight is NOT substituted for source sticky city-visibility history.
-func nativeSourceSettlementObservation(ctx context.Context, state State, actor string, r *rules.RuntimeRules) (retail.SettlementObservation, error) {
-	var frame retail.SettlementObservation
+func nativeSourceSettlementObservation(ctx context.Context, state State, actor string, r *rules.RuntimeRules) (nativeSettlementCapture, error) {
+	var frame nativeSettlementCapture
 	if ctx == nil || actor == "" || r == nil || state.Topology == nil {
 		return frame, ErrNativeSourceFrameUnavailable
 	}
@@ -32,10 +57,11 @@ func nativeSourceSettlementObservation(ctx context.Context, state State, actor s
 	if err := rules.ValidateCityTerritory(r.CityTerritory); err != nil {
 		return frame, err
 	}
-	visible := MovementSight(state, actor, true)
+	world := movementSightCache.world(state, sightOverrides(state))
+	visible := world.query(state, actor, true)
+	frame.visible = visible
 	rows := []FogObservation{}
-	wanted := map[string]bool{}
-	remembered := map[string]bool{}
+	geometryIDs := map[string]bool{}
 	for _, seen := range state.Fog {
 		if seen.PlayerID != actor {
 			continue
@@ -43,13 +69,12 @@ func nativeSourceSettlementObservation(ctx context.Context, state State, actor s
 		if err := ctx.Err(); err != nil {
 			return frame, err
 		}
-		if remembered[seen.TileID] || seen.Turn < 1 || seen.Turn > state.Phase.Turn {
+		if geometryIDs[seen.TileID] || seen.Turn < 1 || seen.Turn > state.Phase.Turn {
 			return frame, fmt.Errorf("invalid own settlement observation")
 		}
-		remembered[seen.TileID] = true
+		geometryIDs[seen.TileID] = true
 		if !visible[seen.TileID] {
 			rows = append(rows, seen)
-			wanted[seen.TileID] = true
 		}
 	}
 	currentCities := map[string]City{}
@@ -67,14 +92,23 @@ func nativeSourceSettlementObservation(ctx context.Context, state State, actor s
 			return frame, fmt.Errorf("duplicate authorized settlement city site")
 		}
 		currentCities[city.TileID] = city
-		wanted[city.TileID] = true
+		geometryIDs[city.TileID] = true
 	}
 	points := map[string][2]int{}
-	for _, tile := range state.Tiles {
+	if ctx == context.Background() {
+		frame.tileRows = orderedObserverRows(state, world, visible, geometryIDs)
+	}
+	count, indices := frame.rowsFor(ctx, state)
+	for i := 0; i < count; i++ {
+		index := i
+		if indices != nil {
+			index = indices[i]
+		}
+		tile := state.Tiles[index]
 		if err := ctx.Err(); err != nil {
 			return frame, err
 		}
-		if !wanted[tile.ID] && !visible[tile.ID] {
+		if !visible[tile.ID] && !geometryIDs[tile.ID] {
 			continue
 		}
 		if _, duplicate := points[tile.ID]; duplicate || tile.X < 0 || tile.Y < 0 || tile.X >= frame.Grid.Width || tile.Y >= frame.Grid.Height {
@@ -202,8 +236,8 @@ func nativeSettlementTerrainDomain(id string, r *rules.RuntimeRules) (land, know
 // Derive the ordinary site's observed geometry before applying score, spacing
 // and goal quotas. Checking only the winners lets an unusable winner displace
 // an eligible runner-up. Hidden owner/influence and foreign centers never enter.
-func nativeSettlementOpenSites(ctx context.Context, state State, actor string, frame retail.SettlementObservation) (map[string]bool, error) {
-	visible := MovementSight(state, actor, true)
+func nativeSettlementOpenSites(ctx context.Context, state State, actor string, frame nativeSettlementCapture) (map[string]bool, error) {
+	visible := frame.sightFor(ctx, state, actor)
 	adjacent := make(map[[2]int]bool)
 	for _, city := range frame.Cities {
 		if err := ctx.Err(); err != nil {
@@ -221,11 +255,16 @@ func nativeSettlementOpenSites(ctx context.Context, state State, actor string, f
 		}
 	}
 	open := make(map[string]bool, len(visible))
-	for i := range state.Tiles {
+	count, indices := frame.rowsFor(ctx, state)
+	for i := 0; i < count; i++ {
+		index := i
+		if indices != nil {
+			index = indices[i]
+		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		t := &state.Tiles[i]
+		t := &state.Tiles[index]
 		if visible[t.ID] && t.OwnerID == "" && t.InfluenceCityID == "" && !adjacent[[2]int{t.X, t.Y}] {
 			open[t.ID] = true
 		}

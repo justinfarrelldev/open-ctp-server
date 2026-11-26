@@ -93,8 +93,12 @@ func ObserverTileRows(state State, player string, memory map[string]int) (map[st
 			break
 		}
 	}
+	return visible, orderedObserverRows(state, world, visible, memory)
+}
+
+func orderedObserverRows[T any](state State, world *sightWorld, visible map[string]bool, memory map[string]T) []int {
 	if len(visible) == 0 && len(memory) == 0 {
-		return visible, nil
+		return nil
 	}
 	rows := make([]int, 0, min(len(state.Tiles), max(len(visible), len(memory))))
 	// Unique IDs suffice: coordinate aliases remain distinct rows. For dense
@@ -118,7 +122,7 @@ func ObserverTileRows(state State, player string, memory map[string]int) (map[st
 			}
 		}
 	}
-	return visible, rows
+	return rows
 }
 
 func (world *sightWorld) query(state State, player string, globalRadar bool) map[string]bool {

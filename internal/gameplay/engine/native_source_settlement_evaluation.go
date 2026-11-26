@@ -174,7 +174,7 @@ func (s *nativeSourceResolutionSession) evaluateNativeSourceSettlementGoal(ref N
 	if !known {
 		return nil, false, ErrNativeSourceFrameUnavailable
 	}
-	sight := MovementSight(*s.state, s.actor, true)
+	sight := frame.sightFor(s.ctx, *s.state, s.actor)
 	if !nativeObservedFoundingSite(*s.state, sight, s.actor, target) {
 		return nil, true, s.ctx.Err()
 	}
@@ -182,7 +182,7 @@ func (s *nativeSourceResolutionSession) evaluateNativeSourceSettlementGoal(ref N
 	if !known || land != (definition.Targets == retail.GoalTargetSettleLand) {
 		return nil, true, s.ctx.Err()
 	}
-	if retail.SettlementExcludedByCurrentCity(frame, goal.X, goal.Y) {
+	if retail.SettlementExcludedByCurrentCity(frame.SettlementObservation, goal.X, goal.Y) {
 		return nil, true, s.ctx.Err()
 	}
 	evaluation, err := s.observeNativeSourceSettlementEvaluation(ref, goal, definition, frame)
@@ -194,7 +194,7 @@ func (s *nativeSourceResolutionSession) evaluateNativeSourceSettlementGoal(ref N
 
 // Called only by the source BeginScheduler PRIMARY on an owned trial. Uses
 // retained Map output and current authorized settlement/choke facts.
-func (s *nativeSourceResolutionSession) observeNativeSourceSettlementEvaluation(ref NativeSourceCallbackReference, goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy, frame retail.SettlementObservation) (*NativeSourceGoalEvaluation, error) {
+func (s *nativeSourceResolutionSession) observeNativeSourceSettlementEvaluation(ref NativeSourceCallbackReference, goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy, frame nativeSettlementCapture) (*NativeSourceGoalEvaluation, error) {
 	if err := s.ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -234,7 +234,7 @@ func (s *nativeSourceResolutionSession) observeNativeSourceSettlementEvaluation(
 			break
 		}
 	}
-	if tileID == "" || cell.ValueIncomplete || !MovementSight(*s.state, s.actor, true)[tileID] {
+	if tileID == "" || cell.ValueIncomplete || !frame.sightFor(s.ctx, *s.state, s.actor)[tileID] {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	cells := []retail.ChokeObservedCell{}
@@ -279,7 +279,7 @@ func (s *nativeSourceResolutionSession) observeNativeSourceSettlementEvaluation(
 	if err != nil {
 		return nil, err
 	}
-	value, err := nativeObservedSettlementFootprint(s.ctx, frame, area, goal.X, goal.Y, distance, water)
+	value, err := nativeObservedSettlementFootprint(s.ctx, frame.SettlementObservation, area, goal.X, goal.Y, distance, water)
 	if err != nil {
 		return nil, err
 	}

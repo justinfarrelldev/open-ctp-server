@@ -165,7 +165,7 @@ func nativeSettlementRetainedSites(slot NativeSourceSchedulerSlot, candidates []
 
 // Both the governor and target producer must rank the same current footprint,
 // including the active strategy's city penalty and the historical envelope.
-func nativeSettlementScoredSites(ctx context.Context, state State, actor string, frame retail.SettlementObservation, bounds retail.EmpireBoundsCheckpoint, strategy *rules.OriginalAIEffectiveRecord) ([]retail.SettlementCandidate, retail.SettlementPolicy, error) {
+func nativeSettlementScoredSites(ctx context.Context, state State, actor string, frame nativeSettlementCapture, bounds retail.EmpireBoundsCheckpoint, strategy *rules.OriginalAIEffectiveRecord) ([]retail.SettlementCandidate, retail.SettlementPolicy, error) {
 	var p retail.SettlementPolicy
 	var err error
 	p.MinimumScore, err = nativeSettlementScalar(strategy, "MinSettleScore")
@@ -184,7 +184,7 @@ func nativeSettlementScoredSites(ctx context.Context, state State, actor string,
 	if err != nil {
 		return nil, p, err
 	}
-	cs, err := retail.EvaluateSettlementCandidates(ctx, frame, area, p.MinimumDistance)
+	cs, err := retail.EvaluateSettlementCandidates(ctx, frame.SettlementObservation, area, p.MinimumDistance)
 	if err != nil {
 		return nil, p, err
 	}

@@ -81,7 +81,7 @@ func nativeSettlementInventory(state State, actor string, r *rules.RuntimeRules,
 	return landOnly, waterOnly, both
 }
 
-func nativeGovernorSettlementSites(ctx context.Context, state State, player Player, r *rules.RuntimeRules, frame retail.SettlementObservation, best rules.RuntimeNativeUnitSettlement) (int64, int64, error) {
+func nativeGovernorSettlementSites(ctx context.Context, state State, player Player, r *rules.RuntimeRules, frame nativeSettlementCapture, best rules.RuntimeNativeUnitSettlement) (int64, int64, error) {
 	idx := *player.NativeIndex
 	slot := state.NativeSourceTurn.Scheduler.Slots[idx]
 	hasSite := func(g NativeSourceGoal) bool { return g.SettlementValue != nil }
