@@ -28,7 +28,7 @@ func TestBatchCanonicalStateAdmission(t *testing.T) {
 			s := testState()
 			tc.change(&s)
 			want, oldErr := engine.CanonicalStateJSON(s)
-			encode, err := engine.PrepareBatchStateJSON(s)
+			encode, err := engine.PrepareBatchStateSnapshot(s)
 			if tc.name != "valid" {
 				if oldErr == nil || err == nil || oldErr.Error() != err.Error() || encode != nil {
 					t.Fatalf("old %v, batch %v", oldErr, err)
@@ -38,7 +38,7 @@ func TestBatchCanonicalStateAdmission(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := encode()
+			got, err := encode.CanonicalJSON()
 			if err != nil || !bytes.Equal(want, got) {
 				t.Fatalf("final canonical mismatch: %v", err)
 			}
@@ -60,10 +60,10 @@ func BenchmarkBatchWorldEncoding(b *testing.B) {
 					if mode == "eager" {
 						_, err = engine.CanonicalStateJSON(s)
 					} else {
-						var encode func() ([]byte, error)
-						encode, err = engine.PrepareBatchStateJSON(s)
+						var encode *engine.BatchStateSnapshot
+						encode, err = engine.PrepareBatchStateSnapshot(s)
 						if err == nil && i == 4 {
-							_, err = encode()
+							_, err = encode.CanonicalJSON()
 						}
 					}
 					if err != nil {

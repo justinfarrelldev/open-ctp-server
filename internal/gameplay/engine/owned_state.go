@@ -29,6 +29,10 @@ func cloneOwnedState(state State) (State, error) {
 	if err := ValidateState(state); err != nil {
 		return State{}, err
 	}
+	return copyAndNormalizeState(state)
+}
+
+func copyAndNormalizeState(state State) (State, error) {
 	next, err := copyOwnedStateFields(state)
 	if err != nil {
 		return State{}, err

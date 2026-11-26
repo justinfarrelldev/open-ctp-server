@@ -289,11 +289,11 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	}
 	meter.step(&meter.metric.Persistence)
 	var nextJSON []byte
-	var encodeWorld func() ([]byte, error)
+	var frontier *engine.BatchStateSnapshot
 	if s.batch == nil {
 		nextJSON, err = engine.CanonicalStateJSON(next)
 	} else {
-		encodeWorld, err = engine.PrepareBatchStateJSON(next)
+		frontier, err = engine.PrepareBatchStateSnapshot(next)
 	}
 	if err != nil {
 		return Result{}, fmt.Errorf("encoding gameplay state: %w", err)
@@ -325,7 +325,10 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	if s.batch == nil {
 		err = store.PersistCommandInTxContext(ctx, tx, aggregate.Revision, after, receipt, persistedEvents, exploration...)
 	} else {
-		err = s.batch.writes.Append(ctx, aggregate.Revision, after, encodeWorld, receipt, persistedEvents, exploration...)
+		if err := validateBatchFrontier(after, next); err != nil {
+			return Result{}, err
+		}
+		err = s.batch.writes.Append(ctx, aggregate.Revision, after, frontier.CanonicalJSON, receipt, persistedEvents, exploration...)
 	}
 	if err != nil {
 		if errors.Is(err, store.ErrStaleRevision) {
@@ -351,7 +354,8 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	}
 	if s.batch != nil {
 		s.batch.aggregate = after
-		s.batch.next = next
+		s.batch.frontier = frontier
+		s.batch.due = dueAIPlayersForState(request.GameID, next)
 	} else if err := tx.Commit(); err != nil {
 		return Result{}, fmt.Errorf("finalizing gameplay command: %w", err)
 	}

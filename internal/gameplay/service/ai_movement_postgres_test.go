@@ -149,19 +149,19 @@ func TestLockedAIMovementPostgres(t *testing.T) {
 			t.Fatal(e)
 		}
 		base := a.Revision
-		state, e := engine.DecodeCanonicalStateJSON(a.CanonicalStateJSON)
+		frontier, e := engine.DecodeBatchStateSnapshot(a.CanonicalStateJSON)
 		if e != nil {
 			t.Fatal(e)
 		}
 		local := *svc
-		local.batch = &aiCommandBatch{tx: tx, aggregate: a, next: state, writes: store.NewCommandBatch(tx, a)}
+		local.batch = &aiCommandBatch{tx: tx, aggregate: a, frontier: frontier, writes: store.NewCommandBatch(tx, a)}
 		for i, y := range []int{10, 50} {
 			if _, e = local.ExecuteAICommand(ctx, "account-9", moveRequest(base+int64(i), x, y)); e != nil {
 				t.Fatal(e)
 			}
 		}
 		if stale { // Stage a valid advance inside the lock, invalidating Flush's SQL predecessor.
-			tx.MustExec(`UPDATE world_turn_heads SET batch_base_revision=$1,revision=$2,last_event_sequence=$3 WHERE game_id=44`, base, local.batch.next.Revision, local.batch.next.EventSequence)
+			tx.MustExec(`UPDATE world_turn_heads SET batch_base_revision=$1,revision=$2,last_event_sequence=$3 WHERE game_id=44`, base, local.batch.aggregate.Revision, local.batch.aggregate.LastEventSequence)
 			if _, e = local.batch.writes.Flush(ctx); !errors.Is(e, store.ErrStaleRevision) {
 				t.Fatalf("stale CAS: %v", e)
 			}
@@ -187,7 +187,11 @@ func TestLockedAIMovementPostgres(t *testing.T) {
 		published.Publish(token, after)
 		// Reconstruct against ordinary canonical encoding of the typed engine
 		// result, independent of the batch encoder and the SQL patch codec.
-		after.CanonicalStateJSON, e = engine.CanonicalStateJSON(local.batch.next)
+		owned, e := local.batch.readOwned(44)
+		if e != nil {
+			t.Fatal(e)
+		}
+		after.CanonicalStateJSON, e = engine.CanonicalStateJSON(owned)
 		if e != nil {
 			t.Fatal(e)
 		}

@@ -17,7 +17,8 @@ import (
 type aiCommandBatch struct {
 	tx        *sqlx.Tx
 	aggregate store.Aggregate
-	next      engine.State
+	frontier  *engine.BatchStateSnapshot
+	due       []dueAIPlayer
 	writes    *store.CommandBatch
 }
 
@@ -25,13 +26,24 @@ func (b *aiCommandBatch) readOwned(gameID int64) (engine.State, error) {
 	if gameID != b.aggregate.GameID {
 		return engine.State{}, commandError(403, "invalid AI batch scope")
 	}
-	if b.next.Revision != b.aggregate.Revision || b.next.EventSequence != b.aggregate.LastEventSequence {
-		return engine.State{}, codedError(409, "revision_conflict", "AI batch frontier changed")
+	state, err := b.frontier.ReadOwned()
+	if err != nil {
+		return engine.State{}, err
 	}
-	if b.next.AIControl != nil && b.next.AIControl.GameID != gameID {
-		return engine.State{}, commandError(422, "private AI controller game identity mismatch")
+	if err := validateBatchFrontier(b.aggregate, state); err != nil {
+		return engine.State{}, err
 	}
-	return engine.CloneCanonicalState(b.next)
+	return state, nil
+}
+
+func validateBatchFrontier(a store.Aggregate, state engine.State) error {
+	if state.Revision != a.Revision || state.EventSequence != a.LastEventSequence {
+		return codedError(409, "revision_conflict", "AI batch frontier changed")
+	}
+	if state.AIControl != nil && state.AIControl.GameID != a.GameID {
+		return commandError(422, "private AI controller game identity mismatch")
+	}
+	return nil
 }
 
 type BatchedAIDriver struct {
@@ -69,7 +81,11 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 	if aggregate.Revision != revision {
 		return ai.Result{}, codedError(409, "revision_conflict", "gameplay revision is stale")
 	}
-	state, err := engine.DecodeCanonicalStateJSON(aggregate.CanonicalStateJSON)
+	frontier, err := engine.DecodeBatchStateSnapshot(aggregate.CanonicalStateJSON)
+	if err != nil {
+		return ai.Result{}, err
+	}
+	state, err := frontier.ReadOwned()
 	if err != nil {
 		return ai.Result{}, err
 	}
@@ -79,7 +95,7 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 		}
 		return d.single.Drive(ctx, gameID, actor, revision)
 	}
-	batch := &aiCommandBatch{tx: tx, aggregate: aggregate, next: state, writes: store.NewCommandBatch(tx, aggregate)}
+	batch := &aiCommandBatch{tx: tx, aggregate: aggregate, frontier: frontier, due: dueAIPlayersForState(gameID, state), writes: store.NewCommandBatch(tx, aggregate)}
 	local := *d.service
 	local.batch = batch
 	local.AfterCommit = nil
@@ -99,7 +115,7 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 	// Yield on player handoff (including human diplomatic initiative), game
 	// end, replay, or the bound so one country cannot monopolize the worker.
 	for result.Commands < 8 {
-		due := dueAIPlayersForState(gameID, batch.next)
+		due := batch.due
 		if len(due) != 1 || due[0].PlayerID != actor {
 			break
 		}
