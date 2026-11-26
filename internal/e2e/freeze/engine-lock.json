@@ -2627,7 +2627,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_squad_changes.go",
-      "sha256": "ddd033b2211c1d86757319e0a0ac10b76177b70a1d8313a46d5e4496258fea99"
+      "sha256": "3bc3075d6456fdbc4a539c29cdcb6b55b44b94433112b9dc4ead2fad1bcf9a90"
     },
     {
       "path": "internal/gameplay/engine/native_source_squad_entry.go",

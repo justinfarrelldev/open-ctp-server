@@ -121,6 +121,34 @@ func (v *nativeSchedulerReferenceValidator) validateSquadClassReference(ref Nati
 	return nil
 }
 
+func validateSquadChangeGoals(state State, actor string, r *rules.RuntimeRules, goals []NativeSourceGoal, work *NativeSourceSchedulerWork) error {
+	// No callbacks or writes during this actor's ordered goal scan.
+	refs := newNativeSchedulerReferenceValidator(state, actor, r)
+	prep := &nativeExploreStaticPreparation{runtime: r, rulesHash: state.Rules.ContentHash}
+	for _, goal := range goals {
+		if !nativeSourceUnrankedGoal(goal) {
+			var err error
+			switch e := goal.Evaluation; {
+			case e != nil && e.Explore != nil:
+				err = validateNativeSourceExploreDecisionWithRefs(goal, prep, refs)
+			case e != nil && e.Hut != nil:
+				err = validateNativeSourceHutDecision(goal, prep, refs)
+			case e != nil && e.City != nil:
+				err = prep.validateCityEvaluation(goal, refs)
+			default:
+				err = validateNativeSourceSettlementEvaluationWithRefs(goal, prep, refs)
+			}
+			if err != nil {
+				return err
+			}
+		}
+		if goal.Evaluation.Unavailable == "unjoined-city-map" && !nativeSourceCityEvaluationPrecedesCurrentAgents(goal.Evaluation.Callback, work) {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+	}
+	return nil
+}
+
 func (s *nativeSourceResolutionSession) processNativeSourceSquads(ref NativeSourceCallbackReference) error {
 	if err := s.check(); err != nil {
 		return err
@@ -158,27 +186,8 @@ func (s *nativeSourceResolutionSession) processNativeSourceSquads(ref NativeSour
 			return fmt.Errorf("retained squads actor=%s round=%d invocation=%d callback=%s: %w", s.actor, ref.PlayerRound, ref.ParticipantInvocation, ref.Callback, err)
 		}
 	}
-	for _, goal := range slot.Goals {
-		if !nativeSourceUnrankedGoal(goal) {
-			if goal.Evaluation != nil && goal.Evaluation.Explore != nil {
-				if err := validateNativeSourceExploreDecision(*s.state, s.actor, goal, s.runtime); err != nil {
-					return err
-				}
-			} else if goal.Evaluation != nil && goal.Evaluation.Hut != nil {
-				if err := validateNativeSourceHutDecision(goal, nil, newNativeSchedulerReferenceValidator(*s.state, s.actor, s.runtime)); err != nil {
-					return err
-				}
-			} else if goal.Evaluation != nil && goal.Evaluation.City != nil {
-				if err := validateNativeSourceCityEvaluation(*s.state, s.actor, goal, s.runtime); err != nil {
-					return err
-				}
-			} else if err := validateNativeSourceSettlementEvaluation(*s.state, s.actor, goal, s.runtime); err != nil {
-				return err
-			}
-		}
-		if goal.Evaluation.Unavailable == "unjoined-city-map" && !nativeSourceCityEvaluationPrecedesCurrentAgents(goal.Evaluation.Callback, work) {
-			return ErrNativeSourceTurnCallbacksUnavailable
-		}
+	if err := validateSquadChangeGoals(*s.state, s.actor, s.runtime, slot.Goals, work); err != nil {
+		return err
 	}
 	if err := s.removeNativeSourceDeadSquads(ref, work); err != nil {
 		return err
