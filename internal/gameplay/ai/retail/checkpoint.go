@@ -57,6 +57,20 @@ func EncodeSchedule(schedule *Schedule) ([]byte, string, error) {
 // large graphs and 10 MiB of their raw keys, independent of game count.
 var decodedSchedules = replaycache.NewTiered[ScheduleCheckpoint](40, 256<<10)
 
+// ReadSchedulePass reads an ordinal, not a validated identity. Sort must
+// check its live event bounds and call DecodeSchedule with its own expected
+// identity. Reuse only a scalar from an exact, previously decoded input.
+func ReadSchedulePass(raw []byte, hash string) (uint64, error) {
+	if cp, ok := decodedSchedules.Get(raw, hash); ok {
+		return cp.Identity.Pass, nil
+	}
+	var cp ScheduleCheckpoint
+	if err := json.Unmarshal(raw, &cp); err != nil {
+		return 0, err
+	}
+	return cp.Identity.Pass, nil
+}
+
 func DecodeSchedule(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity) (*Schedule, error) {
 	if err := scheduleContext(ctx); err != nil {
 		return nil, err

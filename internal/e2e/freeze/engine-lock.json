@@ -623,7 +623,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/checkpoint.go",
-      "sha256": "a8c4cbd108a436f5b137d3856c4107f97f35f38e8b9e8e6a1196057b769b005f"
+      "sha256": "7f295d7e2107b5cc436cd3ba9916ad65173b26130a335e109540d1f99c18a8c7"
     },
     {
       "path": "internal/gameplay/ai/retail/choke.go",
@@ -2275,7 +2275,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_match_sort.go",
-      "sha256": "636a05accfb6670ce940026874f85fc6d7f879747e99b936a4e4b36a94c3f80e"
+      "sha256": "9ec8c2af04cffda310b18d9275282f472aa6a7658591a64bae957e3c2de82f8f"
     },
     {
       "path": "internal/gameplay/engine/native_source_matched_clear.go",

@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
 	"reflect"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
@@ -229,12 +228,12 @@ func nativeSourceSortSchedule(ctx context.Context, state State, actor string, w 
 	if err := validateNativeSchedulerDataReference(state, p.Callback, actor, r); err != nil {
 		return nil, err
 	}
-	var cp retail.ScheduleCheckpoint
-	if err := json.Unmarshal(p.Checkpoint, &cp); err != nil {
+	pass, err := retail.ReadSchedulePass(p.Checkpoint, p.Digest)
+	if err != nil {
 		return nil, err
 	}
 	identity := nativeSourceMatchingIdentity(state, actor, p.Callback)
-	identity.Pass = cp.Identity.Pass
+	identity.Pass = pass
 	if identity.Pass <= p.Callback.EventSerial || identity.Pass >= state.NativeSourceTurn.Events.NextSerial {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
@@ -242,7 +241,7 @@ func nativeSourceSortSchedule(ctx context.Context, state State, actor string, w 
 	if err != nil {
 		return nil, err
 	}
-	cp = schedule.Checkpoint()
+	cp := schedule.Checkpoint()
 	if cp.Done || cp.Pending != nil || cp.Serial != 0 || cp.LastReceipt != nil || len(cp.Input.Initial) > 1 || len(cp.Allocation.Committed) != 0 || len(cp.Allocation.StrengthWrites) != 0 {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
