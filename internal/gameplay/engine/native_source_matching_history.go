@@ -54,7 +54,7 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 	}
 	if len(links) != 0 {
 		first := links[0].previous
-		cp, err := readHumanMatching(context.Background(), first, nativeSourceMatchingIdentity(state, actor, first.Callback))
+		cp, err := v.readHumanPass(context.Background(), first, nativeSourceMatchingIdentity(state, actor, first.Callback))
 		if err != nil {
 			return err
 		}
@@ -94,7 +94,7 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 			if err := v.validateMatchingReference(p); err != nil {
 				return err
 			}
-			if _, err := readHumanMatching(context.Background(), p, nativeSourceMatchingIdentity(state, actor, p.Callback)); err != nil {
+			if _, err := v.readHumanPass(context.Background(), p, nativeSourceMatchingIdentity(state, actor, p.Callback)); err != nil {
 				return err
 			}
 			previous = p.Callback.FrameGeneration

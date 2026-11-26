@@ -582,6 +582,10 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 	if err := validateNativeSourceCoastalMission(state, actor, work, r); err != nil {
 		return err
 	}
+	if work.HumanSort != nil {
+		refs.humanReplay = new(slotHumanReplay)
+		defer func() { refs.humanReplay = nil }()
+	}
 	validation := nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: refs, work: work}
 	if err := validation.validateHistory(); err != nil {
 		return err
@@ -615,7 +619,7 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 		if !known || player.Controller != ControllerHuman || work.Sort != nil {
 			return ErrNativeSourceFrameUnavailable
 		}
-		read, err := readHumanMatching(context.Background(), work.Matching, nativeSourceMatchingIdentity(state, actor, work.Matching.Callback))
+		read, err := refs.readHumanPass(context.Background(), work.Matching, nativeSourceMatchingIdentity(state, actor, work.Matching.Callback))
 		if err != nil {
 			return err
 		}

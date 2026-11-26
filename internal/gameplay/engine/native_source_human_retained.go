@@ -132,7 +132,7 @@ func (v *nativeSchedulerReferenceValidator) readRetainedHumanBegin(ctx context.C
 	if ref.PlayerRound != old.PlayerRound+1 || ref.ParticipantInvocation != old.ParticipantInvocation+1 || ref.FrameTurn < old.FrameTurn || ref.FrameGeneration <= old.FrameGeneration || ref.EventSerial <= old.EventSerial || ref.NativeIdentityHash != old.NativeIdentityHash || ref.RulesHash != old.RulesHash || ref.ProgramHash != old.ProgramHash {
 		return zero, ErrNativeSourceFrameUnavailable
 	}
-	return readHumanMatching(ctx, w.Matching, nativeSourceMatchingIdentity(state, actor, old))
+	return v.readHumanPass(ctx, w.Matching, nativeSourceMatchingIdentity(state, actor, old))
 }
 
 // Source Sort retains cached strength and plan agent order from the actual old
@@ -429,7 +429,7 @@ func (refs *nativeSchedulerReferenceValidator) humanSortTransition(ctx context.C
 		if err := refs.validateMatchingReference(next); err != nil {
 			return zero, err
 		}
-		matched, err := readHumanMatching(ctx, next, identity)
+		matched, err := refs.readHumanPass(ctx, next, identity)
 		if err != nil {
 			return zero, err
 		}

@@ -177,6 +177,7 @@ func newNativeSchedulerReferenceValidator(state State, actor string, runtime *ru
 }
 
 type nativeSchedulerReferenceValidator struct {
+	humanReplay *slotHumanReplay
 	scanProgram *rules.OriginalAIProgram
 	state       State
 	actor       string
