@@ -460,7 +460,10 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 	// completed, non-writing exploration iteration to its immediate successor.
 	// All other branches (notably invalid-goal removal) drop it by default.
 	var previousExplore humanExploreRead
+	var previousFog *exploreFogPrefix
 	for _, goal := range goals {
+		fog := previousFog
+		previousFog = nil
 		readExplore := previousExplore
 		previousExplore = nil
 		if err := s.ctx.Err(); err != nil {
@@ -535,19 +538,12 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 		if !known || definition.Targets != retail.GoalTargetUnexplored {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
-		explored := false
-		for _, seen := range s.state.Fog {
-			if seen.PlayerID != s.actor {
-				continue
-			}
-			tile, known := tileByID(*s.state, seen.TileID)
-			if !known {
-				return ErrNativeSourceFrameUnavailable
-			}
-			if tile.X == goal.X && tile.Y == goal.Y {
-				explored = true
-				break
-			}
+		if fog == nil {
+			fog = newExploreFogPrefix(*s.state, s.actor)
+		}
+		explored, err := fog.explored(goal.X, goal.Y)
+		if err != nil {
+			return err
 		}
 		if explored {
 			if err := s.removeNativeSourceInvalidGoal(ref, slot.Work, goal); err != nil {
@@ -593,6 +589,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 		if err != nil {
 			return err
 		}
+		previousFog = fog
 		goal.Evaluation = &NativeSourceGoalEvaluation{Callback: ref, Unavailable: "unobserved-target", Explore: decision}
 		kept = append(kept, goal)
 	}

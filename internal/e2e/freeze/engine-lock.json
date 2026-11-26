@@ -1310,6 +1310,10 @@
       "sha256": "72fdbabf3950d7bfe460f2580287c695d28f1c192da7e5691eb11f85af35e96c"
     },
     {
+      "path": "internal/gameplay/engine/explore_fog_prefix.go",
+      "sha256": "d9761754358b9b5e9e3e1674ead9dca4868818e292449d95af6cedbc58e3c383"
+    },
+    {
       "path": "internal/gameplay/engine/fiscal_rates.go",
       "sha256": "bf5fc86be4ea144d6a9b14cd7b361bf4d260e757614cb16d4b5d58fa22f32dfc"
     },
@@ -2527,7 +2531,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "eb45060942c701bba1dd03b0ca3a3cefb937598819a527a5e34510025eb13173"
+      "sha256": "fb6668b50a6b30f838d58fc393ea19d354f2383507e9983714739e6821213a7e"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",
