@@ -1331,11 +1331,11 @@
     },
     {
       "path": "internal/gameplay/engine/human_sort_observed_bid_cache.go",
-      "sha256": "b0ec3171b2e9528920e674658e4f1aac6b992201933886d33c6aa7e03f64c60a"
+      "sha256": "55a5e7df216b5137de53817427aa08bdaeabd3be62ea19e2ceb409bf710b1c8d"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance.go",
-      "sha256": "8991e586f7070348c77e353955a1afb59e7a777eefbe384dc05e9750ebd98373"
+      "sha256": "705b321c40658d9b631cd3f5c6b9fbde9668dca07f2d593e48cb963af3c9768f"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance_event.go",

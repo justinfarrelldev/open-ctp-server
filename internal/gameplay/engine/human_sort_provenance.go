@@ -664,25 +664,24 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 	if err != nil {
 		return err
 	}
-	observation, visible, err := p.routeObservation(state, actor)
+	bidInputs := humanSortBidInputs{actor: actor, pin: state.Rules, players: state.Players, provenance: p, runtime: r, squads: input.Squads}
+	read, err := bidInputs.prepareObservation(ctx)
 	if err != nil {
 		return fmt.Errorf("human Sort route observation: %w", err)
 	}
 	var replayRefs *nativeSchedulerReferenceValidator
 	var explore *nativeExploreStaticPreparation
 	var routing *nativeHumanSortRoutePreparation
-	var bidInputs humanSortBidInputs
-	var cached *humanSortObservedBids
+	cached := read.cached
 	// Background replay has no caller callbacks between goals. A live context
 	// can run caller code (even via Err), so retain its fresh per-goal reads.
 	if ctx == context.Background() {
 		replayRefs = newNativeSchedulerReferenceValidator(state, actor, r)
 		replayRefs.bindValidatedCursor(cursor)
-		explore = &nativeExploreStaticPreparation{runtime: r, rulesHash: state.Rules.ContentHash, program: program, goalPolicies: policies}
+		explore = &nativeExploreStaticPreparation{runtime: r, rulesHash: state.Rules.ContentHash, scanProgram: program, program: program, goalPolicies: policies}
 		explore.bindComposedStrategy(program, p.Strategy, strategy)
+		explore.goals = budgets
 		routing = &nativeHumanSortRoutePreparation{}
-		bidInputs = humanSortBidInputs{actor: actor, pin: state.Rules, players: state.Players, provenance: p, runtime: r, squads: input.Squads}
-		cached = bidInputs.lookup()
 	}
 	var goals []retail.AllocationGoal
 	var bids []retail.AllocationBid
@@ -746,7 +745,7 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 			continue
 		}
 		for _, squad := range input.Squads {
-			bid, fresh, err := nativeSourceHumanObservedBid(ctx, observation, visible, p, g, squad, d, strategy, r, routing)
+			bid, fresh, err := nativeSourceHumanObservedBid(ctx, read.observation, read.visible, p, g, squad, d, strategy, r, routing)
 			if err != nil {
 				return fmt.Errorf("retained human source bid %s/%s: %w", g.TypeID, squad.ID, err)
 			}

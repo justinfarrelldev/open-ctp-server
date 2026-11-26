@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"encoding/json"
 	"reflect"
 	"slices"
@@ -31,6 +32,25 @@ type humanSortBidInputs struct {
 	provenance *NativeSourceHumanSortProvenance
 	runtime    *rules.RuntimeRules
 	squads     []retail.AllocationSquad
+}
+
+type historicalBidRead struct {
+	cached      *humanSortObservedBids
+	observation State
+	visible     map[string]bool
+}
+
+// The live fields used to project this historical map are part of the exact
+// key. A successful replay already validated the projection; never build it
+// speculatively on a hit or retain the mutable projected world.
+func (k humanSortBidInputs) prepareObservation(ctx context.Context) (historicalBidRead, error) {
+	if ctx == context.Background() {
+		if e := k.lookup(); e != nil {
+			return historicalBidRead{cached: e}, nil
+		}
+	}
+	observation, visible, err := k.provenance.routeObservation(State{Rules: k.pin, Players: k.players}, k.actor)
+	return historicalBidRead{observation: observation, visible: visible}, err
 }
 
 func (k humanSortBidInputs) lookup() *humanSortObservedBids {

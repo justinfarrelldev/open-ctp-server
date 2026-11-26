@@ -140,6 +140,22 @@ func TestCapturedHumanSortObservedBidReuse(t *testing.T) {
 	if key.lookup() == nil {
 		t.Fatal("no successful bid replay retained")
 	}
+	t.Run("project only on miss", func(t *testing.T) {
+		read, err := key.prepareObservation(context.Background())
+		if err != nil || read.cached == nil || read.observation.Tiles != nil || read.visible != nil {
+			t.Fatal("rebuilt tile projection on exact hit", err)
+		}
+		fresh, err := key.prepareObservation(context.TODO())
+		if err != nil || fresh.cached != nil || len(fresh.observation.Tiles) != len(p.Geometry) {
+			t.Fatal("lost fresh projection", err)
+		}
+		old := p.Geometry[0]
+		p.Geometry[0] = p.Geometry[1]
+		defer func() { p.Geometry[0] = old }()
+		if _, err := key.prepareObservation(context.Background()); err == nil {
+			t.Fatal("accepted duplicate geometry")
+		}
+	})
 	check := func(t *testing.T) {
 		t.Helper()
 		warm, cold := validate(context.Background()), validate(context.TODO())
