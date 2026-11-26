@@ -43,6 +43,10 @@ func DiffRaw(before, after []byte) (Patch, error) {
 			delete(next, name)
 			continue
 		}
+		if sparseAlignedRows(a, b, name, raw, next[name]) {
+			delete(next, name)
+			continue
+		}
 		if err := splitSection(a, name, json.RawMessage(raw)); err != nil {
 			return Patch{}, err
 		}

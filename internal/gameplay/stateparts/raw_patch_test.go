@@ -31,6 +31,68 @@ func TestRawPatchDoesNotExpandUnchangedCells(t *testing.T) {
 	}
 }
 
+func TestSparseEditInsideTileSection(t *testing.T) {
+	var items []string
+	for i := 0; i < 9800; i++ {
+		items = append(items, fmt.Sprintf(`{"id":"tile-%d","env":{"cost":3}}`, i))
+	}
+	doc := func() []byte { return []byte(`{"tiles":[` + strings.Join(items, ",") + `]}`) }
+	base := doc()
+	items[44] = `{"env":{"cost":4},"id":"tile-44"}`
+	next := doc()
+	a, _ := Split(base)
+	b, _ := Split(next)
+	want := Diff(a, b)
+	n := testing.AllocsPerRun(2, func() {
+		got, err := DiffRaw(base, next)
+		if err != nil || !reflect.DeepEqual(want, got) {
+			t.Fatal(got, err)
+		}
+	})
+	t.Logf("%.0f allocations", n)
+	if n > 500 {
+		t.Fatalf("expanded unchanged terrain: %.0f allocations", n)
+	}
+}
+
+func TestSparseEditWithAmbiguousMember(t *testing.T) {
+	for _, items := range []string{`{"id":"same"},{"id":"s\\u0061me"}`, `{"id":"other","\\u0069d":"same"},{"id":"same"}`, `{"id":"same"},{"nested":{"id":"same"}}`, `null,{"id":"same"}`, `{"id":"同"},{"id":"同"}`} {
+		a := []byte(`{"tiles":[` + items + `]}`)
+		b := []byte(strings.Replace(string(a), `"}`, `","changed":true}`, 1))
+		x, _ := Split(a)
+		y, _ := Split(b)
+		got, e := DiffRaw(a, b)
+		if e != nil || !reflect.DeepEqual(got, Diff(x, y)) {
+			t.Fatal(items, got, e)
+		}
+	}
+}
+
+func FuzzSparseArrayPatch(f *testing.F) {
+	for _, v := range []string{`{"id":"same"}`, `{"id":"s\\u0061me"}`, `{"id":"a","id":"same"}`, `{"ID":"same"}`, `{"id":"界"}`, `null`, `0`} {
+		f.Add(v, `{"id":"same","owner":"new"}`)
+	}
+	f.Fuzz(func(t *testing.T, s, v string) {
+		if len(s)+len(v) > 8192 {
+			return
+		}
+		wrap := func(a string) []byte { return []byte(`{"tiles":[` + s + `,` + a + `,{"id":"last"}]}`) }
+		old, next := wrap(`{"id":"same"}`), wrap(v)
+		a, e := Split(old)
+		if e != nil {
+			return
+		}
+		b, e := Split(next)
+		if e != nil {
+			return
+		}
+		got, e := DiffRaw(old, next)
+		if e != nil || !reflect.DeepEqual(got, Diff(a, b)) {
+			t.Fatal("patch diverged", got, e)
+		}
+	})
+}
+
 func TestRawPatchMatchesCompleteDiff(t *testing.T) {
 	inputs := []string{`{}`, `{"x":null,"tiles":[{"id":"a"},{"id":"a"}],"units":null}`, `{"tiles": [{"x":0,"id":"b"},null],"x":1}`, `{"tiles":[{"id":"b","x":0},null],"z":9223372036854775807}`}
 	for _, a := range inputs {

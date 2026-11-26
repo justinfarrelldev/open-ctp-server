@@ -67,15 +67,12 @@ func splitSection(d Document, name string, v json.RawMessage) error {
 	counts := make(map[string]int, len(items))
 	for i, item := range items {
 		member := "#" + strconv.Itoa(i)
-		if field != "" && len(item) > 0 && item[0] == '{' {
-			var obj map[string]json.RawMessage
-			if err := json.Unmarshal(item, &obj); err != nil {
-				return err
-			}
-			var id string
-			if val := obj[field]; len(val) > 0 && json.Unmarshal(val, &id) == nil && id != "" {
-				member = "id:" + id
-			}
+		id, err := entityID(item, field)
+		if err != nil {
+			return err
+		}
+		if id != "" {
+			member = "id:" + id
 		}
 		order[i] = member
 		counts[member]++
@@ -93,6 +90,21 @@ func splitSection(d Document, name string, v json.RawMessage) error {
 	}
 	d[root] = Value{JSON: manifest, Manifest: true}
 	return nil
+}
+
+func entityID(item []byte, field string) (string, error) {
+	if field == "" || len(item) == 0 || item[0] != '{' {
+		return "", nil
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(item, &obj); err != nil {
+		return "", err
+	}
+	var id string
+	if val := obj[field]; len(val) > 0 && json.Unmarshal(val, &id) == nil {
+		return id, nil
+	}
+	return "", nil
 }
 
 func compareKey(a, b Key) int {
