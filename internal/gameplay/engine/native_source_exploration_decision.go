@@ -239,11 +239,7 @@ func nativeSourcePopulatedExploreScope(state State, actor string, r *rules.Runti
 	if !known || city.OwnerID != actor {
 		return false, ErrNativeSourceFrameUnavailable
 	}
-	units, err := SourceActorUnitRoster(state, actor)
-	if err != nil {
-		return false, err
-	}
-	armies, err := SourceActorArmyRoster(state, actor)
+	units, armies, err := sourceExploreRosters(state, actor)
 	if err != nil {
 		return false, err
 	}
@@ -276,6 +272,39 @@ func nativeSourcePopulatedExploreScope(state State, actor string, r *rules.Runti
 		}
 	}
 	return true, nil
+}
+
+// Both roster getters validate physical membership. This actor-only pair
+// needs no cell query index and no second runtime compilation or physical
+// walk. Nothing is admitted across calls (including context checkpoints).
+func sourceExploreRosters(state State, actor string) ([]string, []string, error) {
+	if state.NativePhysicalOrderError != nil {
+		return nil, nil, state.NativePhysicalOrderError
+	}
+	if state.NativePhysicalOrder == nil {
+		return nil, nil, ErrNativePhysicalOrderUnknown
+	}
+	rt, err := runtimeRulesForState(state)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := validateNativePhysicalOrder(state, rt); err != nil {
+		return nil, nil, err
+	}
+	physical := SourcePhysicalRosterReader{order: state.NativePhysicalOrder}
+	units, err := physical.Actor(actor)
+	if err != nil {
+		return nil, nil, err
+	}
+	if enabled, err := nativeArmyRosterEnabledWithRuntime(&state, rt); err != nil || !enabled {
+		return nil, nil, ErrNativeArmyRosterUnknown
+	}
+	if err := validateNativeArmyRoster(state, rt); err != nil {
+		return nil, nil, err
+	}
+	reader := SourceActorArmyRosterReader{roster: state.NativeArmyRoster}
+	armies, err := reader.Actor(actor)
+	return units, armies, err
 }
 
 func validateNativeSourceExploreDecision(state State, actor string, goal NativeSourceGoal, r *rules.RuntimeRules) error {
