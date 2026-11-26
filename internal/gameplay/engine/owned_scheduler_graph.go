@@ -1,0 +1,123 @@
+package engine
+
+import (
+	"encoding/json"
+	"maps"
+	"reflect"
+	"unicode/utf8"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/jsoncopy"
+)
+
+// Only used below a checked turn root. These closed-object decoders require
+// non-null fields; all nullable required fields are checked before traversal.
+// Other nested decoders (including the event frontier and initial squad birth
+// archive) retain their own contracts. No state validation is performed here.
+var ownedSourceTurnCopier = func() *jsoncopy.Copier {
+	c, err := jsoncopy.NewTyped([]reflect.Type{
+		reflect.TypeFor[*NativeSourceTurnState](), reflect.TypeFor[NativeSourceTurnState](),
+		reflect.TypeFor[*NativeSourceSchedulerState](), reflect.TypeFor[NativeSourceSchedulerState](),
+		reflect.TypeFor[NativeSourceSchedulerSlot](), reflect.TypeFor[NativeSourceGoal](), reflect.TypeFor[*NativeSourceGoal](),
+		reflect.TypeFor[NativeSourceCallbackReference](), reflect.TypeFor[*NativeSourceCallbackReference](),
+	}, map[reflect.Type]jsoncopy.Transform{
+		reflect.TypeFor[*NativeSourceGoalEvaluation](): copyOwnedGoalEvaluation,
+		reflect.TypeFor[*NativeSourceSchedulerWork]():  copyOwnedSchedulerWork,
+	})
+	if err != nil {
+		panic(err)
+	}
+	return c
+}()
+
+func copyOwnedSchedulerTurn(v reflect.Value) (reflect.Value, bool, error) {
+	turn := v.Interface().(*NativeSourceTurnState)
+	if turn == nil {
+		return v, true, nil
+	}
+	if !copyableSchedulerEnvelope(turn) {
+		return reflect.Value{}, false, nil
+	}
+	out, err := ownedSourceTurnCopier.CopyReflect(v)
+	if err != nil {
+		// The real codec marshals the entire turn before decoding a single field.
+		// Replay it on failure rather than changing which nested error is returned.
+		return reflect.Value{}, false, nil
+	}
+	return out, true, nil
+}
+
+func copyableSchedulerEnvelope(turn *NativeSourceTurnState) bool {
+	s := turn.Scheduler
+	if s == nil {
+		return true
+	}
+	if s.Slots == nil {
+		return false
+	}
+	for _, slot := range s.Slots {
+		if slot.Goals == nil || slot.NewGoals == nil {
+			return false
+		}
+	}
+	return true
+}
+
+// Work's decoder bounds its complete escaped wire object, including base64
+// checkpoints. Keep that exact bound; avoid decoding its large pass histories
+// and per-slot count maps back out of that representation. The only nullable
+// required field of matching/sort receipts is the checkpoint.
+func copyOwnedSchedulerWork(v reflect.Value) (reflect.Value, bool, error) {
+	w := v.Interface().(*NativeSourceSchedulerWork)
+	if w == nil {
+		return v, true, nil
+	}
+	if w.Squads == nil || w.NewSquads == nil || w.Matches == nil || w.ExecCounts == nil || w.PrunedCounts == nil {
+		return reflect.Value{}, false, nil
+	}
+	if (w.Sort != nil && w.Sort.Checkpoint == nil) ||
+		(w.Matching != nil && w.Matching.Checkpoint == nil) ||
+		(w.HumanSort != nil && w.HumanSort.Checkpoint == nil) {
+		return reflect.Value{}, false, nil
+	}
+	for _, p := range w.MatchingHistory {
+		if p != nil && p.Checkpoint == nil {
+			return reflect.Value{}, false, nil
+		}
+	}
+	for _, p := range w.HumanSortHistory {
+		if p != nil && p.Checkpoint == nil {
+			return reflect.Value{}, false, nil
+		}
+	}
+	raw, err := json.Marshal(w)
+	if err != nil {
+		return reflect.Value{}, true, err
+	}
+	if len(raw) > 8<<20 {
+		return reflect.Value{}, false, nil
+	}
+	out, err := ownedSchedulerWorkCopier.CopyReflect(v)
+	return out, true, err
+}
+
+var ownedSchedulerWorkCopier = jsoncopy.New([]reflect.Type{
+	reflect.TypeFor[*NativeSourceSchedulerWork](), reflect.TypeFor[NativeSourceSchedulerWork](),
+	reflect.TypeFor[*NativeSourceMatchingPass](), reflect.TypeFor[NativeSourceMatchingPass](),
+	reflect.TypeFor[*NativeSourceHumanSort](), reflect.TypeFor[NativeSourceHumanSort](),
+	reflect.TypeFor[*NativeSourceMatchSort](), reflect.TypeFor[NativeSourceMatchSort](),
+	reflect.TypeFor[*NativeSourceCallbackReference](), reflect.TypeFor[NativeSourceCallbackReference](),
+}, copyOwnedGoalCounts)
+
+func copyOwnedGoalCounts(v reflect.Value) (reflect.Value, bool, error) {
+	if v.Type() != reflect.TypeFor[nativeSourceGoalCounts]() {
+		return reflect.Value{}, false, nil
+	}
+	counts := v.Interface().(nativeSourceGoalCounts)
+	// UTF-8 repair can create duplicate wire keys; let the scalar-map decoder decide.
+	for key := range counts {
+		if !utf8.ValidString(key) {
+			return reflect.Value{}, false, nil
+		}
+	}
+	return reflect.ValueOf(maps.Clone(counts)), true, nil
+}

@@ -58,6 +58,7 @@ func newOwnedStateCopier() *jsoncopy.Copier {
 		reflect.TypeOf(AIControlState{}), reflect.TypeOf((*AIControlState)(nil)),
 	}, map[reflect.Type]jsoncopy.Transform{
 		reflect.TypeFor[*NativeCellObjects]():          copyOwnedCellInventory,
+		reflect.TypeFor[*NativeSourceTurnState]():      copyOwnedSchedulerTurn,
 		reflect.TypeFor[*NativeSourceGoalEvaluation](): copyOwnedGoalEvaluation,
 		reflect.TypeFor[[]Tile]():                      copyOwnedTileBatch,
 		ownedRulesPinType:                              copyOwnedStateLeaf,
@@ -122,35 +123,8 @@ func copyJSONValue(value reflect.Value) (reflect.Value, error) {
 }
 func jsonCodecCopy(value reflect.Value) (reflect.Value, error) { return jsoncopy.CodecCopy(value) }
 
-// These closed-object decoders only check field names and required non-null
-// values before doing ordinary decoding. Their typed fields cannot generate
-// duplicate/unknown keys, and the nullable required fields are checked below.
-// Nested work/evaluation records retain their own guards and byte bounds. If
-// any of these envelope decoders gains value validation, keep it in the copy
-// path or extend the typed check and the codec-equivalence tests together.
-var ownedSourceTurnCopier = ownedStateCopier.WithFieldsOnly(
-	reflect.TypeFor[*NativeSourceTurnState](), reflect.TypeFor[NativeSourceTurnState](),
-	reflect.TypeFor[*NativeSourceSchedulerState](), reflect.TypeFor[NativeSourceSchedulerState](),
-	reflect.TypeFor[NativeSourceSchedulerSlot](), reflect.TypeFor[NativeSourceGoal](),
-	reflect.TypeFor[NativeSourceCallbackReference](), reflect.TypeFor[*NativeSourceCallbackReference](),
-)
-
-func stateFieldsCopier(turn *NativeSourceTurnState) *jsoncopy.Copier {
-	if turn != nil && turn.Scheduler != nil {
-		if turn.Scheduler.Slots == nil {
-			return ownedStateCopier
-		}
-		for _, slot := range turn.Scheduler.Slots {
-			if slot.Goals == nil || slot.NewGoals == nil {
-				return ownedStateCopier
-			}
-		}
-	}
-	return ownedSourceTurnCopier
-}
-
 func copyOwnedStateFields(state State) (State, error) {
-	value, err := stateFieldsCopier(state.NativeSourceTurn).CopyReflect(reflect.ValueOf(state))
+	value, err := ownedStateCopier.CopyReflect(reflect.ValueOf(state))
 	if err != nil {
 		return State{}, err
 	}
@@ -158,7 +132,7 @@ func copyOwnedStateFields(state State) (State, error) {
 }
 
 func copyOwnedSourceTurnFields(turn *NativeSourceTurnState) (*NativeSourceTurnState, error) {
-	value, err := stateFieldsCopier(turn).CopyReflect(reflect.ValueOf(turn))
+	value, err := ownedStateCopier.CopyReflect(reflect.ValueOf(turn))
 	if err != nil {
 		return nil, err
 	}

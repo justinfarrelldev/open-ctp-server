@@ -13,7 +13,7 @@ import (
 
 func TestCopyOwnedStateFieldsPreservesJSONOwnership(t *testing.T) {
 	state := nativeSourceCallbackCopyFixture()
-	legacy, err := copyJSONValue(reflect.ValueOf(state))
+	legacy, err := jsonCodecCopy(reflect.ValueOf(state))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +21,7 @@ func TestCopyOwnedStateFieldsPreservesJSONOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got, legacy.Interface().(State)) {
+	if !reflect.DeepEqual(got, legacy.Interface()) {
 		t.Fatal("owned callback copy differs from the existing JSON-semantic copy")
 	}
 	got.NativeSourceTurn.Events.Queue[0].Actor = "other"
@@ -49,7 +49,7 @@ func TestCopyOwnedStateFieldsPreservesCodecRejections(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			state := nativeSourceCallbackCopyFixture()
 			tc.mutate(state.NativeSourceTurn)
-			_, want := copyJSONValue(reflect.ValueOf(state))
+			_, want := jsonCodecCopy(reflect.ValueOf(state))
 			_, got := copyOwnedStateFields(state)
 			if want == nil || got == nil || got.Error() != want.Error() {
 				t.Fatalf("got error %v; want codec rejection %v", got, want)

@@ -2311,7 +2311,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_run.go",
-      "sha256": "fd8e5d26378e7d40a5fe7334692cb9e828b96b00bcd0a821ad9068f1d5fdc397"
+      "sha256": "b4883f47d9e95142d48aee9d6dd5f773cfbac98a3c13b9bd777fafaefde330b6"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_settlement_decision.go",
@@ -2806,8 +2806,12 @@
       "sha256": "652ac419a06a2769b0c9d60b6d7ff7a814db30267b47115ccdbe7ea8daa42c02"
     },
     {
+      "path": "internal/gameplay/engine/owned_scheduler_graph.go",
+      "sha256": "40db96bba929be4639987c3605e10b28069f840cabe28cd42c461f0de3c46a9e"
+    },
+    {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "51fa3c4f3f874d0af6fc6fd89831b5d0f0b3ba89f1b4c75063241b6b10eb79ed"
+      "sha256": "a766a8fec21dec50e956ca9239b436223b5759b504e5b129fe22248d88f3f8a5"
     },
     {
       "path": "internal/gameplay/engine/owned_tile_batch.go",

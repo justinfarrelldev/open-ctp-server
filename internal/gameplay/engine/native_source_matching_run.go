@@ -120,16 +120,15 @@ func (s *nativeSourceResolutionSession) renewMatchingWrites() error {
 		return ErrNativeSourceFrameUnavailable
 	}
 	i := *player.NativeIndex
-	copier := stateFieldsCopier(h)
 	// Preserve full envelope codec rejection when a required slice is nil.
-	if copier != ownedSourceTurnCopier {
+	if !copyableSchedulerEnvelope(h) {
 		return s.renewOwnedSourceTurn()
 	}
-	slot, err := copier.CopyReflect(reflect.ValueOf(h.Scheduler.Slots[i]))
+	slot, err := ownedSourceTurnCopier.CopyReflect(reflect.ValueOf(h.Scheduler.Slots[i]))
 	if err != nil {
 		return err
 	}
-	events, err := copier.CopyReflect(reflect.ValueOf(h.Events))
+	events, err := ownedSourceTurnCopier.CopyReflect(reflect.ValueOf(h.Events))
 	if err != nil {
 		return err
 	}
