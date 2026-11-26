@@ -276,7 +276,8 @@ func validateSourceCellEnvironmentJSON(raw []byte) error {
 	if token != json.Delim('{') {
 		return nil
 	}
-	count := 0
+	var first json.RawMessage
+	seen := false
 	protected := false
 	for decoder.More() {
 		key, err := decoder.Token()
@@ -290,21 +291,38 @@ func validateSourceCellEnvironmentJSON(raw []byte) error {
 		if !strings.EqualFold(key.(string), "tiles") {
 			continue
 		}
-		count++
-		var tiles []map[string]json.RawMessage
-		if json.Unmarshal(value, &tiles) != nil {
+		if !seen {
+			seen = true
+			first = value // a singleton cannot erase another tile list
 			continue
 		}
-		for _, tile := range tiles {
-			for name := range tile {
-				protected = protected || strings.EqualFold(name, "native_environment") || strings.EqualFold(name, "native_cell_objects")
-			}
+		if !protected {
+			protected = containsProtectedCellEnvelope(first) || containsProtectedCellEnvelope(value)
+			first = nil // never decode the first list twice
 		}
 	}
-	if protected && count > 1 {
+	if protected {
 		return fmt.Errorf("duplicate source environment tile envelope")
 	}
 	return nil
+}
+
+func containsProtectedCellEnvelope(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var tiles []map[string]json.RawMessage
+	if json.Unmarshal(raw, &tiles) != nil {
+		return false
+	}
+	for _, tile := range tiles {
+		for name := range tile {
+			if strings.EqualFold(name, "native_environment") || strings.EqualFold(name, "native_cell_objects") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func validateSourceCellEnvironments(state State) error {
