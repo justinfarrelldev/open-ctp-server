@@ -12,6 +12,7 @@ import (
 // strings, integers, booleans and their nullable/ordered aggregates, so its
 // JSON encoding cannot fail. Keep an independent, packed copy instead.
 type guardedWorld struct {
+	pin         *guardedRawPin
 	tiles       []Tile
 	rest        []byte
 	checkpoints [][]byte
@@ -23,19 +24,21 @@ func captureGuardedWorld(state State, r *rules.RuntimeRules) (guardedWorld, erro
 	state.Tiles = nil
 	checkpoints := separateGuardCheckpoints(&state, true)
 	explore := captureGuardExplore(state)
+	pin := separateGuardPin(&state.Rules)
 	rest, e := nativeWorldRuntimeSnapshot(state, r)
 	if e != nil {
 		return guardedWorld{}, e
 	}
-	return guardedWorld{tiles: cloneTileStorage(tiles, true), rest: rest, checkpoints: checkpoints, explore: explore}, nil
+	return guardedWorld{tiles: cloneTileStorage(tiles, true), rest: rest, checkpoints: checkpoints, explore: explore, pin: pin}, nil
 }
 func (g guardedWorld) matches(state State, r *rules.RuntimeRules) (bool, error) {
 	tiles := state.Tiles
 	state.Tiles = nil
 	checkpoints := separateGuardCheckpoints(&state, false)
 	sameExplore := matchGuardExplore(state, g.explore)
+	samePin := g.pin.separateMatch(&state.Rules)
 	raw, e := nativeWorldRuntimeSnapshot(state, r)
-	if e != nil || !sameExplore || !bytes.Equal(raw, g.rest) {
+	if e != nil || !samePin || !sameExplore || !bytes.Equal(raw, g.rest) {
 		return false, e
 	}
 	if len(checkpoints) != len(g.checkpoints) {

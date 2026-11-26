@@ -1346,6 +1346,10 @@
       "sha256": "a1e0fc95f8f0237b8ea63b5dae413e754170c92650cd93ddc5b53d6e71570013"
     },
     {
+      "path": "internal/gameplay/engine/guarded_rules_pin.go",
+      "sha256": "564fac93b5ff7d3a0ddd6a7d70622e699e635d7a71552c1c61576a1b9dcc3d5a"
+    },
+    {
       "path": "internal/gameplay/engine/human_sort_observed_bid_cache.go",
       "sha256": "8c188302e422946ce71228dbcf1225728b7ee0514f7e89353eb2bef8ec30f443"
     },
@@ -1915,7 +1919,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_snapshot_tiles.go",
-      "sha256": "cb36ab794801f171f85cb8fad55a1464419ce234d3298de9c28a3445fb207447"
+      "sha256": "476900a0db10de016208d4d49cdda8c9f38034f55f83ddd0cc9863906ea4c073"
     },
     {
       "path": "internal/gameplay/engine/native_social_policy.go",
