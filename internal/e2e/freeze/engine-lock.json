@@ -1783,7 +1783,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_json_shape.go",
-      "sha256": "6d3e1c31649267456be485940618fe1f13902a9297bd5ccee88a118697258adf"
+      "sha256": "ee4eac30d193a855fe390f785354852814e38e6937651b6061850699cd66768f"
     },
     {
       "path": "internal/gameplay/engine/native_legacy_slic_link.go",
@@ -1827,7 +1827,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_participant_lifecycle.go",
-      "sha256": "cb8fcc87af8f7d080a393a7dc8f4019b896218b45da9eacb912f4032abe54196"
+      "sha256": "9bfbb75a08456c9570fce5217a6c36fa6bebcd19bcbd29e27be74d35732b9e20"
     },
     {
       "path": "internal/gameplay/engine/native_participant_progress.go",

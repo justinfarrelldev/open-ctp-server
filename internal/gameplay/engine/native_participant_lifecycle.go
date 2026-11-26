@@ -53,10 +53,7 @@ type NativeParticipantCursor struct {
 func (g *NativeParticipantGenesis) UnmarshalJSON(raw []byte) error {
 	type plain NativeParticipantGenesis
 	var next plain
-	if err := decodeNativeGenesisObject(raw, &next); err != nil {
-		return err
-	}
-	if err := validateNativeParticipantCompositionJSON(raw, "initial_strategy"); err != nil {
+	if err := decodeParticipantComposition(raw, &next, "initial_strategy", &next.InitialStrategy); err != nil {
 		return err
 	}
 	*g = NativeParticipantGenesis(next)
@@ -68,15 +65,33 @@ func (c *NativeParticipantCursor) UnmarshalJSON(raw []byte) error {
 	if len(raw) > 2*rules.MaxRetainedStrategyBytes+16384 {
 		return fmt.Errorf("native participant cursor exceeds bound")
 	}
-	if err := decodeNativeGenesisObject(raw, &next); err != nil {
-		return err
-	}
-	if err := validateNativeParticipantCompositionJSON(raw, "current_strategy"); err != nil {
+	if err := decodeParticipantComposition(raw, &next, "current_strategy", &next.CurrentStrategy); err != nil {
 		return err
 	}
 	*c = NativeParticipantCursor(next)
 	return nil
 }
+
+// Decode the entire envelope before applying the nested composition guard,
+// preserving nested codec and type errors. On ordinary field spellings the
+// successful outer scan already located the exact nested object; check its
+// raw field shape, then validate the value that json.Unmarshal just produced.
+func decodeParticipantComposition(raw []byte, target any, field string, strategy *rules.OriginalAIRetainedStrategy) error {
+	var nested []byte
+	if matchNativeShapeField(raw, nativeGenesisShapeFor(reflect.TypeOf(target).Elem()), field, &nested) {
+		if err := json.Unmarshal(raw, target); err != nil {
+			return err
+		}
+		if matchesNativeJSONShape(nested, nativeGenesisShapeFor(reflect.TypeFor[rules.OriginalAIRetainedStrategy]())) {
+			_, err := rules.EncodeRetainedStrategy(*strategy)
+			return err
+		}
+	} else if err := decodeNativeGenesisObject(raw, target); err != nil {
+		return err
+	}
+	return validateNativeParticipantCompositionJSON(raw, field)
+}
+
 func validateNativeParticipantCompositionJSON(raw []byte, field string) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil {

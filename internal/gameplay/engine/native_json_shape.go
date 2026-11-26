@@ -7,6 +7,12 @@ import "bytes"
 // unmarshal the complete input (syntax, types, nested codecs and limits).
 // Unusual encodings such as escaped keys use the original strict decoder.
 func matchesNativeJSONShape(raw []byte, shape *nativeGenesisShape) bool {
+	return matchNativeShapeField(raw, shape, "", nil)
+}
+
+// On a successful shape match, return the named field as a borrowed window
+// for additional raw guards. A failed match provides no usable evidence.
+func matchNativeShapeField(raw []byte, shape *nativeGenesisShape, field string, out *[]byte) bool {
 	if len(shape.required) != 1 {
 		return false
 	}
@@ -42,6 +48,9 @@ func matchesNativeJSONShape(raw []byte, shape *nativeGenesisShape) bool {
 		// Locate the next top-level comma. Delimiters inside strings/nested
 		// values are data; encoding/json independently validates their syntax.
 		next := nativeFieldEnd(fields)
+		if out != nil && string(key) == field {
+			*out = fields[:next]
+		}
 		if next == len(fields) {
 			break
 		}
