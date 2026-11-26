@@ -62,3 +62,21 @@ func (s *nativeSourceResolutionSession) ownedCallbackTrial() (*nativeSourceResol
 	}
 	return &trial, check, nil
 }
+
+// A private batch yields back to runInline at any stop boundary. This is not
+// permission to enter the next event; actual entry and validation still run.
+func (s *nativeSourceResolutionSession) canContinueCallbackRun() bool {
+	p := s.state.NativeSourceTurn.Events
+	return s.purpose != nativeParticipantConstructCity && p.SelectedActor == s.actor && p.Pause == "" && !NativeSourceProposalWaiting(*s.state, s.actor)
+}
+
+// Inside an already guarded world, reapply ownership/codec normalization to
+// the written turn branch. Only use for handlers whose other writes cannot
+// change any representation or trigger a codec error (e.g. vision bits).
+func (s *nativeSourceResolutionSession) renewOwnedSourceTurn() error {
+	turn, err := copyOwnedSourceTurnFields(s.state.NativeSourceTurn)
+	if err == nil {
+		s.state.NativeSourceTurn = turn
+	}
+	return err
+}

@@ -363,10 +363,6 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runEarlyPlayerEvent(); err != nil {
 				return nil, err
 			}
-		case NativeSourceCallbackProcessSquadChanges:
-			if err := session.runUnrankedSquadChanges(); err != nil {
-				return nil, err
-			}
 		case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackFinishMove, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders:
 			if err := session.runNativeSourceMoveEvent(); err != nil {
 				return nil, err
@@ -386,14 +382,24 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runNativeSourceMatchedOrder(); err != nil {
 				return nil, err
 			}
-		case NativeSourceCallbackMatchResources:
-			if session.matchedMove != nil && frontier.Current.Serial == session.matchedMove.ref.EventSerial {
+		case NativeSourceCallbackProcessSquadChanges, NativeSourceCallbackMatchResources:
+			var decision *nativeMatchingDispatch
+			var err error
+			switch {
+			case current.Callback == NativeSourceCallbackProcessSquadChanges:
+				decision, err = session.runMatchingPrefix()
+				if err != nil {
+					return nil, err
+				}
+				if decision == nil {
+					continue
+				}
+			case session.matchedMoveAt(current.Serial):
 				if err := session.runNativeSourceMatchedMoveTask(); err != nil {
 					return nil, err
 				}
 				continue
-			}
-			if session.matchedBody != nil && frontier.Current.Serial == session.matchedBody.ref.EventSerial {
+			case session.matchedFoundingAt(current.Serial):
 				if err := session.runNativeSourceMatchedFoundingTask(); err != nil {
 					return nil, err
 				}
@@ -401,43 +407,30 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 					return nil, nil
 				}
 				continue
-			}
-			positive, err := session.prepareNativeSourceMatchingPass()
-			if err != nil {
-				return nil, err
-			}
-			if !positive {
-				ref, err := CurrentNativeSourceCallbackReference(*state, actor, NativeSourceCallbackMatchResources)
+			default:
+				positive, err := session.prepareNativeSourceMatchingPass()
 				if err != nil {
 					return nil, err
 				}
-				player, _ := playerByIDValue(*state, actor)
-				w := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
-				task, mission, err := nativeSourceCoastalOffer(session.ctx, *state, actor, w, ref, runtime)
+				decision, err = session.matchingDispatch(positive)
 				if err != nil {
 					return nil, err
 				}
-				if task == nil {
-					task, err = nativeSourceRallyOffer(session.ctx, *state, actor, w, ref, runtime)
-					if err != nil {
-						return nil, err
-					}
-				}
-				if task != nil {
-					admitted, err := requestNativeSourcePolicy(*state, actor, command, runtime, sources, purpose)
-					if err != nil {
-						return nil, err
-					}
-					if !nativeSourceSupportProposalMatches(admitted, task, ref) {
-						return nil, ErrNativeSourceFrameUnavailable
-					}
-					admitted.matchedSupport = true
-					admitted.coastalMission = mission
-					admitted.strategicOpportunity = task.SupportAction
-					return admitted, nil
-				}
 			}
-			if positive {
+			if task := decision.task; task != nil {
+				admitted, err := requestNativeSourcePolicy(*state, actor, command, runtime, sources, purpose)
+				if err != nil {
+					return nil, err
+				}
+				if !nativeSourceSupportProposalMatches(admitted, task, decision.ref) {
+					return nil, ErrNativeSourceFrameUnavailable
+				}
+				admitted.matchedSupport = true
+				admitted.coastalMission = decision.mission
+				admitted.strategicOpportunity = task.SupportAction
+				return admitted, nil
+			}
+			if decision.positive {
 				if session.matchedMove != nil {
 					return nil, finishNativeSourceMatchedMoveBody(*state, sources.nativeParticipantProgress)
 				}

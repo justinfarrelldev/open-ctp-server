@@ -122,21 +122,6 @@ func nativeSourceUnrankedMatchInputs(state State, actor string, runtime *rules.R
 	_, err = nativeSourceMatchingCycles(runtime)
 	return err
 }
-func (s *nativeSourceResolutionSession) runUnrankedSquadChanges() error {
-	trial, unchanged, err := s.ownedCallbackTrial()
-	if err != nil {
-		return err
-	}
-	if err = trial.runUnrankedSquadChangesInTrial(); err != nil {
-		return err
-	}
-	if err = unchanged(); err != nil {
-		return err
-	}
-	*s.state = *trial.state
-	return nil
-}
-
 func (s *nativeSourceResolutionSession) runUnrankedSquadChangesInTrial() error {
 	if err := s.check(); err != nil {
 		return err

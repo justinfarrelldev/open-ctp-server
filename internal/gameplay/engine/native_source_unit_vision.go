@@ -82,7 +82,7 @@ func (s *nativeSourceResolutionSession) runUnitVisionEvents() error {
 		if err := trial.check(); err != nil {
 			return err
 		}
-		if trial.purpose == nativeParticipantConstructCity || p.SelectedActor != trial.actor || p.Pause != "" || NativeSourceProposalWaiting(*trial.state, trial.actor) {
+		if !trial.canContinueCallbackRun() {
 			break // Return control to the dispatcher at its normal stop boundary.
 		}
 		if err := beginNativeSourceEvent(trial.state, trial); err != nil {
@@ -92,11 +92,9 @@ func (s *nativeSourceResolutionSession) runUnitVisionEvents() error {
 		// frontier. Preserve the next callback's typed normalization and bounds
 		// for that changed branch. Vision's only other writes are uint32 bits
 		// on an already admitted unit/city vision record.
-		header, err := copyOwnedSourceTurnFields(trial.state.NativeSourceTurn)
-		if err != nil {
+		if err := trial.renewOwnedSourceTurn(); err != nil {
 			return err
 		}
-		trial.state.NativeSourceTurn = header
 	}
 	if err = checkOwned(); err != nil {
 		return err

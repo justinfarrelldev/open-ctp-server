@@ -1,0 +1,141 @@
+package engine
+
+import "reflect"
+
+// A dispatch result lives only until the next dispatcher action. In particular
+// a pending task is data, not an admission: the normal factory still runs.
+type nativeMatchingDispatch struct {
+	positive bool
+	ref      NativeSourceCallbackReference
+	task     *NativeSourceMatchingTask
+	mission  *NativeSourceCoastalMission
+}
+
+func (s *nativeSourceResolutionSession) matchingDispatch(positive bool) (*nativeMatchingDispatch, error) {
+	d := &nativeMatchingDispatch{positive: positive}
+	if positive {
+		return d, nil
+	}
+	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackMatchResources)
+	if err != nil {
+		return nil, err
+	}
+	d.ref = ref
+	player, _ := playerByIDValue(*s.state, s.actor)
+	w := s.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
+	d.task, d.mission, err = nativeSourceCoastalOffer(s.ctx, *s.state, s.actor, w, ref, s.runtime)
+	if err == nil && d.task == nil {
+		d.task, err = nativeSourceRallyOffer(s.ctx, *s.state, s.actor, w, ref, s.runtime)
+	}
+	return d, err
+}
+
+func (s *nativeSourceResolutionSession) matchedMoveAt(serial uint64) bool {
+	return s.matchedMove != nil && s.matchedMove.ref.EventSerial == serial
+}
+func (s *nativeSourceResolutionSession) matchedFoundingAt(serial uint64) bool {
+	return s.matchedBody != nil && s.matchedBody.ref.EventSerial == serial
+}
+
+// Process_Squad_Changes -> Match_Resources -> next actual FIFO head. Only
+// non-final, non-yielding cycles execute inside the same guarded world. No
+// factory or accepted physical body may see the speculative session.
+func (s *nativeSourceResolutionSession) runMatchingPrefix() (*nativeMatchingDispatch, error) {
+	trial, unchanged, err := s.ownedCallbackTrial()
+	if err != nil {
+		return nil, err
+	}
+	var decision *nativeMatchingDispatch
+	for {
+		if err := trial.runUnrankedSquadChangesInTrial(); err != nil {
+			return nil, err
+		}
+		if err := trial.check(); err != nil {
+			return nil, err
+		}
+		serial := trial.state.NativeSourceTurn.Events.Current.Serial
+		if !trial.canContinueCallbackRun() || trial.matchedMoveAt(serial) || trial.matchedFoundingAt(serial) {
+			break
+		}
+		if err := trial.renewMatchingWrites(); err != nil {
+			return nil, err
+		}
+		positive, err := trial.prepareNativeSourceMatchingPassInTrial()
+		if err != nil {
+			return nil, err
+		}
+		next, err := trial.matchingDispatch(positive)
+		if err != nil {
+			return nil, err
+		}
+		cycles, err := nativeSourceMatchingCycles(trial.runtime)
+		if err != nil {
+			return nil, err
+		}
+		if next.positive || next.task != nil || next.ref.MatchCycle+1 >= cycles {
+			decision = next
+			break
+		}
+		if err := trial.renewMatchingWrites(); err != nil {
+			return nil, err
+		}
+		offer, err := trial.runUnrankedMatchingCycleInTrial()
+		if err != nil {
+			return nil, err
+		}
+		if offer {
+			return nil, ErrNativeSourceFrameUnavailable
+		}
+		if err := trial.check(); err != nil {
+			return nil, err
+		}
+		p := trial.state.NativeSourceTurn.Events
+		if !trial.canContinueCallbackRun() || len(p.Queue) == 0 || p.Queue[0].Kind != NativeSourceEventProcessMatches {
+			break
+		}
+		if err := beginNativeSourceEvent(trial.state, trial); err != nil {
+			return nil, err
+		}
+		if err := trial.renewOwnedSourceTurn(); err != nil {
+			return nil, err
+		}
+	}
+	if err := unchanged(); err != nil {
+		return nil, err
+	}
+	*s.state = *trial.state
+	s.clearOnlyPrepared = trial.clearOnlyPrepared
+	return decision, nil
+}
+
+// Squad processing and pass preparation write the selected scheduler slot and
+// the callback frontier, never other players' history. Other branches came
+// from ownedCallbackTrial and are still private and codec-normalized. After
+// FIFO insertion/consumption/entry the ordinary writers clone the *whole*
+// header, so use renewOwnedSourceTurn there instead.
+func (s *nativeSourceResolutionSession) renewMatchingWrites() error {
+	h := s.state.NativeSourceTurn
+	player, ok := playerByIDValue(*s.state, s.actor)
+	if !ok || player.NativeIndex == nil || h.Scheduler == nil || *player.NativeIndex < 0 || *player.NativeIndex >= len(h.Scheduler.Slots) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	i := *player.NativeIndex
+	copier := stateFieldsCopier(h)
+	// Preserve full envelope codec rejection when a required slice is nil.
+	if copier != ownedSourceTurnCopier {
+		return s.renewOwnedSourceTurn()
+	}
+	slot, err := copier.CopyReflect(reflect.ValueOf(h.Scheduler.Slots[i]))
+	if err != nil {
+		return err
+	}
+	events, err := copier.CopyReflect(reflect.ValueOf(h.Events))
+	if err != nil {
+		return err
+	}
+	// The whole session is speculative. Publish both privately only after both
+	// codecs succeeded; all surviving slot pointers stay inside this run.
+	h.Scheduler.Slots[i] = slot.Interface().(NativeSourceSchedulerSlot)
+	h.Events = events.Interface().(*NativeSourceEventFrontier)
+	return nil
+}
