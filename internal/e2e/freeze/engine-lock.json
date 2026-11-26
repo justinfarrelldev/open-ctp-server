@@ -3435,7 +3435,7 @@
     },
     {
       "path": "internal/gameplay/rules/retail_catalog.go",
-      "sha256": "cffdc3995e427aa5144a944c77528676f719bb123dee17e21245f01e348f30ec"
+      "sha256": "566059538bcd7c43ff919b431b611186541dae14ac0a82d2d65044fc6398b496"
     },
     {
       "path": "internal/gameplay/rules/retail_city_naming.go",

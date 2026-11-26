@@ -1363,9 +1363,47 @@ func cloneRetailFields(fields []RetailRawField) []RetailRawField {
 	if len(fields) == 0 {
 		return nil
 	}
-	out := make([]RetailRawField, len(fields))
-	for i, field := range fields {
-		out[i] = RetailRawField{Key: field.Key, Values: append([]string(nil), field.Values...), Fields: cloneRetailFields(field.Fields)}
+	nodes, values := retailFieldSize(fields)
+	arena := retailFieldArena{make([]RetailRawField, nodes), make([]string, values)}
+	return arena.copy(fields)
+}
+
+func retailFieldSize(fields []RetailRawField) (nodes, values int) {
+	nodes = len(fields)
+	for i := range fields {
+		field := &fields[i]
+		values += len(field.Values)
+		if len(field.Fields) != 0 {
+			n, v := retailFieldSize(field.Fields)
+			nodes += n
+			values += v
+		}
+	}
+	return
+}
+
+// Limit each slice's capacity to its own region so appending to a returned
+// field cannot overwrite a sibling's data. Empty children stay nil.
+type retailFieldArena struct {
+	fields []RetailRawField
+	values []string
+}
+
+func (a *retailFieldArena) copy(fields []RetailRawField) []RetailRawField {
+	n := len(fields)
+	out := a.fields[:n:n]
+	a.fields = a.fields[n:]
+	for i := range fields {
+		f := &fields[i]
+		out[i].Key = f.Key
+		if n := len(f.Values); n > 0 {
+			out[i].Values = a.values[:n:n]
+			copy(out[i].Values, f.Values)
+			a.values = a.values[n:]
+		}
+		if len(f.Fields) != 0 {
+			out[i].Fields = a.copy(f.Fields)
+		}
 	}
 	return out
 }
