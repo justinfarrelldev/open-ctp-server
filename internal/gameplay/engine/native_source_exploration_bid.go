@@ -62,7 +62,7 @@ func nativeSourceExplorePrepared(ctx context.Context, route *preparedMovementRou
 	// exploration policy, not hidden terrain/choke/army knowledge. It avoids
 	// repeatedly hugging a world edge solely because an unseen A* endpoint
 	// wins an arbitrary shortest-prefix tie.
-	origin, present := tileByID(state, unit.TileID)
+	origin, present := route.explorationTile(ctx, unit.TileID)
 	if !present {
 		return Tile{}, false, ErrNativeSourceFrameUnavailable
 	}
@@ -92,7 +92,18 @@ func nativeSourceExplorePrepared(ctx context.Context, route *preparedMovementRou
 		return dx*dx + dy*dy
 	}
 	bestGain, bestDistance := -1, math.Inf(1)
-	for _, candidate := range state.Tiles {
+	var scratch [8]int
+	handles, indexed := route.visibleAdjacentHandles(ctx, origin, &scratch)
+	count := len(state.Tiles)
+	if indexed {
+		count = len(handles)
+	}
+	for i := 0; i < count; i++ {
+		n := i
+		if indexed {
+			n = handles[i]
+		}
+		candidate := state.Tiles[n]
 		if err := ctx.Err(); err != nil {
 			return Tile{}, false, err
 		}
