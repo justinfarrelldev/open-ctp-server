@@ -32,18 +32,22 @@ func (p *NativeSourceSettlementDecision) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func nativeSourceSettlementDecision(in *NativeSourceSettlementEvaluation, definition goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) (*NativeSourceSettlementDecision, error) {
+	return (*nativeExploreStaticPreparation)(nil).settlementDecision(in, definition, program)
+}
+
+func (prep *nativeExploreStaticPreparation) settlementDecision(in *NativeSourceSettlementEvaluation, definition goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) (*NativeSourceSettlementDecision, error) {
 	if in == nil || (in.ForeignSquaredBound == nil && !in.ChokePointUnknown) {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
 	// Validate the complete retained input before consuming any contribution.
-	if _, _, err := nativeSourceSettlementEvaluationRange(context.Background(), *in, definition, program); err != nil {
+	if _, _, err := prep.settlementRange(context.Background(), *in, definition, program); err != nil {
 		return nil, err
 	}
-	_, strategy, err := program.AdvanceRetainedStrategy(in.Strategy, nil)
+	strategy, err := prep.strategy(program, in.Strategy)
 	if err != nil {
 		return nil, err
 	}
-	goals, err := strategy.Goals()
+	goals, err := prep.strategyGoals(strategy)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +69,7 @@ func nativeSourceSettlementDecision(in *NativeSourceSettlementEvaluation, defini
 	}
 	return nil, ErrNativeSourceFrameUnavailable
 }
-func validateNativeSourceSettlementDecision(state State, goal NativeSourceGoal, r *rules.RuntimeRules) error {
+func (prep *nativeExploreStaticPreparation) validateSettlementDecision(rulesHash string, goal NativeSourceGoal, r *rules.RuntimeRules) error {
 	e := goal.Evaluation
 	if e == nil || e.SettlementDecision == nil {
 		return nil
@@ -73,11 +77,11 @@ func validateNativeSourceSettlementDecision(state State, goal NativeSourceGoal, 
 	if e.Settlement == nil || e.PriorityBounds == nil || e.RawPriority != nil || e.Explore != nil || e.City != nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	program, err := r.NativeController.Program()
+	program, err := prep.exploreProgram(r)
 	if err != nil {
 		return err
 	}
-	policies, err := goalpolicy.CompileOriginalGoalPolicies(context.Background(), program, goalpolicy.OrderPin{ContentHash: state.Rules.ContentHash, OrderSchemaVersion: r.OrderSchemaVersion, OrderSourceSHA256: r.OrderSourceSHA256, Orders: r.Orders})
+	policies, err := prep.policies(rulesHash, r, program)
 	if err != nil {
 		return err
 	}
@@ -85,7 +89,7 @@ func validateNativeSourceSettlementDecision(state State, goal NativeSourceGoal, 
 	if !known {
 		return ErrNativeSourceFrameUnavailable
 	}
-	want, err := nativeSourceSettlementDecision(e.Settlement, definition, program)
+	want, err := prep.settlementDecision(e.Settlement, definition, program)
 	if err != nil {
 		return err
 	}

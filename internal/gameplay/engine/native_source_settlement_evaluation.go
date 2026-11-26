@@ -101,16 +101,20 @@ func nativeSourceSettlementEvaluationValues(ctx context.Context, in NativeSource
 }
 
 func nativeSourceSettlementEvaluationRange(ctx context.Context, in NativeSourceSettlementEvaluation, definition goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) (NativeSourcePriorityBounds, retail.Strength, error) {
+	return (*nativeExploreStaticPreparation)(nil).settlementRange(ctx, in, definition, program)
+}
+
+func (prep *nativeExploreStaticPreparation) settlementRange(ctx context.Context, in NativeSourceSettlementEvaluation, definition goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) (NativeSourcePriorityBounds, retail.Strength, error) {
 	var zero retail.Strength
 	var bounds NativeSourcePriorityBounds
 	if (in.ChokePointUnknown && in.Facts.ChokePoint) || !in.Facts.Settlement || (in.ForeignSquaredBound == nil) != in.Facts.NoEligibleForeigner || in.Facts.Complete || in.Facts.ThreatenBonus != 0 || in.Facts.Unexplored || !nativeSourceSettlementGoalKind(definition.Targets) || in.Facts.TargetWater != (definition.Targets == retail.GoalTargetSettleSea) || !in.Facts.TargetWater && !in.Facts.CanUseSea {
 		return bounds, zero, fmt.Errorf("unsupported source settlement priority inputs")
 	}
-	_, strategy, err := program.AdvanceRetainedStrategy(in.Strategy, nil)
+	strategy, err := prep.strategy(program, in.Strategy)
 	if err != nil {
 		return bounds, zero, err
 	}
-	elements, err := strategy.Goals()
+	elements, err := prep.strategyGoals(strategy)
 	if err != nil {
 		return bounds, zero, err
 	}
@@ -347,10 +351,10 @@ func nativeObservedSettlementFootprint(ctx context.Context, frame retail.Settlem
 }
 
 func validateNativeSourceSettlementEvaluation(state State, actor string, goal NativeSourceGoal, runtime *rules.RuntimeRules) error {
-	return validateNativeSourceSettlementEvaluationWithRefs(goal, newNativeSchedulerReferenceValidator(state, actor, runtime))
+	return validateNativeSourceSettlementEvaluationWithRefs(goal, nil, newNativeSchedulerReferenceValidator(state, actor, runtime))
 }
 
-func validateNativeSourceSettlementEvaluationWithRefs(goal NativeSourceGoal, refs *nativeSchedulerReferenceValidator) error {
+func validateNativeSourceSettlementEvaluationWithRefs(goal NativeSourceGoal, prep *nativeExploreStaticPreparation, refs *nativeSchedulerReferenceValidator) error {
 	state, actor, runtime := refs.state, refs.actor, refs.runtime
 	e := goal.Evaluation
 	if e == nil || e.Settlement == nil || e.Needed == nil || goal.TargetCityID != "" || e.Callback.PlayerRound < goal.Created.PlayerRound || e.Callback.EventSerial <= goal.Created.EventSerial {
@@ -369,11 +373,11 @@ func validateNativeSourceSettlementEvaluationWithRefs(goal NativeSourceGoal, ref
 	if f.Threat < 0 || f.MaxThreat < 0 || f.EnemyValue < 0 || f.MaxEnemyValue < 0 || f.AlliedValue < 0 || f.MaxAlliedValue < 0 || f.Power < 0 || f.MaxPower < 0 {
 		return fmt.Errorf("negative source priority map contribution")
 	}
-	program, err := runtime.NativeController.Program()
+	program, err := prep.exploreProgram(runtime)
 	if err != nil {
 		return err
 	}
-	policies, err := goalpolicy.CompileOriginalGoalPolicies(context.Background(), program, goalpolicy.OrderPin{ContentHash: state.Rules.ContentHash, OrderSchemaVersion: runtime.OrderSchemaVersion, OrderSourceSHA256: runtime.OrderSourceSHA256, Orders: runtime.Orders})
+	policies, err := prep.policies(state.Rules.ContentHash, runtime, program)
 	if err != nil {
 		return err
 	}
@@ -381,7 +385,7 @@ func validateNativeSourceSettlementEvaluationWithRefs(goal NativeSourceGoal, ref
 	if !known {
 		return ErrNativeSourceFrameUnavailable
 	}
-	bounds, needed, err := nativeSourceSettlementEvaluationRange(context.Background(), *in, definition, program)
+	bounds, needed, err := prep.settlementRange(context.Background(), *in, definition, program)
 	if err != nil {
 		return err
 	}

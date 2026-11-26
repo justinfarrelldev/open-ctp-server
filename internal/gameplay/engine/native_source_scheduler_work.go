@@ -283,7 +283,7 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 					if e.CityDecision != nil && e.City == nil {
 						return ErrNativeSourceFrameUnavailable
 					}
-					if err := validateNativeSourceSettlementDecision(state, goal, runtime); err != nil {
+					if err := preparation.validateSettlementDecision(state.Rules.ContentHash, goal, runtime); err != nil {
 						return err
 					}
 					if e.Hut != nil {
@@ -305,7 +305,7 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 						continue
 					}
 					if e.Settlement != nil {
-						if err := validateNativeSourceSettlementEvaluationWithRefs(goal, refs); err != nil {
+						if err := validateNativeSourceSettlementEvaluationWithRefs(goal, &preparation, refs); err != nil {
 							return err
 						}
 						continue

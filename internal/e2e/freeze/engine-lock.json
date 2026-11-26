@@ -1339,7 +1339,7 @@
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance.go",
-      "sha256": "447070c28af60324b670f19d1434309a42b5b08b4a090129b13519e8d9eb86fc"
+      "sha256": "0a318f1e5867241de613af5a8cac11d0d90f5bab341dbee61f7cdd7ab1914862"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance_event.go",
@@ -2331,7 +2331,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_settlement_decision.go",
-      "sha256": "40787ddf88a3877bf446b80fbeebbc89c3340a11bd29b28aae571c0adb63eb8d"
+      "sha256": "d10ab9292cada495d61db5a4c3e0c52db123558692d2b77e4ab0a484c052414a"
     },
     {
       "path": "internal/gameplay/engine/native_source_misc_observation.go",
@@ -2531,7 +2531,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "51c16272f2809b80e686552c82b71ee95a52a3368557304b66a25a5526b98701"
+      "sha256": "4e8d3bfa02b0458a1303f4b93d5cb33d4f133f44bcd1437efc450ffb523f1b80"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",
@@ -2579,7 +2579,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_settlement_evaluation.go",
-      "sha256": "b4f7d66ef15bfe51aff32ae6bf2de2e7b893ab21c207ff78629681197bd5fa53"
+      "sha256": "1f94568a86080ba62ab792b6aeb0fb7036bdef8a00a0f221d38a1c77de7769f0"
     },
     {
       "path": "internal/gameplay/engine/native_source_settlement_observation.go",

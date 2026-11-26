@@ -736,9 +736,9 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 		case e.Settlement != nil:
 			mapRef = e.Settlement.MapCallback
 			retained = e.Settlement.Strategy
-			err = validateNativeSourceSettlementEvaluationWithRefs(g, refs)
+			err = validateNativeSourceSettlementEvaluationWithRefs(g, explore, refs)
 			if err == nil {
-				err = validateNativeSourceSettlementDecision(state, g, r)
+				err = explore.validateSettlementDecision(state.Rules.ContentHash, g, r)
 			}
 		case e.City != nil:
 			mapRef = e.City.MapCallback
