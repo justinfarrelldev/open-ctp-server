@@ -85,7 +85,7 @@ func (s *nativeSourceResolutionSession) runMotivationsEvent() error {
 	if err != nil {
 		return err
 	}
-	facts, err := nativeSourceOwnMotivationFacts(s.ctx, *trial.state, s.actor, s.runtime)
+	facts, err := nativeSourceOwnMotivationFacts(s.ctx, *trial.state, s.actor, s.runtime, schedulerNeedsCheck)
 	if err != nil {
 		return err
 	}

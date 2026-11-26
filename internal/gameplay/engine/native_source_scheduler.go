@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -137,6 +138,24 @@ func nativePositionGoalDefinition(program *rules.OriginalAIProgram, id string, c
 	}
 	return record, false
 }
+
+// Event-entry readers follow a complete turn admission. The same numeric
+// readers used in a new trial or after a writer must validate independently.
+// Never store this distinction on a session or expose it to borrowed code.
+type schedulerInputRead bool
+
+const (
+	schedulerNeedsCheck     schedulerInputRead = false
+	schedulerAlreadyChecked schedulerInputRead = true
+)
+
+func (read schedulerInputRead) check(ctx context.Context, state State, r *rules.RuntimeRules) error {
+	if read == schedulerAlreadyChecked && ctx == context.Background() {
+		return nil
+	}
+	return validateNativeSourceSchedulerState(state, r)
+}
+
 func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
 	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Scheduler == nil {
 		return nil

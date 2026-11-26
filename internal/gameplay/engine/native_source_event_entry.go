@@ -198,7 +198,7 @@ func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, 
 		}
 		callback = NativeSourceCallbackConsiderNuclearWar
 	case NativeSourceEventAIFinishBegin:
-		if _, err := nativeSourceGovernorDemandInput(context.Background(), *state, event.Actor, runtime); err != nil {
+		if _, err := nativeSourceGovernorDemandInput(context.Background(), *state, event.Actor, runtime, schedulerAlreadyChecked); err != nil {
 			return err
 		}
 		callback = NativeSourceCallbackAIFinishBegin
@@ -242,7 +242,7 @@ func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, 
 		if !nativeSourcePlayerScriptsExclude(runtime, "ComputeMotivations") {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
-		facts, err := nativeSourceOwnMotivationFacts(context.Background(), *state, event.Actor, runtime)
+		facts, err := nativeSourceOwnMotivationFacts(context.Background(), *state, event.Actor, runtime, schedulerAlreadyChecked)
 		if err != nil {
 			return err
 		}

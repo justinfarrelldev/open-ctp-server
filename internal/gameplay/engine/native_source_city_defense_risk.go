@@ -55,8 +55,12 @@ func nativeSourceOwnCityDefenseRisk(ctx context.Context, state State, actor stri
 		if !known || player.NativeIndex == nil || state.NativeSourceTurn == nil || state.NativeSourceTurn.Scheduler == nil || *player.NativeIndex < 0 || *player.NativeIndex >= len(state.NativeSourceTurn.Scheduler.Slots) || !reflect.DeepEqual(slot, state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]) {
 			return 0, nil, ErrNativeSourceFrameUnavailable
 		}
-		if err := validateNativeSourceSchedulerWork(state, r); err != nil {
-			return 0, nil, err
+		// Motivation facts just admitted this slot. A borrowed Err above
+		// can mutate other lanes, even when this selected slot is unchanged.
+		if ctx != context.Background() {
+			if err := validateNativeSourceSchedulerWork(state, r); err != nil {
+				return 0, nil, err
+			}
 		}
 		_, cp, err := nativeSourceRetainedMoveCommitment(ctx, state, actor, work, r)
 		if err != nil {
