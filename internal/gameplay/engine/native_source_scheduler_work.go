@@ -265,125 +265,135 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 		return err
 	}
 	definitions := program.RecordIDs("Goal")
-	catalog := newSchedulerCatalogScan(program)
-	preparation := nativeExploreStaticPreparation{runtime: runtime, rulesHash: state.Rules.ContentHash, scanProgram: program}
-	for index, slot := range state.NativeSourceTurn.Scheduler.Slots {
-		actor := ""
-		for _, player := range state.Players {
-			if player.NativeIndex != nil && *player.NativeIndex == index {
-				actor = player.ID
-				break
-			}
+	slots := state.NativeSourceTurn.Scheduler.Slots
+	lanes := schedulerScanLanes(slots)
+	defer releaseSchedulerScanLanes(lanes)
+	return scanSchedulerLanes(lanes, len(slots), func() func(int) error {
+		catalog := newSchedulerCatalogScan(program)
+		preparation := nativeExploreStaticPreparation{runtime: runtime, rulesHash: state.Rules.ContentHash, scanProgram: program}
+		return func(index int) error {
+			return validateSchedulerSlotWork(state, index, slots[index], runtime, definitions, &catalog, &preparation)
 		}
-		refs := newNativeSchedulerReferenceValidator(state, actor, runtime)
-		w := slot.Work
-		for _, goals := range [][]NativeSourceGoal{slot.Goals, slot.NewGoals} {
-			for _, goal := range goals {
-				if e := goal.Evaluation; e != nil {
-					if e.CityDecision != nil && e.City == nil {
-						return ErrNativeSourceFrameUnavailable
-					}
-					if err := preparation.validateSettlementDecision(state.Rules.ContentHash, goal, runtime); err != nil {
+	})
+}
+
+func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedulerSlot, runtime *rules.RuntimeRules, definitions []string, catalog *schedulerCatalogScan, preparation *nativeExploreStaticPreparation) error {
+	actor := ""
+	for _, player := range state.Players {
+		if player.NativeIndex != nil && *player.NativeIndex == index {
+			actor = player.ID
+			break
+		}
+	}
+	refs := newNativeSchedulerReferenceValidator(state, actor, runtime)
+	w := slot.Work
+	for _, goals := range [][]NativeSourceGoal{slot.Goals, slot.NewGoals} {
+		for _, goal := range goals {
+			if e := goal.Evaluation; e != nil {
+				if e.CityDecision != nil && e.City == nil {
+					return ErrNativeSourceFrameUnavailable
+				}
+				if err := preparation.validateSettlementDecision(state.Rules.ContentHash, goal, runtime); err != nil {
+					return err
+				}
+				if e.Hut != nil {
+					if err := validateNativeSourceHutDecision(goal, preparation, refs); err != nil {
 						return err
 					}
-					if e.Hut != nil {
-						if err := validateNativeSourceHutDecision(goal, &preparation, refs); err != nil {
-							return err
-						}
-						continue
-					}
-					if e.Explore != nil {
-						if err := validateNativeSourceExploreDecisionWithRefs(goal, &preparation, refs); err != nil {
-							return err
-						}
-						continue
-					}
-					if e.City != nil {
-						if err := validateNativeSourceCityEvaluationWithRefs(goal, refs); err != nil {
-							return err
-						}
-						continue
-					}
-					if e.Settlement != nil {
-						if err := validateNativeSourceSettlementEvaluationWithRefs(goal, &preparation, refs); err != nil {
-							return err
-						}
-						continue
-					}
-					target := catalog.unrankedTarget(goal.TypeID)
-					validTarget := nativeSourceFieldGoal(goal) || (e.Unavailable == "unobserved-target" && target.unexplored) || (e.Unavailable == "unjoined-city-map" && target.city && goal.TargetCityID != "")
-					if !target.known || !validTarget || !nativeSourceUnrankedGoal(goal) || e.Callback.PlayerRound < goal.Created.PlayerRound || e.Callback.EventSerial <= goal.Created.EventSerial || actor == "" {
-						return fmt.Errorf("unsupported source goal evaluation")
-					}
-					if err := refs.validate(e.Callback); err != nil {
+					continue
+				}
+				if e.Explore != nil {
+					if err := validateNativeSourceExploreDecisionWithRefs(goal, preparation, refs); err != nil {
 						return err
 					}
+					continue
+				}
+				if e.City != nil {
+					if err := validateNativeSourceCityEvaluationWithRefs(goal, refs); err != nil {
+						return err
+					}
+					continue
+				}
+				if e.Settlement != nil {
+					if err := validateNativeSourceSettlementEvaluationWithRefs(goal, preparation, refs); err != nil {
+						return err
+					}
+					continue
+				}
+				target := catalog.unrankedTarget(goal.TypeID)
+				validTarget := nativeSourceFieldGoal(goal) || (e.Unavailable == "unobserved-target" && target.unexplored) || (e.Unavailable == "unjoined-city-map" && target.city && goal.TargetCityID != "")
+				if !target.known || !validTarget || !nativeSourceUnrankedGoal(goal) || e.Callback.PlayerRound < goal.Created.PlayerRound || e.Callback.EventSerial <= goal.Created.EventSerial || actor == "" {
+					return fmt.Errorf("unsupported source goal evaluation")
+				}
+				if err := refs.validate(e.Callback); err != nil {
+					return err
 				}
 			}
 		}
-		// A real later unit birth invalidates unjoined squad work, not the
-		// historical fact that earlier goals had unavailable observations.
-		if w == nil {
-			continue
-		}
-		if w.Squads == nil || w.NewSquads == nil || w.Matches == nil || len(w.ExecCounts) != len(definitions) || len(w.PrunedCounts) != len(definitions) {
-			return fmt.Errorf("unsupported/unknown source scheduler work")
-		}
-		if err := refs.validateMatchingWork(w); err != nil {
+	}
+	// A real later unit birth invalidates unjoined squad work, not the
+	// historical fact that earlier goals had unavailable observations.
+	if w == nil {
+		return nil
+	}
+	if w.Squads == nil || w.NewSquads == nil || w.Matches == nil || len(w.ExecCounts) != len(definitions) || len(w.PrunedCounts) != len(definitions) {
+		return fmt.Errorf("unsupported/unknown source scheduler work")
+	}
+	if err := refs.validateMatchingWork(w); err != nil {
+		return err
+	}
+	expectedUndercommitted := int64(retail.BadUtility)
+	var summary nativePruningSummary
+	var prunedRaw []byte
+	var digest string
+	if w.HumanSort != nil && w.LastGoalChanges != nil && w.HumanSort.Callback == *w.LastGoalChanges {
+		prunedRaw, digest = w.HumanSort.Checkpoint, w.HumanSort.Digest
+	}
+	if w.Sort != nil && w.LastGoalChanges != nil && w.Sort.Callback == *w.LastGoalChanges {
+		prunedRaw, digest = w.Sort.Checkpoint, w.Sort.Digest
+	}
+	if w.Matching != nil && (w.LastGoalChanges == nil || w.LastGoalChanges.FrameGeneration <= w.Matching.Callback.FrameGeneration) {
+		prunedRaw, digest = w.Matching.Checkpoint, w.Matching.Digest
+	}
+	if prunedRaw != nil {
+		var err error
+		summary, err = readNativePruningSummary(prunedRaw, digest)
+		if err != nil {
 			return err
 		}
-		expectedUndercommitted := int64(retail.BadUtility)
-		var summary nativePruningSummary
-		var prunedRaw []byte
-		var digest string
-		if w.HumanSort != nil && w.LastGoalChanges != nil && w.HumanSort.Callback == *w.LastGoalChanges {
-			prunedRaw, digest = w.HumanSort.Checkpoint, w.HumanSort.Digest
+		if w.Matching != nil && w.Matching.Batch != nil && w.LastGoalChanges != nil && w.LastGoalChanges.FrameGeneration <= w.Matching.Callback.FrameGeneration {
+			expectedUndercommitted = summary.highest
 		}
-		if w.Sort != nil && w.LastGoalChanges != nil && w.Sort.Callback == *w.LastGoalChanges {
-			prunedRaw, digest = w.Sort.Checkpoint, w.Sort.Digest
+	}
+	for _, id := range definitions {
+		a, known := w.ExecCounts[id]
+		b, other := w.PrunedCounts[id]
+		if !known || !other || a != 0 || b != summary.counts[id] {
+			return fmt.Errorf("unsupported source scheduler quota writer")
 		}
-		if w.Matching != nil && (w.LastGoalChanges == nil || w.LastGoalChanges.FrameGeneration <= w.Matching.Callback.FrameGeneration) {
-			prunedRaw, digest = w.Matching.Checkpoint, w.Matching.Digest
+	}
+	if err := refs.validateArmyAgents(w); err != nil {
+		return err
+	}
+	if w.LastGoalChanges != nil {
+		if actor == "" || w.MaxUndercommitted == nil || *w.MaxUndercommitted != expectedUndercommitted {
+			return fmt.Errorf("source needed-strength reset lost")
 		}
-		if prunedRaw != nil {
-			summary, err = readNativePruningSummary(prunedRaw, digest)
-			if err != nil {
-				return err
-			}
-			if w.Matching != nil && w.Matching.Batch != nil && w.LastGoalChanges != nil && w.LastGoalChanges.FrameGeneration <= w.Matching.Callback.FrameGeneration {
-				expectedUndercommitted = summary.highest
-			}
-		}
-		for _, id := range definitions {
-			a, known := w.ExecCounts[id]
-			b, other := w.PrunedCounts[id]
-			if !known || !other || a != 0 || b != summary.counts[id] {
-				return fmt.Errorf("unsupported source scheduler quota writer")
-			}
-		}
-		if err := refs.validateArmyAgents(w); err != nil {
+		if err := refs.validate(*w.LastGoalChanges); err != nil {
 			return err
 		}
-		if w.LastGoalChanges != nil {
-			if actor == "" || w.MaxUndercommitted == nil || *w.MaxUndercommitted != expectedUndercommitted {
-				return fmt.Errorf("source needed-strength reset lost")
-			}
-			if err := refs.validate(*w.LastGoalChanges); err != nil {
-				return err
-			}
-		} else if w.MaxUndercommitted != nil {
-			return fmt.Errorf("source scheduler scalar without actual writer")
-		}
-		for _, goals := range [][]NativeSourceGoal{slot.Goals, slot.NewGoals} {
-			for _, goal := range goals {
-				if e := goal.Evaluation; e != nil {
-					// The first pass verified every decision; independently bind it to this writer.
-					if actor == "" || w.LastGoalChanges == nil || e.Callback != *w.LastGoalChanges || (!nativeSourceUnrankedGoal(goal) && e.Settlement == nil && e.City == nil && e.Explore == nil && e.Hut == nil) || (e.Unavailable == "unjoined-city-map" && !nativeSourceCityEvaluationPrecedesCurrentAgents(e.Callback, w)) {
-						return fmt.Errorf("unsupported source goal evaluation")
-					}
-					if err := refs.validate(e.Callback); err != nil {
-						return err
-					}
+	} else if w.MaxUndercommitted != nil {
+		return fmt.Errorf("source scheduler scalar without actual writer")
+	}
+	for _, goals := range [][]NativeSourceGoal{slot.Goals, slot.NewGoals} {
+		for _, goal := range goals {
+			if e := goal.Evaluation; e != nil {
+				// The first pass verified every decision; independently bind it to this writer.
+				if actor == "" || w.LastGoalChanges == nil || e.Callback != *w.LastGoalChanges || (!nativeSourceUnrankedGoal(goal) && e.Settlement == nil && e.City == nil && e.Explore == nil && e.Hut == nil) || (e.Unavailable == "unjoined-city-map" && !nativeSourceCityEvaluationPrecedesCurrentAgents(e.Callback, w)) {
+					return fmt.Errorf("unsupported source goal evaluation")
+				}
+				if err := refs.validate(e.Callback); err != nil {
+					return err
 				}
 			}
 		}

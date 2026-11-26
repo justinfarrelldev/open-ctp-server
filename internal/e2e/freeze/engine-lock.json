@@ -2531,7 +2531,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "4e8d3bfa02b0458a1303f4b93d5cb33d4f133f44bcd1437efc450ffb523f1b80"
+      "sha256": "b3b19f9291ccbc9c3599c74e5d79a17aee053b18cbe702496bb74849fcf49ab4"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",
@@ -2844,6 +2844,10 @@
     {
       "path": "internal/gameplay/engine/owner_production_cadence_json.go",
       "sha256": "edc5a729d0515451db52781d786bb4e1fd72e044f45d88c30121c1ff58c9be0e"
+    },
+    {
+      "path": "internal/gameplay/engine/parallel_scheduler_scan.go",
+      "sha256": "5780b8294e773291fdd02e65dcaa25f71ff2ed07c9866bc8eb5bd86aea45c728"
     },
     {
       "path": "internal/gameplay/engine/player_fiscal_initialization.go",
