@@ -105,7 +105,7 @@ func TestNativeSourceSettleTargetsUsesIntermediateOwnCityGrowth(t *testing.T) {
 			t.Fatalf("own historical bounds: %+v, known %v, err %v", bounds, known, err)
 		}
 		session := nativeSourceResolutionSession{ctx: ctx, state: &state, runtime: runtime, actor: actor}
-		targets, available, err := session.observedSettleTargets(bounds, state.Nations[0].NativeParticipant)
+		targets, available, err := session.observedSettleTargets(bounds, targetCallbackRead{cursor: state.Nations[0].NativeParticipant})
 		if err != nil || !available {
 			t.Fatalf("settlement target producer unavailable: %v", err)
 		}
