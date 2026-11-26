@@ -791,8 +791,9 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 	if cached != nil {
 		bids, strengths = cached.bids, cached.strengths
 	}
-	if !reflect.DeepEqual(goals, input.Goals) || !reflect.DeepEqual(bids, input.Bids) || !reflect.DeepEqual(strengths, input.FreshStrengths) {
-		return fmt.Errorf("human Sort source input differs goals=%v bids=%v strengths=%v: %w", reflect.DeepEqual(goals, input.Goals), reflect.DeepEqual(bids, input.Bids), reflect.DeepEqual(strengths, input.FreshStrengths), ErrNativeSourceFrameUnavailable)
+	goalsEqual, bidsEqual, strengthsEqual := equalFlatSortRows(goals, input.Goals), equalFlatSortRows(bids, input.Bids), equalFlatSortRows(strengths, input.FreshStrengths)
+	if !goalsEqual || !bidsEqual || !strengthsEqual {
+		return fmt.Errorf("human Sort source input differs goals=%v bids=%v strengths=%v: %w", goalsEqual, bidsEqual, strengthsEqual, ErrNativeSourceFrameUnavailable)
 	}
 	if ctx == context.Background() && cached == nil && len(bids) > 0 {
 		bidInputs.remember(bids, strengths, goals)

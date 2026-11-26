@@ -412,7 +412,7 @@ func validateNativeSourceHumanSortTransition(ctx context.Context, state State, a
 		if err != nil {
 			return zero, err
 		}
-		if !reflect.DeepEqual(matched.Input, cp.Input) {
+		if !equalSortAllocationInput(matched.Input, cp.Input) {
 			return zero, ErrNativeSourceFrameUnavailable
 		}
 	}
@@ -470,7 +470,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceHumanSortedMatch(ref 
 		return false, err
 	}
 	live.Initial, live.Previous = cp.Input.Initial, cp.Input.Previous
-	if !reflect.DeepEqual(live, cp.Input) {
+	if !equalSortAllocationInput(live, cp.Input) {
 		return false, ErrNativeSourceFrameUnavailable
 	}
 	if err := s.validateNativeSourceHumanAllocationGoals(slot.Goals, matched, policies, strategy); err != nil {

@@ -1347,7 +1347,7 @@
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance.go",
-      "sha256": "0a318f1e5867241de613af5a8cac11d0d90f5bab341dbee61f7cdd7ab1914862"
+      "sha256": "3121917df3af5b86acce9125c19777b961752bca190d81a30f120468ee9168a5"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance_event.go",
@@ -2231,7 +2231,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_human_retained.go",
-      "sha256": "6adff129c3dc7cff15da8a68587f7cddcf2c06a520f6907bfa31c0a8f66491bb"
+      "sha256": "bc51541ed80d083be61ab1c2b13174c59bddc30fb3f6e904a8c1d97049a9e8dd"
     },
     {
       "path": "internal/gameplay/engine/native_source_improvements.go",
@@ -2940,6 +2940,10 @@
     {
       "path": "internal/gameplay/engine/settlement_site.go",
       "sha256": "f03e244aa383550e345d2f1f2035365b5f1206862c2501d2d6c18a4fa2ffd111"
+    },
+    {
+      "path": "internal/gameplay/engine/sort_allocation_equality.go",
+      "sha256": "3f21d1bb5155cbc75f7a6fd1ca1b19cf052f213a2cd66a5f7a5bb7994555d365"
     },
     {
       "path": "internal/gameplay/engine/sort_goal_equality.go",
