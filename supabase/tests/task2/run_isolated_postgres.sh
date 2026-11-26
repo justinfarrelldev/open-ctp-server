@@ -89,6 +89,7 @@ apply_migrations postgres 20260811160000_gameplay_ai_discovery_sections.sql 2026
 apply_sql postgres "$tests_dir/part_compression_fixture.sql"
 apply_migrations postgres "" 20260811160000_gameplay_ai_discovery_sections.sql
 apply_sql postgres "$tests_dir/part_compression_assertions.sql"
+apply_sql postgres "$tests_dir/pass_archive_codec_assertions.sql"
 apply_sql postgres "$tests_dir/scheduler_slot_assertions.sql"
 apply_sql postgres "$tests_dir/sparse_state_assertions.sql"
 apply_sql postgres "$tests_dir/sparse_command_assertions.sql"
