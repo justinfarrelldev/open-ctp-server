@@ -1,0 +1,23 @@
+# Scheduler performance work
+
+Acceptance is **every measured playable human-to-human handoff <500 ms**, not a fast acknowledgement, slot sweep or average. Reference workload: Huge (9,800 tiles), seven AI countries plus neutral, PG16, pinned retail rules, two Go processors. Keep this checklist current as specific redundant operations disappear; required validation stays in production. `docs/huge-seven-turn-gate.md` describes the clock.
+
+## Remove work, retaining its required checks
+
+- [x] Identify baseline and the dominant paths. `b1340453`: ordinary 58.586 / 85.403 / 103.470 s, all three correct handoff hashes. Established round sampled 35.28 CPU-s in ownership/trial paths and 28.06 in scheduler validation; independent wall spans show 27.821 s preparing native input and 43.594 s in submitted AI engine applications. Evidence: `.git/verification/huge-seven/{feasibility-final-rounds,final-phase-breakdown}`.
+- [ ] Inventory full sweeps by boundary in the current build; distinguish untrusted ingress, persistence restore, borrowed callbacks and real dependency changes from exclusively owned internal transitions.
+- [ ] Stop reopening archived matching passes and historical sorts for unrelated internal writes. Validate immutable evidence at creation/load; independently check current links, exact live dependencies and new successors.
+- [ ] Stop reproving unchanged exploration records. Separate immutable recorded facts from viewer knowledge, live unit eligibility, callback clocks and goal order. Do not substitute current fog or capabilities for history.
+- [ ] Replace full scheduler sweeps at internal callback entries, updates and consumption with scoped checks for the actual changed slots, queue/header, or world dependencies. Cover branches not handled by the existing closed FIFO delta. Keep full fallback on unclassified/borrowed writes.
+- [ ] Remove unnecessary full-world/scheduler copies and guarded-world comparisons within owned execution. Retain rollback, normalization, detached mutable outputs and checks on uncontrolled callbacks/factories.
+- [ ] Avoid executing deterministic scheduler preparation twice across planning and submission where a private continuation can be verified and resumed from the unchanged authoritative boundary. Reject stale or mismatched commands and never assume a projected decision grants execution authority.
+- [ ] Reuse verified rules, indexes and read-only projections at remaining measured boundaries; invalidate for viewer/fog, topology, movement capabilities, rules and order changes as applicable.
+- [ ] Reduce snapshot encode/decode, diff and publication work outside the scheduler as required by the **whole-turn** budget. Preserve the separate actor transactions, CAS, receipt/event/outbox order, cold restore and token-checked warm reads.
+
+## Verification and release
+
+- [ ] Add failing regression and cost controls before each change; compare against the full validator and ordered legacy execution. Test invalid input, unrelated mutation, wrong actor, stale revision, cancellation, first error, and failed-trial isolation.
+- [ ] Integrate and review each lane; reprofile the complete workload and update remaining TODOs. Preserve independent source-mechanics checks; do not rerun unrelated history as a runtime validation shortcut.
+- [ ] Verify ordered inputs, callback order, RNG, visibility, canonical results, durable rows, rollback/CAS and restart on the integrated build. Run installed suite, race, vet, freeze and isolated PG gates.
+- [ ] Demonstrate fresh and established Huge handoffs below 500 ms each on repeated uninstrumented PG runs; include human command, all seven AI and neutral and next playable human control.
+- [ ] Obtain comparable original executable handoffs before claiming a speed advantage. The existing Wine startup failure is not a timing result.
