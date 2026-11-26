@@ -30,7 +30,7 @@ func (g *AIGateway) Submit(ctx context.Context, submission ai.Submission) (ai.Su
 		AI:               submission.AI,
 	})
 	if err != nil {
-		if StatusCode(err) == 409 && g != nil && g.service != nil && g.service.store != nil {
+		if StatusCode(err) == 409 && g != nil && g.service != nil && g.service.store != nil && g.service.batch == nil {
 			if aggregate, readErr := g.service.store.ReadAggregate(submission.GameID); readErr == nil {
 				if state, decodeErr := engine.DecodeCanonicalStateJSON(aggregate.CanonicalStateJSON); decodeErr == nil && state.Terminal.Ended {
 					return ai.SubmissionResult{}, ai.ErrTerminal
@@ -250,11 +250,20 @@ func (g *AIGateway) readAIState(ctx context.Context, gameID int64, playerID stri
 	if parsed, err := strconv.ParseInt(accountID, 10, 64); err != nil || parsed < 1 {
 		return engine.State{}, commandError(400, "AI actor player is invalid")
 	}
-	aggregate, err := g.service.store.ReadAggregateContext(ctx, gameID)
-	if err != nil {
-		return engine.State{}, err
+	var raw []byte
+	if batch := g.service.batch; batch != nil {
+		if batch.aggregate.GameID != gameID {
+			return engine.State{}, commandError(403, "invalid AI batch scope")
+		}
+		raw = batch.aggregate.CanonicalStateJSON
+	} else {
+		aggregate, err := g.service.store.ReadAggregateContext(ctx, gameID)
+		if err != nil {
+			return engine.State{}, err
+		}
+		raw = aggregate.CanonicalStateJSON
 	}
-	state, err := engine.DecodeCanonicalStateJSON(aggregate.CanonicalStateJSON)
+	state, err := engine.DecodeCanonicalStateJSON(raw)
 	if canceled := ctx.Err(); canceled != nil {
 		return engine.State{}, canceled
 	}

@@ -3507,11 +3507,15 @@
     },
     {
       "path": "internal/gameplay/service/ai.go",
-      "sha256": "f153a0994196c58486097dff1187c516180881c76fafe5262fc2bc9ed8ead9f7"
+      "sha256": "2963700e727295dddfd0ded171bdd94511b6f92912002e21fe15afb3d11412b3"
     },
     {
       "path": "internal/gameplay/service/ai_actor_history.go",
       "sha256": "8ef7a0e0d9ba228b24f5a7db92843998e38ab94e8b2d3b6c6922d760ed7508ce"
+    },
+    {
+      "path": "internal/gameplay/service/ai_command_batch.go",
+      "sha256": "902ad12ff6d27ed1596d819cd71952cf437b439fd71a768bfd7c9088b11a42f0"
     },
     {
       "path": "internal/gameplay/service/ai_history.go",
@@ -3603,7 +3607,7 @@
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "b36aaf27164a0f4e44df7f2983fe3fb7e944550cfd76823d91b71076fd65c623"
+      "sha256": "83f4babbe41f468ff6193f84f1cfb431021188518ebecf65790eafa29307b4e0"
     },
     {
       "path": "internal/gameplay/service/takeover.go",
@@ -3634,6 +3638,10 @@
       "sha256": "fd71d57bd0920c262b967544db6483f4413c6f86d6835c697d138ed6357e6b8b"
     },
     {
+      "path": "internal/gameplay/store/command_batch.go",
+      "sha256": "6ed6d2a1d0349261e6bfc5ebdd172ca64a985367ec3b2a268e81f657e0c4c142"
+    },
+    {
       "path": "internal/gameplay/store/diplomatic_history.go",
       "sha256": "16ebc9ba566e247d036521e07067c8b604d4753bbc1518d05ebcbcde7e1c01cb"
     },
@@ -3647,7 +3655,7 @@
     },
     {
       "path": "internal/gameplay/store/store.go",
-      "sha256": "40575b3541e8edcc052ebaa97709a82ed8bcae33e1b36a496d51dd7242099606"
+      "sha256": "768c3bc36abf5f5676e7ccf00ab53111eb253af92bfa9cec2500f5b503eba2ce"
     },
     {
       "path": "internal/gameplay/visibility/action_neighborhood.go",
@@ -3771,7 +3779,7 @@
     },
     {
       "path": "internal/runtime/runtime.go",
-      "sha256": "f368f85cb680fa70f8bbbe64f545d48d7b1d43ac635903a535fdc5ad08007e15"
+      "sha256": "64cb8fffc4a39cea450010aa4b2345af9b3e6f9a3077fa1731eeaa6ea441d1d3"
     },
     {
       "path": "internal/topology/topology.go",

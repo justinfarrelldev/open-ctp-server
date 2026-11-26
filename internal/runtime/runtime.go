@@ -134,7 +134,7 @@ func New(db *sqlx.DB, config Config) *Runtime {
 	pendingTakeovers := gameplayservice.NewPendingTakeoverWorker(service)
 	pendingTakeovers.AfterCommit = dispatcher.DispatchOnce
 	aiDriver := ai.NewDriver(gateway, gateway, ai.Config{ActionBudget: 1, History: gateway, Observe: config.ObserveAICommand, CloseoutAfterAction: true})
-	aiWorker := gameplayservice.NewAIWorker(commandStore, aiDriver)
+	aiWorker := gameplayservice.NewAIWorker(commandStore, gameplayservice.NewBatchedAIDriver(service, aiDriver, config.ObserveAICommand))
 	// Do not await global outbox draining between AI players. Every accepted
 	// command already publishes a commit hint below; the standalone durable
 	// dispatcher still recovers missed hints and marks delivery asynchronously.

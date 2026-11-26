@@ -1,0 +1,143 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jmoiron/sqlx"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
+)
+
+// The normal submission path still authorizes, applies, projects and records
+// each command. Only the transaction, locked aggregate and final write are
+// shared. Never lend this service copy to asynchronous or human callers.
+type aiCommandBatch struct {
+	tx        *sqlx.Tx
+	aggregate store.Aggregate
+	next      engine.State
+	writes    *store.CommandBatch
+}
+
+type BatchedAIDriver struct {
+	service *Service
+	single  *ai.Driver
+	observe func(ai.Submission)
+}
+
+func NewBatchedAIDriver(service *Service, single *ai.Driver, observe func(ai.Submission)) *BatchedAIDriver {
+	return &BatchedAIDriver{service, single, observe}
+}
+func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string, revision int64) (ai.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return ai.Result{}, err
+	}
+	tx, err := d.service.store.BeginCommand()
+	if err != nil {
+		return ai.Result{}, err
+	}
+	defer tx.Rollback()
+	// Acquire locks in the same order as ordinary submissions. Game lock
+	// serializes controller changes as well as simultaneous worker attempts.
+	game, err := lockGame(tx, gameID)
+	if err != nil {
+		return ai.Result{}, err
+	}
+	if game.Status != "started" {
+		return ai.Result{}, ai.ErrTerminal
+	}
+	aggregate, err := store.LoadAggregateForUpdate(tx, gameID)
+	if err != nil {
+		return ai.Result{}, err
+	}
+	if aggregate.Revision != revision {
+		return ai.Result{}, codedError(409, "revision_conflict", "gameplay revision is stale")
+	}
+	state, err := engine.DecodeCanonicalStateJSON(aggregate.CanonicalStateJSON)
+	if err != nil {
+		return ai.Result{}, err
+	}
+	if state.NativeSourceTurn == nil || state.Phase.Mode != "sequential" {
+		if err := tx.Rollback(); err != nil {
+			return ai.Result{}, err
+		}
+		return d.single.Drive(ctx, gameID, actor, revision)
+	}
+	batch := &aiCommandBatch{tx: tx, aggregate: aggregate, next: state, writes: store.NewCommandBatch(tx, gameID, revision)}
+	local := *d.service
+	local.batch = batch
+	local.AfterCommit = nil
+	var timings []CommandTiming
+	if local.ObserveCommand != nil {
+		local.ObserveCommand = func(m CommandTiming) { timings = append(timings, m) }
+	}
+	gateway := NewAIGateway(&local)
+	var observations []ai.Submission
+	config := ai.Config{ActionBudget: 1, CloseoutAfterAction: true}
+	if d.observe != nil {
+		config.Observe = func(s ai.Submission) { observations = append(observations, s) }
+	}
+	driver := ai.NewDriver(gateway, gateway, config)
+	result := ai.Result{Revision: revision}
+	var terminal bool
+	// Yield on player handoff (including human diplomatic initiative), game
+	// end, replay, or the bound so one country cannot monopolize the worker.
+	for result.Commands < 8 {
+		due := dueAIPlayersForState(gameID, batch.next)
+		if len(due) != 1 || due[0].PlayerID != actor {
+			break
+		}
+		step, e := driver.Drive(ctx, gameID, actor, result.Revision)
+		terminal = errors.Is(e, ai.ErrTerminal)
+		if e != nil && !terminal {
+			// A late rejected command must not permanently withhold an earlier
+			// valid one. Discard the speculative prefix, then let the ordinary
+			// driver re-admit exactly one command from current durable state.
+			if result.Commands > 0 && ctx.Err() == nil {
+				if err := tx.Rollback(); err != nil {
+					return ai.Result{}, err
+				}
+				return d.single.Drive(ctx, gameID, actor, revision)
+			}
+			return ai.Result{}, e
+		}
+		if step.Replayed || step.Commands == 0 {
+			break
+		}
+		if step.Revision != result.Revision+1 || batch.aggregate.Revision != step.Revision {
+			return ai.Result{}, fmt.Errorf("batched AI lost command frontier")
+		}
+		result.Commands += step.Commands
+		result.Revision = step.Revision
+		if terminal {
+			break
+		}
+	}
+	if result.Commands == 0 {
+		if terminal {
+			return result, ai.ErrTerminal
+		}
+		return result, nil
+	}
+	if err := batch.writes.Flush(ctx); err != nil {
+		return ai.Result{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return ai.Result{}, err
+	}
+	if d.service.AfterCommit != nil {
+		d.service.AfterCommit(gameID)
+	}
+	for _, m := range timings {
+		d.service.ObserveCommand(m)
+	}
+	for _, s := range observations {
+		d.observe(s)
+	}
+	if terminal {
+		return result, ai.ErrTerminal
+	}
+	return result, nil
+}

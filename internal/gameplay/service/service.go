@@ -82,6 +82,8 @@ func StatusCode(err error) int {
 func commandError(status int, message string) error { return &Error{Status: status, Message: message} }
 
 type Service struct {
+	// batch is set only on a private worker-local copy, never on the HTTP service.
+	batch          *aiCommandBatch
 	store          *store.Store
 	sources        engine.Sources
 	now            func() time.Time
@@ -141,12 +143,24 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 			s.ObserveCommand(metric)
 		}
 	}()
-	tx, err := s.store.BeginCommand()
-	if err != nil {
-		return Result{}, fmt.Errorf("beginning gameplay command: %w", err)
+	var tx *sqlx.Tx
+	var err error
+	if s.batch != nil {
+		if controller != engine.ControllerAI || request.GameID != s.batch.aggregate.GameID {
+			return Result{}, commandError(403, "invalid AI batch scope")
+		}
+		tx = s.batch.tx
+	} else {
+		tx, err = s.store.BeginCommand()
+		if err != nil {
+			return Result{}, fmt.Errorf("beginning gameplay command: %w", err)
+		}
 	}
 	committed := false
 	defer func() {
+		if s.batch != nil {
+			return
+		}
 		if !committed {
 			_ = tx.Rollback()
 		} else if s.AfterCommit != nil {
@@ -186,8 +200,10 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		if err != nil {
 			return Result{}, fmt.Errorf("decoding stored gameplay receipt: %w", err)
 		}
-		if err := tx.Commit(); err != nil {
-			return Result{}, fmt.Errorf("finalizing replayed gameplay command: %w", err)
+		if s.batch == nil {
+			if err := tx.Commit(); err != nil {
+				return Result{}, fmt.Errorf("finalizing replayed gameplay command: %w", err)
+			}
 		}
 		committed = true
 		outcome = "replayed"
@@ -201,7 +217,13 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	if game.Status == "ended" {
 		return Result{}, commandError(409, "game is not accepting gameplay commands")
 	}
-	aggregate, err := store.LoadAggregateForUpdate(tx, request.GameID)
+	var aggregate store.Aggregate
+	if s.batch != nil {
+		aggregate = s.batch.aggregate
+		err = nil
+	} else {
+		aggregate, err = store.LoadAggregateForUpdate(tx, request.GameID)
+	}
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Result{}, commandError(404, "gameplay state not found")
@@ -289,7 +311,12 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	if recordsExploration {
 		exploration = append(exploration, step)
 	}
-	if err := store.PersistCommandInTxContext(ctx, tx, aggregate.Revision, after, receipt, persistedEvents, exploration...); err != nil {
+	if s.batch == nil {
+		err = store.PersistCommandInTxContext(ctx, tx, aggregate.Revision, after, receipt, persistedEvents, exploration...)
+	} else {
+		err = s.batch.writes.Append(ctx, aggregate.Revision, after, receipt, persistedEvents, exploration...)
+	}
+	if err != nil {
 		if errors.Is(err, store.ErrStaleRevision) {
 			return Result{}, codedError(409, "revision_conflict", "gameplay revision is stale")
 		}
@@ -311,7 +338,10 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	} else if _, err := tx.Exec(updateGameStatusQuery, "started", request.GameID); err != nil {
 		return Result{}, fmt.Errorf("persisting gameplay status: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if s.batch != nil {
+		s.batch.aggregate = after
+		s.batch.next = next
+	} else if err := tx.Commit(); err != nil {
 		return Result{}, fmt.Errorf("finalizing gameplay command: %w", err)
 	}
 	committed = true

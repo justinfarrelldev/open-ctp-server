@@ -617,6 +617,21 @@ func (c *conn) insertGamePlayer(gameID, accountID int64, country, controller str
 func (c *conn) exec(query string, args []driver.NamedValue) (driver.Result, error) {
 	c.record(query)
 	normalized := normalize(query)
+	if normalized == "update world_turn_states set revision=revision+1,last_event_sequence=$1 where game_id=$2 and state_schema_version=1 and revision=$3" {
+		c.store.mu.Lock()
+		defer c.store.mu.Unlock()
+		gameID := intArg(args, 1)
+		turn, ok := c.store.turns[gameID]
+		if !ok || intArgFromValue(turn[10]) != intArg(args, 2) {
+			return driver.RowsAffected(0), nil
+		}
+		previous := append([]driver.Value(nil), turn...)
+		turn[10], turn[11] = intArg(args, 2)+1, args[0].Value
+		if c.tx != nil {
+			c.tx.undo = append(c.tx.undo, func() { c.store.turns[gameID] = previous })
+		}
+		return driver.RowsAffected(1), nil
+	}
 	if normalized == "update game_players set controller_kind = 'ai', updated_at = now() where id = $1" {
 		c.store.mu.Lock()
 		defer c.store.mu.Unlock()

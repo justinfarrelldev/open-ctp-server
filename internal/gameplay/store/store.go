@@ -369,6 +369,16 @@ func PersistCommandInTxContext(ctx context.Context, tx *sqlx.Tx, expectedRevisio
 	if tx == nil {
 		return errors.New("gameplay store requires a transaction")
 	}
+	if err := validateCommandWrite(expectedRevision, after, receipt, events, exploration); err != nil {
+		return err
+	}
+	if err := writeWorld(ctx, tx, after, expectedRevision); err != nil {
+		return err
+	}
+	return writeCommandHistory(ctx, tx, receipt, events, exploration)
+}
+
+func validateCommandWrite(expectedRevision int64, after Aggregate, receipt CommandReceipt, events []Event, exploration []AIExplorationStep) error {
 	if err := ValidateAggregate(after); err != nil {
 		return err
 	}
@@ -384,6 +394,10 @@ func PersistCommandInTxContext(ctx context.Context, tx *sqlx.Tx, expectedRevisio
 	if err := validateAIExplorationSteps(after, receipt, exploration); err != nil {
 		return err
 	}
+	return nil
+}
+
+func writeWorld(ctx context.Context, tx *sqlx.Tx, after Aggregate, expectedRevision int64) error {
 	result, err := tx.ExecContext(ctx, updateAggregateQuery, after.CanonicalStateJSON, after.LastEventSequence, after.GameID, expectedRevision)
 	if err != nil {
 		return fmt.Errorf("updating gameplay aggregate: %w", err)
@@ -395,6 +409,10 @@ func PersistCommandInTxContext(ctx context.Context, tx *sqlx.Tx, expectedRevisio
 	if rows != 1 {
 		return ErrStaleRevision
 	}
+	return nil
+}
+
+func writeCommandHistory(ctx context.Context, tx *sqlx.Tx, receipt CommandReceipt, events []Event, exploration []AIExplorationStep) error {
 	if _, err := tx.ExecContext(ctx, insertReceiptQuery, receipt.GameID, receipt.ActorPlayerID, receipt.IdempotencyKey, receipt.PayloadSHA256, receipt.ResultJSON, receipt.ResultingRevision, receipt.ResultingEventSequence); err != nil {
 		return fmt.Errorf("storing gameplay command receipt: %w", err)
 	}
