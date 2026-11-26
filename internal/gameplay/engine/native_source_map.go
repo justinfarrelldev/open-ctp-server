@@ -159,9 +159,11 @@ func validateNativeParticipantMap(state State, cursor *NativeParticipantCursor) 
 	return validateNativeParticipantMapWithRuntime(state, cursor, runtime)
 }
 
-// The cursor validator already owns this admitted runtime. Reusing it retains
-// every source/cache guard without recompiling and cloning unrelated catalogs.
 func validateNativeParticipantMapWithRuntime(state State, cursor *NativeParticipantCursor, runtime *rules.RuntimeRules) error {
+	return validateNativeParticipantMapWithCatalog(state, cursor, validationCatalogForRuntime(runtime))
+}
+
+func validateNativeParticipantMapWithCatalog(state State, cursor *NativeParticipantCursor, catalog nativeValidationCatalog) error {
 	p := cursor.MapAnalysis
 	if p == nil {
 		return nil
@@ -172,11 +174,11 @@ func validateNativeParticipantMapWithRuntime(state State, cursor *NativeParticip
 	if p.SingletonRankCityID != "" && (!physicalBodyToken(p.SingletonRankCityID) || p.OwnCityCount == nil || *p.OwnCityCount != 1) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if runtime == nil || runtime.NativeController == nil {
+	if catalog.verified == nil && catalog.controller == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	ref := p.Callback
-	program, err := runtime.NativeController.Program()
+	program, err := catalog.program()
 	if err != nil {
 		return err
 	}

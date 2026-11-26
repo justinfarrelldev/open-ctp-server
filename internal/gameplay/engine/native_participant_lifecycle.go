@@ -161,6 +161,29 @@ func prepareBornNativeParticipantCursor(state State, identity NativePlayerIdenti
 	return cloneNativeParticipantCursor(cursor), nil
 }
 
+// A cursor admission verifies the mutable catalog once, then passes only its
+// immutable program through nested read-only checks. Standalone validators
+// resolve their own controller at their original lookup point. Neither form
+// is retained across callbacks or subsequent admissions.
+type nativeValidationCatalog struct {
+	controller *rules.RuntimeNativeController
+	verified   *rules.OriginalAIProgram
+}
+
+func validationCatalogForRuntime(runtime *rules.RuntimeRules) nativeValidationCatalog {
+	if runtime == nil {
+		return nativeValidationCatalog{}
+	}
+	return nativeValidationCatalog{controller: runtime.NativeController}
+}
+
+func (c nativeValidationCatalog) program() (*rules.OriginalAIProgram, error) {
+	if c.verified != nil {
+		return c.verified, nil
+	}
+	return c.controller.Program()
+}
+
 func nativeParticipantCursorFor(state State, actor string, runtime *rules.RuntimeRules) (*NativeParticipantCursor, error) {
 	player, known := playerByIDValue(state, actor)
 	if !known {
@@ -222,13 +245,14 @@ func nativeParticipantCursorFor(state State, actor string, runtime *rules.Runtim
 	if err := validateNativeGovernorTrade(state, cursor, runtime); err != nil {
 		return nil, err
 	}
-	if err := validateNativeParticipantMapWithRuntime(state, cursor, runtime); err != nil {
+	catalog := nativeValidationCatalog{verified: program}
+	if err := validateNativeParticipantMapWithCatalog(state, cursor, catalog); err != nil {
 		return nil, err
 	}
-	if err := validateNativeStrengths(state, cursor, runtime); err != nil {
+	if err := validateNativeStrengths(state, cursor, program); err != nil {
 		return nil, err
 	}
-	if err := validateNativeCountryCursor(state, cursor, runtime); err != nil {
+	if err := validateNativeCountryCursor(state, cursor, catalog); err != nil {
 		return nil, err
 	}
 	return cloneNativeParticipantCursor(cursor), nil

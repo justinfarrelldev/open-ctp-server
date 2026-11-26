@@ -173,6 +173,10 @@ func nativeStrategicIncursion(round int64, facts []retail.StrategicWarIncursion)
 }
 
 func validateNativeStrategicSelection(state State, row NativeDiplomaticParticipant, runtime *rules.RuntimeRules, cursor *NativeParticipantCursor) error {
+	return validateNativeStrategicSelectionWithCatalog(state, row, validationCatalogForRuntime(runtime), cursor)
+}
+
+func validateNativeStrategicSelectionWithCatalog(state State, row NativeDiplomaticParticipant, catalog nativeValidationCatalog, cursor *NativeParticipantCursor) error {
 	p := row.PolicyCandidates
 	ref := p.LastStrategicSelection
 	if ref == nil {
@@ -189,7 +193,7 @@ func validateNativeStrategicSelection(state State, row NativeDiplomaticParticipa
 	if ref.PlayerRound != reset.PlayerRound || ref.PlayerRound < 1 || ref.PlayerRound > *cursor.SourceRound || ref.ParticipantInvocation != reset.ParticipantInvocation || ref.FrameTurn != reset.FrameTurn || ref.FrameTurn > state.Phase.Turn || ref.FrameGeneration <= reset.FrameGeneration || ref.FrameGeneration > state.NativeSourceTurn.Generation || ref.EventSerial <= reset.EventSerial || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial {
 		return fmt.Errorf("rebound strategic selection clock")
 	}
-	program, err := runtime.NativeController.Program()
+	program, err := catalog.program()
 	if err != nil {
 		return err
 	}

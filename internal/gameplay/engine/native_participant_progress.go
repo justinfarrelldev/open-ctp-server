@@ -371,7 +371,7 @@ func finishNativeParticipantBody(state *State, admitted *NativeParticipantProgre
 	nation.NativeParticipant = next
 	return nil
 }
-func validateNativeCountryCursor(state State, cursor *NativeParticipantCursor, runtime *rules.RuntimeRules) error {
+func validateNativeCountryCursor(state State, cursor *NativeParticipantCursor, catalog nativeValidationCatalog) error {
 	index := nativeCountryPhaseIndex(cursor.Phase)
 	if index < 0 {
 		return fmt.Errorf("native participant has no admitted source begin progression")
@@ -390,7 +390,7 @@ func validateNativeCountryCursor(state State, cursor *NativeParticipantCursor, r
 		}
 		proof := *row
 		proof.PolicyCandidates = &NativeDiplomaticPolicyCandidates{LastStrategicReset: &saved.Reset, LastStrategicSelection: &saved.Selection, Strategic: saved.Candidates}
-		if err := validateNativeStrategicSelection(state, proof, runtime, cursor); err != nil {
+		if err := validateNativeStrategicSelectionWithCatalog(state, proof, catalog, cursor); err != nil {
 			return err
 		}
 	} else if !reflect.DeepEqual(cursor.CurrentStrategy, cursor.Genesis.InitialStrategy) {
@@ -398,7 +398,7 @@ func validateNativeCountryCursor(state State, cursor *NativeParticipantCursor, r
 		if row == nil || row.PolicyCandidates == nil || row.PolicyCandidates.LastStrategicSelection == nil || cursor.SourceRound == nil {
 			return fmt.Errorf("native retained strategy lacks actual source selection")
 		}
-		if err := validateNativeStrategicSelection(state, *row, runtime, cursor); err != nil {
+		if err := validateNativeStrategicSelectionWithCatalog(state, *row, catalog, cursor); err != nil {
 			return err
 		}
 	}

@@ -1791,11 +1791,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_participant_lifecycle.go",
-      "sha256": "03069d755ab9c1228d8833ce09def55a5a7270c3105fefbec7361b36d374520c"
+      "sha256": "ab150c2d0a1a0c01fb348e2ccfd7cf86b8208a5613731e823bc38d9deb8ebfb9"
     },
     {
       "path": "internal/gameplay/engine/native_participant_progress.go",
-      "sha256": "10facd4b772832449d18937b5254a883525de455779cc38fe73220dfbb5576cc"
+      "sha256": "09356fc8700b45d566878e0095a15355bca822ddab836c6c032d948222e2790d"
     },
     {
       "path": "internal/gameplay/engine/native_physical_order.go",
@@ -2235,7 +2235,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_map.go",
-      "sha256": "ea1f894b92285fff137262826051f9766d9e9e7712014fdab3a76da832a7b3f9"
+      "sha256": "9392585b668b0d72707424a0e9af87a55c1f2871a197623542cff0c971a252e6"
     },
     {
       "path": "internal/gameplay/engine/native_source_map_exchange.go",
@@ -2583,7 +2583,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_strategic_selection.go",
-      "sha256": "60b0741a9b31af720db68b0599dacdd066e74f5423d7d2d728c30fc7c3a71b3e"
+      "sha256": "1c8f95fa81e13fecf611ff0361c90bbb349da36c612f24957bbd54ca4c6f9dcc"
     },
     {
       "path": "internal/gameplay/engine/native_source_strength_getter.go",
@@ -2591,7 +2591,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_strengths.go",
-      "sha256": "d85be402e87526d311ca7e8ba2971998b316be9692c212f1a185c828adb0b7ef"
+      "sha256": "6c47628cfadb8f6f9cf80d657ec51ed89359a81d9dc2d7ff89720f1825dc1e6b"
     },
     {
       "path": "internal/gameplay/engine/native_source_support.go",
@@ -2667,7 +2667,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_terrain_work.go",
-      "sha256": "54a2381e0a96645a0c7dcc07220242e13b0bd02471ad6bf59fddc206978894b2"
+      "sha256": "6c88210e83fe4bb0dd5870470db701c94c1dfb08e0e63eccceb852cfeeb31fe3"
     },
     {
       "path": "internal/gameplay/engine/native_trade_cancellation.go",
@@ -3019,7 +3019,7 @@
     },
     {
       "path": "internal/gameplay/rules/cache.go",
-      "sha256": "ed79c1264b8c24042cb91ba98ffe3960861ae0a65a65cd127a053ec287ce6cd2"
+      "sha256": "1332b6029b1845792cca76d0ad203e9bcb4d5b53b5fd15327f8231b6a359c0e4"
     },
     {
       "path": "internal/gameplay/rules/cached_battle_stats.go",

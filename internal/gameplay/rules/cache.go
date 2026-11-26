@@ -122,18 +122,35 @@ func EconomicPipelineVersion(definitions []byte, contentHash string) (string, er
 }
 
 func cachedEconomicPipelineVersion(cache *rulesCache[RuntimeRules], definitions []byte, contentHash string) (string, bool) {
+	versions, ok := cachedRuntimeVersions(cache, definitions, contentHash)
+	return versions.economicPipeline, ok
+}
+
+// PinnedTerrainWorkVersion returns only the static selector, never a mutable
+// runtime or a decision about any nation's terrain work or event history.
+func PinnedTerrainWorkVersion(definitions []byte, contentHash string) (string, error) {
+	if versions, ok := cachedRuntimeVersions(compiledRulesCache, definitions, contentHash); ok {
+		return versions.terrainWork, nil
+	}
+	r, err := CompileRuntime(definitions, contentHash)
+	return r.NativeTerrainWorkVersion, err
+}
+
+type runtimeVersions struct{ economicPipeline, terrainWork string }
+
+func cachedRuntimeVersions(cache *rulesCache[RuntimeRules], definitions []byte, contentHash string) (runtimeVersions, bool) {
 	if cache.maxEntries < 1 || len(definitions) > cache.maxBytes {
-		return "", false
+		return runtimeVersions{}, false
 	}
 	namespace := rulesCacheNamespace{pin: contentHash, nilInput: definitions == nil}
 	cache.mu.RLock()
 	entry, exists := cache.entries[namespace][string(definitions)]
-	version := ""
-	if exists && entry.value.NativeEconomy != nil {
-		version = entry.value.NativeEconomy.PipelineVersion
+	versions := runtimeVersions{terrainWork: entry.value.NativeTerrainWorkVersion}
+	if entry.value.NativeEconomy != nil {
+		versions.economicPipeline = entry.value.NativeEconomy.PipelineVersion
 	}
 	cache.mu.RUnlock()
-	return version, exists
+	return versions, exists
 }
 
 //go:generate go run ../../../cmd/runtimeclone

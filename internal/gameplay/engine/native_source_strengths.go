@@ -82,20 +82,13 @@ func cloneNativeStrengths(p *NativeParticipantStrengths) *NativeParticipantStren
 	}
 	return &next
 }
-func validateNativeStrengths(state State, cursor *NativeParticipantCursor, runtime *rules.RuntimeRules) error {
+func validateNativeStrengths(state State, cursor *NativeParticipantCursor, program *rules.OriginalAIProgram) error {
 	p := cursor.Strengths
 	if p == nil {
 		return nil
 	}
 	if cursor.SourceRound == nil || p.Version != NativeParticipantStrengthsVersion || p.Records == nil || len(p.Records) > MaxNativeSourceEvents {
 		return fmt.Errorf("unbound source strengths history")
-	}
-	if runtime == nil || runtime.NativeController == nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	program, err := runtime.NativeController.Program()
-	if err != nil {
-		return err
 	}
 	var generation uint64
 	var round int32

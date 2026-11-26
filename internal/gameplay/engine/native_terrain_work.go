@@ -163,11 +163,15 @@ func validateNativeTerrainWork(state State, n Nation) error {
 		return nil
 	}
 	p := n.NativeEconomy.TerrainWork
-	r, err := runtimeRulesForState(state)
-	if err != nil {
-		return err
+	version := ""
+	if hasRuntimeDefinitions(state.Rules.Definitions) {
+		var err error
+		version, err = rules.PinnedTerrainWorkVersion(state.Rules.Definitions, state.Rules.ContentHash)
+		if err != nil {
+			return err
+		}
 	}
-	if !nativeTerrainWorkEnabled(r) || p.Version != rules.NativeTerrainWorkVersion || p.NextSerial == 0 || p.OwnerID != n.NativeEconomy.OwnerID || p.RulesHash != state.Rules.ContentHash {
+	if version != rules.NativeTerrainWorkVersion || p.Version != rules.NativeTerrainWorkVersion || p.NextSerial == 0 || p.OwnerID != n.NativeEconomy.OwnerID || p.RulesHash != state.Rules.ContentHash {
 		return fmt.Errorf("unbound native terrain work pool")
 	}
 	seen := map[uint64]bool{}
