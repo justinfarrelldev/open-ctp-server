@@ -56,8 +56,19 @@ until docker exec "$container_id" pg_isready --host 127.0.0.1 --username postgre
     sleep 1
 done
 
-docker exec -i "$container_id" psql --username postgres --dbname postgres --set ON_ERROR_STOP=1 --command "$bootstrap_sql" >/dev/null
-apply_migrations postgres
+database=postgres
+if [[ ${1:-} == --sparse-ai-movement ]]; then
+    database=ctp_sparse_movement_test
+    docker exec "$container_id" createdb --username postgres "$database"
+fi
+docker exec -i "$container_id" psql --username postgres --dbname "$database" --set ON_ERROR_STOP=1 --command "$bootstrap_sql" >/dev/null
+apply_migrations "$database"
+if [[ ${1:-} == --sparse-ai-movement ]]; then
+    cd "$repo_root"
+    CTP_SPARSE_MOVEMENT_DSN="postgres://postgres@127.0.0.1:$port/ctp_sparse_movement_test?sslmode=disable" \
+        go test ./internal/gameplay/service -run '^TestLockedAIMovementPostgres$' -count=1 -v
+    exit
+fi
 apply_sql postgres "$tests_dir/isolated_fresh_assertions.sql"
 apply_sql postgres "$tests_dir/sparse_state_assertions.sql"
 apply_sql postgres "$tests_dir/sparse_command_assertions.sql"
