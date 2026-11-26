@@ -58,3 +58,22 @@ func (r *preparedMovementRoute) explorationTile(ctx context.Context, id string) 
 	}
 	return tileByID(r.state, id)
 }
+
+// A borrowed checkpoint may edit even the same backing slice. The immutable
+// lookup keys, not g.tiles (a live alias), witness each original ID and point
+// at its exact position. Bounds and uniqueness depend only on these keys.
+func (g *movementRouteGeometry) matchExploreTiles(tiles []Tile) *movementRouteGeometry {
+	if g == nil || g.ambiguous || len(tiles) == 0 || len(g.tiles) != len(tiles) || &tiles[0] != &g.tiles[0] {
+		return nil
+	}
+	for i := range tiles {
+		t := &tiles[i]
+		if n, ok := g.byID[t.ID]; !ok || n != i {
+			return nil
+		}
+		if n, ok := g.coordinates[[2]int{t.X, t.Y}]; !ok || n != i {
+			return nil
+		}
+	}
+	return g
+}

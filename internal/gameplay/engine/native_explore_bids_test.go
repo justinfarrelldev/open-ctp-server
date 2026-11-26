@@ -65,3 +65,41 @@ func TestExploreBidRoutesShareOnlyFixedMoverInputs(t *testing.T) {
 		t.Fatal("borrowed context reused mover data")
 	}
 }
+
+func TestCancellableExploreGeometryReusesOnlyMatchingKeys(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := State{Tiles: []Tile{{ID: "home"}, {ID: "east", X: 1}}, Units: []Unit{{ID: "u"}}}
+	bids := nativeExploreBids{ctx: ctx, state: &s, runtime: &rules.RuntimeRules{}}
+	order := MovementOrder{UnitID: "u", UnitIDs: []string{"u"}}
+	route := func() *preparedMovementRoute {
+		r, ok := bids.route(order)
+		if !ok {
+			t.Fatal("missing route")
+		}
+		return r
+	}
+	first := route()
+	next := route()
+	if first.spatial.geometry != next.spatial.geometry || first.spatial == next.spatial {
+		t.Fatal("expected shared geometry and fresh observer")
+	}
+	for _, mutate := range []func(){
+		func() { s.Tiles[0].ID = "changed" },
+		func() { s.Tiles[0].Y = 9 },
+		func() { s.Tiles[1].X = 2 },
+		func() { s.Tiles = append([]Tile(nil), s.Tiles...) },
+		func() { s.Tiles[0], s.Tiles[1] = s.Tiles[1], s.Tiles[0] },
+		func() { s.Tiles[0].ID = s.Tiles[1].ID },
+	} {
+		mutate()
+		current := route()
+		if current.spatial.geometry == next.spatial.geometry {
+			t.Fatal("stale geometry after mutation")
+		}
+		next = current
+	}
+	if route().spatial.geometry == next.spatial.geometry {
+		t.Fatal("ambiguous geometry reused")
+	}
+}

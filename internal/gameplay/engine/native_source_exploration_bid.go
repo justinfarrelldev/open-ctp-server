@@ -19,19 +19,25 @@ func nativeSourceExploreStep(ctx context.Context, state State, actor string, goa
 
 // One read-only matching loop over one actor and one state. Each bid gets its
 // own target and search path, never a previously selected move. Borrowed
-// contexts can run code at cancellation checkpoints, so rebuild for them.
+// contexts can run code at cancellation checkpoints, so only independently
+// checked geometry may be shared between their bids.
 type nativeExploreBids struct {
 	state    *State
 	ctx      context.Context
 	actor    string
 	runtime  *rules.RuntimeRules
 	observer *preparedMovementRoute
+	geometry *movementRouteGeometry
 }
 
 func (b *nativeExploreBids) route(order MovementOrder) (*preparedMovementRoute, bool) {
 	state := *b.state
 	if b.ctx != context.Background() {
-		return prepareMovementRoute(state, order, b.runtime, nil)
+		r, ok := prepareMovementRoute(state, order, b.runtime, b.geometry.matchExploreTiles(state.Tiles))
+		if ok {
+			b.geometry = r.spatial.geometry
+		}
+		return r, ok
 	}
 	if b.observer == nil {
 		r, ok := prepareMovementRoute(state, order, b.runtime, nil)
