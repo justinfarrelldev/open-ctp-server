@@ -7,6 +7,20 @@ type originalAIRecordIdentity struct {
 	id  string
 }
 
+// RecordIDs returns an owned list in native database order without copying
+// the per-record policy graphs. The constructor fixes this order once.
+func (p *OriginalAIProgram) RecordIDs(kind string) []string {
+	if p == nil || len(p.orderedIdentities[kind]) == 0 {
+		return nil
+	}
+	rows := p.orderedIdentities[kind]
+	ids := make([]string, len(rows))
+	for i, row := range rows {
+		ids[i] = row.id
+	}
+	return ids
+}
+
 // RecordIDAtOrdinal returns static identity only, never a mutable record graph
 // or world/controller/callback authority. Kinds retain the Records API's exact
 // schema spelling and ordinals retain source DB order.

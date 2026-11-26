@@ -2495,7 +2495,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "6ff69ac65ec3362bb960915070d3a54b1e06bbd3b201a36e8d2d6448dd76eb61"
+      "sha256": "0c2d3169c42fef6a022085a96bdc7fabd1743f84eef528f09374541eedbc4c1a"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",
@@ -2607,7 +2607,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_turn.go",
-      "sha256": "3fb66831b43684c05032856e3ef0da97b09600bb419c57adaaef7feda7084aee"
+      "sha256": "867023dbbaab8a3157c830182c70658320e4860ebff2f84dde9f8d5491552cd4"
     },
     {
       "path": "internal/gameplay/engine/native_source_unit_begin.go",
@@ -3367,7 +3367,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_record_identity.go",
-      "sha256": "dba6bebba3cabc0846ad24f54c162fd35747f2e6dc0626d5b2c1961a0ff45698"
+      "sha256": "a11eabb86e7ca3583186dba30b3b90a638668e14a67f2bd6e7ffefd0f625bbd5"
     },
     {
       "path": "internal/gameplay/rules/original_ai_references.go",

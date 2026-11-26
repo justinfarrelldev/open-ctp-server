@@ -276,11 +276,7 @@ func InitializeNativeSourceTurnWithOptions(ctx context.Context, state *State, op
 		if err != nil {
 			return err
 		}
-		ids := []string{}
-		for _, record := range program.Records("Goal") {
-			ids = append(ids, record.Record.ID)
-		}
-		candidate.NativeSourceTurn.Scheduler = newNativeSourceScheduler(ids...)
+		candidate.NativeSourceTurn.Scheduler = newNativeSourceScheduler(program.RecordIDs("Goal")...)
 		// This constructor has not imported source army-agent registration.
 		// Existing physical units/armies cannot certify empty scheduler lists.
 		// Preserve UNKNOWN for their slots until the genuine producer joins.

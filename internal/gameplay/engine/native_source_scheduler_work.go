@@ -243,7 +243,7 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 	if err != nil {
 		return err
 	}
-	definitions := program.Records("Goal")
+	definitions := program.RecordIDs("Goal")
 	preparation := nativeExploreStaticPreparation{runtime: runtime, rulesHash: state.Rules.ContentHash, scanProgram: program}
 	for index, slot := range state.NativeSourceTurn.Scheduler.Slots {
 		actor := ""
@@ -340,10 +340,10 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 				}
 			}
 		}
-		for _, record := range definitions {
-			a, known := w.ExecCounts[record.Record.ID]
-			b, other := w.PrunedCounts[record.Record.ID]
-			if !known || !other || a != 0 || b != pruned[record.Record.ID] {
+		for _, id := range definitions {
+			a, known := w.ExecCounts[id]
+			b, other := w.PrunedCounts[id]
+			if !known || !other || a != 0 || b != pruned[id] {
 				return fmt.Errorf("unsupported source scheduler quota writer")
 			}
 		}
