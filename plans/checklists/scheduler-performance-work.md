@@ -34,6 +34,7 @@ Acceptance is **every measured playable human-to-human handoff <500 ms**, not a 
 - [x] Compare batched Explore with independent row-by-row dispatch on simultaneous faults; race two games with distinct evidence through the shared Explore/Sort windows.
 - [x] Compare callback trials from independently decoded inputs, checking originals for nested mutation; test mixed dispatcher and trial contexts at ordinal continuation.
 
+- [ ] Fix published typed graph divergence from cold decode for encoder-normalized values (e.g. explicit empty deadlines); bind the publication world and typed cache atomically across concurrent publishers. Verify both before relying on warm publication.
 - [ ] Fix the positive final matching offer probing twice after a private successor fork; preserve a single guarded factory invocation and stale-input rejection.
 - [ ] Add failing regression and cost controls before each change; compare against the full validator and ordered legacy execution. Test invalid input, unrelated mutation, wrong actor, stale revision, cancellation, first error, and failed-trial isolation.
 - [ ] Integrate and review each lane; reprofile the complete workload and update remaining TODOs. Preserve independent source-mechanics checks; do not rerun unrelated history as a runtime validation shortcut.
