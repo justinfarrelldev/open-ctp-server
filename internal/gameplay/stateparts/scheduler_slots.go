@@ -58,13 +58,8 @@ func marshalTurnWithScheduler(turn, scheduler map[string]json.RawMessage) (json.
 }
 
 func joinSchedulerSlots(keys []string, items []json.RawMessage) (json.RawMessage, error) {
-	if len(items) == 0 || keys[0] != "header" {
+	if len(items) == 0 || len(keys) != len(items) || keys[0] != "header" {
 		return nil, fmt.Errorf("missing scheduler header")
-	}
-	for i, key := range keys[1:] {
-		if key != slotMember(i) {
-			return nil, fmt.Errorf("invalid scheduler slot %d", i)
-		}
 	}
 	var turn, scheduler map[string]json.RawMessage
 	if err := json.Unmarshal(items[0], &turn); err != nil {
@@ -76,7 +71,25 @@ func joinSchedulerSlots(keys []string, items []json.RawMessage) (json.RawMessage
 	if scheduler == nil || scheduler["slots"] != nil {
 		return nil, fmt.Errorf("invalid scheduler header")
 	}
-	slots, err := json.Marshal(items[1:])
+	rows := make([]json.RawMessage, 0, len(keys)-1)
+	for pos := 1; pos < len(keys); {
+		i := len(rows)
+		switch keys[pos] {
+		case slotMember(i):
+			rows = append(rows, items[pos])
+			pos++
+		case archiveSlotKey(i):
+			row, n, err := joinPassArchives(i, keys[pos:], items[pos:])
+			if err != nil {
+				return nil, err
+			}
+			rows = append(rows, row)
+			pos += n
+		default:
+			return nil, fmt.Errorf("invalid scheduler slot %d", i)
+		}
+	}
+	slots, err := json.Marshal(rows)
 	if err != nil {
 		return nil, err
 	}

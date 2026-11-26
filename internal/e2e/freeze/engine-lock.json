@@ -3767,7 +3767,7 @@
     },
     {
       "path": "internal/gameplay/stateparts/scheduler_slots.go",
-      "sha256": "b40e835e0c7913b212bc41911ce0e8e17ad1189ae45dde6299e57609bd285700"
+      "sha256": "4942aebb0fce1ddde2651e78b24e21f400154d3e1ff5511e9b4a53664b641c50"
     },
     {
       "path": "internal/gameplay/stateparts/world.go",
