@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/replaycache"
 )
 
 // NativeSourceMatchingNoActionTail is historical DATA, never body authority.
@@ -120,6 +121,17 @@ func resolveNativeSourceMatchingNoActionTail(ctx context.Context, before *retail
 	return terminal, &NativeSourceMatchingNoActionTail{Callback: ref, BeforeCheckpoint: raw, BeforeDigest: digest, PhysicalCheckpoint: physicalRaw, PhysicalDigest: physicalDigest, TaskIDs: tasks}, nil
 }
 
+// All three outputs are private products of replay, never caller witnesses.
+// The pending checkpoint fixes the task and its single agent; those joins
+// and the first-task constraint are rechecked even on a hit.
+type replayedNoActionTail struct {
+	physical encodedTransitionCheckpoint
+	terminal retail.ScheduleCheckpoint
+	tasks    []string
+}
+
+var noActionTailTransitions = replaycache.NewTiered[replayedNoActionTail](4, maxMoveReplayCheckpointBytes)
+
 func replayNativeSourceMatchingNoActionTail(ctx context.Context, p *NativeSourceMatchingNoActionTail, ref NativeSourceCallbackReference, cp retail.ScheduleCheckpoint, taskID, armyID string) error {
 	return replayNativeSourceMatchingNoActionTailFromPending(ctx, p, ref, cp, taskID, armyID, true)
 }
@@ -137,6 +149,15 @@ func replayNativeSourceMatchingNoActionTailFromPending(ctx context.Context, p *N
 	if first.Done || (firstTask && (first.Serial != 1 || first.LastReceipt != nil)) || task == nil || task.ID != taskID || task.Complete || !task.CanExecute || len(task.AgentIDs) != 1 || task.AgentIDs[0] != armyID {
 		return ErrNativeSourceFrameUnavailable
 	}
+	cacheable := ctx == context.Background() && noActionTailTransitions.Eligible(p.BeforeCheckpoint, p.BeforeDigest)
+	if cacheable {
+		if hit, ok := noActionTailTransitions.Get(p.BeforeCheckpoint, p.BeforeDigest); ok {
+			if !hit.physical.matches(p.PhysicalCheckpoint, p.PhysicalDigest) || !slices.Equal(hit.tasks, p.TaskIDs) || !reflect.DeepEqual(hit.terminal, cp) {
+				return ErrNativeSourceFrameUnavailable
+			}
+			return nil
+		}
+	}
 	physical, err := before.Resolve(ctx, retail.ExecutionOutcome{TaskID: taskID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: armyID, Executable: false}}})
 	if err != nil {
 		return err
@@ -152,8 +173,12 @@ func replayNativeSourceMatchingNoActionTailFromPending(ctx context.Context, p *N
 	if err != nil {
 		return err
 	}
-	if !reflect.DeepEqual(tasks, p.TaskIDs) || !reflect.DeepEqual(terminal.Checkpoint(), cp) {
+	result := terminal.Checkpoint()
+	if !slices.Equal(tasks, p.TaskIDs) || !reflect.DeepEqual(result, cp) {
 		return ErrNativeSourceFrameUnavailable
+	}
+	if cacheable && len(raw) <= maxMoveReplayCheckpointBytes {
+		noActionTailTransitions.Put(p.BeforeCheckpoint, p.BeforeDigest, replayedNoActionTail{physical: encodedTransitionCheckpoint{string(raw), digest}, terminal: result, tasks: tasks})
 	}
 	return nil
 }

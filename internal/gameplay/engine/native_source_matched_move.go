@@ -6,6 +6,7 @@ import (
 	"reflect"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/replaycache"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
@@ -323,6 +324,19 @@ func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
 	*s.state = *trial.state
 	return nil
 }
+
+const maxMoveReplayCheckpointBytes = 256 << 10
+
+// The capture cycles through seven ~190 KiB pending moves. Cache only the
+// canonical result of resolving the pending task with its sole agent spent.
+var singletonMoveTransitions = replaycache.NewTiered[encodedTransitionCheckpoint](8, maxMoveReplayCheckpointBytes)
+
+type encodedTransitionCheckpoint struct{ raw, digest string }
+
+func (e encodedTransitionCheckpoint) matches(raw []byte, digest string) bool {
+	return e.digest == digest && e.raw == string(raw)
+}
+
 func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *NativeSourceMatchingPass, cp retail.ScheduleCheckpoint) error {
 	p := pass.Move
 	if p == nil {
@@ -335,8 +349,9 @@ func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *Nati
 	if err != nil {
 		return err
 	}
-	task := before.Checkpoint().Pending
-	if (pass.RuinFollowup == nil && pass.Paired == nil && (before.Checkpoint().Serial != 1 || before.Checkpoint().LastReceipt != nil)) || task == nil || task.ID != p.TaskID || !nativeSourceTaskCanAct(task) || len(task.AgentIDs) != 1 || task.AgentIDs[0] != p.ArmyID {
+	first := before.Checkpoint()
+	task := first.Pending
+	if (pass.RuinFollowup == nil && pass.Paired == nil && (first.Serial != 1 || first.LastReceipt != nil)) || task == nil || task.ID != p.TaskID || !nativeSourceTaskCanAct(task) || len(task.AgentIDs) != 1 || task.AgentIDs[0] != p.ArmyID {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if pass.NoActionTail != nil {
@@ -350,23 +365,8 @@ func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *Nati
 		if cp.LastReceipt.TaskID != p.TaskID || (pass.RuinFollowup == nil && pass.Paired == nil && (len(cp.Allocation.Committed) != 1 || cp.Allocation.Committed[0].AgentID != p.ArmyID)) {
 			return ErrNativeSourceFrameUnavailable
 		}
-		expected, err := before.Resolve(context.Background(), retail.ExecutionOutcome{TaskID: p.TaskID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: p.ArmyID, Executable: false}}})
-		if err != nil {
+		if err := validateSingletonMoveTransition(before, pass); err != nil {
 			return err
-		}
-		expected, next, err := expected.Next(context.Background())
-		if err != nil {
-			return err
-		}
-		if next != nil {
-			return ErrNativeSourceFrameUnavailable
-		}
-		raw, digest, err := retail.EncodeSchedule(expected)
-		if err != nil {
-			return err
-		}
-		if !bytes.Equal(raw, pass.Checkpoint) || digest != pass.Digest {
-			return ErrNativeSourceFrameUnavailable
 		}
 	}
 	if len(p.Steps) == 0 && (p.ArmySerial != 0 || p.UnitsSerial != 0) || len(p.Steps) > 0 && (p.ArmySerial <= p.OrderSerial || p.ArmySerial >= state.NativeSourceTurn.Events.NextSerial) || len(p.Steps) < 2 && p.UnitsSerial != 0 || len(p.Steps) >= 2 && (p.UnitsSerial <= p.ArmySerial || p.UnitsSerial >= state.NativeSourceTurn.Events.NextSerial) {
@@ -385,6 +385,40 @@ func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *Nati
 			return ErrNativeSourceFrameUnavailable
 		}
 		generation = ref.FrameGeneration
+	}
+	return nil
+}
+
+// The caller has decoded the exact before bytes with the live identity and
+// joined TaskID and ArmyID to that checkpoint's pending single-agent task.
+func validateSingletonMoveTransition(before *retail.Schedule, pass *NativeSourceMatchingPass) error {
+	p := pass.Move
+	if hit, ok := singletonMoveTransitions.Get(p.BeforeCheckpoint, p.BeforeDigest); ok {
+		if !hit.matches(pass.Checkpoint, pass.Digest) {
+			return ErrNativeSourceFrameUnavailable
+		}
+		return nil
+	}
+	expected, err := before.Resolve(context.Background(), retail.ExecutionOutcome{TaskID: p.TaskID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: p.ArmyID, Executable: false}}})
+	if err != nil {
+		return err
+	}
+	expected, next, err := expected.Next(context.Background())
+	if err != nil {
+		return err
+	}
+	if next != nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	raw, digest, err := retail.EncodeSchedule(expected)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(raw, pass.Checkpoint) || digest != pass.Digest {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if len(raw) <= maxMoveReplayCheckpointBytes && singletonMoveTransitions.Eligible(p.BeforeCheckpoint, p.BeforeDigest) {
+		singletonMoveTransitions.Put(p.BeforeCheckpoint, p.BeforeDigest, encodedTransitionCheckpoint{string(raw), digest})
 	}
 	return nil
 }

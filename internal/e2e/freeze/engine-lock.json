@@ -2279,7 +2279,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matched_move.go",
-      "sha256": "bae991dbaf10ffe9e95bcad0fd26415669b67d2d6575703ce6ff2f4822075413"
+      "sha256": "95b9e2408a72d24b27c558569b7ee4d743820059e95e736f9eb43d3528da497d"
     },
     {
       "path": "internal/gameplay/engine/native_source_matched_move_tail.go",
@@ -2307,7 +2307,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_no_action.go",
-      "sha256": "411a5303287ca69409d3ffc8308a95d39c21c05c0e9c373e271208c077afb772"
+      "sha256": "a9d04cfeb94a9f0478f97b817bee20ee4c0115ab42f8421d845ba034df4290ae"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_pass.go",

@@ -46,10 +46,11 @@ func TestNativeSourceMatchedMoveTail(t *testing.T) {
 	id := retail.ScheduleIdentity{GameID: 1, PlayerID: "ai", Turn: 7, RulesVersion: "test", RulesHash: strings.Repeat("a", 64), AIHash: strings.Repeat("b", 64), Pass: 10}
 	ref := NativeSourceCallbackReference{Actor: id.PlayerID, EventActor: id.PlayerID, FrameTurn: int(id.Turn), RulesHash: id.RulesHash, ProgramHash: id.AIHash, EventSerial: id.Pass}
 	for _, tc := range []struct {
-		name                  string
-		anotherGoal, unranked bool
+		name                             string
+		anotherGoal, unranked, singleton bool
 	}{
 		{name: "same goal already moved"},
+		{name: "singleton", singleton: true},
 		{name: "another executable match", anotherGoal: true},
 		{name: "unknown lower-ranked match with a free agent", unranked: true},
 	} {
@@ -79,6 +80,9 @@ func TestNativeSourceMatchedMoveTail(t *testing.T) {
 			if tc.unranked {
 				goals = append(goals, NativeSourceGoal{Sequence: 2, TypeID: "GOAL_EXPLORE", Evaluation: &NativeSourceGoalEvaluation{Unavailable: "unobserved-target"}})
 			}
+			if tc.singleton {
+				input.Bids = input.Bids[:1]
+			}
 			schedule, err := retail.NewSchedule(ctx, id, input)
 			if err != nil {
 				t.Fatal(err)
@@ -101,6 +105,13 @@ func TestNativeSourceMatchedMoveTail(t *testing.T) {
 				}
 				return
 			}
+			if tc.singleton {
+				if err != nil || tail != nil {
+					t.Fatalf("singleton tail: %v, %v", tail, err)
+				}
+				checkNativeSingletonMoveReplay(t, pending, terminal, ref, task.ID)
+				return
+			}
 			if err != nil || tail == nil || len(tail.TaskIDs) != 1 {
 				t.Fatalf("same-pass AlreadyMoved tail = %+v, %v", tail, err)
 			}
@@ -108,9 +119,7 @@ func TestNativeSourceMatchedMoveTail(t *testing.T) {
 			if !cp.Done || len(cp.Allocation.Plans) != 2 || len(cp.Allocation.Committed) != 1 || cp.Input.Squads[0].Agents[0].Executable || !cp.Input.Squads[1].Agents[0].Executable {
 				t.Fatalf("retained allocation or agent flags lost: %+v", cp)
 			}
-			if err := replayNativeSourceMatchingNoActionTail(ctx, tail, ref, cp, task.ID, "mover"); err != nil {
-				t.Fatal(err)
-			}
+			checkNativeNoActionTailReplay(t, ctx, tail, terminal, ref, task.ID)
 			if err := proveNativeSourceMovedCycleExhaustion(ctx, terminal, goals, 15); err != nil {
 				t.Fatalf("later matching cycle: %v", err)
 			}
@@ -163,5 +172,122 @@ func TestNativeIncrementalTaskMayMoveBeforeFullySatisfied(t *testing.T) {
 	task.Complete = true
 	if nativeSourceTaskCanAct(&task) {
 		t.Fatal("completed goal moved")
+	}
+}
+
+func checkNativeSingletonMoveReplay(t *testing.T, pending, terminal *retail.Schedule, ref NativeSourceCallbackReference, taskID string) {
+	t.Helper()
+	before, bh, err := retail.EncodeSchedule(pending)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, ah, err := retail.EncodeSchedule(terminal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cp := terminal.Checkpoint()
+	id := cp.Identity
+	state := State{
+		Rules:            RulesPin{Version: id.RulesVersion, ContentHash: id.RulesHash},
+		AIControl:        &AIControlState{GameID: id.GameID, CatalogHash: id.AIHash},
+		NativeSourceTurn: &NativeSourceTurnState{Events: &NativeSourceEventFrontier{NextSerial: 20}},
+	}
+	pass := NativeSourceMatchingPass{
+		Callback: ref, Checkpoint: after, Digest: ah,
+		Move: &NativeSourceMatchedMove{
+			BeforeCheckpoint: before, BeforeDigest: bh, TaskID: taskID, ArmyID: "mover",
+			CommandID: "cmd", UnitID: "unit", FromTileID: "from", ToTileID: "to", OrderSerial: 11,
+		},
+	}
+	validate := func() error { return validateNativeSourceMatchedMoveRecord(state, ref.Actor, &pass, cp) }
+	if err := validate(); err != nil {
+		t.Fatal(err)
+	}
+	if n := testing.AllocsPerRun(3, func() {
+		if err := validate(); err != nil {
+			t.Fatal(err)
+		}
+	}); n > 75 {
+		t.Errorf("singleton warm replay: %.0f allocations", n)
+	}
+	for _, raw := range [][]byte{before, after} {
+		raw[0] ^= 1
+		if validate() == nil {
+			t.Fatal("changed bytes accepted with same digest")
+		}
+		raw[0] ^= 1
+	}
+	pass.Move.ArmyID = "other"
+	if validate() == nil {
+		t.Fatal("foreign army accepted")
+	}
+	pass.Move.ArmyID = "mover"
+	pass.Digest = bh
+	if validate() == nil {
+		t.Fatal("wrong terminal digest accepted")
+	}
+	pass.Digest = ah
+	state.AIControl.GameID++
+	if validate() == nil {
+		t.Fatal("foreign schedule identity accepted")
+	}
+	state.AIControl.GameID--
+	if err := validate(); err != nil {
+		t.Fatal("original replay failed after mutation:", err)
+	}
+	state.NativeSourceTurn.Events.NextSerial = 11
+	if validate() == nil {
+		t.Fatal("stale order serial accepted")
+	}
+}
+
+func checkNativeNoActionTailReplay(t *testing.T, ctx context.Context, original *NativeSourceMatchingNoActionTail, terminal *retail.Schedule, ref NativeSourceCallbackReference, taskID string) {
+	t.Helper()
+	tail := cloneNativeSourceMatchingNoActionTail(original)
+	cp := terminal.Checkpoint()
+	validate := func(ctx context.Context) error {
+		return replayNativeSourceMatchingNoActionTail(ctx, tail, ref, cp, taskID, "mover")
+	}
+	hot := testing.AllocsPerRun(3, func() {
+		if err := validate(ctx); err != nil {
+			t.Fatal(err)
+		}
+	})
+	cold := testing.AllocsPerRun(3, func() {
+		if err := validate(context.TODO()); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if hot >= cold/2 {
+		t.Errorf("no tail reuse: warm %.0f, uncached %.0f allocs", hot, cold)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := validate(canceled); !errors.Is(err, context.Canceled) {
+		t.Fatalf("warm canceled replay: %v", err)
+	}
+	for _, tc := range []struct {
+		name   string
+		mutate func()
+	}{
+		{"physical bytes", func() { tail.PhysicalCheckpoint[0] ^= 1 }},
+		{"physical digest", func() { tail.PhysicalDigest = "changed" }},
+		{"before bytes", func() { tail.BeforeCheckpoint[0] ^= 1 }},
+		{"terminal agent", func() { cp.Input.Squads[0].Agents[0].Executable = true }},
+		{"task IDs", func() { tail.TaskIDs[0] += "changed" }},
+		{"callback", func() { tail.Callback.EventSerial++ }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.mutate()
+			warm, cold := validate(ctx), validate(context.TODO())
+			if warm == nil || cold == nil || warm.Error() != cold.Error() {
+				t.Fatalf("warm %v, cold %v", warm, cold)
+			}
+			tail = cloneNativeSourceMatchingNoActionTail(original)
+			cp = terminal.Checkpoint()
+			if err := validate(ctx); err != nil {
+				t.Fatal("original replay failed after mutation:", err)
+			}
+		})
 	}
 }
