@@ -48,7 +48,9 @@ func beginNativeArmyBody(state *State, command Command, rt *rules.RuntimeRules, 
 			err = validateNativeSourceBombardAdmission(*state, command, rt, sourceOptions[0])
 			matched = err == nil
 		} else if command.Type == CommandMoveUnit {
-			matched, err = nativeSourceMatchedMoveAdmission(*state, command, rt, sourceOptions[0])
+			var task *NativeSourceMatchingTask
+			task, err = nativeSourceMatchedMoveAdmission(*state, command, sourceOptions[0])
+			matched = task != nil
 		} else {
 			matched, err = nativeSourceMatchedFoundingAdmission(*state, command, rt, sourceOptions[0])
 		}

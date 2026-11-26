@@ -129,14 +129,8 @@ func (s *nativeSourceResolutionSession) runUnrankedSquadChangesInTrial() error {
 	if !s.processing {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := nativeSourceUnrankedMatchInputs(*s.state, s.actor, s.runtime); err != nil {
-		return err
-	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackProcessSquadChanges)
+	ref, err := s.admitMatchCallback(NativeSourceCallbackProcessSquadChanges)
 	if err != nil {
-		return err
-	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
 		return err
 	}
 	// The caller already owns this trial and discards it on any error.
@@ -209,14 +203,8 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 	if !s.processing {
 		return false, ErrNativeSourceFrameUnavailable
 	}
-	if err := nativeSourceUnrankedMatchInputs(*s.state, s.actor, s.runtime); err != nil {
-		return false, err
-	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackMatchResources)
+	ref, err := s.admitMatchCallback(NativeSourceCallbackMatchResources)
 	if err != nil {
-		return false, err
-	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
 		return false, err
 	}
 	cycles, err := nativeSourceMatchingCycles(s.runtime)
@@ -338,4 +326,13 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 		return false, err
 	}
 	return false, nil
+}
+
+// Check the session's matching inputs as well as the persisted frame. Session
+// rules are a separate borrowed root; do not substitute a content hash check.
+func (s *nativeSourceResolutionSession) admitMatchCallback(kind NativeSourceCallbackKind) (NativeSourceCallbackReference, error) {
+	if err := nativeSourceUnrankedMatchInputs(*s.state, s.actor, s.runtime); err != nil {
+		return NativeSourceCallbackReference{}, err
+	}
+	return CurrentNativeSourceCallbackReference(*s.state, s.actor, kind)
 }

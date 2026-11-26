@@ -58,8 +58,12 @@ func NewNativeParticipantPolicyAdmission(request NativeParticipantProgressReques
 	if !reflect.DeepEqual(request, origin.scope) || request.SourceCallback == nil {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	if err := ValidateNativeSourceCallbackReference(origin.state, *request.SourceCallback, request.SourceCallback.Callback, request.Cursor.PlayerID); err != nil {
+	scope, err := openNativeSourceCallbackScope(&origin.state, request.Cursor.PlayerID, request.SourceCallback.Callback)
+	if err != nil {
 		return nil, err
+	}
+	if scope.ref != *request.SourceCallback {
+		return nil, ErrNativeSourceFrameUnavailable
 	}
 	if disposition == NativeParticipantPolicyUnavailable {
 		if body != nil {
@@ -85,7 +89,7 @@ func NewNativeParticipantPolicyAdmission(request NativeParticipantProgressReques
 		if err != nil {
 			return nil, err
 		}
-		if err := nativeSourceDirectorEndBody(origin.state, *request.SourceCallback, runtime); err != nil {
+		if err := scope.directorEndBody(runtime); err != nil {
 			return nil, err
 		}
 	}
@@ -95,7 +99,7 @@ func NewNativeParticipantPolicyAdmission(request NativeParticipantProgressReques
 		if !reflect.DeepEqual(command, request.Command) {
 			return nil, fmt.Errorf("actual source body differs from original submission")
 		}
-		if err := validateNativeParticipantCallbackScope(origin.state, request); err != nil {
+		if err := validateNativeParticipantCallbackWork(origin.state, request); err != nil {
 			return nil, err
 		}
 	}
@@ -318,11 +322,11 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				return nil, err
 			}
 		case NativeSourceCallbackPlayerEnd:
-			ref, err := CurrentNativeSourceCallbackReference(*state, actor, NativeSourceCallbackPlayerEnd)
+			scope, err := openNativeSourceCallbackScope(state, actor, NativeSourceCallbackPlayerEnd)
 			if err != nil {
 				return nil, err
 			}
-			if err := nativeSourceDirectorEndBody(*state, ref, runtime); err != nil {
+			if err := scope.directorEndBody(runtime); err != nil {
 				return nil, err
 			}
 			if session.strategicComplete || session.refuelMove.complete || session.bombardOrder.result != nil {
@@ -343,7 +347,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				}
 				return nil, nil
 			}
-			admitted, err := requestNativeSourcePolicy(*state, actor, command, runtime, sources, purpose)
+			admitted, err := scope.requestPolicy(command, runtime, sources, purpose)
 			if err != nil {
 				return nil, err
 			}
@@ -921,11 +925,16 @@ func requestNativeSourcePolicy(state State, actor string, command *Command, runt
 	if sources.PrepareNativeParticipantProgress == nil || state.AIControl == nil {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(state, actor, state.NativeSourceTurn.Events.Current.Callback)
+	scope, err := openNativeSourceCallbackScope(&state, actor, state.NativeSourceTurn.Events.Current.Callback)
 	if err != nil {
 		return nil, err
 	}
-	cursor, err := nativeParticipantCursorFor(state, actor, runtime)
+	return scope.requestPolicy(command, runtime, sources, purpose)
+}
+
+func (scope nativeSourceCallbackScope) requestPolicy(command *Command, runtime *rules.RuntimeRules, sources Sources, purpose nativeParticipantProgressPurpose) (*NativeParticipantProgressAdmission, error) {
+	state, ref := *scope.state, scope.ref
+	cursor, err := nativeParticipantCursorFor(state, ref.Actor, runtime)
 	if err != nil || cursor == nil {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
@@ -955,6 +964,9 @@ func requestNativeParticipantBody(state State, cursor NativeParticipantCursor, r
 	}
 	if admitted == nil || admitted.origin != origin {
 		return nil, fmt.Errorf("source policy returned foreign admission")
+	}
+	if err := origin.checkCallbackAfterFactory(); err != nil {
+		return nil, err
 	}
 	return admitted, nil
 }

@@ -108,11 +108,8 @@ func (trial *nativeSourceResolutionSession) applyCurrentVisionEvent() error {
 	if p.Current == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, NativeSourceCallbackUnitVision)
+	_, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, NativeSourceCallbackUnitVision)
 	if err != nil {
-		return err
-	}
-	if err = ValidateNativeSourceCallbackReference(*trial.state, ref, ref.Callback, trial.actor); err != nil {
 		return err
 	}
 	if err = nativeSourceUnitVisionInputs(*trial.state, *p.Current, trial.runtime); err != nil {

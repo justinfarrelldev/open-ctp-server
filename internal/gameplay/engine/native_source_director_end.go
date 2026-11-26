@@ -144,8 +144,20 @@ func nativeSourceDirectorEndBody(state State, ref NativeSourceCallbackReference,
 	if ref.EventKind != NativeSourceEventEndTurn || ref.Callback != NativeSourceCallbackPlayerEnd {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := ValidateNativeSourceCallbackReference(state, ref, NativeSourceCallbackPlayerEnd, ref.Actor); err != nil {
+	scope, err := openNativeSourceCallbackScope(&state, ref.Actor, NativeSourceCallbackPlayerEnd)
+	if err != nil {
 		return err
+	}
+	if scope.ref != ref {
+		return ErrNativeSourceFrameUnavailable
+	}
+	return scope.directorEndBody(runtime)
+}
+
+func (scope nativeSourceCallbackScope) directorEndBody(runtime *rules.RuntimeRules) error {
+	state, ref := *scope.state, scope.ref
+	if ref.EventKind != NativeSourceEventEndTurn || ref.Callback != NativeSourceCallbackPlayerEnd {
+		return ErrNativeSourceFrameUnavailable
 	}
 	if err := validateNativeSourceDirectorEnd(state, runtime); err != nil {
 		return err

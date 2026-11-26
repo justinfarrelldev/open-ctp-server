@@ -294,14 +294,8 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 	if (!ranked && !pendingHumanSort) || (nativeSourceMatchingFounded(*s.state, s.actor, slot.Work) && slot.Work.TotalAgents == 0 && slot.Work.CommittedAgents == 0 && len(slot.Work.Squads) == 0 && len(slot.Work.NewSquads) == 0 && len(slot.Work.Matches) == 0) {
 		return false, nil
 	}
-	if err := nativeSourceUnrankedMatchInputs(*s.state, s.actor, s.runtime); err != nil {
-		return false, err
-	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackMatchResources)
+	ref, err := s.admitMatchCallback(NativeSourceCallbackMatchResources)
 	if err != nil {
-		return false, err
-	}
-	if err = ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
 		return false, err
 	}
 	if batchOwnsRound(slot.Work, ref) {
@@ -740,12 +734,19 @@ func (request NativeParticipantProgressRequest) NativeSourceMatchingTask() (*Nat
 	if !reflect.DeepEqual(supplied, original) || request.SourceCallback.Callback != NativeSourceCallbackMatchResources {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	return OwnNativeSourceMatchingTask(request.origin.state, request.Cursor.PlayerID)
+	return currentNativeSourceMatchingTask(request.origin.state, request.Cursor.PlayerID, request.SourceCallback)
 }
 
 // OwnNativeSourceMatchingTask exposes task DATA to the private Driver read.
 // It is not an admission: submission still recomputes the sealed engine request.
 func OwnNativeSourceMatchingTask(state State, actor string) (*NativeSourceMatchingTask, error) {
+	return currentNativeSourceMatchingTask(state, actor, nil)
+}
+
+// The live frame, optional sealed tuple comparison, and task reads form one
+// synchronous scope. Only task data escapes; no caller can retain admission
+// or pass a context/factory between verification and selection.
+func currentNativeSourceMatchingTask(state State, actor string, expected *NativeSourceCallbackReference) (*NativeSourceMatchingTask, error) {
 	r, err := runtimeRulesForState(state)
 	if err != nil {
 		return nil, err
@@ -754,11 +755,15 @@ func OwnNativeSourceMatchingTask(state State, actor string) (*NativeSourceMatchi
 	if err != nil {
 		return nil, err
 	}
-	if err := ValidateNativeSourceCallbackReference(state, ref, NativeSourceCallbackMatchResources, actor); err != nil {
-		return nil, err
+	if expected != nil && *expected != ref {
+		return nil, ErrNativeSourceFrameUnavailable
 	}
-	player, _ := playerByIDValue(state, actor)
-	work := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
+	player, known := playerByIDValue(state, actor)
+	registry := state.NativeSourceTurn.Scheduler
+	if registry == nil || !known || player.NativeIndex == nil || *player.NativeIndex < 0 || *player.NativeIndex >= len(registry.Slots) {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	work := registry.Slots[*player.NativeIndex].Work
 	if work != nil && (work.Coastal != nil || work.Matching != nil && work.Matching.NoMatch) {
 		if t, _, err := nativeSourceCoastalOffer(context.Background(), state, actor, work, ref, r); err != nil || t != nil {
 			return t, err

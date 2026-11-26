@@ -61,41 +61,34 @@ type nativeSourceMatchedMoveBody struct {
 	unitID, toTileID string
 }
 
-func nativeSourceMatchedMoveAdmission(state State, command Command, r *rules.RuntimeRules, sources Sources) (bool, error) {
+func nativeSourceMatchedMoveAdmission(state State, command Command, sources Sources) (*NativeSourceMatchingTask, error) {
 	a := sources.nativeParticipantProgress
 	if command.Type != CommandMoveUnit || a == nil || !a.callbackBody || a.origin == nil || a.origin.scope.SourceCallback == nil || a.origin.scope.SourceCallback.Callback != NativeSourceCallbackMatchResources {
-		return false, nil
+		return nil, nil
 	}
 	if a.disposition != NativeParticipantPolicyProposeBody || a.origin.purpose != nativeParticipantExecute || a.proposal == nil || !reflect.DeepEqual(*a.proposal, command) || sources.nativeSourceSession == nil || sources.nativeSourceSession.command == nil || sources.nativeSourceSession.command.ID != command.ID {
-		return false, ErrNativeSourceFrameUnavailable
+		return nil, ErrNativeSourceFrameUnavailable
 	}
-	if err := ValidateNativeSourceCallbackReference(state, *a.origin.scope.SourceCallback, NativeSourceCallbackMatchResources, command.ActorPlayerID); err != nil {
-		return false, err
-	}
-	task, err := OwnNativeSourceMatchingTask(state, command.ActorPlayerID)
+	task, err := currentNativeSourceMatchingTask(state, command.ActorPlayerID, a.origin.scope.SourceCallback)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	var p moveUnitPayload
 	if err = decodePayload(command.Payload, &p); err != nil {
-		return false, err
+		return nil, err
 	}
 	if task == nil || task.OrderID != "ORDER_MOVE" || task.UnitID != p.UnitID || len(p.Path) != 1 || p.Path[0] != task.NextTileID || p.TargetX != nil || p.TargetY != nil {
-		return false, ErrNativeSourceFrameUnavailable
+		return nil, ErrNativeSourceFrameUnavailable
 	}
-	return true, nil
+	return task, nil
 }
 func applyNativeSourceMatchedMove(state *State, command Command, r *rules.RuntimeRules, sources Sources) error {
-	matched, err := nativeSourceMatchedMoveAdmission(*state, command, r, sources)
+	task, err := nativeSourceMatchedMoveAdmission(*state, command, sources)
 	if err != nil {
 		return err
 	}
-	if !matched {
+	if task == nil {
 		return ErrNativeSourceFrameUnavailable
-	}
-	task, err := OwnNativeSourceMatchingTask(*state, command.ActorPlayerID)
-	if err != nil {
-		return err
 	}
 	bound := *sources.nativeSourceSession
 	bound.state, bound.runtime, bound.sources = state, r, sources

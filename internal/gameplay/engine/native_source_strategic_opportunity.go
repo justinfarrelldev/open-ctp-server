@@ -331,11 +331,8 @@ func validateStrategicOpportunity(s State, c Command, r *rules.RuntimeRules, sou
 		return ErrNativeSourceFrameUnavailable
 	}
 	ref := *a.origin.scope.SourceCallback
-	if err := ValidateNativeSourceCallbackReference(s, ref, NativeSourceCallbackMatchResources, c.ActorPlayerID); err != nil {
-		return err
-	}
 	if a.matchedSupport {
-		task, err := OwnNativeSourceMatchingTask(s, ref.Actor)
+		task, err := currentNativeSourceMatchingTask(s, c.ActorPlayerID, &ref)
 		if err != nil {
 			return err
 		}
@@ -343,6 +340,9 @@ func validateStrategicOpportunity(s State, c Command, r *rules.RuntimeRules, sou
 			return ErrNativeSourceFrameUnavailable
 		}
 		return task.SupportAction.lockedDestination(s, ref.Actor)
+	}
+	if err := ValidateNativeSourceCallbackReference(s, ref, NativeSourceCallbackMatchResources, c.ActorPlayerID); err != nil {
+		return err
 	}
 	o, err := strategicOpportunityAtCallback(s, ref, r)
 	if err != nil {

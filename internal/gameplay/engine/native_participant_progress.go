@@ -64,6 +64,16 @@ type nativeParticipantProgressOrigin struct {
 	state   State // SAME immutable locked old snapshot; never exposed to the chooser.
 }
 
+// A factory can still mutate borrowed history after constructing its result.
+// Compare the untouched engine-owned tuple against the live world on return.
+func (o *nativeParticipantProgressOrigin) checkCallbackAfterFactory() error {
+	ref := o.scope.SourceCallback
+	if ref == nil {
+		return nil
+	} // Non-callback participant progress.
+	return ValidateNativeSourceCallbackReference(o.state, *ref, ref.Callback, o.scope.Cursor.PlayerID)
+}
+
 // Private admission fields prevent a caller-supplied cursor/strategy/hash from
 // being used as an update. The same locked-state trusted factory must recompute
 // source semantics; this builder alone proves only scope and phase structure.
@@ -246,6 +256,9 @@ func prepareNativeParticipantProgress(state State, command Command, runtime *rul
 	}
 	if admitted == nil || admitted.origin != origin {
 		return nil, fmt.Errorf("native source admission does not belong to actual old request")
+	}
+	if err := origin.checkCallbackAfterFactory(); err != nil {
+		return nil, err
 	}
 	return admitted, nil
 }

@@ -26,6 +26,13 @@ func NewNativeParticipantCallbackAdmission(request NativeParticipantProgressRequ
 }
 
 func validateNativeParticipantCallbackScope(state State, request NativeParticipantProgressRequest) error {
+	if err := validateNativeParticipantCallbackWork(state, request); err != nil {
+		return err
+	}
+	return ValidateNativeSourceCallbackReference(state, *request.SourceCallback, request.SourceCallback.Callback, request.Cursor.PlayerID)
+}
+
+func validateNativeParticipantCallbackWork(state State, request NativeParticipantProgressRequest) error {
 	if state.NativeSourcePreflight || request.SourceCallback == nil || request.Command.AI == nil || request.ProposedWork == nil || request.Cursor.Pending != nil || request.Cursor.Turn != request.Turn || request.Command.ActorPlayerID != request.Cursor.PlayerID || request.ProposedWork.PlayerID != request.Cursor.PlayerID || !reflect.DeepEqual(&request.Command.AI.Next, request.ProposedWork) {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -47,10 +54,7 @@ func validateNativeParticipantCallbackScope(state State, request NativeParticipa
 	if present != (request.OldWork != nil) || present && !reflect.DeepEqual(&old, request.OldWork) {
 		return fmt.Errorf("native callback lost original work root")
 	}
-	if err := validateAIWorkTransition(state, request.Command); err != nil {
-		return err
-	}
-	return ValidateNativeSourceCallbackReference(state, *request.SourceCallback, request.SourceCallback.Callback, request.Cursor.PlayerID)
+	return validateAIWorkTransition(state, request.Command)
 }
 
 // The ordinary body really returned to the suspended source handler. This does

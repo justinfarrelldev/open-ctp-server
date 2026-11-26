@@ -813,6 +813,23 @@ func CurrentNativeSourceCallbackReference(state State, actor string, required Na
 	}
 	return NativeSourceCallbackReference{SubjectID: subject, Version: rules.NativeSourceEventsVersion, RulesHash: state.Rules.ContentHash, ProgramHash: program.ContentHash(), NativeIdentityHash: frontier.identity, Actor: actor, EventActor: current.Actor, FrameTurn: state.Phase.Turn, PlayerRound: frontier.round, FrameGeneration: current.CallbackFrameGeneration, FrameStage: NativeSourceStageCallback, EventSerial: current.Serial, EventKind: current.Kind, Callback: current.Callback, CallbackOrdinal: current.CallbackOrdinal, MatchCycle: current.MatchCycle, ParticipantInvocation: frontier.invocation}, nil
 }
+
+// Short-lived witness for mechanical readers on the current call stack. Never
+// store this on a session/request or use it after a write, context call, or
+// policy factory. Only the reference (data, not authority) may escape.
+type nativeSourceCallbackScope struct {
+	state *State
+	ref   NativeSourceCallbackReference
+}
+
+func openNativeSourceCallbackScope(state *State, actor string, kind NativeSourceCallbackKind) (nativeSourceCallbackScope, error) {
+	ref, err := CurrentNativeSourceCallbackReference(*state, actor, kind)
+	if err != nil {
+		return nativeSourceCallbackScope{}, err
+	}
+	return nativeSourceCallbackScope{state: state, ref: ref}, nil
+}
+
 func ValidateNativeSourceCallbackReference(state State, ref NativeSourceCallbackReference, required NativeSourceCallbackKind, actor string) error {
 	actual, err := CurrentNativeSourceCallbackReference(state, actor, required)
 	if err != nil {
