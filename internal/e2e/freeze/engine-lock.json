@@ -3567,7 +3567,7 @@
     },
     {
       "path": "internal/gameplay/service/ai.go",
-      "sha256": "baf2f6699fefaa0dcf8249c0e4214743fe27c27d6c0824f68d79730dfed1b2db"
+      "sha256": "7c375b5a2f0b97291d4669997a8c52b60b0f55351831bb1d73db945ec181fc12"
     },
     {
       "path": "internal/gameplay/service/ai_actor_history.go",
@@ -3575,7 +3575,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_command_batch.go",
-      "sha256": "ec1be0aeb1720b0b30b847688affb71d100c67459263dfff75e91d2873cec7d1"
+      "sha256": "dabaafdb066a116993c76b63ef70e7d199053acdcbce4155c7b9fb2e8c4e2573"
     },
     {
       "path": "internal/gameplay/service/ai_history.go",

@@ -18,14 +18,15 @@ type aiCommandBatch struct {
 	tx             *sqlx.Tx
 	aggregate      store.Aggregate
 	frontier       *engine.BatchStateSnapshot
-	submissionRead *batchSubmissionRead
+	initialRead    *batchFrontierRead
+	submissionRead *batchFrontierRead
 	due            []dueAIPlayer
 	writes         *store.CommandBatch
 }
 
-// Only the private input to PrepareNativeParticipantSource can be handed off.
-// The dispatched trial and the projected controller input never enter this slot.
-type batchSubmissionRead struct {
+// Each slot transfers an owned, pre-dispatch read of this exact private
+// frontier. Neither may hold a dispatched trial or projected controller input.
+type batchFrontierRead struct {
 	frontier *engine.BatchStateSnapshot
 	state    engine.State
 }
@@ -37,10 +38,12 @@ func (b *aiCommandBatch) takeSubmissionRead(gameID int64) (engine.State, error) 
 }
 
 func (b *aiCommandBatch) readOwned(gameID int64) (engine.State, error) {
-	return b.readFrontier(gameID, nil)
+	read := b.initialRead
+	b.initialRead = nil
+	return b.readFrontier(gameID, read)
 }
 
-func (b *aiCommandBatch) readFrontier(gameID int64, original *batchSubmissionRead) (engine.State, error) {
+func (b *aiCommandBatch) readFrontier(gameID int64, original *batchFrontierRead) (engine.State, error) {
 	if gameID != b.aggregate.GameID {
 		return engine.State{}, commandError(403, "invalid AI batch scope")
 	}
@@ -120,6 +123,9 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 		return d.single.Drive(ctx, gameID, actor, revision)
 	}
 	batch := &aiCommandBatch{tx: tx, aggregate: aggregate, frontier: frontier, due: dueAIPlayersForState(gameID, state), writes: store.NewCommandBatch(tx, aggregate)}
+	// Mode selection and dueAIPlayersForState only inspect the owned read.
+	// Give it to the first controller read rather than copying the world again.
+	batch.initialRead = &batchFrontierRead{frontier: frontier, state: state}
 	local := *d.service
 	local.batch = batch
 	local.AfterCommit = nil

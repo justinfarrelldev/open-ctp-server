@@ -88,9 +88,9 @@ func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID 
 			// Bind the pre-dispatch read, never the planner's advanced trial.
 			// Prepare clones state before dispatch; its output alone is projected.
 			batch := g.service.batch
-			var original *batchSubmissionRead
+			var original *batchFrontierRead
 			if batch != nil {
-				original = &batchSubmissionRead{frontier: batch.frontier, state: state}
+				original = &batchFrontierRead{frontier: batch.frontier, state: state}
 			}
 			planned, _, err := engine.PrepareNativeParticipantSource(ctx, state, playerID, nativeParticipantSources(ctx, state, g.service.sources))
 			if err != nil {

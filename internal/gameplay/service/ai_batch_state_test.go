@@ -108,7 +108,7 @@ func TestBatchSubmissionTakesOriginalOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.submissionRead = &batchSubmissionRead{frontier: snap, state: original}
+	b.submissionRead = &batchFrontierRead{frontier: snap, state: original}
 	got, err := b.takeSubmissionRead(44)
 	if err != nil || &got.Players[0] != &original.Players[0] {
 		t.Fatal("copied original submission read", err)
@@ -118,7 +118,7 @@ func TestBatchSubmissionTakesOriginalOnce(t *testing.T) {
 	if err != nil || again.Players[0].ID == "changed" {
 		t.Fatal("reused consumed read", err)
 	}
-	b.submissionRead = &batchSubmissionRead{frontier: snap, state: original}
+	b.submissionRead = &batchFrontierRead{frontier: snap, state: original}
 	b.frontier, err = engine.PrepareBatchStateSnapshot(s)
 	if err != nil {
 		t.Fatal(err)
@@ -127,18 +127,18 @@ func TestBatchSubmissionTakesOriginalOnce(t *testing.T) {
 	if err != nil || again.Players[0].ID == "changed" {
 		t.Fatal("same revision but different frontier", err)
 	}
-	b.submissionRead = &batchSubmissionRead{frontier: b.frontier, state: again}
+	b.submissionRead = &batchFrontierRead{frontier: b.frontier, state: again}
 	if _, err = b.takeSubmissionRead(45); err == nil {
 		t.Fatal("foreign scope")
 	}
-	b.submissionRead = &batchSubmissionRead{frontier: b.frontier, state: again}
+	b.submissionRead = &batchFrontierRead{frontier: b.frontier, state: again}
 	b.aggregate.LastEventSequence++
 	if _, err = b.takeSubmissionRead(44); err == nil {
 		t.Fatal("stale frontier")
 	}
 	b.aggregate.LastEventSequence--
 	b.frontier = nil
-	b.submissionRead = &batchSubmissionRead{state: again}
+	b.submissionRead = &batchFrontierRead{state: again}
 	if _, err = b.takeSubmissionRead(44); err == nil {
 		t.Fatal("execution without an admitted frontier")
 	}
