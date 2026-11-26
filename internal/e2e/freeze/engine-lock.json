@@ -3795,7 +3795,7 @@
     },
     {
       "path": "internal/gameplay/stateparts/raw_patch.go",
-      "sha256": "c181b069033e18295e7b2287402854601af9a64e145d508dcfb0e0f2d3cf8dc3"
+      "sha256": "8fe93eab471583590bd575ebe1cc431bf583a181814a44239bcd5c5090f4de7d"
     },
     {
       "path": "internal/gameplay/stateparts/scheduler_slots.go",

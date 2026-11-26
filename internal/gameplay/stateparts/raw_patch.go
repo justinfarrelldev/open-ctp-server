@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"strings"
 )
 
 // rawSection is a read-only window into one admitted command document. The
@@ -70,7 +71,30 @@ func diffSections(old, next map[string]rawSection, oldSlots, newSlots Document, 
 			}
 		}
 	}
+	if oldSlots != nil && newSlots != nil {
+		// Indexed archive envelopes end with the canonical signed counts written
+		// by appendEnvelopeRows. A different count proves the row changed,
+		// regardless of the (often megabyte-sized) preceding shell. Forget
+		// only the local comparison value; Diff must still emit the whole row.
+		for k, v := range b {
+			if k.Section == sourceTurnSection && strings.HasPrefix(k.Member, "archive-slot:") {
+				if prior, ok := a[k]; ok && !bytes.Equal(archiveCountSuffix(prior.JSON), archiveCountSuffix(v.JSON)) {
+					delete(a, k)
+				}
+			}
+		}
+	}
 	return Diff(a, b), nil
+}
+
+// Only for indexed envelopes created by appendEnvelopeRows, never arbitrary
+// input JSON. Scan backwards over the small tuple, not through the shell.
+func archiveCountSuffix(envelope []byte) []byte {
+	end := len(envelope)
+	for range passFamilies {
+		end = bytes.LastIndexByte(envelope[:end], ',')
+	}
+	return envelope[end:]
 }
 
 func splitIndexedSection(d Document, name string, raw rawSection, slots Document) error {
