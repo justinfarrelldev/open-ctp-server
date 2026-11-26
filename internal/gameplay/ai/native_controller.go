@@ -215,128 +215,138 @@ func PlanNativeParticipant(ctx context.Context, in ControllerInput, program *rul
 // preexecuted trial, caller phase list or next-cursor enters this semantic check.
 func NewNativeParticipantProgressFactory(ctx context.Context, in ControllerInput, program *rules.OriginalAIProgram) func(engine.NativeParticipantProgressRequest) (*engine.NativeParticipantProgressAdmission, error) {
 	return func(request engine.NativeParticipantProgressRequest) (*engine.NativeParticipantProgressAdmission, error) {
-		if ctx == nil {
-			return nil, fmt.Errorf("native source factory requires context")
-		}
-		if err := ctx.Err(); err != nil {
+		result, err := PlanNativeParticipantFactoryResult(ctx, in, program, request)
+		if err != nil {
 			return nil, err
 		}
-		if request.GameID != in.GameID || request.RulesHash != in.RulesHash || request.CatalogHash != in.CatalogHash || request.Revision != in.Projection.Revision || request.Sequence != in.EventSequence || request.Turn != in.Projection.Turn || !reflect.DeepEqual(&request.Cursor, in.Projection.OwnNativeParticipant) || !reflect.DeepEqual(request.OldWork, in.Work) {
-			return nil, fmt.Errorf("native factory lost actual locked old observation/frontier")
+		return result.Admission()
+	}
+}
+
+// PlanNativeParticipantFactoryResult leaves ordinary policy data unadmitted.
+// The engine checks it against the live frame after the chooser returns.
+func PlanNativeParticipantFactoryResult(ctx context.Context, in ControllerInput, program *rules.OriginalAIProgram, request engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("native source factory requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if request.GameID != in.GameID || request.RulesHash != in.RulesHash || request.CatalogHash != in.CatalogHash || request.Revision != in.Projection.Revision || request.Sequence != in.EventSequence || request.Turn != in.Projection.Turn || !reflect.DeepEqual(&request.Cursor, in.Projection.OwnNativeParticipant) || !reflect.DeepEqual(request.OldWork, in.Work) {
+		return nil, fmt.Errorf("native factory lost actual locked old observation/frontier")
+	}
+	if in.NativeProposalResponseTask != nil {
+		task, err := request.NativeSourceProposalResponseTask(ctx)
+		if err != nil {
+			return nil, err
 		}
-		if in.NativeProposalResponseTask != nil {
-			task, err := request.NativeSourceProposalResponseTask(ctx)
+		if !reflect.DeepEqual(task, in.NativeProposalResponseTask) {
+			return nil, fmt.Errorf("native receiver input differs from sealed Shown task")
+		}
+		step, err := planNativeSourceProposalResponse(ctx, in, task)
+		if err != nil {
+			return nil, err
+		}
+		return engine.NativePreparedPolicyResult(engine.NewNativeSourceProposalResponseAdmission(request, engine.NativeParticipantPolicyBody{Type: step.Command.Type, Payload: step.Command.Payload, CommandID: step.CommandID, Work: step.Work}))
+	}
+	if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		if request.SourceCallback == nil || in.SourceCallback == nil || !reflect.DeepEqual(request.SourceCallback, in.SourceCallback) {
+			return nil, fmt.Errorf("native factory lost actual current callback")
+		}
+	} else if request.SourceCallback != nil || in.SourceCallback != nil || in.NativeSourceEventsVersion != "" {
+		return nil, fmt.Errorf("native factory source selector/reference mismatch")
+	}
+	if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
+		if in.SourceCallback.Callback == engine.NativeSourceCallbackMapAnalysis {
+			analysis, err := produceNativeSourceMap(ctx, in, *in.SourceCallback)
 			if err != nil {
 				return nil, err
 			}
-			if !reflect.DeepEqual(task, in.NativeProposalResponseTask) {
-				return nil, fmt.Errorf("native receiver input differs from sealed Shown task")
-			}
-			step, err := planNativeSourceProposalResponse(ctx, in, task)
-			if err != nil {
-				return nil, err
-			}
-			return engine.NewNativeSourceProposalResponseAdmission(request, engine.NativeParticipantPolicyBody{Type: step.Command.Type, Payload: step.Command.Payload, CommandID: step.CommandID, Work: step.Work})
+			return engine.NativePreparedPolicyResult(engine.NewNativeParticipantMapAdmission(request, analysis))
 		}
-		if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
-			if request.SourceCallback == nil || in.SourceCallback == nil || !reflect.DeepEqual(request.SourceCallback, in.SourceCallback) {
-				return nil, fmt.Errorf("native factory lost actual current callback")
-			}
-		} else if request.SourceCallback != nil || in.SourceCallback != nil || in.NativeSourceEventsVersion != "" {
-			return nil, fmt.Errorf("native factory source selector/reference mismatch")
-		}
-		if in.NativeSourceEventsVersion == rules.NativeSourceEventsVersion {
-			if in.SourceCallback.Callback == engine.NativeSourceCallbackMapAnalysis {
-				analysis, err := produceNativeSourceMap(ctx, in, *in.SourceCallback)
-				if err != nil {
-					return nil, err
-				}
-				return engine.NewNativeParticipantMapAdmission(request, analysis)
-			}
-			var step NativeParticipantStep
-			var err error
-			if in.SourceCallback.Callback == engine.NativeSourceCallbackMatchResources {
-				if in.NativeRefuelOpportunity != nil {
-					var offer *engine.NativeSourceRefuelOpportunity
-					offer, err = request.NativeSourceRefuelOpportunity()
-					if err == nil && !reflect.DeepEqual(offer, in.NativeRefuelOpportunity) {
-						err = fmt.Errorf("native refuel input differs from sealed source opportunity")
-					}
-					if err == nil {
-						step, err = PlanNativeParticipant(ctx, in, program)
-					}
-				} else if in.NativeBombardOpportunity != nil {
-					var offer *engine.NativeSourceBombardOpportunity
-					offer, err = request.NativeSourceBombardOpportunity()
-					if err == nil && !reflect.DeepEqual(offer, in.NativeBombardOpportunity) {
-						err = fmt.Errorf("native bombard input differs from sealed source opportunity")
-					}
-					if err == nil {
-						step, err = PlanNativeParticipant(ctx, in, program)
-					}
-				} else if in.NativeStrategicOpportunity != nil {
-					var o *engine.NativeStrategicOpportunity
-					o, err = request.NativeStrategicOpportunity()
-					if err == nil && !reflect.DeepEqual(o, in.NativeStrategicOpportunity) {
-						err = fmt.Errorf("strategic opportunity differs from sealed source choice")
-					}
-					if err == nil {
-						step, err = planStrategicOpportunity(ctx, in, o)
-					}
-				} else {
-					var task *engine.NativeSourceMatchingTask
-					task, err = request.NativeSourceMatchingTask()
-					if err == nil && !reflect.DeepEqual(task, in.NativeMatchingTask) {
-						err = fmt.Errorf("native matching input differs from sealed source task")
-					}
-					if err == nil {
-						step, err = planNativeSourceMatchingTask(ctx, in, program, task)
-					}
-				}
-			} else if in.SourceCallback.Callback == engine.NativeSourceCallbackNewProposal || in.SourceCallback.Callback == engine.NativeSourceCallbackRejectProposal {
-				var task *engine.NativeSourceProposalTask
-				task, err = request.NativeSourceProposalTask(ctx)
-				if err == nil && !reflect.DeepEqual(task, in.NativeProposalTask) {
-					err = fmt.Errorf("native proposal input differs from sealed source task")
+		var step NativeParticipantStep
+		var err error
+		if in.SourceCallback.Callback == engine.NativeSourceCallbackMatchResources {
+			if in.NativeRefuelOpportunity != nil {
+				var offer *engine.NativeSourceRefuelOpportunity
+				offer, err = request.NativeSourceRefuelOpportunity()
+				if err == nil && !reflect.DeepEqual(offer, in.NativeRefuelOpportunity) {
+					err = fmt.Errorf("native refuel input differs from sealed source opportunity")
 				}
 				if err == nil {
-					step, err = planNativeSourceProposalTask(ctx, in, task)
+					step, err = PlanNativeParticipant(ctx, in, program)
+				}
+			} else if in.NativeBombardOpportunity != nil {
+				var offer *engine.NativeSourceBombardOpportunity
+				offer, err = request.NativeSourceBombardOpportunity()
+				if err == nil && !reflect.DeepEqual(offer, in.NativeBombardOpportunity) {
+					err = fmt.Errorf("native bombard input differs from sealed source opportunity")
+				}
+				if err == nil {
+					step, err = PlanNativeParticipant(ctx, in, program)
+				}
+			} else if in.NativeStrategicOpportunity != nil {
+				var o *engine.NativeStrategicOpportunity
+				o, err = request.NativeStrategicOpportunity()
+				if err == nil && !reflect.DeepEqual(o, in.NativeStrategicOpportunity) {
+					err = fmt.Errorf("strategic opportunity differs from sealed source choice")
+				}
+				if err == nil {
+					step, err = planStrategicOpportunity(ctx, in, o)
 				}
 			} else {
-				step, err = PlanNativeParticipant(ctx, in, program)
+				var task *engine.NativeSourceMatchingTask
+				task, err = request.NativeSourceMatchingTask()
+				if err == nil && !reflect.DeepEqual(task, in.NativeMatchingTask) {
+					err = fmt.Errorf("native matching input differs from sealed source task")
+				}
+				if err == nil {
+					step, err = planNativeSourceMatchingTask(ctx, in, program, task)
+				}
 			}
-			if err != nil {
-				return nil, err
+		} else if in.SourceCallback.Callback == engine.NativeSourceCallbackNewProposal || in.SourceCallback.Callback == engine.NativeSourceCallbackRejectProposal {
+			var task *engine.NativeSourceProposalTask
+			task, err = request.NativeSourceProposalTask(ctx)
+			if err == nil && !reflect.DeepEqual(task, in.NativeProposalTask) {
+				err = fmt.Errorf("native proposal input differs from sealed source task")
 			}
-			if step.SourceDisposition != engine.NativeParticipantPolicyProposeBody {
-				return engine.NewNativeParticipantPolicyAdmission(request, step.SourceDisposition, nil)
+			if err == nil {
+				step, err = planNativeSourceProposalTask(ctx, in, task)
 			}
-			payload, err := engine.NormalizeNativeSourceBodyPayload(step.Command.Type, step.Command.Payload)
-			if err != nil {
-				return nil, err
-			}
-			return engine.NewNativeParticipantPolicyAdmission(request, engine.NativeParticipantPolicyProposeBody, &engine.NativeParticipantPolicyBody{Type: step.Command.Type, Payload: payload, CommandID: step.CommandID, Work: step.Work})
+		} else {
+			step, err = PlanNativeParticipant(ctx, in, program)
 		}
-		step, err := PlanNativeParticipant(ctx, in, program)
 		if err != nil {
 			return nil, err
 		}
-		if step.Command == nil || step.Work == nil {
-			return nil, fmt.Errorf("native source callback has no current real body")
+		if step.SourceDisposition != engine.NativeParticipantPolicyProposeBody {
+			return engine.NewNativePolicyDecision(request, step.SourceDisposition, nil)
 		}
-		expected, err := engine.NormalizeAIEvidencePayload(step.Command.Type, step.Command.Payload)
+		payload, err := engine.NormalizeNativeSourceBodyPayload(step.Command.Type, step.Command.Payload)
 		if err != nil {
 			return nil, err
 		}
-		actual, err := engine.NormalizeAIEvidencePayload(request.Command.Type, request.Command.Payload)
-		if err != nil {
-			return nil, err
-		}
-		if request.Command.Type != step.Command.Type || request.Command.ID != step.CommandID || request.Command.IdempotencyKey != step.CommandID || !bytes.Equal(actual, expected) || !reflect.DeepEqual(request.ProposedWork, &step.Work.Next) || !reflect.DeepEqual(request.Command.AI, step.Work) {
-			return nil, fmt.Errorf("native submitted body/work differs from recomputed source choice")
-		}
-		return engine.NewNativeParticipantProgressAdmission(request, step.completed)
+		return engine.NewNativePolicyDecision(request, engine.NativeParticipantPolicyProposeBody, &engine.NativeParticipantPolicyBody{Type: step.Command.Type, Payload: payload, CommandID: step.CommandID, Work: step.Work})
 	}
+	step, err := PlanNativeParticipant(ctx, in, program)
+	if err != nil {
+		return nil, err
+	}
+	if step.Command == nil || step.Work == nil {
+		return nil, fmt.Errorf("native source callback has no current real body")
+	}
+	expected, err := engine.NormalizeAIEvidencePayload(step.Command.Type, step.Command.Payload)
+	if err != nil {
+		return nil, err
+	}
+	actual, err := engine.NormalizeAIEvidencePayload(request.Command.Type, request.Command.Payload)
+	if err != nil {
+		return nil, err
+	}
+	if request.Command.Type != step.Command.Type || request.Command.ID != step.CommandID || request.Command.IdempotencyKey != step.CommandID || !bytes.Equal(actual, expected) || !reflect.DeepEqual(request.ProposedWork, &step.Work.Next) || !reflect.DeepEqual(request.Command.AI, step.Work) {
+		return nil, fmt.Errorf("native submitted body/work differs from recomputed source choice")
+	}
+	return engine.NativePreparedPolicyResult(engine.NewNativeParticipantProgressAdmission(request, step.completed))
 }
 
 // This selected source path evaluates only the ACTUAL current country callback.

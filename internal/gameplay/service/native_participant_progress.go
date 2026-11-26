@@ -15,7 +15,7 @@ import (
 // the current callback, but not the original locked identity, frontier or work.
 // Projection uses that actual engine snapshot without another store read.
 func nativeParticipantSources(ctx context.Context, state engine.State, sources engine.Sources) engine.Sources {
-	sources.PrepareNativeParticipantProgress = func(actual engine.State, request engine.NativeParticipantProgressRequest) (*engine.NativeParticipantProgressAdmission, error) {
+	prepare := func(actual engine.State, request engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
 		if ctx == nil {
 			return nil, fmt.Errorf("native source gateway requires context")
 		}
@@ -47,7 +47,15 @@ func nativeParticipantSources(ctx context.Context, state engine.State, sources e
 		if input.NativeProfile != rules.NativeParticipantLifecycleVersion || input.NativeProgram == nil {
 			return nil, fmt.Errorf("native source gateway actual profile unavailable")
 		}
-		return ai.NewNativeParticipantProgressFactory(ctx, input, input.NativeProgram)(request)
+		return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
+	}
+	sources.PrepareNativePolicyResult = prepare
+	sources.PrepareNativeParticipantProgress = func(actual engine.State, request engine.NativeParticipantProgressRequest) (*engine.NativeParticipantProgressAdmission, error) {
+		result, err := prepare(actual, request)
+		if err != nil {
+			return nil, err
+		}
+		return result.Admission()
 	}
 	return sources
 }

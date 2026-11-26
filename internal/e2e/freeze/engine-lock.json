@@ -323,7 +323,7 @@
     },
     {
       "path": "internal/gameplay/ai/native_controller.go",
-      "sha256": "e00b3d562e4e513a5d40e2517d3410aba5805e3779f4062d679051f90221ef58"
+      "sha256": "6e48e217ab46131ae482d869feba7afbcb8af04aa92d6d0ff6b8a25305d363db"
     },
     {
       "path": "internal/gameplay/ai/native_diplomatic_genesis.go",
@@ -1323,7 +1323,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "0764cac59a5682f60d776dde839a18a38354e21bd238a1f5cb99c465ac23d30d"
+      "sha256": "1a3ddba5d172b573d2b19ab012f1b0f92080cfa19931c9424230556378b95233"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -2479,7 +2479,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_plan.go",
-      "sha256": "f10d0aeb062ebab205060a6982c96456c013384b8effe2b11a9d1ed8222dcbf0"
+      "sha256": "53db8fc4f352cac5405111cf3052afe62e1f142e0be105faa08126cbf6ef4661"
     },
     {
       "path": "internal/gameplay/engine/native_source_planning.go",
@@ -2916,6 +2916,10 @@
     {
       "path": "internal/gameplay/engine/player_fiscal_initialization.go",
       "sha256": "14a8273ad623954a1aaecc7eac44a5a379fb1201fc8d5c560c352686c9e16237"
+    },
+    {
+      "path": "internal/gameplay/engine/policy_factory_result.go",
+      "sha256": "42fc1015bb4a0b916870b76eb47c115ca06c1cb03e962fee87a3b7a6d318e36d"
     },
     {
       "path": "internal/gameplay/engine/policy_state.go",
@@ -3743,7 +3747,7 @@
     },
     {
       "path": "internal/gameplay/service/native_participant_progress.go",
-      "sha256": "7e16201f6447bf52d47548193278821150b96756d3c21bcdb5a3685803433139"
+      "sha256": "c9c32b9543d3a5f374b078212e6faa7e8e140d29af437b088671ac16b113e8fe"
     },
     {
       "path": "internal/gameplay/service/native_receipt.go",

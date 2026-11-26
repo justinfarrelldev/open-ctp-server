@@ -213,6 +213,7 @@ type Sources struct {
 	VerifyAIEvidence func(AIEvidenceRequest) error
 	// Installed/overridden by the same locked command gateway, after old-work CAS.
 	PrepareNativeParticipantProgress func(State, NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error)
+	PrepareNativePolicyResult        func(State, NativeParticipantProgressRequest) (*NativePolicyFactoryResult, error)
 	nativeParticipantProgress        *NativeParticipantProgressAdmission
 	context                          context.Context
 	nativeSourceSession              *nativeSourceResolutionSession

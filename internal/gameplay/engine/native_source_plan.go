@@ -50,14 +50,24 @@ func (r NativeParticipantProgressRequest) IsNativeSourceReadPlan() bool {
 // factory after computing a definite source result. Unavailable is distinct from
 // known absence; neither an unsupported handler nor missing intelligence is None.
 func NewNativeParticipantPolicyAdmission(request NativeParticipantProgressRequest, disposition NativeParticipantPolicyDisposition, body *NativeParticipantPolicyBody) (*NativeParticipantProgressAdmission, error) {
-	if request.origin == nil {
-		return nil, ErrNativeSourceFrameUnavailable
+	origin, err := nativePolicyOrigin(request)
+	if err != nil {
+		return nil, err
 	}
+	return policyAdmissionForOrigin(origin, disposition, body)
+}
+
+func nativePolicyOrigin(request NativeParticipantProgressRequest) (*nativeParticipantProgressOrigin, error) {
 	origin := request.origin
 	request.origin = nil
-	if !reflect.DeepEqual(request, origin.scope) || request.SourceCallback == nil {
+	if origin == nil || request.SourceCallback == nil || !reflect.DeepEqual(request, origin.scope) {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
+	return origin, nil
+}
+
+func policyAdmissionForOrigin(origin *nativeParticipantProgressOrigin, disposition NativeParticipantPolicyDisposition, body *NativeParticipantPolicyBody) (*NativeParticipantProgressAdmission, error) {
+	request := origin.scope
 	scope, err := openNativeSourceCallbackScope(&origin.state, request.Cursor.PlayerID, request.SourceCallback.Callback)
 	if err != nil {
 		return nil, err
@@ -914,7 +924,7 @@ func (s *nativeSourceResolutionSession) requestSourceProposalBody(task *NativeSo
 }
 
 func requestNativeSourcePolicy(state State, actor string, command *Command, runtime *rules.RuntimeRules, sources Sources, purpose nativeParticipantProgressPurpose) (*NativeParticipantProgressAdmission, error) {
-	if sources.PrepareNativeParticipantProgress == nil || state.AIControl == nil {
+	if !sources.hasNativePolicyFactory() || state.AIControl == nil {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	scope, err := openNativeSourceCallbackScope(&state, actor, state.NativeSourceTurn.Events.Current.Callback)
@@ -928,7 +938,7 @@ func requestNativeSourcePolicy(state State, actor string, command *Command, runt
 // synchronous roster/rules reads may intervene. The factory is still a trust
 // boundary: requestNativeParticipantBody checks its result against the live frame.
 func (s *nativeSourceResolutionSession) requestEconomicPolicy(ref NativeSourceCallbackReference) (*NativeParticipantProgressAdmission, error) {
-	if s.sources.PrepareNativeParticipantProgress == nil || s.state.AIControl == nil {
+	if !s.sources.hasNativePolicyFactory() || s.state.AIControl == nil {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	return (nativeSourceCallbackScope{state: s.state, ref: ref}).requestPolicy(s.command, s.runtime, s.sources, s.purpose)
@@ -944,7 +954,7 @@ func (scope nativeSourceCallbackScope) requestPolicy(command *Command, runtime *
 }
 
 func requestNativeParticipantBody(state State, cursor NativeParticipantCursor, ref *NativeSourceCallbackReference, command *Command, sources Sources, purpose nativeParticipantProgressPurpose) (*NativeParticipantProgressAdmission, error) {
-	if sources.PrepareNativeParticipantProgress == nil || state.AIControl == nil {
+	if !sources.hasNativePolicyFactory() || state.AIControl == nil {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	request := NativeParticipantProgressRequest{SourceCallback: ref, Cursor: cursor, GameID: state.AIControl.GameID, RulesHash: state.Rules.ContentHash, CatalogHash: state.AIControl.CatalogHash, Turn: state.Phase.Turn, Revision: state.Revision, Sequence: state.EventSequence}
@@ -960,17 +970,17 @@ func requestNativeParticipantBody(state State, cursor NativeParticipantCursor, r
 	request = cloneNativeProgressRequest(request)
 	origin := &nativeParticipantProgressOrigin{scope: cloneNativeProgressRequest(request), state: state, purpose: purpose}
 	request.origin = origin
-	admitted, err := sources.PrepareNativeParticipantProgress(state, request)
+	var result *NativePolicyFactoryResult
+	var err error
+	if sources.PrepareNativePolicyResult != nil {
+		result, err = sources.PrepareNativePolicyResult(state, request)
+	} else {
+		result, err = NativePreparedPolicyResult(sources.PrepareNativeParticipantProgress(state, request))
+	}
 	if err != nil {
 		return nil, err
 	}
-	if admitted == nil || admitted.origin != origin {
-		return nil, fmt.Errorf("source policy returned foreign admission")
-	}
-	if err := origin.checkCallbackAfterFactory(); err != nil {
-		return nil, err
-	}
-	return admitted, nil
+	return result.afterFactory(origin)
 }
 
 func advanceNativeSourceCountry(state *State, admitted *NativeParticipantProgressAdmission) error {
