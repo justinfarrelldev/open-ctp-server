@@ -35,7 +35,7 @@ var reviewedAbsenceGuardBodies = map[string][]string{
 	"validateNativeUnitMovementStateJSON": {"39edb2793c29c91b1e06275c2c651766eef088a7686cddd3369c9f27527fe2bc"},
 	"validateNativeWorldGoodsJSON":        {"900b2e02d13d780d614060ee6380e8ad98f5e4e0508b968e9920c334bf0d1644"},
 	"validateNativeWorldStateJSON":        {"5b10d11319f0a3765354c875eddf455f919774aed5fcf2008021fc5f05866fab"},
-	"validateSourceCellEnvironmentJSON":   {"cf92b85b085fcec61a37caaaf9d284a903f2d3b8b01d646015fb26d3b289be27"},
+	"validateSourceCellEnvironmentJSON":   {"e1fd140ae9ba31b66385c2a9f28574e123fdb9f2a605fd1c2370bc4912766a6f"},
 }
 
 func TestCanonicalSourceAbsenceRawGuardDependencyAudit(t *testing.T) {

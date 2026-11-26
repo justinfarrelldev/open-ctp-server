@@ -2955,7 +2955,7 @@
     },
     {
       "path": "internal/gameplay/engine/source_cell_environment.go",
-      "sha256": "b2c48e052c08981385f03e5ffe137addeeed0a3298f00a2c12a469426edddfa8"
+      "sha256": "9a46bda9351be315c566e17da764e9d3a07efcf6383eed1da9fa0831c05b2103"
     },
     {
       "path": "internal/gameplay/engine/source_cell_stack_movement.go",

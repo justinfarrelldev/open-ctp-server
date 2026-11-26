@@ -276,6 +276,24 @@ func validateSourceCellEnvironmentJSON(raw []byte) error {
 	if token != json.Delim('{') {
 		return nil
 	}
+	// Keep the protected-key check inside the audited raw guard body.
+	containsProtected := func(raw json.RawMessage) bool {
+		if len(raw) == 0 {
+			return false
+		}
+		var tiles []map[string]json.RawMessage
+		if json.Unmarshal(raw, &tiles) != nil {
+			return false
+		}
+		for _, tile := range tiles {
+			for name := range tile {
+				if strings.EqualFold(name, "native_environment") || strings.EqualFold(name, "native_cell_objects") {
+					return true
+				}
+			}
+		}
+		return false
+	}
 	var first json.RawMessage
 	seen := false
 	protected := false
@@ -297,7 +315,7 @@ func validateSourceCellEnvironmentJSON(raw []byte) error {
 			continue
 		}
 		if !protected {
-			protected = containsProtectedCellEnvelope(first) || containsProtectedCellEnvelope(value)
+			protected = containsProtected(first) || containsProtected(value)
 			first = nil // never decode the first list twice
 		}
 	}
@@ -305,24 +323,6 @@ func validateSourceCellEnvironmentJSON(raw []byte) error {
 		return fmt.Errorf("duplicate source environment tile envelope")
 	}
 	return nil
-}
-
-func containsProtectedCellEnvelope(raw json.RawMessage) bool {
-	if len(raw) == 0 {
-		return false
-	}
-	var tiles []map[string]json.RawMessage
-	if json.Unmarshal(raw, &tiles) != nil {
-		return false
-	}
-	for _, tile := range tiles {
-		for name := range tile {
-			if strings.EqualFold(name, "native_environment") || strings.EqualFold(name, "native_cell_objects") {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func validateSourceCellEnvironments(state State) error {
