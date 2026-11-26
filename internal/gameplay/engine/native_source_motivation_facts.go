@@ -59,7 +59,7 @@ func nativeSourceOwnMotivationFacts(ctx context.Context, state State, actor stri
 			return facts, err
 		}
 		definition, eligible := nativeOwnerCityGoalDefinition(program, goal.TypeID)
-		kinds := definition.Record.Values("TargetType")
+		kinds := definition.Values("TargetType")
 		if !eligible || len(kinds) != 1 || kinds[0] != "City" {
 			return facts, ErrNativeSourceTurnCallbacksUnavailable
 		}

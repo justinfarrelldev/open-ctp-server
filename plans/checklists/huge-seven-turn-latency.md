@@ -17,5 +17,6 @@
 - [x] Reuse immutable bound goal policies when the exact order definitions and source program still match. Dynamic priority, strength and diplomacy inputs remain separate. Repeated static compilation fell from 75 allocations to at most four on the binding fixture.
 - [x] Avoid replaying the deterministic retained completion cycle when both checkpoints, next identity, goal, ordered removals and tasks match. Each call still checks founding, callbacks, goal policy and agent deaths against current authority.
 - [x] Pack owned retail record clones into capacity-isolated field and value slices; the nested 64-field fixture went from 193 allocations to at most three. The original batched profile attributed 68.69 cumulative CPU seconds to this copier.
+- [x] Scheduler goal target/owner checks now query immutable program record views instead of cloning every field in each goal record. The mutable `Record` API still returns independent fields.
 - [ ] Profile and optimize remaining command, observation, callback, scheduling and persistence costs without changing decisions or disabling any features.
 - [ ] Compare full deterministic traces and verify human pass through next playable human turn takes <500 ms over multiple turns including established empires; do not count startup, shorten turns or substitute a per-action microbenchmark.

@@ -269,17 +269,17 @@ func (s *nativeSourceResolutionSession) runNativeSourceFoundingEvent() error {
 	return nil
 }
 
-func nativeOwnerCityGoalDefinition(program *rules.OriginalAIProgram, id string) (rules.OriginalAIIndexedRecord, bool) {
-	row, known := program.Record("Goal", id)
+func nativeOwnerCityGoalDefinition(program *rules.OriginalAIProgram, id string) (rules.OriginalAIRecordView, bool) {
+	row, known := program.RecordView("Goal", id)
 	if !known {
 		return row, false
 	}
 	self := false
-	for _, owner := range row.Record.Values("TargetOwner") {
+	for _, owner := range row.Values("TargetOwner") {
 		self = self || owner == "Self"
 	}
 	target := false
-	for _, kind := range row.Record.Values("TargetType") {
+	for _, kind := range row.Values("TargetType") {
 		target = target || kind == "City" || kind == "TradeRoute" || kind == "Improvement"
 	}
 	return row, self && target

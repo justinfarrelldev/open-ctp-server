@@ -288,9 +288,10 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 						}
 						continue
 					}
-					definition, known := program.Record("Goal", goal.TypeID)
+					definition, known := program.RecordView("Goal", goal.TypeID)
+					targets := definition.Values("TargetType")
 					_, cityKnown := nativeOwnerCityGoalDefinition(program, goal.TypeID)
-					validTarget := nativeSourceFieldGoal(goal) || (e.Unavailable == "unobserved-target" && len(definition.Record.Values("TargetType")) == 1 && definition.Record.Values("TargetType")[0] == "Unexplored") || (e.Unavailable == "unjoined-city-map" && cityKnown && goal.TargetCityID != "")
+					validTarget := nativeSourceFieldGoal(goal) || (e.Unavailable == "unobserved-target" && len(targets) == 1 && targets[0] == "Unexplored") || (e.Unavailable == "unjoined-city-map" && cityKnown && goal.TargetCityID != "")
 					if !known || !validTarget || !nativeSourceUnrankedGoal(goal) || e.Callback.PlayerRound < goal.Created.PlayerRound || e.Callback.EventSerial <= goal.Created.EventSerial || actor == "" {
 						return fmt.Errorf("unsupported source goal evaluation")
 					}

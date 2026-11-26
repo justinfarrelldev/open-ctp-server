@@ -78,20 +78,38 @@ func (p *OriginalAIProgram) recordIdentity(kind, id string) (string, bool) {
 }
 
 func (p *OriginalAIProgram) Record(kind, id string) (OriginalAIIndexedRecord, bool) {
-	if p == nil {
+	v, ok := p.RecordView(kind, id)
+	if !ok {
 		return OriginalAIIndexedRecord{}, false
+	}
+	record := v.record
+	record.Fields = cloneRetailFields(record.Fields)
+	return OriginalAIIndexedRecord{Ordinal: v.Ordinal, Record: record}, true
+}
+
+// OriginalAIRecordView exposes static identity and selected owned values without
+// giving callers writable access to the program's field graph.
+type OriginalAIRecordView struct {
+	ID      string
+	Ordinal int
+	record  RetailRawRecord
+}
+
+func (v OriginalAIRecordView) Values(key string) []string { return v.record.Values(key) }
+func (p *OriginalAIProgram) RecordView(kind, id string) (OriginalAIRecordView, bool) {
+	if p == nil {
+		return OriginalAIRecordView{}, false
 	}
 	key := strings.ToLower(id)
 	record, known := p.records[kind][key]
 	if !known {
-		return OriginalAIIndexedRecord{}, false
+		return OriginalAIRecordView{}, false
 	}
 	ordinal, indexed := p.ordinals[kind][key]
 	if !indexed {
-		return OriginalAIIndexedRecord{}, false
+		return OriginalAIRecordView{}, false
 	}
-	record.Fields = cloneRetailFields(record.Fields)
-	return OriginalAIIndexedRecord{Ordinal: ordinal, Record: record}, true
+	return OriginalAIRecordView{ID: record.ID, Ordinal: ordinal, record: record}, true
 }
 
 // Records returns independently owned records in native per-kind database

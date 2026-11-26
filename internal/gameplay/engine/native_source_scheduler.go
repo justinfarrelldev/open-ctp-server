@@ -114,12 +114,12 @@ func newNativeSourceScheduler(goalIDs ...string) *NativeSourceSchedulerState {
 	}
 	return p
 }
-func nativePositionGoalDefinition(program *rules.OriginalAIProgram, id string, callback NativeSourceCallbackKind) (rules.OriginalAIIndexedRecord, bool) {
-	record, known := program.Record("Goal", id)
-	if !known || record.Record.ID != id {
+func nativePositionGoalDefinition(program *rules.OriginalAIProgram, id string, callback NativeSourceCallbackKind) (rules.OriginalAIRecordView, bool) {
+	record, known := program.RecordView("Goal", id)
+	if !known || record.ID != id {
 		return record, false
 	}
-	targets := record.Record.Values("TargetType")
+	targets := record.Values("TargetType")
 	switch callback {
 	case NativeSourceCallbackCreateCityGoals:
 		return nativeOwnerCityGoalDefinition(program, id)
@@ -238,8 +238,8 @@ func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
 				}
 				definition, known := nativePositionGoalDefinition(program, goal.TypeID, ref.Callback)
 				if groupIndex == 2 {
-					definition, known = program.Record("Goal", goal.TypeID)
-					known = known && nativeFieldAttackDefinition(definition) && physicalBodyToken(goal.TargetArmyID) && goal.Evaluation == nil && goal.SettlementValue == nil && goal.TargetCityID == "" && ref.Callback == NativeSourceCallbackMiscTargets
+					field, present := program.Record("Goal", goal.TypeID)
+					known = present && nativeFieldAttackDefinition(field) && physicalBodyToken(goal.TargetArmyID) && goal.Evaluation == nil && goal.SettlementValue == nil && goal.TargetCityID == "" && ref.Callback == NativeSourceCallbackMiscTargets
 				} else if goal.TargetArmyID != "" {
 					return ErrNativeSourceFrameUnavailable
 				}
@@ -365,7 +365,7 @@ func (s *nativeSourceResolutionSession) appendSourcePositionGoals(ref NativeSour
 		if !known {
 			return fmt.Errorf("unsupported native position goal target")
 		}
-		row := NativeSourceGoal{Sequence: registry.NextGoalSequence, TypeID: definition.Record.ID, TypeIndex: definition.Ordinal, X: input.X, Y: input.Y, Created: ref, SettlementValue: copyMapValue(input.SettlementValue), SettlementEstimated: input.SettlementEstimated}
+		row := NativeSourceGoal{Sequence: registry.NextGoalSequence, TypeID: definition.ID, TypeIndex: definition.Ordinal, X: input.X, Y: input.Y, Created: ref, SettlementValue: copyMapValue(input.SettlementValue), SettlementEstimated: input.SettlementEstimated}
 		registry.NextGoalSequence++
 		slot := &registry.Slots[*player.NativeIndex]
 		slot.NewGoals = append(slot.NewGoals, row)

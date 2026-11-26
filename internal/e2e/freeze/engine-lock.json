@@ -2151,7 +2151,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_founding.go",
-      "sha256": "f29f716ab8c5f2c7288db1798fc17c3a72230457bfd188ececfed57a0985011b"
+      "sha256": "bf1c18d53066645d5d63a623d6bdf1ed4e57be863f2bda707ca114265d87c3d1"
     },
     {
       "path": "internal/gameplay/engine/native_source_gaia.go",
@@ -2311,7 +2311,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_motivation_facts.go",
-      "sha256": "7466ae78390905db142ae3336cffd5110da85e39ad54d4923fa156d731af87fc"
+      "sha256": "71e1574edf8cf9f6d61d8aefb5649c5093dacdca9448000a7e53ff353a941740"
     },
     {
       "path": "internal/gameplay/engine/native_source_motivations.go",
@@ -2491,11 +2491,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler.go",
-      "sha256": "2270af6e83620f134a7a5b2303fea0c29d7af8e35a5ea062b0432764511deed7"
+      "sha256": "8d001cdbc89f73d78b454c7e7f752a0463c952422031fe02b6dc12ae86914348"
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "302ede3bd95a14bc0fadaa1b51ec01ccb1a137cd2e7fb86e07e77baabd361a31"
+      "sha256": "6ff69ac65ec3362bb960915070d3a54b1e06bbd3b201a36e8d2d6448dd76eb61"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",
@@ -3363,7 +3363,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_program.go",
-      "sha256": "523cb83c4aaa4787f74c3e9f07d13a56b8336b8fc28cbca5e9e4cee519dfc23b"
+      "sha256": "106a9343daf5882616e7cf09de06dce947edcec6be9bea82fd574dfc7150f495"
     },
     {
       "path": "internal/gameplay/rules/original_ai_record_identity.go",
