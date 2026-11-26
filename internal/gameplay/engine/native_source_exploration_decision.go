@@ -49,10 +49,31 @@ func cloneNativeSourceExploreDecision(p *NativeSourceExploreDecision) *NativeSou
 }
 
 func nativeExploreDecisionValues(ctx context.Context, state State, goal NativeSourceGoal, p NativeSourceExploreDecision, definition goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) (int64, retail.Strength, error) {
-	return nativeExploreDecisionValuesPrepared(ctx, state, goal, p, definition, program, nil)
+	reader := exploreGoalReader{definition: definition}
+	return reader.decisionValues(ctx, state, goal, p, program, nil)
 }
 
-func nativeExploreDecisionValuesPrepared(ctx context.Context, state State, goal NativeSourceGoal, p NativeSourceExploreDecision, definition goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram, preparation *nativeExploreStaticPreparation) (int64, retail.Strength, error) {
+// A reader owns a single goal definition. Effective strategy records are
+// immutable; no live map, reference or goal evaluation is memoized here.
+type exploreGoalReader struct {
+	definition goalpolicy.OriginalGoalPolicy
+	strategy   *rules.OriginalAIEffectiveRecord
+	force      retail.GoalStrengthPolicy
+}
+
+func (g *exploreGoalReader) strengthPolicy(s *rules.OriginalAIEffectiveRecord) (retail.GoalStrengthPolicy, error) {
+	if s != nil && g.strategy == s {
+		return g.force, nil
+	}
+	force, err := g.definition.StrengthPolicy(s)
+	if err == nil {
+		g.strategy, g.force = s, force
+	}
+	return force, err
+}
+
+func (g *exploreGoalReader) decisionValues(ctx context.Context, state State, goal NativeSourceGoal, p NativeSourceExploreDecision, program *rules.OriginalAIProgram, preparation *nativeExploreStaticPreparation) (int64, retail.Strength, error) {
+	definition := g.definition
 	if p.Version != nativeExploreDecisionVersion || !p.Estimated || definition.Targets != retail.GoalTargetUnexplored || definition.Order.ID != "ORDER_MOVE" || state.Topology == nil {
 		return 0, retail.Strength{}, ErrNativeSourceTurnCallbacksUnavailable
 	}
@@ -99,7 +120,7 @@ func nativeExploreDecisionValuesPrepared(ctx context.Context, state State, goal 
 	if math.IsNaN(value) || math.IsInf(value, 0) || value <= float64(retail.BadUtility) || value >= float64(retail.MaxUtility) {
 		return 0, retail.Strength{}, fmt.Errorf("observer exploration decision outside utility range")
 	}
-	force, err := definition.StrengthPolicy(strategy)
+	force, err := g.strengthPolicy(strategy)
 	if err != nil {
 		return 0, retail.Strength{}, err
 	}
@@ -340,11 +361,11 @@ func validateNativeSourceExploreDecisionWithRefs(goal NativeSourceGoal, preparat
 	if err != nil {
 		return err
 	}
-	definition, known := policies.Goal(goal.TypeID)
+	reader, known := preparation.goalReader(policies, goal.TypeID)
 	if !known {
 		return ErrNativeSourceFrameUnavailable
 	}
-	priority, witness, err := nativeExploreDecisionValuesPrepared(context.Background(), state, goal, *p, definition, program, preparation)
+	priority, witness, err := reader.decisionValues(context.Background(), state, goal, *p, program, preparation)
 	if err != nil {
 		return err
 	}
@@ -404,6 +425,9 @@ func nativeSourceDecisionNeeded(goal NativeSourceGoal) *retail.Strength {
 // fixed runtime inputs. Only the scheduler scan supplies an already checked program.
 // Retain only successful immutable compilations; no actor/world result is kept.
 type nativeExploreStaticPreparation struct {
+	lastPolicies    *goalpolicy.OriginalGoalPolicies
+	lastGoal        string
+	reader          exploreGoalReader
 	scanProgram     *rules.OriginalAIProgram
 	goals           []rules.OriginalAIGoalElement
 	runtime         *rules.RuntimeRules
@@ -413,6 +437,22 @@ type nativeExploreStaticPreparation struct {
 	strategyProgram *rules.OriginalAIProgram
 	strategyKey     rules.OriginalAIRetainedStrategy
 	effective       *rules.OriginalAIEffectiveRecord
+}
+
+func (p *nativeExploreStaticPreparation) goalReader(policies *goalpolicy.OriginalGoalPolicies, id string) (*exploreGoalReader, bool) {
+	if p != nil && p.lastPolicies == policies && p.lastGoal == id && policies != nil {
+		return &p.reader, true
+	}
+	goal, ok := policies.Goal(id)
+	if !ok {
+		return nil, false
+	}
+	reader := exploreGoalReader{definition: goal}
+	if p == nil {
+		return &reader, true
+	}
+	p.lastPolicies, p.lastGoal, p.reader = policies, id, reader
+	return &p.reader, true
 }
 
 func (p *nativeExploreStaticPreparation) exploreProgram(r *rules.RuntimeRules) (*rules.OriginalAIProgram, error) {

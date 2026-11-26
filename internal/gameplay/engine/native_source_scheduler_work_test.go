@@ -231,7 +231,7 @@ func TestNativeSourceSchedulerWorkExploreScan(t *testing.T) {
 	additional := testing.AllocsPerRun(3, validate) - baseline
 	t.Logf("32 additional exploration evaluations: %.0f allocations", additional)
 	// Allow the per-goal reference and witness checks, including race instrumentation, but not a second replay.
-	if additional > 32*21 {
+	if additional > 32*2 {
 		t.Errorf("repeated exploration evaluations added %.0f allocations", additional)
 	}
 	last := &slot.NewGoals[len(slot.NewGoals)-1]
