@@ -1586,9 +1586,9 @@ func tileIDs(items []Tile) []string {
 	return ids
 }
 func tileByID(state State, id string) (Tile, bool) {
-	for _, tile := range state.Tiles {
-		if tile.ID == id {
-			return tile, true
+	for i := range state.Tiles {
+		if state.Tiles[i].ID == id {
+			return state.Tiles[i], true
 		}
 	}
 	return Tile{}, false

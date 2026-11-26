@@ -2979,7 +2979,7 @@
     },
     {
       "path": "internal/gameplay/engine/units.go",
-      "sha256": "8cf03bdf50cf809e91a193004c816d1c8f4e677e2fd09a2f4ad7e5398aca2701"
+      "sha256": "bc45969b81504ddd7b69fec7c521d5170b63ffaba7f64280de635a710d9d5212"
     },
     {
       "path": "internal/gameplay/engine/victory_slave_city.go",
