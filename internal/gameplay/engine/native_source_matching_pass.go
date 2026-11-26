@@ -108,7 +108,7 @@ func (v *nativeSchedulerReferenceValidator) matchingSchedule(ctx context.Context
 	if err != nil {
 		return nil, err
 	}
-	return retail.DecodeSchedule(ctx, p.Checkpoint, p.Digest, id)
+	return retail.OpenSchedule(ctx, p.Checkpoint, p.Digest, id)
 }
 
 func (v *nativeSchedulerReferenceValidator) matchingScheduleIdentity(p *NativeSourceMatchingPass) (retail.ScheduleIdentity, error) {

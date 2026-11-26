@@ -81,7 +81,19 @@ func DecodeScheduleCheckpoint(ctx context.Context, raw []byte, hash string, expe
 	return s.checkpoint, nil
 }
 
+// OpenSchedule opens the immutable coordinator without acquiring writable
+// checkpoint arrays. Checkpoint, Next, Resolve and PreferDeferredGoal detach
+// their outputs before any write. Only exact background replay hits can share
+// backing storage; never transfer this handle's private fields to a caller.
+func OpenSchedule(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity) (*Schedule, error) {
+	return decodeSchedule(ctx, raw, hash, expected, true)
+}
+
 func DecodeSchedule(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity) (*Schedule, error) {
+	return decodeSchedule(ctx, raw, hash, expected, false)
+}
+
+func decodeSchedule(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity, immutableHandle bool) (*Schedule, error) {
 	if err := scheduleContext(ctx); err != nil {
 		return nil, err
 	}
@@ -89,7 +101,10 @@ func DecodeSchedule(ctx context.Context, raw []byte, hash string, expected Sched
 	cacheable := ctx == context.Background() && decodedSchedules.Eligible(raw, hash)
 	if cacheable {
 		if cp, ok := decodedSchedules.Get(raw, hash); ok && cp.Identity == expected {
-			return &Schedule{checkpoint: cloneScheduleCheckpoint(cp)}, nil
+			if !immutableHandle {
+				cp = cloneScheduleCheckpoint(cp)
+			}
+			return &Schedule{checkpoint: cp}, nil
 		}
 	}
 	if len(raw) == 0 || len(raw) > MaxScheduleCheckpointBytes || !validScheduleHash(hash) {
@@ -119,7 +134,11 @@ func DecodeSchedule(ctx context.Context, raw []byte, hash string, expected Sched
 		return nil, fmt.Errorf("scheduler checkpoint is not canonical")
 	}
 	if cacheable {
-		decodedSchedules.Put(raw, hash, cloneScheduleCheckpoint(cp))
+		cached := cp
+		if !immutableHandle {
+			cached = cloneScheduleCheckpoint(cp)
+		}
+		decodedSchedules.Put(raw, hash, cached)
 	}
 	return &Schedule{checkpoint: cp}, nil
 }

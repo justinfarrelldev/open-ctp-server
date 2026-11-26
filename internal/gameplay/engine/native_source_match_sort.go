@@ -243,7 +243,7 @@ func (v *nativeMatchingWorkValidation) sortSchedule(ctx context.Context) (*retai
 	if identity.Pass <= p.Callback.EventSerial || identity.Pass >= state.NativeSourceTurn.Events.NextSerial {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	schedule, err := retail.DecodeSchedule(ctx, p.Checkpoint, p.Digest, identity)
+	schedule, err := retail.OpenSchedule(ctx, p.Checkpoint, p.Digest, identity)
 	if err != nil {
 		return nil, err
 	}
@@ -267,7 +267,7 @@ func (v *nativeMatchingWorkValidation) sortSchedule(ctx context.Context) (*retai
 	if !completed || p.Callback.FrameGeneration <= completedGeneration {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	// DecodeSchedule above calls ctx.Err. A borrowed context can mutate the
+	// OpenSchedule above calls ctx.Err. A borrowed context can mutate the
 	// original state there; only the background slot scan can reuse history.
 	var old *retail.Schedule
 	if ctx != context.Background() {
