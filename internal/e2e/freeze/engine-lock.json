@@ -2783,7 +2783,11 @@
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "02cf6cacfed3e8d86496b4e6e38ccff5409e780839bd4e4ed8a13787df9a08df"
+      "sha256": "9eedfa80210dee0dd92d1dd47083f44ddec1d5d69039e87e98bb9c81372fc36b"
+    },
+    {
+      "path": "internal/gameplay/engine/owned_tile_batch.go",
+      "sha256": "b6521bc412103482e4167a75e29966ee497ce93c8697df7437582f8ae58a0e61"
     },
     {
       "path": "internal/gameplay/engine/owner_production_cadence.go",
@@ -2971,7 +2975,7 @@
     },
     {
       "path": "internal/gameplay/jsoncopy/copy.go",
-      "sha256": "63b94c06341d1e0aa93a8c68cb3848e420e5d0c3fefab55163de25949d55c669"
+      "sha256": "7784f4aa9597cab9752891a638a72cebd17c99a87a3b7a3801c66ca84c040b04"
     },
     {
       "path": "internal/gameplay/jsoncopy/integral_array.go",

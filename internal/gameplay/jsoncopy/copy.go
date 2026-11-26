@@ -55,11 +55,12 @@ func (c *Copier) WithFieldsOnly(types ...reflect.Type) *Copier {
 
 // NewTyped binds pure transforms to exact structured model types. It owns the
 // type/function map; no gameplay values or admission decisions are retained.
-// Scalar/collection transforms retain the general New constructor instead.
+// Slices of model structs can also register an exact bulk copy. Scalar or
+// arbitrary collection transforms retain the general New constructor instead.
 func NewTyped(fieldsOnly []reflect.Type, transforms map[reflect.Type]Transform) (*Copier, error) {
 	owned := make(map[reflect.Type]Transform, len(transforms))
 	for typ, fn := range transforms {
-		if typ == nil || fn == nil || (typ.Kind() != reflect.Struct && (typ.Kind() != reflect.Pointer || typ.Elem().Kind() != reflect.Struct)) {
+		if typ == nil || fn == nil || (typ.Kind() != reflect.Struct && ((typ.Kind() != reflect.Pointer && typ.Kind() != reflect.Slice) || typ.Elem().Kind() != reflect.Struct)) {
 			return nil, fmt.Errorf("typed copy transform requires exact structured model type")
 		}
 		owned[typ] = fn

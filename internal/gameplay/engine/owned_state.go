@@ -45,6 +45,7 @@ func newOwnedStateCopier() *jsoncopy.Copier {
 		reflect.TypeOf(AIControlState{}), reflect.TypeOf((*AIControlState)(nil)),
 	}, map[reflect.Type]jsoncopy.Transform{
 		reflect.TypeFor[*NativeCellObjects](): copyOwnedCellInventory,
+		reflect.TypeFor[[]Tile]():             copyOwnedTileBatch,
 		ownedRulesPinType:                     copyOwnedStateLeaf,
 		ownedResearchOfferCacheType:           copyOwnedResearchOfferCache,
 		ownedResearchOfferCachePointerType:    copyOwnedResearchOfferCache,
@@ -65,16 +66,23 @@ func copyOwnedCellInventory(value reflect.Value) (reflect.Value, bool, error) {
 	if p == nil {
 		return value, true, nil
 	}
+	if !copyableCellInventory(p) {
+		return reflect.Value{}, false, nil
+	}
+	return reflect.ValueOf(cloneNativeCellObjects(p)), true, nil
+}
+
+func copyableCellInventory(p *NativeCellObjects) bool {
 	short := func(s string) bool { return len(s) <= 256 && utf8.ValidString(s) }
 	if p.Objects == nil || len(p.Objects) > 128 || !short(p.Version) || !short(p.RulesHash) || !short(p.TileID) {
-		return reflect.Value{}, false, nil
+		return false
 	}
 	for _, o := range p.Objects {
 		if !short(string(o.Kind)) || !short(o.ID) {
-			return reflect.Value{}, false, nil
+			return false
 		}
 	}
-	return reflect.ValueOf(cloneNativeCellObjects(p)), true, nil
+	return true
 }
 
 func copyOwnedStateLeaf(value reflect.Value) (reflect.Value, bool, error) {
