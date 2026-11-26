@@ -1327,7 +1327,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "3d136feacde17d65dab665b1314e918a6394b09fc3875fbf56337cbccd005314"
+      "sha256": "36f8775bb46f994dbe370ad768adab1e95b160935a4970c023210753afebb27a"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -1515,7 +1515,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_cell_objects.go",
-      "sha256": "7638e315cdd7ef1d97b12609faf6646d08bb16f19f90406d8041868773257caf"
+      "sha256": "4441ee206b83a0283a4838b89664b39b2411ba507e9eb94aa932485d6c9ec51c"
     },
     {
       "path": "internal/gameplay/engine/native_cell_terrain_cost.go",

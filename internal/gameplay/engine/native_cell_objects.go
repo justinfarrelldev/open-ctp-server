@@ -103,6 +103,12 @@ type nativeCellObjectsContext struct {
 }
 
 func prepareNativeCellObjects(state *State, runtime *rules.RuntimeRules) (*nativeCellObjectsContext, error) {
+	return prepareNativeCellObjectContext(state, runtime, true)
+}
+
+// A full world scan already holds every row index. Only ID-based consumers
+// need a reverse index; both paths must still reject duplicate tile IDs.
+func prepareNativeCellObjectContext(state *State, runtime *rules.RuntimeRules, indexTiles bool) (*nativeCellObjectsContext, error) {
 	if state == nil || runtime == nil || runtime.NativeCellObjectsVersion != rules.NativeCellObjectsVersion || runtime.NativePublicWorks == nil || runtime.NativeConnectivity == nil {
 		return nil, ErrNativeEconomyUnavailable
 	}
@@ -112,7 +118,7 @@ func prepareNativeCellObjects(state *State, runtime *rules.RuntimeRules) (*nativ
 	if runtime.NativeConnectivity.Version != rules.OriginalNativeConnectivityVersion {
 		return nil, ErrNativeEconomyUnavailable
 	}
-	p := &nativeCellObjectsContext{state: state, runtime: runtime, tiles: make(map[string]int, len(state.Tiles)), records: make(map[string]int, len(runtime.NativePublicWorks.Records)), routes: make(map[string]bool, len(state.TradeRoutes)), improvements: make(map[string]string, len(state.Overlays)), terrainMovement: make(map[string]rules.NativeMovementMask, len(runtime.NativeConnectivity.Terrains))}
+	p := &nativeCellObjectsContext{state: state, runtime: runtime, records: make(map[string]int, len(runtime.NativePublicWorks.Records)), routes: make(map[string]bool, len(state.TradeRoutes)), improvements: make(map[string]string, len(state.Overlays)), terrainMovement: make(map[string]rules.NativeMovementMask, len(runtime.NativeConnectivity.Terrains))}
 	p.cityTiles = make(map[string]bool, len(state.Cities))
 	for _, city := range state.Cities {
 		p.cityTiles[city.TileID] = true
@@ -168,6 +174,10 @@ func prepareNativeCellObjects(state *State, runtime *rules.RuntimeRules) (*nativ
 			p.improvements[r.ID] = r.TileID
 		}
 	}
+	if !indexTiles {
+		return p, validateNativeCellIDs(state.Tiles)
+	}
+	p.tiles = make(map[string]int, len(state.Tiles))
 	for i, tile := range state.Tiles {
 		if _, ok := p.tiles[tile.ID]; ok || tile.ID == "" {
 			return nil, fmt.Errorf("duplicate native cell")
@@ -176,6 +186,27 @@ func prepareNativeCellObjects(state *State, runtime *rules.RuntimeRules) (*nativ
 	}
 	return p, nil
 }
+func validateNativeCellIDs(tiles []Tile) error {
+	for i := range tiles {
+		id := tiles[i].ID
+		if id == "" {
+			return fmt.Errorf("duplicate native cell")
+		}
+		if i > 0 && tiles[i-1].ID >= id {
+			seen := make(map[string]bool, len(tiles))
+			for j := range tiles {
+				id := tiles[j].ID
+				if seen[id] || id == "" {
+					return fmt.Errorf("duplicate native cell")
+				}
+				seen[id] = true
+			}
+			break
+		}
+	}
+	return nil
+}
+
 func validNativeCellObjectID(id string) bool {
 	return id != "" && len(id) <= MaxAIPhysicalReferenceBytes && !strings.ContainsRune(id, 0)
 }
@@ -184,6 +215,9 @@ func (p *nativeCellObjectsContext) cell(tileID string) (int, error) {
 	if !ok {
 		return 0, ErrNativeEconomyUnavailable
 	}
+	return p.cellAt(i)
+}
+func (p *nativeCellObjectsContext) cellAt(i int) (int, error) {
 	tile := p.state.Tiles[i]
 	objects := tile.NativeCellObjects
 	env := tile.NativeEnvironment
@@ -197,9 +231,6 @@ func (p *nativeCellObjectsContext) cell(tileID string) (int, error) {
 		return 0, err
 	}
 	c := env.Categories
-	if c.Version != rules.NativeCellObjectsVersion || c.RoadLevel > 3 || c.IrrigationLevel > 3 || c.MineLevel > 3 || c.CanalTunnel && env.CanalTunnelCleared {
-		return 0, fmt.Errorf("invalid native raw cell categories")
-	}
 	seen := map[NativeCellObject]bool{}
 	improvement := false
 	for _, object := range objects.Objects {
@@ -231,10 +262,13 @@ func (p *nativeCellObjectsContext) cell(tileID string) (int, error) {
 	return i, nil
 }
 func validateNativeCellObjects(state State) error {
-	return validateNativeCellObjectsPrepared(state, nil)
+	_, err := validateNativeCellObjectsPrepared(state, nil)
+	return err
 }
 
-func validateNativeCellObjectsPrepared(state State, prepared *stateValidationRules) error {
+// complete is true only after every tile's object AND environment bindings
+// were checked against a runtime with the selected connectivity mechanics.
+func validateNativeCellObjectsPrepared(state State, prepared *stateValidationRules) (complete bool, err error) {
 	present, categories := 0, false
 	for _, t := range state.Tiles {
 		if t.NativeCellObjects != nil {
@@ -243,25 +277,25 @@ func validateNativeCellObjectsPrepared(state State, prepared *stateValidationRul
 		categories = categories || t.NativeEnvironment != nil && (t.NativeEnvironment.Categories != nil || t.NativeEnvironment.TerrainMoveCost != nil)
 	}
 	if present == 0 && !categories {
-		return nil
+		return false, nil
 	} // genuine pre-constructor/old UNKNOWN
 	if present != len(state.Tiles) || present == 0 {
-		return fmt.Errorf("partial native cell history")
+		return false, fmt.Errorf("partial native cell history")
 	}
 	rt, err := validationRuntime(state, prepared, false)
 	if err != nil {
-		return err
+		return false, err
 	}
-	p, err := prepareNativeCellObjects(&state, rt)
+	p, err := prepareNativeCellObjectContext(&state, rt, false)
 	if err != nil {
-		return err
+		return false, err
 	}
-	for _, t := range state.Tiles {
-		if _, err := p.cell(t.ID); err != nil {
-			return err
+	for i := range state.Tiles {
+		if _, err := p.cellAt(i); err != nil {
+			return false, err
 		}
 	}
-	return nil
+	return true, nil
 }
 
 func prepareFreshNativeCellObjects(state State, runtime *rules.RuntimeRules) ([]*NativeCellObjects, error) {

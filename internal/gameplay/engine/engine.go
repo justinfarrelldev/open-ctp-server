@@ -1608,7 +1608,8 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	if err := validateNativeWorldGoodValuesPrepared(state, &prepared); err != nil {
 		return err
 	}
-	if err := validateNativeCellObjectsPrepared(state, &prepared); err != nil {
+	allEnvironmentsChecked, err := validateNativeCellObjectsPrepared(state, &prepared)
+	if err != nil {
 		return err
 	}
 	if err := validateNativeTradePoolState(state, runtime); err != nil {
@@ -1629,8 +1630,10 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	if err := validateNativeMixedPlanningReplay(state, runtime); err != nil {
 		return err
 	}
-	if err := validateSourceCellEnvironmentsPrepared(state, &prepared); err != nil {
-		return err
+	if !allEnvironmentsChecked {
+		if err := validateSourceCellEnvironmentsPrepared(state, &prepared); err != nil {
+			return err
+		}
 	}
 	if err := validateNativeTransitState(state, runtime); err != nil {
 		return err
