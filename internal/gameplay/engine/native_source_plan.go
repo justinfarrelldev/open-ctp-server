@@ -368,7 +368,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				return nil, err
 			}
 		case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackFinishMove, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders:
-			if err := session.runNativeSourceMoveEvent(); err != nil {
+			if err := session.runNativeSourceMovePrefix(); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackClearOrders, NativeSourceCallbackSettleOrder:

@@ -236,18 +236,31 @@ func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
 	if err != nil {
 		return err
 	}
+	if err = trial.applyMatchedMoveEvent(); err != nil {
+		return err
+	}
+	if err = unchanged(); err != nil {
+		return err
+	}
+	*s.state = *trial.state
+	return nil
+}
+
+// Work only on the owned trial. MoveOrder and MoveArmy write the move receipt
+// and enqueue the next event; the physical MoveUnits callback is separate.
+func (trial *nativeSourceResolutionSession) applyMatchedMoveEvent() error {
 	if !trial.processing || trial.state.NativeSourceTurn.Events.Current == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	event := *trial.state.NativeSourceTurn.Events.Current
-	if err = trial.nativeSourceMoveEventInputs(event); err != nil {
+	if err := trial.nativeSourceMoveEventInputs(event); err != nil {
 		return err
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, s.actor, event.Callback)
+	ref, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, event.Callback)
 	if err != nil {
 		return err
 	}
-	p, err := nativeSourceMoveRecord(trial.state, s.actor)
+	p, err := nativeSourceMoveRecord(trial.state, trial.actor)
 	if err != nil {
 		return err
 	}
@@ -265,7 +278,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
 		army.NativeBegin.ExecutedThisTurn = true
 		p.Steps = append(p.Steps, ref)
 		p.ArmySerial = trial.state.NativeSourceTurn.Events.NextSerial
-		err = trial.insert(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventMoveArmy, Actor: s.actor, SubjectID: p.ArmyID})
+		err = trial.insert(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventMoveArmy, Actor: trial.actor, SubjectID: p.ArmyID})
 	case NativeSourceCallbackMoveArmy:
 		if len(p.Steps) != 1 {
 			return ErrNativeSourceFrameUnavailable
@@ -278,7 +291,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
 		}
 		p.Steps = append(p.Steps, ref)
 		p.UnitsSerial = trial.state.NativeSourceTurn.Events.NextSerial
-		err = trial.insert(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventMoveUnits, Actor: s.actor, SubjectID: p.ArmyID})
+		err = trial.insert(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventMoveUnits, Actor: trial.actor, SubjectID: p.ArmyID})
 	case NativeSourceCallbackMoveUnits:
 		if len(p.Steps) != 2 {
 			return ErrNativeSourceFrameUnavailable
@@ -286,7 +299,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
 		unitID, toID := p.UnitID, p.ToTileID
 		p.Steps = append(p.Steps, ref)
 		trial.ruinMove = ref
-		err = moveUnitWithNativeFuelExecution(trial.ctx, trial.state, s.actor, moveUnitPayload{UnitID: unitID, Path: []string{toID}}, trial.runtime, trial.runtime.NativeNuclearAttack, trial)
+		err = moveUnitWithNativeFuelExecution(trial.ctx, trial.state, trial.actor, moveUnitPayload{UnitID: unitID, Path: []string{toID}}, trial.runtime, trial.runtime.NativeNuclearAttack, trial)
 		trial.ruinMove = NativeSourceCallbackReference{}
 		if err != nil {
 			return err
@@ -310,16 +323,13 @@ func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
 	if err != nil {
 		return err
 	}
-	if finish {
-		if err = trial.finishCurrentSourceEvent(); err != nil {
-			return err
-		}
+	if !finish {
+		return nil
 	}
-	if err = unchanged(); err != nil {
-		return err
+	if event.Callback == NativeSourceCallbackMoveOrder || event.Callback == NativeSourceCallbackMoveArmy {
+		return trial.finishPrivateInsertedEvent()
 	}
-	*s.state = *trial.state
-	return nil
+	return trial.finishCurrentSourceEvent()
 }
 
 const maxMoveReplayCheckpointBytes = 256 << 10
