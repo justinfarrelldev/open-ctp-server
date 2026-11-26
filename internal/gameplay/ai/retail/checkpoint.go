@@ -52,9 +52,10 @@ func EncodeSchedule(schedule *Schedule) ([]byte, string, error) {
 	return raw, hex.EncodeToString(sum[:]), nil
 }
 
-// The year-three validator cycles through 15 distinct 188–191 KiB schedules.
-// Limit the additional window to 4 MiB of raw keys and 16 decoded graphs.
-var decodedSchedules = replaycache.NewTiered[ScheduleCheckpoint](16, 256<<10)
+// An established Huge validation sweep spans active and retired work from
+// seven empires: 35 large checkpoints at rev97. Keep at most 40 decoded
+// large graphs and 10 MiB of their raw keys, independent of game count.
+var decodedSchedules = replaycache.NewTiered[ScheduleCheckpoint](40, 256<<10)
 
 func DecodeSchedule(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity) (*Schedule, error) {
 	if err := scheduleContext(ctx); err != nil {

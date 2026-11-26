@@ -240,13 +240,14 @@ func TestScheduleIndependentResumeConcurrency(t *testing.T) {
 	wg.Wait()
 }
 
-// The established seven-player validator revisits fifteen distinct ~190 KiB
-// schedules. One hot key or a four-slot FIFO does not represent that workload.
+// The rev97 Huge save contains 35 distinct large checkpoints. Sweep them
+// in actor/history order, not just the last active player's schedule.
 func TestDecodeScheduleLargeReplayWorkingSet(t *testing.T) {
 	s := newTestSchedule(t, completionFixture())
-	var raws [15][]byte
-	var hashes [15]string
-	var ids [15]ScheduleIdentity
+	const count = 35
+	var raws [count][]byte
+	var hashes [count]string
+	var ids [count]ScheduleIdentity
 	s.checkpoint.Identity.RulesVersion = strings.Repeat("r", 192000)
 	for i := range raws {
 		s.checkpoint.Identity.Turn++

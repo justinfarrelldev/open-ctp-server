@@ -327,9 +327,10 @@ func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
 
 const maxMoveReplayCheckpointBytes = 256 << 10
 
-// The capture cycles through seven ~190 KiB pending moves. Cache only the
-// canonical result of resolving the pending task with its sole agent spent.
-var singletonMoveTransitions = replaycache.NewTiered[verifiedSingletonMove](8, maxMoveReplayCheckpointBytes)
+// Two moves per empire can be live in the same historical sweep (13 at
+// rev97). Bound both sides of each large transition: 16 exact predecessors
+// and their canonical results, each at most maxMoveReplayCheckpointBytes.
+var singletonMoveTransitions = replaycache.NewTiered[verifiedSingletonMove](16, maxMoveReplayCheckpointBytes)
 
 type encodedTransitionCheckpoint struct{ raw, digest string }
 
