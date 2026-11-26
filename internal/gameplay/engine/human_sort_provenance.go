@@ -17,7 +17,11 @@ import (
 // writer. This is not a State checkpoint, callback grant or execution schedule.
 // Geometry is public; cell payloads and blockers are ONLY actually observed.
 // Load replays these observations, never current sight/terrain/census.
-type NativeSourceHumanSortProvenance struct {
+type NativeSourceHumanSortProvenance sortProvenanceFields[frozenSortGeometry]
+
+// One field list also describes the original plain-array wire decoder used
+// to preserve encoding/json's error order on malformed input.
+type sortProvenanceFields[G any] struct {
 	Callback  NativeSourceCallbackReference    `json:"callback"`
 	Map       *NativeParticipantMapAnalysis    `json:"map"`
 	Strategy  rules.OriginalAIRetainedStrategy `json:"strategy"`
@@ -25,7 +29,7 @@ type NativeSourceHumanSortProvenance struct {
 	CityIDs   []string                         `json:"city_ids"`
 	Bounds    NativeSourceEmpireBoundsSlot     `json:"bounds"`
 	Grid      topology.Grid                    `json:"grid"`
-	Geometry  []nativeHumanSortPoint           `json:"geometry"`
+	Geometry  G                                `json:"geometry"`
 	Cells     []nativeHumanSortCell            `json:"cells"`
 	Units     []nativeHumanSortUnit            `json:"units"`
 	Armies    []nativeHumanSortArmy            `json:"armies"`
@@ -100,11 +104,22 @@ func (p *NativeSourceHumanSortProvenance) UnmarshalJSON(raw []byte) error {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if err := decodeNativeGenesisObject(raw, &next); err != nil {
+		// A type mismatch on the original array can be deferred until after a
+		// later custom decoder, while an error from UnmarshalJSON is immediate.
+		if original := plainGeometryDecodeError(raw); original != nil {
+			return original
+		}
 		return err
 	}
 	*p = NativeSourceHumanSortProvenance(next)
 	return nil
 }
+func plainGeometryDecodeError(raw []byte) error {
+	type plain sortProvenanceFields[[]nativeHumanSortPoint]
+	var out plain
+	return decodeNativeGenesisObject(raw, &out)
+}
+
 func (p *nativeHumanSortFog) UnmarshalJSON(raw []byte) error {
 	type plain nativeHumanSortFog
 	var n plain
@@ -186,7 +201,6 @@ func cloneNativeSourceHumanSortProvenance(p *NativeSourceHumanSortProvenance) *N
 	next.Strategy.Overlays = slices.Clone(p.Strategy.Overlays)
 	next.Goals = cloneNativeSourceSchedulerSlot(NativeSourceSchedulerSlot{Goals: p.Goals}).Goals
 	next.CityIDs = slices.Clone(p.CityIDs)
-	next.Geometry = slices.Clone(p.Geometry)
 	next.Blockers = slices.Clone(p.Blockers)
 	next.Cities = slices.Clone(p.Cities)
 	next.Advances = slices.Clone(p.Advances)
@@ -250,7 +264,7 @@ func (s *nativeSourceResolutionSession) observeNativeSourceHumanSort(ref NativeS
 	if nation == nil {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	p := &NativeSourceHumanSortProvenance{Callback: ref, Map: cursor.MapAnalysis, Strategy: cursor.CurrentStrategy, Goals: slot.Goals, CityIDs: cities, Grid: *s.state.Topology, Geometry: []nativeHumanSortPoint{}, Cells: []nativeHumanSortCell{}, Units: []nativeHumanSortUnit{}, Armies: []nativeHumanSortArmy{}, Cities: []nativeHumanSortCity{}, Blockers: []nativeHumanSortBlocker{}, Overlays: []nativeHumanSortOverlay{}, Explored: []nativeHumanSortFog{}, Gold: nation.Gold, Advances: slices.Clone(nation.Advances)}
+	p := &NativeSourceHumanSortProvenance{Callback: ref, Map: cursor.MapAnalysis, Strategy: cursor.CurrentStrategy, Goals: slot.Goals, CityIDs: cities, Grid: *s.state.Topology, Cells: []nativeHumanSortCell{}, Units: []nativeHumanSortUnit{}, Armies: []nativeHumanSortArmy{}, Cities: []nativeHumanSortCity{}, Blockers: []nativeHumanSortBlocker{}, Overlays: []nativeHumanSortOverlay{}, Explored: []nativeHumanSortFog{}, Gold: nation.Gold, Advances: slices.Clone(nation.Advances)}
 	if p.Advances == nil {
 		p.Advances = []string{}
 	}
@@ -260,11 +274,16 @@ func (s *nativeSourceResolutionSession) observeNativeSourceHumanSort(ref NativeS
 	}
 	p.Bounds = s.state.NativeSourceTurn.EmpireBounds.Slots[*player.NativeIndex]
 	visible := MovementSight(*s.state, s.actor, true)
-	for _, tile := range s.state.Tiles {
-		p.Geometry = append(p.Geometry, nativeHumanSortPoint{tile.ID, tile.X, tile.Y})
+	geometry := make([]nativeHumanSortPoint, len(s.state.Tiles))
+	for i, tile := range s.state.Tiles {
+		geometry[i] = nativeHumanSortPoint{tile.ID, tile.X, tile.Y}
 		if visible[tile.ID] {
 			p.Cells = append(p.Cells, nativeHumanSortCell(tile))
 		}
+	}
+	p.Geometry, err = ownSortGeometry(geometry)
+	if err != nil {
+		return nil, err
 	}
 	for _, u := range s.state.Units {
 		if u.OwnerID == s.actor {
@@ -313,7 +332,7 @@ func (p *NativeSourceHumanSortProvenance) routeObservation(state State, actor st
 	if err := p.Grid.Validate(); err != nil {
 		return out, nil, err
 	}
-	n := len(p.Geometry)
+	n := p.Geometry.len()
 	// Check exact rectangular coverage without multiplying untrusted dimensions.
 	if n/p.Grid.Width != p.Grid.Height || n%p.Grid.Width != 0 {
 		return out, nil, ErrNativeSourceFrameUnavailable
@@ -322,7 +341,7 @@ func (p *NativeSourceHumanSortProvenance) routeObservation(state State, actor st
 	seen := make(map[string]bool, len(p.Cells))
 	points := make(map[string]nativeHumanSortPoint, n)
 	coords := make(map[[2]int]bool, n)
-	for _, g := range p.Geometry {
+	for g := range p.Geometry.all {
 		if !physicalBodyToken(g.ID) || points[g.ID].ID != "" || coords[[2]int{g.X, g.Y}] || g.X < 0 || g.Y < 0 || g.X >= p.Grid.Width || g.Y >= p.Grid.Height {
 			return out, nil, ErrNativeSourceFrameUnavailable
 		}
@@ -617,7 +636,7 @@ func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.C
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if p == nil || state.Topology == nil || p.Grid != *state.Topology || p.Geometry == nil || p.Cells == nil || p.Units == nil || p.Armies == nil || p.Cities == nil || p.Blockers == nil || p.Overlays == nil || p.Explored == nil || p.Advances == nil || p.Callback != ref || p.Map == nil || p.Map.OwnCityCount == nil || *p.Map.OwnCityCount != int64(len(p.CityIDs)) || input.Cities != len(p.CityIDs) || p.Goals == nil || p.CityIDs == nil || p.Gold < 0 {
+	if p == nil || state.Topology == nil || p.Grid != *state.Topology || p.Geometry.data == nil || p.Cells == nil || p.Units == nil || p.Armies == nil || p.Cities == nil || p.Blockers == nil || p.Overlays == nil || p.Explored == nil || p.Advances == nil || p.Callback != ref || p.Map == nil || p.Map.OwnCityCount == nil || *p.Map.OwnCityCount != int64(len(p.CityIDs)) || input.Cities != len(p.CityIDs) || p.Goals == nil || p.CityIDs == nil || p.Gold < 0 {
 		return fmt.Errorf("human Sort producer envelope: %w", ErrNativeSourceFrameUnavailable)
 	}
 	var cursor *NativeParticipantCursor

@@ -12,7 +12,7 @@ func TestGuardSeparatesHumanSortGeometry(t *testing.T) {
 		geo[i] = nativeHumanSortPoint{"\xffpoint", i, 4}
 	}
 	mk := func(p []nativeHumanSortPoint) *NativeSourceHumanSort {
-		return &NativeSourceHumanSort{Provenance: &NativeSourceHumanSortProvenance{Geometry: p}}
+		return &NativeSourceHumanSort{Provenance: &NativeSourceHumanSortProvenance{Geometry: sealSortGeometry(p)}}
 	}
 	w := &NativeSourceSchedulerWork{HumanSort: mk(geo), HumanSortHistory: []*NativeSourceHumanSort{mk(slices.Clone(geo)), mk(nil)}}
 	s := State{NativeSourceTurn: &NativeSourceTurnState{Scheduler: &NativeSourceSchedulerState{Slots: []NativeSourceSchedulerSlot{{Work: w}}}}}
@@ -32,13 +32,16 @@ func TestGuardSeparatesHumanSortGeometry(t *testing.T) {
 	}
 	check(true)
 	geo[1].ID = "\xfepoint"
+	w.HumanSort.Provenance.Geometry = sealSortGeometry(geo)
 	check(true)
 	geo[1].X++
+	w.HumanSort.Provenance.Geometry = sealSortGeometry(geo)
 	check(false)
 	geo[1].X--
+	w.HumanSort.Provenance.Geometry = sealSortGeometry(geo)
 	w.HumanSortHistory[0], w.HumanSortHistory[1] = w.HumanSortHistory[1], w.HumanSortHistory[0]
 	check(false)
-	if len(w.HumanSort.Provenance.Geometry) != 1000 {
+	if w.HumanSort.Provenance.Geometry.len() != 1000 {
 		t.Fatal("guard changed source")
 	}
 }

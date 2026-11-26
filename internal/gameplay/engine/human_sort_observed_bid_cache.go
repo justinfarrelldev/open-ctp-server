@@ -74,10 +74,10 @@ func (k humanSortBidInputs) equal(other humanSortBidInputs) bool {
 	}
 	k.runtime, other.runtime = nil, nil
 	a, b := *k.provenance, *other.provenance
-	if (a.Geometry == nil) != (b.Geometry == nil) || !slices.Equal(a.Geometry, b.Geometry) || !equalHistoricalGoals(a.Goals, b.Goals) {
+	if !a.Geometry.equal(b.Geometry) || !equalHistoricalGoals(a.Goals, b.Goals) {
 		return false
 	}
-	a.Geometry, b.Geometry, a.Goals, b.Goals = nil, nil, nil, nil
+	a.Geometry, b.Geometry, a.Goals, b.Goals = frozenSortGeometry{}, frozenSortGeometry{}, nil, nil
 	k.provenance, other.provenance = &a, &b
 	return reflect.DeepEqual(k, other)
 }
@@ -134,13 +134,13 @@ func (k humanSortBidInputs) remember(bids []retail.AllocationBid, strengths []re
 	// Keep the size bound above on the full key, but don't parse each point
 	// through its strict external-input decoder to own this in-memory value.
 	rest := *k.provenance
-	rest.Geometry = []nativeHumanSortPoint{}
+	rest.Geometry = emptySortGeometry
 	raw, err = json.Marshal(&rest)
 	var p NativeSourceHumanSortProvenance
 	if err != nil || json.Unmarshal(raw, &p) != nil {
 		return
 	}
-	p.Geometry = slices.Clone(k.provenance.Geometry)
+	p.Geometry = k.provenance.Geometry
 	if !reflect.DeepEqual(&p, k.provenance) {
 		return
 	}

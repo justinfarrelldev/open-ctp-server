@@ -9,7 +9,7 @@ import (
 func TestOwnedArchivedGoalListMatchesCodec(t *testing.T) {
 	k := bidInputsFixture(nil, nil)
 	p := k.provenance
-	p.Geometry = []nativeHumanSortPoint{{ID: "a"}}
+	p.Geometry = sealSortGeometry([]nativeHumanSortPoint{{ID: "a"}})
 	for i := 0; i < 256; i++ {
 		x := int64(i)
 		p.Goals = append(p.Goals, NativeSourceGoal{TypeID: "bad\xff", Evaluation: &NativeSourceGoalEvaluation{RawPriority: &x}})
@@ -46,12 +46,13 @@ func TestOwnedArchivedGoalListMatchesCodec(t *testing.T) {
 func TestTypedSchedulerWorkSortGeometry(t *testing.T) {
 	k := bidInputsFixture(nil, nil)
 	p := k.provenance
-	p.Geometry = make([]nativeHumanSortPoint, 9800)
-	for i := range p.Geometry {
-		p.Geometry[i] = nativeHumanSortPoint{ID: "tile", X: i % 140, Y: i / 140}
+	points := make([]nativeHumanSortPoint, 9800)
+	for i := range points {
+		points[i] = nativeHumanSortPoint{ID: "tile", X: i % 140, Y: i / 140}
 	}
 	for _, id := range []string{"ordinary", "a\xff\xffb"} {
-		p.Geometry[3].ID = id
+		points[3].ID = id
+		p.Geometry = sealSortGeometry(points)
 		raw, e := json.Marshal(p)
 		if e != nil {
 			t.Fatal(e)
@@ -71,8 +72,10 @@ func TestTypedSchedulerWorkSortGeometry(t *testing.T) {
 		if !reflect.DeepEqual(got, &want) {
 			t.Fatal("wire copy differs", id)
 		}
-		got.Geometry[3].X++
-		if got.Geometry[3].X == p.Geometry[3].X {
+		edited := got.Geometry.copyPoints()
+		edited[3].X++
+		got.Geometry = sealSortGeometry(edited)
+		if got.Geometry.copyPoints()[3].X == p.Geometry.copyPoints()[3].X {
 			t.Fatal("shared coordinates")
 		}
 		if id == "ordinary" {

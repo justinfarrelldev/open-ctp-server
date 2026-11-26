@@ -1367,7 +1367,7 @@
     },
     {
       "path": "internal/gameplay/engine/guarded_geometry.go",
-      "sha256": "beb62a5b3be4849133ffbae5e1ad0007a40fe996b9ce80410621880b7b03fe95"
+      "sha256": "691b518459e319c74855f798440affd1f6ef774661f7d5fba00c005a3f071b5d"
     },
     {
       "path": "internal/gameplay/engine/guarded_rules_pin.go",
@@ -1375,11 +1375,11 @@
     },
     {
       "path": "internal/gameplay/engine/human_sort_observed_bid_cache.go",
-      "sha256": "50c3522c9207b429ddbfc9cf6f6cfe75fa9819e6e11229edd13f10e79eaf1035"
+      "sha256": "aed9d33aaac98201c17e113cf186fa71f0dbc4988f9bdd45cbdc86096ffb7e3a"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance.go",
-      "sha256": "0652acc1b0fc6eb83f470d9de5d721b27c308b0c0d10788267ef967382638161"
+      "sha256": "6e308b1fa6b5fe3931a4df7cadeb1c44893930fc2c472ed09e991af17388e5b1"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance_event.go",
@@ -1951,7 +1951,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_snapshot_tiles.go",
-      "sha256": "e00a5bc5381dbe855d1bfefbf358b0ef9a0e102abb827f40bebe9bac61004e44"
+      "sha256": "bb0f5887bbdb504645e9db5b0432d5fd4d27971b5eb908a701934c7a08b1a5e8"
     },
     {
       "path": "internal/gameplay/engine/native_social_policy.go",
@@ -2887,7 +2887,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_scheduler_graph.go",
-      "sha256": "967d4cbcc4418e6a781f5f6e73017a40bc0438dcfd75e43f0eead08d1f81340e"
+      "sha256": "527f28730031096149b9b922636c43b93a2bd1aee2ae5e604afbb426b402a628"
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
@@ -2992,6 +2992,10 @@
     {
       "path": "internal/gameplay/engine/scheduler_catalog_scan.go",
       "sha256": "6d08a8044a1b53ba26f00627a8abbea23d8eafd0cb28fcec2ea2abfba89cf808"
+    },
+    {
+      "path": "internal/gameplay/engine/sealed_sort_geometry.go",
+      "sha256": "65747af353e86b3321f88ea32cfd88f2773b2ea7ca086400e7ab4c4f1dee5a75"
     },
     {
       "path": "internal/gameplay/engine/settlement_site.go",

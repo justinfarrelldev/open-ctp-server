@@ -20,7 +20,7 @@ func bidInputsFixture(index *int, river *bool) humanSortBidInputs {
 		provenance: &NativeSourceHumanSortProvenance{
 			Map:      &NativeParticipantMapAnalysis{Cells: []NativeObservedAnalysisCell{}, Missing: []string{}},
 			Strategy: rules.OriginalAIRetainedStrategy{Overlays: []string{}},
-			Goals:    []NativeSourceGoal{}, CityIDs: []string{}, Geometry: []nativeHumanSortPoint{},
+			Goals:    []NativeSourceGoal{}, CityIDs: []string{}, Geometry: emptySortGeometry,
 			Cells: []nativeHumanSortCell{}, Units: []nativeHumanSortUnit{}, Armies: []nativeHumanSortArmy{},
 			Cities: []nativeHumanSortCity{}, Blockers: []nativeHumanSortBlocker{}, Overlays: []nativeHumanSortOverlay{},
 			Explored: []nativeHumanSortFog{{River: river}}, Advances: []string{},
@@ -106,15 +106,17 @@ func TestObservedBidReplayAcrossAdjacentSorts(t *testing.T) {
 
 func TestHugeHumanSortBidGeometryDetachesInBulk(t *testing.T) {
 	k := bidInputsFixture(nil, nil)
-	k.provenance.Geometry = make([]nativeHumanSortPoint, 9800)
-	for i := range k.provenance.Geometry {
-		k.provenance.Geometry[i] = nativeHumanSortPoint{ID: "tile", X: i % 140, Y: i / 140}
+	points := make([]nativeHumanSortPoint, 9800)
+	for i := range points {
+		points[i] = nativeHumanSortPoint{ID: "tile", X: i % 140, Y: i / 140}
 	}
+	k.provenance.Geometry = sealSortGeometry(points)
 	n := testing.AllocsPerRun(2, func() { k.remember(nil, nil, nil) })
 	if k.lookup() == nil {
 		t.Fatal("lossless key not retained")
 	}
-	k.provenance.Geometry[99].X++
+	points[99].X++
+	k.provenance.Geometry = sealSortGeometry(points)
 	if k.lookup() != nil {
 		t.Fatal("borrowed coordinates")
 	}
@@ -202,12 +204,14 @@ func TestCapturedHumanSortObservedBidReuse(t *testing.T) {
 			t.Fatal("rebuilt tile projection on exact hit", err)
 		}
 		fresh, err := key.prepareObservation(context.TODO())
-		if err != nil || fresh.cached != nil || len(fresh.observation.Tiles) != len(p.Geometry) {
+		if err != nil || fresh.cached != nil || len(fresh.observation.Tiles) != p.Geometry.len() {
 			t.Fatal("lost fresh projection", err)
 		}
-		old := p.Geometry[0]
-		p.Geometry[0] = p.Geometry[1]
-		defer func() { p.Geometry[0] = old }()
+		old := p.Geometry
+		points := old.copyPoints()
+		points[0] = points[1]
+		p.Geometry = sealSortGeometry(points)
+		defer func() { p.Geometry = old }()
 		if _, err := key.prepareObservation(context.Background()); err == nil {
 			t.Fatal("accepted duplicate geometry")
 		}

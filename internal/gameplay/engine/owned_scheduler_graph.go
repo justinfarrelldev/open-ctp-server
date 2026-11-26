@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"maps"
 	"reflect"
-	"slices"
 	"unicode/utf8"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/jsoncopy"
@@ -156,19 +155,14 @@ func copyOwnedWorkLeaf(v reflect.Value) (reflect.Value, bool, error) {
 		return copyOwnedGoalCounts(v)
 	}
 	p := v.Interface().(*NativeSourceHumanSortProvenance)
-	if p == nil || len(p.Geometry) == 0 {
+	if p == nil || p.Geometry.len() == 0 || !p.Geometry.data.validUTF8 {
 		return reflect.Value{}, false, nil
-	}
-	for _, point := range p.Geometry {
-		if !utf8.ValidString(point.ID) {
-			return reflect.Value{}, false, nil
-		}
 	}
 	// The enclosing work was marshaled and its entire size checked. For these
 	// scalar coordinates the wire round trip is an identity, so decode only the
 	// remaining object. Keep all nested bounds and required-field checks there.
 	rest := *p
-	rest.Geometry = []nativeHumanSortPoint{}
+	rest.Geometry = emptySortGeometry
 	if p.Goals != nil {
 		rest.Goals = []NativeSourceGoal{}
 	} // nil must still reach the required-field decoder
@@ -177,7 +171,7 @@ func copyOwnedWorkLeaf(v reflect.Value) (reflect.Value, bool, error) {
 		return reflect.Value{}, true, err
 	}
 	owned := out.Interface().(*NativeSourceHumanSortProvenance)
-	owned.Geometry = slices.Clone(p.Geometry)
+	owned.Geometry = p.Geometry
 	if len(p.Goals) > 0 {
 		goals, err := archivedGoalRows.CopyReflect(reflect.ValueOf(p.Goals))
 		if err != nil {
