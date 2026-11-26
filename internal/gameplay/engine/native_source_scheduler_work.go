@@ -177,6 +177,7 @@ func newNativeSchedulerReferenceValidator(state State, actor string, runtime *ru
 }
 
 type nativeSchedulerReferenceValidator struct {
+	preparation *nativeExploreStaticPreparation // lane-owned static inputs; never world facts
 	humanReplay *slotHumanReplay
 	scanProgram *rules.OriginalAIProgram
 	state       State
@@ -303,6 +304,7 @@ func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedule
 	// The lane's catalog came from this runtime at sweep ingress. Nothing
 	// yields or changes the controller during the read-only slot pass.
 	refs.scanProgram = catalog.program
+	refs.preparation = preparation
 	if cursors != nil {
 		defer func() { cursors[index] = refs.cursor }()
 	}

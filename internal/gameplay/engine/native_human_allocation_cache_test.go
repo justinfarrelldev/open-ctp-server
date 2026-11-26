@@ -28,6 +28,15 @@ func TestHumanSortCheckpointExactOwned(t *testing.T) {
 	}
 	run()
 	n := testing.AllocsPerRun(3, run)
+	observed := testing.AllocsPerRun(3, func() {
+		read, err := readHumanSortInWindow(ctx, s, id, nil)
+		if err != nil || read.replay.Input.Squads[0].ID != in.Squads[0].ID {
+			t.Fatal(err)
+		}
+	})
+	if observed != 0 {
+		t.Fatalf("read-only Sort replay cloned the input: %.0f allocations", observed)
+	}
 	other := id
 	other.Pass++
 	for _, w := range []humanSortPassWindow{{18, 19}, {19, 20}} {

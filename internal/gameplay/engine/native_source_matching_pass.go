@@ -642,7 +642,7 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 				return err
 			}
 			if nativeSourceHumanSortPending(work) {
-				projection = sorted
+				projection = sorted.replay
 			}
 		}
 		if !reflect.DeepEqual(work.Matches, nativeSourceKnownPlans(projection.Allocation.Plans)) || int(work.CommittedAgents) != len(projection.Allocation.Committed) {

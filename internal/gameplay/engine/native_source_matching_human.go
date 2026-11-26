@@ -41,40 +41,40 @@ func decodeNativeSourceHumanMatching(ctx context.Context, p *NativeSourceMatchin
 
 // A cache hit is immutable. Observers can test historical facts without
 // receiving writable slices; owned detaches it for mutable consumers.
-type humanMatchingRead struct {
+type humanAllocationRead struct {
 	replay nativeSourceHumanAllocation
 	cached bool
 }
 
-func (h humanMatchingRead) owned() nativeSourceHumanAllocation {
+func (h humanAllocationRead) owned() nativeSourceHumanAllocation {
 	if h.cached {
 		return cloneHumanAllocation(h.replay)
 	}
 	return h.replay
 }
 
-func (h humanMatchingRead) emptyPredecessor() bool {
+func (h humanAllocationRead) emptyPredecessor() bool {
 	in := h.replay.Input
 	return len(in.Initial) == 0 && len(in.Previous) == 0 && in.PriorDemand == nil && !in.ResetPrior
 }
-func (h humanMatchingRead) sameInput(in retail.AllocationInput) bool {
+func (h humanAllocationRead) sameInput(in retail.AllocationInput) bool {
 	return equalSortAllocationInput(h.replay.Input, in)
 }
 
-func readHumanMatching(ctx context.Context, p *NativeSourceMatchingPass, identity retail.ScheduleIdentity) (humanMatchingRead, error) {
+func readHumanMatching(ctx context.Context, p *NativeSourceMatchingPass, identity retail.ScheduleIdentity) (humanAllocationRead, error) {
 	if p == nil || !p.Human || p.Move != nil || p.ClearOnly != nil || p.Founding != nil || p.Completion != nil || p.NoActionTail != nil {
-		return humanMatchingRead{}, ErrNativeSourceFrameUnavailable
+		return humanAllocationRead{}, ErrNativeSourceFrameUnavailable
 	}
 	// Only non-cancellable validation replays may reuse a result. Live
 	// contexts still observe every kernel cancellation checkpoint.
 	cacheable := ctx == context.Background() && replaycache.EligibleTiered(p.Checkpoint, p.Digest)
 	if cacheable {
 		if cached, ok := humanAllocationReplays.Get(p.Checkpoint, p.Digest); ok && cached.Identity == identity {
-			return humanMatchingRead{replay: cached, cached: true}, nil
+			return humanAllocationRead{replay: cached, cached: true}, nil
 		}
 	}
 	cp, err := decodeHumanMatchingMiss(ctx, p, identity, cacheable)
-	return humanMatchingRead{replay: cp}, err
+	return humanAllocationRead{replay: cp}, err
 }
 
 func decodeHumanMatchingMiss(ctx context.Context, p *NativeSourceMatchingPass, identity retail.ScheduleIdentity, cacheable bool) (nativeSourceHumanAllocation, error) {

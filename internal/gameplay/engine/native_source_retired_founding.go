@@ -119,7 +119,7 @@ func (c *retiredFoundingCache) validatedPrefix(v *nativeMatchingWorkValidation, 
 	// and removed-squad projection. They do not prove the live policy or
 	// that those dead units/armies are still absent. A failed join is a
 	// miss: the cold path returns the original first validation error.
-	remove, err := completionPolicyWithRetainedType(context.Background(), s, v.actor, best.goalID, first, v.runtime, best.retainedGoalType)
+	remove, err := v.preparation.completionPolicy(context.Background(), s, v.actor, best.goalID, first, v.runtime, best.retainedGoalType)
 	if err != nil || remove != best.remove {
 		return 0
 	}

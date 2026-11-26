@@ -101,15 +101,19 @@ func nativeSourceCompletionPolicy(ctx context.Context, state State, actor, goalI
 // Only an exact retired-prefix hit can supply a historical type. It replaces
 // the checkpoint lookup, not the live goal search or current policy binding.
 func completionPolicyWithRetainedType(ctx context.Context, state State, actor, goalID string, founding *NativeSourceMatchingPass, r *rules.RuntimeRules, historicalType string) (bool, error) {
+	return (*nativeExploreStaticPreparation)(nil).completionPolicy(ctx, state, actor, goalID, founding, r, historicalType)
+}
+
+func (prep *nativeExploreStaticPreparation) completionPolicy(ctx context.Context, state State, actor, goalID string, founding *NativeSourceMatchingPass, r *rules.RuntimeRules, historicalType string) (bool, error) {
 	player, known := playerByIDValue(state, actor)
 	if !known || player.Controller != ControllerAI || player.NativeIndex == nil {
 		return false, ErrNativeSourceFrameUnavailable
 	}
-	program, err := r.NativeController.Program()
+	program, err := prep.exploreProgram(r)
 	if err != nil {
 		return false, err
 	}
-	policies, err := goalpolicy.CompileOriginalGoalPolicies(ctx, program, goalpolicy.OrderPin{ContentHash: state.Rules.ContentHash, OrderSchemaVersion: r.OrderSchemaVersion, OrderSourceSHA256: r.OrderSourceSHA256, Orders: r.Orders})
+	policies, err := prep.policiesForReplay(ctx, state.Rules.ContentHash, r, program)
 	if err != nil {
 		return false, err
 	}
@@ -374,7 +378,7 @@ func (v *nativeMatchingWorkValidation) validateCompletion(p *NativeSourceMatchin
 	}
 	if !reuseFounding {
 		var err error
-		remove, err = nativeSourceCompletionPolicy(context.Background(), state, actor, goalID, original, r)
+		remove, err = v.preparation.completionPolicy(context.Background(), state, actor, goalID, original, r, "")
 		if err != nil {
 			return err
 		}

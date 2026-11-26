@@ -21,7 +21,7 @@ func TestHumanMatchingObservationsDoNotCopyReplay(t *testing.T) {
 		}
 	}
 	inspect()
-	reference := humanMatchingRead{replay: nativeSourceHumanAllocation{Input: in}}
+	reference := humanAllocationRead{replay: nativeSourceHumanAllocation{Input: in}}
 	equalityCost := testing.AllocsPerRun(20, func() {
 		if !reference.sameInput(in) {
 			t.Fatal("identity")

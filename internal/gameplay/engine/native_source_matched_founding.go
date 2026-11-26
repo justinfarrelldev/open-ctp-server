@@ -207,11 +207,11 @@ func validateNativeSourceMatchedFoundingRecord(state State, actor string, pass *
 		return ErrNativeSourceFrameUnavailable
 	}
 	if pass.NoActionTail != nil {
-		if err := replayNativeSourceMatchingNoActionTail(context.Background(), pass.NoActionTail, pass.Callback, cp, p.TaskID, p.ArmyID); err != nil {
+		satisfied, err := replayNativeSourceMatchingNoActionTailFromPending(context.Background(), pass.NoActionTail, pass.Callback, cp, p.TaskID, p.ArmyID, true, nil)
+		if err != nil {
 			return err
 		}
-		before, err := retail.DecodeSchedule(context.Background(), pass.NoActionTail.BeforeCheckpoint, pass.NoActionTail.BeforeDigest, cp.Identity)
-		if err != nil || !before.Checkpoint().Pending.Satisfied {
+		if !satisfied {
 			return ErrNativeSourceFrameUnavailable
 		}
 	} else if cp.Serial != 1 || cp.LastReceipt.TaskID != p.TaskID || len(cp.Allocation.Committed) != 1 || cp.Allocation.Committed[0].AgentID != p.ArmyID {

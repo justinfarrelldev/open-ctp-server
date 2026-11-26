@@ -63,50 +63,64 @@ func decodeNativeSourceHumanSort(ctx context.Context, p *NativeSourceHumanSort, 
 type humanSortPassWindow struct{ after, before uint64 }
 
 func decodeHumanSortInWindow(ctx context.Context, p *NativeSourceHumanSort, identity retail.ScheduleIdentity, window *humanSortPassWindow) (nativeSourceHumanAllocation, error) {
-	var cp nativeSourceHumanAllocation
+	read, err := readHumanSortInWindow(ctx, p, identity, window)
+	return read.owned(), err
+}
+
+func (w *humanSortPassWindow) matches(actual, expected retail.ScheduleIdentity) bool {
+	if w != nil {
+		expected.Pass = actual.Pass
+		if expected.Pass <= w.after || expected.Pass >= w.before {
+			return false
+		}
+	}
+	return actual == expected
+}
+
+func readHumanSortInWindow(ctx context.Context, p *NativeSourceHumanSort, identity retail.ScheduleIdentity, window *humanSortPassWindow) (humanAllocationRead, error) {
 	if p == nil {
-		return cp, ErrNativeSourceFrameUnavailable
+		return humanAllocationRead{}, ErrNativeSourceFrameUnavailable
 	}
-	var hit bool
 	if ctx == context.Background() {
-		cp, hit = humanSortReplays.Get(p.Checkpoint, p.Digest)
+		if cp, hit := humanSortReplays.Get(p.Checkpoint, p.Digest); hit {
+			read := humanAllocationRead{replay: cp, cached: true}
+			if !window.matches(cp.Identity, identity) {
+				return read, ErrNativeSourceFrameUnavailable
+			}
+			return read, nil
+		}
 	}
-	if hit {
-		cp = cloneHumanAllocation(cp)
-	} else if err := decodeNativeGenesisObject(p.Checkpoint, &cp); err != nil {
-		return cp, err
+	var cp nativeSourceHumanAllocation
+	if err := decodeNativeGenesisObject(p.Checkpoint, &cp); err != nil {
+		return humanAllocationRead{replay: cp}, err
 	}
+	// Preserve the pass-window check before canonical encoding on misses.
 	if window != nil {
 		identity.Pass = cp.Identity.Pass
 		if identity.Pass <= window.after || identity.Pass >= window.before {
-			return cp, ErrNativeSourceFrameUnavailable
+			return humanAllocationRead{replay: cp}, ErrNativeSourceFrameUnavailable
 		}
-	}
-	if hit {
-		if cp.Identity != identity {
-			return cp, ErrNativeSourceFrameUnavailable
-		}
-		return cp, nil
 	}
 	raw, err := json.Marshal(cp)
 	if err != nil {
-		return cp, err
+		return humanAllocationRead{replay: cp}, err
 	}
 	sum := sha256.Sum256(raw)
 	if cp.Identity != identity || string(raw) != string(p.Checkpoint) || hex.EncodeToString(sum[:]) != p.Digest {
-		return cp, ErrNativeSourceFrameUnavailable
+		return humanAllocationRead{replay: cp}, ErrNativeSourceFrameUnavailable
 	}
 	allocation, err := retail.SortAllocation(ctx, cp.Input)
 	if err != nil {
-		return cp, err
+		return humanAllocationRead{replay: cp}, err
 	}
 	if !reflect.DeepEqual(allocation, cp.Allocation) {
-		return cp, ErrNativeSourceFrameUnavailable
+		return humanAllocationRead{replay: cp}, ErrNativeSourceFrameUnavailable
 	}
 	if ctx == context.Background() && humanSortReplays.Eligible(p.Checkpoint, p.Digest) {
-		humanSortReplays.Put(p.Checkpoint, p.Digest, cloneHumanAllocation(cp))
+		humanSortReplays.Put(p.Checkpoint, p.Digest, cp)
+		return humanAllocationRead{replay: cp, cached: true}, nil
 	}
-	return cp, nil
+	return humanAllocationRead{replay: cp}, nil
 }
 
 func nativeSourceRetainedHumanBegin(ctx context.Context, state State, actor string, w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference, r *rules.RuntimeRules) (nativeSourceHumanAllocation, error) {
@@ -118,9 +132,9 @@ func (v *nativeSchedulerReferenceValidator) retainedHumanBegin(ctx context.Conte
 	return read.owned(), err
 }
 
-func (v *nativeSchedulerReferenceValidator) readRetainedHumanBegin(ctx context.Context, w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference) (humanMatchingRead, error) {
+func (v *nativeSchedulerReferenceValidator) readRetainedHumanBegin(ctx context.Context, w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference) (humanAllocationRead, error) {
 	state, actor := v.state, v.actor
-	var zero humanMatchingRead
+	var zero humanAllocationRead
 	player, known := playerByIDValue(state, actor)
 	if !known || player.Controller != ControllerHuman || w == nil || w.Matching == nil || !w.Matching.Human || ref.Callback != NativeSourceCallbackBeginScheduler || ref.EventKind != NativeSourceEventBeginScheduler || ref.Actor != actor || ref.EventActor != actor || ref.SubjectID != "" || ref.MatchCycle != 0 || ref.FrameStage != NativeSourceStageCallback {
 		return zero, ErrNativeSourceTurnCallbacksUnavailable
@@ -353,10 +367,11 @@ func nativeSourceHumanSortedWaiting(state State, actor string, w *NativeSourceSc
 }
 
 func validateNativeSourceHumanSort(ctx context.Context, state State, actor string, w *NativeSourceSchedulerWork, r *rules.RuntimeRules) (nativeSourceHumanAllocation, error) {
-	return newNativeSchedulerReferenceValidator(state, actor, r).humanSort(ctx, w)
+	read, err := newNativeSchedulerReferenceValidator(state, actor, r).humanSort(ctx, w)
+	return read.owned(), err
 }
-func (refs *nativeSchedulerReferenceValidator) humanSort(ctx context.Context, w *NativeSourceSchedulerWork) (nativeSourceHumanAllocation, error) {
-	var zero nativeSourceHumanAllocation
+func (refs *nativeSchedulerReferenceValidator) humanSort(ctx context.Context, w *NativeSourceSchedulerWork) (humanAllocationRead, error) {
+	var zero humanAllocationRead
 	p := w.HumanSort
 	if p == nil || w.Sort != nil {
 		return zero, ErrNativeSourceFrameUnavailable
@@ -371,9 +386,9 @@ func (refs *nativeSchedulerReferenceValidator) humanSort(ctx context.Context, w 
 
 // Explicit predecessor/successor DATA avoids rebinding archived Sort to today's
 // Matching. Only a nil successor may consult the actual current waiting event.
-func (refs *nativeSchedulerReferenceValidator) humanSortTransition(ctx context.Context, w *NativeSourceSchedulerWork, p *NativeSourceHumanSort, previous, next *NativeSourceMatchingPass) (nativeSourceHumanAllocation, error) {
+func (refs *nativeSchedulerReferenceValidator) humanSortTransition(ctx context.Context, w *NativeSourceSchedulerWork, p *NativeSourceHumanSort, previous, next *NativeSourceMatchingPass) (humanAllocationRead, error) {
 	state, actor, r := refs.state, refs.actor, refs.runtime
-	var zero nativeSourceHumanAllocation
+	var zero humanAllocationRead
 	if p == nil || previous == nil || p.PreviousDigest != previous.Digest {
 		return zero, ErrNativeSourceFrameUnavailable
 	}
@@ -395,10 +410,11 @@ func (refs *nativeSchedulerReferenceValidator) humanSortTransition(ctx context.C
 		return zero, err
 	}
 	identity := nativeSourceMatchingIdentity(state, actor, p.Callback)
-	cp, err := decodeHumanSortInWindow(ctx, p, identity, &humanSortPassWindow{p.Callback.EventSerial, state.NativeSourceTurn.Events.NextSerial})
+	read, err := readHumanSortInWindow(ctx, p, identity, &humanSortPassWindow{p.Callback.EventSerial, state.NativeSourceTurn.Events.NextSerial})
 	if err != nil {
 		return zero, err
 	}
+	cp := read.replay
 	identity = cp.Identity
 	if !nativeSourceHumanSortPreservesPredecessor(prior, cp) {
 		return zero, ErrNativeSourceFrameUnavailable
@@ -437,7 +453,7 @@ func (refs *nativeSchedulerReferenceValidator) humanSortTransition(ctx context.C
 			return zero, ErrNativeSourceFrameUnavailable
 		}
 	}
-	return cp, nil
+	return read, nil
 }
 
 func (s *nativeSourceResolutionSession) prepareNativeSourceHumanSortedMatch(ref NativeSourceCallbackReference) (bool, error) {

@@ -523,10 +523,17 @@ func (p *nativeExploreStaticPreparation) strategyGoals(strategy *rules.OriginalA
 }
 
 func (p *nativeExploreStaticPreparation) policies(rulesHash string, r *rules.RuntimeRules, program *rules.OriginalAIProgram) (*goalpolicy.OriginalGoalPolicies, error) {
+	return p.policiesForReplay(context.Background(), rulesHash, r, program)
+}
+
+func (p *nativeExploreStaticPreparation) policiesForReplay(ctx context.Context, rulesHash string, r *rules.RuntimeRules, program *rules.OriginalAIProgram) (*goalpolicy.OriginalGoalPolicies, error) {
+	if ctx != context.Background() {
+		p = nil
+	}
 	if p != nil && p.runtime == r && p.rulesHash == rulesHash && p.program == program && p.goalPolicies != nil {
 		return p.goalPolicies, nil
 	}
-	policies, err := goalpolicy.CompileOriginalGoalPolicies(context.Background(), program, goalpolicy.OrderPin{ContentHash: rulesHash, OrderSchemaVersion: r.OrderSchemaVersion, OrderSourceSHA256: r.OrderSourceSHA256, Orders: r.Orders})
+	policies, err := goalpolicy.CompileOriginalGoalPolicies(ctx, program, goalpolicy.OrderPin{ContentHash: rulesHash, OrderSchemaVersion: r.OrderSchemaVersion, OrderSourceSHA256: r.OrderSourceSHA256, Orders: r.Orders})
 	if err == nil && p != nil && p.runtime == r && p.rulesHash == rulesHash {
 		p.program = program
 		p.goalPolicies = policies

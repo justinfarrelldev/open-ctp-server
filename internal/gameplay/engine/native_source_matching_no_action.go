@@ -133,54 +133,61 @@ type replayedNoActionTail struct {
 var noActionTailTransitions = replaycache.NewTiered[replayedNoActionTail](4, maxMoveReplayCheckpointBytes)
 
 func replayNativeSourceMatchingNoActionTail(ctx context.Context, p *NativeSourceMatchingNoActionTail, ref NativeSourceCallbackReference, cp retail.ScheduleCheckpoint, taskID, armyID string) error {
-	return replayNativeSourceMatchingNoActionTailFromPending(ctx, p, ref, cp, taskID, armyID, true)
+	_, err := replayNativeSourceMatchingNoActionTailFromPending(ctx, p, ref, cp, taskID, armyID, true, nil)
+	return err
 }
 
-func replayNativeSourceMatchingNoActionTailFromPending(ctx context.Context, p *NativeSourceMatchingNoActionTail, ref NativeSourceCallbackReference, cp retail.ScheduleCheckpoint, taskID, armyID string, firstTask bool) error {
+// A move or clear caller can supply the coordinator it just opened after
+// comparing both original checkpoint bytes and digest with the tail. Return
+// the actual pending task's satisfaction, not a field of a cached result.
+func replayNativeSourceMatchingNoActionTailFromPending(ctx context.Context, p *NativeSourceMatchingNoActionTail, ref NativeSourceCallbackReference, cp retail.ScheduleCheckpoint, taskID, armyID string, firstTask bool, before *retail.Schedule) (bool, error) {
 	if p == nil || p.Callback != ref || len(p.TaskIDs) == 0 || len(p.TaskIDs) > len(cp.Allocation.Plans) || cp.Identity.PlayerID != ref.Actor || ref.EventActor != ref.Actor || cp.Identity.Turn != int64(ref.FrameTurn) || cp.Identity.Pass != ref.EventSerial || cp.Identity.RulesHash != ref.RulesHash || cp.Identity.AIHash != ref.ProgramHash {
-		return ErrNativeSourceFrameUnavailable
+		return false, ErrNativeSourceFrameUnavailable
 	}
-	before, err := retail.DecodeSchedule(ctx, p.BeforeCheckpoint, p.BeforeDigest, cp.Identity)
-	if err != nil {
-		return err
+	if before == nil {
+		var err error
+		before, err = retail.OpenSchedule(ctx, p.BeforeCheckpoint, p.BeforeDigest, cp.Identity)
+		if err != nil {
+			return false, err
+		}
 	}
 	first := before.Checkpoint()
 	task := first.Pending
 	if first.Done || (firstTask && (first.Serial != 1 || first.LastReceipt != nil)) || task == nil || task.ID != taskID || task.Complete || !task.CanExecute || len(task.AgentIDs) != 1 || task.AgentIDs[0] != armyID {
-		return ErrNativeSourceFrameUnavailable
+		return false, ErrNativeSourceFrameUnavailable
 	}
 	cacheable := ctx == context.Background() && noActionTailTransitions.Eligible(p.BeforeCheckpoint, p.BeforeDigest)
 	if cacheable {
 		if hit, ok := noActionTailTransitions.Get(p.BeforeCheckpoint, p.BeforeDigest); ok {
 			if !hit.physical.matches(p.PhysicalCheckpoint, p.PhysicalDigest) || !slices.Equal(hit.tasks, p.TaskIDs) || !reflect.DeepEqual(hit.terminal, cp) {
-				return ErrNativeSourceFrameUnavailable
+				return false, ErrNativeSourceFrameUnavailable
 			}
-			return nil
+			return task.Satisfied, nil
 		}
 	}
 	physical, err := before.Resolve(ctx, retail.ExecutionOutcome{TaskID: taskID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: armyID, Executable: false}}})
 	if err != nil {
-		return err
+		return false, err
 	}
 	raw, digest, err := retail.EncodeSchedule(physical)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !bytes.Equal(raw, p.PhysicalCheckpoint) || digest != p.PhysicalDigest {
-		return ErrNativeSourceFrameUnavailable
+		return false, ErrNativeSourceFrameUnavailable
 	}
 	terminal, tasks, err := drainNativeSourceMatchingNoActionTail(ctx, physical)
 	if err != nil {
-		return err
+		return false, err
 	}
 	result := terminal.Checkpoint()
 	if !slices.Equal(tasks, p.TaskIDs) || !reflect.DeepEqual(result, cp) {
-		return ErrNativeSourceFrameUnavailable
+		return false, ErrNativeSourceFrameUnavailable
 	}
 	if cacheable && len(raw) <= maxMoveReplayCheckpointBytes {
 		noActionTailTransitions.Put(p.BeforeCheckpoint, p.BeforeDigest, replayedNoActionTail{physical: encodedTransitionCheckpoint{string(raw), digest}, terminal: result, tasks: tasks})
 	}
-	return nil
+	return task.Satisfied, nil
 }
 
 // Publish only the new actual commit-attempt strength writes; the prefix was

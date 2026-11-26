@@ -26,7 +26,7 @@ func TestCapturedRetainedHumanBeginRead(t *testing.T) {
 			w := &NativeSourceSchedulerWork{Matching: link.previous}
 			ctx := context.Background()
 			var owned nativeSourceHumanAllocation
-			var read humanMatchingRead
+			var read humanAllocationRead
 			own := testing.AllocsPerRun(3, func() {
 				owned, err = v.retainedHumanBegin(ctx, w, ref)
 				if err != nil {

@@ -694,18 +694,25 @@ func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.C
 	if err != nil {
 		return err
 	}
-	_, strategy, err := program.AdvanceRetainedStrategy(p.Strategy, nil)
+	var explore *nativeExploreStaticPreparation
+	if ctx == context.Background() {
+		explore = refs.preparation
+		if explore == nil {
+			explore = &nativeExploreStaticPreparation{runtime: r, rulesHash: state.Rules.ContentHash, scanProgram: program}
+		}
+	}
+	strategy, err := explore.strategy(program, p.Strategy)
 	if err != nil {
 		return err
 	}
-	budgets, err := strategy.Goals()
+	budgets, err := explore.strategyGoals(strategy)
 	if err != nil {
 		return err
 	}
 	if !reflect.DeepEqual(input.Budgets, budgets) {
 		return fmt.Errorf("human Sort strategy budgets changed: %w", ErrNativeSourceFrameUnavailable)
 	}
-	policies, err := goalpolicy.CompileOriginalGoalPolicies(ctx, program, goalpolicy.OrderPin{ContentHash: state.Rules.ContentHash, OrderSchemaVersion: r.OrderSchemaVersion, OrderSourceSHA256: r.OrderSourceSHA256, Orders: r.Orders})
+	policies, err := explore.policiesForReplay(ctx, state.Rules.ContentHash, r, program)
 	if err != nil {
 		return err
 	}
@@ -715,7 +722,6 @@ func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.C
 		return fmt.Errorf("human Sort route observation: %w", err)
 	}
 	var replayRefs *nativeSchedulerReferenceValidator
-	var explore *nativeExploreStaticPreparation
 	routing := nativeHumanSortRoutePreparation{geometryOnly: ctx != context.Background()}
 	cached := read.cached
 	// Background replay has no caller callbacks between goals. A live context
@@ -723,9 +729,6 @@ func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.C
 	if ctx == context.Background() {
 		replayRefs = refs
 		replayRefs.bindValidatedCursor(cursor)
-		explore = &nativeExploreStaticPreparation{runtime: r, rulesHash: state.Rules.ContentHash, scanProgram: program, program: program, goalPolicies: policies}
-		explore.bindComposedStrategy(program, p.Strategy, strategy)
-		explore.goals = budgets
 	}
 	var goals []retail.AllocationGoal
 	var bids []retail.AllocationBid

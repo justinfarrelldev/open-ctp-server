@@ -12,12 +12,12 @@ import (
 type slotHumanReplay struct {
 	entries [4]struct {
 		pass *NativeSourceMatchingPass
-		read humanMatchingRead
+		read humanAllocationRead
 	}
 	next int
 }
 
-func (v *nativeSchedulerReferenceValidator) readHumanPass(ctx context.Context, p *NativeSourceMatchingPass, id retail.ScheduleIdentity) (humanMatchingRead, error) {
+func (v *nativeSchedulerReferenceValidator) readHumanPass(ctx context.Context, p *NativeSourceMatchingPass, id retail.ScheduleIdentity) (humanAllocationRead, error) {
 	cache := v.humanReplay
 	if cache == nil || ctx != context.Background() || p == nil {
 		return readHumanMatching(ctx, p, id)

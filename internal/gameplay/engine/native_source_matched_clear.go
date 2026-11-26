@@ -217,7 +217,7 @@ func validateNativeSourceMatchedClearRecord(state State, actor string, pass *Nat
 	// Replay the pure schedule transition, not the world or the callback. This
 	// proves the exact IN_PROGRESS/nonexecutable result instead of trusting a
 	// serialized receipt as an outcome writer.
-	schedule, err := retail.DecodeSchedule(context.Background(), p.BeforeCheckpoint, p.BeforeDigest, cp.Identity)
+	schedule, err := retail.OpenSchedule(context.Background(), p.BeforeCheckpoint, p.BeforeDigest, cp.Identity)
 	if err != nil {
 		return err
 	}
@@ -230,7 +230,7 @@ func validateNativeSourceMatchedClearRecord(state State, actor string, pass *Nat
 		if !reflect.DeepEqual(p.BeforeCheckpoint, pass.NoActionTail.BeforeCheckpoint) || p.BeforeDigest != pass.NoActionTail.BeforeDigest {
 			return ErrNativeSourceFrameUnavailable
 		}
-		if err := replayNativeSourceMatchingNoActionTail(context.Background(), pass.NoActionTail, pass.Callback, cp, p.TaskID, p.ArmyID); err != nil {
+		if _, err := replayNativeSourceMatchingNoActionTailFromPending(context.Background(), pass.NoActionTail, pass.Callback, cp, p.TaskID, p.ArmyID, true, schedule); err != nil {
 			return err
 		}
 	} else {

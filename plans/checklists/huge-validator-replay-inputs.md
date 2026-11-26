@@ -1,0 +1,25 @@
+# Mandatory validator replay inputs (lane 5)
+
+- [x] Profile the rev97 scheduler sweep (`established-ai/state97.json`, Go 1.23, `GOMAXPROCS=2`). Baseline 8.42–10.48 ms, 14,225–14,323 allocations; 16.55 of 22.17 sampled slot-work CPU seconds in matching, 11.61 in history and 5.65 in historical Sort provenance (inclusive, overlapping).
+- [x] Pass lane-local rules preparation through matching, retained founding completion and archived human Sort; compose each Sort from its saved strategy. Preserve caller-context checkpoints. Test altered archived strategy against standalone replay.
+- [x] Reuse the actual opened pending coordinator on move/clear tails after byte and digest equality. Founding inspects the pending satisfaction returned by that same replay. Rev97 founding with tail: 70→24 allocations; tail alone: 35→20.
+- [x] Separate read-only historical Sort inspection from writable allocation publication.
+- [x] Compare captures, profiles and audit remaining replay families (below).
+
+## Replay family audit
+
+- **Explore and other goal rows:** rev97 contains 3,130 Explore, 35 city, 2 hut and 1 settlement evaluations. Existing per-row actor/clock, geometry, observed witness and estimate checks remain. Compiled policies, retained strategy composition, goals and Explore weights belong to the read-only lane. Human Sort looks up those inputs using *its own* saved composition; it never takes the last effective strategy unconditionally. The two recorded Sorts contain 784 Explore and 2 settlement evaluations between them. Map, history, strategy, sight, bids, bounds, live cursor and inferred predecessor checks remain independent.
+- **Matching/history:** seven current AI moves, six archived moves, seven archived foundings (six no-action tails; one paired) and 35 retained completions. Six AI Sorts. Changed only pending input access and rule preparation, not receipt comparison, callback checks, task order or rollback. Existing immutable AI Sort predecessor, exact move/pair transitions and exact retired-prefix comparisons remain. Two archived and one current human allocations continue to bind the requested pass identity; current and archived Sort validation now inspect the same read-only form without cloning a writable replay. The writer still detaches.
+- **Other families:** clear-only can reuse its exact opened pending coordinator (not present in rev97). NoMatch, move batch, ruin follow-up, coastal, pruning, squad birth/death, goal removal, no-action execution and city/hut decisions retain their own existing replay and live joins. No new cross-scan admission or validation-result cache. No new performance claims for families absent from the capture.
+- **Source seam:** `ai/ctpai.cpp:853` calls `Match_Resources` with the robot flag; `ai/strategy/scheduler/scheduler.cpp:550,701` sorts/rolls back plans before matching committed agents. The optimization changes neither machine nor who may execute it.
+
+## Reproduce
+
+From the repository root set `v=$(git rev-parse --path-format=absolute --git-common-dir)/verification`, `CTP_VALIDATION_CAPTURE=$v/huge-seven/established-ai/state97.json`, `CTP_ESTABLISHED_MOVE_CAPTURE=$CTP_VALIDATION_CAPTURE`, `CTP_MATCH_CYCLE_FRONTIER=$v/huge-seven/move-prefix-rounds/after/squad-changes.json`, `CTP_NATIVE_SCHEDULER_VALIDATION_STATES=$v/native-scheduler-validation-efficiency/public-actual` and `GOMAXPROCS=2` in the environment. Run `go test ./internal/gameplay/engine -run '^$' -bench '^BenchmarkCapturedReplayInputScan$' -benchtime=3s -count=3 -cpuprofile=/tmp/scan.cpu`. For the baseline use the same benchmark against 8cb31cb6. The benchmark times only the populated warm scheduler sweep, not canonical admission or a round.
+
+## Results and limits
+
+- Interleaved rev97 binaries (before/after/after/before, 160 sweeps per sample, affinity 6–7): **25.30 / 16.93 / 20.31 / 21.04 ms**. Before 4.37–4.38 MB and 13,959–13,988 allocations vs after 3.98–4.03 MB and 13,142–13,290. Host concurrently running other builds, so allocation evidence is stronger than wall time. Separate unpaired 3-second profiles ran 8.42–10.48 ms before and 17.93–30.20 ms after under changing load; do not infer whole-round speedup. After profiling: 8.13 of 15.81 sampled slot-work CPU seconds in history, 4.89 in human Sort provenance and 3.61 in retail schedule decoding (overlapping; iteration counts differ).
+- Rev97 history/Sort mutation controls, changed live clock/sight/goal, owned publication, no-action inputs, exact-checkpoint pass bounds and rev76 six-cycle full-world equality passed. Focused race passed. Full suite, trace, restart and SQL/latency comparison belong to the combined PG gate. Still paying for mandatory rows, exact checkpoint miss/identity validation, rule and observation equality, true history replay and cold routing; no sub-500-ms claim.
+- Raw profiles, comparison and control logs: `huge-seven/validator-replay-inputs` under the shared git verification directory.
+- Separate rev76 handoff capture (one 60-sweep sample per binary): 9.26→19.78 ms, 1.61→1.49 MB, 6,060→5,939 allocations. This sample regressed in wall time; rerun on an isolated host before attributing a latency change.

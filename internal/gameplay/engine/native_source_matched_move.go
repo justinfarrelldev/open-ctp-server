@@ -355,13 +355,19 @@ func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *Nati
 	}
 	binding := singletonMoveBinding{nativeSourceMatchingIdentity(state, actor, pass.Callback), p.TaskID, p.ArmyID, pass.Paired == nil && pass.RuinFollowup == nil}
 	if pass.NoActionTail != nil {
-		if _, err := binding.pending(p.BeforeCheckpoint, p.BeforeDigest); err != nil {
+		before, err := binding.pending(p.BeforeCheckpoint, p.BeforeDigest)
+		if err != nil {
 			return err
 		}
 		if !bytes.Equal(p.BeforeCheckpoint, pass.NoActionTail.BeforeCheckpoint) || p.BeforeDigest != pass.NoActionTail.BeforeDigest {
 			return ErrNativeSourceFrameUnavailable
 		}
-		if err := replayNativeSourceMatchingNoActionTailFromPending(context.Background(), pass.NoActionTail, pass.Callback, cp, p.TaskID, p.ArmyID, pass.RuinFollowup == nil); err != nil {
+		// A caller projection with a different identity must take the
+		// original tail decode path, including its error ordering.
+		if cp.Identity != binding.identity {
+			before = nil
+		}
+		if _, err := replayNativeSourceMatchingNoActionTailFromPending(context.Background(), pass.NoActionTail, pass.Callback, cp, p.TaskID, p.ArmyID, pass.RuinFollowup == nil, before); err != nil {
 			return err
 		}
 	} else if err := binding.validateTransition(p.BeforeCheckpoint, p.BeforeDigest, pass.Checkpoint, pass.Digest, cp); err != nil {
@@ -402,7 +408,7 @@ type verifiedSingletonMove struct {
 }
 
 func (b singletonMoveBinding) pending(raw []byte, digest string) (*retail.Schedule, error) {
-	before, err := retail.DecodeSchedule(context.Background(), raw, digest, b.identity)
+	before, err := retail.OpenSchedule(context.Background(), raw, digest, b.identity)
 	if err != nil {
 		return nil, err
 	}
