@@ -694,8 +694,9 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 	var bids []retail.AllocationBid
 	var strengths []retail.AllocationStrength
 	sequences := map[uint64]bool{}
+	catalog := newSchedulerCatalogScan(program)
 	for _, g := range p.Goals {
-		definition, known := nativePositionGoalDefinition(program, g.TypeID, g.Created.Callback)
+		definition, known := catalog.position(g.TypeID, g.Created.Callback)
 		if !known || definition.Ordinal != g.TypeIndex || g.Created.Actor != actor || g.Created.EventActor != actor || g.Created.RulesHash != ref.RulesHash || g.Created.ProgramHash != ref.ProgramHash || g.Created.NativeIdentityHash != ref.NativeIdentityHash || g.Created.Version != ref.Version || g.Created.FrameGeneration >= ref.FrameGeneration || g.Created.EventSerial >= ref.EventSerial {
 			return ErrNativeSourceFrameUnavailable
 		}

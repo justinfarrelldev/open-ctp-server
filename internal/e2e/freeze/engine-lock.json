@@ -1339,7 +1339,7 @@
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance.go",
-      "sha256": "59ad89bc1f504ecd5f5a356c5feedc51875e89d457b238a19e0cc7582fb6c0c5"
+      "sha256": "aca436eeca395aa585ea1cf83a9889e1fdfb1c1843423aa0a70c1b400095b28a"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance_event.go",
@@ -2527,11 +2527,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler.go",
-      "sha256": "8d001cdbc89f73d78b454c7e7f752a0463c952422031fe02b6dc12ae86914348"
+      "sha256": "9779b6c70fe139bb94dc208a96c4660772c5844c9ca11cd53920ee9106b28e19"
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "0c56072af4466cd944d683759219c7aeb82d1508fbc6b45f4629941940b3e1c3"
+      "sha256": "d75268371f513de51a3b04c03a032f23f784ffbba162431193c714038370d599"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",
@@ -2916,6 +2916,10 @@
     {
       "path": "internal/gameplay/engine/ruins.go",
       "sha256": "1da400fa968d9a2ba16fe97e5dabb76a066ae4add81f22a2df2c723d2bec45ce"
+    },
+    {
+      "path": "internal/gameplay/engine/scheduler_catalog_scan.go",
+      "sha256": "6d08a8044a1b53ba26f00627a8abbea23d8eafd0cb28fcec2ea2abfba89cf808"
     },
     {
       "path": "internal/gameplay/engine/settlement_site.go",

@@ -251,6 +251,7 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 		return err
 	}
 	definitions := program.RecordIDs("Goal")
+	catalog := newSchedulerCatalogScan(program)
 	preparation := nativeExploreStaticPreparation{runtime: runtime, rulesHash: state.Rules.ContentHash, scanProgram: program}
 	for index, slot := range state.NativeSourceTurn.Scheduler.Slots {
 		actor := ""
@@ -295,11 +296,9 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 						}
 						continue
 					}
-					definition, known := program.RecordView("Goal", goal.TypeID)
-					targets := definition.Values("TargetType")
-					_, cityKnown := nativeOwnerCityGoalDefinition(program, goal.TypeID)
-					validTarget := nativeSourceFieldGoal(goal) || (e.Unavailable == "unobserved-target" && len(targets) == 1 && targets[0] == "Unexplored") || (e.Unavailable == "unjoined-city-map" && cityKnown && goal.TargetCityID != "")
-					if !known || !validTarget || !nativeSourceUnrankedGoal(goal) || e.Callback.PlayerRound < goal.Created.PlayerRound || e.Callback.EventSerial <= goal.Created.EventSerial || actor == "" {
+					target := catalog.unrankedTarget(goal.TypeID)
+					validTarget := nativeSourceFieldGoal(goal) || (e.Unavailable == "unobserved-target" && target.unexplored) || (e.Unavailable == "unjoined-city-map" && target.city && goal.TargetCityID != "")
+					if !target.known || !validTarget || !nativeSourceUnrankedGoal(goal) || e.Callback.PlayerRound < goal.Created.PlayerRound || e.Callback.EventSerial <= goal.Created.EventSerial || actor == "" {
 						return fmt.Errorf("unsupported source goal evaluation")
 					}
 					if err := refs.validate(e.Callback); err != nil {

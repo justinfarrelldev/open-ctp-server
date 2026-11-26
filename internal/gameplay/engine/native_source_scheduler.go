@@ -179,6 +179,7 @@ func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
 	if err != nil {
 		return err
 	}
+	catalog := newSchedulerCatalogScan(program)
 	seen := map[uint64]bool{}
 	cityGoals := map[struct {
 		serial            uint64
@@ -236,7 +237,7 @@ func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
 				} else if goal.TargetCityID != "" {
 					return fmt.Errorf("position goal has city origin")
 				}
-				definition, known := nativePositionGoalDefinition(program, goal.TypeID, ref.Callback)
+				definition, known := catalog.position(goal.TypeID, ref.Callback)
 				if groupIndex == 2 {
 					field, present := program.Record("Goal", goal.TypeID)
 					known = present && nativeFieldAttackDefinition(field) && physicalBodyToken(goal.TargetArmyID) && goal.Evaluation == nil && goal.SettlementValue == nil && goal.TargetCityID == "" && ref.Callback == NativeSourceCallbackMiscTargets
