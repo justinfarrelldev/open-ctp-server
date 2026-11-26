@@ -26,16 +26,22 @@ type aiCommandBatch struct {
 }
 
 // Each slot transfers an owned, pre-dispatch read of this exact private
-// frontier. Neither may hold a dispatched trial or projected controller input.
+// frontier. The submission slot may also carry an opaque prefix hint; only
+// Apply, after old-work CAS and complete input comparison, may use that hint.
 type batchFrontierRead struct {
+	prefix   *engine.NativeCommandPrefix
 	frontier *engine.BatchStateSnapshot
 	state    engine.State
 }
 
-func (b *aiCommandBatch) takeSubmissionRead(gameID int64) (engine.State, error) {
+func (b *aiCommandBatch) takeSubmissionRead(gameID int64) (engine.State, *engine.NativeCommandPrefix, error) {
 	read := b.submissionRead
 	b.submissionRead = nil
-	return b.readFrontier(gameID, read)
+	state, err := b.readFrontier(gameID, read)
+	if err != nil || b.frontier == nil || read == nil || read.frontier != b.frontier {
+		return state, nil, err
+	}
+	return state, read.prefix, nil
 }
 
 func (b *aiCommandBatch) readOwned(gameID int64) (engine.State, error) {

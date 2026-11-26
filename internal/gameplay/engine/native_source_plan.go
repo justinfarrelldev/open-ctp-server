@@ -129,6 +129,10 @@ func (a *NativeParticipantProgressAdmission) PlannedCommand() (*Command, error) 
 // trial for authenticated service reads. It never publishes that trial. Execute
 // invokes the same runner only after prepareApply's original work CAS/history.
 func PrepareNativeParticipantSource(ctx context.Context, state State, actor string, sources Sources) (State, *Command, error) {
+	return prepareNativeParticipantSource(ctx, state, actor, sources, nil)
+}
+
+func prepareNativeParticipantSource(ctx context.Context, state State, actor string, sources Sources, prefix *NativeCommandPrefix) (State, *Command, error) {
 	if ctx == nil {
 		return State{}, nil, fmt.Errorf("native source read requires context")
 	}
@@ -161,7 +165,7 @@ func PrepareNativeParticipantSource(ctx context.Context, state State, actor stri
 	if err != nil {
 		return State{}, nil, err
 	}
-	admitted, err := runNativeParticipantSource(ctx, &next, actor, nil, runtime, sources, nativeParticipantReadPlan)
+	admitted, err := runNativeParticipantSource(ctx, &next, actor, nil, runtime, sources, nativeParticipantReadPlan, prefix)
 	if err != nil {
 		return State{}, nil, err
 	}
@@ -192,7 +196,7 @@ func PrepareNativeParticipantSource(ctx context.Context, state State, actor stri
 	return next, command, nil
 }
 
-func runNativeParticipantSource(ctx context.Context, state *State, actor string, command *Command, runtime *rules.RuntimeRules, sources Sources, purpose nativeParticipantProgressPurpose) (*NativeParticipantProgressAdmission, error) {
+func runNativeParticipantSource(ctx context.Context, state *State, actor string, command *Command, runtime *rules.RuntimeRules, sources Sources, purpose nativeParticipantProgressPurpose, prefix *NativeCommandPrefix) (*NativeParticipantProgressAdmission, error) {
 	session := &nativeSourceResolutionSession{ctx: ctx, state: state, actor: actor, command: command, runtime: runtime, sources: sources, purpose: purpose}
 	if sources.nativeSourceSession != nil {
 		if purpose != nativeParticipantExecute || sources.nativeSourceSession.purpose != nativeParticipantExecute {
@@ -201,7 +205,7 @@ func runNativeParticipantSource(ctx context.Context, state *State, actor string,
 		*session = *sources.nativeSourceSession
 		session.state = state
 	}
-	admitted, err := session.runInline()
+	admitted, err := session.runInlineWithPrefix(prefix)
 	if err != nil {
 		return nil, err
 	}
@@ -215,7 +219,12 @@ func runNativeParticipantSource(ctx context.Context, state *State, actor string,
 	}
 	return admitted, nil
 }
+
 func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantProgressAdmission, error) {
+	return session.runInlineWithPrefix(nil)
+}
+
+func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *NativeCommandPrefix) (*NativeParticipantProgressAdmission, error) {
 	if err := session.check(); err != nil {
 		return nil, err
 	}
@@ -238,7 +247,25 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 	nextFIFOAdmitted := true
 	var finishedPrivateWriter *NativeSourceTurnState
 	var nextSchedulerHead ownedSchedulerHead
+	var recording *NativeCommandPrefix
+	if prefix != nil && ctx == context.Background() {
+		if purpose == nativeParticipantReadPlan && nativeCommandPrefixStep(*state) {
+			if prefix.captureInput(*state, runtime) {
+				recording = prefix
+			}
+		} else if purpose == nativeParticipantExecute && prefix.resume(ctx, state, command, runtime) {
+			nextFIFOAdmitted = prefix.nextFIFOAdmitted
+		}
+	}
 	for {
+		if recording != nil && !nativeCommandPrefixStep(*state) {
+			// Do not transport the private writer pointer across a factory.
+			if finishedPrivateWriter == nil && nextSchedulerHead.turn == nil {
+				recording.after = exactPrefixCopy(*state)
+				recording.nextFIFOAdmitted = nextFIFOAdmitted
+			}
+			recording = nil
+		}
 		producer := nextSchedulerHead
 		nextSchedulerHead = ownedSchedulerHead{}
 		priorWriter := finishedPrivateWriter

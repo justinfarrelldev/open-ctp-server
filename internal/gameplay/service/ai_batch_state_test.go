@@ -108,38 +108,39 @@ func TestBatchSubmissionTakesOriginalOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.submissionRead = &batchFrontierRead{frontier: snap, state: original}
-	got, err := b.takeSubmissionRead(44)
-	if err != nil || &got.Players[0] != &original.Players[0] {
+	hint := new(engine.NativeCommandPrefix)
+	b.submissionRead = &batchFrontierRead{frontier: snap, state: original, prefix: hint}
+	got, prefix, err := b.takeSubmissionRead(44)
+	if err != nil || prefix != hint || &got.Players[0] != &original.Players[0] {
 		t.Fatal("copied original submission read", err)
 	}
 	got.Players[0].ID = "changed"
-	again, err := b.takeSubmissionRead(44)
-	if err != nil || again.Players[0].ID == "changed" {
+	again, prefix, err := b.takeSubmissionRead(44)
+	if err != nil || prefix != nil || again.Players[0].ID == "changed" {
 		t.Fatal("reused consumed read", err)
 	}
-	b.submissionRead = &batchFrontierRead{frontier: snap, state: original}
+	b.submissionRead = &batchFrontierRead{frontier: snap, state: original, prefix: hint}
 	b.frontier, err = engine.PrepareBatchStateSnapshot(s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err = b.takeSubmissionRead(44)
-	if err != nil || again.Players[0].ID == "changed" {
+	again, prefix, err = b.takeSubmissionRead(44)
+	if err != nil || prefix != nil || again.Players[0].ID == "changed" {
 		t.Fatal("same revision but different frontier", err)
 	}
 	b.submissionRead = &batchFrontierRead{frontier: b.frontier, state: again}
-	if _, err = b.takeSubmissionRead(45); err == nil {
+	if _, _, err = b.takeSubmissionRead(45); err == nil {
 		t.Fatal("foreign scope")
 	}
 	b.submissionRead = &batchFrontierRead{frontier: b.frontier, state: again}
 	b.aggregate.LastEventSequence++
-	if _, err = b.takeSubmissionRead(44); err == nil {
+	if _, _, err = b.takeSubmissionRead(44); err == nil {
 		t.Fatal("stale frontier")
 	}
 	b.aggregate.LastEventSequence--
 	b.frontier = nil
 	b.submissionRead = &batchFrontierRead{state: again}
-	if _, err = b.takeSubmissionRead(44); err == nil {
+	if _, _, err = b.takeSubmissionRead(44); err == nil {
 		t.Fatal("execution without an admitted frontier")
 	}
 }
@@ -184,7 +185,7 @@ func TestCapturedNativeBatchSubmissionRead(t *testing.T) {
 	if input.Work != nil {
 		input.Work.Data[0] ^= 0xff
 	}
-	got, err := b.takeSubmissionRead(gameID)
+	got, _, err := b.takeSubmissionRead(gameID)
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatal("planning or returned input changed the execution root", err)
 	}

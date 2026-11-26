@@ -238,8 +238,9 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, codedError(409, "revision_conflict", "gameplay revision is stale")
 	}
 	var state engine.State
+	var prefix *engine.NativeCommandPrefix
 	if s.batch != nil {
-		state, err = s.batch.takeSubmissionRead(request.GameID)
+		state, prefix, err = s.batch.takeSubmissionRead(request.GameID)
 	} else {
 		state, err = engine.DecodeCanonicalStateJSON(aggregate.CanonicalStateJSON)
 	}
@@ -278,7 +279,12 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, fmt.Errorf("recording pre-command visibility: %w", err)
 	}
 	meter.step(&meter.metric.Engine)
-	next, engineEvents, applied, err := engine.ApplyContext(ctx, state, engine.Command{SchemaVersion: engine.CommandSchemaV1, ID: request.CommandID, ActorPlayerID: actorID, IdempotencyKey: request.IdempotencyKey, Type: request.Type, Payload: canonicalCommandPayload(request), AI: request.AI}, rulesPin(aggregate.Ruleset), evidenceSources(ctx, tx, state, nativeParticipantSources(ctx, state, s.sources)))
+	command := engine.Command{
+		SchemaVersion: engine.CommandSchemaV1, ID: request.CommandID, ActorPlayerID: actorID,
+		IdempotencyKey: request.IdempotencyKey, Type: request.Type, Payload: canonicalCommandPayload(request), AI: request.AI,
+	}
+	sources := evidenceSources(ctx, tx, state, nativeParticipantSources(ctx, state, s.sources))
+	next, engineEvents, applied, err := engine.ApplyContextWithNativePrefix(ctx, state, command, rulesPin(aggregate.Ruleset), sources, prefix)
 	if err != nil {
 		return Result{}, engineRejection(err)
 	}

@@ -707,12 +707,18 @@ func Apply(state State, command Command, pin RulesPin, sources Sources) (State, 
 }
 
 func ApplyContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
+	return ApplyContextWithNativePrefix(ctx, state, command, pin, sources, nil)
+}
+
+// ApplyContextWithNativePrefix performs ordinary command admission first. The
+// optional prefix is considered only at the original outer dispatcher call.
+func ApplyContextWithNativePrefix(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix) (State, []Event, Result, error) {
 	var before ctp2rng.State
 	hasRetailStream := state.RetailRNG != nil
 	if hasRetailStream {
 		before = *state.RetailRNG
 	}
-	next, events, result, err := applyCommandContext(ctx, state, command, pin, sources)
+	next, events, result, err := applyCommandContext(ctx, state, command, pin, sources, prefix)
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
@@ -733,7 +739,7 @@ func ApplyContext(ctx context.Context, state State, command Command, pin RulesPi
 	return next, events, result, nil
 }
 
-func applyCommandContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
+func applyCommandContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix) (State, []Event, Result, error) {
 	if ctx == nil {
 		return State{}, nil, Result{}, errors.New("engine apply requires context")
 	}
@@ -804,7 +810,7 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 	if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && command.Type != CommandNoop {
 		if !deferSource && !nativeUnselectedEarlyEnd(next, command) {
 			sources.nativeSourceSession = &nativeSourceResolutionSession{ctx: ctx, state: &next, runtime: runtime, sources: sources, purpose: nativeParticipantExecute, actor: command.ActorPlayerID, command: &command}
-			admitted, err = runNativeParticipantSource(ctx, &next, command.ActorPlayerID, &command, runtime, sources, nativeParticipantExecute)
+			admitted, err = runNativeParticipantSource(ctx, &next, command.ActorPlayerID, &command, runtime, sources, nativeParticipantExecute, prefix)
 		}
 	} else {
 		admitted, err = prepareNativeParticipantProgress(state, command, runtime, sources)
