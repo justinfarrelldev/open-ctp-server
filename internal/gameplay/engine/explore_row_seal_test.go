@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 func TestCapturedExploreRowSeal(t *testing.T) {
 	s := capturedBatchState(t)
@@ -102,6 +105,112 @@ func TestSameExploreRunInputs(t *testing.T) {
 			tc.change(&next)
 			if sameExploreRunInputs(&g, &next) {
 				t.Fatal("changed run dependency accepted")
+			}
+		})
+	}
+}
+
+// Each game owns its rows and rule graph. Swapping two complete positions
+// changes the numeric receipt without changing either row's historical facts.
+func TestCapturedExploreWindowReplacement(t *testing.T) {
+	var window exploreRowWindow
+	type game struct {
+		rows []NativeSourceGoal
+		scan func(*exploreRowWindow) error
+	}
+	var games [2]game
+	for k := range games {
+		state := capturedBatchState(t)
+		if k != 0 {
+			state = forkSchedulerWindowGame(t, state)
+		}
+		runtime, err := runtimeRulesForState(state)
+		if err != nil {
+			t.Fatal(err)
+		}
+		program, err := runtime.NativeController.Program()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rows []NativeSourceGoal
+		for _, slot := range state.NativeSourceTurn.Scheduler.Slots {
+			for i, g := range slot.Goals {
+				if g.Evaluation != nil && g.Evaluation.Explore != nil && len(slot.Goals)-i >= 32 {
+					rows = slot.Goals[i : i+32]
+					break
+				}
+			}
+			if rows != nil {
+				break
+			}
+		}
+		if rows == nil {
+			t.Fatal("missing captured Explore rows")
+		}
+		if k == 1 {
+			rows[1], rows[2] = rows[2], rows[1]
+		}
+		games[k] = game{rows, func(w *exploreRowWindow) error {
+			prep := nativeExploreStaticPreparation{runtime: runtime, rulesHash: state.Rules.ContentHash, scanProgram: program}
+			refs := newNativeSchedulerReferenceValidator(state, rows[0].Evaluation.Callback.Actor, runtime)
+			refs.scanProgram = program
+			if w != nil {
+				prep.producers = &exploreSweepProducers{}
+			}
+			for i := 0; i < len(rows); {
+				if w == nil { // Ordinary Explore dispatch: no run grouping, producer or numeric seal.
+					if err := validateNativeSourceExploreDecisionWithRefs(rows[i], &prep, refs); err != nil {
+						return err
+					}
+					i++
+					continue
+				}
+				n, _, err := w.validate(rows[i:], &prep, refs)
+				if err != nil {
+					return err
+				}
+				i += n
+			}
+			return nil
+		}}
+		old := window.recent.Load()
+		if err := games[k].scan(nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := games[k].scan(&window); err != nil {
+			t.Fatal(err)
+		}
+		if old == window.recent.Load() {
+			t.Fatal("different evidence did not replace the seal")
+		}
+	}
+	for k, g := range games {
+		t.Run(fmt.Sprint(k), func(t *testing.T) {
+			t.Parallel()
+			for range 3 {
+				if err := g.scan(&window); err != nil {
+					t.Fatal(err)
+				}
+				// Distinct errors: an incorrect priority must win before a later row
+				// masquerading as observed source knowledge, on a miss or a hit.
+				later := g.rows[17].Evaluation
+				later.RawPriority = new(int64)
+				second := g.scan(nil)
+				g.rows[16].Evaluation.Explore.Priority++
+				first := g.scan(nil)
+				if first == nil || second == nil || first.Error() == second.Error() {
+					t.Fatalf("faults not distinguishable: %v / %v", first, second)
+				}
+				for _, w := range []*exploreRowWindow{{}, &window} {
+					if got := g.scan(w); got == nil || got.Error() != first.Error() {
+						t.Fatalf("got %v, row-by-row %v", got, first)
+					}
+				}
+				g.rows[16].Evaluation.Explore.Priority--
+				if got := g.scan(&window); got == nil || got.Error() != second.Error() {
+					t.Fatalf("mixed row: got %v want %v", got, second)
+				}
+				later.RawPriority = nil
 			}
 		})
 	}

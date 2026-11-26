@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"testing"
 )
 
@@ -121,4 +123,100 @@ func TestArchivedHumanSortHistoryReplay(t *testing.T) {
 		return
 	}
 	t.Fatal("missing archived Sort")
+}
+
+// Re-issue just the three checkpoints of this closed transition under the
+// second game's identity. No current Sort or unrelated history is admitted.
+func TestArchivedHumanSortWindowReplacement(t *testing.T) {
+	var window archivedHumanSortCache
+	type game struct {
+		scan func(*archivedHumanSortCache) error
+		next *NativeSourceMatchingPass
+	}
+	var games [2]game
+	for k := range games {
+		s := establishedSlotState(t)
+		r, err := runtimeRulesForState(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if k != 0 {
+			s = forkSchedulerWindowGame(t, s)
+		}
+		for _, slot := range s.NativeSourceTurn.Scheduler.Slots {
+			w := slot.Work
+			if w == nil || len(w.HumanSortHistory) == 0 {
+				continue
+			}
+			links, err := nativeSourceHumanSortHistoryLinks(w)
+			if err != nil {
+				t.Fatal(err)
+			}
+			link := links[0]
+			a := link.sorted.Callback.Actor
+			if k != 0 {
+				reissueArchivedHumanSortLink(t, s.AIControl.GameID, link)
+			}
+			games[k] = game{func(c *archivedHumanSortCache) error {
+				return c.validate(newNativeSchedulerReferenceValidator(s, a, r), w, link)
+			}, link.next}
+			break
+		}
+		g := games[k]
+		if g.scan == nil {
+			t.Fatal("missing archived transition")
+		}
+		if err := g.scan(nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := g.scan(&window); err != nil {
+			t.Fatal(err)
+		}
+		if receipt := window.recent.Load(); receipt == nil || receipt.identity.GameID != s.AIControl.GameID {
+			t.Fatal("missing replacement receipt")
+		}
+	}
+	for k, g := range games {
+		t.Run(fmt.Sprint(k), func(t *testing.T) {
+			t.Parallel()
+			for range 3 {
+				if err := g.scan(&window); err != nil {
+					t.Fatal(err)
+				}
+				g.next.Checkpoint[0] ^= 1
+				want, got := g.scan(nil), g.scan(&window)
+				g.next.Checkpoint[0] ^= 1
+				if want == nil || got == nil || got.Error() != want.Error() {
+					t.Fatalf("cached=%v uncached=%v", got, want)
+				}
+			}
+		})
+	}
+}
+
+func reissueArchivedHumanSortLink(t *testing.T, gameID int64, link nativeSourceHumanSortHistoryLink) {
+	t.Helper()
+	read := func(raw []byte) nativeSourceHumanAllocation {
+		var cp nativeSourceHumanAllocation
+		if err := json.Unmarshal(raw, &cp); err != nil {
+			t.Fatal(err)
+		}
+		cp.Identity.GameID = gameID
+		return cp
+	}
+	for _, p := range []*NativeSourceMatchingPass{link.previous, link.next} {
+		cp := read(p.Checkpoint)
+		reissued, err := newNativeSourceHumanMatching(context.Background(), cp.Identity, cp.Input, p.Callback)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Checkpoint, p.Digest = reissued.Checkpoint, reissued.Digest
+	}
+	h := link.sorted
+	cp := read(h.Checkpoint)
+	sort, err := newNativeSourceHumanSort(context.Background(), cp.Identity, cp.Input, h.Callback, link.previous.Digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Checkpoint, h.Digest, h.PreviousDigest = sort.Checkpoint, sort.Digest, sort.PreviousDigest
 }

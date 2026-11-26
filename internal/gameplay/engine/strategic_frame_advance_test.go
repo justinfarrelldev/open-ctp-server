@@ -155,3 +155,37 @@ func TestCapturedPolicyOrdinalRunReopensAfterPoll(t *testing.T) {
 		t.Fatalf("poll mutation crossed ordinal boundary: got %v want %v", got, want)
 	}
 }
+
+func TestCapturedMixedPolicyOrdinalRunReopensAfterPoll(t *testing.T) {
+	s := motivationRunCapture(t)
+	assertMixedPolicyOrdinalPoll(t, s)
+}
+
+func TestMixedPolicyOrdinalRunReopensAfterPoll(t *testing.T) {
+	trial := nativeSourceVisionQueue(t)
+	current := trial.state.NativeSourceTurn.Events.Current
+	current.Kind = NativeSourceEventComputeMotivations
+	current.SubjectID = ""
+	current.Callback, current.CallbackOrdinal, current.CallbackFrameGeneration = "", 0, 0
+	assertMixedPolicyOrdinalPoll(t, trial)
+}
+
+func assertMixedPolicyOrdinalPoll(t *testing.T, trial *nativeSourceResolutionSession) {
+	t.Helper()
+	dispatcher := *trial
+	var afterFirst *NativeSourceTurnState
+	polls := 0
+	dispatcher.ctx = directorPublicationPoll{context.Background(), func() error {
+		polls++
+		if polls == 2 {
+			afterFirst = trial.state.NativeSourceTurn
+			afterFirst.Scheduler.Slots[31].NewGoals = []NativeSourceGoal{{}}
+		}
+		return nil
+	}}
+	got := dispatcher.advancePolicyCallbacks(trial, NativeSourceCallbackMotivationFearRank, NativeSourceCallbackMotivationPressAdvantage)
+	want := validateNativeSourceTurn(*trial.state, trial.runtime)
+	if polls != 2 || afterFirst == nil || trial.state.NativeSourceTurn != afterFirst || afterFirst.Events.Current.Callback != NativeSourceCallbackMotivationFearRank || want == nil || got == nil || want.Error() != got.Error() {
+		t.Fatalf("polls=%d got=%v want=%v", polls, got, want)
+	}
+}

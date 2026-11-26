@@ -80,19 +80,30 @@ func TestCapturedPrivateFIFOCallbackParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var world State
-			if err := json.Unmarshal(raw, &world); err != nil {
-				t.Fatal(err)
-			}
-			r, err := runtimeRulesForState(world)
-			if err != nil {
-				t.Fatal(err)
+			decodeInput := func() (State, *rules.RuntimeRules) {
+				var world State
+				if err := json.Unmarshal(raw, &world); err != nil {
+					t.Fatal(err)
+				}
+				r, err := runtimeRulesForState(world)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return world, r
 			}
 			run := func(ctx context.Context) State {
+				world, r := decodeInput()
+				beforeWorld, beforeRuntime := decodeInput()
 				state := world
 				s := nativeSourceResolutionSession{ctx: ctx, runtime: r, actor: world.NativeSourceTurn.Events.SelectedActor, state: &state, processing: true}
 				if err := tc.run(&s); err != nil {
 					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(world, beforeWorld) {
+					t.Fatal("mutated caller world")
+				}
+				if !rules.EqualRuntimeRules(r, beforeRuntime) {
+					t.Fatal("mutated caller runtime")
 				}
 				return state
 			}
