@@ -2447,7 +2447,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_paired_match.go",
-      "sha256": "319061558ef2ddd030c8eeb15571509fb0856f14787897278e9201e19f61213e"
+      "sha256": "996a30c07afd4a033864e5a21ddb650f6507f80375db251c05cc57d646fe6f97"
     },
     {
       "path": "internal/gameplay/engine/native_source_peace_movement.go",
@@ -2884,6 +2884,10 @@
     {
       "path": "internal/gameplay/engine/owner_production_cadence_json.go",
       "sha256": "cae4a4e9b56b4b7d7533a30d55f15d29b244118279ec17d8aa6897cc40a90249"
+    },
+    {
+      "path": "internal/gameplay/engine/paired_replay.go",
+      "sha256": "3e67443c852fcc0324de48e2f18348f096e6136c7f798e112b77552eae3d97b3"
     },
     {
       "path": "internal/gameplay/engine/parallel_scheduler_scan.go",

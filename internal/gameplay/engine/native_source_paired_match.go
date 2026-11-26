@@ -168,26 +168,21 @@ func validateNativeSourcePairedMatch(state State, actor string, work *NativeSour
 	if err := validateNativeSourceMatchedFoundingOrders(state, actor, pass); err != nil {
 		return err
 	}
-	ctx := context.Background()
-	first, err := retail.DecodeSchedule(ctx, p.FirstCheckpoint, p.FirstDigest, cp.Identity)
-	if err != nil {
-		return err
+	terminal, digest := pass.Checkpoint, pass.Digest
+	if pass.Move != nil {
+		terminal, digest = pass.Move.BeforeCheckpoint, pass.Move.BeforeDigest
 	}
-	second, err := nativeSourcePairedPending(ctx, first, founding.TaskID, founding.ArmyID)
-	if err != nil {
-		return err
-	}
-	secondBytes, secondDigest, err := retail.EncodeSchedule(second)
-	if err != nil {
+	binding := pairedReplayBinding{cp.Identity, founding.TaskID, founding.ArmyID}
+	if err := binding.check(p.FirstCheckpoint, p.FirstDigest, terminal, digest); err != nil {
 		return err
 	}
 	if pass.Move != nil {
-		if !bytes.Equal(secondBytes, pass.Move.BeforeCheckpoint) || secondDigest != pass.Move.BeforeDigest || pass.Move.OrderSerial != founding.ClearSerial+1 || pass.Move.CommandID != NativeSourceMatchingCommandID(pass.Move.TaskID, pass.Callback) || p.Revision > state.Revision || p.Sequence > state.EventSequence {
+		if pass.Move.OrderSerial != founding.ClearSerial+1 || pass.Move.CommandID != NativeSourceMatchingCommandID(pass.Move.TaskID, pass.Callback) || p.Revision > state.Revision || p.Sequence > state.EventSequence {
 			return ErrNativeSourceFrameUnavailable
 		}
 		return validateNativeSourceMatchedMoveRecord(state, actor, pass, cp)
 	}
-	if pass != work.Matching || founding.ClearConsumed || founding.OrderConsumed || !bytes.Equal(secondBytes, pass.Checkpoint) || secondDigest != pass.Digest || p.Revision != state.Revision || p.Sequence != state.EventSequence {
+	if pass != work.Matching || founding.ClearConsumed || founding.OrderConsumed || p.Revision != state.Revision || p.Sequence != state.EventSequence {
 		return ErrNativeSourceFrameUnavailable
 	}
 	ref := pass.Callback

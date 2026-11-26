@@ -49,6 +49,40 @@ func checkIndependentMoveTask(t *testing.T, ctx context.Context, hut string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	firstRaw, firstHash, err := retail.EncodeSchedule(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondRaw, secondHash, err := retail.EncodeSchedule(pending)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bind := pairedReplayBinding{identity, task.ID, "first"}
+	validate := func(b pairedReplayBinding) error { return b.check(firstRaw, firstHash, secondRaw, secondHash) }
+	if n := testing.AllocsPerRun(3, func() {
+		if err := validate(bind); err != nil {
+			t.Fatal(err)
+		}
+	}); n > 1 {
+		t.Fatalf("exact second-task check allocated %.0f", n)
+	}
+	for _, edit := range []func(*pairedReplayBinding){func(b *pairedReplayBinding) { b.identity.Pass++ }, func(b *pairedReplayBinding) { b.taskID = "stale" }, func(b *pairedReplayBinding) { b.armyID = "second" }} {
+		wrong := bind
+		edit(&wrong)
+		if validate(wrong) == nil {
+			t.Fatal("rebound replay")
+		}
+	}
+	for _, raw := range [][]byte{firstRaw, secondRaw} {
+		raw[0] ^= 1
+		if validate(bind) == nil {
+			t.Fatal("corrupt bytes with retained digest")
+		}
+		raw[0] ^= 1
+	}
+	if err := bind.check(firstRaw, firstHash, secondRaw, firstHash); err == nil {
+		t.Fatal("wrong second digest")
+	}
 	cp := pending.Checkpoint()
 	if cp.Pending.GoalID != "hut" || cp.Pending.AgentIDs[0] != "second" || cp.Serial != 3 || cp.Input.Squads[0].Agents[0].Executable || !cp.Input.Squads[1].Agents[0].Executable || first.Checkpoint().Serial != 1 {
 		t.Fatalf("second work has wrong ordering or mutated the first: %+v", cp)
