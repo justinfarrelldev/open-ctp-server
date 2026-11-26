@@ -15,6 +15,11 @@ func (s *BatchStateSnapshot) PublicationWorld() (*stateparts.World, *PublishedBa
 	if err != nil {
 		return nil, nil, err
 	}
+	// Only the final producer may mint a typed publication, never a reader
+	// of an arbitrary (even decodable) document.
+	if s.fields == nil {
+		return world, nil, nil
+	}
 	// Repair can collapse two distinct identities into one. The encoder may
 	// still store those bytes; only the cold decoder can admit them.
 	if world.HasUTF8RepairEscape() {

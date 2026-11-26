@@ -289,3 +289,50 @@ func BenchmarkCapturedPublishedBatchRead(b *testing.B) {
 		})
 	}
 }
+
+func TestPublishedReadMatchesOrdinaryHumanDecode(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		state func(testing.TB) State
+	}{{"fixture", func(testing.TB) State { return richState() }}, {"rev97", capturedBatchState}} {
+		t.Run(tc.name, func(t *testing.T) {
+			state := tc.state(t)
+			p, err := PrepareBatchStateSnapshot(state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			world, typed, err := p.PublicationWorld()
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := typed.Frontier().ReadOwned()
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := DecodeCanonicalStateJSON(world.Bytes())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := 0; i < reflect.TypeFor[State]().NumField(); i++ {
+				if !reflect.DeepEqual(reflect.ValueOf(got).Field(i).Interface(), reflect.ValueOf(want).Field(i).Interface()) {
+					t.Errorf("published human read differs at %s", reflect.TypeFor[State]().Field(i).Name)
+				}
+			}
+		})
+	}
+}
+
+func TestColdReadCannotMintTypedPublication(t *testing.T) {
+	raw, err := CanonicalStateJSON(richState())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cold, err := DecodeBatchStateSnapshot(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	world, typed, err := cold.PublicationWorld()
+	if err != nil || typed != nil || !bytes.Equal(world.Bytes(), raw) {
+		t.Fatal("only the final successor encoder may mint a typed publication", err)
+	}
+}

@@ -85,7 +85,7 @@ func commandError(status int, message string) error { return &Error{Status: stat
 type Service struct {
 	// batch is set only on a private worker-local copy, never on the HTTP service.
 	batch          *aiCommandBatch
-	published      *store.PublishedWorld // shared by worker-local copies; only post-commit publication
+	published      *actorPublication // shared by worker-local copies; only post-commit publication
 	store          *store.Store
 	sources        engine.Sources
 	now            func() time.Time
@@ -96,7 +96,7 @@ type Service struct {
 }
 
 func New(commandStore *store.Store, sources engine.Sources) *Service {
-	return &Service{store: commandStore, published: new(store.PublishedWorld), sources: sources, now: time.Now, ObserveCommand: logCommandTiming}
+	return &Service{store: commandStore, published: new(actorPublication), sources: sources, now: time.Now, ObserveCommand: logCommandTiming}
 }
 
 // ExecuteCommand is the only accepted gameplay mutation path. The session is server-authenticated
@@ -220,11 +220,12 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, commandError(409, "game is not accepting gameplay commands")
 	}
 	var aggregate store.Aggregate
+	var publishedFrontier *engine.BatchStateSnapshot
 	if s.batch != nil {
 		aggregate = s.batch.aggregate
 		err = nil
 	} else if controller == engine.ControllerHuman && request.Type == engine.CommandPass && s.published != nil {
-		aggregate, err = s.published.LoadPassForUpdate(ctx, tx, request.GameID)
+		aggregate, publishedFrontier, err = s.published.loadPassForUpdate(ctx, tx, request.GameID)
 	} else {
 		aggregate, err = store.LoadAggregateForUpdate(tx, request.GameID)
 	}
@@ -241,6 +242,8 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	var prefix *engine.NativeCommandPrefix
 	if s.batch != nil {
 		state, prefix, err = s.batch.takeSubmissionRead(request.GameID)
+	} else if publishedFrontier != nil {
+		state, err = publishedFrontier.ReadOwned()
 	} else {
 		state, err = engine.DecodeCanonicalStateJSON(aggregate.CanonicalStateJSON)
 	}
@@ -302,6 +305,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	var frontier *engine.BatchStateSnapshot
 	publishedPass := s.batch == nil && controller == engine.ControllerHuman && request.Type == engine.CommandPass && aggregate.HasPublishedWorld()
 	var publishedBody *stateparts.World
+	var publishedSnapshot *engine.PublishedBatchSnapshot
 	if s.batch == nil && !publishedPass {
 		nextJSON, err = engine.CanonicalStateJSON(next)
 	} else {
@@ -338,7 +342,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		if err := validateBatchFrontier(after, next); err != nil {
 			return Result{}, err
 		}
-		publishedBody, err = frontier.StorageWorld()
+		publishedBody, publishedSnapshot, err = frontier.PublicationWorld()
 		if err == nil {
 			err = store.PersistPublishedCommand(ctx, tx, aggregate, after, publishedBody, receipt, persistedEvents)
 		}
@@ -388,7 +392,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 			return Result{}, fmt.Errorf("finalizing gameplay command: %w", err)
 		}
 		if publishedPass {
-			s.published.Publish(token, request.GameID, publishedBody)
+			s.published.publish(token, after, publishedBody, publishedSnapshot)
 		}
 	}
 	committed = true

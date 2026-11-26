@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync/atomic"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
@@ -92,15 +91,9 @@ func validateBatchFrontier(a store.Aggregate, state engine.State) error {
 }
 
 type BatchedAIDriver struct {
-	lastPublication atomic.Pointer[committedBatchSnapshot]
-	service         *Service
-	single          *ai.Driver
-	observe         func(ai.Submission)
-}
-
-type committedBatchSnapshot struct {
-	publication store.BatchPublication
-	snapshot    *engine.PublishedBatchSnapshot
+	service *Service
+	single  *ai.Driver
+	observe func(ai.Submission)
 }
 
 func NewBatchedAIDriver(service *Service, single *ai.Driver, observe func(ai.Submission)) *BatchedAIDriver {
@@ -124,22 +117,15 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 	if game.Status != "started" {
 		return ai.Result{}, ai.ErrTerminal
 	}
-	retained := d.lastPublication.Load()
-	var candidate store.BatchPublication
-	if retained != nil {
-		candidate = retained.publication
-	}
-	aggregate, hit, err := d.service.published.LoadBatchForUpdate(ctx, tx, gameID, candidate)
+	published := d.service.published
+	aggregate, frontier, err := published.loadBatchForUpdate(ctx, tx, gameID)
 	if err != nil {
 		return ai.Result{}, err
 	}
 	if aggregate.Revision != revision {
 		return ai.Result{}, codedError(409, "revision_conflict", "gameplay revision is stale")
 	}
-	var frontier *engine.BatchStateSnapshot
-	if hit {
-		frontier = retained.snapshot.Frontier()
-	} else {
+	if frontier == nil {
 		frontier, err = engine.DecodeBatchStateSnapshot(aggregate.CanonicalStateJSON)
 	}
 	if err != nil {
@@ -228,12 +214,7 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 	if err := tx.Commit(); err != nil {
 		return ai.Result{}, err
 	}
-	publication := d.service.published.PublishBatch(token, batch.aggregate, world)
-	if publication.Retained() && batch.publication != nil {
-		d.lastPublication.Store(&committedBatchSnapshot{publication, batch.publication})
-	} else {
-		d.lastPublication.Store(nil)
-	}
+	published.publish(token, batch.aggregate, world, batch.publication)
 	if d.service.AfterCommit != nil {
 		d.service.AfterCommit(gameID)
 	}
