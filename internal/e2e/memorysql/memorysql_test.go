@@ -251,7 +251,7 @@ func TestGameplaySparseBatchRestoresFinalDocument(t *testing.T) {
 	if err = batch.Append(context.Background(), base.Revision, next, encode, r, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err = batch.Flush(context.Background()); err != nil {
+	if _, err = batch.Flush(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if err = tx.Commit(); err != nil {

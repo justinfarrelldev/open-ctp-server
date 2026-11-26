@@ -35,13 +35,14 @@ func (b *aiCommandBatch) readOwned(gameID int64) (engine.State, error) {
 }
 
 type BatchedAIDriver struct {
-	service *Service
-	single  *ai.Driver
-	observe func(ai.Submission)
+	published store.PublishedWorld
+	service   *Service
+	single    *ai.Driver
+	observe   func(ai.Submission)
 }
 
 func NewBatchedAIDriver(service *Service, single *ai.Driver, observe func(ai.Submission)) *BatchedAIDriver {
-	return &BatchedAIDriver{service, single, observe}
+	return &BatchedAIDriver{service: service, single: single, observe: observe}
 }
 func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string, revision int64) (ai.Result, error) {
 	if err := ctx.Err(); err != nil {
@@ -61,7 +62,7 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 	if game.Status != "started" {
 		return ai.Result{}, ai.ErrTerminal
 	}
-	aggregate, err := store.LoadAggregateForUpdate(tx, gameID)
+	aggregate, err := d.published.LoadForUpdate(ctx, tx, gameID)
 	if err != nil {
 		return ai.Result{}, err
 	}
@@ -134,12 +135,18 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 		}
 		return result, nil
 	}
-	if err := batch.writes.Flush(ctx); err != nil {
+	batch.aggregate.CanonicalStateJSON, err = batch.writes.Flush(ctx)
+	if err != nil {
+		return ai.Result{}, err
+	}
+	token, err := store.LockedWorldToken(ctx, tx, gameID)
+	if err != nil {
 		return ai.Result{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return ai.Result{}, err
 	}
+	d.published.Publish(token, batch.aggregate)
 	if d.service.AfterCommit != nil {
 		d.service.AfterCommit(gameID)
 	}

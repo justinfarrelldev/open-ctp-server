@@ -46,8 +46,9 @@ func TestBatchWritesOneWorldAndRetainsEveryCommand(t *testing.T) {
 		}
 	}
 	m.ExpectExec("WITH advanced AS").WithArgs([]byte(`{"set":[{"section":"phase","member":"","payload":"turn","manifest":false}],"delete":[]}`), int64(2), a.GameID, int64(1)).WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := b.Flush(context.Background()); err != nil {
-		t.Fatal(err)
+	world, err := b.Flush(context.Background())
+	if err != nil || string(world) != string(final) {
+		t.Fatalf("publishable frontier %s, error %v", world, err)
 	}
 	if encodes != 1 {
 		t.Fatalf("encoded %d worlds", encodes)
@@ -87,10 +88,10 @@ func TestBatchFlushFailureRequiresRollback(t *testing.T) {
 				failure = ErrStaleRevision
 				m.ExpectExec(regexp.QuoteMeta(writeStatePatchQuery)).WithArgs([]byte(`{"set":[],"delete":[]}`), a.LastEventSequence, a.GameID, a.Revision-1).WillReturnResult(sqlmock.NewResult(0, 0))
 			}
-			if err := b.Flush(context.Background()); !errors.Is(err, failure) {
+			if world, err := b.Flush(context.Background()); world != nil || !errors.Is(err, failure) {
 				t.Fatalf("flush = %v", err)
 			}
-			if err := b.Flush(context.Background()); !errors.Is(err, ErrStaleRevision) {
+			if world, err := b.Flush(context.Background()); world != nil || !errors.Is(err, ErrStaleRevision) {
 				t.Fatal("failed batch reused")
 			}
 			m.ExpectRollback()

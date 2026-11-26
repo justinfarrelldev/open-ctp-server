@@ -1,0 +1,6 @@
+- [x] Trace sequential batch locking, normalized parts and commit boundary. Starting profile supplied with task: 7.3 MB tiles in 8.8 MB base.
+- [x] Red: `TestPublishedWorldRequiresLockedDatabaseToken` failed to compile before the new API.
+- [x] Green: lock per-game database UUID; publish one immutable canonical document only after final flush and successful commit. Refresh header and rules pin; cold-read on mismatch or restart.
+- [x] Refactor and review statement invalidation, rollback, game-ID reuse, bounded cache, existing CAS and missing-member behavior. No CTP2 game mechanics changed.
+- [x] Run store/service/memorysql tests, targeted fullgame controls and disposable PostgreSQL 16 fresh/legacy migration suite. Same-revision edit invalidates without touching unrelated tile; 9,800-tile fixture: 0 warm parts tuples read vs 9,808 cold.
+- [x] Record limits: interleaved games, external writers and restart can require a full cold reconstruction. Warm DB savings do not measure end-to-end latency or remove canonical decoding/diffing in Go.

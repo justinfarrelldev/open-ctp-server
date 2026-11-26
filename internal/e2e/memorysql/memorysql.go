@@ -65,12 +65,15 @@ type store struct {
 	outbox      map[string]outboxRecord
 	sessions    map[string]session
 	telemetry   *Telemetry
+
+	worldTokens    map[int64]int64
+	nextWorldToken int64
 }
 
 func Open(name string) (*sql.DB, *Telemetry, error) {
 	storesMu.Lock()
 	if _, ok := stores[name]; !ok {
-		stores[name] = &store{nextID: 1, accounts: map[string]int64{}, names: map[int64]string{}, passwords: map[string]struct{}{}, lobbies: map[int64]lobby{}, members: map[int64][]int64{}, games: map[int64]game{}, players: map[int64][]int64{}, countries: map[int64]map[int64]string{}, controllers: map[int64]map[int64]string{}, snapshots: map[int64][]driver.Value{}, turns: map[int64][]driver.Value{}, receipts: map[string][]driver.Value{}, exploration: map[string][]driver.Value{}, events: map[string][]driver.Value{}, outbox: map[string]outboxRecord{}, sessions: map[string]session{}, telemetry: &Telemetry{}}
+		stores[name] = &store{nextID: 1, accounts: map[string]int64{}, names: map[int64]string{}, passwords: map[string]struct{}{}, lobbies: map[int64]lobby{}, members: map[int64][]int64{}, games: map[int64]game{}, players: map[int64][]int64{}, countries: map[int64]map[int64]string{}, controllers: map[int64]map[int64]string{}, snapshots: map[int64][]driver.Value{}, turns: map[int64][]driver.Value{}, worldTokens: map[int64]int64{}, receipts: map[string][]driver.Value{}, exploration: map[string][]driver.Value{}, events: map[string][]driver.Value{}, outbox: map[string]outboxRecord{}, sessions: map[string]session{}, telemetry: &Telemetry{}}
 	}
 	telemetry := stores[name].telemetry
 	storesMu.Unlock()
@@ -165,6 +168,20 @@ func (c *conn) query(query string, args []driver.NamedValue) (driver.Rows, error
 	c.store.mu.Lock()
 	defer c.store.mu.Unlock()
 	switch normalized {
+	case normalize("select token::text from gameplay_world_tokens where game_id=$1 for update"):
+		r := &rows{columns: []string{"token"}}
+		if token, ok := c.store.worldTokens[intArg(args, 0)]; ok {
+			r.values = [][]driver.Value{{fmt.Sprint(token)}}
+		}
+		return r, nil
+	case "select h.state_schema_version,h.revision,h.last_event_sequence,s.ruleset_canonical_json::text,s.ruleset_content_hash,s.ruleset_version from world_turn_heads h join world_snapshots s using(game_id) where h.game_id=$1 for update of h for share of s":
+		game := intArg(args, 0)
+		t, s := c.store.turns[game], c.store.snapshots[game]
+		r := &rows{columns: []string{"state_schema_version", "revision", "last_event_sequence", "ruleset_canonical_json", "ruleset_content_hash", "ruleset_version"}}
+		if t != nil && s != nil {
+			r.values = [][]driver.Value{{t[9], t[10], t[11], s[15], s[16], s[17]}}
+		}
+		return r, nil
 	case normalize(aiSchedulingSQL + " ORDER BY state.game_id ASC"), normalize(aiSchedulingSQL + " AND state.game_id = $1"):
 		return c.aiSchedulingRows(len(args) > 0, args)
 	case "select state.game_id, state.revision, player.value->>'id' as player_id from gameplay_timer_sections as state join games on games.id = state.game_id cross join lateral jsonb_array_elements(state.canonical_state_json->'players') as player(value) where state.state_schema_version = 1 and games.status = 'started' and coalesce(player.value->>'controller', '') = 'human' and coalesce(player.value->>'takeover_pending', 'false') = 'true' order by state.game_id asc, player_id asc":
@@ -720,6 +737,7 @@ func (c *conn) exec(query string, args []driver.NamedValue) (driver.Result, erro
 		previous := append([]driver.Value(nil), turn...)
 		turn[12], turn[11], turn[10] = args[0].Value, args[1].Value, intArg(args, 3)+1
 		c.store.turns[gameID] = turn
+		c.invalidateWorldToken(gameID)
 		if c.tx != nil {
 			c.tx.undo = append(c.tx.undo, func() { c.store.turns[gameID] = previous })
 		}
@@ -877,6 +895,7 @@ func (c *conn) exec(query string, args []driver.NamedValue) (driver.Result, erro
 		stored[10] = intArgFromValue(stored[10]) + 1
 		stored[11], stored[12] = args[1].Value, args[0].Value
 		c.store.turns[gameID] = stored
+		c.invalidateWorldToken(gameID)
 		return driver.RowsAffected(1), nil
 	}
 	if strings.HasPrefix(normalized, "insert into world_snapshots (") {
@@ -911,6 +930,7 @@ func (c *conn) exec(query string, args []driver.NamedValue) (driver.Result, erro
 			values[index] = args[index].Value
 		}
 		c.store.turns[gameID] = values
+		c.invalidateWorldToken(gameID)
 		if c.tx != nil {
 			c.tx.undo = append(c.tx.undo, func() { delete(c.store.turns, gameID) })
 		}
@@ -927,6 +947,7 @@ func (c *conn) exec(query string, args []driver.NamedValue) (driver.Result, erro
 		previous := append([]driver.Value(nil), stored...)
 		stored[10], stored[11], stored[12] = expectedRevision+1, intArg(args, 1), stringArg(args, 0)
 		c.store.turns[gameID] = stored
+		c.invalidateWorldToken(gameID)
 		if c.tx != nil {
 			c.tx.undo = append(c.tx.undo, func() { c.store.turns[gameID] = previous })
 		}

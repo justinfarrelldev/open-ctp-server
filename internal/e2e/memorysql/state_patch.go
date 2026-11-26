@@ -54,8 +54,25 @@ func (c *conn) patchWorld(args []driver.NamedValue) (driver.Result, error) {
 	}
 	previous := append([]driver.Value(nil), turn...)
 	turn[12], turn[11], turn[10] = restored, args[1].Value, rev+1
+	c.invalidateWorldToken(game)
 	if c.tx != nil {
 		c.tx.undo = append(c.tx.undo, func() { c.store.turns[game] = previous })
 	}
 	return driver.RowsAffected(1), nil
+}
+
+// Called with store.mu held. Rolled-back tokens are never reissued.
+func (c *conn) invalidateWorldToken(gameID int64) {
+	old, exists := c.store.worldTokens[gameID]
+	c.store.nextWorldToken++
+	c.store.worldTokens[gameID] = c.store.nextWorldToken
+	if c.tx != nil {
+		c.tx.undo = append(c.tx.undo, func() {
+			if exists {
+				c.store.worldTokens[gameID] = old
+			} else {
+				delete(c.store.worldTokens, gameID)
+			}
+		})
+	}
 }

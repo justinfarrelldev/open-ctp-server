@@ -78,23 +78,27 @@ func (b *CommandBatch) Append(ctx context.Context, expected int64, after Aggrega
 	return nil
 }
 
-func (b *CommandBatch) Flush(ctx context.Context) error {
+// Flush returns the admitted world bytes for post-commit publication only.
+func (b *CommandBatch) Flush(ctx context.Context) ([]byte, error) {
 	if b.closed {
-		return ErrStaleRevision
+		return nil, ErrStaleRevision
 	}
 	b.closed = true
 	if p := b.pending; p != nil {
 		if err := ctx.Err(); err != nil {
-			return err
+			return nil, err
 		}
 		body, err := b.encodeWorld()
 		if err != nil {
-			return fmt.Errorf("encoding batched gameplay state: %w", err)
+			return nil, fmt.Errorf("encoding batched gameplay state: %w", err)
 		}
 		p.CanonicalStateJSON = body
-		return writeChangedParts(ctx, b.tx, b.baseJSON, *p, p.Revision-1)
+		if err := writeChangedParts(ctx, b.tx, b.baseJSON, *p, p.Revision-1); err != nil {
+			return nil, err
+		}
+		return body, nil
 	}
-	return ctx.Err()
+	return nil, ctx.Err()
 }
 
 const writeStatePatchQuery = `WITH advanced AS (UPDATE world_turn_heads SET revision=revision+1,last_event_sequence=$2,updated_at=NOW() WHERE game_id=$3 AND state_schema_version=1 AND revision=$4 RETURNING game_id) SELECT public.gameplay_apply_state_parts(game_id,$1::jsonb) FROM advanced`
