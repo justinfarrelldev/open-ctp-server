@@ -162,7 +162,10 @@ func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, 
 	case NativeSourceEventCityPreProduction:
 		callback = NativeSourceCallbackCityPreProduction
 	case NativeSourceEventProcessMatches:
-		if err := nativeSourceUnrankedMatchInputs(*state, event.Actor, runtime); err != nil {
+		if err := nativeSourceMatchParticipantInputs(*state, event.Actor, runtime); err != nil {
+			return err
+		}
+		if err := admittedMatchRosterInputs(*state, event.Actor, runtime); err != nil {
 			return err
 		}
 		callback = NativeSourceCallbackProcessSquadChanges

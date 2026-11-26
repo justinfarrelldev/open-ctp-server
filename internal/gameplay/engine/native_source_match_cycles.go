@@ -45,6 +45,16 @@ func checkAdmittedMatchGoal(state State, actor string, runtime *rules.RuntimeRul
 }
 
 func nativeSourceUnrankedMatchInputs(state State, actor string, runtime *rules.RuntimeRules) error {
+	if err := nativeSourceMatchParticipantInputs(state, actor, runtime); err != nil {
+		return err
+	}
+	if err := validateNativeSourceSchedulerState(state, runtime); err != nil {
+		return err
+	}
+	return admittedMatchRosterInputs(state, actor, runtime)
+}
+
+func nativeSourceMatchParticipantInputs(state State, actor string, runtime *rules.RuntimeRules) error {
 	player, known := playerByIDValue(state, actor)
 	if !known || (player.Controller != ControllerHuman && player.Controller != ControllerAI) || player.NativeIndex == nil || state.NativeSourceTurn == nil || state.NativeSourceTurn.Scheduler == nil || state.NativeSourceTurn.StopPlayer == nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
@@ -82,9 +92,12 @@ func nativeSourceUnrankedMatchInputs(state State, actor string, runtime *rules.R
 	if !nativeSourcePlayerScriptsExclude(runtime, "ProcessMatches") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if err := validateNativeSourceSchedulerState(state, runtime); err != nil {
-		return err
-	}
+	return nil
+}
+
+// Called only after the complete scheduler was admitted under runtime.
+func admittedMatchRosterInputs(state State, actor string, runtime *rules.RuntimeRules) error {
+	player, _ := playerByIDValue(state, actor)
 	slot := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
 	if slot.Work == nil || slot.Work.LastGoalChanges == nil || slot.Work.MaxUndercommitted == nil || (len(slot.NewGoals) != 0 && !nativeSourceMatchingFounded(state, actor, slot.Work)) {
 		return ErrNativeSourceTurnCallbacksUnavailable
@@ -346,5 +359,24 @@ func (s *nativeSourceResolutionSession) admitMatchCallback(kind NativeSourceCall
 	if err := nativeSourceUnrankedMatchInputs(*s.state, s.actor, s.runtime); err != nil {
 		return NativeSourceCallbackReference{}, err
 	}
-	return CurrentNativeSourceCallbackReference(*s.state, s.actor, kind)
+	state := *s.state
+	if state.NativeSourcePreflight || state.NativeSourceTurn.Events == nil {
+		return NativeSourceCallbackReference{}, ErrNativeSourceFrameUnavailable
+	}
+	pinned, err := readOnlyRuntimeForState(state)
+	if err != nil {
+		return NativeSourceCallbackReference{}, err
+	}
+	if !rules.EqualRuntimeRules(pinned, s.runtime) {
+		return CurrentNativeSourceCallbackReference(state, s.actor, kind)
+	}
+	// Match inputs validated the middle (scheduler) section. Nothing can write
+	// or poll a borrowed context between that check and this frame binding.
+	if err := validateNativeSourceTurnBeforeScheduler(state, pinned); err != nil {
+		return NativeSourceCallbackReference{}, err
+	}
+	if err := validateNativeSourceTurnAfterScheduler(state, pinned); err != nil {
+		return NativeSourceCallbackReference{}, err
+	}
+	return callbackReferenceForValidatedTurn(state, s.actor, kind, pinned)
 }
