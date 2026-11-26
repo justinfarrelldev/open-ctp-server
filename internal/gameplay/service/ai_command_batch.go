@@ -75,7 +75,6 @@ func validateBatchFrontier(a store.Aggregate, state engine.State) error {
 }
 
 type BatchedAIDriver struct {
-	published  store.PublishedWorld
 	lastDecode atomic.Pointer[committedBatchHint]
 	service    *Service
 	single     *ai.Driver
@@ -96,6 +95,7 @@ func (d *BatchedAIDriver) decodeHintFor(a store.Aggregate) *engine.BatchDecodeHi
 	}
 	return nil
 }
+
 // Keep at most one game's typed graph across calls, and only after commit.
 // As in PublishedWorld, cap retention by represented wire size; this is not
 // an estimate of the exact heap size of the parsed world.
@@ -128,7 +128,7 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 	if game.Status != "started" {
 		return ai.Result{}, ai.ErrTerminal
 	}
-	aggregate, err := d.published.LoadForUpdate(ctx, tx, gameID)
+	aggregate, err := d.service.published.LoadForUpdate(ctx, tx, gameID)
 	if err != nil {
 		return ai.Result{}, err
 	}
@@ -219,7 +219,7 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 	if err := tx.Commit(); err != nil {
 		return ai.Result{}, err
 	}
-	d.published.Publish(token, gameID, world)
+	d.service.published.Publish(token, gameID, world)
 	if world != nil {
 		d.retainDecodeHint(batch.aggregate, batch.frontier, world.Size())
 	} else {

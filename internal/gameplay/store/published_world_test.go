@@ -34,7 +34,7 @@ func TestPublishedWorldRequiresLockedDatabaseToken(t *testing.T) {
 		} else {
 			m.ExpectQuery(regexp.QuoteMeta(selectAggregateForUpdateQuery)).WithArgs(a.GameID).WillReturnRows(sqlmock.NewRows([]string{"game_id", "state_schema_version", "revision", "last_event_sequence", "canonical_state_json", "ruleset_canonical_json", "ruleset_content_hash", "ruleset_version"}).AddRow(a.GameID, 1, 0, 0, world, `{"fresh":true}`, a.Ruleset.ContentHash, "fresh"))
 		}
-		got, err := w.LoadForUpdate(context.Background(), tx, a.GameID)
+		got, err := w.LoadPassForUpdate(context.Background(), tx, a.GameID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -45,6 +45,30 @@ func TestPublishedWorldRequiresLockedDatabaseToken(t *testing.T) {
 			t.Fatal(got)
 		}
 		got.CanonicalStateJSON[0] = '?'
+	}
+	if err := m.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestColdPassDoesNotLockUnrelatedWorldToken(t *testing.T) {
+	db, m := newSQLMock(t)
+	m.ExpectBegin()
+	tx, err := db.Beginx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	var w PublishedWorld
+	a := fixtureAggregate()
+	world, err := stateparts.ReadWorld(a.CanonicalStateJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Publish("irrelevant", a.GameID+1, world)
+	m.ExpectQuery(regexp.QuoteMeta(selectAggregateForUpdateQuery)).WithArgs(a.GameID).WillReturnRows(sqlmock.NewRows([]string{"game_id", "state_schema_version", "revision", "last_event_sequence", "canonical_state_json", "ruleset_canonical_json", "ruleset_content_hash", "ruleset_version"}).AddRow(a.GameID, 1, 0, 0, a.CanonicalStateJSON, a.Ruleset.CanonicalJSON, a.Ruleset.ContentHash, a.Ruleset.Version))
+	if _, err := w.LoadPassForUpdate(context.Background(), tx, a.GameID); err != nil {
+		t.Fatal(err)
 	}
 	if err := m.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)

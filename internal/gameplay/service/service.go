@@ -84,6 +84,7 @@ func commandError(status int, message string) error { return &Error{Status: stat
 type Service struct {
 	// batch is set only on a private worker-local copy, never on the HTTP service.
 	batch          *aiCommandBatch
+	published      *store.PublishedWorld // shared by worker-local copies; only post-commit publication
 	store          *store.Store
 	sources        engine.Sources
 	now            func() time.Time
@@ -94,7 +95,7 @@ type Service struct {
 }
 
 func New(commandStore *store.Store, sources engine.Sources) *Service {
-	return &Service{store: commandStore, sources: sources, now: time.Now, ObserveCommand: logCommandTiming}
+	return &Service{store: commandStore, published: new(store.PublishedWorld), sources: sources, now: time.Now, ObserveCommand: logCommandTiming}
 }
 
 // ExecuteCommand is the only accepted gameplay mutation path. The session is server-authenticated
@@ -221,6 +222,8 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	if s.batch != nil {
 		aggregate = s.batch.aggregate
 		err = nil
+	} else if controller == engine.ControllerHuman && request.Type == engine.CommandPass && s.published != nil {
+		aggregate, err = s.published.LoadPassForUpdate(ctx, tx, request.GameID)
 	} else {
 		aggregate, err = store.LoadAggregateForUpdate(tx, request.GameID)
 	}

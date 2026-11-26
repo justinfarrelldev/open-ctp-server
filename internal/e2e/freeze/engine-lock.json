@@ -3623,7 +3623,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_command_batch.go",
-      "sha256": "55e5f988d871eb8560cf151eb27b0fa12d88f5db6f6a190ba8e93000645a2652"
+      "sha256": "49e82e50632130ef1125d36be15b19705e4cc07460705533b3156572ecb3b67a"
     },
     {
       "path": "internal/gameplay/service/ai_history.go",
@@ -3715,7 +3715,7 @@
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "733e289b17dcd45a9dab916e0e3d1467ea70a236f7a81a8f1ed7a3009ed9bf88"
+      "sha256": "beae9c821e087d41cebcfad1b4059390dc6451cc9fd1d94d69cd02266304a17b"
     },
     {
       "path": "internal/gameplay/service/takeover.go",
@@ -3787,7 +3787,7 @@
     },
     {
       "path": "internal/gameplay/store/published_world.go",
-      "sha256": "ecc7ee74e9e1e56bfd3550dad2ee0219255eadb44a17d1fc7c6680b78cfa7d41"
+      "sha256": "406f8ad7714d5453e1ee996ec1a4f787db8f91b40f0aaf0887eab94e3940db9e"
     },
     {
       "path": "internal/gameplay/store/store.go",

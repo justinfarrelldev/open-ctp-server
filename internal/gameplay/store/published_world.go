@@ -30,6 +30,19 @@ func LockedWorldToken(ctx context.Context, tx *sqlx.Tx, gameID int64) (string, e
 	return token, err
 }
 
+// LoadPassForUpdate can reuse a preceding participant's publication. The
+// first lookup is only a performance hint. LoadForUpdate rechecks game and
+// token under the DB lock even if a newer publication won the intervening race.
+func (w *PublishedWorld) LoadPassForUpdate(ctx context.Context, tx *sqlx.Tx, gameID int64) (Aggregate, error) {
+	w.mu.Lock()
+	candidate := w.canonical != nil && w.gameID == gameID
+	w.mu.Unlock()
+	if !candidate {
+		return LoadAggregateForUpdate(tx, gameID)
+	}
+	return w.LoadForUpdate(ctx, tx, gameID)
+}
+
 func (w *PublishedWorld) LoadForUpdate(ctx context.Context, tx *sqlx.Tx, gameID int64) (Aggregate, error) {
 	token, err := LockedWorldToken(ctx, tx, gameID)
 	if err != nil {
