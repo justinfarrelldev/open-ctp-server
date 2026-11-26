@@ -102,7 +102,7 @@ func validateNativeSourceSquadClassReference(state State, actor string, ref Nati
 	if ref.EventKind != NativeSourceEventProcessMatches || ref.Callback != NativeSourceCallbackProcessSquadChanges || ref.CallbackOrdinal != 0 || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || ref.Actor != actor || ref.EventActor != actor || ref.FrameStage != NativeSourceStageCallback || runtime.NativeController == nil || ref.ProgramHash != runtime.NativeController.CatalogHash {
 		return fmt.Errorf("unsupported source squad class callback")
 	}
-	cursor, err := nativeParticipantCursorFor(state, actor, runtime)
+	frontier, present, err := nativeParticipantFrontierFor(state, actor, runtime)
 	if err != nil {
 		return err
 	}
@@ -110,7 +110,7 @@ func validateNativeSourceSquadClassReference(state State, actor string, ref Nati
 	if err != nil {
 		return err
 	}
-	if cursor == nil || cursor.SourceRound == nil || ref.NativeIdentityHash != cursor.NativeIdentityHash || ref.PlayerRound < 1 || ref.PlayerRound > *cursor.SourceRound || ref.MatchCycle < 0 || ref.MatchCycle >= cycles || ref.ParticipantInvocation == 0 || ref.ParticipantInvocation > cursor.Invocation || ref.FrameTurn < cursor.Genesis.Turn || ref.FrameTurn > state.Phase.Turn || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation {
+	if !present || !frontier.hasRound || ref.NativeIdentityHash != frontier.identity || ref.PlayerRound < 1 || ref.PlayerRound > frontier.round || ref.MatchCycle < 0 || ref.MatchCycle >= cycles || ref.ParticipantInvocation == 0 || ref.ParticipantInvocation > frontier.invocation || ref.FrameTurn < frontier.genesisTurn || ref.FrameTurn > state.Phase.Turn || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation {
 		return fmt.Errorf("unbound source squad class clock")
 	}
 	return nil

@@ -85,11 +85,11 @@ func validateNativeSourceMatchingReference(state State, actor string, p *NativeS
 	}
 	ref := p.Callback
 	ordinal, known := nativeSourceCallbackOrdinal(NativeSourceEventProcessMatches, NativeSourceCallbackMatchResources)
-	cursor, err := nativeParticipantCursorFor(state, actor, r)
+	frontier, present, err := nativeParticipantFrontierFor(state, actor, r)
 	if err != nil {
 		return err
 	}
-	if !known || ref.Version != rules.NativeSourceEventsVersion || ref.EventKind != NativeSourceEventProcessMatches || ref.Callback != NativeSourceCallbackMatchResources || ref.CallbackOrdinal != ordinal || ref.Actor != actor || ref.EventActor != actor || ref.SubjectID != "" || ref.FrameStage != NativeSourceStageCallback || ref.RulesHash != state.Rules.ContentHash || ref.ProgramHash != state.AIControl.CatalogHash || cursor == nil || cursor.SourceRound == nil || ref.NativeIdentityHash != cursor.NativeIdentityHash || ref.PlayerRound < 1 || ref.PlayerRound > *cursor.SourceRound || ref.FrameTurn < 1 || ref.FrameTurn > state.Phase.Turn || ref.ParticipantInvocation == 0 || ref.ParticipantInvocation > cursor.Invocation || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation || ref.MatchCycle < 0 || ref.MatchCycle >= 8 {
+	if !known || ref.Version != rules.NativeSourceEventsVersion || ref.EventKind != NativeSourceEventProcessMatches || ref.Callback != NativeSourceCallbackMatchResources || ref.CallbackOrdinal != ordinal || ref.Actor != actor || ref.EventActor != actor || ref.SubjectID != "" || ref.FrameStage != NativeSourceStageCallback || ref.RulesHash != state.Rules.ContentHash || ref.ProgramHash != state.AIControl.CatalogHash || !present || !frontier.hasRound || ref.NativeIdentityHash != frontier.identity || ref.PlayerRound < 1 || ref.PlayerRound > frontier.round || ref.FrameTurn < 1 || ref.FrameTurn > state.Phase.Turn || ref.ParticipantInvocation == 0 || ref.ParticipantInvocation > frontier.invocation || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation || ref.MatchCycle < 0 || ref.MatchCycle >= 8 {
 		return ErrNativeSourceFrameUnavailable
 	}
 	return nil

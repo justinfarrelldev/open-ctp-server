@@ -184,7 +184,34 @@ func (c nativeValidationCatalog) program() (*rules.OriginalAIProgram, error) {
 	return c.controller.Program()
 }
 
+type nativeParticipantFrontier struct {
+	identity    string
+	genesisTurn int
+	invocation  uint64
+	round       int32
+	hasRound    bool
+}
+
+// Scalar bindings for reference validation. Never retain a live cursor graph.
+func nativeParticipantFrontierFor(state State, actor string, runtime *rules.RuntimeRules) (nativeParticipantFrontier, bool, error) {
+	c, e := validatedParticipantCursor(state, actor, runtime)
+	if e != nil || c == nil {
+		return nativeParticipantFrontier{}, false, e
+	}
+	v := nativeParticipantFrontier{identity: c.NativeIdentityHash, genesisTurn: c.Genesis.Turn, invocation: c.Invocation}
+	if c.SourceRound != nil {
+		v.hasRound = true
+		v.round = *c.SourceRound
+	}
+	return v, true, nil
+}
 func nativeParticipantCursorFor(state State, actor string, runtime *rules.RuntimeRules) (*NativeParticipantCursor, error) {
+	c, e := validatedParticipantCursor(state, actor, runtime)
+	return cloneNativeParticipantCursor(c), e
+}
+
+// Borrowed only for immediate inspection by the scalar and owned readers.
+func validatedParticipantCursor(state State, actor string, runtime *rules.RuntimeRules) (*NativeParticipantCursor, error) {
 	player, known := playerByIDValue(state, actor)
 	if !known {
 		return nil, nil
@@ -255,7 +282,7 @@ func nativeParticipantCursorFor(state State, actor string, runtime *rules.Runtim
 	if err := validateNativeCountryCursor(state, cursor, catalog); err != nil {
 		return nil, err
 	}
-	return cloneNativeParticipantCursor(cursor), nil
+	return cursor, nil
 }
 func OwnNativeParticipantCursor(state State, actor string) (*NativeParticipantCursor, error) {
 	runtime, err := runtimeRulesForState(state)
@@ -287,11 +314,11 @@ func validateNativeParticipantCursors(state State, admitted ...*rules.RuntimeRul
 		if !exists || owner.NationID != nation.ID {
 			return fmt.Errorf("native participant source cursor has foreign nation namespace")
 		}
-		cursor, err := nativeParticipantCursorFor(state, nation.NativeParticipant.PlayerID, runtime)
+		_, present, err := nativeParticipantFrontierFor(state, nation.NativeParticipant.PlayerID, runtime)
 		if err != nil {
 			return err
 		}
-		if cursor == nil {
+		if !present {
 			return fmt.Errorf("orphan native participant source cursor")
 		}
 	}

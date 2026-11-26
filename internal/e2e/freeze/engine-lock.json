@@ -1791,7 +1791,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_participant_lifecycle.go",
-      "sha256": "ab150c2d0a1a0c01fb348e2ccfd7cf86b8208a5613731e823bc38d9deb8ebfb9"
+      "sha256": "6755e5115e3d97c2b4bd164c2b6553bb96b64b726648ff9138dbb45c86c278a3"
     },
     {
       "path": "internal/gameplay/engine/native_participant_progress.go",
@@ -2115,7 +2115,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_events.go",
-      "sha256": "03858c79cb881dbdb955e109e31ead9d903d8abba9dcaf0d89c5c89188d7f203"
+      "sha256": "b7814d60a994e68f605cb5eb1111de2fde35726ac04dd5d29a84ee00205f1b99"
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_bid.go",
@@ -2299,7 +2299,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_pass.go",
-      "sha256": "e609c08977146f892799a184a86ba0eb24a9ef4fae8118dbc89107ad96d8c98f"
+      "sha256": "9ceefdd1cb6f4021c4dd7cc68bb27c65bf776814f32f307c28edf482f7510209"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_ruin_followup.go",
@@ -2567,7 +2567,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_squad_changes.go",
-      "sha256": "07b4cc4cef9dab2aa05fa45566db2f3e834dc8530d45cfd5de52dfbd59f7faed"
+      "sha256": "84bded3834bc57b43547ba9b8b870db9c946b755ac888e12ae58b7a5f607ae18"
     },
     {
       "path": "internal/gameplay/engine/native_source_squad_entry.go",

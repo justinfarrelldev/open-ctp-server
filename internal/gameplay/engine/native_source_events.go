@@ -3,7 +3,6 @@ package engine
 import (
 	"fmt"
 	"math"
-	"reflect"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
@@ -800,8 +799,8 @@ func CurrentNativeSourceCallbackReference(state State, actor string, required Na
 	if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || current == nil || required == "" || current.Callback != required || p.SelectedActor != actor || p.Pause == NativeSourcePauseAwaitOutcome || state.NativeSourceTurn.Stage != NativeSourceStageCallback || state.NativeSourceTurn.Actor != actor || state.NativeSourceTurn.Generation != current.CallbackFrameGeneration {
 		return zero, ErrNativeSourceFrameUnavailable
 	}
-	cursor, err := nativeParticipantCursorFor(state, actor, runtime)
-	if err != nil || cursor == nil || cursor.SourceRound == nil {
+	frontier, present, err := nativeParticipantFrontierFor(state, actor, runtime)
+	if err != nil || !present || !frontier.hasRound {
 		return zero, ErrNativeSourceFrameUnavailable
 	}
 	program, err := runtime.NativeController.Program()
@@ -812,14 +811,14 @@ func CurrentNativeSourceCallbackReference(state State, actor string, required Na
 	if nativeNegotiationEvent(current.Kind) || nativeProposalLifecycleEvent(current.Kind) || nativeCombatCallback(current.Kind) != "" || current.Kind == NativeSourceEventMoveOrder || current.Kind == NativeSourceEventMoveArmy || current.Kind == NativeSourceEventFinishMove || current.Kind == NativeSourceEventMoveUnits || current.Kind == NativeSourceEventClearOrders || current.Kind == NativeSourceEventSettleOrder || current.Kind == NativeSourceEventBombardOrder || current.Kind == NativeSourceEventNextDiplomaticState || current.Kind == NativeSourceEventBuyFront || current.Kind == NativeSourceEventCreateCity || current.Kind == NativeSourceEventKillFounder || current.Kind == NativeSourceEventCreateImprovement || current.Kind == NativeSourceEventImprovementAddTurn || current.Kind == NativeSourceEventImprovementComplete {
 		subject = current.SubjectID
 	}
-	return NativeSourceCallbackReference{SubjectID: subject, Version: rules.NativeSourceEventsVersion, RulesHash: state.Rules.ContentHash, ProgramHash: program.ContentHash(), NativeIdentityHash: cursor.NativeIdentityHash, Actor: actor, EventActor: current.Actor, FrameTurn: state.Phase.Turn, PlayerRound: *cursor.SourceRound, FrameGeneration: current.CallbackFrameGeneration, FrameStage: NativeSourceStageCallback, EventSerial: current.Serial, EventKind: current.Kind, Callback: current.Callback, CallbackOrdinal: current.CallbackOrdinal, MatchCycle: current.MatchCycle, ParticipantInvocation: cursor.Invocation}, nil
+	return NativeSourceCallbackReference{SubjectID: subject, Version: rules.NativeSourceEventsVersion, RulesHash: state.Rules.ContentHash, ProgramHash: program.ContentHash(), NativeIdentityHash: frontier.identity, Actor: actor, EventActor: current.Actor, FrameTurn: state.Phase.Turn, PlayerRound: frontier.round, FrameGeneration: current.CallbackFrameGeneration, FrameStage: NativeSourceStageCallback, EventSerial: current.Serial, EventKind: current.Kind, Callback: current.Callback, CallbackOrdinal: current.CallbackOrdinal, MatchCycle: current.MatchCycle, ParticipantInvocation: frontier.invocation}, nil
 }
 func ValidateNativeSourceCallbackReference(state State, ref NativeSourceCallbackReference, required NativeSourceCallbackKind, actor string) error {
 	actual, err := CurrentNativeSourceCallbackReference(state, actor, required)
 	if err != nil {
 		return err
 	}
-	if !reflect.DeepEqual(ref, actual) {
+	if ref != actual {
 		return ErrNativeSourceFrameUnavailable
 	}
 	return nil
