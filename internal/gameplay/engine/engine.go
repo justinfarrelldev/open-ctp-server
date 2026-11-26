@@ -1668,16 +1668,8 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 		if err := state.Topology.Validate(); err != nil {
 			return err
 		}
-		seen := make(map[[2]int]bool, len(state.Tiles))
-		for _, tile := range state.Tiles {
-			if tile.X < 0 || tile.Y < 0 || tile.X >= state.Topology.Width || tile.Y >= state.Topology.Height {
-				return errors.New("tile outside pinned topology")
-			}
-			point := [2]int{tile.X, tile.Y}
-			if seen[point] {
-				return errors.New("duplicate tile coordinates")
-			}
-			seen[point] = true
+		if err := validateTileCoordinates(*state.Topology, state.Tiles); err != nil {
+			return err
 		}
 	}
 	if state.SchemaVersion != StateSchemaV1 {

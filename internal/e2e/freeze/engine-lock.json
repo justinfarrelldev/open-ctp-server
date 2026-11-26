@@ -1319,7 +1319,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "3457388e90b586c83efc471a7bca3eb4157b60b2dbc85a5509b722e34a70de87"
+      "sha256": "089de00f42b644116b11e6838fa750f6c8c8505b96560acfee695ebfe79439f7"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -3100,6 +3100,10 @@
     {
       "path": "internal/gameplay/engine/topology.go",
       "sha256": "d55a8e7fd45274725f34ef0d2bbdd683f1e52015a417859c464c2de33653b6dd"
+    },
+    {
+      "path": "internal/gameplay/engine/topology_admission.go",
+      "sha256": "6f8d806a3ab27ba7c93bff67f499af8d3dcddae610a8556d6426d354c3ffa6fc"
     },
     {
       "path": "internal/gameplay/engine/turns/turns.go",
