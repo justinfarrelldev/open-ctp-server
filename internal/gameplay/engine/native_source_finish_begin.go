@@ -10,64 +10,83 @@ package engine
 // AddYearAtPeace, which is literally empty (Score.cpp69). Eliding that pure read
 // avoids both inventing score history and reading unnecessary foreign state.
 // The non-client FinishBuildPhase TAIL insertion is mandatory and observable.
-func (s *nativeSourceResolutionSession) runFinishBeginEvent() error {
-	return s.runSourcePhaseTailEvent(NativeSourceCallbackFinishBegin, "FinishBeginTurn", NativeSourceEventFinishBuildPhase)
-}
-
-// PlayerEvent.cpp624–644: the server has no active retail network client;
-// append StartMovePhase at TAIL, never inline and never via a phase-mode flag.
-func (s *nativeSourceResolutionSession) runFinishBuildPhaseEvent() error {
-	return s.runSourcePhaseTailEvent(NativeSourceCallbackFinishBuildPhase, "FinishBuildPhase", NativeSourceEventStartMovePhase)
-}
-
-// PlayerEvent.cpp646–683: robot-specific block is commented out; the real
-// non-client branch appends AIFinishBeginTurn. Governor work is NOT performed
-// or claimed here; the next actual callback must execute its source body.
-func (s *nativeSourceResolutionSession) runStartMovePhaseEvent() error {
-	return s.runSourcePhaseTailEvent(NativeSourceCallbackStartMovePhase, "StartMovePhase", NativeSourceEventAIFinishBegin)
-}
-
-func (s *nativeSourceResolutionSession) runSourcePhaseTailEvent(callback NativeSourceCallbackKind, scriptEvent string, next NativeSourceEventKind) error {
-	if err := s.check(); err != nil {
+func (s *nativeSourceResolutionSession) runPhaseTailCallbacks() error {
+	if err := s.checkRoots(); err != nil {
 		return err
 	}
-	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) {
+	// The old handler validated its normalized trial reference against the raw
+	// source. Bind that source by value before borrowed Err can change it.
+	ref, refErr := s.enteredPhaseTailReference()
+	return s.runOwnedCallbacks(func(trial *nativeSourceResolutionSession) error { return trial.runPhaseTailsInTrial(ref, refErr) })
+}
+
+func (s *nativeSourceResolutionSession) enteredPhaseTailReference() (NativeSourceCallbackReference, error) {
+	current := s.state.NativeSourceTurn.Events.Current
+	if current == nil {
+		return NativeSourceCallbackReference{}, ErrNativeSourceFrameUnavailable
+	}
+	return CurrentNativeSourceCallbackReference(*s.state, s.actor, current.Callback)
+}
+
+func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef NativeSourceCallbackReference, sourceErr error) error {
+	if !trial.processing {
 		return ErrNativeSourceFrameUnavailable
 	}
-	before, err := captureGuardedWorld(*s.state, s.runtime)
-	if err != nil {
-		return err
+	for {
+		current := trial.state.NativeSourceTurn.Events.Current
+		if current == nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+		var callback NativeSourceCallbackKind
+		var script string
+		var next NativeSourceEventKind
+		switch current.Kind {
+		case NativeSourceEventFinishBegin:
+			callback, script, next = NativeSourceCallbackFinishBegin, "FinishBeginTurn", NativeSourceEventFinishBuildPhase
+		case NativeSourceEventFinishBuildPhase:
+			callback, script, next = NativeSourceCallbackFinishBuildPhase, "FinishBuildPhase", NativeSourceEventStartMovePhase
+		case NativeSourceEventStartMovePhase:
+			callback, script, next = NativeSourceCallbackStartMovePhase, "StartMovePhase", NativeSourceEventAIFinishBegin
+		default:
+			return ErrNativeSourceFrameUnavailable
+		}
+		if !nativeSourcePlayerScriptsExclude(trial.runtime, script) {
+			return ErrNativeSourceTurnCallbacksUnavailable
+		}
+		ref, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, callback)
+		if err != nil {
+			return err
+		}
+		if sourceErr != nil {
+			return sourceErr
+		}
+		if ref != sourceRef {
+			return ErrNativeSourceFrameUnavailable
+		}
+		if err := trial.insert(nativeSourceTail, NativeSourceEvent{Kind: next, Actor: trial.actor}); err != nil {
+			return err
+		}
+		if err := trial.finishCurrentSourceEvent(); err != nil {
+			return err
+		}
+		// Only the just-produced FIFO head can continue this three-link chain.
+		// A pre-existing tail (even one of the same kind) belongs to the dispatcher.
+		q := trial.state.NativeSourceTurn.Events.Queue
+		if next == NativeSourceEventAIFinishBegin || len(q) != 1 || q[0].Kind != next || !trial.canContinueCallbackRun() {
+			break
+		}
+		if err := trial.check(); err != nil {
+			return err
+		}
+		if err := beginNativeSourceEvent(trial.state, trial); err != nil {
+			return err
+		}
+		sourceRef, sourceErr = trial.enteredPhaseTailReference()
+		// Insertion, consumption and entry wrote only the private turn. Reapply
+		// its codec at the old cloneTrial boundary, not the unchanged world codecs.
+		if err := trial.renewOwnedSourceTurn(); err != nil {
+			return err
+		}
 	}
-	trial, err := s.cloneTrial()
-	if err != nil {
-		return err
-	}
-	if !nativeSourcePlayerScriptsExclude(s.runtime, scriptEvent) {
-		return ErrNativeSourceTurnCallbacksUnavailable
-	}
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, s.actor, callback)
-	if err != nil {
-		return err
-	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, callback, s.actor); err != nil {
-		return err
-	}
-	if err := trial.insert(nativeSourceTail, NativeSourceEvent{Kind: next, Actor: s.actor}); err != nil {
-		return err
-	}
-	if err := trial.finishCurrentSourceEvent(); err != nil {
-		return err
-	}
-	if err := s.check(); err != nil {
-		return err
-	}
-	same, err := before.matches(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	if !same {
-		return ErrNativeSourceFrameUnavailable
-	}
-	*s.state = *trial.state
 	return nil
 }

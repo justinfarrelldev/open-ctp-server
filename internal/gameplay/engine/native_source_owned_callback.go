@@ -62,6 +62,25 @@ func (s *nativeSourceResolutionSession) ownedCallbackTrial() (*nativeSourceResol
 	return &trial, check, nil
 }
 
+// Keep non-yielding callback steps in one owned transaction. A step may write
+// only the trial; it must not call a borrowed factory or retain the trial
+// after publication. At former copy boundaries renew every written branch
+// whose codec can reject or change the representation.
+func (s *nativeSourceResolutionSession) runOwnedCallbacks(run func(*nativeSourceResolutionSession) error) error {
+	trial, unchanged, err := s.ownedCallbackTrial()
+	if err != nil {
+		return err
+	}
+	if err := run(trial); err != nil {
+		return err
+	}
+	if err := unchanged(); err != nil {
+		return err
+	}
+	*s.state = *trial.state
+	return nil
+}
+
 // A private batch yields back to runInline at any stop boundary. This is not
 // permission to enter the next event; actual entry and validation still run.
 func (s *nativeSourceResolutionSession) canContinueCallbackRun() bool {

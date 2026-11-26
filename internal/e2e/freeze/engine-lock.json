@@ -1955,7 +1955,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_begin_scheduler.go",
-      "sha256": "ff87421068fab1df7c3b02796cf73ba1295312051819a19317fcc797be7c7aba"
+      "sha256": "a683850d6f47fe3eaead89fb7c79790ef777f37c14cbb57c9dd496253c8028d9"
     },
     {
       "path": "internal/gameplay/engine/native_source_body_payload.go",
@@ -2167,7 +2167,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_finish_begin.go",
-      "sha256": "752cf8b1b951580400f690372b7d7614822e1e5d8ba25805912860f0a21bb7f2"
+      "sha256": "4fec68f2fd7b0b70aa05fd99aba3b6206bf8872c2715e084830db4d8a79ae3ec"
     },
     {
       "path": "internal/gameplay/engine/native_source_founder_vision.go",
@@ -2407,7 +2407,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_owned_callback.go",
-      "sha256": "4a8a9e9d63945ac866a6c067fff7ad7cdaed6cc9eb102dca446f467e7dcaf717"
+      "sha256": "de2f3403c70863c1445fb4780ba03ee4cec3e47e24669085b082a8f007d90b44"
     },
     {
       "path": "internal/gameplay/engine/native_source_paired_match.go",
@@ -2423,7 +2423,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_plan.go",
-      "sha256": "a3c676d11c3febc25650d16bfd2aabe68a657f6c823452fbb57dacd2189c2273"
+      "sha256": "79651506a931a44d9218195517ba8de99b970f347caa6808a6db362837d8c0b0"
     },
     {
       "path": "internal/gameplay/engine/native_source_planning.go",
@@ -2527,7 +2527,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "3e50c4f468d9f783efb79dc88795f3597ba6d1e7d29cb38bb160f047c5202524"
+      "sha256": "eb45060942c701bba1dd03b0ca3a3cefb937598819a527a5e34510025eb13173"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",

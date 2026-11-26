@@ -480,24 +480,12 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err != nil || admitted != nil {
 				return admitted, err
 			}
-		case NativeSourceCallbackBeginScheduler:
-			if err := session.runUnrankedSchedulerPrimary(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackDirectorReleaseScheduler:
-			if err := session.releaseDirectorSchedulerPost(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackConsiderNuclearWar:
-			if err := session.runNuclearConsiderEvent(); err != nil {
+		case NativeSourceCallbackConsiderNuclearWar, NativeSourceCallbackBeginScheduler, NativeSourceCallbackDirectorReleaseScheduler:
+			if err := session.runBeginSchedulerCallbacks(); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackAIFinishBegin:
 			if err := session.runGovernorFinishEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackStartMovePhase:
-			if err := session.runStartMovePhaseEvent(); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackStartNegotiations:
@@ -529,12 +517,8 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runMotivationsEvent(); err != nil {
 				return nil, err
 			}
-		case NativeSourceCallbackFinishBuildPhase:
-			if err := session.runFinishBuildPhaseEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackFinishBegin:
-			if err := session.runFinishBeginEvent(); err != nil {
+		case NativeSourceCallbackFinishBegin, NativeSourceCallbackFinishBuildPhase, NativeSourceCallbackStartMovePhase:
+			if err := session.runPhaseTailCallbacks(); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackBeginGovernment:

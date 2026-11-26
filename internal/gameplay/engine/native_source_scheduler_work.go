@@ -375,21 +375,6 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 // Neither branch fabricates priority0/force0, foreign centers or executed/pruned
 // counts. Positive city bids/tasks remain closed until their complete producers
 // join; no-agent lifecycle progress is not autonomous matching acceptance.
-func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimary() error {
-	trial, unchanged, err := s.ownedCallbackTrial()
-	if err != nil {
-		return err
-	}
-	if err = trial.runUnrankedSchedulerPrimaryInTrial(); err != nil {
-		return err
-	}
-	if err = unchanged(); err != nil {
-		return err
-	}
-	*s.state = *trial.state
-	return nil
-}
-
 func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() error {
 	if err := s.check(); err != nil {
 		return err
@@ -419,15 +404,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 	if err := validateNativeSourceSchedulerWork(*s.state, s.runtime); err != nil {
 		return err
 	}
-	before, err := captureGuardedWorld(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	trial, err := s.cloneTrial()
-	if err != nil {
-		return err
-	}
-	if err := trial.processNativeSourceSquads(ref); err != nil {
+	if err := s.processNativeSourceSquads(ref); err != nil {
 		return err
 	}
 	program, err := s.runtime.NativeController.Program()
@@ -441,10 +418,10 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 			return err
 		}
 	}
-	slot := &trial.state.NativeSourceTurn.Scheduler.Slots[index]
+	slot := &s.state.NativeSourceTurn.Scheduler.Slots[index]
 	// A completed field batch is re-priced next round, after the real reset.
 	if w := slot.Work; w.Matching != nil && w.Matching.Batch != nil {
-		sch, err := nativeSourceMatchingSchedule(s.ctx, *trial.state, s.actor, w.Matching, s.runtime)
+		sch, err := nativeSourceMatchingSchedule(s.ctx, *s.state, s.actor, w.Matching, s.runtime)
 		if err != nil {
 			return err
 		}
@@ -461,13 +438,13 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 	// but no outstanding order or commitment. Begin re-evaluates every bid;
 	// discard the spent plan list, not the agents' updated strength.
 	if w := slot.Work; w.Matching != nil && w.Matching.NoMatch && w.CommittedAgents == 0 {
-		if err := retireNativeSourceNoMatch(s.ctx, *trial.state, s.actor, w, s.runtime); err != nil {
+		if err := retireNativeSourceNoMatch(s.ctx, *s.state, s.actor, w, s.runtime); err != nil {
 			return err
 		}
 	}
 	goals := append(append([]NativeSourceGoal{}, slot.Goals...), slot.NewGoals...)
 	kept := []NativeSourceGoal{}
-	cursor, err := nativeParticipantCursorFor(*trial.state, s.actor, s.runtime)
+	cursor, err := nativeParticipantCursorFor(*s.state, s.actor, s.runtime)
 	if err != nil {
 		return err
 	}
@@ -494,9 +471,9 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 			if _, eligible := nativeOwnerCityGoalDefinition(program, goal.TypeID); !eligible {
 				return ErrNativeSourceTurnCallbacksUnavailable
 			}
-			city, exists := cityByID(*trial.state, goal.TargetCityID)
+			city, exists := cityByID(*s.state, goal.TargetCityID)
 			if !exists || city.OwnerID != s.actor {
-				if err := trial.removeNativeSourceInvalidGoal(ref, slot.Work, goal); err != nil {
+				if err := s.removeNativeSourceInvalidGoal(ref, slot.Work, goal); err != nil {
 					return err
 				}
 				continue
@@ -505,7 +482,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 				if !known {
 					return ErrNativeSourceTurnCallbacksUnavailable
 				}
-				evaluation, err := trial.observeNativeSourceCityEvaluation(ref, goal, definition)
+				evaluation, err := s.observeNativeSourceCityEvaluation(ref, goal, definition)
 				if err != nil {
 					return err
 				}
@@ -521,12 +498,12 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 			continue
 		}
 		if known && nativeSourceSettlementGoalKind(definition.Targets) {
-			evaluation, invalid, err := trial.evaluateNativeSourceSettlementGoal(ref, goal, definition)
+			evaluation, invalid, err := s.evaluateNativeSourceSettlementGoal(ref, goal, definition)
 			if err != nil {
 				return err
 			}
 			if invalid {
-				if err := trial.removeNativeSourceInvalidGoal(ref, slot.Work, goal); err != nil {
+				if err := s.removeNativeSourceInvalidGoal(ref, slot.Work, goal); err != nil {
 					return err
 				}
 				continue
@@ -536,12 +513,12 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 			continue
 		}
 		if known && definition.Targets == retail.GoalTargetGoodyHut {
-			evaluation, invalid, err := trial.evaluateNativeSourceHutGoal(ref, goal, definition, strategy)
+			evaluation, invalid, err := s.evaluateNativeSourceHutGoal(ref, goal, definition, strategy)
 			if err != nil {
 				return err
 			}
 			if invalid {
-				if err := trial.removeNativeSourceInvalidGoal(ref, slot.Work, goal); err != nil {
+				if err := s.removeNativeSourceInvalidGoal(ref, slot.Work, goal); err != nil {
 					return err
 				}
 				continue
@@ -559,11 +536,11 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 		explored := false
-		for _, seen := range trial.state.Fog {
+		for _, seen := range s.state.Fog {
 			if seen.PlayerID != s.actor {
 				continue
 			}
-			tile, known := tileByID(*trial.state, seen.TileID)
+			tile, known := tileByID(*s.state, seen.TileID)
 			if !known {
 				return ErrNativeSourceFrameUnavailable
 			}
@@ -573,7 +550,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 			}
 		}
 		if explored {
-			if err := trial.removeNativeSourceInvalidGoal(ref, slot.Work, goal); err != nil {
+			if err := s.removeNativeSourceInvalidGoal(ref, slot.Work, goal); err != nil {
 				return err
 			}
 			continue
@@ -603,7 +580,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 		var decision *NativeSourceExploreDecision
 		if player.Controller == ControllerHuman {
 			if readExplore == nil {
-				readExplore, err = trial.beginHumanExploreRun(ref)
+				readExplore, err = s.beginHumanExploreRun(ref)
 				if err != nil {
 					return err
 				}
@@ -611,7 +588,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 			decision, err = readExplore(goal, definition)
 			previousExplore = readExplore
 		} else {
-			decision, err = trial.observeNativeSourceExploreDecision(ref, goal, definition)
+			decision, err = s.observeNativeSourceExploreDecision(ref, goal, definition)
 		}
 		if err != nil {
 			return err
@@ -619,7 +596,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 		goal.Evaluation = &NativeSourceGoalEvaluation{Callback: ref, Unavailable: "unobserved-target", Explore: decision}
 		kept = append(kept, goal)
 	}
-	if player.Controller == ControllerAI && nativeSourcePreferReadySettlement(*trial.state, s.actor, kept, slot.Work, s.runtime) {
+	if player.Controller == ControllerAI && nativeSourcePreferReadySettlement(*s.state, s.actor, kept, slot.Work, s.runtime) {
 		for i := range kept {
 			if kept[i].Evaluation != nil {
 				kept[i].Evaluation.Explore = nil
@@ -634,7 +611,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 	// then retain the last complete human plan/count during this trial.
 	if player.Controller != ControllerHuman && (len(slot.Work.Matches) != 0 || slot.Work.CommittedAgents != 0) {
 		// Process_Goal_Changes1354–1384 counts surviving goal-agent lists.
-		_, retained, err := nativeSourceRetainedCityCommitment(s.ctx, *trial.state, s.actor, slot.Work, s.runtime)
+		_, retained, err := nativeSourceRetainedCityCommitment(s.ctx, *s.state, s.actor, slot.Work, s.runtime)
 		if err != nil {
 			return err
 		}
@@ -651,66 +628,55 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 	retainedHuman := player.Controller == ControllerHuman && slot.Work.Matching != nil && slot.Work.Matching.Human
 	if retainedHuman || len(slot.Work.Matches) != 0 || slot.Work.CommittedAgents != 0 {
 		if player.Controller == ControllerHuman {
-			if err := trial.sortNativeSourceRetainedHuman(ref, policies, strategy); err != nil {
+			if err := s.sortNativeSourceRetainedHuman(ref, policies, strategy); err != nil {
 				return err
 			}
-		} else if err := trial.sortNativeSourceRetainedCity(ref, policies, strategy); err != nil {
+		} else if err := s.sortNativeSourceRetainedCity(ref, policies, strategy); err != nil {
 			return err
 		}
 	}
-	trial.state.NativeSourceTurn.Scheduler.NeededTransport[index] = 0
-	if err := trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: 0}); err != nil {
+	s.state.NativeSourceTurn.Scheduler.NeededTransport[index] = 0
+	if err := s.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: 0}); err != nil {
 		return err
 	}
-	if err := trial.bindNativeSourceHumanSortEvent(ref); err != nil {
+	if err := s.bindNativeSourceHumanSortEvent(ref); err != nil {
 		return err
 	}
-	if err := enterNativeSourceCallback(trial.state, NativeSourceCallbackDirectorReleaseScheduler); err != nil {
+	if err := enterNativeSourceCallback(s.state, NativeSourceCallbackDirectorReleaseScheduler); err != nil {
 		return err
 	}
 	if err := s.check(); err != nil {
 		return err
 	}
-	same, err := before.matches(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	if !same {
-		return ErrNativeSourceFrameUnavailable
-	}
-	if err := s.ctx.Err(); err != nil {
-		return err
-	}
-	*s.state = *trial.state
 	return nil
 }
 
-func (s *nativeSourceResolutionSession) releaseDirectorSchedulerPost() error {
+func (s *nativeSourceResolutionSession) directorReleaseReference() (NativeSourceCallbackReference, error) {
+	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackDirectorReleaseScheduler)
+	if err != nil {
+		return ref, err
+	}
+	d := s.state.NativeSourceTurn.Director
+	if d == nil || d.Held == nil || d.Held.SchedulerEventSerial != ref.EventSerial {
+		return NativeSourceCallbackReference{}, ErrNativeSourceFrameUnavailable
+	}
+	return ref, nil
+}
+
+func (s *nativeSourceResolutionSession) releaseDirectorInTrial(ref NativeSourceCallbackReference) error {
 	if err := s.check(); err != nil {
 		return err
 	}
 	if !s.processing {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackDirectorReleaseScheduler)
-	if err != nil {
-		return err
-	}
-	d := s.state.NativeSourceTurn.Director
-	if d == nil || d.Held == nil || d.Held.SchedulerEventSerial != ref.EventSerial {
-		return ErrNativeSourceFrameUnavailable
-	}
-	trial, err := s.cloneTrial()
-	if err != nil {
-		return err
-	}
-	if row := nativeDiplomaticParticipantFor(trial.state, s.actor); row != nil && row.Negotiations != nil && row.Negotiations.Traversal != nil {
+	if row := nativeDiplomaticParticipantFor(s.state, s.actor); row != nil && row.Negotiations != nil && row.Negotiations.Traversal != nil {
 		traversal := row.Negotiations.Traversal
 		if !traversal.Complete || traversal.Released != nil {
 			return ErrNativeSourceFrameUnavailable
 		}
 		if s.runtime.NativeActorEventsVersion == rules.NativeActorEventsVersion {
-			slot, err := nativeNegotiationReleaseSlot(*trial.state, s.actor)
+			slot, err := nativeNegotiationReleaseSlot(*s.state, s.actor)
 			if err != nil {
 				return err
 			}
@@ -722,13 +688,12 @@ func (s *nativeSourceResolutionSession) releaseDirectorSchedulerPost() error {
 		}
 		traversal.Released = &ref
 	}
-	trial.state.NativeSourceTurn.Director.Held = nil
-	if err := trial.finishCurrentSourceEvent(); err != nil {
+	s.state.NativeSourceTurn.Director.Held = nil
+	if err := s.finishCurrentSourceEvent(); err != nil {
 		return err
 	}
 	if err := s.check(); err != nil {
 		return err
 	}
-	*s.state = *trial.state
 	return nil
 }
