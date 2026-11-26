@@ -76,3 +76,27 @@ func TestOwnNativeSourceMatchingTaskRequiresScheduler(t *testing.T) {
 		t.Fatal("returned task without scheduler history", task, err)
 	}
 }
+
+func TestMatchCallbackSingleSchedulerAdmission(t *testing.T) {
+	s := unrankedMatchingFixture(t)
+	kind := NativeSourceCallbackProcessSquadChanges
+	measure := func(f func() (NativeSourceCallbackReference, error)) float64 {
+		return testing.AllocsPerRun(4, func() {
+			ref, err := f()
+			if err != nil || ref.Callback != kind {
+				t.Fatal(ref, err)
+			}
+		})
+	}
+	old := measure(func() (NativeSourceCallbackReference, error) {
+		if err := nativeSourceUnrankedMatchInputs(*s.state, s.actor, s.runtime); err != nil {
+			t.Fatal(err)
+		}
+		return CurrentNativeSourceCallbackReference(*s.state, s.actor, kind)
+	})
+	got := measure(func() (NativeSourceCallbackReference, error) { return s.admitMatchCallback(kind) })
+	t.Logf("combined %.0f allocations vs %.0f", got, old)
+	if got >= old {
+		t.Fatal("repeated scheduler validation")
+	}
+}

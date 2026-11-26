@@ -68,18 +68,18 @@ func validateNativeMotivationEvaluation(state State, row NativeDiplomaticPartici
 // the event can be prepared atomically, then its genuine callback cursor walked
 // to PRIMARY. Unknown authorized intelligence is retained as unknown, never
 // converted into global foreign census/ranks or permission to propose.
-func (s *nativeSourceResolutionSession) runDiplomaticPlanningEvents() error {
-	return s.runMotivationsWithStrategy(s != nil && s.ctx == context.Background())
+func (s *nativeSourceResolutionSession) runDiplomaticPlanningEvents(read callbackInputRead) error {
+	return s.runMotivationsWithStrategy(s != nil && s.ctx == context.Background(), read)
 }
 
-func (s *nativeSourceResolutionSession) runMotivationsWithStrategy(uninterrupted bool) error {
+func (s *nativeSourceResolutionSession) runMotivationsWithStrategy(uninterrupted bool, read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err
 	}
 	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) || !nativeSourcePlayerScriptsExclude(s.runtime, "ComputeMotivations") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackMotivationFearPollution); err != nil {
+	if _, err := read.reference(s, NativeSourceCallbackMotivationFearPollution); err != nil {
 		return err
 	}
 	before, err := captureGuardedWorld(*s.state, s.runtime)
@@ -113,7 +113,7 @@ func (s *nativeSourceResolutionSession) runMotivationsWithStrategy(uninterrupted
 }
 
 func (s *nativeSourceResolutionSession) applyMotivations(trial *nativeSourceResolutionSession) error {
-	facts, err := nativeSourceOwnMotivationFacts(s.ctx, *trial.state, s.actor, s.runtime)
+	facts, err := nativeSourceOwnMotivationFacts(s.ctx, *trial.state, s.actor, s.runtime, schedulerNeedsCheck)
 	if err != nil {
 		return err
 	}

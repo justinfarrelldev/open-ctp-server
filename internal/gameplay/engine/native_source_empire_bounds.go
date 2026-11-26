@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
@@ -125,6 +126,28 @@ func readAdmittedEmpireBounds(s State, actor string, r *rules.RuntimeRules) (ret
 		return zero, false, nil
 	}
 	return slot.Bounds, true, nil
+}
+
+// Numeric data for neighboring non-writing goal evaluations. The loop drops
+// the value before any invalid-goal removal. Borrowed polls always reopen
+// the complete public read; no callback or scheduler permission is cached.
+type goalBoundsRead struct {
+	bounds        retail.EmpireBoundsCheckpoint
+	known, loaded bool
+}
+
+func (r *goalBoundsRead) own(s *nativeSourceResolutionSession) (retail.EmpireBoundsCheckpoint, bool, error) {
+	if s.ctx != context.Background() {
+		return OwnNativeSourceEmpireBounds(*s.state, s.actor)
+	}
+	if !r.loaded {
+		b, k, err := OwnNativeSourceEmpireBounds(*s.state, s.actor)
+		if err != nil {
+			return b, k, err
+		}
+		r.bounds, r.known, r.loaded = b, k, true
+	}
+	return r.bounds, r.known, nil
 }
 
 // MapAnalysis::Update initializes an invalid rectangle from the FIRST actual

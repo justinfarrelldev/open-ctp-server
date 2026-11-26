@@ -12,7 +12,7 @@ import (
 // unjoined OWN scheduler/map/piracy getters reject rather than become false0.
 // Positive own totals use the retained exact own Map output. Unknown outgoing
 // route loss stays unavailable on populated actors. No foreign census is read.
-func nativeSourceOwnMotivationFacts(ctx context.Context, state State, actor string, runtime *rules.RuntimeRules) (diplomacy.DiplomaticMotivationFacts, error) {
+func nativeSourceOwnMotivationFacts(ctx context.Context, state State, actor string, runtime *rules.RuntimeRules, read schedulerInputRead) (diplomacy.DiplomaticMotivationFacts, error) {
 	var facts diplomacy.DiplomaticMotivationFacts
 	if ctx == nil {
 		return facts, ErrNativeSourceFrameUnavailable
@@ -46,7 +46,7 @@ func nativeSourceOwnMotivationFacts(ctx context.Context, state State, actor stri
 	if state.NativeSourceTurn == nil || state.NativeSourceTurn.Scheduler == nil {
 		return facts, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if err := validateNativeSourceSchedulerState(state, runtime); err != nil {
+	if err := read.check(ctx, state, runtime); err != nil {
 		return facts, err
 	}
 	slot := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]

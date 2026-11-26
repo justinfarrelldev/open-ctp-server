@@ -128,7 +128,7 @@ func nativeSourceHutDecisionValues(ctx context.Context, state State, goal Native
 	return 0, zero, ErrNativeSourceTurnCallbacksUnavailable
 }
 
-func (s *nativeSourceResolutionSession) evaluateNativeSourceHutGoal(ref NativeSourceCallbackReference, goal NativeSourceGoal, d goalpolicy.OriginalGoalPolicy, strategy *rules.OriginalAIEffectiveRecord) (*NativeSourceGoalEvaluation, bool, error) {
+func (s *nativeSourceResolutionSession) evaluateNativeSourceHutGoal(boundsRead *goalBoundsRead, ref NativeSourceCallbackReference, goal NativeSourceGoal, d goalpolicy.OriginalGoalPolicy, strategy *rules.OriginalAIEffectiveRecord) (*NativeSourceGoalEvaluation, bool, error) {
 	if !s.processing || goal.Created.Callback != NativeSourceCallbackMiscTargets || goal.TargetCityID != "" {
 		return nil, false, ErrNativeSourceFrameUnavailable
 	}
@@ -148,7 +148,7 @@ func (s *nativeSourceResolutionSession) evaluateNativeSourceHutGoal(ref NativeSo
 	if err != nil || cursor == nil || cursor.MapAnalysis == nil {
 		return nil, false, ErrNativeSourceFrameUnavailable
 	}
-	bounds, known, err := OwnNativeSourceEmpireBounds(state, s.actor)
+	bounds, known, err := boundsRead.own(s)
 	if err != nil || !known {
 		return nil, false, ErrNativeSourceFrameUnavailable
 	}

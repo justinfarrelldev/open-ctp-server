@@ -49,7 +49,7 @@ func nativeSourceCityBeginInputs(s State, event NativeSourceEvent, r *rules.Runt
 	return nil
 }
 
-func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
+func (s *nativeSourceResolutionSession) runCityBeginEvent(read callbackInputRead) error {
 	trial, check, err := s.ownedCallbackTrial()
 	if err != nil {
 		return err
@@ -62,7 +62,7 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 	if err != nil {
 		return err
 	}
-	if err = ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
+	if err = read.compareOriginal(s, ref, ref.Callback, s.actor); err != nil {
 		return err
 	}
 	if err = nativeSourceCityBeginInputs(*trial.state, event, trial.runtime); err != nil {
@@ -337,7 +337,7 @@ func nativeSourceFundedSettlerWaitsForCitizen(state State, city City, r *rules.R
 	return known && d.Domain == DomainLand && d.NativeSettlement != nil && d.NativeSettlement.Land && runtimeUnitDefinitionHasEffect(d, EffectBuildingRemovesPopulation) && !runtimeUnitDefinitionHasEffect(d, EffectIsTrader)
 }
 
-func (s *nativeSourceResolutionSession) runUnfundedOrEmptyBuildFrontEvent() error {
+func (s *nativeSourceResolutionSession) runUnfundedOrEmptyBuildFrontEvent(read callbackInputRead) error {
 	trial, check, err := s.ownedCallbackTrial()
 	if err != nil {
 		return err
@@ -350,7 +350,7 @@ func (s *nativeSourceResolutionSession) runUnfundedOrEmptyBuildFrontEvent() erro
 	if err != nil {
 		return err
 	}
-	if err = ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
+	if err = read.compareOriginal(s, ref, ref.Callback, s.actor); err != nil {
 		return err
 	}
 	if err = nativeSourceUnfundedOrEmptyBuildFrontInputs(*trial.state, event, trial.runtime); err != nil {

@@ -157,7 +157,7 @@ func (prep *nativeExploreStaticPreparation) cityRange(ctx context.Context, in Na
 // Price owned cities relative to the retained SELF empire center. CTPGoal::Compute_Raw_Priority
 // uses that same center for home and SELF enemy distance, regardless of current
 // unit positions; no current-roster envelope can repair absent historical bounds.
-func (s *nativeSourceResolutionSession) observeNativeSourceCityEvaluation(ref NativeSourceCallbackReference, goal NativeSourceGoal, d goalpolicy.OriginalGoalPolicy) (*NativeSourceGoalEvaluation, error) {
+func (s *nativeSourceResolutionSession) observeNativeSourceCityEvaluation(boundsRead *goalBoundsRead, ref NativeSourceCallbackReference, goal NativeSourceGoal, d goalpolicy.OriginalGoalPolicy) (*NativeSourceGoalEvaluation, error) {
 	// Source0 SELF uses GetNearestForeigner, not the home empire center.
 	player, known := playerByIDValue(*s.state, s.actor)
 	if !known || player.NativeIndex == nil || *player.NativeIndex <= 0 || *player.NativeIndex >= rules.OriginalMaxPlayers {
@@ -180,7 +180,7 @@ func (s *nativeSourceResolutionSession) observeNativeSourceCityEvaluation(ref Na
 	}
 	// The retained source bounds, NOT a rebuilt current-roster envelope,
 	// must independently establish the same exact SELF empire center.
-	empireBounds, known, err := OwnNativeSourceEmpireBounds(*s.state, s.actor)
+	empireBounds, known, err := boundsRead.own(s)
 	if err != nil {
 		return nil, err
 	}

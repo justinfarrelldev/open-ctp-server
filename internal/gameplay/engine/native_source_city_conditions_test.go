@@ -101,7 +101,7 @@ func TestCityBeginKeepsInjoinedProductionAndSlaveAssignment(t *testing.T) {
 	if s.RetailRNG.Calls <= before {
 		t.Fatal("no ordinary below-threshold riot roll")
 	}
-	if err := session.runCityBeginEvent(); err != nil {
+	if err := session.runCityBeginEvent(callbackNeedsAdmission); err != nil {
 		t.Fatal(err)
 	}
 	c, _ = cityByID(s, "source")

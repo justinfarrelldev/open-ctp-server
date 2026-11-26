@@ -7,7 +7,7 @@ import (
 
 // PlayerEvent128 -> Player::BeginTurnPollution7163 shifts EVENT history only.
 // This is not world pollution, city annual collection or casualty-counter reset.
-func (s *nativeSourceResolutionSession) runPollutionTurnEvent() error {
+func (s *nativeSourceResolutionSession) runPollutionTurnEvent(read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -19,7 +19,7 @@ func (s *nativeSourceResolutionSession) runPollutionTurnEvent() error {
 	if e == nil || e.Kind != NativeSourceEventPollutionTurn || e.Actor != s.actor || f.SelectedActor != s.actor || f.Pause != "" {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackPollutionTurn); err != nil {
+	if _, err := read.reference(s, NativeSourceCallbackPollutionTurn); err != nil {
 		return err
 	}
 	if s.state.NativeSourceTurn.Generation == math.MaxUint64 || f.Consumed == math.MaxUint64 {

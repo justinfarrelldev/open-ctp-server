@@ -39,7 +39,21 @@ func advanceNativeSourceReadiness(s *State, actor string) error {
 	if _, err := validateNativeSourceReadiness(*s, actor); err != nil {
 		return err
 	}
-	return enterNativeSourceCallback(s, NativeSourceCallbackBeginSliders)
+	return enterSourceCallbackWithAdmission(s, NativeSourceCallbackBeginSliders, true)
+}
+
+// Only the immediate, no-factory branches of readinessPolicy and sliderPolicy
+// can carry their checked input through the read-only player/roster tests.
+func (session *nativeSourceResolutionSession) completeAdmittedEconomicCallback(next NativeSourceCallbackKind) error {
+	candidate := *session.state
+	if err := enterSourceCallbackWithAdmission(&candidate, next, true); err != nil {
+		return err
+	}
+	if err := session.ctx.Err(); err != nil {
+		return err
+	}
+	session.state.NativeSourceTurn = candidate.NativeSourceTurn
+	return nil
 }
 
 func (session *nativeSourceResolutionSession) completeReadiness() error {
@@ -65,7 +79,7 @@ func (session *nativeSourceResolutionSession) readinessPolicy() (*NativeParticip
 	}
 	player, _ := playerByIDValue(*s, session.actor)
 	if player.Controller == ControllerHuman {
-		err := session.completeReadiness()
+		err := session.completeAdmittedEconomicCallback(NativeSourceCallbackBeginSliders)
 		return nil, err == nil, err
 	}
 	if player.Controller != ControllerAI {

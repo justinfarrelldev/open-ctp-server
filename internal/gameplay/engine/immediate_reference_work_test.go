@@ -26,14 +26,16 @@ func TestEmptyCallbackDoesNotResolveFreshReferenceTwice(t *testing.T) {
 		}
 		return s.finishCurrentSourceEvent()
 	})
-	actual := measure((*nativeSourceResolutionSession).runLiteralBeginEndGameEvent)
+	actual := measure(func(s *nativeSourceResolutionSession) error {
+		return s.runLiteralBeginEndGameEvent(callbackNeedsAdmission)
+	})
 	t.Logf("single admission %.0f, handler %.0f", one, actual)
 	if actual > one+8 {
 		t.Fatal("resolved the same world/actor/callback again")
 	}
 	w := s.state.NativeSourceTurn.Scheduler.Slots[2].Work
 	w.TotalAgents = 42
-	if err := s.runLiteralBeginEndGameEvent(); err == nil || s.state.NativeSourceTurn.Events.Current != e {
+	if err := s.runLiteralBeginEndGameEvent(callbackNeedsAdmission); err == nil || s.state.NativeSourceTurn.Events.Current != e {
 		t.Fatal("accepted or consumed a malformed foreign slot")
 	}
 }

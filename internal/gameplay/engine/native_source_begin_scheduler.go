@@ -57,7 +57,7 @@ func (s *nativeSourceResolutionSession) considerNuclearInTrial(ref NativeSourceC
 }
 
 // Bind PRE/POST to the original held event before normalizing the trial.
-func (s *nativeSourceResolutionSession) beginSchedulerReference() (NativeSourceCallbackReference, error) {
+func (s *nativeSourceResolutionSession) beginSchedulerReference(read callbackInputRead) (NativeSourceCallbackReference, error) {
 	var ref NativeSourceCallbackReference
 	if err := s.checkRoots(); err != nil {
 		return ref, err
@@ -89,7 +89,7 @@ func (s *nativeSourceResolutionSession) beginSchedulerReference() (NativeSourceC
 		if err := nativeSourceBeginSchedulerEntry(*s.state, *current, s.runtime); err != nil {
 			return ref, err
 		}
-		ref, err = CurrentNativeSourceCallbackReference(*s.state, s.actor, current.Callback)
+		ref, err = read.reference(s, current.Callback)
 	case NativeSourceCallbackDirectorReleaseScheduler:
 		ref, err = s.directorReleaseReference()
 	}

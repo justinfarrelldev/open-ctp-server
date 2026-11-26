@@ -26,7 +26,7 @@ func TestSchedulerMatchingRunMatchesSeparateTrials(t *testing.T) {
 			root := *s.state
 			ref.state = &root
 			var want *nativeMatchingDispatch
-			err := ref.runBeginSchedulerCallbacks()
+			err := ref.runBeginSchedulerCallbacks(callbackNeedsAdmission)
 			if err != nil {
 				t.Fatal("expected scheduler release", err)
 			}
@@ -36,7 +36,7 @@ func TestSchedulerMatchingRunMatchesSeparateTrials(t *testing.T) {
 					want, err = ref.runMatchingPrefix()
 				}
 			}
-			got, actual := s.runSchedulerMatchingPrefix()
+			got, actual := s.runSchedulerMatchingPrefix(callbackNeedsAdmission)
 			if (err == nil) != (actual == nil) || err != nil && err.Error() != actual.Error() || !reflect.DeepEqual(want, got) || !reflect.DeepEqual(root, *s.state) || ref.clearOnlyPrepared != s.clearOnlyPrepared {
 				t.Fatal("scheduler/matching boundary differs", err, actual, want, got)
 			}
@@ -63,9 +63,9 @@ func BenchmarkSchedulerMatchingPrefix(b *testing.B) {
 				var d *nativeMatchingDispatch
 				var err error
 				if joined {
-					d, err = s.runSchedulerMatchingPrefix()
+					d, err = s.runSchedulerMatchingPrefix(callbackNeedsAdmission)
 				} else {
-					if err = s.runBeginSchedulerCallbacks(); err == nil {
+					if err = s.runBeginSchedulerCallbacks(callbackNeedsAdmission); err == nil {
 						err = beginNativeSourceEvent(s.state, &s)
 					}
 					if err == nil {

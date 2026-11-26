@@ -464,7 +464,7 @@ func (s *nativeSourceResolutionSession) dispatchSourceDirector() error {
 	return s.publishDirectorTrial(before, trial.state)
 }
 
-func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent() error {
+func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent(read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -474,7 +474,7 @@ func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent() error {
 	if err := nativeSourceClosedNegotiations(s.ctx, *s.state, s.actor, s.runtime); err != nil {
 		return err
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackStartNegotiations)
+	ref, err := read.reference(s, NativeSourceCallbackStartNegotiations)
 	if err != nil {
 		return err
 	}

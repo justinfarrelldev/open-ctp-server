@@ -30,18 +30,18 @@ func nativeSettlementScalar(strategy *rules.OriginalAIEffectiveRecord, key strin
 // AI020/021 corrected scoring/selection/public geometry; unknown observations
 // are skipped as unknown, NEVER certified absent in the actual hidden world.
 // This is target creation, NOT authoritative founding or matching/body admission.
-func (s *nativeSourceResolutionSession) observedSettleTargets(checkpoint retail.EmpireBoundsCheckpoint, cursor *NativeParticipantCursor) ([]NativeSourcePositionGoal, bool, error) {
+func (s *nativeSourceResolutionSession) observedSettleTargets(checkpoint retail.EmpireBoundsCheckpoint, read targetCallbackRead) ([]NativeSourcePositionGoal, bool, error) {
 	if s.runtime.NativeSourceSchedulerVersion != rules.NativeSourceSchedulerVersion || s.state.NativeSourceTurn.Scheduler == nil {
 		return nil, false, nil
 	}
-	if err := validateNativeSourceSchedulerState(*s.state, s.runtime); err != nil {
+	if err := read.checkSessionScheduler(s); err != nil {
 		return nil, false, err
 	}
 	program, err := s.runtime.NativeController.Program()
 	if err != nil {
 		return nil, false, err
 	}
-	strategy, err := program.Strategy(cursor.CurrentStrategy.Base, cursor.CurrentStrategy.Overlays)
+	strategy, err := program.Strategy(read.cursor.CurrentStrategy.Base, read.cursor.CurrentStrategy.Overlays)
 	if err != nil {
 		return nil, false, err
 	}

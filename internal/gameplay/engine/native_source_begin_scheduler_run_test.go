@@ -34,7 +34,7 @@ func TestBeginSchedulerRunCancelsBeforeBindingInvalidPre(t *testing.T) {
 	s.ctx = ctx
 	s.state.NativeSourceTurn.Events.Current.Callback = NativeSourceCallbackConsiderNuclearWar
 	s.state.NativeSourceTurn.Director = nil
-	if e := s.runBeginSchedulerCallbacks(); e != context.Canceled {
+	if e := s.runBeginSchedulerCallbacks(callbackNeedsAdmission); e != context.Canceled {
 		t.Fatal("admitted malformed PRE before observing cancellation", e)
 	}
 }
@@ -80,7 +80,7 @@ func TestBeginSchedulerRunMatchesSeparateTrials(t *testing.T) {
 		if err := ref.releaseDirectorSchedulerPost(); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.runBeginSchedulerCallbacks(); err != nil || !reflect.DeepEqual(*s.state, state) {
+		if err := s.runBeginSchedulerCallbacks(callbackNeedsAdmission); err != nil || !reflect.DeepEqual(*s.state, state) {
 			t.Fatal("scheduler run differs", pre, err)
 		}
 	}
@@ -151,7 +151,7 @@ func BenchmarkBeginSchedulerCallbackTrials(b *testing.B) {
 						err = s.releaseDirectorSchedulerPost()
 					}
 				} else {
-					err = s.runBeginSchedulerCallbacks()
+					err = s.runBeginSchedulerCallbacks(callbackNeedsAdmission)
 				}
 				if err != nil {
 					b.Fatal(err)
@@ -193,13 +193,13 @@ func TestBeginSchedulerRunIgnoresTransientBorrowedSerial(t *testing.T) {
 	}
 	c := &transientSchedulerSerial{Context: context.Background(), event: s.state.NativeSourceTurn.Events.Current}
 	s.ctx = c
-	if err := s.runBeginSchedulerCallbacks(); err != nil || c.checks <= 12 || !reflect.DeepEqual(state, *s.state) {
+	if err := s.runBeginSchedulerCallbacks(callbackNeedsAdmission); err != nil || c.checks <= 12 || !reflect.DeepEqual(state, *s.state) {
 		t.Fatal("transient serial influenced trial", err, c.checks)
 	}
 }
 
-func (s *nativeSourceResolutionSession) runBeginSchedulerCallbacks() error {
-	ref, err := s.beginSchedulerReference()
+func (s *nativeSourceResolutionSession) runBeginSchedulerCallbacks(read callbackInputRead) error {
+	ref, err := s.beginSchedulerReference(read)
 	if err != nil {
 		return err
 	}

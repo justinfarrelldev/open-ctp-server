@@ -1,10 +1,11 @@
 package engine
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
-	"reflect"
+
 	"slices"
 	"strings"
 
@@ -137,6 +138,24 @@ func nativePositionGoalDefinition(program *rules.OriginalAIProgram, id string, c
 	}
 	return record, false
 }
+
+// Event-entry readers follow a complete turn admission. The same numeric
+// readers used in a new trial or after a writer must validate independently.
+// Never store this distinction on a session or expose it to borrowed code.
+type schedulerInputRead bool
+
+const (
+	schedulerNeedsCheck     schedulerInputRead = false
+	schedulerAlreadyChecked schedulerInputRead = true
+)
+
+func (read schedulerInputRead) check(ctx context.Context, state State, r *rules.RuntimeRules) error {
+	if read == schedulerAlreadyChecked && ctx == context.Background() {
+		return nil
+	}
+	return validateNativeSourceSchedulerState(state, r)
+}
+
 func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
 	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Scheduler == nil {
 		return nil
@@ -340,9 +359,12 @@ func OwnNativeSourceScheduler(s State, actor string) (*NativeSourceSchedulerSlot
 	slot := cloneNativeSourceSchedulerSlot(s.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex])
 	return &slot, true, nil
 }
-func nativeSourceActiveGoalCount(s State, actor, typeID string, r *rules.RuntimeRules) (int, error) {
-	if err := validateNativeSourceSchedulerState(s, r); err != nil {
-		return 0, err
+func (read targetCallbackRead) activeGoalCount(session *nativeSourceResolutionSession, typeID string) (int, error) {
+	s, actor := *session.state, session.actor
+	if !read.uninterrupted {
+		if err := validateNativeSourceSchedulerState(s, session.runtime); err != nil {
+			return 0, err
+		}
 	}
 	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Scheduler == nil {
 		return 0, ErrNativeSourceTurnCallbacksUnavailable
@@ -362,7 +384,7 @@ func nativeSourceActiveGoalCount(s State, actor, typeID string, r *rules.Runtime
 
 // Scheduler::Add_New_Goal916 ONLY appends to m_new_goals. It neither activates
 // a class, deduplicates, bids, executes bodies nor changes CountGoalsOfType.
-func (s *nativeSourceResolutionSession) appendSourcePositionGoals(ref NativeSourceCallbackReference, inputs []NativeSourcePositionGoal) error {
+func (s *nativeSourceResolutionSession) appendSourcePositionGoals(read targetCallbackRead, inputs []NativeSourcePositionGoal) error {
 	ownedInputs := slices.Clone(inputs)
 	for i := range ownedInputs {
 		ownedInputs[i].SettlementValue = copyMapValue(inputs[i].SettlementValue)
@@ -374,17 +396,19 @@ func (s *nativeSourceResolutionSession) appendSourcePositionGoals(ref NativeSour
 	if !s.processing || s.runtime.NativeSourceSchedulerVersion != rules.NativeSourceSchedulerVersion || s.state.NativeSourceTurn.Scheduler == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	actual, pinned, err := currentSourceReferenceAndRules(*s.state, s.actor, ref.Callback)
-	if err != nil || !reflect.DeepEqual(actual, ref) {
-		return ErrNativeSourceFrameUnavailable
+	ref := read.ref
+	if !read.uninterrupted {
+		actual, pinned, err := currentSourceReferenceAndRules(*s.state, s.actor, ref.Callback)
+		if err != nil || actual != ref {
+			return ErrNativeSourceFrameUnavailable
+		}
+		read.pinned = pinned
 	}
 	if ref.Callback != NativeSourceCallbackExploreTargets && ref.Callback != NativeSourceCallbackSettleTargets && ref.Callback != NativeSourceCallbackMiscTargets {
 		return ErrNativeSourceFrameUnavailable
 	}
-	// No hook or write since currentSourceReferenceAndRules validated the
-	// entire scheduler. Candidate validation below remains independent.
-	if !rules.EqualRuntimeRules(pinned, s.runtime) {
-		if err := validateNativeSourceSchedulerState(*s.state, s.runtime); err != nil {
+	if !read.uninterrupted {
+		if err := read.checkSessionScheduler(s); err != nil {
 			return err
 		}
 	}

@@ -169,7 +169,7 @@ func (prep *nativeExploreStaticPreparation) settlementRange(ctx context.Context,
 
 // Get_Invalid precedes priority evaluation. Use the corrected observer-relative
 // city-growth ring (AI-001/020), not a hidden global SettleMap or stale city.
-func (s *nativeSourceResolutionSession) evaluateNativeSourceSettlementGoal(ref NativeSourceCallbackReference, goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy) (*NativeSourceGoalEvaluation, bool, error) {
+func (s *nativeSourceResolutionSession) evaluateNativeSourceSettlementGoal(boundsRead *goalBoundsRead, ref NativeSourceCallbackReference, goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy) (*NativeSourceGoalEvaluation, bool, error) {
 	frame, err := nativeSourceSettlementObservation(s.ctx, *s.state, s.actor, s.runtime)
 	if err != nil {
 		return nil, false, err
@@ -189,7 +189,7 @@ func (s *nativeSourceResolutionSession) evaluateNativeSourceSettlementGoal(ref N
 	if retail.SettlementExcludedByCurrentCity(frame.SettlementObservation, goal.X, goal.Y) {
 		return nil, true, s.ctx.Err()
 	}
-	evaluation, err := s.observeNativeSourceSettlementEvaluation(ref, goal, definition, frame)
+	evaluation, err := s.observeNativeSourceSettlementEvaluation(boundsRead, ref, goal, definition, frame)
 	if errors.Is(err, errNativeSettlementSiteUnscored) {
 		return nil, true, s.ctx.Err()
 	}
@@ -198,7 +198,7 @@ func (s *nativeSourceResolutionSession) evaluateNativeSourceSettlementGoal(ref N
 
 // Called only by the source BeginScheduler PRIMARY on an owned trial. Uses
 // retained Map output and current authorized settlement/choke facts.
-func (s *nativeSourceResolutionSession) observeNativeSourceSettlementEvaluation(ref NativeSourceCallbackReference, goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy, frame nativeSettlementCapture) (*NativeSourceGoalEvaluation, error) {
+func (s *nativeSourceResolutionSession) observeNativeSourceSettlementEvaluation(boundsRead *goalBoundsRead, ref NativeSourceCallbackReference, goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy, frame nativeSettlementCapture) (*NativeSourceGoalEvaluation, error) {
 	if err := s.ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -252,7 +252,7 @@ func (s *nativeSourceResolutionSession) observeNativeSourceSettlementEvaluation(
 		return nil, err
 	}
 	chokeUnknown := !known
-	bounds, known, err := OwnNativeSourceEmpireBounds(*s.state, s.actor)
+	bounds, known, err := boundsRead.own(s)
 	if err != nil {
 		return nil, err
 	}

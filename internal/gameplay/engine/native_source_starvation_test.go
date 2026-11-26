@@ -19,7 +19,7 @@ func TestCityBeginDefersStarvationLoss(t *testing.T) {
 			c.Population = pop
 			c.StarvationTurns = 0
 			session := enterNativeSourceCityTradeBegin(t, &s, r)
-			if err := session.runCityBeginEvent(); err != nil {
+			if err := session.runCityBeginEvent(callbackNeedsAdmission); err != nil {
 				t.Fatal(err)
 			}
 			c, _ = cityByID(s, "source")

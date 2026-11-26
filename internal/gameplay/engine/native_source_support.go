@@ -194,7 +194,7 @@ func nativeSourceActualSupportScience(state State, actor string, r *rules.Runtim
 	return int32(science), price, nil
 }
 
-func (s *nativeSourceResolutionSession) runSupportEvent() error {
+func (s *nativeSourceResolutionSession) runSupportEvent(read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -217,7 +217,7 @@ func (s *nativeSourceResolutionSession) runSupportEvent() error {
 	if err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackBeginSupport, s.actor); err != nil {
+	if err := read.compareOriginal(s, ref, NativeSourceCallbackBeginSupport, s.actor); err != nil {
 		return err
 	}
 	n := nationForID(trial.state, nationForPlayer(*trial.state, s.actor))

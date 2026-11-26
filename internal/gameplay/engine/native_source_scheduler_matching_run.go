@@ -7,9 +7,9 @@ import (
 // Drain the held scheduler event and its actual ProcessMatches FIFO successor.
 // Factory calls and physical execution stay outside this owned world. Return
 // the last separately publishable state even if later entry or matching fails.
-func (s *nativeSourceResolutionSession) runSchedulerMatchingPrefix() (*nativeMatchingDispatch, error) {
+func (s *nativeSourceResolutionSession) runSchedulerMatchingPrefix(read callbackInputRead) (*nativeMatchingDispatch, error) {
 	uninterrupted := s != nil && s.ctx == context.Background()
-	ref, err := s.beginSchedulerReference()
+	ref, err := s.beginSchedulerReference(read)
 	if err != nil {
 		return nil, err
 	}

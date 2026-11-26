@@ -30,11 +30,13 @@ func (s *nativeSourceResolutionSession) beginAfterPrivateWriter(state *State, di
 // scheduler's writer normalization. No factory, external poll, or scheduler
 // write intervened. Preserve ordinary validation of both FIFO states.
 func (s *nativeSourceResolutionSession) beginPrivateWriterSuccessor() error {
-	return beginSourceEventWithClone(s.state, func(h *NativeSourceTurnState) *NativeSourceTurnState {
-		next := cloneSourceTurnWithoutScheduler(h)
-		next.Scheduler = h.Scheduler
-		return next
-	}, s)
+	return beginSourceEventWithClone(s.state, clonePrivateWriterSuccessor, s)
+}
+
+func clonePrivateWriterSuccessor(h *NativeSourceTurnState) *NativeSourceTurnState {
+	next := cloneSourceTurnWithoutScheduler(h)
+	next.Scheduler = h.Scheduler
+	return next
 }
 
 func beginSourceEventWithClone(state *State, clone func(*NativeSourceTurnState) *NativeSourceTurnState, execution ...*nativeSourceResolutionSession) error {
@@ -184,7 +186,10 @@ func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, 
 	case NativeSourceEventCityPreProduction:
 		callback = NativeSourceCallbackCityPreProduction
 	case NativeSourceEventProcessMatches:
-		if err := nativeSourceUnrankedMatchInputs(*state, event.Actor, runtime); err != nil {
+		if err := nativeSourceMatchParticipantInputs(*state, event.Actor, runtime); err != nil {
+			return err
+		}
+		if err := admittedMatchRosterInputs(*state, event.Actor, runtime); err != nil {
 			return err
 		}
 		callback = NativeSourceCallbackProcessSquadChanges
@@ -217,7 +222,7 @@ func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, 
 		}
 		callback = NativeSourceCallbackConsiderNuclearWar
 	case NativeSourceEventAIFinishBegin:
-		if _, err := nativeSourceGovernorDemandInput(context.Background(), *state, event.Actor, runtime); err != nil {
+		if _, err := nativeSourceGovernorDemandInput(context.Background(), *state, event.Actor, runtime, schedulerAlreadyChecked); err != nil {
 			return err
 		}
 		callback = NativeSourceCallbackAIFinishBegin
@@ -261,7 +266,7 @@ func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, 
 		if !nativeSourcePlayerScriptsExclude(runtime, "ComputeMotivations") {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
-		facts, err := nativeSourceOwnMotivationFacts(context.Background(), *state, event.Actor, runtime)
+		facts, err := nativeSourceOwnMotivationFacts(context.Background(), *state, event.Actor, runtime, schedulerAlreadyChecked)
 		if err != nil {
 			return err
 		}

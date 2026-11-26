@@ -10,18 +10,18 @@ import (
 // only attaches hut positives to GoodyHut-enabled definitions. MaxEval/Exec do
 // not bound this creation stage. No unobserved global hut/choke scan is used.
 func (s *nativeSourceResolutionSession) checkMiscTargets() (bool, error) {
-	ref, cursor, err := s.targetCallback(NativeSourceCallbackMiscTargets)
-	if err != nil || cursor == nil {
+	read, err := s.targetCallback(NativeSourceCallbackMiscTargets)
+	if err != nil || read.cursor == nil {
 		return false, err
 	}
-	if err := validateNativeSourceSchedulerState(*s.state, s.runtime); err != nil {
+	if err := read.checkSessionScheduler(s); err != nil {
 		return false, err
 	}
 	program, err := s.runtime.NativeController.Program()
 	if err != nil {
 		return false, err
 	}
-	strategy, err := program.Strategy(cursor.CurrentStrategy.Base, cursor.CurrentStrategy.Overlays)
+	strategy, err := program.Strategy(read.cursor.CurrentStrategy.Base, read.cursor.CurrentStrategy.Overlays)
 	if err != nil {
 		return false, err
 	}
@@ -47,7 +47,7 @@ func (s *nativeSourceResolutionSession) checkMiscTargets() (bool, error) {
 		if !choke && !hut {
 			continue
 		}
-		count, err := nativeSourceActiveGoalCount(*s.state, s.actor, definition.Record.ID, s.runtime)
+		count, err := read.activeGoalCount(s, definition.Record.ID)
 		if err != nil {
 			return false, err
 		}
@@ -104,12 +104,12 @@ func (s *nativeSourceResolutionSession) checkMiscTargets() (bool, error) {
 	handler := *s
 	handler.state = &candidate
 	handler.processing = true
-	if err := handler.appendSourcePositionGoals(ref, inputs); err != nil {
+	if err := handler.appendSourcePositionGoals(read, inputs); err != nil {
 		return false, err
 	}
 	nextSequence := candidate.NativeSourceTurn.Scheduler.NextGoalSequence
 	attack, _ := program.Record("Goal", nativeFieldAttackGoal)
-	if err := handler.refreshNativeFieldObjective(ref, elements, attack); err != nil {
+	if err := handler.refreshNativeFieldObjective(read.ref, elements, attack); err != nil {
 		return false, err
 	}
 	if candidate.NativeSourceTurn.Scheduler.NextGoalSequence != nextSequence {

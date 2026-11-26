@@ -658,7 +658,7 @@ func positionNativeSourcePlanningAfterBegin(t *testing.T, state *State, actor st
 	if err := beginNativeSourceEvent(state); err != nil {
 		t.Fatal(err)
 	}
-	if err := session.runPollutionTurnEvent(); err != nil {
+	if err := session.runPollutionTurnEvent(callbackNeedsAdmission); err != nil {
 		t.Fatal(err)
 	}
 }

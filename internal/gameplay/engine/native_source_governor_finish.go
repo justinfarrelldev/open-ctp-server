@@ -196,11 +196,11 @@ func cloneNativeGovernorDemand(p *NativeGovernorDemandState) *NativeGovernorDema
 	next.Demand.GarrisonComplete = maps.Clone(p.Demand.GarrisonComplete)
 	return &next
 }
-func nativeSourceNeededTransport(state State, actor string, runtime *rules.RuntimeRules) (int32, bool, error) {
+func nativeSourceNeededTransport(ctx context.Context, state State, actor string, runtime *rules.RuntimeRules, read schedulerInputRead) (int32, bool, error) {
 	if state.NativeSourceTurn == nil || state.NativeSourceTurn.Scheduler == nil || state.NativeSourceTurn.Scheduler.NeededTransport == nil {
 		return 0, false, nil
 	}
-	if err := validateNativeSourceSchedulerState(state, runtime); err != nil {
+	if err := read.check(ctx, state, runtime); err != nil {
 		return 0, false, err
 	}
 	player, known := playerByIDValue(state, actor)
@@ -305,7 +305,7 @@ func validateNativeGovernorDemand(state State, cursor *NativeParticipantCursor, 
 	return nil
 }
 
-func nativeSourceGovernorDemandInput(ctx context.Context, state State, actor string, runtime *rules.RuntimeRules) (retail.GovernorDemandInput, error) {
+func nativeSourceGovernorDemandInput(ctx context.Context, state State, actor string, runtime *rules.RuntimeRules, read schedulerInputRead) (retail.GovernorDemandInput, error) {
 	var input retail.GovernorDemandInput
 	if !nativeSourcePlayerScriptsExclude(runtime, "AIFinishBeginTurn") {
 		return input, ErrNativeSourceTurnCallbacksUnavailable
@@ -336,7 +336,7 @@ func nativeSourceGovernorDemandInput(ctx context.Context, state State, actor str
 	if cursor == nil || cursor.GovernorNeededFreight == nil {
 		return input, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	transport, known, err := nativeSourceNeededTransport(state, actor, runtime)
+	transport, known, err := nativeSourceNeededTransport(ctx, state, actor, runtime, read)
 	if err != nil {
 		return input, err
 	}
@@ -510,7 +510,7 @@ func (s *nativeSourceResolutionSession) runGovernorFinishEvent() error {
 	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, NativeSourceCallbackAIFinishBegin)
+	ref, pinned, err := currentSourceReferenceAndRules(*trial.state, trial.actor, NativeSourceCallbackAIFinishBegin)
 	if err != nil {
 		return err
 	}
@@ -519,12 +519,17 @@ func (s *nativeSourceResolutionSession) runGovernorFinishEvent() error {
 		return err
 	}
 	player, _ := playerByIDValue(*trial.state, trial.actor)
+	read := schedulerNeedsCheck
+	if trial.ctx == context.Background() && rules.EqualRuntimeRules(pinned, trial.runtime) {
+		read = schedulerAlreadyChecked
+	}
 	if player.Controller == ControllerAI {
+		read = schedulerNeedsCheck
 		if err := trial.makeRoomForGovernorProduction(ids); err != nil {
 			return err
 		}
 	}
-	input, err := nativeSourceGovernorDemandInput(trial.ctx, *trial.state, trial.actor, trial.runtime)
+	input, err := nativeSourceGovernorDemandInput(trial.ctx, *trial.state, trial.actor, trial.runtime, read)
 	if err != nil {
 		return err
 	}

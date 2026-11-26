@@ -222,21 +222,21 @@ func validateNativeStrategicSelectionWithCatalog(state State, row NativeDiplomat
 	return nil
 }
 
-func (s *nativeSourceResolutionSession) checkStrategicSelection() error {
+func (s *nativeSourceResolutionSession) checkStrategicSelection(read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err
 	}
 	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) || !nativeSourcePlayerScriptsExclude(s.runtime, "NextStrategicState") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackStrategicDefense); err != nil {
+	if _, err := read.reference(s, NativeSourceCallbackStrategicDefense); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (s *nativeSourceResolutionSession) runStrategicSelectionEvent() error {
-	if err := s.checkStrategicSelection(); err != nil {
+func (s *nativeSourceResolutionSession) runStrategicSelectionEvent(read callbackInputRead) error {
+	if err := s.checkStrategicSelection(read); err != nil {
 		return err
 	}
 	before, err := captureGuardedWorld(*s.state, s.runtime)
@@ -342,7 +342,7 @@ func (trial *nativeSourceResolutionSession) continueStrategicSelection() error {
 	if err := trial.beginPrivateWriterSuccessor(); err != nil {
 		return err
 	}
-	if err := trial.checkStrategicSelection(); err != nil {
+	if err := trial.checkStrategicSelection(trial.callbackReaderAfterTurnAdmission(true)); err != nil {
 		return err
 	}
 	candidate := *trial.state

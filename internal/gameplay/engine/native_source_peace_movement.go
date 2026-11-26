@@ -8,7 +8,7 @@ import (
 // PlayerEvent104–125: PlayHap raw/peace cache calculation FIRST, then actual
 // player assassination timer expiry. The later ResetAllMovement handler owns
 // casualty resets (PlayerEvent248), NOT Pollution; no synthetic annual loop here.
-func (s *nativeSourceResolutionSession) runPeaceMovementEvent() error {
+func (s *nativeSourceResolutionSession) runPeaceMovementEvent(read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -20,7 +20,7 @@ func (s *nativeSourceResolutionSession) runPeaceMovementEvent() error {
 	if e == nil || e.Kind != NativeSourceEventPeaceMovement || e.Actor != s.actor || f.SelectedActor != s.actor || f.Pause != "" {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackPeaceMovement)
+	ref, err := read.reference(s, NativeSourceCallbackPeaceMovement)
 	if err != nil {
 		return err
 	}

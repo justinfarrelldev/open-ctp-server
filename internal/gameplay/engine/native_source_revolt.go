@@ -106,9 +106,6 @@ func (s *nativeSourceResolutionSession) runRevoltEvent() error {
 	if err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*trial.state, ref, NativeSourceCallbackAttemptRevolt, trial.actor); err != nil {
-		return err
-	}
 	n := nationForID(trial.state, nationForPlayer(*trial.state, s.actor))
 	// Domestic unrest uses the city's first-pass riot roll. No synthetic
 	// rebel player or omniscient neighbor selection is needed for this policy.
@@ -129,7 +126,7 @@ func (s *nativeSourceResolutionSession) runRevoltEvent() error {
 // PlayerEvent.cpp264–272 is literally an empty primary callback. Do not run
 // Gaia::CanStartCountdown/ProcessMatches, a legacy science victory, or a year
 // from here. Scripts are a separate real source branch and cannot be skipped.
-func (s *nativeSourceResolutionSession) runLiteralBeginEndGameEvent() error {
+func (s *nativeSourceResolutionSession) runLiteralBeginEndGameEvent(read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -139,7 +136,7 @@ func (s *nativeSourceResolutionSession) runLiteralBeginEndGameEvent() error {
 	if !nativeSourcePlayerScriptsExclude(s.runtime, "BeginTurnEndGame") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackBeginEndGame); err != nil {
+	if _, err := read.reference(s, NativeSourceCallbackBeginEndGame); err != nil {
 		return err
 	}
 	return s.finishCurrentSourceEvent()

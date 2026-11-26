@@ -109,7 +109,7 @@ func TestDispatcherEntryAfterPrivateWriter(t *testing.T) {
 func TestPrivatePhaseWriterDoesNotPublishTrialAliases(t *testing.T) {
 	s := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
 	old := s.state.NativeSourceTurn
-	if err := s.runPhaseTailCallbacks(); err != nil {
+	if err := s.runPhaseTailCallbacks(callbackNeedsAdmission); err != nil {
 		t.Fatal(err)
 	}
 	idle := s.state.NativeSourceTurn.Scheduler.Slots[31].Work

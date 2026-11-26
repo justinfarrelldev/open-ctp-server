@@ -6,18 +6,18 @@ package engine
 // missing old bounds are not an empty proof. The selected canonical scheduler
 // consumes positive observed scoring cohorts; older selectors remain unchanged.
 func (s *nativeSourceResolutionSession) checkSettleTargets() (bool, error) {
-	ref, cursor, err := s.targetCallback(NativeSourceCallbackSettleTargets)
+	read, err := s.targetCallback(NativeSourceCallbackSettleTargets)
 	if err != nil {
 		return false, err
 	}
-	bounds, known, err := OwnNativeSourceEmpireBounds(*s.state, s.actor)
+	bounds, known, err := readAdmittedEmpireBounds(*s.state, s.actor, read.pinned)
 	if err != nil || !known {
 		return false, err
 	}
 	inputs := []NativeSourcePositionGoal{}
 	if bounds.Initialized {
 		var available bool
-		inputs, available, err = s.observedSettleTargets(bounds, cursor)
+		inputs, available, err = s.observedSettleTargets(bounds, read)
 		if err != nil || !available {
 			return false, err
 		}
@@ -27,7 +27,7 @@ func (s *nativeSourceResolutionSession) checkSettleTargets() (bool, error) {
 		handler := *s
 		handler.state = &candidate
 		handler.processing = true
-		if err := handler.appendSourcePositionGoals(ref, inputs); err != nil {
+		if err := handler.appendSourcePositionGoals(read, inputs); err != nil {
 			return false, err
 		}
 	}

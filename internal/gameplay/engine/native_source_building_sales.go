@@ -10,24 +10,20 @@ import (
 // global tails before Begin returns. Only the genuine source0 ROBOT takes the
 // random loop; non0/human skips do not require irrelevant building capabilities.
 func (s *nativeSourceResolutionSession) checkBeginSales() (bool, error) {
-	_, cursor, err := s.targetCallback(NativeSourceCallbackBeginSales)
-	if err != nil || cursor == nil {
+	read, err := s.targetCallback(NativeSourceCallbackBeginSales)
+	if err != nil || read.cursor == nil {
 		return false, err
 	}
 	player, known := playerByIDValue(*s.state, s.actor)
 	if !known || player.NativeIndex == nil {
 		return false, ErrNativeSourceFrameUnavailable
 	}
-	return s.finishBeginSales(*player.NativeIndex == 0 && player.Controller == ControllerAI)
-}
-
-// Shared actual below-selection body. Only checkBeginSales chooses the source0
-// robot branch in production. Body tests may exercise the RNG/FIFO transaction
-// on a genuine bound Begin without pretending neutral0 is first in a new game.
-func (s *nativeSourceResolutionSession) finishBeginSales(selectSales bool) (bool, error) {
-	_, cursor, err := s.targetCallback(NativeSourceCallbackBeginSales)
-	if err != nil || cursor == nil {
-		return false, err
+	selectSales := *player.NativeIndex == 0 && player.Controller == ControllerAI
+	if !read.uninterrupted {
+		read, err = s.targetCallback(NativeSourceCallbackBeginSales)
+		if err != nil || read.cursor == nil {
+			return false, err
+		}
 	}
 	if s.state.NativePhysicalOrderError != nil {
 		return false, s.state.NativePhysicalOrderError

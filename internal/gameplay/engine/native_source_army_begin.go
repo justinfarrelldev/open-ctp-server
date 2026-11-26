@@ -156,7 +156,7 @@ func nativeSourceArmyBeginInputs(state State, event NativeSourceEvent, runtime *
 	}
 	return validateNativePlayerArmyBegin(state, cursor, runtime)
 }
-func (s *nativeSourceResolutionSession) runArmyBeginEvent() error {
+func (s *nativeSourceResolutionSession) runArmyBeginEvent(read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -170,7 +170,7 @@ func (s *nativeSourceResolutionSession) runArmyBeginEvent() error {
 	if err := nativeSourceArmyBeginInputs(*s.state, *p.Current, s.runtime); err != nil {
 		return err
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackBeginArmy)
+	ref, err := read.reference(s, NativeSourceCallbackBeginArmy)
 	if err != nil {
 		return err
 	}

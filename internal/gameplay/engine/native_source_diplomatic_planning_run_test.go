@@ -50,7 +50,7 @@ func TestDiplomaticPlanningRunCaptured(t *testing.T) {
 				s.ctx = context.WithValue(context.Background(), struct{}{}, true)
 				ref.ctx = s.ctx
 			}
-			err := ref.runMotivationsWithStrategy(false)
+			err := ref.runMotivationsWithStrategy(false, callbackNeedsAdmission)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -58,9 +58,9 @@ func TestDiplomaticPlanningRunCaptured(t *testing.T) {
 				if err = beginNativeSourceEvent(ref.state, &ref); err != nil {
 					t.Fatal(err)
 				}
-				err = ref.runStrategicSelectionEvent()
+				err = ref.runStrategicSelectionEvent(callbackNeedsAdmission)
 			}
-			actual := s.runDiplomaticPlanningEvents()
+			actual := s.runDiplomaticPlanningEvents(callbackNeedsAdmission)
 			if (err != nil) != (mode == "strategy-exhausted") || (actual == nil) != (err == nil) || err != nil && err.Error() != actual.Error() || !reflect.DeepEqual(*s.state, root) {
 				t.Fatal("full world or error differs", err, actual)
 			}
@@ -72,7 +72,7 @@ func TestPrivateStrategyEntryRetainsSchedulerOnLateFailure(t *testing.T) {
 	s := motivationRunCapture(t)
 	s.state.NativeSourceTurn.Generation = math.MaxUint64 - 21
 	s.state.NativeSourceTurn.Events.Current.CallbackFrameGeneration = s.state.NativeSourceTurn.Generation
-	if err := s.runMotivationsWithStrategy(false); err != nil {
+	if err := s.runMotivationsWithStrategy(false, callbackNeedsAdmission); err != nil {
 		t.Fatal(err)
 	}
 	before := s.state.NativeSourceTurn
@@ -94,10 +94,10 @@ func BenchmarkDiplomaticPlanningRun(b *testing.B) {
 				s := *base
 				root := *base.state
 				s.state = &root
-				err := s.runMotivationsWithStrategy(name == "joined")
+				err := s.runMotivationsWithStrategy(name == "joined", callbackNeedsAdmission)
 				if err == nil && name == "separate" {
 					if err = beginNativeSourceEvent(s.state, &s); err == nil {
-						err = s.runStrategicSelectionEvent()
+						err = s.runStrategicSelectionEvent(callbackNeedsAdmission)
 					}
 				}
 				if err != nil {
