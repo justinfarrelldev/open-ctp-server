@@ -17,13 +17,7 @@ import (
 // avoids both inventing score history and reading unnecessary foreign state.
 // The non-client FinishBuildPhase TAIL insertion is mandatory and observable.
 func (s *nativeSourceResolutionSession) runPhaseTailCallbacks(read callbackInputRead) error {
-	if err := s.checkRoots(); err != nil {
-		return err
-	}
-	// The old handler validated its normalized trial reference against the raw
-	// source. Bind that source by value before borrowed Err can change it.
-	ref, refErr := s.enteredPhaseTailReference(read)
-	return s.runOwnedCallbacks(readOnlyRuntimeForState, func(trial *nativeSourceResolutionSession) error { return trial.runPhaseTailsInTrial(ref, refErr) })
+	return s.runPrivateFIFO(privatePhaseTails, read)
 }
 
 func (s *nativeSourceResolutionSession) enteredPhaseTailReference(read callbackInputRead) (NativeSourceCallbackReference, error) {

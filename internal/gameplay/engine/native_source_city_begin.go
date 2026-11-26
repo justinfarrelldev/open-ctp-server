@@ -50,10 +50,9 @@ func nativeSourceCityBeginInputs(s State, event NativeSourceEvent, r *rules.Runt
 }
 
 func (s *nativeSourceResolutionSession) runCityBeginEvent(read callbackInputRead) error {
-	trial, check, err := s.ownedCallbackTrial()
-	if err != nil {
-		return err
-	}
+	return s.runPrivateFIFO(privateCityBegin, read)
+}
+func (s *nativeSourceResolutionSession) cityBeginInTrial(trial *nativeSourceResolutionSession, read callbackInputRead) error {
 	if !s.processing || trial.state.NativeSourceTurn.Events.Current == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -225,10 +224,6 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent(read callbackInputRead
 	if err = validateNativeCityTurnState(*trial.state, *city, trial.runtime); err != nil {
 		return err
 	}
-	if err = check(); err != nil {
-		return err
-	}
-	*s.state = *trial.state
 	return nil
 }
 
@@ -338,10 +333,9 @@ func nativeSourceFundedSettlerWaitsForCitizen(state State, city City, r *rules.R
 }
 
 func (s *nativeSourceResolutionSession) runUnfundedOrEmptyBuildFrontEvent(read callbackInputRead) error {
-	trial, check, err := s.ownedCallbackTrial()
-	if err != nil {
-		return err
-	}
+	return s.runPrivateFIFO(privateBuildFront, read)
+}
+func (s *nativeSourceResolutionSession) buildFrontInTrial(trial *nativeSourceResolutionSession, read callbackInputRead) error {
 	if !s.processing || trial.state.NativeSourceTurn.Events.Current == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -416,10 +410,6 @@ func (s *nativeSourceResolutionSession) runUnfundedOrEmptyBuildFrontEvent(read c
 	if err = trial.finishOwnedEvent(); err != nil {
 		return err
 	}
-	if err = check(); err != nil {
-		return err
-	}
-	*s.state = *trial.state
 	return nil
 }
 

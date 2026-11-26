@@ -47,3 +47,18 @@ func TestConsecutiveCallbackRunSharesOnlyVerifiedRules(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func (s *nativeSourceResolutionSession) runOwnedCallbacks(load func(State) (*rules.RuntimeRules, error), run func(*nativeSourceResolutionSession) error) error {
+	trial, unchanged, err := s.callbackTrialWithRules(load)
+	if err != nil {
+		return err
+	}
+	if err := run(trial); err != nil {
+		return err
+	}
+	if err := unchanged(); err != nil {
+		return err
+	}
+	*s.state = *trial.state
+	return nil
+}

@@ -62,16 +62,12 @@ func nativeSourceUnitVisionInputs(state State, event NativeSourceEvent, r *rules
 	return nil
 }
 func (s *nativeSourceResolutionSession) runUnitVisionEvents() error {
-	trial, checkOwned, err := s.ownedCallbackTrial()
-	if err != nil {
-		return err
-	}
-	if !s.processing {
-		return ErrNativeSourceFrameUnavailable
-	}
+	return s.runPrivateFIFO(privateVision, callbackNeedsAdmission)
+}
+func (trial *nativeSourceResolutionSession) runVisionInTrial() error {
 	// Player::BeginTurnEnemyUnits enqueues a contiguous FIFO run. No vision
-	// handler yields a policy body or exposes the trial to the caller. Own and
-	// guard the world once, but enter, bind and finish each real event in order.
+	// handler yields a policy body or exposes the trial to the caller. Own the
+	// world once, but enter, bind and finish each real event in order.
 	if err := validateNativeSourceTurn(*trial.state, trial.runtime); err != nil {
 		return err
 	}
@@ -79,14 +75,7 @@ func (s *nativeSourceResolutionSession) runUnitVisionEvents() error {
 	if visionSchedulerHistoryStable(*trial.state) {
 		history = &visionSchedulerFrontier{runtime: trial.runtime, world: trial.state, admitted: trial.state.NativeSourceTurn}
 	}
-	if err := trial.drainValidatedVisionRun(history); err != nil {
-		return err
-	}
-	if err = checkOwned(); err != nil {
-		return err
-	}
-	*s.state = *trial.state
-	return nil
+	return trial.drainValidatedVisionRun(history)
 }
 
 // Only called inside the owned trial, after validation of its first Current.

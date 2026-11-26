@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"reflect"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -31,21 +32,12 @@ func (s *nativeSourceResolutionSession) callbackTrialWithRules(load func(State) 
 	traceBefore := State{}
 	copyAIObservationTrace(&traceBefore, *s.state)
 	actor := s.actor
-	owned, err := copyOwnedStateFields(*s.state)
+	owned, actual, err := s.copyCallbackInputs(load)
 	if err != nil {
 		return nil, nil, err
-	}
-	copyAIObservationTrace(&owned, *s.state)
-	actual, err := load(owned)
-	if err != nil {
-		return nil, nil, err
-	}
-	if actual == nil || !rules.EqualRuntimeRules(actual, s.runtime) {
-		return nil, nil, ErrNativeSourceFrameUnavailable
 	}
 	trial := *s
-	trial.state = &owned
-	trial.runtime = actual
+	trial.state, trial.runtime = owned, actual
 	if err = s.check(); err != nil {
 		return nil, nil, err
 	}
@@ -68,22 +60,93 @@ func (s *nativeSourceResolutionSession) callbackTrialWithRules(load func(State) 
 	return &trial, check, nil
 }
 
-// Keep non-yielding callback steps in one owned transaction. A step may write
-// only the trial; it must not call a borrowed factory or retain the trial
-// after publication. At former copy boundaries renew every written branch
-// whose codec can reject or change the representation.
-// Only runs that cannot publish or write nested runtime values may select
-// readOnlyRuntimeForState. Other runs receive detached compiled rules.
-func (s *nativeSourceResolutionSession) runOwnedCallbacks(load func(State) (*rules.RuntimeRules, error), run func(*nativeSourceResolutionSession) error) error {
-	trial, unchanged, err := s.callbackTrialWithRules(load)
+func (s *nativeSourceResolutionSession) copyCallbackInputs(load func(State) (*rules.RuntimeRules, error)) (*State, *rules.RuntimeRules, error) {
+	owned, err := copyOwnedStateFields(*s.state)
+	if err != nil {
+		return nil, nil, err
+	}
+	copyAIObservationTrace(&owned, *s.state)
+	actual, err := load(owned)
+	if err != nil {
+		return nil, nil, err
+	}
+	if actual == nil || !rules.EqualRuntimeRules(actual, s.runtime) {
+		return nil, nil, ErrNativeSourceFrameUnavailable
+	}
+	return &owned, actual, nil
+}
+
+// Selected by the handler, never by a decoded event. Only these four bodies
+// can execute between the copy and publication. They do not call a factory,
+// consume an ID/clock/RNG source, or retain the trial. Queue insertion during
+// processing enqueues only; it cannot enter the nested dispatcher.
+type privateFIFOBody uint8
+
+const (
+	privateVision privateFIFOBody = iota + 1
+	privatePhaseTails
+	privateCityBegin
+	privateBuildFront
+)
+
+func (s *nativeSourceResolutionSession) runPrivateFIFO(body privateFIFOBody, read callbackInputRead) error {
+	if err := s.checkRoots(); err != nil {
+		return err
+	}
+	load := runtimeRulesForState
+	var phaseRef NativeSourceCallbackReference
+	var phaseErr error
+	if body == privatePhaseTails {
+		// Bind the raw reference before normalization or a borrowed Err call.
+		phaseRef, phaseErr = s.enteredPhaseTailReference(read)
+		load = readOnlyRuntimeForState
+	}
+	var trial *nativeSourceResolutionSession
+	var unchanged func() error
+	trace := s.state.AIObservationTrace
+	// Active body scopes contain execution-only pointers, not detached wire fields.
+	inactiveTrace := trace == nil || trace.nuclearExecution == nil && trace.physicalRecorder == nil && trace.nativeReplyDate == nil
+	if s.ctx == context.Background() && s.processing && inactiveTrace && s.state.NativePhysicalOrderError == nil {
+		// A successful codec copy implies the typed world encodes. The effective
+		// runtime must equal the graph compiled from its normalized pin. On any
+		// failure repeat guarded ingress: snapshot marshal errors come first there.
+		owned, actual, err := s.copyCallbackInputs(load)
+		if err == nil && reflect.DeepEqual(owned.AIObservationTrace, s.state.AIObservationTrace) {
+			// Construct a session without borrowed sources or private execution roots.
+			// The original is consulted only for raw city callback reference admission.
+			trial = &nativeSourceResolutionSession{state: owned, runtime: actual, ctx: context.Background(), actor: s.actor, purpose: s.purpose, processing: true}
+		}
+	}
+	if trial == nil {
+		var err error
+		trial, unchanged, err = s.callbackTrialWithRules(load)
+		if err != nil {
+			return err
+		}
+	}
+	var err error
+	switch body {
+	case privateVision:
+		if !s.processing {
+			return ErrNativeSourceFrameUnavailable
+		}
+		err = trial.runVisionInTrial()
+	case privatePhaseTails:
+		err = trial.runPhaseTailsInTrial(phaseRef, phaseErr)
+	case privateCityBegin:
+		err = s.cityBeginInTrial(trial, read)
+	case privateBuildFront:
+		err = s.buildFrontInTrial(trial, read)
+	default:
+		return ErrNativeSourceFrameUnavailable
+	}
 	if err != nil {
 		return err
 	}
-	if err := run(trial); err != nil {
-		return err
-	}
-	if err := unchanged(); err != nil {
-		return err
+	if unchanged != nil {
+		if err := unchanged(); err != nil {
+			return err
+		}
 	}
 	*s.state = *trial.state
 	return nil
