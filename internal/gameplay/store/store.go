@@ -43,7 +43,7 @@ const PendingTakeoversQuery = `SELECT
 	state.game_id,
 	state.revision,
 	player.value->>'id' AS player_id
-FROM world_turn_states AS state
+FROM gameplay_timer_sections AS state
 JOIN games ON games.id = state.game_id
 CROSS JOIN LATERAL jsonb_array_elements(state.canonical_state_json->'players') AS player(value)
 WHERE state.state_schema_version = 1
@@ -57,7 +57,7 @@ const DueLongTurnDeadlinesQuery = `SELECT
 	revision,
 	canonical_state_json #>> '{policy,deadline,player_id}' AS player_id,
 	(canonical_state_json #>> '{policy,deadline,at_unix}')::bigint AS deadline_at
-FROM world_turn_states
+FROM gameplay_timer_sections
 WHERE state_schema_version = 1
 	AND canonical_state_json #>> '{phase,mode}' = 'long_turn'
 	AND (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint <= $1
@@ -69,7 +69,7 @@ const DueGameplayDeadlinesQuery = `SELECT game_id, revision,
  canonical_state_json #>> '{policy,deadline,player_id}' AS player_id,
  (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint AS deadline_at,
  COALESCE((canonical_state_json #>> '{policy,deadline,planning_turn}')::int,0) AS planning_turn
- FROM world_turn_states WHERE state_schema_version = 1
+ FROM gameplay_timer_sections WHERE state_schema_version = 1
  AND COALESCE(canonical_state_json #>> '{terminal,ended}','false') = 'false'
  AND (canonical_state_json #>> '{phase,mode}' = 'long_turn' OR
  (canonical_state_json #>> '{phase,mode}' IN ('hybrid','simultaneous') AND
@@ -98,7 +98,7 @@ const aiSchedulingSelect = `SELECT
 		'terminal', state.canonical_state_json->'terminal'
 	)::text AS canonical_state_json,
  COALESCE(state.canonical_state_json #>> '{native_source_turn,events,selected_actor}','') AS native_selected_actor
-FROM world_turn_states AS state
+FROM gameplay_scheduling_sections AS state
 JOIN games ON games.id = state.game_id
 WHERE state.state_schema_version = 1
 	AND games.status = 'started'`

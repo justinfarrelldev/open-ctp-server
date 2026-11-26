@@ -12,6 +12,7 @@ BEGIN
  PERFORM public.gameplay_apply_state_parts(9100, '{"delete":[{"section":"units","member":"id:u"}],"set":[{"section":"units","member":"","manifest":true,"payload":[]}]}');
  IF public.gameplay_read_state_parts(9100)->'units' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'last member removal lost the empty collection'; END IF;
  DELETE FROM public.gameplay_state_parts WHERE game_id=9100 AND section='tiles' AND member='id:t';
+ IF (SELECT canonical_state_json FROM public.gameplay_scheduling_sections WHERE game_id=9100) IS DISTINCT FROM '{}'::jsonb THEN RAISE EXCEPTION 'scheduling read touched or returned unrelated entities'; END IF;
  BEGIN
    PERFORM public.gameplay_read_state_parts(9100);
    RAISE EXCEPTION 'missing persisted entity was silently treated as absent';

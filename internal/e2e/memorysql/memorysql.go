@@ -19,7 +19,7 @@ const dueGameplayDeadlinesSQL = `SELECT game_id, revision,
  canonical_state_json #>> '{policy,deadline,player_id}' AS player_id,
  (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint AS deadline_at,
  COALESCE((canonical_state_json #>> '{policy,deadline,planning_turn}')::int,0) AS planning_turn
- FROM world_turn_states WHERE state_schema_version = 1
+ FROM gameplay_timer_sections WHERE state_schema_version = 1
  AND COALESCE(canonical_state_json #>> '{terminal,ended}','false') = 'false'
  AND (canonical_state_json #>> '{phase,mode}' = 'long_turn' OR
  (canonical_state_json #>> '{phase,mode}' IN ('hybrid','simultaneous') AND
@@ -167,7 +167,7 @@ func (c *conn) query(query string, args []driver.NamedValue) (driver.Rows, error
 	switch normalized {
 	case normalize(aiSchedulingSQL + " ORDER BY state.game_id ASC"), normalize(aiSchedulingSQL + " AND state.game_id = $1"):
 		return c.aiSchedulingRows(len(args) > 0, args)
-	case "select state.game_id, state.revision, player.value->>'id' as player_id from world_turn_states as state join games on games.id = state.game_id cross join lateral jsonb_array_elements(state.canonical_state_json->'players') as player(value) where state.state_schema_version = 1 and games.status = 'started' and coalesce(player.value->>'controller', '') = 'human' and coalesce(player.value->>'takeover_pending', 'false') = 'true' order by state.game_id asc, player_id asc":
+	case "select state.game_id, state.revision, player.value->>'id' as player_id from gameplay_timer_sections as state join games on games.id = state.game_id cross join lateral jsonb_array_elements(state.canonical_state_json->'players') as player(value) where state.state_schema_version = 1 and games.status = 'started' and coalesce(player.value->>'controller', '') = 'human' and coalesce(player.value->>'takeover_pending', 'false') = 'true' order by state.game_id asc, player_id asc":
 		values := make([][]driver.Value, 0)
 		for gameID, turn := range c.store.turns {
 			game, ok := c.store.games[gameID]
@@ -203,7 +203,7 @@ func (c *conn) query(query string, args []driver.NamedValue) (driver.Rows, error
 			return values[i][2].(string) < values[j][2].(string)
 		})
 		return &rows{columns: []string{"game_id", "revision", "player_id"}, values: values}, nil
-	case normalize(dueGameplayDeadlinesSQL), "select game_id, revision, canonical_state_json #>> '{policy,deadline,player_id}' as player_id, (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint as deadline_at from world_turn_states where state_schema_version = 1 and canonical_state_json #>> '{phase,mode}' = 'long_turn' and (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint <= $1 order by deadline_at asc, game_id asc":
+	case normalize(dueGameplayDeadlinesSQL), "select game_id, revision, canonical_state_json #>> '{policy,deadline,player_id}' as player_id, (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint as deadline_at from gameplay_timer_sections where state_schema_version = 1 and canonical_state_json #>> '{phase,mode}' = 'long_turn' and (canonical_state_json #>> '{policy,deadline,at_unix}')::bigint <= $1 order by deadline_at asc, game_id asc":
 		gameplay := normalized == normalize(dueGameplayDeadlinesSQL)
 		columns := []string{"game_id", "revision", "player_id", "deadline_at"}
 		if gameplay {
