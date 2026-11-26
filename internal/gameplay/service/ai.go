@@ -193,28 +193,14 @@ func participantInputFromSnapshot(ctx context.Context, state engine.State, gameI
 		}
 	}
 	if input.SourceCallback != nil && input.SourceCallback.Callback == engine.NativeSourceCallbackMatchResources {
-		input.NativeRefuelOpportunity, err = engine.OwnNativeSourceRefuelOpportunity(state, playerID)
+		options, err := engine.OwnNativeSourceMatchOptions(state, playerID)
 		if err != nil {
 			return ai.ControllerInput{}, err
 		}
-		if input.NativeRefuelOpportunity == nil {
-			input.NativeBombardOpportunity, err = engine.OwnNativeSourceBombardOpportunity(state, playerID)
-			if err != nil {
-				return ai.ControllerInput{}, err
-			}
-		}
-		if input.NativeRefuelOpportunity == nil && input.NativeBombardOpportunity == nil {
-			input.NativeStrategicOpportunity, err = engine.OwnNativeStrategicOpportunity(state, playerID)
-			if err != nil {
-				return ai.ControllerInput{}, err
-			}
-		}
-		if input.NativeStrategicOpportunity == nil && input.NativeRefuelOpportunity == nil && input.NativeBombardOpportunity == nil {
-			input.NativeMatchingTask, err = engine.OwnNativeSourceMatchingTask(state, playerID)
-			if err != nil {
-				return ai.ControllerInput{}, err
-			}
-		}
+		input.NativeRefuelOpportunity = options.Refuel
+		input.NativeBombardOpportunity = options.Bombard
+		input.NativeStrategicOpportunity = options.Strategic
+		input.NativeMatchingTask = options.Task
 	}
 	if input.SourceCallback != nil && input.SourceCallback.Callback == engine.NativeSourceCallbackDiplomaticSelect {
 		input.NativeWarDeclaration, err = engine.OwnNativeSourceWarDeclaration(ctx, state, *input.SourceCallback)

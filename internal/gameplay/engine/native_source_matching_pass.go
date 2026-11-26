@@ -772,6 +772,11 @@ func currentNativeSourceMatchingTask(state State, actor string, expected *Native
 	if expected != nil && *expected != ref {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
+	return matchingTaskAtCallback(state, ref, r)
+}
+
+func matchingTaskAtCallback(state State, ref NativeSourceCallbackReference, r *rules.RuntimeRules) (*NativeSourceMatchingTask, error) {
+	actor := ref.Actor
 	player, known := playerByIDValue(state, actor)
 	registry := state.NativeSourceTurn.Scheduler
 	if registry == nil || !known || player.NativeIndex == nil || *player.NativeIndex < 0 || *player.NativeIndex >= len(registry.Slots) {
