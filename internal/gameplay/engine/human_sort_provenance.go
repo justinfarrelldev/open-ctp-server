@@ -449,12 +449,20 @@ func nativeSourceHumanSortWaitingPass(state State, ref NativeSourceCallbackRefer
 // movement permissions, budgets and paths independently. The cache is private
 // to this synchronous call; caller-controlled contexts get fresh facts.
 type nativeHumanSortRoutePreparation struct {
-	index *movementSpatialIndex
+	// routeObservation copies all tile IDs and coordinates into a private slice.
+	// Even a borrowed Err cannot edit these keys through the provenance graph.
+	geometryOnly bool
+	geometry     *movementRouteGeometry
+	index        *movementSpatialIndex
 }
 
 func (p *nativeHumanSortRoutePreparation) spatialIndex(observation State, actor string, r *rules.RuntimeRules) *movementSpatialIndex {
 	if p == nil {
 		return prepareMovementSpatialIndex(observation, actor, r)
+	}
+	if p.geometryOnly {
+		p.geometry = prepareMovementRouteGeometry(observation, p.geometry)
+		return prepareMovementSpatialIndexWithGeometry(observation, actor, r, p.geometry)
 	}
 	if p.index == nil {
 		p.index = prepareMovementSpatialIndex(observation, actor, r)
@@ -671,7 +679,7 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 	}
 	var replayRefs *nativeSchedulerReferenceValidator
 	var explore *nativeExploreStaticPreparation
-	var routing *nativeHumanSortRoutePreparation
+	routing := nativeHumanSortRoutePreparation{geometryOnly: ctx != context.Background()}
 	cached := read.cached
 	// Background replay has no caller callbacks between goals. A live context
 	// can run caller code (even via Err), so retain its fresh per-goal reads.
@@ -681,7 +689,6 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 		explore = &nativeExploreStaticPreparation{runtime: r, rulesHash: state.Rules.ContentHash, scanProgram: program, program: program, goalPolicies: policies}
 		explore.bindComposedStrategy(program, p.Strategy, strategy)
 		explore.goals = budgets
-		routing = &nativeHumanSortRoutePreparation{}
 	}
 	var goals []retail.AllocationGoal
 	var bids []retail.AllocationBid
@@ -745,7 +752,7 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 			continue
 		}
 		for _, squad := range input.Squads {
-			bid, fresh, err := nativeSourceHumanObservedBid(ctx, read.observation, read.visible, p, g, squad, d, strategy, r, routing)
+			bid, fresh, err := nativeSourceHumanObservedBid(ctx, read.observation, read.visible, p, g, squad, d, strategy, r, &routing)
 			if err != nil {
 				return fmt.Errorf("retained human source bid %s/%s: %w", g.TypeID, squad.ID, err)
 			}
@@ -772,7 +779,7 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 	if !reflect.DeepEqual(goals, input.Goals) || !reflect.DeepEqual(bids, input.Bids) || !reflect.DeepEqual(strengths, input.FreshStrengths) {
 		return fmt.Errorf("human Sort source input differs goals=%v bids=%v strengths=%v: %w", reflect.DeepEqual(goals, input.Goals), reflect.DeepEqual(bids, input.Bids), reflect.DeepEqual(strengths, input.FreshStrengths), ErrNativeSourceFrameUnavailable)
 	}
-	if routing != nil && cached == nil && len(bids) > 0 {
+	if ctx == context.Background() && cached == nil && len(bids) > 0 {
 		bidInputs.remember(bids, strengths)
 	}
 	return ctx.Err()

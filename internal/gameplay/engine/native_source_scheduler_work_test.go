@@ -75,6 +75,23 @@ func TestNativeSourceHumanSortRoutePreparationIsLocalToOneReplay(t *testing.T) {
 	}
 }
 
+func TestCancellableHistoricalRouteSharesOnlyGeometry(t *testing.T) {
+	s := State{Tiles: []Tile{{ID: "a"}, {ID: "b", X: 1}}, Cities: []City{{TileID: "a", OwnerID: "old"}}}
+	prep := nativeHumanSortRoutePreparation{geometryOnly: true}
+	a := prep.spatialIndex(s, "own", nil)
+	s.Cities[0].OwnerID = "new"
+	b := prep.spatialIndex(s, "own", nil)
+	if a == b || a.geometry != b.geometry || a.cityOwners["a"] != "old" || b.cityOwners["a"] != "new" {
+		t.Fatal("must reuse only detached coordinates")
+	}
+	s.Tiles = slices.Clone(s.Tiles)
+	s.Tiles[0].ID = "replacement"
+	c := prep.spatialIndex(s, "own", nil)
+	if c.geometry == b.geometry || c.tiles[c.byID["replacement"]].ID != "replacement" {
+		t.Fatal("reused different projection geometry")
+	}
+}
+
 func TestNativeSourceHumanSortProvenanceReplayErrors(t *testing.T) {
 	state, runtime := nativeSchedulerWorkCapture(t)
 	var slot *NativeSourceSchedulerSlot
