@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
@@ -59,7 +60,7 @@ func nativeSourceUnitVisionInputs(state State, event NativeSourceEvent, r *rules
 	}
 	return nil
 }
-func (s *nativeSourceResolutionSession) runUnitVisionEvent() error {
+func (s *nativeSourceResolutionSession) runUnitVisionEvents() error {
 	trial, checkOwned, err := s.ownedCallbackTrial()
 	if err != nil {
 		return err
@@ -67,6 +68,44 @@ func (s *nativeSourceResolutionSession) runUnitVisionEvent() error {
 	if !s.processing {
 		return ErrNativeSourceFrameUnavailable
 	}
+	// Player::BeginTurnEnemyUnits enqueues a contiguous FIFO run. No vision
+	// handler yields a policy body or exposes the trial to the caller. Own and
+	// guard the world once, but enter, bind and finish each real event in order.
+	for {
+		if err := trial.applyCurrentVisionEvent(); err != nil {
+			return err
+		}
+		p := trial.state.NativeSourceTurn.Events
+		if len(p.Queue) == 0 || (p.Queue[0].Kind != NativeSourceEventUnitVision && p.Queue[0].Kind != NativeSourceEventCityVision) {
+			break
+		}
+		if err := trial.check(); err != nil {
+			return err
+		}
+		if trial.purpose == nativeParticipantConstructCity || p.SelectedActor != trial.actor || p.Pause != "" || NativeSourceProposalWaiting(*trial.state, trial.actor) {
+			break // Return control to the dispatcher at its normal stop boundary.
+		}
+		if err := beginNativeSourceEvent(trial.state, trial); err != nil {
+			return err
+		}
+		// Entry and completion replace the header, including its custom-codec
+		// frontier. Preserve the next callback's typed normalization and bounds
+		// for that changed branch. Vision's only other writes are uint32 bits
+		// on an already admitted unit/city vision record.
+		header, err := copyOwnedSourceTurnFields(trial.state.NativeSourceTurn)
+		if err != nil {
+			return err
+		}
+		trial.state.NativeSourceTurn = header
+	}
+	if err = checkOwned(); err != nil {
+		return err
+	}
+	*s.state = *trial.state
+	return nil
+}
+
+func (trial *nativeSourceResolutionSession) applyCurrentVisionEvent() error {
 	p := trial.state.NativeSourceTurn.Events
 	if p.Current == nil {
 		return ErrNativeSourceFrameUnavailable
@@ -102,12 +141,5 @@ func (s *nativeSourceResolutionSession) runUnitVisionEvent() error {
 		}
 	}
 	vision.begin(uint(*player.NativeIndex), seen)
-	if err = trial.finishCurrentSourceEvent(); err != nil {
-		return err
-	}
-	if err = checkOwned(); err != nil {
-		return err
-	}
-	*s.state = *trial.state
-	return nil
+	return trial.finishCurrentSourceEvent()
 }

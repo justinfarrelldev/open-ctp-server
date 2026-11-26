@@ -73,7 +73,7 @@ func TestNativeCombatAndSpecialActionsAdvanceTheSameSavedStream(t *testing.T) {
 	combat := combatRoll(&state, sources)
 	// A nested accepted body owns a fresh root; the injected legacy provider
 	// must not point at, or advance, the abandoned root's generator.
-	child, err := copyNativeSourceCallbackState(state)
+	child, err := copyOwnedStateFields(state)
 	if err != nil {
 		t.Fatal(err)
 	}

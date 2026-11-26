@@ -5,39 +5,6 @@ import (
 	"reflect"
 )
 
-// These closed-object decoders only check field names and required non-null
-// values before doing ordinary decoding. Their typed fields cannot generate
-// duplicate/unknown keys, and the nullable required fields are checked below.
-// Leave all nested work/evaluation codecs and their byte bounds intact. If
-// any of these envelope decoders gains value validation, keep it in the copy
-// path or extend the typed check and the codec-equivalence tests together.
-var nativeSourceCallbackStateCopier = ownedStateCopier.WithFieldsOnly(
-	reflect.TypeFor[*NativeSourceTurnState](), reflect.TypeFor[NativeSourceTurnState](),
-	reflect.TypeFor[*NativeSourceSchedulerState](), reflect.TypeFor[NativeSourceSchedulerState](),
-	reflect.TypeFor[NativeSourceSchedulerSlot](), reflect.TypeFor[NativeSourceGoal](),
-)
-
-func copyNativeSourceCallbackState(state State) (State, error) {
-	copier := nativeSourceCallbackStateCopier
-	if turn := state.NativeSourceTurn; turn != nil && turn.Scheduler != nil {
-		slots := turn.Scheduler.Slots
-		if slots == nil {
-			copier = ownedStateCopier
-		}
-		for _, slot := range slots {
-			if slot.Goals == nil || slot.NewGoals == nil {
-				copier = ownedStateCopier
-				break
-			}
-		}
-	}
-	value, err := copier.CopyReflect(reflect.ValueOf(state))
-	if err != nil {
-		return State{}, err
-	}
-	return value.Interface().(State), nil
-}
-
 // Own the callback's complete world/rules BEFORE the first borrowed Err call.
 // The returned check does not admit a callback/body; it only rejects changed
 // original roots after the real handler has done its normal source validation.
@@ -59,7 +26,7 @@ func (s *nativeSourceResolutionSession) ownedCallbackTrial() (*nativeSourceResol
 	traceBefore := State{}
 	copyAIObservationTrace(&traceBefore, *s.state)
 	actor := s.actor
-	owned, err := copyNativeSourceCallbackState(*s.state)
+	owned, err := copyOwnedStateFields(*s.state)
 	if err != nil {
 		return nil, nil, err
 	}

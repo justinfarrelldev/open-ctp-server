@@ -154,21 +154,14 @@ func (s *nativeSourceResolutionSession) runUnrankedSquadChangesInTrial() error {
 	if err := ValidateNativeSourceCallbackReference(*s.state, ref, ref.Callback, s.actor); err != nil {
 		return err
 	}
-	trial, err := s.cloneTrial()
-	if err != nil {
+	// The caller already owns this trial and discards it on any error.
+	if err := s.processNativeSourceSquads(ref); err != nil {
 		return err
 	}
-	if err := trial.processNativeSourceSquads(ref); err != nil {
+	if err := enterNativeSourceCallback(s.state, NativeSourceCallbackMatchResources); err != nil {
 		return err
 	}
-	if err := enterNativeSourceCallback(trial.state, NativeSourceCallbackMatchResources); err != nil {
-		return err
-	}
-	if err := s.check(); err != nil {
-		return err
-	}
-	*s.state = *trial.state
-	return nil
+	return s.check()
 }
 func (s *nativeSourceResolutionSession) runUnrankedMatchingCycle() (*NativeParticipantProgressAdmission, error) {
 	trial, unchanged, err := s.ownedCallbackTrial()
@@ -248,30 +241,24 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 	if ref.MatchCycle < 0 || ref.MatchCycle >= cycles {
 		return false, ErrNativeSourceFrameUnavailable
 	}
-	before, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
-	if err != nil {
-		return false, err
-	}
-	trial, err := s.cloneTrial()
-	if err != nil {
-		return false, err
-	}
-	player, _ := playerByIDValue(*trial.state, s.actor)
-	slot := &trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+	// Work only on the caller's private ownedCallbackTrial. On an offer it
+	// discards the speculative state and binds policy to the unchanged root.
+	player, _ := playerByIDValue(*s.state, s.actor)
+	slot := &s.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
 	moved := nativeSourceMovedCycles(s.actor, slot.Work, ref)
-	clearOnly := nativeSourceClearOnlyCycles(*trial.state, s.actor, slot.Work, ref)
+	clearOnly := nativeSourceClearOnlyCycles(*s.state, s.actor, slot.Work, ref)
 	empty := slot.Work.Matching != nil && slot.Work.Matching.NoMatch && slot.Work.Matching.Callback == ref
-	written := batchOwnsRound(slot.Work, ref) || empty || nativeSourceHumanMatchingCurrent(*trial.state, s.actor, slot.Work, ref) || nativeSourceRetainedFoundingCurrent(*trial.state, s.actor, slot.Work, ref)
+	written := batchOwnsRound(slot.Work, ref) || empty || nativeSourceHumanMatchingCurrent(*s.state, s.actor, slot.Work, ref) || nativeSourceRetainedFoundingCurrent(*s.state, s.actor, slot.Work, ref)
 	for _, goal := range slot.Goals {
 		// A ranked target is not an empty allocation. Its positive producer
 		// must route through actual bids/commit/task execution, never disappear
 		// through this no-ranked-goal compatibility branch.
-		if !nativeSourceUnrankedGoal(goal) && !clearOnly && !moved && !written && !(nativeSourceMatchingFounded(*trial.state, s.actor, slot.Work) && slot.Work.TotalAgents == 0 && slot.Work.CommittedAgents == 0 && len(slot.Work.Squads) == 0 && len(slot.Work.NewSquads) == 0 && len(slot.Work.Matches) == 0) {
+		if !nativeSourceUnrankedGoal(goal) && !clearOnly && !moved && !written && !(nativeSourceMatchingFounded(*s.state, s.actor, slot.Work) && slot.Work.TotalAgents == 0 && slot.Work.CommittedAgents == 0 && len(slot.Work.Squads) == 0 && len(slot.Work.NewSquads) == 0 && len(slot.Work.Matches) == 0) {
 			return false, fmt.Errorf("ranked source MatchResources task execution: %w", ErrNativeSourceTurnCallbacksUnavailable)
 		}
 	}
 	if moved {
-		if err := trial.replayNativeSourceMovedCycle(slot, ref); err != nil {
+		if err := s.replayNativeSourceMovedCycle(slot, ref); err != nil {
 			return false, err
 		}
 	} else if !clearOnly && !written {
@@ -286,7 +273,7 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 		}
 	} else if written {
 		if p := slot.Work.Matching; p != nil && p.Batch != nil {
-			sch, err := nativeSourceMatchingSchedule(s.ctx, *trial.state, s.actor, p, s.runtime)
+			sch, err := nativeSourceMatchingSchedule(s.ctx, *s.state, s.actor, p, s.runtime)
 			if err != nil {
 				return false, err
 			}
@@ -294,7 +281,7 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 				return false, err
 			}
 		}
-		if err := validateNativeSourceMatchingWork(*trial.state, s.actor, slot.Work, s.runtime); err != nil {
+		if err := validateNativeSourceMatchingWork(*s.state, s.actor, slot.Work, s.runtime); err != nil {
 			return false, err
 		}
 	} else {
@@ -304,7 +291,7 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 		// Only classification has run since ClearOrders. Free_Undercommitted
 		// sees the same goal/force/commitment inputs and the already-proven
 		// no-release result (the selected DEFEND goal is incremental).
-		schedule, err := nativeSourceMatchingSchedule(s.ctx, *trial.state, s.actor, slot.Work.Matching, s.runtime)
+		schedule, err := nativeSourceMatchingSchedule(s.ctx, *s.state, s.actor, slot.Work.Matching, s.runtime)
 		if err != nil {
 			return false, err
 		}
@@ -314,12 +301,12 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 		}
 	}
 	if ref.MatchCycle+1 < cycles {
-		if err := trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: ref.MatchCycle + 1}); err != nil {
+		if err := s.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: ref.MatchCycle + 1}); err != nil {
 			return false, err
 		}
 	}
 	if ref.MatchCycle+1 == cycles {
-		offer, err := nativeSourceRefuelOfferAtCallback(*trial.state, ref, s.runtime)
+		offer, err := nativeSourceRefuelOfferAtCallback(*s.state, ref, s.runtime)
 		if err != nil {
 			return false, err
 		}
@@ -328,7 +315,7 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 			// write. The accepted ordinary body will re-enter this exact event.
 			return true, nil
 		}
-		bombard, bombardChecked, err := nativeSourceBombardOfferAtCallback(*trial.state, ref, s.runtime)
+		bombard, bombardChecked, err := nativeSourceBombardOfferAtCallback(*s.state, ref, s.runtime)
 		if err != nil {
 			return false, err
 		}
@@ -336,22 +323,22 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 			return true, nil
 		}
 		if offer == nil && bombard == nil {
-			o, err := strategicOpportunityAtCallback(*trial.state, ref, s.runtime)
+			o, err := strategicOpportunityAtCallback(*s.state, ref, s.runtime)
 			if err != nil {
 				return false, err
 			}
 			if o != nil {
-				if trial.combat == nil {
+				if s.combat == nil {
 					return true, nil
 				}
-				if err := trial.queueNativeFieldCombat(ref, *o); err != nil {
+				if err := s.queueNativeFieldCombat(ref, *o); err != nil {
 					return false, err
 				}
-			} else if trial.combat != nil {
+			} else if s.combat != nil {
 				return false, ErrNativeSourceFrameUnavailable
 			}
 		}
-		if err := trial.finishSourceMatchingActions(ref, bombardChecked); err != nil {
+		if err := s.finishSourceMatchingActions(ref, bombardChecked); err != nil {
 			return false, err
 		}
 	}
@@ -359,24 +346,11 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 	// they are not skipped merely because all target priorities are unknown.
 	// The final action handler queues a real Director end only for an actual
 	// non-stop AI actor. Countdown/positive action-wait branches stay guarded.
-	if err := trial.finishCurrentSourceEvent(); err != nil {
+	if err := s.finishCurrentSourceEvent(); err != nil {
 		return false, err
 	}
 	if err := s.check(); err != nil {
 		return false, err
 	}
-	after, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
-	if err != nil {
-		return false, err
-	}
-	if !bytes.Equal(before, after) {
-		return false, ErrNativeSourceFrameUnavailable
-	}
-	if err := s.ctx.Err(); err != nil {
-		return false, err
-	}
-	*s.state = *trial.state
-	s.refuelMove = trial.refuelMove
-	s.bombardOrder = trial.bombardOrder
 	return false, nil
 }

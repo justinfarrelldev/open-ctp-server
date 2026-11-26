@@ -557,7 +557,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				return nil, err
 			}
 		case NativeSourceCallbackUnitVision:
-			if err := session.runUnitVisionEvent(); err != nil {
+			if err := session.runUnitVisionEvents(); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackBeginUnit:

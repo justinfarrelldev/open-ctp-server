@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"reflect"
 	"unicode/utf8"
 
@@ -28,11 +29,10 @@ func cloneOwnedState(state State) (State, error) {
 	if err := ValidateState(state); err != nil {
 		return State{}, err
 	}
-	value, err := copyJSONValue(reflect.ValueOf(state))
+	next, err := copyOwnedStateFields(state)
 	if err != nil {
 		return State{}, err
 	}
-	next := value.Interface().(State)
 	// Denial is monotonic and is deliberately not durable JSON. Do not launder a
 	// counterfactual nested probe into a current physical source frame.
 	next.NativeSourcePreflight = state.NativeSourcePreflight
@@ -57,11 +57,12 @@ func newOwnedStateCopier() *jsoncopy.Copier {
 		reflect.TypeFor[NativeCellCategories](), reflect.TypeFor[*NativeCellCategories](),
 		reflect.TypeOf(AIControlState{}), reflect.TypeOf((*AIControlState)(nil)),
 	}, map[reflect.Type]jsoncopy.Transform{
-		reflect.TypeFor[*NativeCellObjects](): copyOwnedCellInventory,
-		reflect.TypeFor[[]Tile]():             copyOwnedTileBatch,
-		ownedRulesPinType:                     copyOwnedStateLeaf,
-		ownedResearchOfferCacheType:           copyOwnedResearchOfferCache,
-		ownedResearchOfferCachePointerType:    copyOwnedResearchOfferCache,
+		reflect.TypeFor[*NativeCellObjects]():          copyOwnedCellInventory,
+		reflect.TypeFor[*NativeSourceGoalEvaluation](): copyOwnedGoalEvaluation,
+		reflect.TypeFor[[]Tile]():                      copyOwnedTileBatch,
+		ownedRulesPinType:                              copyOwnedStateLeaf,
+		ownedResearchOfferCacheType:                    copyOwnedResearchOfferCache,
+		ownedResearchOfferCachePointerType:             copyOwnedResearchOfferCache,
 	})
 	// Only fixed programmer-owned type metadata can fail here, never request data.
 	if err != nil {
@@ -120,3 +121,72 @@ func copyJSONValue(value reflect.Value) (reflect.Value, error) {
 	return ownedStateCopier.CopyReflect(value)
 }
 func jsonCodecCopy(value reflect.Value) (reflect.Value, error) { return jsoncopy.CodecCopy(value) }
+
+// These closed-object decoders only check field names and required non-null
+// values before doing ordinary decoding. Their typed fields cannot generate
+// duplicate/unknown keys, and the nullable required fields are checked below.
+// Nested work/evaluation records retain their own guards and byte bounds. If
+// any of these envelope decoders gains value validation, keep it in the copy
+// path or extend the typed check and the codec-equivalence tests together.
+var ownedSourceTurnCopier = ownedStateCopier.WithFieldsOnly(
+	reflect.TypeFor[*NativeSourceTurnState](), reflect.TypeFor[NativeSourceTurnState](),
+	reflect.TypeFor[*NativeSourceSchedulerState](), reflect.TypeFor[NativeSourceSchedulerState](),
+	reflect.TypeFor[NativeSourceSchedulerSlot](), reflect.TypeFor[NativeSourceGoal](),
+	reflect.TypeFor[NativeSourceCallbackReference](), reflect.TypeFor[*NativeSourceCallbackReference](),
+)
+
+func stateFieldsCopier(turn *NativeSourceTurnState) *jsoncopy.Copier {
+	if turn != nil && turn.Scheduler != nil {
+		if turn.Scheduler.Slots == nil {
+			return ownedStateCopier
+		}
+		for _, slot := range turn.Scheduler.Slots {
+			if slot.Goals == nil || slot.NewGoals == nil {
+				return ownedStateCopier
+			}
+		}
+	}
+	return ownedSourceTurnCopier
+}
+
+func copyOwnedStateFields(state State) (State, error) {
+	value, err := stateFieldsCopier(state.NativeSourceTurn).CopyReflect(reflect.ValueOf(state))
+	if err != nil {
+		return State{}, err
+	}
+	return value.Interface().(State), nil
+}
+
+func copyOwnedSourceTurnFields(turn *NativeSourceTurnState) (*NativeSourceTurnState, error) {
+	value, err := stateFieldsCopier(turn).CopyReflect(reflect.ValueOf(turn))
+	if err != nil {
+		return nil, err
+	}
+	return value.Interface().(*NativeSourceTurnState), nil
+}
+
+// The evaluation decoder limits the actual JSON representation to 8 KiB.
+// Measure the escaped bytes, not Go string lengths. Within that bound its
+// closed envelope, the scalar callback reference and the required, non-null
+// explore fields are guaranteed by their Go types. Other nested codecs still
+// run. New custom encoders disable fields-only traversal in jsoncopy.New.
+var ownedGoalEvaluationCopier = jsoncopy.New([]reflect.Type{
+	reflect.TypeFor[*NativeSourceGoalEvaluation](), reflect.TypeFor[NativeSourceGoalEvaluation](),
+	reflect.TypeFor[NativeSourceCallbackReference](),
+	reflect.TypeFor[*NativeSourceExploreDecision](), reflect.TypeFor[NativeSourceExploreDecision](),
+}, nil)
+
+func copyOwnedGoalEvaluation(v reflect.Value) (reflect.Value, bool, error) {
+	if v.IsNil() {
+		return v, true, nil
+	}
+	raw, err := json.Marshal(v.Interface())
+	if err != nil {
+		return reflect.Value{}, true, err
+	}
+	if len(raw) > 8<<10 {
+		return reflect.Value{}, false, nil // preserve the decoder's bound/error
+	}
+	result, err := ownedGoalEvaluationCopier.CopyReflect(v)
+	return result, true, err
+}

@@ -2251,7 +2251,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_match_cycles.go",
-      "sha256": "2f38a7614d69c3b873e0514d296d7c0c1f15999e544747279d98456b4747a6d2"
+      "sha256": "66ae3593df8433fb8c888790aa489788229d898076c6482cc867eb0558e62a1a"
     },
     {
       "path": "internal/gameplay/engine/native_source_match_sort.go",
@@ -2387,7 +2387,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_owned_callback.go",
-      "sha256": "d5fa6a49ae859c05a6da274e8de470dc10f9311e0ad5040cedbc55d8be5f236c"
+      "sha256": "04d706818b33a75af08c98d20a823c44aaa66661f8c92da1c60cf5166a161876"
     },
     {
       "path": "internal/gameplay/engine/native_source_paired_match.go",
@@ -2403,7 +2403,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_plan.go",
-      "sha256": "34ca94a6a91f345bef420dc9f84152989647edad2f5e240593e7f8633828ea61"
+      "sha256": "386ce72cb789741dc5d7a0e58c5086dc370080aadd6794fb0473eb7488c609b1"
     },
     {
       "path": "internal/gameplay/engine/native_source_planning.go",
@@ -2531,7 +2531,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_session.go",
-      "sha256": "88ca5d36d647775b63c426a24176e9c8d78df9d256b920fe562973c7ffdbd8b3"
+      "sha256": "542903e235cc4bb58a3ce0f1e209ebfef0f6bf8756a5245d779d1835ed52aeae"
     },
     {
       "path": "internal/gameplay/engine/native_source_settle_policy.go",
@@ -2631,7 +2631,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_unit_vision.go",
-      "sha256": "cf73d4f5d7732b60f63f78c9040e9176fff8c942b3f729624892652cf805693b"
+      "sha256": "a1bc6d150440347e3da1d8a1d1701f5d2ae58a410a7fe07bd40e6dc2ce0578bd"
     },
     {
       "path": "internal/gameplay/engine/native_source_unmatched.go",
@@ -2795,7 +2795,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "a81946308adcc13a8186df8a1a230c69115522e83b3d78924a807be590060521"
+      "sha256": "51fa3c4f3f874d0af6fc6fd89831b5d0f0b3ba89f1b4c75063241b6b10eb79ed"
     },
     {
       "path": "internal/gameplay/engine/owned_tile_batch.go",

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"reflect"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
@@ -186,11 +185,10 @@ func (s *nativeSourceResolutionSession) cloneTrial() (*nativeSourceResolutionSes
 	if s.state.NativePhysicalOrderError != nil {
 		return nil, s.state.NativePhysicalOrderError
 	}
-	value, err := copyJSONValue(reflect.ValueOf(*s.state))
+	next, err := copyOwnedStateFields(*s.state)
 	if err != nil {
 		return nil, err
 	}
-	next := value.Interface().(State)
 	next.NativeSourcePreflight = s.state.NativeSourcePreflight
 	copyAIObservationTrace(&next, *s.state)
 	clone := *s
