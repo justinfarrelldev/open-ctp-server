@@ -1823,7 +1823,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_participant_lifecycle.go",
-      "sha256": "6755e5115e3d97c2b4bd164c2b6553bb96b64b726648ff9138dbb45c86c278a3"
+      "sha256": "cb8fcc87af8f7d080a393a7dc8f4019b896218b45da9eacb912f4032abe54196"
     },
     {
       "path": "internal/gameplay/engine/native_participant_progress.go",
@@ -2551,7 +2551,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "3f46c03d56722924d31f628454a489ecf57ff072660d24b1d007502cc98e3bea"
+      "sha256": "c153ca0c88bdcb421f051bc101f3e4df7da7c5e31d87b344921dac41c84ec887"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",

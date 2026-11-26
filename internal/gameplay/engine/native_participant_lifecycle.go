@@ -212,6 +212,10 @@ func nativeParticipantCursorFor(state State, actor string, runtime *rules.Runtim
 
 // Borrowed only for immediate inspection by the scalar and owned readers.
 func validatedParticipantCursor(state State, actor string, runtime *rules.RuntimeRules) (*NativeParticipantCursor, error) {
+	return validatedParticipantCursorWithCatalog(state, actor, runtime, validationCatalogForRuntime(runtime))
+}
+
+func validatedParticipantCursorWithCatalog(state State, actor string, runtime *rules.RuntimeRules, catalog nativeValidationCatalog) (*NativeParticipantCursor, error) {
 	player, known := playerByIDValue(state, actor)
 	if !known {
 		return nil, nil
@@ -252,7 +256,7 @@ func validatedParticipantCursor(state State, actor string, runtime *rules.Runtim
 	if err != nil || hash != cursor.NativeIdentityHash || identity.CreatedTurn != cursor.Genesis.Turn {
 		return nil, fmt.Errorf("native participant actual birth identity rebound")
 	}
-	program, err := runtime.NativeController.Program()
+	program, err := catalog.program()
 	if err != nil {
 		return nil, err
 	}
@@ -272,7 +276,7 @@ func validatedParticipantCursor(state State, actor string, runtime *rules.Runtim
 	if err := validateNativeGovernorTrade(state, cursor, runtime); err != nil {
 		return nil, err
 	}
-	catalog := nativeValidationCatalog{verified: program}
+	catalog.verified = program
 	if err := validateNativeParticipantMapWithCatalog(state, cursor, catalog); err != nil {
 		return nil, err
 	}

@@ -177,15 +177,16 @@ func newNativeSchedulerReferenceValidator(state State, actor string, runtime *ru
 }
 
 type nativeSchedulerReferenceValidator struct {
-	state      State
-	actor      string
-	runtime    *rules.RuntimeRules
-	cursor     *NativeParticipantCursor // borrowed for this actor's read-only scan
-	resolved   bool
-	identity   string
-	invocation uint64
-	round      int32
-	birthTurn  int
+	scanProgram *rules.OriginalAIProgram
+	state       State
+	actor       string
+	runtime     *rules.RuntimeRules
+	cursor      *NativeParticipantCursor // borrowed for this actor's read-only scan
+	resolved    bool
+	identity    string
+	invocation  uint64
+	round       int32
+	birthTurn   int
 }
 
 func (v *nativeSchedulerReferenceValidator) validate(ref NativeSourceCallbackReference) error {
@@ -224,7 +225,9 @@ func (v *nativeSchedulerReferenceValidator) readActorCursor() (*NativeParticipan
 	if v.cursor != nil {
 		return v.cursor, nil
 	}
-	c, err := validatedParticipantCursor(v.state, v.actor, v.runtime)
+	catalog := validationCatalogForRuntime(v.runtime)
+	catalog.verified = v.scanProgram
+	c, err := validatedParticipantCursorWithCatalog(v.state, v.actor, v.runtime, catalog)
 	if err == nil {
 		v.cursor = c
 	}
@@ -296,6 +299,9 @@ func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedule
 		}
 	}
 	refs := newNativeSchedulerReferenceValidator(state, actor, runtime)
+	// The lane's catalog came from this runtime at sweep ingress. Nothing
+	// yields or changes the controller during the read-only slot pass.
+	refs.scanProgram = catalog.program
 	if cursors != nil {
 		defer func() { cursors[index] = refs.cursor }()
 	}
