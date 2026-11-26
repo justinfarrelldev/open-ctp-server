@@ -98,24 +98,13 @@ func (c *retiredFoundingCache) validatedPrefix(v *nativeMatchingWorkValidation, 
 	c.RLock()
 	entries := c.entries
 	c.RUnlock()
-	var best *retiredFoundingReplay
-	for _, e := range entries {
-		if e == nil || e.identity != identity {
-			continue
-		}
-		n := len(e.passes)
-		if n > len(prefix) || best != nil && n <= len(best.passes) || e.passes[n-1].Digest != prefix[n-1].Digest {
-			continue
-		}
-		if reflect.DeepEqual(e.passes, prefix[:n]) && reflect.DeepEqual(e.deaths, v.work.AgentDeaths) {
-			best = e
-		}
-	}
+	best := longestRetiredPrefix(entries, identity, prefix, v.work.AgentDeaths)
 	if best == nil {
 		return 0
 	}
 	n := len(best.passes)
 	last := prefix[n-1]
+
 	// All MatchResources refs in the validated prefix share a turn, round,
 	// invocation and identity. Only serial, generation and cycle advance.
 	// The last ref bounds all clocks; the first may carry an AI-only tail.
@@ -140,4 +129,20 @@ func (c *retiredFoundingCache) validatedPrefix(v *nativeMatchingWorkValidation, 
 	}
 	v.founding, v.goalID, v.remove, v.deaths = first, best.goalID, best.remove, deaths
 	return n
+}
+
+func longestRetiredPrefix(entries [32]*retiredFoundingReplay, identity retail.ScheduleIdentity, prefix []*NativeSourceMatchingPass, deaths []NativeSourceAgentDeath) *retiredFoundingReplay {
+	// retiredFoundingPrefix admits at most eight passes. Search by length
+	// before touching any nested checkpoints; ties retain cache slot order.
+	for n := len(prefix); n >= 2; n-- {
+		for _, e := range entries {
+			if e == nil || len(e.passes) != n || e.identity != identity || e.passes[n-1].Digest != prefix[n-1].Digest {
+				continue
+			}
+			if reflect.DeepEqual(e.passes, prefix[:n]) && reflect.DeepEqual(e.deaths, deaths) {
+				return e
+			}
+		}
+	}
+	return nil
 }

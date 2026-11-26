@@ -2535,7 +2535,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_retired_founding.go",
-      "sha256": "b420a4ef58292725d12aa940b2d5ec8682fae765d9779988f0deaa6e44035fe6"
+      "sha256": "a2f0fabae575f53261fe95f0f24e9f3cd0a45eb6ee9a05fcac65f2ea2374934b"
     },
     {
       "path": "internal/gameplay/engine/native_source_revolt.go",
