@@ -9,6 +9,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
 )
 
@@ -23,6 +24,16 @@ type aiCommandBatch struct {
 	submissionRead *batchFrontierRead
 	due            []dueAIPlayer
 	writes         *store.CommandBatch
+	publication    *engine.PublishedBatchSnapshot
+}
+
+// The deferred encoder is called only on the last accepted command, by Flush.
+func (b *aiCommandBatch) publicationEncoder(s *engine.BatchStateSnapshot) func() (*stateparts.World, error) {
+	return func() (*stateparts.World, error) {
+		world, snapshot, err := s.PublicationWorld()
+		b.publication = snapshot
+		return world, err
+	}
 }
 
 // Each slot transfers an owned, pre-dispatch read of this exact private
@@ -81,36 +92,15 @@ func validateBatchFrontier(a store.Aggregate, state engine.State) error {
 }
 
 type BatchedAIDriver struct {
-	lastDecode atomic.Pointer[committedBatchHint]
-	service    *Service
-	single     *ai.Driver
-	observe    func(ai.Submission)
+	lastPublication atomic.Pointer[committedBatchSnapshot]
+	service         *Service
+	single          *ai.Driver
+	observe         func(ai.Submission)
 }
 
-type committedBatchHint struct {
-	gameID, revision int64
-	hint             *engine.BatchDecodeHint
-}
-
-// Cheap scope filters, not a trust decision: Decode always compares the
-// complete wire representation with the locked aggregate before reusing it.
-func (d *BatchedAIDriver) decodeHintFor(a store.Aggregate) *engine.BatchDecodeHint {
-	p := d.lastDecode.Load()
-	if p != nil && p.gameID == a.GameID && p.revision == a.Revision {
-		return p.hint
-	}
-	return nil
-}
-
-// Keep at most one game's typed graph across calls, and only after commit.
-// As in PublishedWorld, cap retention by represented wire size; this is not
-// an estimate of the exact heap size of the parsed world.
-func (d *BatchedAIDriver) retainDecodeHint(a store.Aggregate, s *engine.BatchStateSnapshot, size int) {
-	if size <= 0 || size > 64<<20 {
-		d.lastDecode.Store(nil)
-		return
-	}
-	d.lastDecode.Store(&committedBatchHint{a.GameID, a.Revision, s.DecodeHint()})
+type committedBatchSnapshot struct {
+	publication store.BatchPublication
+	snapshot    *engine.PublishedBatchSnapshot
 }
 
 func NewBatchedAIDriver(service *Service, single *ai.Driver, observe func(ai.Submission)) *BatchedAIDriver {
@@ -134,19 +124,32 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 	if game.Status != "started" {
 		return ai.Result{}, ai.ErrTerminal
 	}
-	aggregate, err := d.service.published.LoadForUpdate(ctx, tx, gameID)
+	retained := d.lastPublication.Load()
+	var candidate store.BatchPublication
+	if retained != nil {
+		candidate = retained.publication
+	}
+	aggregate, hit, err := d.service.published.LoadBatchForUpdate(ctx, tx, gameID, candidate)
 	if err != nil {
 		return ai.Result{}, err
 	}
 	if aggregate.Revision != revision {
 		return ai.Result{}, codedError(409, "revision_conflict", "gameplay revision is stale")
 	}
-	frontier, err := d.decodeHintFor(aggregate).Decode(aggregate.CanonicalStateJSON)
+	var frontier *engine.BatchStateSnapshot
+	if hit {
+		frontier = retained.snapshot.Frontier()
+	} else {
+		frontier, err = engine.DecodeBatchStateSnapshot(aggregate.CanonicalStateJSON)
+	}
 	if err != nil {
 		return ai.Result{}, err
 	}
 	state, err := frontier.ReadOwned()
 	if err != nil {
+		return ai.Result{}, err
+	}
+	if err := validateBatchFrontier(aggregate, state); err != nil {
 		return ai.Result{}, err
 	}
 	if state.NativeSourceTurn == nil || state.Phase.Mode != "sequential" {
@@ -225,11 +228,11 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 	if err := tx.Commit(); err != nil {
 		return ai.Result{}, err
 	}
-	d.service.published.Publish(token, gameID, world)
-	if world != nil {
-		d.retainDecodeHint(batch.aggregate, batch.frontier, world.Size())
+	publication := d.service.published.PublishBatch(token, batch.aggregate, world)
+	if publication.Retained() && batch.publication != nil {
+		d.lastPublication.Store(&committedBatchSnapshot{publication, batch.publication})
 	} else {
-		d.lastDecode.Store(nil)
+		d.lastPublication.Store(nil)
 	}
 	if d.service.AfterCommit != nil {
 		d.service.AfterCommit(gameID)

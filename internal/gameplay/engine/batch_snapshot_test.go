@@ -6,6 +6,8 @@ import (
 	"os"
 	"reflect"
 	"testing"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 )
 
 func TestBatchStateSnapshotOwnership(t *testing.T) {
@@ -139,6 +141,148 @@ func BenchmarkCapturedBatchFrontierRead(b *testing.B) {
 					_, err = CloneCanonicalState(s)
 				}
 				if err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+func TestPublishedBatchSnapshotOwnsBothRepresentations(t *testing.T) {
+	s := richState()
+	s.Cities[0].Name = "replacement: �"
+	prepared, err := PrepareBatchStateSnapshot(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := CanonicalStateJSON(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cold, err := DecodeBatchStateSnapshot(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := cold.ReadOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, h, err := prepared.PublicationWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Cities[0].Name = "caller mutation"
+	*prepared = BatchStateSnapshot{}
+	*encoded = stateparts.World{}
+	for i := 0; i < 2; i++ {
+		snap := h.Frontier()
+		got, err := snap.ReadOwned()
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("read differs from cold: %v", err)
+		}
+		got.Cities[0].Name = "consumer mutation"
+		body, err := snap.CanonicalJSON()
+		if err != nil || !bytes.Equal(body, raw) {
+			t.Fatal("wrong published bytes", err)
+		}
+		body[0] = 0
+		exposed, err := snap.StorageWorld()
+		if err != nil {
+			t.Fatal(err)
+		}
+		*exposed = stateparts.World{}
+		*snap = BatchStateSnapshot{}
+	}
+}
+
+func TestCapturedPublishedBatchSnapshot(t *testing.T) {
+	s := capturedBatchState(t)
+	p, err := PrepareBatchStateSnapshot(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	world, h, err := p.PublicationWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := world.Bytes()
+	cold, err := DecodeBatchStateSnapshot(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, err := cold.ReadOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Tiles[0].ID = "caller mutation"
+	if env := s.Tiles[0].NativeEnvironment; env != nil {
+		env.TileID = "factory mutation"
+	}
+	for i := 0; i < 2; i++ {
+		f := h.Frontier()
+		got, err := f.ReadOwned()
+		if err != nil || !reflect.DeepEqual(got, expected) {
+			t.Fatal("published graph differs from locked decode", err)
+		}
+		got.Tiles[0].ID = "reader mutation"
+		if env := got.Tiles[0].NativeEnvironment; env != nil {
+			env.TileID = "reader mutation"
+		}
+		b, err := f.CanonicalJSON()
+		if err != nil || !bytes.Equal(b, raw) {
+			t.Fatal("different publication world", err)
+		}
+	}
+}
+
+func TestPublicationDoesNotAdmitLossyIdentities(t *testing.T) {
+	s := fixtureState()
+	s.Deadlines = []Deadline{{ID: "bad\xff", Phase: "turn", AtUnix: 1}, {ID: "bad\xfe", Phase: "turn", AtUnix: 2}}
+	p, err := PrepareBatchStateSnapshot(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	world, h, err := p.PublicationWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DecodeBatchStateSnapshot(world.Bytes()); err == nil {
+		t.Fatal("cold decoder failed to reject repaired duplicate IDs")
+	}
+	if h != nil {
+		t.Fatal("typed publication admitted a world rejected by a cold load")
+	}
+}
+
+func BenchmarkCapturedPublishedBatchRead(b *testing.B) {
+	p, err := PrepareBatchStateSnapshot(capturedBatchState(b))
+	if err != nil {
+		b.Fatal(err)
+	}
+	world, h, err := p.PublicationWorld()
+	if err != nil || h == nil {
+		b.Fatal("no publication", err)
+	}
+	raw := world.Bytes()
+	for _, hot := range []bool{false, true} {
+		name := "cold"
+		if hot {
+			name = "published"
+		}
+		b.Run(name, func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				var snap *BatchStateSnapshot
+				if hot {
+					snap = h.Frontier()
+				} else {
+					var err error
+					snap, err = DecodeBatchStateSnapshot(raw)
+					if err != nil {
+						b.Fatal(err)
+					}
+				}
+				if _, err := snap.ReadOwned(); err != nil {
 					b.Fatal(err)
 				}
 			}

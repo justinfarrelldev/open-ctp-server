@@ -69,7 +69,12 @@ func ReadWorld(raw []byte) (*World, error) {
 	return &World{body: body, sections: m}, nil
 }
 func (w *World) Bytes() []byte { return bytes.Clone(w.body) }
-func (w *World) Size() int     { return len(w.body) }
+
+// HasUTF8RepairEscape reports a possible lossy Go string encoding. The JSON
+// encoder emits this escape (rather than literal U+FFFD) for invalid UTF-8.
+// False positives from embedded JSON/text merely force cold typed admission.
+func (w *World) HasUTF8RepairEscape() bool { return bytes.Contains(w.body, []byte(`\ufffd`)) }
+func (w *World) Size() int                 { return len(w.body) }
 func (w *World) PatchJSON(next *World) ([]byte, error) {
 	p, err := diffSections(w.sections, next.sections, w.schedulerRows, next.schedulerRows, w.tiles, next.tiles)
 	if err != nil {

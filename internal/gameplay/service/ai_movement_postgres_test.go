@@ -131,6 +131,8 @@ func TestLockedAIMovementPostgres(t *testing.T) {
 	worldBytes := seedMovementWorld(t, db)
 	ctx := context.Background()
 	var published store.PublishedWorld
+	var retained store.BatchPublication
+	var snapshot *engine.PublishedBatchSnapshot
 	svc := New(store.New(db), engine.Sources{Clock: fixedClock{time.Unix(100, 0)}, IDs: &fixedIDs{}, RNG: fixedRNG{}})
 	batch := func(x int, stale bool) store.Aggregate {
 		t.Helper()
@@ -144,12 +146,20 @@ func TestLockedAIMovementPostgres(t *testing.T) {
 		if _, e = lockGame(tx, 44); e != nil {
 			t.Fatal(e)
 		}
-		a, e := published.LoadForUpdate(ctx, tx, 44)
+		a, hit, e := published.LoadBatchForUpdate(ctx, tx, 44, retained)
 		if e != nil {
 			t.Fatal(e)
 		}
 		base := a.Revision
-		frontier, e := engine.DecodeBatchStateSnapshot(a.CanonicalStateJSON)
+		if hit != (x == 2) {
+			t.Fatalf("unexpected typed hit %v at x=%d", hit, x)
+		}
+		var frontier *engine.BatchStateSnapshot
+		if hit {
+			frontier = snapshot.Frontier()
+		} else {
+			frontier, e = engine.DecodeBatchStateSnapshot(a.CanonicalStateJSON)
+		}
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -186,7 +196,8 @@ func TestLockedAIMovementPostgres(t *testing.T) {
 		if e = tx.Commit(); e != nil {
 			t.Fatal(e)
 		}
-		published.Publish(token, after.GameID, body)
+		retained = published.PublishBatch(token, after, body)
+		snapshot = local.batch.publication
 		// Reconstruct against ordinary canonical encoding of the typed engine
 		// result, independent of the batch encoder and the SQL patch codec.
 		owned, e := local.batch.readOwned(44)
@@ -211,6 +222,22 @@ func TestLockedAIMovementPostgres(t *testing.T) {
 		t.Fatalf("restart replay: %+v %v", replay, e)
 	}
 	checkMovementRestart(t, restarted, final, 2)
+	// A restored same-head world has a new token even if the restored part
+	// values are identical. A delayed publisher must not revive its graph.
+	db.MustExec(`UPDATE gameplay_world_tokens SET token=token WHERE game_id=44`)
+	tx, err := db.Beginx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := lockGame(tx, 44); err != nil {
+		t.Fatal(err)
+	}
+	restored, hit, err := published.LoadBatchForUpdate(ctx, tx, 44, retained)
+	if err != nil || hit || restored.Revision != final.Revision || len(restored.CanonicalStateJSON) == 0 {
+		t.Fatalf("stale typed restore: hit=%v err=%v", hit, err)
+	}
+
 }
 
 // Sample counters before inspection queries: even a reconstruction returning a

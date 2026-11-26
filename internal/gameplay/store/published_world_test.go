@@ -108,3 +108,56 @@ func TestPublishedWorldMissingTokenFailsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBatchPublicationRequiresExactLockedHead(t *testing.T) {
+	db, m := newSQLMock(t)
+	m.ExpectBegin()
+	tx, err := db.Beginx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	a := fixtureAggregate()
+	world, _ := stateparts.ReadWorld(a.CanonicalStateJSON)
+	var w PublishedWorld
+	pub := w.PublishBatch("generation", a, world)
+	for _, test := range []struct {
+		rev, seq int64
+		hit      bool
+	}{{a.Revision, a.LastEventSequence, true}, {a.Revision + 1, a.LastEventSequence, false}, {a.Revision, a.LastEventSequence + 1, false}} {
+		m.ExpectQuery(regexp.QuoteMeta(lockWorldTokenQuery)).WithArgs(a.GameID).WillReturnRows(sqlmock.NewRows([]string{"token"}).AddRow("generation"))
+		m.ExpectQuery(regexp.QuoteMeta(selectPublishedHeaderQuery)).WithArgs(a.GameID).WillReturnRows(sqlmock.NewRows([]string{"schema", "revision", "sequence", "rules", "hash", "version"}).AddRow(1, test.rev, test.seq, a.Ruleset.CanonicalJSON, a.Ruleset.ContentHash, a.Ruleset.Version))
+		got, hit, err := w.LoadBatchForUpdate(context.Background(), tx, a.GameID, pub)
+		if err != nil || hit != test.hit || (got.CanonicalStateJSON == nil) != hit {
+			t.Fatalf("head %v: hit=%v err=%v", test, hit, err)
+		}
+	}
+	if err := m.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReplacedBatchPublicationCannotAuthorizeSameHead(t *testing.T) {
+	db, m := newSQLMock(t)
+	m.ExpectBegin()
+	tx, err := db.Beginx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	a := fixtureAggregate()
+	first, _ := stateparts.ReadWorld(a.CanonicalStateJSON)
+	second, _ := stateparts.ReadWorld([]byte(`{"fork":true}`))
+	var w PublishedWorld
+	stale := w.PublishBatch("first", a, first)
+	w.PublishBatch("new", a, second)
+	m.ExpectQuery(regexp.QuoteMeta(lockWorldTokenQuery)).WithArgs(a.GameID).WillReturnRows(sqlmock.NewRows([]string{"token"}).AddRow("new"))
+	m.ExpectQuery(regexp.QuoteMeta(selectPublishedHeaderQuery)).WithArgs(a.GameID).WillReturnRows(sqlmock.NewRows([]string{"schema", "revision", "sequence", "rules", "hash", "version"}).AddRow(1, a.Revision, a.LastEventSequence, a.Ruleset.CanonicalJSON, a.Ruleset.ContentHash, a.Ruleset.Version))
+	got, hit, err := w.LoadBatchForUpdate(context.Background(), tx, a.GameID, stale)
+	if err != nil || hit || string(got.CanonicalStateJSON) != `{"fork":true}` {
+		t.Fatalf("same-head fork admitted: hit=%v err=%v", hit, err)
+	}
+	if err := m.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
