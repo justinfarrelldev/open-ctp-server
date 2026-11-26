@@ -1335,7 +1335,7 @@
     },
     {
       "path": "internal/gameplay/engine/guarded_checkpoints.go",
-      "sha256": "d2669baa86611fed244af4100daa9cf4be59fa091385ae8dc06d101ba7b441de"
+      "sha256": "0381eb4defe9750b5cc522ed67630d1b9d84e2edc05a78fed7fee5841744d2a4"
     },
     {
       "path": "internal/gameplay/engine/human_sort_observed_bid_cache.go",
@@ -2535,7 +2535,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "b3b19f9291ccbc9c3599c74e5d79a17aee053b18cbe702496bb74849fcf49ab4"
+      "sha256": "c235eb4b684ec12f7ad56c33b9cf7481ae8f20ce8526513ed4afc875460651de"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",
@@ -2831,7 +2831,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_scheduler_graph.go",
-      "sha256": "d4254c2050751490c5e3c2bbf8ddee80ce2018df6232b1d8a8d54a97b147064e"
+      "sha256": "967d4cbcc4418e6a781f5f6e73017a40bc0438dcfd75e43f0eead08d1f81340e"
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",

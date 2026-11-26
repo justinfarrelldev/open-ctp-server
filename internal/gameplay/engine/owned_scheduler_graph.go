@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"maps"
 	"reflect"
@@ -90,15 +91,30 @@ func copyOwnedSchedulerWork(v reflect.Value) (reflect.Value, bool, error) {
 			return reflect.Value{}, false, nil
 		}
 	}
-	raw, err := json.Marshal(w)
+	fits, err := schedulerWorkFitsWireBound(w, maxNativeSchedulerWorkBytes)
 	if err != nil {
 		return reflect.Value{}, true, err
 	}
-	if len(raw) > 8<<20 {
+	if !fits {
 		return reflect.Value{}, false, nil
 	}
 	out, err := ownedSchedulerWorkCopier.CopyReflect(v)
 	return out, true, err
+}
+
+// Replacing base64 with the empty string removes exactly EncodedLen bytes;
+// the quotes, null markers, ordering and all other escaped fields stay intact.
+func schedulerWorkFitsWireBound(w *NativeSourceSchedulerWork, limit int) (bool, error) {
+	rest := withoutWorkCheckpoints(w, func(field []byte) {
+		n := len(field)
+		if n > limit {
+			limit = -1
+			return
+		}
+		limit -= base64.StdEncoding.EncodedLen(n)
+	})
+	raw, err := json.Marshal(&rest)
+	return err == nil && len(raw) <= limit, err
 }
 
 var ownedSchedulerWorkCopier = jsoncopy.New([]reflect.Type{

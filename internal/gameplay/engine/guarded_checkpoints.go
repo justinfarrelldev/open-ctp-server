@@ -18,14 +18,26 @@ func separateGuardCheckpoints(s *State, own bool) (blobs [][]byte) {
 	turn.Scheduler = &sched
 	s.NativeSourceTurn = &turn
 	sched.Slots = slices.Clone(sched.Slots)
-	take := func(field *[]byte) {
-		v := *field
+	take := func(v []byte) {
 		if own {
 			v = bytes.Clone(v)
 		}
 		blobs = append(blobs, v)
-		*field = (*field)[:0]
 	}
+	for i := range sched.Slots {
+		slot := &sched.Slots[i]
+		if slot.Work != nil {
+			w := withoutWorkCheckpoints(slot.Work, take)
+			slot.Work = &w
+		}
+	}
+	return blobs
+}
+
+// Visit and then empty each base64 field on a shallow copy of its enclosing
+// records. Both wire size accounting and guard comparison use the same shape.
+func withoutWorkCheckpoints(original *NativeSourceSchedulerWork, visit func([]byte)) NativeSourceSchedulerWork {
+	take := func(field *[]byte) { visit(*field); *field = (*field)[:0] }
 	match := func(p *NativeSourceMatchingPass) *NativeSourceMatchingPass {
 		if p == nil {
 			return nil
@@ -39,23 +51,16 @@ func separateGuardCheckpoints(s *State, own bool) (blobs [][]byte) {
 		}
 		return &m
 	}
-	for i := range sched.Slots {
-		slot := &sched.Slots[i]
-		if slot.Work == nil {
-			continue
-		}
-		w := *slot.Work
-		slot.Work = &w
-		if w.Sort != nil {
-			sort := *w.Sort
-			take(&sort.Checkpoint)
-			w.Sort = &sort
-		}
-		w.Matching = match(w.Matching)
-		w.MatchingHistory = slices.Clone(w.MatchingHistory)
-		for j, h := range w.MatchingHistory {
-			w.MatchingHistory[j] = match(h)
-		}
+	w := *original
+	if w.Sort != nil {
+		sort := *w.Sort
+		take(&sort.Checkpoint)
+		w.Sort = &sort
 	}
-	return blobs
+	w.Matching = match(w.Matching)
+	w.MatchingHistory = slices.Clone(w.MatchingHistory)
+	for j, h := range w.MatchingHistory {
+		w.MatchingHistory[j] = match(h)
+	}
+	return w
 }

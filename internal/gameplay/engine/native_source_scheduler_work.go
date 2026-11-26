@@ -61,8 +61,10 @@ type NativeSourceGoalEvaluation struct {
 	Unavailable        string                            `json:"unavailable"`
 }
 
+const maxNativeSchedulerWorkBytes = 8 << 20
+
 func (p *NativeSourceSchedulerWork) UnmarshalJSON(raw []byte) error {
-	if len(raw) > 8<<20 {
+	if len(raw) > maxNativeSchedulerWorkBytes {
 		return fmt.Errorf("source scheduler work exceeds bound")
 	}
 	type plain NativeSourceSchedulerWork
