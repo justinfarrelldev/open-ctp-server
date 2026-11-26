@@ -1903,7 +1903,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_actor_end.go",
-      "sha256": "c3a8a854bda3f6f0f9399d3996a0e703e989233087bd7aa0844125eaf60b98a2"
+      "sha256": "8e8167e889e5b5380112a150f2a4d6d52388b124c59705eaaf19d6c2854f87ba"
     },
     {
       "path": "internal/gameplay/engine/native_source_agent_death.go",
@@ -2123,11 +2123,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_event_entry.go",
-      "sha256": "a8437392097ac95c02ed0ade3d51298371144e0308453493479e0039345e3cb9"
+      "sha256": "ffbca6aa062740032037cfbfc3487fbceeaae8ce37721752a4cbac4b29f04d44"
     },
     {
       "path": "internal/gameplay/engine/native_source_events.go",
-      "sha256": "4b59e94d424b0f966958d760d06b357a6e4482efb5e20ffd00238b348a2f3c1b"
+      "sha256": "92cfa137e0a497fbf08c6fe6d803e60d8b4bb39da87273b1c766928a468d0f59"
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_bid.go",
@@ -2415,7 +2415,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_physical_dispatch.go",
-      "sha256": "422e34a4648195de4f62159a70f506931a10abb0993b09d2aef813378bd084be"
+      "sha256": "bdae127034e5b82212f3776c82c25cd12c1e330c6179f1ecd68cc4820679d958"
     },
     {
       "path": "internal/gameplay/engine/native_source_plan.go",
@@ -2431,7 +2431,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_player_death.go",
-      "sha256": "87a29447ee235ff7d17ddc9bd0667ee8d3687ff73403145f3e00a1050b4266f2"
+      "sha256": "fa474b8abdd530f08ac0cd0d2adf503663e1b27c6350cfb2f2bbc022a74e11c0"
     },
     {
       "path": "internal/gameplay/engine/native_source_player_turn_flags.go",
@@ -2651,7 +2651,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_unit_vision.go",
-      "sha256": "4d0aa9615891548aeb128b5db477dc059cae1b96fdc9e528bf1d16555ac159e0"
+      "sha256": "a6c6c1d326ac3df0403714b28107cfc175cd3b33f642284893284caedf8316b6"
     },
     {
       "path": "internal/gameplay/engine/native_source_unmatched.go",

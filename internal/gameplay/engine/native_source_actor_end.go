@@ -162,13 +162,14 @@ func runNativeSourceEndHandoff(ctx context.Context, state *State, actor, nextAct
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		ref, err := CurrentNativeSourceCallbackReference(trial, trial.NativeSourceTurn.Events.SelectedActor, callback)
+		scope, err := openNativeSourceCallbackScope(&trial, trial.NativeSourceTurn.Events.SelectedActor, callback)
 		if err != nil {
 			return fmt.Errorf("source End %s reference: %w", callback, err)
 		}
+		ref := scope.ref
 		switch callback {
 		case NativeSourceCallbackPlayerEnd:
-			if err := endNativeSourcePlayer(ctx, &trial, ref, runtime, session); err != nil {
+			if err := session.endNativeSourcePlayer(scope); err != nil {
 				return fmt.Errorf("source Player.EndTurn: %w", err)
 			}
 			if fromDirector {
@@ -185,7 +186,7 @@ func runNativeSourceEndHandoff(ctx context.Context, state *State, actor, nextAct
 				return nil
 			}
 		case NativeSourceCallbackRemoveDeadPlayers:
-			nextActor, err = session.removeNativeSourceDeadPlayers(ref, nextActor)
+			nextActor, err = session.removeNativeSourceDeadPlayers(scope, nextActor)
 			if err != nil {
 				return fmt.Errorf("source RemoveDeadPlayers: %w", err)
 			}
@@ -313,10 +314,11 @@ func runNativeSourceEndHandoff(ctx context.Context, state *State, actor, nextAct
 	return nil
 }
 
-func endNativeSourcePlayer(ctx context.Context, state *State, ref NativeSourceCallbackReference, runtime *rules.RuntimeRules, session *nativeSourceResolutionSession) error {
-	if err := ValidateNativeSourceCallbackReference(*state, ref, NativeSourceCallbackPlayerEnd, ref.Actor); err != nil {
-		return err
+func (session *nativeSourceResolutionSession) endNativeSourcePlayer(scope nativeSourceCallbackScope) error {
+	if !scope.isEndCallback(session, NativeSourceCallbackPlayerEnd) {
+		return ErrNativeSourceFrameUnavailable
 	}
+	state, ref, ctx, runtime := session.state, scope.ref, session.ctx, session.runtime
 	_, err := SourceActorCityRoster(*state, ref.Actor)
 	if err != nil {
 		return ErrNativeSourceTurnCallbacksUnavailable
@@ -358,4 +360,10 @@ func endNativeSourcePlayer(ctx context.Context, state *State, ref NativeSourceCa
 		return err
 	}
 	return finishNativePlayerGaia(state, ref, runtime)
+}
+
+// Used immediately after opening the scope on the actor trial. The reference
+// is data after this first write; later handlers must open their own scope.
+func (scope nativeSourceCallbackScope) isEndCallback(s *nativeSourceResolutionSession, kind NativeSourceCallbackKind) bool {
+	return scope.state == s.state && scope.ref.Actor == s.actor && scope.ref.EventKind == NativeSourceEventEndTurn && scope.ref.Callback == kind
 }

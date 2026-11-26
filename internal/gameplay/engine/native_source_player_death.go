@@ -125,10 +125,11 @@ func recordNativePlayerAssetLoss(s *State, r *rules.RuntimeRules, owner, killer,
 // EndTurn first disposes of real dead players in ascending original slot order.
 // This must run inside the admitted PASS trial, before ChooseNextActivePlayer.
 // policyNext is only a provisional eligible slot from before removal.
-func (s *nativeSourceResolutionSession) removeNativeSourceDeadPlayers(ref NativeSourceCallbackReference, policyNext string) (string, error) {
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackRemoveDeadPlayers, s.actor); err != nil {
-		return "", err
+func (s *nativeSourceResolutionSession) removeNativeSourceDeadPlayers(scope nativeSourceCallbackScope, policyNext string) (string, error) {
+	if !scope.isEndCallback(s, NativeSourceCallbackRemoveDeadPlayers) {
+		return "", ErrNativeSourceFrameUnavailable
 	}
+	ref := scope.ref
 	var dead []Player
 	for _, p := range s.state.Players {
 		if d := nativePlayerDeath(nationForID(s.state, p.NationID)); d != nil && d.Removed == nil {

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"reflect"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
@@ -71,8 +72,17 @@ func (s *nativeSourceResolutionSession) runUnitVisionEvents() error {
 	// Player::BeginTurnEnemyUnits enqueues a contiguous FIFO run. No vision
 	// handler yields a policy body or exposes the trial to the caller. Own and
 	// guard the world once, but enter, bind and finish each real event in order.
+	if err := validateNativeSourceTurn(*trial.state, trial.runtime); err != nil {
+		return err
+	}
 	for {
-		if err := trial.applyCurrentVisionEvent(); err != nil {
+		if _, err := callbackReferenceForValidatedTurn(*trial.state, trial.actor, NativeSourceCallbackUnitVision, trial.runtime); err != nil {
+			return err
+		}
+		if err := trial.writeCurrentVision(); err != nil {
+			return err
+		}
+		if err := trial.finishSourceEventCandidate(trial.state.Phase.Turn, clonePrivateVisionFrontier); err != nil {
 			return err
 		}
 		p := trial.state.NativeSourceTurn.Events
@@ -85,14 +95,10 @@ func (s *nativeSourceResolutionSession) runUnitVisionEvents() error {
 		if !trial.canContinueCallbackRun() {
 			break // Return control to the dispatcher at its normal stop boundary.
 		}
-		if err := beginNativeSourceEvent(trial.state, trial); err != nil {
+		if err := beginValidatedNativeSourceEvent(trial.state, trial.runtime, clonePrivateVisionFrontier, trial); err != nil {
 			return err
 		}
-		// Entry and completion replace the header, including its custom-codec
-		// frontier. Preserve the next callback's typed normalization and bounds
-		// for that changed branch. Vision's only other writes are uint32 bits
-		// on an already admitted unit/city vision record.
-		if err := trial.renewOwnedSourceTurn(); err != nil {
+		if err := trial.normalizeEnteredVisionFrontier(); err != nil {
 			return err
 		}
 	}
@@ -103,16 +109,34 @@ func (s *nativeSourceResolutionSession) runUnitVisionEvents() error {
 	return nil
 }
 
-func (trial *nativeSourceResolutionSession) applyCurrentVisionEvent() error {
-	p := trial.state.NativeSourceTurn.Events
-	if p.Current == nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	_, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, NativeSourceCallbackUnitVision)
+// The guarded trial owns every branch. Entry and consumption only replace the
+// header and FIFO; other histories stay codec-normalized and cannot escape.
+func clonePrivateVisionFrontier(turn *NativeSourceTurnState) *NativeSourceTurnState {
+	header := *turn
+	header.Events = cloneNativeSourceEvents(turn.Events)
+	return &header
+}
+
+// Entry validated the proposed state. Apply the event decoder's size bound
+// to its new Current; a codec-changing representation is another new state,
+// not the state the entry validator just approved.
+func (s *nativeSourceResolutionSession) normalizeEnteredVisionFrontier() error {
+	h := s.state.NativeSourceTurn
+	events, err := ownedSourceTurnCopier.CopyReflect(reflect.ValueOf(h.Events))
 	if err != nil {
 		return err
 	}
-	if err = nativeSourceUnitVisionInputs(*trial.state, *p.Current, trial.runtime); err != nil {
+	normalized := events.Interface().(*NativeSourceEventFrontier)
+	if !reflect.DeepEqual(h.Events, normalized) {
+		h.Events = normalized
+		return validateNativeSourceTurn(*s.state, s.runtime)
+	}
+	return nil
+}
+
+func (trial *nativeSourceResolutionSession) writeCurrentVision() error {
+	p := trial.state.NativeSourceTurn.Events
+	if err := nativeSourceUnitVisionInputs(*trial.state, *p.Current, trial.runtime); err != nil {
 		return err
 	}
 	radar, err := nativeSourceOwnedWonderFlag(trial.ctx, *trial.state, trial.actor, "GlobalRadar", trial.runtime)
@@ -136,5 +160,5 @@ func (trial *nativeSourceResolutionSession) applyCurrentVisionEvent() error {
 		}
 	}
 	vision.begin(uint(*player.NativeIndex), seen)
-	return trial.finishCurrentSourceEvent()
+	return nil
 }

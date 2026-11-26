@@ -25,6 +25,12 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 	if err := validateNativeSourceTurn(*state, runtime); err != nil {
 		return err
 	}
+	return beginValidatedNativeSourceEvent(state, runtime, cloneNativeSourceTurn, execution...)
+}
+
+// Both callers validated this exact input. The newly entered callback gets
+// its own full validation regardless of how its candidate was copied.
+func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, clone func(*NativeSourceTurnState) *NativeSourceTurnState, execution ...*nativeSourceResolutionSession) error {
 	p := state.NativeSourceTurn.Events
 	if p.Current != nil || p.Pause != "" || len(p.Queue) == 0 {
 		return ErrNativeSourceFrameUnavailable
@@ -371,7 +377,7 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 	// Entry is atomic across frontier/header/cursor. A Dispatch stage deliberately
 	// cannot carry a Current callback, so no invalid intermediate is validated.
 	next := *state
-	next.NativeSourceTurn = cloneNativeSourceTurn(state.NativeSourceTurn)
+	next.NativeSourceTurn = clone(state.NativeSourceTurn)
 	if event.Kind == NativeSourceEventBeginTurn {
 		if err := beginNativeSourceInvocation(next, cursor, event); err != nil {
 			return err

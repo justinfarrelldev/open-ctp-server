@@ -134,3 +134,98 @@ func TestOwnedVisionRunMatchesSeparateWorldTrials(t *testing.T) {
 		t.Fatal("batched vision differs from separate owned callbacks")
 	}
 }
+
+// Keep the former one-owned-world, full-validation-per-step implementation
+// as the oracle: unlike a per-event deep clone it measures frontier work alone.
+func fullVisionBatch(s *nativeSourceResolutionSession) error {
+	t, check, err := s.ownedCallbackTrial()
+	if err != nil {
+		return err
+	}
+	for {
+		if err := t.applyCurrentVisionEvent(); err != nil {
+			return err
+		}
+		q := t.state.NativeSourceTurn.Events.Queue
+		if len(q) == 0 || q[0].Kind != NativeSourceEventUnitVision {
+			break
+		}
+		if err := t.check(); err != nil {
+			return err
+		}
+		if !t.canContinueCallbackRun() {
+			break
+		}
+		if err := beginNativeSourceEvent(t.state, t); err != nil {
+			return err
+		}
+		if err := t.renewOwnedSourceTurn(); err != nil {
+			return err
+		}
+	}
+	if err := check(); err != nil {
+		return err
+	}
+	*s.state = *t.state
+	return nil
+}
+func TestPrivateVisionFrontierWork(t *testing.T) {
+	s := nativeSourceVisionQueue(t)
+	p := s.state.NativeSourceTurn.Events
+	e := p.Queue[0]
+	p.Queue = nil
+	for i := 0; i < 16; i++ {
+		e.Serial = uint64(2 + i)
+		p.Queue = append(p.Queue, e)
+	}
+	p.NextSerial = 18
+	before := *s.state
+	var want State
+	run := func(f func(*nativeSourceResolutionSession) error) float64 {
+		return testing.AllocsPerRun(2, func() {
+			*s.state = before
+			if err := f(s); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	full := run(fullVisionBatch)
+	want = *s.state
+	private := run((*nativeSourceResolutionSession).runUnitVisionEvents)
+	if !reflect.DeepEqual(want, *s.state) {
+		t.Fatal("private frontier changed resulting trace")
+	}
+	t.Logf("allocations: full %.0f private %.0f", full, private)
+	if private >= full*.8 {
+		t.Fatal("private run repeatedly validates or clones read-only history")
+	}
+}
+
+func (trial *nativeSourceResolutionSession) applyCurrentVisionEvent() error {
+	if _, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, NativeSourceCallbackUnitVision); err != nil {
+		return err
+	}
+	if err := trial.writeCurrentVision(); err != nil {
+		return err
+	}
+	return trial.finishCurrentSourceEvent()
+}
+
+func TestPrivateVisionRejectsLateGenerationExhaustion(t *testing.T) {
+	s := nativeSourceVisionQueue(t)
+	h := s.state.NativeSourceTurn
+	h.Generation = ^uint64(0) - 2
+	h.Events.Current.CallbackFrameGeneration = h.Generation
+	if err := s.runUnitVisionEvents(); err == nil || s.state.NativeSourceTurn != h || h.Events.Consumed != 0 || s.state.Units[0].NativeVision.Radar != 2 {
+		t.Fatal("second completion published past generation bound", err)
+	}
+}
+
+func TestPrivateVisionRejectsUnrelatedMalformedHistory(t *testing.T) {
+	s := nativeSourceVisionQueue(t)
+	h := s.state.NativeSourceTurn
+	h.Director.GameActions.Count++ // no queued matching army execution
+	if err := s.runUnitVisionEvents(); err == nil || s.state.NativeSourceTurn != h || h.Events.Consumed != 0 || s.state.Units[0].NativeVision.Radar != 2 {
+		t.Fatal("private run admitted malformed director history", err)
+	}
+}

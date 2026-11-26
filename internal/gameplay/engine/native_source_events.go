@@ -794,6 +794,12 @@ func CurrentNativeSourceCallbackReference(state State, actor string, required Na
 	if err := validateNativeSourceTurn(state, runtime); err != nil {
 		return zero, err
 	}
+	return callbackReferenceForValidatedTurn(state, actor, required, runtime)
+}
+
+// Mechanical binding after complete turn validation, with no intervening writes.
+func callbackReferenceForValidatedTurn(state State, actor string, required NativeSourceCallbackKind, runtime *rules.RuntimeRules) (NativeSourceCallbackReference, error) {
+	var zero NativeSourceCallbackReference
 	p := state.NativeSourceTurn.Events
 	current := p.Current
 	if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || current == nil || required == "" || current.Callback != required || p.SelectedActor != actor || p.Pause == NativeSourcePauseAwaitOutcome || state.NativeSourceTurn.Stage != NativeSourceStageCallback || state.NativeSourceTurn.Actor != actor || state.NativeSourceTurn.Generation != current.CallbackFrameGeneration {

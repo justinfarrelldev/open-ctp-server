@@ -108,6 +108,10 @@ func (s *nativeSourceResolutionSession) finishCurrentSourceEvent() error {
 // phase epoch. End callbacks retain their original frame; the new Begin was
 // queued for the next epoch. No all-player annual simulator/reset runs here.
 func (s *nativeSourceResolutionSession) finishCurrentSourceEventAtTurn(turn int) error {
+	return s.finishSourceEventCandidate(turn, cloneNativeSourceTurn)
+}
+
+func (s *nativeSourceResolutionSession) finishSourceEventCandidate(turn int, clone func(*NativeSourceTurnState) *NativeSourceTurnState) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -116,7 +120,7 @@ func (s *nativeSourceResolutionSession) finishCurrentSourceEventAtTurn(turn int)
 	}
 	// No published callback token survives consumption. This stage grants neither
 	// physical-body nor source-callback authority; the next queue head must enter.
-	header := cloneNativeSourceTurn(s.state.NativeSourceTurn)
+	header := clone(s.state.NativeSourceTurn)
 	header.Events.Consumed++
 	header.Events.Current = nil
 	header.Generation++
