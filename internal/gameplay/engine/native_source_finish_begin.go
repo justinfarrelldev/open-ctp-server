@@ -17,7 +17,7 @@ func (s *nativeSourceResolutionSession) runPhaseTailCallbacks() error {
 	// The old handler validated its normalized trial reference against the raw
 	// source. Bind that source by value before borrowed Err can change it.
 	ref, refErr := s.enteredPhaseTailReference()
-	return s.runOwnedCallbacks(func(trial *nativeSourceResolutionSession) error { return trial.runPhaseTailsInTrial(ref, refErr) })
+	return s.runOwnedCallbacks(readOnlyRuntimeForState, func(trial *nativeSourceResolutionSession) error { return trial.runPhaseTailsInTrial(ref, refErr) })
 }
 
 func (s *nativeSourceResolutionSession) enteredPhaseTailReference() (NativeSourceCallbackReference, error) {

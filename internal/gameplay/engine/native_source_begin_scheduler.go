@@ -100,7 +100,7 @@ func (s *nativeSourceResolutionSession) runBeginSchedulerCallbacks() error {
 	if err != nil {
 		return err
 	}
-	return s.runOwnedCallbacks(func(trial *nativeSourceResolutionSession) error { return trial.runBeginSchedulerInTrial(ref) })
+	return s.runOwnedCallbacks(runtimeRulesForState, func(trial *nativeSourceResolutionSession) error { return trial.runBeginSchedulerInTrial(ref) })
 }
 
 // Only after ownedCallbackTrial and the non-escaping nuclear PRE. PRE wrote

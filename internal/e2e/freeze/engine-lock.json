@@ -2007,7 +2007,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_begin_scheduler.go",
-      "sha256": "8d63274a3efb55e41f4affd882b2443ffe235a086217524a98261fca2e0423b6"
+      "sha256": "56487e07362d1787a10316e19127e8532e43e5ca11a9a8df08e2b9287c094735"
     },
     {
       "path": "internal/gameplay/engine/native_source_body_payload.go",
@@ -2219,7 +2219,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_finish_begin.go",
-      "sha256": "51e4dff28dcfeb9c006199c72cfe6fc444e2e021899255f0dc043efa6c9edb9f"
+      "sha256": "a9791df51ad46f328203bc2ece9eaec5ffd9a40737acc8f51c25ea9775594bd5"
     },
     {
       "path": "internal/gameplay/engine/native_source_founder_vision.go",
@@ -2463,7 +2463,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_owned_callback.go",
-      "sha256": "de2f3403c70863c1445fb4780ba03ee4cec3e47e24669085b082a8f007d90b44"
+      "sha256": "afb37a781a18673bba5342fc53224ef5bc6ef857a1799cb4a91e0f9b58bbbad5"
     },
     {
       "path": "internal/gameplay/engine/native_source_paired_match.go",
