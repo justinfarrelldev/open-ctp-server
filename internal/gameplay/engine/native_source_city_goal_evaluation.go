@@ -75,14 +75,6 @@ func nativeSourceCityGoalComplete(ctx context.Context, in NativeSourceCityEvalua
 	return complete.Value, nil
 }
 
-func nativeSourceCityEvaluationValues(ctx context.Context, in NativeSourceCityEvaluation, d goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) (int64, retail.Strength, error) {
-	if in.ChokePointUnknown {
-		return 0, retail.Strength{}, ErrNativeSourceTurnCallbacksUnavailable
-	}
-	bounds, needed, err := nativeSourceCityEvaluationRange(ctx, in, d, program)
-	return bounds.Min, needed, err
-}
-
 // Preserve source arithmetic for both truth completions; an interval endpoint
 // is not an exact source cache or an observer planning policy.
 func nativeSourceCityPriorityRange(weights retail.PriorityWeights, facts NativeSourcePriorityFacts, unknown bool) (NativeSourcePriorityBounds, error) {
@@ -105,6 +97,10 @@ func nativeSourceCityPriorityRange(weights retail.PriorityWeights, facts NativeS
 }
 
 func nativeSourceCityEvaluationRange(ctx context.Context, in NativeSourceCityEvaluation, d goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) (NativeSourcePriorityBounds, retail.Strength, error) {
+	return (*nativeExploreStaticPreparation)(nil).cityRange(ctx, in, d, program)
+}
+
+func (prep *nativeExploreStaticPreparation) cityRange(ctx context.Context, in NativeSourceCityEvaluation, d goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) (NativeSourcePriorityBounds, retail.Strength, error) {
 	var zero retail.Strength
 	var bounds NativeSourcePriorityBounds
 	if in.Facts.Settlement || in.Facts.SettlementValue != 0 || in.Facts.Unexplored || in.Facts.TargetWater || !in.Facts.CanUseSea || in.Facts.HomeSquaredDistance != in.Facts.EnemySquaredDistance || (in.Facts.HomeSquaredDistance != 0 && (in.Center == nil || !in.Estimated)) || in.Facts.NoEligibleForeigner || in.Facts.ThreatenBonus != 0 || d.Targets & ^(retail.GoalTargetCity|retail.GoalTargetImprovement|retail.GoalTargetBorder) != 0 {
@@ -124,11 +120,11 @@ func nativeSourceCityEvaluationRange(ctx context.Context, in NativeSourceCityEva
 	if complete != in.Facts.Complete {
 		return bounds, zero, ErrNativeSourceFrameUnavailable
 	}
-	_, strategy, err := program.AdvanceRetainedStrategy(in.Strategy, nil)
+	strategy, err := prep.strategy(program, in.Strategy)
 	if err != nil {
 		return bounds, zero, err
 	}
-	elements, err := strategy.Goals()
+	elements, err := prep.strategyGoals(strategy)
 	if err != nil {
 		return bounds, zero, err
 	}
@@ -306,10 +302,10 @@ func (s *nativeSourceResolutionSession) observeNativeSourceCityEvaluation(ref Na
 }
 
 func validateNativeSourceCityEvaluation(state State, actor string, goal NativeSourceGoal, r *rules.RuntimeRules) error {
-	return validateNativeSourceCityEvaluationWithRefs(goal, newNativeSchedulerReferenceValidator(state, actor, r))
+	return (*nativeExploreStaticPreparation)(nil).validateCityEvaluation(goal, newNativeSchedulerReferenceValidator(state, actor, r))
 }
 
-func validateNativeSourceCityEvaluationWithRefs(goal NativeSourceGoal, refs *nativeSchedulerReferenceValidator) error {
+func (prep *nativeExploreStaticPreparation) validateCityEvaluation(goal NativeSourceGoal, refs *nativeSchedulerReferenceValidator) error {
 	state, actor, r := refs.state, refs.actor, refs.runtime
 	player, known := playerByIDValue(state, actor)
 	if !known || player.NativeIndex == nil || *player.NativeIndex <= 0 || *player.NativeIndex >= rules.OriginalMaxPlayers {
@@ -332,11 +328,11 @@ func validateNativeSourceCityEvaluationWithRefs(goal NativeSourceGoal, refs *nat
 	if m.Version != rules.NativeSourceEventsVersion || m.EventKind != NativeSourceEventBeginTurn || m.CallbackOrdinal != 5 || m.FrameStage != NativeSourceStageCallback || m.FrameTurn != e.Callback.FrameTurn || m.FrameGeneration == 0 || m.MatchCycle != 0 || m.SubjectID != "" || m.Callback != NativeSourceCallbackMapAnalysis || m.Actor != actor || m.EventActor != actor || m.RulesHash != state.Rules.ContentHash || m.NativeIdentityHash != e.Callback.NativeIdentityHash || m.ProgramHash != e.Callback.ProgramHash || m.PlayerRound != e.Callback.PlayerRound || m.ParticipantInvocation != e.Callback.ParticipantInvocation || m.FrameGeneration >= e.Callback.FrameGeneration || m.EventSerial == 0 || m.EventSerial >= e.Callback.EventSerial {
 		return ErrNativeSourceFrameUnavailable
 	}
-	program, err := r.NativeController.Program()
+	program, err := prep.exploreProgram(r)
 	if err != nil {
 		return err
 	}
-	policies, err := goalpolicy.CompileOriginalGoalPolicies(context.Background(), program, goalpolicy.OrderPin{ContentHash: state.Rules.ContentHash, OrderSchemaVersion: r.OrderSchemaVersion, OrderSourceSHA256: r.OrderSourceSHA256, Orders: r.Orders})
+	policies, err := prep.policies(state.Rules.ContentHash, r, program)
 	if err != nil {
 		return err
 	}
@@ -345,13 +341,13 @@ func validateNativeSourceCityEvaluationWithRefs(goal NativeSourceGoal, refs *nat
 		return ErrNativeSourceFrameUnavailable
 	}
 	if e.City.ChokePointUnknown {
-		return validateNativeSourceCityDecision(e, d, program)
+		return prep.validateCityDecision(e, d, program)
 	}
-	priority, needed, err := nativeSourceCityEvaluationValues(context.Background(), *e.City, d, program)
+	bounds, needed, err := prep.cityRange(context.Background(), *e.City, d, program)
 	if err != nil {
 		return err
 	}
-	if e.CityDecision != nil || e.PriorityBounds != nil || e.RawPriority == nil || e.Unavailable != "" || priority != *e.RawPriority || needed != *e.Needed {
+	if e.CityDecision != nil || e.PriorityBounds != nil || e.RawPriority == nil || e.Unavailable != "" || bounds.Min != *e.RawPriority || needed != *e.Needed {
 		return fmt.Errorf("source city priority/needed force differs from retained inputs")
 	}
 	return nil

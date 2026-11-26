@@ -39,11 +39,16 @@ func nativeSourceCityDecision(in *NativeSourceCityEvaluation, d goalpolicy.Origi
 	if _, _, err := nativeSourceCityEvaluationRange(context.Background(), *in, d, program); err != nil {
 		return nil, err
 	}
-	_, strategy, err := program.AdvanceRetainedStrategy(in.Strategy, nil)
+	return (*nativeExploreStaticPreparation)(nil).cityDecisionAfterRange(in, d, program)
+}
+
+// Only used immediately after the range check on the same retained facts.
+func (prep *nativeExploreStaticPreparation) cityDecisionAfterRange(in *NativeSourceCityEvaluation, d goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) (*NativeSourceCityDecision, error) {
+	strategy, err := prep.strategy(program, in.Strategy)
 	if err != nil {
 		return nil, err
 	}
-	goals, err := strategy.Goals()
+	goals, err := prep.strategyGoals(strategy)
 	if err != nil {
 		return nil, err
 	}
@@ -62,18 +67,18 @@ func nativeSourceCityDecision(in *NativeSourceCityEvaluation, d goalpolicy.Origi
 	return nil, ErrNativeSourceFrameUnavailable
 }
 
-func validateNativeSourceCityDecision(e *NativeSourceGoalEvaluation, d goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) error {
+func (prep *nativeExploreStaticPreparation) validateCityDecision(e *NativeSourceGoalEvaluation, d goalpolicy.OriginalGoalPolicy, program *rules.OriginalAIProgram) error {
 	if e == nil || e.City == nil || !e.City.ChokePointUnknown || e.CityDecision == nil || e.RawPriority != nil || e.PriorityBounds == nil || e.Needed == nil || e.Explore != nil || e.Settlement != nil || e.SettlementDecision != nil || e.Unavailable != nativeSourceCityChokeUnavailable {
 		return ErrNativeSourceFrameUnavailable
 	}
-	bounds, needed, err := nativeSourceCityEvaluationRange(context.Background(), *e.City, d, program)
+	bounds, needed, err := prep.cityRange(context.Background(), *e.City, d, program)
 	if err != nil {
 		return err
 	}
 	if bounds != *e.PriorityBounds || needed != *e.Needed {
 		return fmt.Errorf("source city range/needed force differs from retained inputs")
 	}
-	want, err := nativeSourceCityDecision(e.City, d, program)
+	want, err := prep.cityDecisionAfterRange(e.City, d, program)
 	if err != nil {
 		return err
 	}

@@ -311,7 +311,7 @@ func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedule
 					continue
 				}
 				if e.City != nil {
-					if err := validateNativeSourceCityEvaluationWithRefs(goal, refs); err != nil {
+					if err := preparation.validateCityEvaluation(goal, refs); err != nil {
 						return err
 					}
 					continue

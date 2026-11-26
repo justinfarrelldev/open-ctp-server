@@ -743,7 +743,7 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 		case e.City != nil:
 			mapRef = e.City.MapCallback
 			retained = e.City.Strategy
-			err = validateNativeSourceCityEvaluationWithRefs(g, refs)
+			err = explore.validateCityEvaluation(g, refs)
 		default:
 			return ErrNativeSourceFrameUnavailable
 		}
