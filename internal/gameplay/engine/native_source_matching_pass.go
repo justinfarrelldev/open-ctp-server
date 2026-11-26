@@ -401,6 +401,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 		}
 	}
 	var selectionBounds *NativeSourcePriorityBounds
+	explore := nativeExploreBids{ctx: trial.ctx, state: trial.state, actor: s.actor, runtime: trial.runtime}
 	for _, g := range slot.Goals {
 		definition, known := policies.Goal(g.TypeID)
 		if !known {
@@ -424,7 +425,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 			var bid retail.AllocationBid
 			var fresh retail.AllocationStrength
 			if g.Evaluation.Explore != nil {
-				bid, fresh, err = nativeSourceExploreBid(trial.ctx, *trial.state, s.actor, g, squad, definition, strategy, trial.runtime)
+				bid, fresh, err = explore.bid(g, squad, definition, strategy)
 			} else if g.Evaluation.Hut != nil {
 				bid, fresh, err = nativeSourceHutBid(trial.ctx, *trial.state, s.actor, g, squad, definition, strategy, trial.runtime)
 			} else if g.Evaluation.City != nil {

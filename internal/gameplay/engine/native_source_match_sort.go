@@ -150,6 +150,7 @@ func (s *nativeSourceResolutionSession) sortNativeSourceRetainedCity(ref NativeS
 		return err
 	}
 	input := retail.AllocationInput{Cities: len(cities), Budgets: budgets, Squads: w.Squads, Initial: nativeSourceLiveGoalCommitments(slot.Goals, prior.Allocation.Committed), Previous: w.Matches}
+	explore := nativeExploreBids{ctx: s.ctx, state: s.state, actor: s.actor, runtime: s.runtime}
 	for _, g := range slot.Goals {
 		if nativeSourceUnrankedGoal(g) {
 			continue
@@ -168,7 +169,7 @@ func (s *nativeSourceResolutionSession) sortNativeSourceRetainedCity(ref NativeS
 			var fresh retail.AllocationStrength
 			var err error
 			if g.Evaluation.Explore != nil {
-				bid, fresh, err = nativeSourceExploreBid(s.ctx, *s.state, s.actor, g, squad, d, strategy, s.runtime)
+				bid, fresh, err = explore.bid(g, squad, d, strategy)
 			} else if g.Evaluation.Hut != nil {
 				bid, fresh, err = nativeSourceHutBid(s.ctx, *s.state, s.actor, g, squad, d, strategy, s.runtime)
 			} else if g.Evaluation.Settlement != nil {

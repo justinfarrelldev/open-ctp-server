@@ -13,6 +13,46 @@ import (
 // Use the existing player-relative route search. It searches known cells and
 // can return an affordable information frontier, not a fabricated hidden route.
 func nativeSourceExploreStep(ctx context.Context, state State, actor string, goal NativeSourceGoal, armyID string, r *rules.RuntimeRules) (Tile, bool, error) {
+	b := nativeExploreBids{ctx: ctx, state: &state, actor: actor, runtime: r}
+	return b.step(goal, armyID)
+}
+
+// One read-only matching loop over one actor and one state. Each bid gets its
+// own target and search path, never a previously selected move. Borrowed
+// contexts can run code at cancellation checkpoints, so rebuild for them.
+type nativeExploreBids struct {
+	state    *State
+	ctx      context.Context
+	actor    string
+	runtime  *rules.RuntimeRules
+	observer *preparedMovementRoute
+}
+
+func (b *nativeExploreBids) route(order MovementOrder) (*preparedMovementRoute, bool) {
+	state := *b.state
+	if b.ctx != context.Background() {
+		return prepareMovementRoute(state, order, b.runtime, nil)
+	}
+	if b.observer == nil {
+		r, ok := prepareMovementRoute(state, order, b.runtime, nil)
+		if !ok {
+			return nil, false
+		}
+		template := *r
+		b.observer = &template
+		return r, true
+	}
+	target := *b.observer
+	group, ok := prepareMovementGroup(state, order, b.runtime)
+	if !ok {
+		return nil, false
+	}
+	target.order, target.group = order, group
+	return &target, true
+}
+func (b *nativeExploreBids) step(goal NativeSourceGoal, armyID string) (Tile, bool, error) {
+	state := *b.state
+	ctx, actor, r := b.ctx, b.actor, b.runtime
 	if err := ctx.Err(); err != nil {
 		return Tile{}, false, err
 	}
@@ -29,7 +69,7 @@ func nativeSourceExploreStep(ctx context.Context, state State, actor string, goa
 		return Tile{}, false, nil
 	}
 	order := MovementOrder{PlayerID: actor, UnitID: unit.ID, ArmyID: army.ID, UnitIDs: []string{unit.ID}, TileID: unit.TileID, TargetX: goal.X, TargetY: goal.Y}
-	route, known := prepareMovementRoute(state, order, r, nil)
+	route, known := b.route(order)
 	if !known {
 		return Tile{}, false, nil
 	}
@@ -201,13 +241,15 @@ func nativeExplorationGain(state State, spatial *movementSpatialIndex, candidate
 	return gain
 }
 
-func nativeSourceExploreBid(ctx context.Context, state State, actor string, goal NativeSourceGoal, squad retail.AllocationSquad, definition goalpolicy.OriginalGoalPolicy, strategy *rules.OriginalAIEffectiveRecord, r *rules.RuntimeRules) (retail.AllocationBid, retail.AllocationStrength, error) {
+func (b *nativeExploreBids) bid(goal NativeSourceGoal, squad retail.AllocationSquad, definition goalpolicy.OriginalGoalPolicy, strategy *rules.OriginalAIEffectiveRecord) (retail.AllocationBid, retail.AllocationStrength, error) {
+	state := *b.state
+	ctx, actor, r := b.ctx, b.actor, b.runtime
 	bid := retail.AllocationBid{GoalID: nativeSourceGoalAllocationID(goal), AgentID: squad.ID, Value: retail.BadUtility}
 	var fresh retail.AllocationStrength
 	if goal.Evaluation == nil || goal.Evaluation.Explore == nil || len(squad.Agents) != 1 || squad.Agents[0].Dead || !squad.Agents[0].Executable || squad.Agents[0].Class&definition.RequiredClass == 0 {
 		return bid, fresh, nil
 	}
-	_, known, err := nativeSourceExploreStep(ctx, state, actor, goal, squad.ID, r)
+	_, known, err := b.step(goal, squad.ID)
 	if err != nil || !known {
 		return bid, fresh, err
 	}

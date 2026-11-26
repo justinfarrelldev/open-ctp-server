@@ -253,6 +253,7 @@ func (s *nativeSourceResolutionSession) nativeSourceHumanSortInput(slot *NativeS
 		}
 	}
 
+	explore := nativeExploreBids{ctx: s.ctx, state: s.state, actor: s.actor, runtime: s.runtime}
 	for _, g := range slot.Goals {
 		if nativeSourceUnrankedGoal(g) {
 			continue
@@ -270,7 +271,7 @@ func (s *nativeSourceResolutionSession) nativeSourceHumanSortInput(slot *NativeS
 			var bid retail.AllocationBid
 			var fresh retail.AllocationStrength
 			if g.Evaluation.Explore != nil {
-				bid, fresh, err = nativeSourceExploreBid(s.ctx, *s.state, s.actor, g, squad, d, strategy, s.runtime)
+				bid, fresh, err = explore.bid(g, squad, d, strategy)
 			} else if g.Evaluation.Settlement != nil {
 				bid, fresh, err = nativeSourceSettlementBid(s.ctx, *s.state, s.actor, g, squad, d, strategy, s.runtime)
 			} else {

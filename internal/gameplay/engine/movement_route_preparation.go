@@ -70,15 +70,23 @@ func prepareMovementRoute(s State, order MovementOrder, runtime *rules.RuntimeRu
 			known.Units = append(known.Units, unit)
 		}
 	}
-	leader, ok := unitByID(s, order.UnitID)
+	group, ok := prepareMovementGroup(s, order, runtime)
 	if !ok {
 		return nil, false
+	}
+	geometry = prepareMovementRouteGeometry(s, geometry)
+	return &preparedMovementRoute{state: s, order: order, runtime: runtime, visible: visible, known: known, spatial: prepareMovementSpatialIndexWithGeometry(known, order.PlayerID, runtime, geometry), group: group}, true
+}
+func prepareMovementGroup(s State, order MovementOrder, runtime *rules.RuntimeRules) (movementRouteGroup, bool) {
+	leader, ok := unitByID(s, order.UnitID)
+	if !ok {
+		return movementRouteGroup{}, false
 	}
 	group := movementRouteGroup{domains: movementDomains(s, *leader), armyMax: int(^uint(0) >> 1), allAir: true}
 	for _, id := range order.UnitIDs {
 		member, ok := unitByID(s, id)
 		if !ok {
-			return nil, false
+			return movementRouteGroup{}, false
 		}
 		group.movers = append(group.movers, member)
 		allowance := member.MaxMovement
@@ -92,12 +100,11 @@ func prepareMovementRoute(s State, order MovementOrder, runtime *rules.RuntimeRu
 		group.allAir = group.allAir && member.Domain == DomainAir
 	}
 	if len(group.movers) == 0 {
-		return nil, false
+		return movementRouteGroup{}, false
 	}
 	player, _ := playerByIDValue(s, order.PlayerID)
 	group.pretty = player.Controller != ControllerAI
-	geometry = prepareMovementRouteGeometry(s, geometry)
-	return &preparedMovementRoute{state: s, order: order, runtime: runtime, visible: visible, known: known, spatial: prepareMovementSpatialIndexWithGeometry(known, order.PlayerID, runtime, geometry), group: group}, true
+	return group, true
 }
 func (g movementRouteGroup) possible(s State, runtime *rules.RuntimeRules, cost int) bool {
 	for _, member := range g.movers {
