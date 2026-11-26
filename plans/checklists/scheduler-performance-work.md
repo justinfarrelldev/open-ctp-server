@@ -23,6 +23,11 @@ Acceptance is **every measured playable human-to-human handoff <500 ms**, not a 
 
 ## Verification and release
 
+`b08254f8` integrated ordinary PG16: **56.678 / 91.410 / 105.928 s**. All three returned to account-7 at the expected revision, receipt count and handoff hash; **none** met the latency budget. These clocks precede the shared nation/diplomacy cursor change. Source reviews found no acceptance defect but requested additional differential controls for cache replacement and callback ownership/polls.
+
+- [ ] Compare batched Explore with independent row-by-row dispatch on simultaneous faults; race two games with distinct evidence through the shared Explore/Sort windows.
+- [ ] Compare callback trials from independently decoded inputs, checking originals for nested mutation; test mixed dispatcher and trial contexts at ordinal continuation.
+
 - [ ] Add failing regression and cost controls before each change; compare against the full validator and ordered legacy execution. Test invalid input, unrelated mutation, wrong actor, stale revision, cancellation, first error, and failed-trial isolation.
 - [ ] Integrate and review each lane; reprofile the complete workload and update remaining TODOs. Preserve independent source-mechanics checks; do not rerun unrelated history as a runtime validation shortcut.
 - [ ] Verify ordered inputs, callback order, RNG, visibility, canonical results, durable rows, rollback/CAS and restart on the integrated build. Run installed suite, race, vet, freeze and isolated PG gates.
