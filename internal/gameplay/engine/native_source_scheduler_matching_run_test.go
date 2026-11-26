@@ -79,3 +79,31 @@ func BenchmarkSchedulerMatchingPrefix(b *testing.B) {
 		})
 	}
 }
+
+func TestOwnedDirectorSchedulerFork(t *testing.T) {
+	s := beginSchedulerCapture(t)
+	s, _, err := s.ownedCallbackTrial()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A Director trial normalizes the world but does not bind effective rules.
+	mismatch := *s.runtime
+	mismatch.NetworkGame = !mismatch.NetworkGame
+	borrowed := *s
+	borrowed.runtime = &mismatch
+	if _, err := borrowed.runSchedulerAfterDirector(callbackNeedsAdmission); err == nil {
+		t.Fatal("runtime mismatch admitted")
+	}
+	cold := s.state.Tiles
+	old := *s
+	world := *s.state
+	old.state = &world
+	want, err := old.runSchedulerMatchingPrefix(callbackNeedsAdmission, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.runSchedulerAfterDirector(callbackNeedsAdmission)
+	if err != nil || &cold[0] != &s.state.Tiles[0] || !reflect.DeepEqual(got, want) || !reflect.DeepEqual(s.state, old.state) {
+		t.Fatal("scheduler fork differs", err)
+	}
+}

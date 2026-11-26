@@ -237,10 +237,10 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 	// or a borrowed context starts a new read epoch.
 	nextFIFOAdmitted := true
 	var finishedPrivateWriter *NativeSourceTurnState
-	var matchedMoveProducer *NativeSourceTurnState
+	var nextSchedulerHead ownedSchedulerHead
 	for {
-		moveProducer := matchedMoveProducer
-		matchedMoveProducer = nil
+		producer := nextSchedulerHead
+		nextSchedulerHead = ownedSchedulerHead{}
 		priorWriter := finishedPrivateWriter
 		finishedPrivateWriter = nil
 		uninterrupted := ctx == context.Background() && session.ctx == context.Background()
@@ -256,9 +256,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 		if frontier.SelectedActor != actor || frontier.Pause == NativeSourcePauseAwaitOutcome || NativeSourceProposalWaiting(*state, actor) {
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
-		// MoveOrder entry writes only the turn. Never carry ownership past a
-		// different queue head, poll, handler, or factory.
-		ownedMoveOrder := uninterrupted && moveProducer == state.NativeSourceTurn && frontier.Current == nil && len(frontier.Queue) > 0 && frontier.Queue[0].Kind == NativeSourceEventMoveOrder
+		ownedHead := producer.matches(state.NativeSourceTurn, uninterrupted)
 		var entered *NativeSourceTurnState
 		if frontier.Current == nil {
 			// An accepted ordinary body may leave its physical frame as the
@@ -290,6 +288,9 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				if d != nil && len(d.Queue) != 0 {
 					if err := session.dispatchSourceDirector(); err != nil {
 						return nil, err
+					}
+					if uninterrupted {
+						nextSchedulerHead = ownedSchedulerHead{state.NativeSourceTurn, NativeSourceEventBeginScheduler}
 					}
 					nextFIFOAdmitted = uninterrupted // Director published its fully validated trial.
 					continue
@@ -415,7 +416,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			}
 		case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackFinishMove, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders:
 			run := session.runNativeSourceMovePrefix
-			if ownedMoveOrder {
+			if ownedHead {
 				run = session.runOwnedMovePrefix
 			}
 			if err := run(uninterrupted); err != nil {
@@ -441,7 +442,11 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			var err error
 			switch {
 			case current.Kind == NativeSourceEventBeginScheduler:
-				decision, err = session.runSchedulerMatchingPrefix(read, uninterrupted)
+				if ownedHead {
+					decision, err = session.runSchedulerAfterDirector(read)
+				} else {
+					decision, err = session.runSchedulerMatchingPrefix(read, uninterrupted)
+				}
 				if err != nil {
 					return nil, err
 				}
@@ -461,7 +466,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 					return nil, err
 				}
 				if uninterrupted {
-					matchedMoveProducer = state.NativeSourceTurn
+					nextSchedulerHead = ownedSchedulerHead{state.NativeSourceTurn, NativeSourceEventMoveOrder}
 				}
 				continue
 			case session.matchedFoundingAt(current.Serial):

@@ -8,9 +8,27 @@ func (s *nativeSourceResolutionSession) runSchedulerMatchingPrefix(read callback
 	if err != nil {
 		return nil, err
 	}
-	trial, check, err := s.ownedCallbackTrial()
+	return s.runBoundSchedulerPrefix(ref, uninterrupted, nil)
+}
+
+// Only the Director producer followed by its actual BeginScheduler entry.
+// Bind the raw reference before applying any branch codec, as at ingress.
+func (s *nativeSourceResolutionSession) runSchedulerAfterDirector(read callbackInputRead) (*nativeMatchingDispatch, error) {
+	ref, err := s.beginSchedulerReference(read)
 	if err != nil {
 		return nil, err
+	}
+	return s.runBoundSchedulerPrefix(ref, true, s.forkSchedulerSuccessor(beginSchedulerWrites))
+}
+
+func (s *nativeSourceResolutionSession) runBoundSchedulerPrefix(ref NativeSourceCallbackReference, uninterrupted bool, trial *nativeSourceResolutionSession) (*nativeMatchingDispatch, error) {
+	var err error
+	check := s.check
+	if trial == nil {
+		trial, check, err = s.ownedCallbackTrial()
+		if err != nil {
+			return nil, err
+		}
 	}
 	if err = trial.runBeginSchedulerInTrial(ref); err != nil {
 		return nil, err

@@ -3,18 +3,20 @@ package engine
 import (
 	"context"
 	"slices"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 // Only the immediate successor of a successfully published owned callback can
 // fork these branches. Its predecessor detached and codec-normalized the whole
-// world and checked the effective runtime. Nothing outside the dispatcher may
-// run between them. This is not an ingress path for restored state.
+// world. Nothing outside the dispatcher may run between them. This is not an ingress path for restored state.
 type schedulerWrites uint8
 
 const (
 	matchingTaskWrites schedulerWrites = iota + 1
 	finalMatchingWrites
 	moveOrderWrites
+	beginSchedulerWrites
 )
 
 func (s *nativeSourceResolutionSession) forkSchedulerSuccessor(writes schedulerWrites) *nativeSourceResolutionSession {
@@ -22,7 +24,15 @@ func (s *nativeSourceResolutionSession) forkSchedulerSuccessor(writes schedulerW
 		return nil
 	}
 	next := *s.state
+	trial := *s
+	trial.state = &next
 	switch writes {
+	case beginSchedulerWrites:
+		// PRE writes nuclear consideration; POST stamps negotiations traversal.
+		// Primary/sort and the non-final match prefix write the turn.
+		if err := trial.renewOwnedDiplomacy(); err != nil {
+			return nil
+		}
 	case finalMatchingWrites:
 		// Accepted physical continuations have additional private execution roots.
 		if s.combat != nil || s.strategicComplete || s.refuelMove.ref.Callback != "" || s.bombardOrder.ref.Callback != "" {
@@ -66,8 +76,14 @@ func (s *nativeSourceResolutionSession) forkSchedulerSuccessor(writes schedulerW
 		return nil
 	}
 	next.NativeSourceTurn = turn
-	trial := *s
-	trial.state = &next
+
+	// Director detached the state, not the runtime. Use exactly the compiled
+	// private graph the guarded callback would use, not a content-hash check.
+	actual, err := runtimeRulesForState(next)
+	if err != nil || actual == nil || !rules.EqualRuntimeRules(actual, s.runtime) {
+		return nil
+	}
+	trial.runtime = actual
 	return &trial
 }
 
@@ -97,4 +113,15 @@ func (s *nativeSourceResolutionSession) clearOwnedMatchingDecision() (bool, erro
 		return handled, err
 	}
 	return s.runNativeSourceClearOnlyTask()
+}
+
+// One dispatcher iteration only. These two entry kinds validate the head and
+// replace the turn, but leave all other normalized producer branches alone.
+type ownedSchedulerHead struct {
+	turn *NativeSourceTurnState
+	kind NativeSourceEventKind
+}
+
+func (p ownedSchedulerHead) matches(turn *NativeSourceTurnState, uninterrupted bool) bool {
+	return uninterrupted && p.turn != nil && p.turn == turn && turn.Events.Current == nil && len(turn.Events.Queue) > 0 && turn.Events.Queue[0].Kind == p.kind
 }
