@@ -233,9 +233,13 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 	if err := validateNativeSourceTurn(*state, runtime); err != nil {
 		return nil, err
 	}
-	// Only this iteration starts from the admission above. Even a continue
-	// without entering an event (e.g. Director dispatch) ends the read group.
-	for first := true; ; first = false {
+	// Consume the admission on exactly one iteration. An unclassified handler,
+	// or a borrowed context starts a new read epoch.
+	nextFIFOAdmitted := true
+	for {
+		uninterrupted := ctx == context.Background() && session.ctx == context.Background()
+		inputAdmitted := nextFIFOAdmitted && uninterrupted
+		nextFIFOAdmitted = false
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -270,12 +274,14 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 					if err := session.dispatchSourceDirectorEnd(); err != nil {
 						return nil, err
 					}
+					nextFIFOAdmitted = uninterrupted // Director published its fully validated trial.
 					continue
 				}
 				if d != nil && len(d.Queue) != 0 {
 					if err := session.dispatchSourceDirector(); err != nil {
 						return nil, err
 					}
+					nextFIFOAdmitted = uninterrupted // Director published its fully validated trial.
 					continue
 				}
 				return nil, nil
@@ -284,7 +290,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				return nil, ErrNativeSourceFrameUnavailable
 			}
 			var err error
-			if first && ctx == context.Background() {
+			if inputAdmitted {
 				err = session.beginAdmittedFIFOEvent(cloneNativeSourceTurn)
 			} else {
 				err = beginNativeSourceEvent(state, session)
@@ -328,6 +334,13 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.finishNativeNegotiationEvent(); err != nil {
 				return nil, err
 			}
+			continue
+		}
+		if finish := session.validatedFIFOHandler(current.Callback); finish != nil {
+			if err := finish(); err != nil {
+				return nil, err
+			}
+			nextFIFOAdmitted = uninterrupted
 			continue
 		}
 		switch current.Callback {
@@ -375,14 +388,6 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			return admitted, nil
 		case NativeSourceCallbackPollutionTurn:
 			if err := session.runPollutionTurnEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackPeaceMovement:
-			if err := session.runPeaceMovementEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackWormholeTurn, NativeSourceCallbackPlayerPatience:
-			if err := session.runEarlyPlayerEvent(); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackFinishMove, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders:
@@ -498,10 +503,6 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err != nil || admitted != nil {
 				return admitted, err
 			}
-		case NativeSourceCallbackConsiderNuclearWar, NativeSourceCallbackBeginScheduler, NativeSourceCallbackDirectorReleaseScheduler:
-			if err := session.runBeginSchedulerCallbacks(); err != nil {
-				return nil, err
-			}
 		case NativeSourceCallbackAIFinishBegin:
 			if err := session.runGovernorFinishEvent(); err != nil {
 				return nil, err
@@ -515,6 +516,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				err = session.runPositiveNegotiationsEvent()
 			} else {
 				err = session.runClosedNegotiationsEvent()
+				nextFIFOAdmitted = uninterrupted
 			}
 			if err != nil {
 				return nil, err
@@ -527,52 +529,12 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if admitted != nil {
 				return admitted, nil
 			}
-		case NativeSourceCallbackStrategicDefense:
-			if err := session.runStrategicSelectionEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackMotivationFearPollution:
-			if err := session.runMotivationsEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackFinishBegin, NativeSourceCallbackFinishBuildPhase, NativeSourceCallbackStartMovePhase:
-			if err := session.runPhaseTailCallbacks(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackBeginGovernment:
-			if err := session.runGovernmentBeginEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackAttemptRevolt:
-			if err := session.runRevoltEvent(); err != nil {
-				return nil, err
-			}
 		case NativeSourceCallbackBeginTurnExecute:
 			if err := session.runEmptyArmyExecution(); err != nil {
 				return nil, err
 			}
-		case NativeSourceCallbackBeginArmy:
-			if err := session.runArmyBeginEvent(); err != nil {
-				return nil, err
-			}
 		case NativeSourceCallbackUnitVision:
 			if err := session.runUnitVisionEvents(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackBeginUnit:
-			if err := session.runUnitBeginEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackBeginEndGame:
-			if err := session.runLiteralBeginEndGameEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackBeginAgreements:
-			if err := session.runEmptyLegacyAgreementsEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackBeginImprovements:
-			if err := session.runNativeSourceImprovements(); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackCreateImprovement:
@@ -589,18 +551,6 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			}
 		case NativeSourceCallbackGrantAdvance:
 			if err := session.runNativeScienceGrant(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackBeginSupport:
-			if err := session.runSupportEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackCityBegin:
-			if err := session.runCityBeginEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackEntrenchOrder, NativeSourceCallbackEntrenchUnit:
-			if err := session.runNativeSourceEntrench(); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackSettle, NativeSourceCallbackCreateCity, NativeSourceCallbackKillFounder:
@@ -628,22 +578,6 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runNativeSourceZeroProduction(); err != nil {
 				return nil, err
 			}
-		case NativeSourceCallbackBuildFront:
-			if err := session.runUnfundedOrEmptyBuildFrontEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackBeginProduction:
-			if err := session.runProductionEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackCityPreProduction:
-			if err := session.runCityPreProductionEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackBeginAllCities:
-			if err := session.runAllCitiesEvent(); err != nil {
-				return nil, err
-			}
 		case NativeSourceCallbackCityInfluenceChanged:
 			if err := session.runCityInfluenceChangedEvent(); err != nil {
 				return nil, err
@@ -666,10 +600,6 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			}
 		case NativeSourceCallbackKillTradeRoute, NativeSourceCallbackSendGood:
 			if err := session.runTradeEvent(); err != nil {
-				return nil, err
-			}
-		case NativeSourceCallbackKillTile, NativeSourceCallbackResetMovement:
-			if err := session.runPhysicalEvent(); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackPlayerBegin:
