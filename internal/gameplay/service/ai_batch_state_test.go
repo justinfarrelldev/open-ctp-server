@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"reflect"
 	"testing"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
@@ -92,5 +94,98 @@ func TestBatchFrontierReadAvoidsWholeValidation(t *testing.T) {
 	batch := measure(func() error { _, err := b.readOwned(44); return err })
 	if old-batch < validation/2 {
 		t.Fatalf("batch read %.0f allocations vs validating clone %.0f (validation alone %.0f)", batch, old, validation)
+	}
+}
+
+func TestBatchSubmissionTakesOriginalOnce(t *testing.T) {
+	s := privateWorkState()
+	snap, err := engine.PrepareBatchStateSnapshot(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := aiCommandBatch{frontier: snap, aggregate: store.Aggregate{GameID: 44}}
+	original, err := b.readOwned(44)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.submissionRead = &batchSubmissionRead{frontier: snap, state: original}
+	got, err := b.takeSubmissionRead(44)
+	if err != nil || &got.Players[0] != &original.Players[0] {
+		t.Fatal("copied original submission read", err)
+	}
+	got.Players[0].ID = "changed"
+	again, err := b.takeSubmissionRead(44)
+	if err != nil || again.Players[0].ID == "changed" {
+		t.Fatal("reused consumed read", err)
+	}
+	b.submissionRead = &batchSubmissionRead{frontier: snap, state: original}
+	b.frontier, err = engine.PrepareBatchStateSnapshot(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err = b.takeSubmissionRead(44)
+	if err != nil || again.Players[0].ID == "changed" {
+		t.Fatal("same revision but different frontier", err)
+	}
+	b.submissionRead = &batchSubmissionRead{frontier: b.frontier, state: again}
+	if _, err = b.takeSubmissionRead(45); err == nil {
+		t.Fatal("foreign scope")
+	}
+	b.submissionRead = &batchSubmissionRead{frontier: b.frontier, state: again}
+	b.aggregate.LastEventSequence++
+	if _, err = b.takeSubmissionRead(44); err == nil {
+		t.Fatal("stale frontier")
+	}
+	b.aggregate.LastEventSequence--
+	b.frontier = nil
+	b.submissionRead = &batchSubmissionRead{state: again}
+	if _, err = b.takeSubmissionRead(44); err == nil {
+		t.Fatal("execution without an admitted frontier")
+	}
+}
+
+// Supply a captured canonical frontier with a due native AI, not a synthetic
+// planner witness. In particular, dispatch may change the trial's scheduler
+// and RNG without advancing its public revision or event cursor.
+func TestCapturedNativeBatchSubmissionRead(t *testing.T) {
+	path := os.Getenv("CTP_NATIVE_BATCH_CAPTURE")
+	if path == "" {
+		t.Skip("set CTP_NATIVE_BATCH_CAPTURE to a due native AI frontier")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := engine.DecodeBatchStateSnapshot(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := snap.ReadOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	gameID := want.AIControl.GameID
+	due := dueAIPlayersForState(gameID, want)
+	if len(due) != 1 {
+		t.Fatalf("expected one due AI, got %v", due)
+	}
+	b := &aiCommandBatch{aggregate: store.Aggregate{GameID: gameID, Revision: want.Revision, LastEventSequence: want.EventSequence}, frontier: snap}
+	svc, _ := newMockService(t)
+	svc.batch = b
+	input, err := NewAIGateway(svc).ControllerInput(context.Background(), gameID, due[0].PlayerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.submissionRead == nil {
+		t.Fatal("successful native plan discarded the original read")
+	}
+	input.Projection.Players[0].ID = "changed"
+	input.Projection.OwnNativeParticipant.PlayerID = "changed"
+	if input.Work != nil {
+		input.Work.Data[0] ^= 0xff
+	}
+	got, err := b.takeSubmissionRead(gameID)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatal("planning or returned input changed the execution root", err)
 	}
 }

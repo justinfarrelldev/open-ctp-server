@@ -85,11 +85,22 @@ func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID 
 			return ai.ControllerInput{}, err
 		}
 		if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && !answeringSourceOffer {
+			// Bind the pre-dispatch read, never the planner's advanced trial.
+			// Prepare clones state before dispatch; its output alone is projected.
+			batch := g.service.batch
+			var original *batchSubmissionRead
+			if batch != nil {
+				original = &batchSubmissionRead{frontier: batch.frontier, state: state}
+			}
 			planned, _, err := engine.PrepareNativeParticipantSource(ctx, state, playerID, nativeParticipantSources(ctx, state, g.service.sources))
 			if err != nil {
 				return ai.ControllerInput{}, err
 			}
-			state = planned
+			input, err := controllerInputFromSnapshot(ctx, planned, gameID, playerID)
+			if err == nil && batch != nil {
+				batch.submissionRead = original
+			}
+			return input, err
 		}
 	}
 	input, err := controllerInputFromSnapshot(ctx, state, gameID, playerID)

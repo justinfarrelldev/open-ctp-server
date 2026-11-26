@@ -3555,7 +3555,7 @@
     },
     {
       "path": "internal/gameplay/service/ai.go",
-      "sha256": "048d44c890609d400c2b159ebc9eae68034deaa32eddf4d1cec62483d3ce960e"
+      "sha256": "baf2f6699fefaa0dcf8249c0e4214743fe27c27d6c0824f68d79730dfed1b2db"
     },
     {
       "path": "internal/gameplay/service/ai_actor_history.go",
@@ -3563,7 +3563,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_command_batch.go",
-      "sha256": "ccf95c09bb5c641e055f245f5076ca89b05cb85a9e87b5e68d0bc11c537a2356"
+      "sha256": "ec1be0aeb1720b0b30b847688affb71d100c67459263dfff75e91d2873cec7d1"
     },
     {
       "path": "internal/gameplay/service/ai_history.go",
@@ -3655,7 +3655,7 @@
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "659c898a5d63ceb1aab09295fc57a87481203df9c09b7ee672eddf046a9e550a"
+      "sha256": "157d469bc92f5090d2a857f89847d6f572ca3bca6b580219c97e34f7cb48866d"
     },
     {
       "path": "internal/gameplay/service/takeover.go",

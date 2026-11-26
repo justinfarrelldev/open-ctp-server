@@ -15,20 +15,44 @@ import (
 // each command. Only the transaction, locked aggregate and final write are
 // shared. Never lend this service copy to asynchronous or human callers.
 type aiCommandBatch struct {
-	tx        *sqlx.Tx
-	aggregate store.Aggregate
-	frontier  *engine.BatchStateSnapshot
-	due       []dueAIPlayer
-	writes    *store.CommandBatch
+	tx             *sqlx.Tx
+	aggregate      store.Aggregate
+	frontier       *engine.BatchStateSnapshot
+	submissionRead *batchSubmissionRead
+	due            []dueAIPlayer
+	writes         *store.CommandBatch
+}
+
+// Only the private input to PrepareNativeParticipantSource can be handed off.
+// The dispatched trial and the projected controller input never enter this slot.
+type batchSubmissionRead struct {
+	frontier *engine.BatchStateSnapshot
+	state    engine.State
+}
+
+func (b *aiCommandBatch) takeSubmissionRead(gameID int64) (engine.State, error) {
+	read := b.submissionRead
+	b.submissionRead = nil
+	return b.readFrontier(gameID, read)
 }
 
 func (b *aiCommandBatch) readOwned(gameID int64) (engine.State, error) {
+	return b.readFrontier(gameID, nil)
+}
+
+func (b *aiCommandBatch) readFrontier(gameID int64, original *batchSubmissionRead) (engine.State, error) {
 	if gameID != b.aggregate.GameID {
 		return engine.State{}, commandError(403, "invalid AI batch scope")
 	}
-	state, err := b.frontier.ReadOwned()
-	if err != nil {
-		return engine.State{}, err
+	var state engine.State
+	if b.frontier != nil && original != nil && original.frontier == b.frontier {
+		state = original.state
+	} else {
+		var err error
+		state, err = b.frontier.ReadOwned()
+		if err != nil {
+			return engine.State{}, err
+		}
 	}
 	if err := validateBatchFrontier(b.aggregate, state); err != nil {
 		return engine.State{}, err

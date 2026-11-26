@@ -235,7 +235,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	}
 	var state engine.State
 	if s.batch != nil {
-		state, err = s.batch.readOwned(request.GameID)
+		state, err = s.batch.takeSubmissionRead(request.GameID)
 	} else {
 		state, err = engine.DecodeCanonicalStateJSON(aggregate.CanonicalStateJSON)
 	}
