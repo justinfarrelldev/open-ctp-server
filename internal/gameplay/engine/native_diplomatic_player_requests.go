@@ -54,7 +54,8 @@ func cloneNativeDiplomaticPlayerRequests(p *NativeDiplomaticPlayerRequests) *Nat
 	return &next
 }
 
-func validateNativeDiplomaticPlayerRequests(s State, row NativeDiplomaticParticipant, admitted ...*rules.RuntimeRules) error {
+func (scan *diplomaticCursorScan) validatePlayerRequests(row NativeDiplomaticParticipant) error {
+	s := scan.state
 	p := row.PlayerRequests
 	if p == nil {
 		return nil
@@ -68,11 +69,7 @@ func validateNativeDiplomaticPlayerRequests(s State, row NativeDiplomaticPartici
 		if s.NativeSourceTurn == nil || s.NativeSourceTurn.Events == nil || ref.EventSerial >= s.NativeSourceTurn.Events.NextSerial || ref.MatchCycle != 0 {
 			return fmt.Errorf("impossible diplomatic request reset frontier")
 		}
-		runtime, err := nativeValidationRuntime(s, admitted)
-		if err != nil {
-			return err
-		}
-		cursor, err := nativeParticipantCursorFor(s, row.PlayerID, runtime)
+		cursor, err := scan.cursor(row.PlayerID)
 		if err != nil {
 			return err
 		}

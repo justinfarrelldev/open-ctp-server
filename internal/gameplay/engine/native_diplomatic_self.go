@@ -48,16 +48,13 @@ func cloneNativeDiplomaticSelf(p *NativeDiplomaticSelf) *NativeDiplomaticSelf {
 	out.LastInfluence = copyMapValue(p.LastInfluence)
 	return &out
 }
-func validateNativeDiplomaticSelf(s State, row NativeDiplomaticParticipant, admitted ...*rules.RuntimeRules) error {
+func (scan *diplomaticCursorScan) validateSelf(row NativeDiplomaticParticipant) error {
 	p := row.Self
 	if p == nil {
 		return nil
 	}
-	runtime, err := nativeValidationRuntime(s, admitted)
-	if err != nil {
-		return err
-	}
-	cursor, err := nativeParticipantCursorFor(s, row.PlayerID, runtime)
+	runtime := scan.runtime
+	cursor, err := scan.cursor(row.PlayerID)
 	if err != nil {
 		return err
 	}
@@ -68,7 +65,7 @@ func validateNativeDiplomaticSelf(s State, row NativeDiplomaticParticipant, admi
 		return fmt.Errorf("invalid source self slot")
 	}
 	if p.LastInfluence != nil {
-		if err := validateNativeSourceWonderInfluenceReference(s, row, p.LastInfluence, true, runtime); err != nil {
+		if err := scan.validateWonderInfluenceReference(row, p.LastInfluence, true); err != nil {
 			return err
 		}
 	}
@@ -78,7 +75,7 @@ func validateNativeDiplomaticSelf(s State, row NativeDiplomaticParticipant, admi
 		model.LastWonderInfluence = p.LastInfluence
 		return validateNativeDiplomaticUnbegunCore(model)
 	}
-	if err := validateNativeSourceWonderInfluenceReference(s, row, p.Callback, true, runtime); err != nil {
+	if err := scan.validateWonderInfluenceReference(row, p.Callback, true); err != nil {
 		return err
 	}
 	if p.Core.Phase != string(NativeSourceCallbackDiplomatRegard) {

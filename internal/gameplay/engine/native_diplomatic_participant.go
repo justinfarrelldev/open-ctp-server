@@ -205,6 +205,29 @@ func nativeValidationRuntime(s State, admitted []*rules.RuntimeRules) (*rules.Ru
 	return runtimeRulesForState(s)
 }
 
+// Local to one read-only validation call. Resolve at the first consumer so
+// missing or malformed history is reported in the original check order.
+// Borrowed cursors do not escape the scan, including for foreign emitters.
+type diplomaticCursorScan struct {
+	state   *State
+	runtime *rules.RuntimeRules
+	actors  map[string]*NativeParticipantCursor
+}
+
+func (v *diplomaticCursorScan) cursor(actor string) (*NativeParticipantCursor, error) {
+	if c := v.actors[actor]; c != nil {
+		return c, nil
+	}
+	c, err := validatedParticipantCursor(*v.state, actor, v.runtime)
+	if err == nil && c != nil {
+		if v.actors == nil {
+			v.actors = make(map[string]*NativeParticipantCursor)
+		}
+		v.actors[actor] = c
+	}
+	return c, err
+}
+
 func validateNativeDiplomaticParticipants(s State, admitted ...*rules.RuntimeRules) error {
 	p := s.NativeDiplomacy
 	if p == nil {
@@ -223,6 +246,7 @@ func validateNativeDiplomaticParticipants(s State, admitted ...*rules.RuntimeRul
 	if err := validateNativeDiplomaticWars(s, runtime); err != nil {
 		return err
 	}
+	scan := diplomaticCursorScan{state: &s, runtime: runtime}
 	cohort, err := nativeDiplomaticParticipantCohort(s, runtime)
 	if err != nil {
 		return err
@@ -256,13 +280,13 @@ func validateNativeDiplomaticParticipants(s State, admitted ...*rules.RuntimeRul
 		if err := validateNativeSourceAgreementCheck(s, row, runtime); err != nil {
 			return err
 		}
-		if err := validateNativeDiplomaticSelf(s, row, runtime); err != nil {
+		if err := scan.validateSelf(row); err != nil {
 			return err
 		}
 		if err := validateNativeDiplomaticIncursion(s, row, runtime); err != nil {
 			return err
 		}
-		if err := validateNativeDiplomaticPolicyCandidates(s, row, runtime); err != nil {
+		if err := scan.validatePolicyCandidates(row); err != nil {
 			return err
 		}
 		if row.Negotiations != nil {
@@ -285,13 +309,13 @@ func validateNativeDiplomaticParticipants(s State, admitted ...*rules.RuntimeRul
 		if err := validateNativeSourceNuclearState(s, row, runtime); err != nil {
 			return err
 		}
-		if err := validateNativeDiplomaticBeginCaches(s, row, runtime); err != nil {
+		if err := scan.validateBeginCaches(row); err != nil {
 			return err
 		}
-		if err := validateNativeDiplomaticPlayerRequests(s, row, runtime); err != nil {
+		if err := scan.validatePlayerRequests(row); err != nil {
 			return err
 		}
-		cursor, err := nativeParticipantCursorFor(s, row.PlayerID, runtime)
+		cursor, err := scan.cursor(row.PlayerID)
 		if err != nil || cursor == nil || row.NativeIdentityHash != cursor.NativeIdentityHash || row.BirthTurn != cursor.Genesis.Turn || row.BirthRevision != cursor.Genesis.Revision || row.BirthSequence != cursor.Genesis.Sequence || row.Turn < row.BirthTurn || row.Turn > cursor.Turn || row.Invocation == 0 || row.Invocation > cursor.Invocation {
 			return ErrNativeDiplomaticParticipantUnavailable
 		}
@@ -307,7 +331,7 @@ func validateNativeDiplomaticParticipants(s State, admitted ...*rules.RuntimeRul
 		if err := validateNativeDiplomaticAttributeSummary(s, row, cursor); err != nil {
 			return err
 		}
-		if err := validateNativeSourceWonderInfluence(s, row); err != nil {
+		if err := scan.validateWonderInfluenceReference(row, row.LastWonderInfluence, false); err != nil {
 			return err
 		}
 		if row.LastCallback == nil {

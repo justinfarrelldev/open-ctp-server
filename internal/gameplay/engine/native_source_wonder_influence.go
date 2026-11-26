@@ -92,25 +92,19 @@ func logNativeSourceWonderInfluence(ctx context.Context, s *State, ref NativeSou
 	return nil
 }
 
-func validateNativeSourceWonderInfluence(s State, row NativeDiplomaticParticipant) error {
-	return validateNativeSourceWonderInfluenceReference(s, row, row.LastWonderInfluence, false)
-}
-func validateNativeSourceWonderInfluenceReference(s State, row NativeDiplomaticParticipant, ref *NativeSourceCallbackReference, self bool, admitted ...*rules.RuntimeRules) error {
+func (scan *diplomaticCursorScan) validateWonderInfluenceReference(row NativeDiplomaticParticipant, ref *NativeSourceCallbackReference, self bool) error {
 	if ref == nil {
 		return nil
 	}
-	runtime, err := nativeValidationRuntime(s, admitted)
-	if err != nil {
-		return err
-	}
+	s, runtime := scan.state, scan.runtime
 	if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 		return ErrNativeSourceFrameUnavailable
 	}
-	emitter := nativeDiplomaticParticipantFor(&s, ref.Actor)
+	emitter := nativeDiplomaticParticipantFor(s, ref.Actor)
 	if emitter == nil || (ref.Actor == row.PlayerID) != self || ref.Actor != ref.EventActor || ref.NativeIdentityHash != emitter.NativeIdentityHash || ref.RulesHash != s.NativeDiplomacy.RulesHash || ref.ProgramHash != s.NativeDiplomacy.CatalogHash || ref.Version != rules.NativeSourceEventsVersion || ref.EventKind != NativeSourceEventBeginTurn || ref.Callback != NativeSourceCallbackDiplomatRegard || ref.FrameStage != NativeSourceStageCallback || ref.MatchCycle != 0 {
 		return fmt.Errorf("unbound source wonder influence")
 	}
-	cursor, err := OwnNativeParticipantCursor(s, ref.Actor)
+	cursor, err := scan.cursor(ref.Actor)
 	if err != nil {
 		return err
 	}

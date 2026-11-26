@@ -79,7 +79,7 @@ func cloneNativeDiplomaticPolicyCandidates(p *NativeDiplomaticPolicyCandidates) 
 	out.LastDiplomaticSchedule = copyMapValue(p.LastDiplomaticSchedule)
 	return &out
 }
-func validateNativeDiplomaticPolicyCandidates(state State, row NativeDiplomaticParticipant, admitted ...*rules.RuntimeRules) error {
+func (scan *diplomaticCursorScan) validatePolicyCandidates(row NativeDiplomaticParticipant) error {
 	p := row.PolicyCandidates
 	if p == nil {
 		return nil
@@ -87,11 +87,8 @@ func validateNativeDiplomaticPolicyCandidates(state State, row NativeDiplomaticP
 	if p.Version != nativeDiplomaticPolicyCandidatesVersion || (p.LastStrategicSelection == nil && (len(p.Strategic) != 0 || p.StrategicIncomplete)) || p.LastDiplomaticSelection == nil && (p.DiplomaticIncomplete || p.Diplomatic != nil && !reflect.DeepEqual(p.Diplomatic, badNativeDiplomaticAIState())) {
 		return fmt.Errorf("unsupported source policy candidate mutation")
 	}
-	runtime, err := nativeValidationRuntime(state, admitted)
-	if err != nil {
-		return err
-	}
-	cursor, err := nativeParticipantCursorFor(state, row.PlayerID, runtime)
+	state, runtime := *scan.state, scan.runtime
+	cursor, err := scan.cursor(row.PlayerID)
 	if err != nil {
 		return err
 	}

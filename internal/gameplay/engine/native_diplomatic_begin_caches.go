@@ -117,7 +117,7 @@ func cloneNativeDiplomaticBeginCaches(p *NativeDiplomaticBeginCaches) *NativeDip
 	}
 	return &out
 }
-func validateNativeDiplomaticBeginCaches(state State, row NativeDiplomaticParticipant, admitted ...*rules.RuntimeRules) error {
+func (scan *diplomaticCursorScan) validateBeginCaches(row NativeDiplomaticParticipant) error {
 	caches := row.BeginCaches
 	if caches == nil {
 		return nil
@@ -136,11 +136,8 @@ func validateNativeDiplomaticBeginCaches(state State, row NativeDiplomaticPartic
 	if !reflect.DeepEqual(caches, expected) {
 		return fmt.Errorf("unsupported source diplomatic begin cache mutation")
 	}
-	runtime, err := nativeValidationRuntime(state, admitted)
-	if err != nil {
-		return err
-	}
-	cursor, err := nativeParticipantCursorFor(state, row.PlayerID, runtime)
+	state, runtime := *scan.state, scan.runtime
+	cursor, err := scan.cursor(row.PlayerID)
 	if err != nil {
 		return err
 	}

@@ -1527,7 +1527,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_begin_caches.go",
-      "sha256": "4aad3fb28fd4b9fab1dee1247fe176c82565310208d9cc4efbfa7156a95b2cdf"
+      "sha256": "7cd689274759020241eef76c62f2e5e7fb685a29ccbe2c6173dc91f7c0637911"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_birth.go",
@@ -1563,7 +1563,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_participant.go",
-      "sha256": "666bf79b59d85bfc1cec5104dfc20f280de1dcecb843a23b1e82c7390ab31021"
+      "sha256": "89782534a1df6597ca09681f19157d8ff6b1c40fd88e9d0d1b15e54de7a53681"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_piracy.go",
@@ -1571,11 +1571,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_player_requests.go",
-      "sha256": "13c9e1ab1c94c4939260d5b69966875af4318bf96ed6ca1aa4bbadb2af020272"
+      "sha256": "0f7a7189fa8e15c8150c70c5c495da50bf1c50b15aa4a82b50f3bce9e4014fc2"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_policy_candidates.go",
-      "sha256": "1dd8fa050608cf856565214d91325f43d4711315334a4c4720b553478e4770f5"
+      "sha256": "8e634031ff13d62fcf35b6fcfe15a654d88c45bf74e211cbe50746489783945e"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_regard.go",
@@ -1583,7 +1583,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_self.go",
-      "sha256": "4d79c21b1d5a9327254410c06987b6c5c7983cf340baafe98b76edd9762daf31"
+      "sha256": "5a9f744b201c04082e8ef27ba8fa33cb933b54c98ff4326cb8b04e293c6316cb"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_trade_values.go",
@@ -2671,7 +2671,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_wonder_influence.go",
-      "sha256": "dff166c63da7f07b3e029ddbf2d61863e46ca5c474d610f7c717de8c2bfa2a1c"
+      "sha256": "6c72d1e81856c861b8da337c451c120baca2d8c9d58b3c4b50c0666ddc76fd35"
     },
     {
       "path": "internal/gameplay/engine/native_source_world_begin.go",
