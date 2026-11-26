@@ -668,7 +668,7 @@ func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.C
 	if cursor.MapAnalysis != nil && cursor.MapAnalysis.Callback == m && !reflect.DeepEqual(cursor.MapAnalysis, p.Map) {
 		return fmt.Errorf("human Sort original Map changed: %w", ErrNativeSourceFrameUnavailable)
 	}
-	if cursor.Invocation == ref.ParticipantInvocation && !reflect.DeepEqual(cursor.CurrentStrategy, p.Strategy) {
+	if cursor.Invocation == ref.ParticipantInvocation && !equalRetainedSortStrategy(cursor.CurrentStrategy, p.Strategy) {
 		return fmt.Errorf("human Sort retained strategy changed: %w", ErrNativeSourceFrameUnavailable)
 	}
 	if p.Incursion != nil {
@@ -698,7 +698,7 @@ func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.C
 	if ctx == context.Background() {
 		explore = refs.preparation
 		if explore == nil {
-			explore = &nativeExploreStaticPreparation{runtime: r, rulesHash: state.Rules.ContentHash, scanProgram: program}
+			explore = &nativeExploreStaticPreparation{producers: &exploreSweepProducers{}, runtime: r, rulesHash: state.Rules.ContentHash, scanProgram: program}
 		}
 	}
 	strategy, err := explore.strategy(program, p.Strategy)
@@ -721,6 +721,7 @@ func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.C
 	if err != nil {
 		return fmt.Errorf("human Sort route observation: %w", err)
 	}
+	var bounds humanSortBoundsRead
 	var replayRefs *nativeSchedulerReferenceValidator
 	routing := nativeHumanSortRoutePreparation{geometryOnly: ctx != context.Background()}
 	cached := read.cached
@@ -790,18 +791,19 @@ func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.C
 		if err != nil {
 			return err
 		}
-		if mapRef != m || !reflect.DeepEqual(retained, p.Strategy) {
+		if mapRef != m || !equalRetainedSortStrategy(retained, p.Strategy) {
 			return ErrNativeSourceFrameUnavailable
 		}
-		if err := nativeSourceHumanSortGoalMap(p, g); err != nil {
+		if err := bounds.validateGoalMap(p, g); err != nil {
 			return err
 		}
-		d, known := policies.Goal(g.TypeID)
+		reader, known := explore.goalReader(policies, g.TypeID)
 		priority, ok := nativeSourcePriorityFloor(g)
 		needed := nativeSourceDecisionNeeded(g)
 		if !known || !ok || needed == nil {
 			return ErrNativeSourceFrameUnavailable
 		}
+		d := reader.definition
 		goals = append(goals, retail.AllocationGoal{ID: nativeSourceGoalAllocationID(g), TypeID: g.TypeID, Sequence: g.Sequence, TypeOrder: uint32(g.TypeIndex), Priority: retail.Utility(priority), RequiredClass: d.RequiredClass, Needed: *needed, Incremental: d.Incremental})
 		if priority == int64(retail.BadUtility) || cached != nil {
 			continue

@@ -2,7 +2,6 @@ package engine
 
 import (
 	"reflect"
-	"slices"
 )
 
 // Compare historical rows in producer order. Only the common explore branch
@@ -49,5 +48,5 @@ func equalHistoricalExplore(a, b *NativeSourceExploreDecision) bool {
 		return false
 	}
 	x, y := a.Strategy, b.Strategy
-	return a.Version == b.Version && a.MapCallback == b.MapCallback && a.HomeX == b.HomeX && a.HomeY == b.HomeY && a.Priority == b.Priority && a.NeededWitness == b.NeededWitness && a.Estimated == b.Estimated && x.Version == y.Version && x.Base == y.Base && x.CatalogHash == y.CatalogHash && (x.Overlays == nil) == (y.Overlays == nil) && slices.Equal(x.Overlays, y.Overlays)
+	return a.Version == b.Version && a.MapCallback == b.MapCallback && a.HomeX == b.HomeX && a.HomeY == b.HomeY && a.Priority == b.Priority && a.NeededWitness == b.NeededWitness && a.Estimated == b.Estimated && equalRetainedSortStrategy(x, y)
 }

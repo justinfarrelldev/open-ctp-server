@@ -6,17 +6,41 @@ import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 // historical bounds. Neither a recomputed utility nor a copied callback alone
 // establishes this producer relationship.
 func nativeSourceHumanSortGoalMap(p *NativeSourceHumanSortProvenance, g NativeSourceGoal) error {
+	return (*humanSortBoundsRead)(nil).validateGoalMap(p, g)
+}
+
+// A historical Map center is determined solely by the complete saved bounds.
+// Never infer it from the current city positions or empire bounds.
+type humanSortBoundsRead struct {
+	ready  bool
+	bounds NativeSourceEmpireBoundsSlot
+	x, y   int
+}
+
+func (read *humanSortBoundsRead) validateGoalMap(p *NativeSourceHumanSortProvenance, g NativeSourceGoal) error {
 	e := g.Evaluation
 	if e.Explore != nil {
 		if !p.Bounds.Known {
 			return ErrNativeSourceFrameUnavailable
 		}
-		area, err := retail.RestoreEmpireBounds(p.Bounds.Bounds)
-		if err != nil {
-			return err
+		var x, y int
+		if read != nil && read.ready && p.Bounds == read.bounds {
+			x, y = read.x, read.y
+		} else {
+			area, err := retail.RestoreEmpireBounds(p.Bounds.Bounds)
+			if err != nil {
+				return err
+			}
+			var known bool
+			x, y, known = area.Center()
+			if !known {
+				return ErrNativeSourceFrameUnavailable
+			}
+			if read != nil {
+				*read = humanSortBoundsRead{true, p.Bounds, x, y}
+			}
 		}
-		x, y, known := area.Center()
-		if !known || x != e.Explore.HomeX || y != e.Explore.HomeY {
+		if x != e.Explore.HomeX || y != e.Explore.HomeY {
 			return ErrNativeSourceFrameUnavailable
 		}
 		return nil

@@ -135,13 +135,21 @@ func (k humanSortBidInputs) remember(bids []retail.AllocationBid, strengths []re
 	// through its strict external-input decoder to own this in-memory value.
 	rest := *k.provenance
 	rest.Geometry = emptySortGeometry
+	packed, indices := packHistoricalExploreRows(rest.Goals)
+	rest.Goals = packed
 	raw, err = json.Marshal(&rest)
 	var p NativeSourceHumanSortProvenance
 	if err != nil || json.Unmarshal(raw, &p) != nil {
 		return
 	}
 	p.Geometry = k.provenance.Geometry
-	if !reflect.DeepEqual(&p, k.provenance) {
+	p.Goals = unpackHistoricalExploreRows(p.Goals, k.provenance.Goals, indices)
+	a, b := p, *k.provenance
+	if !equalHistoricalGoals(a.Goals, b.Goals) {
+		return
+	}
+	a.Goals, b.Goals = nil, nil
+	if !reflect.DeepEqual(&a, &b) {
 		return
 	}
 	k.provenance = &p

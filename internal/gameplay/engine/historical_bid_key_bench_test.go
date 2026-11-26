@@ -54,3 +54,33 @@ func BenchmarkCapturedHistoricalBidKey(b *testing.B) {
 	}
 	b.Fatal("missing human sort")
 }
+
+func BenchmarkCapturedHistoricalBidOwnership(b *testing.B) {
+	s := capturedBatchState(b)
+	r, err := runtimeRulesForState(s)
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, slot := range s.NativeSourceTurn.Scheduler.Slots {
+		if slot.Work == nil || slot.Work.HumanSort == nil {
+			continue
+		}
+		h := slot.Work.HumanSort
+		var cp nativeSourceHumanAllocation
+		if err := json.Unmarshal(h.Checkpoint, &cp); err != nil {
+			b.Fatal(err)
+		}
+		k := humanSortBidInputs{actor: h.Callback.Actor, pin: s.Rules, players: s.Players, provenance: h.Provenance, runtime: r, squads: cp.Input.Squads}
+		b.ReportAllocs()
+		b.ResetTimer()
+		for range b.N {
+			k.remember(nil, nil, nil)
+		}
+		b.StopTimer()
+		if k.lookup() == nil {
+			b.Fatal("not retained")
+		}
+		return
+	}
+	b.Fatal("missing retained Sort")
+}

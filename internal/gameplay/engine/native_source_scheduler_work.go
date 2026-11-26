@@ -292,9 +292,10 @@ func scanNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules, cur
 	slots := state.NativeSourceTurn.Scheduler.Slots
 	lanes := schedulerScanLanes(slots)
 	defer releaseSchedulerScanLanes(lanes)
+	var producers exploreSweepProducers
 	return scanSchedulerLanes(lanes, len(slots), func() func(int) error {
 		catalog := newSchedulerCatalogScan(program)
-		preparation := nativeExploreStaticPreparation{runtime: runtime, rulesHash: state.Rules.ContentHash, scanProgram: program}
+		preparation := nativeExploreStaticPreparation{producers: &producers, runtime: runtime, rulesHash: state.Rules.ContentHash, scanProgram: program}
 		return func(index int) error {
 			return validateSchedulerSlotWork(state, index, slots[index], runtime, definitions, &catalog, &preparation, cursors)
 		}
@@ -318,9 +319,11 @@ func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedule
 		defer func() { cursors[index] = refs.cursor }()
 	}
 	w := slot.Work
+	var writer goalWriterJoin
 	for _, goals := range [][]NativeSourceGoal{slot.Goals, slot.NewGoals} {
 		for _, goal := range goals {
 			if e := goal.Evaluation; e != nil {
+				writer.observe(goal, w, actor)
 				if e.CityDecision != nil && e.City == nil {
 					return ErrNativeSourceFrameUnavailable
 				}
@@ -416,18 +419,10 @@ func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedule
 	} else if w.MaxUndercommitted != nil {
 		return fmt.Errorf("source scheduler scalar without actual writer")
 	}
-	for _, goals := range [][]NativeSourceGoal{slot.Goals, slot.NewGoals} {
-		for _, goal := range goals {
-			if e := goal.Evaluation; e != nil {
-				// The first pass verified every decision; independently bind it to this writer.
-				if actor == "" || w.LastGoalChanges == nil || e.Callback != *w.LastGoalChanges || (!nativeSourceUnrankedGoal(goal) && e.Settlement == nil && e.City == nil && e.Explore == nil && e.Hut == nil) || (e.Unavailable == "unjoined-city-map" && !nativeSourceCityEvaluationPrecedesCurrentAgents(e.Callback, w)) {
-					return fmt.Errorf("unsupported source goal evaluation")
-				}
-				if err := refs.validate(e.Callback); err != nil {
-					return err
-				}
-			}
-		}
+	// Report the writer join only after work, quotas, agents and the writer's
+	// own live reference have passed, in the original diagnostic order.
+	if !writer.matches(w) {
+		return fmt.Errorf("unsupported source goal evaluation")
 	}
 	return nil
 }

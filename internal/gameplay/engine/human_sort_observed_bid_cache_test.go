@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"reflect"
 	"testing"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
@@ -308,4 +309,46 @@ func TestCapturedHumanSortObservedBidReuse(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+func TestHumanSortOwnsRepeatedExploreProducerOnce(t *testing.T) {
+	k := bidInputsFixture(nil, nil)
+	const n = 392
+	k.provenance.Goals = make([]NativeSourceGoal, n)
+	for i := range k.provenance.Goals {
+		k.provenance.Goals[i] = NativeSourceGoal{Sequence: uint64(i + 1), X: i, Evaluation: &NativeSourceGoalEvaluation{Explore: &NativeSourceExploreDecision{Priority: int64(i), Strategy: rules.OriginalAIRetainedStrategy{Overlays: []string{"saved"}}}}}
+	}
+	allocs := testing.AllocsPerRun(2, func() { k.remember(nil, nil, nil) })
+	t.Logf("retain %d historical rows: %.0f allocations", n, allocs)
+	if k.lookup() == nil {
+		t.Fatal("failed exact retention")
+	}
+	k.provenance.Goals[n-1].Evaluation.Explore.Strategy.Overlays[0] = "live"
+	if k.lookup() != nil {
+		t.Fatal("shared caller overlay")
+	}
+	if allocs > 500 {
+		t.Fatal("allocated independent producer storage per historical row")
+	}
+}
+
+func TestHistoricalExploreOwnershipMixedRuns(t *testing.T) {
+	k := bidInputsFixture(nil, nil)
+	for i, id := range []string{"a", "a", "b", "b", "a", "c", "c"} {
+		k.provenance.Goals = append(k.provenance.Goals, NativeSourceGoal{TypeID: id, Sequence: uint64(i + 1), X: i, Y: 2 * i, Evaluation: &NativeSourceGoalEvaluation{Explore: &NativeSourceExploreDecision{Priority: int64(-i), Strategy: rules.OriginalAIRetainedStrategy{Overlays: []string{"overlay"}}}}})
+	}
+	k.provenance.Goals[4].Evaluation = nil
+	packed, _ := packHistoricalExploreRows(k.provenance.Goals)
+	if len(packed) != 4 {
+		t.Fatalf("%d representatives", len(packed))
+	}
+	k.remember(nil, nil, nil)
+	hit := k.lookup()
+	if hit == nil || !reflect.DeepEqual(hit.inputs.provenance.Goals, k.provenance.Goals) {
+		t.Fatal("lost order or historical row")
+	}
+	k.provenance.Goals[3].Evaluation.Explore.MapCallback.Actor = "other"
+	if k.lookup() != nil {
+		t.Fatal("matched changed second producer")
+	}
 }

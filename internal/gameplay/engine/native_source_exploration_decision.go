@@ -87,15 +87,8 @@ func (g *exploreGoalReader) strengthPolicy(s *rules.OriginalAIEffectiveRecord) (
 }
 
 func (g *exploreGoalReader) decisionValues(ctx context.Context, grid *topology.Grid, goal NativeSourceGoal, p NativeSourceExploreDecision, program *rules.OriginalAIProgram, preparation *nativeExploreStaticPreparation) (int64, retail.Strength, error) {
-	definition := g.definition
-	if p.Version != nativeExploreDecisionVersion || !p.Estimated || definition.Targets != retail.GoalTargetUnexplored || definition.Order.ID != "ORDER_MOVE" || grid == nil {
-		return 0, retail.Strength{}, ErrNativeSourceTurnCallbacksUnavailable
-	}
-	if err := grid.Validate(); err != nil {
+	if err := validateExploreGeometry(grid, goal.X, goal.Y, &p, g.definition.Targets == retail.GoalTargetUnexplored && g.definition.Order.ID == "ORDER_MOVE"); err != nil {
 		return 0, retail.Strength{}, err
-	}
-	if p.HomeX < 0 || p.HomeY < 0 || p.HomeX >= grid.Width || p.HomeY >= grid.Height || goal.X < 0 || goal.Y < 0 || goal.X >= grid.Width || goal.Y >= grid.Height {
-		return 0, retail.Strength{}, ErrNativeSourceFrameUnavailable
 	}
 	strategy, err := preparation.strategy(program, p.Strategy)
 	if err != nil {
@@ -110,19 +103,12 @@ func (g *exploreGoalReader) decisionValues(ctx context.Context, grid *topology.G
 			return 0, retail.Strength{}, err
 		}
 	}
-	dx, dy := math.Abs(float64(goal.X-p.HomeX)), math.Abs(float64(goal.Y-p.HomeY))
-	if grid.WrapX() {
-		dx = math.Min(dx, float64(grid.Width)-dx)
-	}
-	if grid.WrapY() {
-		dy = math.Min(dy, float64(grid.Height)-dy)
-	}
-	value := float64(w.Priority) + float64(w.Unexplored) + math.Sqrt(dx*dx+dy*dy)*float64(w.DistanceHome)
-	if math.IsNaN(value) || math.IsInf(value, 0) || value <= float64(retail.BadUtility) || value >= float64(retail.MaxUtility) {
-		return 0, retail.Strength{}, fmt.Errorf("observer exploration decision outside utility range")
+	value, err := explorePriority(grid, goal.X, goal.Y, &p, w)
+	if err != nil {
+		return 0, retail.Strength{}, err
 	}
 	if hit {
-		return int64(math.Trunc(value)), g.terms.needed, nil
+		return value, g.terms.needed, nil
 	}
 	force, err := g.strengthPolicy(strategy)
 	if err != nil {
@@ -140,7 +126,34 @@ func (g *exploreGoalReader) decisionValues(ctx context.Context, grid *topology.G
 	if cacheable {
 		g.terms = exploreStaticTerms{strategy: strategy, goalID: goal.TypeID, weights: w, needed: witness.Strength}
 	}
-	return int64(math.Trunc(value)), witness.Strength, nil
+	return value, witness.Strength, nil
+}
+
+func validateExploreGeometry(grid *topology.Grid, x, y int, p *NativeSourceExploreDecision, moveToUnexplored bool) error {
+	if p.Version != nativeExploreDecisionVersion || !p.Estimated || !moveToUnexplored || grid == nil {
+		return ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if err := grid.Validate(); err != nil {
+		return err
+	}
+	if p.HomeX < 0 || p.HomeY < 0 || p.HomeX >= grid.Width || p.HomeY >= grid.Height || x < 0 || y < 0 || x >= grid.Width || y >= grid.Height {
+		return ErrNativeSourceFrameUnavailable
+	}
+	return nil
+}
+func explorePriority(grid *topology.Grid, x, y int, p *NativeSourceExploreDecision, w retail.PriorityWeights) (int64, error) {
+	dx, dy := math.Abs(float64(x-p.HomeX)), math.Abs(float64(y-p.HomeY))
+	if grid.WrapX() {
+		dx = math.Min(dx, float64(grid.Width)-dx)
+	}
+	if grid.WrapY() {
+		dy = math.Min(dy, float64(grid.Height)-dy)
+	}
+	value := float64(w.Priority) + float64(w.Unexplored) + math.Sqrt(dx*dx+dy*dy)*float64(w.DistanceHome)
+	if math.IsNaN(value) || math.IsInf(value, 0) || value <= float64(retail.BadUtility) || value >= float64(retail.MaxUtility) {
+		return 0, fmt.Errorf("observer exploration decision outside utility range")
+	}
+	return int64(math.Trunc(value)), nil
 }
 
 func (g *exploreGoalReader) exploreWeights(preparation *nativeExploreStaticPreparation, strategy *rules.OriginalAIEffectiveRecord, id string) (retail.PriorityWeights, error) {
@@ -391,13 +404,29 @@ func validateNativeSourceExploreDecisionWithRefs(goal NativeSourceGoal, preparat
 func validateHistoricalExploreDecision(goal NativeSourceGoal, actor string, grid *topology.Grid, rulesHash string, r *rules.RuntimeRules, preparation *nativeExploreStaticPreparation) error {
 	e := goal.Evaluation
 	p := e.Explore
-	before, after := p.MapCallback, e.Callback
+	before, after := &p.MapCallback, &e.Callback
 	ordinal, known := nativeSourceCallbackOrdinal(NativeSourceEventBeginTurn, NativeSourceCallbackMapAnalysis)
 	if !known || before.Version != after.Version || before.CallbackOrdinal != ordinal || before.FrameStage != NativeSourceStageCallback || before.SubjectID != "" || before.MatchCycle != 0 || before.EventSerial == 0 || before.EventSerial >= after.EventSerial {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if before.Actor != actor || before.EventActor != actor || before.Callback != NativeSourceCallbackMapAnalysis || before.EventKind != NativeSourceEventBeginTurn || before.RulesHash != after.RulesHash || before.ProgramHash != after.ProgramHash || before.NativeIdentityHash != after.NativeIdentityHash || before.PlayerRound != after.PlayerRound || before.ParticipantInvocation != after.ParticipantInvocation || before.FrameTurn != after.FrameTurn || before.FrameGeneration >= after.FrameGeneration {
 		return ErrNativeSourceFrameUnavailable
+	}
+	shared := preparation != nil && preparation.producers != nil && preparation.scanProgram != nil && preparation.runtime == r && preparation.rulesHash == rulesHash
+	if shared {
+		if k := preparation.lookupProducer(goal.TypeID, p.Strategy); k != nil {
+			if err := validateExploreGeometry(grid, goal.X, goal.Y, p, true); err != nil {
+				return err
+			}
+			priority, err := explorePriority(grid, goal.X, goal.Y, p, k.weights)
+			if err != nil {
+				return err
+			}
+			if priority != p.Priority || k.needed != p.NeededWitness {
+				return ErrNativeSourceFrameUnavailable
+			}
+			return nil
+		}
 	}
 	program, err := preparation.exploreProgram(r)
 	if err != nil {
@@ -417,6 +446,9 @@ func validateHistoricalExploreDecision(goal NativeSourceGoal, actor string, grid
 	}
 	if priority != p.Priority || witness != p.NeededWitness {
 		return ErrNativeSourceFrameUnavailable
+	}
+	if shared {
+		preparation.rememberProducer(goal.TypeID, reader.terms)
 	}
 	return nil
 }
@@ -471,6 +503,8 @@ func nativeSourceDecisionNeeded(goal NativeSourceGoal) *retail.Strength {
 // fixed runtime inputs. Only the scheduler scan supplies an already checked program.
 // Retain only successful immutable compilations; no actor/world result is kept.
 type nativeExploreStaticPreparation struct {
+	producers       *exploreSweepProducers
+	producer        *exploreProducerInputs
 	lastPolicies    *goalpolicy.OriginalGoalPolicies
 	lastGoal        string
 	reader          exploreGoalReader
@@ -542,7 +576,7 @@ func (p *nativeExploreStaticPreparation) policiesForReplay(ctx context.Context, 
 }
 
 func (p *nativeExploreStaticPreparation) strategy(program *rules.OriginalAIProgram, key rules.OriginalAIRetainedStrategy) (*rules.OriginalAIEffectiveRecord, error) {
-	if p != nil && p.effective != nil && p.strategyProgram == program && p.strategyKey.Version == key.Version && p.strategyKey.CatalogHash == key.CatalogHash && p.strategyKey.Base == key.Base && (p.strategyKey.Overlays == nil) == (key.Overlays == nil) && slices.Equal(p.strategyKey.Overlays, key.Overlays) {
+	if p != nil && p.effective != nil && p.strategyProgram == program && equalRetainedSortStrategy(p.strategyKey, key) {
 		return p.effective, nil
 	}
 	_, effective, err := program.AdvanceRetainedStrategy(key, nil)
