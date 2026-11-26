@@ -344,7 +344,7 @@ func sourceExploreRosters(state State, actor string) ([]string, []string, error)
 	if state.NativePhysicalOrder == nil {
 		return nil, nil, ErrNativePhysicalOrderUnknown
 	}
-	rt, err := runtimeRulesForState(state)
+	rt, err := readOnlyRuntimeForState(state)
 	if err != nil {
 		return nil, nil, err
 	}
