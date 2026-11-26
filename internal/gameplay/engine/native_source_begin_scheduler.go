@@ -103,6 +103,23 @@ func (s *nativeSourceResolutionSession) runBeginSchedulerCallbacks() error {
 	return s.runOwnedCallbacks(func(trial *nativeSourceResolutionSession) error { return trial.runBeginSchedulerInTrial(ref) })
 }
 
+// Only after ownedCallbackTrial and the non-escaping nuclear PRE. PRE wrote
+// diplomacy and callback/header fields, never the scheduler. Transfer that
+// privately owned, already normalized branch; don't scan it to detach it again.
+// Turn has a closed shape, optional scheduler, and no whole-turn size limit.
+func (trial *nativeSourceResolutionSession) renewAfterSchedulerPre() error {
+	prior := trial.state.NativeSourceTurn
+	header := *prior
+	header.Scheduler = nil
+	next, err := copyOwnedSourceTurnFields(&header)
+	if err != nil {
+		return err
+	}
+	next.Scheduler = prior.Scheduler
+	trial.state.NativeSourceTurn = next
+	return nil
+}
+
 func (trial *nativeSourceResolutionSession) runBeginSchedulerInTrial(ref NativeSourceCallbackReference) error {
 	cur := trial.state.NativeSourceTurn.Events.Current
 	if cur == nil {
@@ -129,7 +146,7 @@ func (trial *nativeSourceResolutionSession) runBeginSchedulerInTrial(ref NativeS
 			}
 			trial.state.NativeDiplomacy = v.Interface().(*NativeDiplomacyState)
 		}
-		if err := trial.renewOwnedSourceTurn(); err != nil {
+		if err := trial.renewAfterSchedulerPre(); err != nil {
 			return err
 		}
 		fallthrough

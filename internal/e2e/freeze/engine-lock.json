@@ -1967,7 +1967,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_begin_scheduler.go",
-      "sha256": "a683850d6f47fe3eaead89fb7c79790ef777f37c14cbb57c9dd496253c8028d9"
+      "sha256": "8d63274a3efb55e41f4affd882b2443ffe235a086217524a98261fca2e0423b6"
     },
     {
       "path": "internal/gameplay/engine/native_source_body_payload.go",
