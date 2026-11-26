@@ -109,6 +109,16 @@ var ownedSchedulerWorkCopier = jsoncopy.New([]reflect.Type{
 	reflect.TypeFor[*NativeSourceCallbackReference](), reflect.TypeFor[NativeSourceCallbackReference](),
 }, copyOwnedWorkLeaf)
 
+// Goal rows in archived provenance have the same wire contract as the live
+// scheduler slot. Each nested evaluation still enforces its 8 KiB bound.
+var archivedGoalRows = func() *jsoncopy.Copier {
+	c, err := jsoncopy.NewTyped([]reflect.Type{reflect.TypeFor[NativeSourceGoal](), reflect.TypeFor[NativeSourceCallbackReference]()}, map[reflect.Type]jsoncopy.Transform{reflect.TypeFor[*NativeSourceGoalEvaluation](): copyOwnedGoalEvaluation})
+	if err != nil {
+		panic(err)
+	}
+	return c
+}()
+
 func copyOwnedWorkLeaf(v reflect.Value) (reflect.Value, bool, error) {
 	if v.Type() != reflect.TypeFor[*NativeSourceHumanSortProvenance]() {
 		return copyOwnedGoalCounts(v)
@@ -127,11 +137,22 @@ func copyOwnedWorkLeaf(v reflect.Value) (reflect.Value, bool, error) {
 	// remaining object. Keep all nested bounds and required-field checks there.
 	rest := *p
 	rest.Geometry = []nativeHumanSortPoint{}
+	if p.Goals != nil {
+		rest.Goals = []NativeSourceGoal{}
+	} // nil must still reach the required-field decoder
 	out, err := jsoncopy.CodecCopy(reflect.ValueOf(&rest))
 	if err != nil {
 		return reflect.Value{}, true, err
 	}
-	out.Interface().(*NativeSourceHumanSortProvenance).Geometry = slices.Clone(p.Geometry)
+	owned := out.Interface().(*NativeSourceHumanSortProvenance)
+	owned.Geometry = slices.Clone(p.Geometry)
+	if len(p.Goals) > 0 {
+		goals, err := archivedGoalRows.CopyReflect(reflect.ValueOf(p.Goals))
+		if err != nil {
+			return reflect.Value{}, false, nil
+		}
+		owned.Goals = goals.Interface().([]NativeSourceGoal)
+	}
 	return out, true, nil
 }
 
