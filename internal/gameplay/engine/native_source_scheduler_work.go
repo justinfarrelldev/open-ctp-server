@@ -403,6 +403,32 @@ func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedule
 	return nil
 }
 
+// Between the full callback check and the scheduler work read, the two
+// physical-roster getters are synchronous observers. There is no ctx.Err,
+// borrowed factory, or world write here. A different session runtime still
+// needs the original second check, even at the same content hash.
+func (s *nativeSourceResolutionSession) primaryRosterAdmission() (NativeSourceCallbackReference, Player, error) {
+	ref, pinned, err := currentSourceReferenceAndRules(*s.state, s.actor, NativeSourceCallbackBeginScheduler)
+	if err != nil {
+		return ref, Player{}, err
+	}
+	if _, err := SourceActorArmyRoster(*s.state, s.actor); err != nil {
+		return ref, Player{}, err
+	}
+	if _, err := SourceActorUnitRoster(*s.state, s.actor); err != nil {
+		return ref, Player{}, err
+	}
+	player, _ := playerByIDValue(*s.state, s.actor)
+	registry := s.state.NativeSourceTurn.Scheduler
+	if registry == nil || player.NativeIndex == nil || *player.NativeIndex < 0 || *player.NativeIndex >= len(registry.Slots) || registry.Slots[*player.NativeIndex].Work == nil || registry.NeededTransport == nil {
+		return ref, player, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if !rules.EqualRuntimeRules(pinned, s.runtime) {
+		err = validateNativeSourceSchedulerWork(*s.state, s.runtime)
+	}
+	return ref, player, err
+}
+
 // Exploration with false own sticky sight remains unranked when target facts
 // are unavailable. Actual owned city goals can also retain explicit unavailable
 // map inputs, but ONLY with genuinely no source agents after dead-agent removal.
@@ -416,25 +442,12 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 	if !s.processing || !nativeSourcePlayerScriptsExclude(s.runtime, "BeginScheduler") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackBeginScheduler)
+	ref, player, err := s.primaryRosterAdmission()
 	if err != nil {
 		return err
 	}
-	if _, err := SourceActorArmyRoster(*s.state, s.actor); err != nil {
-		return err
-	}
-	if _, err := SourceActorUnitRoster(*s.state, s.actor); err != nil {
-		return err
-	}
-	player, _ := playerByIDValue(*s.state, s.actor)
 	index := *player.NativeIndex
 	original := s.state.NativeSourceTurn.Scheduler.Slots[index]
-	if original.Work == nil || s.state.NativeSourceTurn.Scheduler.NeededTransport == nil {
-		return ErrNativeSourceTurnCallbacksUnavailable
-	}
-	if err := validateNativeSourceSchedulerWork(*s.state, s.runtime); err != nil {
-		return err
-	}
 	if err := s.processNativeSourceSquads(ref); err != nil {
 		return err
 	}

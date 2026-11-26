@@ -333,15 +333,19 @@ func (s *nativeSourceResolutionSession) appendSourcePositionGoals(ref NativeSour
 	if !s.processing || s.runtime.NativeSourceSchedulerVersion != rules.NativeSourceSchedulerVersion || s.state.NativeSourceTurn.Scheduler == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	actual, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, ref.Callback)
+	actual, pinned, err := currentSourceReferenceAndRules(*s.state, s.actor, ref.Callback)
 	if err != nil || !reflect.DeepEqual(actual, ref) {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if ref.Callback != NativeSourceCallbackExploreTargets && ref.Callback != NativeSourceCallbackSettleTargets && ref.Callback != NativeSourceCallbackMiscTargets {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := validateNativeSourceSchedulerState(*s.state, s.runtime); err != nil {
-		return err
+	// No hook or write since currentSourceReferenceAndRules validated the
+	// entire scheduler. Candidate validation below remains independent.
+	if !rules.EqualRuntimeRules(pinned, s.runtime) {
+		if err := validateNativeSourceSchedulerState(*s.state, s.runtime); err != nil {
+			return err
+		}
 	}
 	player, known := playerByIDValue(*s.state, s.actor)
 	if !known || player.NativeIndex == nil {

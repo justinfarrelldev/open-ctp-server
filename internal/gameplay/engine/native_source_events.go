@@ -812,18 +812,25 @@ func InitializeNativeSourceEvents(state *State) error {
 // repeats that admission. Revalidate references received from callers, across
 // an owned copy, or after code that can change the input world.
 func CurrentNativeSourceCallbackReference(state State, actor string, required NativeSourceCallbackKind) (NativeSourceCallbackReference, error) {
+	ref, _, err := currentSourceReferenceAndRules(state, actor, required)
+	return ref, err
+}
+
+// Returns the pinned rules actually used for this synchronous full admission.
+func currentSourceReferenceAndRules(state State, actor string, required NativeSourceCallbackKind) (NativeSourceCallbackReference, *rules.RuntimeRules, error) {
 	var zero NativeSourceCallbackReference
 	if state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
-		return zero, ErrNativeSourceFrameUnavailable
+		return zero, nil, ErrNativeSourceFrameUnavailable
 	}
 	runtime, err := runtimeRulesForState(state)
 	if err != nil {
-		return zero, err
+		return zero, nil, err
 	}
 	if err := validateNativeSourceTurn(state, runtime); err != nil {
-		return zero, err
+		return zero, nil, err
 	}
-	return callbackReferenceForValidatedTurn(state, actor, required, runtime)
+	ref, err := callbackReferenceForValidatedTurn(state, actor, required, runtime)
+	return ref, runtime, err
 }
 
 // Mechanical binding after complete turn validation, with no intervening writes.
