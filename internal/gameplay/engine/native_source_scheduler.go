@@ -243,7 +243,7 @@ func validateNativeSchedulerGoalRows(s State, r *rules.RuntimeRules, cursors *sc
 	}]bool{}
 	count := 0
 	for index, slot := range p.Slots {
-		// The row-level player/slot check below still runs for every goal.
+		// A verified origin belongs to one slot, never to a later frontier.
 		var cursor *NativeParticipantCursor
 		if cursors != nil {
 			cursor = cursors[index]
@@ -257,7 +257,8 @@ func validateNativeSchedulerGoalRows(s State, r *rules.RuntimeRules, cursors *sc
 		}
 		for groupIndex, group := range groups {
 			previous := uint64(0)
-			for _, goal := range group {
+			for row := range group {
+				goal := &group[row]
 				if groupIndex == 1 && goal.Sequence <= previous {
 					return fmt.Errorf("source pending goals lost insertion order")
 				}
@@ -294,6 +295,19 @@ func validateNativeSchedulerGoalRows(s State, r *rules.RuntimeRules, cursors *sc
 				} else if goal.TargetCityID != "" {
 					return fmt.Errorf("position goal has city origin")
 				}
+				// Position goals commonly share one creation event. The preceding
+				// row passed definition, topology, actor/slot and writer chronology
+				// checks on this exact read. Lifetime, order, score and bounds are
+				// still per row. City and field objectives keep their distinct joins.
+				if row > 0 && !cityOrigin && groupIndex != 2 && goal.TargetArmyID == "" {
+					prev := &group[row-1]
+					if prev.TypeIndex == goal.TypeIndex && prev.TypeID == goal.TypeID && prev.Created == ref {
+						if err := validateGoalCoordinates(s, goal); err != nil {
+							return err
+						}
+						continue
+					}
+				}
 				definition, known := catalog.position(goal.TypeID, ref.Callback)
 				if groupIndex == 2 {
 					field, present := program.Record("Goal", goal.TypeID)
@@ -310,8 +324,8 @@ func validateNativeSchedulerGoalRows(s State, r *rules.RuntimeRules, cursors *sc
 				if err := s.Topology.Validate(); err != nil {
 					return err
 				}
-				if goal.X < 0 || goal.Y < 0 || goal.X >= s.Topology.Width || goal.Y >= s.Topology.Height {
-					return fmt.Errorf("native source goal outside public world")
+				if err := validateGoalCoordinates(s, goal); err != nil {
+					return err
 				}
 				player, exists := playerByIDValue(s, ref.Actor)
 				if !exists || player.NativeIndex == nil || *player.NativeIndex != index {
@@ -338,6 +352,14 @@ func validateNativeSchedulerGoalRows(s State, r *rules.RuntimeRules, cursors *sc
 	}
 	return nil
 }
+
+func validateGoalCoordinates(s State, goal *NativeSourceGoal) error {
+	if goal.X < 0 || goal.Y < 0 || goal.X >= s.Topology.Width || goal.Y >= s.Topology.Height {
+		return fmt.Errorf("native source goal outside public world")
+	}
+	return nil
+}
+
 func OwnNativeSourceScheduler(s State, actor string) (*NativeSourceSchedulerSlot, bool, error) {
 	if s.NativeSourcePreflight {
 		return nil, false, ErrNativeSourceFrameUnavailable
