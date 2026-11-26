@@ -2243,7 +2243,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_human_retained.go",
-      "sha256": "bc51541ed80d083be61ab1c2b13174c59bddc30fb3f6e904a8c1d97049a9e8dd"
+      "sha256": "ae1db5607aeb8b4ab9fd3c5b07224e8da81deb53825b2da485e3486c48fc83b5"
     },
     {
       "path": "internal/gameplay/engine/native_source_improvements.go",
@@ -2327,7 +2327,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_history.go",
-      "sha256": "9d9aabbdc0b01e876bb4568b1b58f4e372a74510e806350d04783bb706548b24"
+      "sha256": "67a4b64da76f688c4503cc810da234a9e41061dee805fd21fd8033e7c189d906"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_human.go",

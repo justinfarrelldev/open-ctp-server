@@ -64,7 +64,7 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 		// The current Sort is independently validated by Matching work. Every
 		// archived Sort replays against its own adjacent source allocations.
 		for _, link := range links[:len(links)-1] {
-			if _, err := validateNativeSourceHumanSortTransition(context.Background(), state, actor, work, link.sorted, link.previous, link.next, r); err != nil {
+			if _, err := v.humanSortTransition(context.Background(), work, link.sorted, link.previous, link.next); err != nil {
 				return err
 			}
 		}

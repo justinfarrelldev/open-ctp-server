@@ -110,12 +110,17 @@ func decodeHumanSortInWindow(ctx context.Context, p *NativeSourceHumanSort, iden
 }
 
 func nativeSourceRetainedHumanBegin(ctx context.Context, state State, actor string, w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference, r *rules.RuntimeRules) (nativeSourceHumanAllocation, error) {
+	return newNativeSchedulerReferenceValidator(state, actor, r).retainedHumanBegin(ctx, w, ref)
+}
+
+func (v *nativeSchedulerReferenceValidator) retainedHumanBegin(ctx context.Context, w *NativeSourceSchedulerWork, ref NativeSourceCallbackReference) (nativeSourceHumanAllocation, error) {
+	state, actor := v.state, v.actor
 	var zero nativeSourceHumanAllocation
 	player, known := playerByIDValue(state, actor)
 	if !known || player.Controller != ControllerHuman || w == nil || w.Matching == nil || !w.Matching.Human || ref.Callback != NativeSourceCallbackBeginScheduler || ref.EventKind != NativeSourceEventBeginScheduler || ref.Actor != actor || ref.EventActor != actor || ref.SubjectID != "" || ref.MatchCycle != 0 || ref.FrameStage != NativeSourceStageCallback {
 		return zero, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if err := validateNativeSourceMatchingReference(state, actor, w.Matching, r); err != nil {
+	if err := v.validateMatchingReference(w.Matching); err != nil {
 		return zero, err
 	}
 	old := w.Matching.Callback
@@ -359,15 +364,20 @@ func validateNativeSourceHumanSort(ctx context.Context, state State, actor strin
 // Explicit predecessor/successor DATA avoids rebinding archived Sort to today's
 // Matching. Only a nil successor may consult the actual current waiting event.
 func validateNativeSourceHumanSortTransition(ctx context.Context, state State, actor string, w *NativeSourceSchedulerWork, p *NativeSourceHumanSort, previous, next *NativeSourceMatchingPass, r *rules.RuntimeRules) (nativeSourceHumanAllocation, error) {
+	return newNativeSchedulerReferenceValidator(state, actor, r).humanSortTransition(ctx, w, p, previous, next)
+}
+
+func (refs *nativeSchedulerReferenceValidator) humanSortTransition(ctx context.Context, w *NativeSourceSchedulerWork, p *NativeSourceHumanSort, previous, next *NativeSourceMatchingPass) (nativeSourceHumanAllocation, error) {
+	state, actor, r := refs.state, refs.actor, refs.runtime
 	var zero nativeSourceHumanAllocation
 	if p == nil || previous == nil || p.PreviousDigest != previous.Digest {
 		return zero, ErrNativeSourceFrameUnavailable
 	}
-	if err := validateNativeSchedulerDataReference(state, p.Callback, actor, r); err != nil {
+	if err := refs.validate(p.Callback); err != nil {
 		return zero, err
 	}
 	shadow := NativeSourceSchedulerWork{Matching: previous}
-	prior, err := nativeSourceRetainedHumanBegin(ctx, state, actor, &shadow, p.Callback, r)
+	prior, err := refs.retainedHumanBegin(ctx, &shadow, p.Callback)
 	if err != nil {
 		return zero, err
 	}
@@ -405,7 +415,12 @@ func validateNativeSourceHumanSortTransition(ctx context.Context, state State, a
 		if !next.Human || next.Callback.FrameGeneration <= p.Callback.FrameGeneration || next.Callback.PlayerRound != p.Callback.PlayerRound || next.Callback.ParticipantInvocation != p.Callback.ParticipantInvocation || next.Callback.FrameTurn != p.Callback.FrameTurn || next.Callback.MatchCycle != 0 || next.Callback.EventSerial != identity.Pass {
 			return zero, ErrNativeSourceFrameUnavailable
 		}
-		if err := validateNativeSourceMatchingReference(state, actor, next, r); err != nil {
+		// Provenance replay polls its context. A caller-provided Err may have
+		// changed the actor since admission of the predecessor.
+		if ctx != context.Background() {
+			refs = newNativeSchedulerReferenceValidator(state, actor, r)
+		}
+		if err := refs.validateMatchingReference(next); err != nil {
 			return zero, err
 		}
 		matched, err := decodeNativeSourceHumanMatching(ctx, next, identity)
