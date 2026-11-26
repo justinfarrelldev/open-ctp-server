@@ -1570,9 +1570,9 @@ func refreshStarterMovement(state *State, runtime *rules.RuntimeRules) error {
 }
 
 func ValidateState(state State) error {
-	// One owned verified static graph for this pure validation call. Child
-	// validators retain every guard; none may mutate or retain this runtime.
-	runtime, compileErr := runtimeRulesForState(state)
+	// One shared verified graph for this pure validation call. Child
+	// validators retain every guard; none may mutate or export this runtime.
+	runtime, compileErr := readOnlyRuntimeForState(state)
 	if compileErr != nil {
 		return compileErr
 	}

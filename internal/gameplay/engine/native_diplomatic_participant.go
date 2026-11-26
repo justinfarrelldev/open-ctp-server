@@ -205,7 +205,7 @@ func nativeValidationRuntime(s State, admitted []*rules.RuntimeRules) (*rules.Ru
 	if len(admitted) > 0 && admitted[0] != nil {
 		return admitted[0], nil
 	}
-	return runtimeRulesForState(s)
+	return readOnlyRuntimeForState(s)
 }
 
 // Local to one read-only validation call. Resolve at the first consumer so

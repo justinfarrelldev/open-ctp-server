@@ -61,7 +61,7 @@ func nativeArmyRosterEnabled(state *State) (bool, error) {
 	if state == nil {
 		return false, ErrNativeArmyRosterUnknown
 	}
-	rt, err := runtimeRulesForState(*state)
+	rt, err := readOnlyRuntimeForState(*state)
 	if err != nil {
 		return false, err
 	}

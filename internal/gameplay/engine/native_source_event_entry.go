@@ -19,7 +19,7 @@ func beginSourceEventWithClone(state *State, clone func(*NativeSourceTurnState) 
 	if state == nil || state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	runtime, err := runtimeRulesForState(*state)
+	runtime, err := readOnlyRuntimeForState(*state)
 	if err != nil {
 		return err
 	}

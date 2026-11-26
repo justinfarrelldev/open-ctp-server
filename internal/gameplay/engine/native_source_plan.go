@@ -996,7 +996,7 @@ func enterNativeSourceCallback(state *State, kind NativeSourceCallbackKind) erro
 		return ErrNativeSourceFrameUnavailable
 	}
 	current := state.NativeSourceTurn.Events.Current
-	runtime, err := runtimeRulesForState(*state)
+	runtime, err := readOnlyRuntimeForState(*state)
 	if err != nil {
 		return err
 	}

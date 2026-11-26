@@ -106,7 +106,7 @@ func validateNativeSourceTurn(state State, runtime *rules.RuntimeRules) error {
 	}
 	if runtime == nil {
 		var err error
-		runtime, err = runtimeRulesForState(state)
+		runtime, err = readOnlyRuntimeForState(state)
 		if err != nil {
 			return err
 		}
@@ -336,7 +336,7 @@ func CurrentNativeSourceExecutionFrame(state State) (NativeSourceExecutionFrame,
 	if state.NativeSourcePreflight {
 		return NativeSourceExecutionFrame{}, ErrNativeSourceFrameUnavailable
 	}
-	runtime, err := runtimeRulesForState(state)
+	runtime, err := readOnlyRuntimeForState(state)
 	if err != nil {
 		return NativeSourceExecutionFrame{}, err
 	}
@@ -391,7 +391,7 @@ func enterNativeSourceFrameContext(ctx context.Context, state *State, stage Nati
 		}
 	} else {
 		var err error
-		runtime, err = runtimeRulesForState(*state)
+		runtime, err = readOnlyRuntimeForState(*state)
 		if err != nil {
 			return err
 		}
@@ -479,7 +479,7 @@ func withNativeSourceResolvedPolicy(state State, policy turns.State, resolved bo
 		}
 	} else {
 		var err error
-		runtime, err = runtimeRulesForState(state)
+		runtime, err = readOnlyRuntimeForState(state)
 		if err != nil {
 			return State{}, err
 		}

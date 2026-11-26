@@ -28,7 +28,7 @@ func (p DiplomaticPact) Clone() DiplomaticPact {
 	return p
 }
 func fullNativeTermsSelected(s State) bool {
-	r, err := runtimeRulesForState(s)
+	r, err := readOnlyRuntimeForState(s)
 	return err == nil && r != nil && r.NativeDiplomaticTermsVersion == rules.NativeDiplomaticTermsVersion
 }
 

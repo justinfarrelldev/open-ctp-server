@@ -16,7 +16,7 @@ type ControllerFrontierRead struct {
 // before observing this same input. No callback, context poll or writer runs
 // between admission and the dependent operations. No mutable reader escapes.
 func ValidateAndReadControllerFrontier(state State, actor string) (out ControllerFrontierRead, err error) {
-	r, err := runtimeRulesForState(state)
+	r, err := readOnlyRuntimeForState(state)
 	if err != nil {
 		return out, err
 	}

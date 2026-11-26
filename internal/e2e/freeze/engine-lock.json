@@ -1207,7 +1207,7 @@
     },
     {
       "path": "internal/gameplay/engine/controller_frontier_read.go",
-      "sha256": "ea7356cb4a28a37151e6d74b310f5b0957c0df5c556622b31f7a7ec08390d9b5"
+      "sha256": "438ca822c0c6e676ef0b48678ba5ab279a60b4c906070cde16223a511cc66b1e"
     },
     {
       "path": "internal/gameplay/engine/decode_cache.go",
@@ -1235,7 +1235,7 @@
     },
     {
       "path": "internal/gameplay/engine/diplomatic_commitments.go",
-      "sha256": "568ef549ecf974d881211f75792317a58a9825567db5e01b1b3fc4dac9bd64fd"
+      "sha256": "99260388e65573e2885a49a541a5288a6165229ae9300ed688f9ef8e697998c7"
     },
     {
       "path": "internal/gameplay/engine/diplomatic_counter.go",
@@ -1323,7 +1323,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "c2963ab1c95030b49b32e06c028779ef1b0bad6a176ab1fa0297a5b18be3c50d"
+      "sha256": "0764cac59a5682f60d776dde839a18a38354e21bd238a1f5cb99c465ac23d30d"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -1463,7 +1463,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_army_roster.go",
-      "sha256": "f5007ef06c1dc60769ed4d781fbde96c56b6a1c122b5963669253238b2b8d481"
+      "sha256": "cd6c8fa6d7b4625ec06811fed7ea1e18d848ac8948b3ffb6efd40d7eacae5be6"
     },
     {
       "path": "internal/gameplay/engine/native_army_singletons.go",
@@ -1603,7 +1603,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_participant.go",
-      "sha256": "5076bb98a88df9ab2bc3610240ed59e10a5f54db0f0554045fa0812ccc8fc42b"
+      "sha256": "8dd71b9ce912fe925575da45e0ec23d9097aab858bd4d2da333431d21dfe7ec5"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_piracy.go",
@@ -2175,11 +2175,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_event_entry.go",
-      "sha256": "ed3d6ad078863c015e490603cf823d752e71b8218c8973b9e9660ca6474127c4"
+      "sha256": "d8a09353ac8f9d80a8354b8ac61cbb36cb7caaaced73704ac3b776c5efef89a9"
     },
     {
       "path": "internal/gameplay/engine/native_source_events.go",
-      "sha256": "174c50ec210d968e10965f0ce8fc1b727670e39d05c86e4dad3050b01e377fd7"
+      "sha256": "ab6a88c40795b9124d3e29079a9fa731bd68149c2e765922b573684944eb2ad1"
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_bid.go",
@@ -2471,7 +2471,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_plan.go",
-      "sha256": "ad2088f68018a5b4e5014ff285dd6afccb53264673b46080713e82e33f46413d"
+      "sha256": "7f676c0ddfb2e36e6429498bbca2c94b76713c7e7ea5fedbc0a9c164d79cf55e"
     },
     {
       "path": "internal/gameplay/engine/native_source_planning.go",
@@ -2687,7 +2687,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_turn.go",
-      "sha256": "f9d3c01482183f8169abef1ec5c340ce1bb16af92ca7a301b46c1eafb357647f"
+      "sha256": "0b36d20478870d932cdd3a3d89a4f8bd03f1f998f1dccb5c6c625bc5b15a6afd"
     },
     {
       "path": "internal/gameplay/engine/native_source_unit_begin.go",
@@ -3052,6 +3052,10 @@
     {
       "path": "internal/gameplay/engine/units.go",
       "sha256": "bc45969b81504ddd7b69fec7c521d5170b63ffaba7f64280de635a710d9d5212"
+    },
+    {
+      "path": "internal/gameplay/engine/validation_runtime_cache.go",
+      "sha256": "a979408f97a8a0666a0f8161f96b6422a7c0b4131e7b842b48ee4f6959981c7d"
     },
     {
       "path": "internal/gameplay/engine/victory_slave_city.go",

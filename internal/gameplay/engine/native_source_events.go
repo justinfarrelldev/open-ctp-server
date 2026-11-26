@@ -822,7 +822,7 @@ func currentSourceReferenceAndRules(state State, actor string, required NativeSo
 	if state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return zero, nil, ErrNativeSourceFrameUnavailable
 	}
-	runtime, err := runtimeRulesForState(state)
+	runtime, err := readOnlyRuntimeForState(state)
 	if err != nil {
 		return zero, nil, err
 	}
