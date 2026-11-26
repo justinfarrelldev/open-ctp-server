@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -523,7 +524,11 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 	// All other branches (notably invalid-goal removal) drop it by default.
 	var previousExplore exploreWriterRead
 	var previousFog *exploreFogPrefix
+	var previousBounds goalBoundsRead
+	uninterrupted := s.ctx == context.Background()
 	for _, goal := range goals {
+		boundsRead := previousBounds
+		previousBounds = goalBoundsRead{}
 		fog := previousFog
 		previousFog = nil
 		readExplore := previousExplore
@@ -547,9 +552,12 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 				if !known {
 					return ErrNativeSourceTurnCallbacksUnavailable
 				}
-				evaluation, err := s.observeNativeSourceCityEvaluation(ref, goal, definition)
+				evaluation, err := s.observeNativeSourceCityEvaluation(&boundsRead, ref, goal, definition)
 				if err != nil {
 					return err
+				}
+				if uninterrupted {
+					previousBounds = boundsRead
 				}
 				goal.Evaluation = evaluation
 				kept = append(kept, goal)
@@ -563,7 +571,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 			continue
 		}
 		if known && nativeSourceSettlementGoalKind(definition.Targets) {
-			evaluation, invalid, err := s.evaluateNativeSourceSettlementGoal(ref, goal, definition)
+			evaluation, invalid, err := s.evaluateNativeSourceSettlementGoal(&boundsRead, ref, goal, definition)
 			if err != nil {
 				return err
 			}
@@ -572,13 +580,16 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 					return err
 				}
 				continue
+			}
+			if uninterrupted {
+				previousBounds = boundsRead
 			}
 			goal.Evaluation = evaluation
 			kept = append(kept, goal)
 			continue
 		}
 		if known && definition.Targets == retail.GoalTargetGoodyHut {
-			evaluation, invalid, err := s.evaluateNativeSourceHutGoal(ref, goal, definition, strategy)
+			evaluation, invalid, err := s.evaluateNativeSourceHutGoal(&boundsRead, ref, goal, definition, strategy)
 			if err != nil {
 				return err
 			}
@@ -587,6 +598,9 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 					return err
 				}
 				continue
+			}
+			if uninterrupted {
+				previousBounds = boundsRead
 			}
 			goal.Evaluation = evaluation
 			kept = append(kept, goal)
