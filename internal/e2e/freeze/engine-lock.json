@@ -1874,6 +1874,10 @@
       "sha256": "c040950d41feae5d592ebd8458c2708b86c590a3e58b91fd3b3417c201feec53"
     },
     {
+      "path": "internal/gameplay/engine/native_script_absence.go",
+      "sha256": "89fdcc0ee63106455bd9b33421aef0bbe2df26bbf43ec83fa126e3f2751c3c4a"
+    },
+    {
       "path": "internal/gameplay/engine/native_singleton_founding.go",
       "sha256": "0742a1c79243b9ff1698b74ac1e391de7f6c3abb2bbf809b3cac53c64c11b51a"
     },
@@ -2479,7 +2483,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_revolt.go",
-      "sha256": "0274120086d1243cb974d9b3c23ad168b27b4375a31e3f91ca06a26f39b3e7dc"
+      "sha256": "922721d7a668e49d9e522ff2911cbf77d6938023bfd8babe1384c0498701f4a9"
     },
     {
       "path": "internal/gameplay/engine/native_source_roads.go",
@@ -2515,7 +2519,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_script_events.go",
-      "sha256": "95f71ed659f14a9b7c82dbb7a4899f30f2681b584c58cb92d171879639d0a1f8"
+      "sha256": "87c38f6944da7135ccca42600e3c11afa52de1f98aa9cbe483af6e9186277552"
     },
     {
       "path": "internal/gameplay/engine/native_source_selection_interval.go",

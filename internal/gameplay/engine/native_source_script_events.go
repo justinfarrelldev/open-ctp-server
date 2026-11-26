@@ -10,10 +10,13 @@ import (
 // function call. EndTurn() in an unrelated message action is not an EndTurn GEV
 // hook. The pinned include closure remains unchanged and fully validated.
 func nativeSourceScriptsExcludeEvent(runtime *rules.RuntimeRules, event string) bool {
-	if runtime == nil || runtime.CombatModifierAbsence == nil || rules.ValidateCombatModifierAbsence(runtime.CombatModifierAbsence) != nil || event == "" {
+	if event == "" {
 		return false
 	}
-	for _, file := range runtime.CombatModifierAbsence.Files {
+	return scriptsExclude(runtime, scriptAbsenceQuery{event: event, registration: true}, scriptsExcludeRegistration)
+}
+func scriptsExcludeRegistration(profile *rules.RuntimeCombatModifierAbsence, event string) bool {
+	for _, file := range profile.Files {
 		live, known := nativeSourceScriptLiveText(file.Source)
 		if !known {
 			return false

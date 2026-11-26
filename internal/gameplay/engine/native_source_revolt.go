@@ -45,10 +45,10 @@ func validateNativeSourceRevolt(state State, n Nation, r *rules.RuntimeRules) er
 	return validateNativeAllCitiesReferenceHistory(state.NativeSourceTurn, r, cursor, &ref)
 }
 func nativeSourcePlayerScriptsExclude(r *rules.RuntimeRules, event string) bool {
-	if r == nil || r.CombatModifierAbsence == nil || rules.ValidateCombatModifierAbsence(r.CombatModifierAbsence) != nil {
-		return false
-	}
-	for _, f := range r.CombatModifierAbsence.Files {
+	return scriptsExclude(r, scriptAbsenceQuery{event: event}, scriptsExcludeMention)
+}
+func scriptsExcludeMention(profile *rules.RuntimeCombatModifierAbsence, event string) bool {
+	for _, f := range profile.Files {
 		live, known := nativeSourceScriptLiveText(f.Source)
 		if !known || strings.Contains(strings.ToLower(live), strings.ToLower(event)) {
 			return false
