@@ -115,6 +115,10 @@ func InitializeNativeObserverLifecycle(state *State, actor string) error {
 	return nil
 }
 func validateNativeObserverLifecycle(state State) error {
+	return validateNativeObserverLifecyclePrepared(state, nil)
+}
+
+func validateNativeObserverLifecyclePrepared(state State, prepared *stateValidationRules) error {
 	p := state.NativeObserverLifecycle
 	if p == nil {
 		return nil
@@ -122,7 +126,7 @@ func validateNativeObserverLifecycle(state State) error {
 	if p.Version != NativeObserverLifecycleVersion || state.AIControl == nil || p.RulesHash != state.Rules.ContentHash || p.CatalogHash != state.AIControl.CatalogHash || p.Baselines == nil || len(p.Baselines) > len(state.Players) || state.NativePhysicalOrder == nil {
 		return fmt.Errorf("invalid native initial lifecycle header")
 	}
-	rt, err := runtimeRulesForState(state)
+	rt, err := validationRuntime(state, prepared, false)
 	if err != nil {
 		return err
 	}

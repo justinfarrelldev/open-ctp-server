@@ -220,6 +220,10 @@ func initializeNativeMapRecipient(s *State, actor string, r *rules.RuntimeRules)
 	return nil
 }
 func validateNativeMapIntelligence(s State) error {
+	return validateNativeMapIntelligencePrepared(s, nil)
+}
+
+func validateNativeMapIntelligencePrepared(s State, prepared *stateValidationRules) error {
 	p := s.NativeMapIntelligence
 	if p == nil {
 		shared := false
@@ -233,7 +237,7 @@ func validateNativeMapIntelligence(s State) error {
 			return nil
 		}
 	}
-	r, err := runtimeRulesForState(s)
+	r, err := validationRuntime(s, prepared, false)
 	if err != nil {
 		return err
 	}

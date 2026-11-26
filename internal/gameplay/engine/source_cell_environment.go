@@ -308,6 +308,10 @@ func validateSourceCellEnvironmentJSON(raw []byte) error {
 }
 
 func validateSourceCellEnvironments(state State) error {
+	return validateSourceCellEnvironmentsPrepared(state, nil)
+}
+
+func validateSourceCellEnvironmentsPrepared(state State, prepared *stateValidationRules) error {
 	found := false
 	for _, tile := range state.Tiles {
 		if tile.NativeEnvironment == nil {
@@ -321,7 +325,7 @@ func validateSourceCellEnvironments(state State) error {
 	if !found {
 		return nil
 	}
-	runtime, err := runtimeRulesForState(state)
+	runtime, err := validationRuntime(state, prepared, false)
 	if err != nil {
 		return err
 	}

@@ -213,11 +213,15 @@ func InitializeDiplomaticProtocol(s State, p *rules.OriginalAIProgram) (State, e
 	return next, nil
 }
 func validateDiplomaticProtocol(s State) error {
+	return validateDiplomaticProtocolPrepared(s, nil)
+}
+
+func validateDiplomaticProtocolPrepared(s State, prepared *stateValidationRules) error {
 	p := s.DiplomaticProtocol
 	if p == nil {
 		return nil
 	} // unavailable, NOT initialized empty/native defaults
-	r, err := runtimeRulesForState(s)
+	r, err := validationRuntime(s, prepared, false)
 	if err != nil {
 		return err
 	}

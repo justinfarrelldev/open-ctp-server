@@ -1589,7 +1589,7 @@ func ValidateState(state State) error {
 	if err := validateNativeDiplomaticParticipants(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeMapIntelligence(state); err != nil {
+	if err := validateNativeMapIntelligencePrepared(state, &prepared); err != nil {
 		return err
 	}
 	for _, unit := range state.Units {
@@ -1597,10 +1597,10 @@ func ValidateState(state State) error {
 			return ErrNativeSourceFrameUnavailable
 		}
 	}
-	if err := validateNativeWorldGoodValues(state); err != nil {
+	if err := validateNativeWorldGoodValuesPrepared(state, &prepared); err != nil {
 		return err
 	}
-	if err := validateNativeCellObjects(state); err != nil {
+	if err := validateNativeCellObjectsPrepared(state, &prepared); err != nil {
 		return err
 	}
 	if err := validateNativeTradePoolState(state, runtime); err != nil {
@@ -1621,7 +1621,7 @@ func ValidateState(state State) error {
 	if err := validateNativeMixedPlanningReplay(state, runtime); err != nil {
 		return err
 	}
-	if err := validateSourceCellEnvironments(state); err != nil {
+	if err := validateSourceCellEnvironmentsPrepared(state, &prepared); err != nil {
 		return err
 	}
 	if err := validateNativeTransitState(state, runtime); err != nil {
@@ -1638,10 +1638,10 @@ func ValidateState(state State) error {
 	if err := validateNativePhysicalQueue(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeLifecycleJournal(state); err != nil {
+	if err := validateNativeLifecycleJournalPrepared(state, &prepared); err != nil {
 		return err
 	}
-	if err := validateNativeObserverLifecycle(state); err != nil {
+	if err := validateNativeObserverLifecyclePrepared(state, &prepared); err != nil {
 		return err
 	}
 	if err := validateNativePhysicalOrder(state, runtime); err != nil {
@@ -1743,7 +1743,7 @@ func ValidateState(state State) error {
 	if err := uniqueIDs("diplomatic proposal", proposalIDs(state.Proposals)); err != nil {
 		return err
 	}
-	if err := validateDiplomaticProtocol(state); err != nil {
+	if err := validateDiplomaticProtocolPrepared(state, &prepared); err != nil {
 		return err
 	}
 	if err := validateDiplomacyState(state); err != nil {
@@ -1791,7 +1791,7 @@ func ValidateState(state State) error {
 		}
 	}
 	for _, nation := range state.Nations {
-		if err := validateNativeNationEconomy(state, nation, runtime); err != nil {
+		if err := validateNativeNationEconomyPrepared(state, nation, runtime, &prepared); err != nil {
 			return err
 		}
 		if name, err := rules.NormalizeLeaderName(nation.LeaderName); err != nil || name != nation.LeaderName {
@@ -1833,7 +1833,7 @@ func ValidateState(state State) error {
 	if err := validateUnitState(state); err != nil {
 		return err
 	}
-	if err := validateCityState(state); err != nil {
+	if err := validateCityStatePrepared(state, &prepared); err != nil {
 		return err
 	}
 	if err := validateCityTerritory(state); err != nil {

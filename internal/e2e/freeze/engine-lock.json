@@ -1151,7 +1151,7 @@
     },
     {
       "path": "internal/gameplay/engine/cities.go",
-      "sha256": "6d179fb7191397494dad6d8028d63f3632fdb839e160d6eb7b7ad4a97fced30c"
+      "sha256": "beb1b3a1d46a15603a7d4de5a7f570ad38623630ce27bb1991079cfcf692ce66"
     },
     {
       "path": "internal/gameplay/engine/city_center_yield.go",
@@ -1243,7 +1243,7 @@
     },
     {
       "path": "internal/gameplay/engine/diplomatic_map.go",
-      "sha256": "cd501fe6447c1ae31e4c3ebe425828eb0f11c33141a900315e7ce72602d69614"
+      "sha256": "3f82333357da3445ae4c5f5f32fe186a667f8234f1d12401283d9da09890fa48"
     },
     {
       "path": "internal/gameplay/engine/diplomatic_negotiation_codec.go",
@@ -1271,7 +1271,7 @@
     },
     {
       "path": "internal/gameplay/engine/diplomatic_protocol.go",
-      "sha256": "2ed1040b611ef060444ba477e83ae73c336d3f2895365f865ad0ed0f611b2d5a"
+      "sha256": "4ae4fc731a6ca8dafd2a18a8a23fc2a7d3eb01d79fe49cba3fb694dd8ae535cb"
     },
     {
       "path": "internal/gameplay/engine/diplomatic_public_works.go",
@@ -1295,7 +1295,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "cbe83aa8b43cfa3e74f2e4c70432fd4be244a0e768e7c5bc8697989b1361cebc"
+      "sha256": "c7e26f2a8c61383a998b9563b5c09887201c24bd8549e771764d65b25854d696"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -1439,7 +1439,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_cell_objects.go",
-      "sha256": "160402f5f435ca4f834593c05198dc72b8ce76e9bda7d798859fabebcc794e1f"
+      "sha256": "7638e315cdd7ef1d97b12609faf6646d08bb16f19f90406d8041868773257caf"
     },
     {
       "path": "internal/gameplay/engine/native_cell_terrain_cost.go",
@@ -1663,7 +1663,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy_player.go",
-      "sha256": "cdfe8889f5efa31e147fe213bf1b3f983c8344768e025f9dd8bffd5119f8c8e9"
+      "sha256": "e26aea53edd5f84f4def4a2c4ff3ef8bb30c4c32aabd4f0524caeafe6ff9a71f"
     },
     {
       "path": "internal/gameplay/engine/native_economy_player_year.go",
@@ -1723,7 +1723,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_goods.go",
-      "sha256": "c6d23183a87ce63c1cb97fbb836e67bd04f2ff20bcf7b11738d28ee5fef81814"
+      "sha256": "d555eeab2c01964f734f5a3323adc75ef047ee365a7c70f7f66bf3d21fd238a7"
     },
     {
       "path": "internal/gameplay/engine/native_government_anarchy.go",
@@ -1731,7 +1731,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_government_transitions.go",
-      "sha256": "e2c0c5d22d01f72bd33bc485977c8870adecc42d540d9bd7dd65d376d2c029e6"
+      "sha256": "a87fe6ffdba2d7b5c5e186d1fffe412013842687598826c6dc7b5f7c9ae84c3e"
     },
     {
       "path": "internal/gameplay/engine/native_governor_make_room.go",
@@ -1759,7 +1759,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_lifecycle_journal.go",
-      "sha256": "ae28aafc635c6e28e11c8d0024ba7bea18aba03f322b894208085c2fd4b91da4"
+      "sha256": "b6f17aff35effdad2e55a432d921f0b311b36a2a170446307483aecba91f276d"
     },
     {
       "path": "internal/gameplay/engine/native_mixed_planning.go",
@@ -1779,7 +1779,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_observer_lifecycle.go",
-      "sha256": "cf42a9b55e8dc87566c065027f88bb88d8e3cc66214011882c0ec0ebfd6bd118"
+      "sha256": "570cf0a3ffe912c11df4b83d2c0aef2e4631f7ccc4b2e3a4ae6477f665fa2121"
     },
     {
       "path": "internal/gameplay/engine/native_participant_callback_admission.go",
@@ -2227,7 +2227,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_legacy_agreements.go",
-      "sha256": "b6c16546e00914d55d7e9ae93eccc7d3135283845f858e3844c1efc7f6d32539"
+      "sha256": "a746e68cba315ce3d8d1f9f6e6d34542b3e381c5f40dbe7f6f14c8a1a0acace3"
     },
     {
       "path": "internal/gameplay/engine/native_source_live_garrison.go",
@@ -2907,7 +2907,7 @@
     },
     {
       "path": "internal/gameplay/engine/source_cell_environment.go",
-      "sha256": "55e7a7ed9d7131ba6079e78f26765f3551372cb609c03be9adb25fac25bc40f2"
+      "sha256": "509dcd6df6c17af8fda1d8c55b3f6a46015f7cc0ce221562fc2d10a84f1bac42"
     },
     {
       "path": "internal/gameplay/engine/source_cell_stack_movement.go",

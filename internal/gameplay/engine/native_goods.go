@@ -51,11 +51,15 @@ func cloneNativeWorldGoodValues(p *NativeWorldGoodValues) *NativeWorldGoodValues
 	return &next
 }
 func validateNativeWorldGoodValues(state State) error {
+	return validateNativeWorldGoodValuesPrepared(state, nil)
+}
+
+func validateNativeWorldGoodValuesPrepared(state State, prepared *stateValidationRules) error {
 	p := state.NativeGoodValues
 	if p == nil {
 		return nil
 	} // absent old history is UNKNOWN
-	runtime, err := runtimeRulesForState(state)
+	runtime, err := validationRuntime(state, prepared, false)
 	if err != nil {
 		return err
 	}

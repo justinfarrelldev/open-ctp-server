@@ -184,6 +184,10 @@ func InitializeNativeEconomyPlayer(state *State, actor string) error {
 }
 
 func validateNativeNationEconomy(state State, nation Nation, runtime *rules.RuntimeRules) error {
+	return validateNativeNationEconomyPrepared(state, nation, runtime, nil)
+}
+
+func validateNativeNationEconomyPrepared(state State, nation Nation, runtime *rules.RuntimeRules, prepared *stateValidationRules) error {
 	p := nation.NativeEconomy
 	if p == nil {
 		return nil
@@ -246,10 +250,10 @@ func validateNativeNationEconomy(state State, nation Nation, runtime *rules.Runt
 	if err := validateNativeAllCitiesState(state, nation, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeGovernmentTransition(state, nation); err != nil {
+	if err := validateNativeGovernmentTransitionPrepared(state, nation, prepared); err != nil {
 		return err
 	}
-	if err := validateNativeLegacyAgreements(state, nation); err != nil {
+	if err := validateNativeLegacyAgreementsPrepared(state, nation, prepared); err != nil {
 		return err
 	}
 	if err := validateNativeTerrainWork(state, nation); err != nil {

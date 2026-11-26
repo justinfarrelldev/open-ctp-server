@@ -180,11 +180,15 @@ func (s *nativeSourceResolutionSession) runGovernmentBeginEvent() error {
 }
 
 func validateNativeGovernmentTransition(s State, n Nation) error {
+	return validateNativeGovernmentTransitionPrepared(s, n, nil)
+}
+
+func validateNativeGovernmentTransitionPrepared(s State, n Nation, prepared *stateValidationRules) error {
 	if n.NativeEconomy == nil || n.NativeEconomy.GovernmentTransition == nil {
 		return nil
 	}
 	p := n.NativeEconomy.GovernmentTransition
-	r, err := runtimeRulesForState(s)
+	r, err := validationRuntime(s, prepared, false)
 	if err != nil {
 		return err
 	}

@@ -131,6 +131,10 @@ func InitializeNativeLifecycleJournal(state *State, actor string) error {
 	return nil
 }
 func validateNativeLifecycleJournal(state State) error {
+	return validateNativeLifecycleJournalPrepared(state, nil)
+}
+
+func validateNativeLifecycleJournalPrepared(state State, prepared *stateValidationRules) error {
 	p := state.NativeLifecycleJournal
 	if p == nil {
 		return nil
@@ -146,7 +150,7 @@ func validateNativeLifecycleJournal(state State) error {
 	}
 	candidate := state
 	candidate.NativeObserverLifecycle = baseline
-	return validateNativeObserverLifecycle(candidate)
+	return validateNativeObserverLifecyclePrepared(candidate, prepared)
 }
 func OwnNativeLifecycleCursor(state State, actor string) (*NativeLifecycleCursor, error) {
 	if err := validateNativeLifecycleJournal(state); err != nil {

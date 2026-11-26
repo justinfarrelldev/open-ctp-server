@@ -46,10 +46,14 @@ func nativeModernAgreementProtocol(r *rules.RuntimeRules) bool {
 	return r != nil && r.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && r.DiplomaticCommandsVersion == rules.OriginalDiplomaticCommandsVersion && r.NativeDiplomaticTermsVersion == rules.NativeDiplomaticTermsVersion && nativeDiplomaticParticipantSelected(r)
 }
 func validateNativeLegacyAgreements(s State, n Nation) error {
+	return validateNativeLegacyAgreementsPrepared(s, n, nil)
+}
+
+func validateNativeLegacyAgreementsPrepared(s State, n Nation, prepared *stateValidationRules) error {
 	if n.NativeEconomy == nil || n.NativeEconomy.LegacyAgreements == nil {
 		return nil
 	}
-	r, err := runtimeRulesForState(s)
+	r, err := validationRuntime(s, prepared, false)
 	if err != nil {
 		return err
 	}

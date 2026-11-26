@@ -4162,11 +4162,15 @@ func validateProductionItem(item ProductionItem) error {
 }
 
 func validateCityState(state State) error {
+	return validateCityStatePrepared(state, nil)
+}
+
+func validateCityStatePrepared(state State, prepared *stateValidationRules) error {
 	var nativeRuntime *rules.RuntimeRules
 	for _, city := range state.Cities {
 		if city.NativeEconomy != nil {
 			var err error
-			nativeRuntime, err = runtimeRulesForState(state)
+			nativeRuntime, err = validationRuntime(state, prepared, false)
 			if err != nil {
 				return err
 			}

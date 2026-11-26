@@ -231,6 +231,10 @@ func (p *nativeCellObjectsContext) cell(tileID string) (int, error) {
 	return i, nil
 }
 func validateNativeCellObjects(state State) error {
+	return validateNativeCellObjectsPrepared(state, nil)
+}
+
+func validateNativeCellObjectsPrepared(state State, prepared *stateValidationRules) error {
 	present, categories := 0, false
 	for _, t := range state.Tiles {
 		if t.NativeCellObjects != nil {
@@ -244,7 +248,7 @@ func validateNativeCellObjects(state State) error {
 	if present != len(state.Tiles) || present == 0 {
 		return fmt.Errorf("partial native cell history")
 	}
-	rt, err := runtimeRulesForState(state)
+	rt, err := validationRuntime(state, prepared, false)
 	if err != nil {
 		return err
 	}
