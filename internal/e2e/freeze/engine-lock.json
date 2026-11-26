@@ -2279,7 +2279,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_completion.go",
-      "sha256": "e4e093de74a5a32ae23a41b6cc24a154efda98176889f726dd67ea3a507333f0"
+      "sha256": "28b2f3d1b8271e20c56f3dcf8f88b34306ad183a9e639283c8647772207ad2b6"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_finish.go",
@@ -2287,7 +2287,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_history.go",
-      "sha256": "c2265c093357a5fbd03e77c92a29bff3b4bac6f08914af86265d4194e67a5d55"
+      "sha256": "92a2660669484ceed639ea244761175afbd04f64529b57668fad54831413112b"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_human.go",
@@ -2299,7 +2299,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_pass.go",
-      "sha256": "2a1e1c0a092701fa6de350a9559a06af798584333c5b6fe74dfc0f4a0300c9b0"
+      "sha256": "c74cd6230e64d1c0532d5231be507c2570fb7dadb0c7d7697f891f411c4f333d"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_ruin_followup.go",

@@ -299,7 +299,28 @@ func nativeSourceRetainedCycleReferences(before, after NativeSourceCallbackRefer
 	return expected == after && after.MatchCycle == before.MatchCycle+1 && after.EventSerial > before.EventSerial && after.FrameGeneration > before.FrameGeneration
 }
 
+// Lives only for one synchronous, read-only walk of one actor's scheduler work.
+// Never retain these facts on a session: aliases can change between callbacks.
+type nativeMatchingWorkValidation struct {
+	state    *State
+	actor    string
+	work     *NativeSourceSchedulerWork
+	runtime  *rules.RuntimeRules
+	founding *NativeSourceMatchingPass
+	goalID   string
+	remove   bool
+	deaths   map[string]NativeSourceAgentDeath
+	previous *NativeSourceMatchingPass
+	prior    *retail.Schedule
+}
+
 func validateNativeSourceMatchingCompletion(state State, actor string, w *NativeSourceSchedulerWork, p *NativeSourceMatchingPass, r *rules.RuntimeRules) error {
+	v := nativeMatchingWorkValidation{state: &state, actor: actor, work: w, runtime: r}
+	return v.validateCompletion(p)
+}
+
+func (v *nativeMatchingWorkValidation) validateCompletion(p *NativeSourceMatchingPass) error {
+	state, actor, w, r := *v.state, v.actor, v.work, v.runtime
 	proof := p.Completion
 	if proof == nil || p.Founding != nil || p.Move != nil || p.ClearOnly != nil || p.NoActionTail != nil || p.Human || p.SelectionBounds != nil {
 		return ErrNativeSourceFrameUnavailable
@@ -320,31 +341,47 @@ func validateNativeSourceMatchingCompletion(state State, actor string, w *Native
 	// belong to another country. Check saved work against its actual kill
 	// callback, not the presently selected country's mutable event frontier.
 	original := historicalFoundingPass(w, p.Callback, proof.FoundingDigest)
-	founding, goalID, err := nativeSourceGoalForFoundingPass(context.Background(), state, actor, w, original, r)
-	if err != nil {
-		return err
+	goalID, remove := v.goalID, v.remove
+	reuseFounding := original != nil && original == v.founding
+	if !reuseFounding {
+		_, id, err := nativeSourceGoalForFoundingPass(context.Background(), state, actor, w, original, r)
+		if err != nil {
+			return err
+		}
+		goalID = id
 	}
-	if proof.FoundingDigest != founding.Digest || proof.GoalID != goalID || founding.Callback.FrameGeneration >= p.Callback.FrameGeneration {
+	if proof.FoundingDigest != original.Digest || proof.GoalID != goalID || original.Callback.FrameGeneration >= p.Callback.FrameGeneration {
 		return ErrNativeSourceFrameUnavailable
 	}
-	remove, err := nativeSourceCompletionPolicy(context.Background(), state, actor, goalID, founding, r)
-	if err != nil {
-		return err
+	if !reuseFounding {
+		var err error
+		remove, err = nativeSourceCompletionPolicy(context.Background(), state, actor, goalID, original, r)
+		if err != nil {
+			return err
+		}
+		v.founding, v.goalID, v.remove = original, goalID, remove
 	}
 	if remove != proof.RemoveWhenComplete {
 		return ErrNativeSourceFrameUnavailable
 	}
-	deaths, err := validateNativeSourceAgentDeaths(state, actor, w, r)
-	if err != nil {
-		return err
+	if v.deaths == nil {
+		deaths, err := validateNativeSourceAgentDeaths(state, actor, w, r)
+		if err != nil {
+			return err
+		}
+		v.deaths = deaths
 	}
-	prior, err := nativeSourceMatchingSchedule(context.Background(), state, actor, previous, r)
-	if err != nil {
-		return err
+	prior := v.prior
+	if prior == nil || previous != v.previous {
+		var err error
+		prior, err = nativeSourceMatchingSchedule(context.Background(), state, actor, previous, r)
+		if err != nil {
+			return err
+		}
 	}
 	removed := []string{}
 	for _, squad := range prior.Checkpoint().Input.Squads {
-		if d, known := deaths[squad.ID]; known && d.Removed != nil && nativeSourceRetainedRemovalReference(*d.Removed, p.Callback) {
+		if d, known := v.deaths[squad.ID]; known && d.Removed != nil && nativeSourceRetainedRemovalReference(*d.Removed, p.Callback) {
 			removed = append(removed, squad.ID)
 		}
 	}

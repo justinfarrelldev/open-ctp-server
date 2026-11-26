@@ -557,7 +557,8 @@ func validateNativeSourceMatchingWork(state State, actor string, work *NativeSou
 	if err := validateNativeSourceCoastalMission(state, actor, work, r); err != nil {
 		return err
 	}
-	if err := validateNativeSourceMatchingHistory(state, actor, work, r); err != nil {
+	validation := nativeMatchingWorkValidation{state: &state, actor: actor, work: work, runtime: r}
+	if err := validation.validateHistory(); err != nil {
 		return err
 	}
 	if p := work.Matching; p != nil {
@@ -673,7 +674,7 @@ func validateNativeSourceMatchingWork(state State, actor string, work *NativeSou
 			return err
 		}
 	} else if work.Matching.Completion != nil {
-		if err := validateNativeSourceMatchingCompletion(state, actor, work, work.Matching, r); err != nil {
+		if err := validation.validateCompletion(work.Matching); err != nil {
 			return err
 		}
 	} else if work.Matching.Paired != nil {

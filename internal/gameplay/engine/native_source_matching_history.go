@@ -1,10 +1,6 @@
 package engine
 
-import (
-	"context"
-
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
-)
+import "context"
 
 // Only complete, retired pass DATA can move into history. This does not reset
 // current commitments or authorize another task. The caller owns an actual new
@@ -43,7 +39,8 @@ func archiveNativeSourceMatching(work *NativeSourceSchedulerWork, ref NativeSour
 	return nil
 }
 
-func validateNativeSourceMatchingHistory(state State, actor string, work *NativeSourceSchedulerWork, r *rules.RuntimeRules) error {
+func (v *nativeMatchingWorkValidation) validateHistory() error {
+	state, actor, work, r := *v.state, v.actor, v.work, v.runtime
 	if len(work.MatchingHistory) > maxNativeSourceGoals {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -107,7 +104,7 @@ func validateNativeSourceMatchingHistory(state State, actor string, work *Native
 				return err
 			}
 		} else if p.Completion != nil {
-			if err := validateNativeSourceMatchingCompletion(state, actor, work, p, r); err != nil {
+			if err := v.validateCompletion(p); err != nil {
 				return err
 			}
 		} else if p.Paired != nil {
@@ -134,6 +131,7 @@ func validateNativeSourceMatchingHistory(state State, actor string, work *Native
 		} else if err := validateNativeSourceMatchedClearRecord(state, actor, p, cp); err != nil {
 			return err
 		}
+		v.previous, v.prior = p, schedule
 		previous = p.Callback.FrameGeneration
 	}
 	if work.Matching != nil && work.Matching.RuinFollowup != nil {
