@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -26,9 +27,6 @@ func TestBatchWritesOneWorldAndRetainsEveryCommand(t *testing.T) {
 	for i := int64(1); i <= 2; i++ {
 		a.Revision = i
 		a.LastEventSequence = i
-		if i == 2 {
-			m.ExpectExec(regexp.QuoteMeta(advanceBatchRevisionQuery)).WithArgs(int64(1), a.GameID, int64(0)).WillReturnResult(sqlmock.NewResult(0, 1))
-		}
 		expect(insertReceiptQuery)
 		expect(insertAIExplorationStepQuery)
 		expect(insertEventQuery)
@@ -45,7 +43,7 @@ func TestBatchWritesOneWorldAndRetainsEveryCommand(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	m.ExpectExec("WITH advanced AS").WithArgs([]byte(`{"set":[{"section":"phase","member":"","payload":"turn","manifest":false}],"delete":[]}`), int64(2), a.GameID, int64(1)).WillReturnResult(sqlmock.NewResult(0, 1))
+	m.ExpectExec("WITH advanced AS").WithArgs([]byte(`{"set":[{"section":"phase","member":"","payload":"turn","manifest":false}],"delete":[]}`), int64(2), a.GameID, int64(0), int64(2), int64(0)).WillReturnResult(sqlmock.NewResult(0, 1))
 	world, err := b.Flush(context.Background())
 	if err != nil || string(world) != string(final) {
 		t.Fatalf("publishable frontier %s, error %v", world, err)
@@ -86,7 +84,7 @@ func TestBatchFlushFailureRequiresRollback(t *testing.T) {
 			}
 			if reason == "CAS" {
 				failure = ErrStaleRevision
-				m.ExpectExec(regexp.QuoteMeta(writeStatePatchQuery)).WithArgs([]byte(`{"set":[],"delete":[]}`), a.LastEventSequence, a.GameID, a.Revision-1).WillReturnResult(sqlmock.NewResult(0, 0))
+				m.ExpectExec(regexp.QuoteMeta(writeStatePatchQuery)).WithArgs([]byte(`{"set":[],"delete":[]}`), a.LastEventSequence, a.GameID, a.Revision-1, a.Revision, a.LastEventSequence).WillReturnResult(sqlmock.NewResult(0, 0))
 			}
 			if world, err := b.Flush(context.Background()); world != nil || !errors.Is(err, failure) {
 				t.Fatalf("flush = %v", err)
@@ -102,5 +100,29 @@ func TestBatchFlushFailureRequiresRollback(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+func TestBatchRejectsEventGapBeforeWritingEvidence(t *testing.T) {
+	db, m := newSQLMock(t)
+	m.ExpectBegin()
+	tx, err := db.Beginx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	next := fixtureAggregate()
+	batch := NewCommandBatch(tx, next)
+	next.CanonicalStateJSON = nil
+	next.Revision++
+	next.LastEventSequence = 2
+	receipt := CommandReceipt{GameID: next.GameID, ActorPlayerID: 7, IdempotencyKey: "gap", PayloadSHA256: next.Ruleset.ContentHash, ResultJSON: []byte(`{}`), ResultingRevision: next.Revision, ResultingEventSequence: next.LastEventSequence}
+	event := Event{GameID: next.GameID, Sequence: 2, Revision: next.Revision, ID: "second", Type: "turn", PayloadJSON: []byte(`{}`)}
+	err = batch.Append(context.Background(), 0, next, func() ([]byte, error) { t.Fatal("encoded rejected state"); return nil, nil }, receipt, []Event{event})
+	if err == nil || !strings.Contains(err.Error(), "continue from sequence 0") {
+		t.Fatalf("skipped event 1: %v", err)
+	}
+	if _, err := batch.Flush(context.Background()); !errors.Is(err, ErrStaleRevision) {
+		t.Fatalf("flushed rejected batch: %v", err)
 	}
 }

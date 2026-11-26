@@ -245,20 +245,46 @@ func TestGameplaySparseBatchRestoresFinalDocument(t *testing.T) {
 	next := base
 	next.Revision++
 	next.CanonicalStateJSON = nil
-	body := []byte(`{"revision":2}`)
-	encode := func() ([]byte, error) { return body, nil }
-	r := gameplaystore.CommandReceipt{GameID: 41, ActorPlayerID: 8, IdempotencyKey: "sparse", PayloadSHA256: payloadHash, ResultJSON: []byte(`{}`), ResultingRevision: next.Revision, ResultingEventSequence: base.LastEventSequence}
-	if err = batch.Append(context.Background(), base.Revision, next, encode, r, nil); err != nil {
+	ctx := context.Background()
+	r := gameplaystore.CommandReceipt{GameID: 41, ActorPlayerID: 8, IdempotencyKey: "first", PayloadSHA256: payloadHash, ResultJSON: []byte(`{}`), ResultingRevision: next.Revision, ResultingEventSequence: base.LastEventSequence}
+	if err = batch.Append(ctx, base.Revision, next, func() ([]byte, error) { return nil, fmt.Errorf("intermediate encode") }, r, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = batch.Flush(context.Background()); err != nil {
+	if got, err := gameplaystore.FindReceipt(tx, 41, 8, "first"); err != nil || got.ResultingRevision != next.Revision {
+		t.Fatalf("preceding evidence not visible inside batch: %+v, %v", got, err)
+	}
+	next.Revision++
+	next.LastEventSequence++
+	r.ResultingRevision, r.ResultingEventSequence, r.IdempotencyKey = next.Revision, next.LastEventSequence, "second"
+	event := gameplaystore.Event{GameID: 41, Revision: next.Revision, Sequence: next.LastEventSequence, ID: "second-event", Type: "turn", PayloadJSON: []byte(`{}`)}
+	body := []byte(`{"revision":3}`)
+	if err := batch.Append(ctx, next.Revision-1, next, func() ([]byte, error) { return body, nil }, r, []gameplaystore.Event{event}); err != nil {
+		t.Fatal(err)
+	}
+	next.CanonicalStateJSON, err = batch.Flush(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := gameplaystore.LockedWorldToken(ctx, tx, 41)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err = tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
+	var published gameplaystore.PublishedWorld
+	published.Publish(token, next)
+	readTx, err := s.BeginCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer readTx.Rollback()
+	warm, err := published.LoadForUpdate(ctx, readTx, 41)
+	if err != nil || warm.Revision != next.Revision || warm.LastEventSequence != next.LastEventSequence || string(warm.CanonicalStateJSON) != string(body) {
+		t.Fatalf("locked publication: %+v, %v", warm, err)
+	}
 	got, err := s.ReadAggregate(41)
-	if err != nil || string(got.CanonicalStateJSON) != string(body) {
+	if err != nil || got.Revision != warm.Revision || string(got.CanonicalStateJSON) != string(body) {
 		t.Fatal(got, err)
 	}
 }
@@ -637,5 +663,13 @@ func seedGameplayAggregate(t *testing.T, db *sql.DB, gameID int64) {
 	}
 	if _, err := db.Exec(`INSERT INTO world_turn_states (game_id, turn_number, current_player_index, active_player_order_json, recalculation_count, rng_state, ratings_json, pollution_json, last_recalculated_at, state_schema_version, revision, last_event_sequence, canonical_state_json, updated_at) VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7::jsonb, $8::jsonb, $9, $10, $11, $12, $13::jsonb, NOW())`, gameID, 1, 0, `[]`, 0, 1, `{}`, `{}`, time.Unix(1, 0), 1, 1, 1, `{"revision":1}`); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSparseBatchRejectsMissingReceiptAtFlush(t *testing.T) {
+	c := conn{store: &store{turns: map[int64][]driver.Value{41: {9: int64(1), 10: int64(1), 11: int64(1), 12: `{"revision":1}`}}}}
+	args := []driver.NamedValue{{Value: `{"set":[],"delete":[]}`}, {Value: int64(1)}, {Value: int64(41)}, {Value: int64(1)}, {Value: int64(3)}, {Value: int64(1)}}
+	if _, err := c.patchWorld(args); err == nil {
+		t.Fatal("updated header without batch receipts")
 	}
 }

@@ -9,38 +9,37 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 )
 
-// Intermediate headers satisfy the per-revision database guard without
-// rewriting the TOASTed world. They are never committed with stale JSON.
-const advanceBatchRevisionQuery = `UPDATE world_turn_heads SET revision=revision+1,last_event_sequence=$1 WHERE game_id=$2 AND state_schema_version=1 AND revision=$3`
-
 // CommandBatch is confined to one transaction holding the game's locks. The
 // caller must roll back on ANY error and Flush before committing. Receipts,
 // event evidence and outbox rows are staged per command, so later commands
 // in the same transaction can consult their real predecessors.
 type CommandBatch struct {
-	tx               *sqlx.Tx
-	gameID, revision int64
-	baseJSON         []byte
-	pending          *Aggregate
-	encodeWorld      func() ([]byte, error)
-	closed           bool
+	tx          *sqlx.Tx
+	base        Aggregate
+	pending     *Aggregate
+	encodeWorld func() ([]byte, error)
+	closed      bool
 }
 
 func NewCommandBatch(tx *sqlx.Tx, base Aggregate) *CommandBatch {
-	return &CommandBatch{tx: tx, gameID: base.GameID, revision: base.Revision, baseJSON: base.CanonicalStateJSON}
+	return &CommandBatch{tx: tx, base: base}
 }
 
 // Append records evidence immediately. The caller supplies an admitted world
 // encoder, not serialized world bytes, and keeps its frontier immutable.
 func (b *CommandBatch) Append(ctx context.Context, expected int64, after Aggregate, encodeWorld func() ([]byte, error), r CommandReceipt, events []Event, steps ...AIExplorationStep) (err error) {
-	if b.closed || b.tx == nil || expected != b.revision || after.GameID != b.gameID {
-		return ErrStaleRevision
+	predecessor := &b.base
+	if b.pending != nil {
+		predecessor = b.pending
 	}
 	defer func() {
 		if err != nil {
 			b.closed = true
 		}
 	}()
+	if b.closed || b.tx == nil || expected != predecessor.Revision || after.GameID != predecessor.GameID {
+		return ErrStaleRevision
+	}
 	if err = ctx.Err(); err != nil {
 		return err
 	}
@@ -56,25 +55,14 @@ func (b *CommandBatch) Append(ctx context.Context, expected int64, after Aggrega
 	if err = validateCommandHistory(expected, after, r, events, steps); err != nil {
 		return err
 	}
-	if p := b.pending; p != nil {
-		res, e := b.tx.ExecContext(ctx, advanceBatchRevisionQuery, p.LastEventSequence, p.GameID, p.Revision-1)
-		if e != nil {
-			return fmt.Errorf("advancing batched revision: %w", e)
-		}
-		rows, e := res.RowsAffected()
-		if e != nil {
-			return e
-		}
-		if rows != 1 {
-			return ErrStaleRevision
-		}
+	if after.LastEventSequence-int64(len(events)) != predecessor.LastEventSequence {
+		return fmt.Errorf("batched events must continue from sequence %d", predecessor.LastEventSequence)
 	}
 	if err = writeCommandHistory(ctx, b.tx, r, events, steps); err != nil {
 		return err
 	}
 	b.pending = &after
 	b.encodeWorld = encodeWorld
-	b.revision = after.Revision
 	return nil
 }
 
@@ -93,7 +81,7 @@ func (b *CommandBatch) Flush(ctx context.Context) ([]byte, error) {
 			return nil, fmt.Errorf("encoding batched gameplay state: %w", err)
 		}
 		p.CanonicalStateJSON = body
-		if err := writeChangedParts(ctx, b.tx, b.baseJSON, *p, p.Revision-1); err != nil {
+		if err := writeChangedParts(ctx, b.tx, b.base, *p); err != nil {
 			return nil, err
 		}
 		return body, nil
@@ -101,10 +89,10 @@ func (b *CommandBatch) Flush(ctx context.Context) ([]byte, error) {
 	return nil, ctx.Err()
 }
 
-const writeStatePatchQuery = `WITH advanced AS (UPDATE world_turn_heads SET revision=revision+1,last_event_sequence=$2,updated_at=NOW() WHERE game_id=$3 AND state_schema_version=1 AND revision=$4 RETURNING game_id) SELECT public.gameplay_apply_state_parts(game_id,$1::jsonb) FROM advanced`
+const writeStatePatchQuery = `WITH advanced AS (UPDATE world_turn_heads SET batch_base_revision=$4,revision=$5,last_event_sequence=$2,updated_at=NOW() WHERE game_id=$3 AND state_schema_version=1 AND revision=$4 AND last_event_sequence=$6 RETURNING game_id) SELECT public.gameplay_apply_state_parts(game_id,$1::jsonb) FROM advanced`
 
-func writeChangedParts(ctx context.Context, tx *sqlx.Tx, base []byte, after Aggregate, expected int64) error {
-	before, err := stateparts.Split(base)
+func writeChangedParts(ctx context.Context, tx *sqlx.Tx, base, after Aggregate) error {
+	before, err := stateparts.Split(base.CanonicalStateJSON)
 	if err != nil {
 		return err
 	}
@@ -116,7 +104,7 @@ func writeChangedParts(ctx context.Context, tx *sqlx.Tx, base []byte, after Aggr
 	if err != nil {
 		return err
 	}
-	r, err := tx.ExecContext(ctx, writeStatePatchQuery, payload, after.LastEventSequence, after.GameID, expected)
+	r, err := tx.ExecContext(ctx, writeStatePatchQuery, payload, after.LastEventSequence, after.GameID, base.Revision, after.Revision, base.LastEventSequence)
 	if err != nil {
 		return err
 	}

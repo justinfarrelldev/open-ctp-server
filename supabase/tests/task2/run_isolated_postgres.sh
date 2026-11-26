@@ -62,6 +62,7 @@ apply_sql postgres "$tests_dir/isolated_fresh_assertions.sql"
 apply_sql postgres "$tests_dir/sparse_state_assertions.sql"
 apply_sql postgres "$tests_dir/sparse_command_assertions.sql"
 apply_sql postgres "$tests_dir/world_token_assertions.sql"
+apply_sql postgres "$tests_dir/batch_header_assertions.sql"
 apply_sql postgres "$tests_dir/retail_setup_assertions.sql"
 
 docker exec "$container_id" createdb --username postgres task2_legacy
