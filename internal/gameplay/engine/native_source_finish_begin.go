@@ -10,22 +10,22 @@ package engine
 // AddYearAtPeace, which is literally empty (Score.cpp69). Eliding that pure read
 // avoids both inventing score history and reading unnecessary foreign state.
 // The non-client FinishBuildPhase TAIL insertion is mandatory and observable.
-func (s *nativeSourceResolutionSession) runPhaseTailCallbacks() error {
+func (s *nativeSourceResolutionSession) runPhaseTailCallbacks(read callbackInputRead) error {
 	if err := s.checkRoots(); err != nil {
 		return err
 	}
 	// The old handler validated its normalized trial reference against the raw
 	// source. Bind that source by value before borrowed Err can change it.
-	ref, refErr := s.enteredPhaseTailReference()
+	ref, refErr := s.enteredPhaseTailReference(read)
 	return s.runOwnedCallbacks(readOnlyRuntimeForState, func(trial *nativeSourceResolutionSession) error { return trial.runPhaseTailsInTrial(ref, refErr) })
 }
 
-func (s *nativeSourceResolutionSession) enteredPhaseTailReference() (NativeSourceCallbackReference, error) {
+func (s *nativeSourceResolutionSession) enteredPhaseTailReference(read callbackInputRead) (NativeSourceCallbackReference, error) {
 	current := s.state.NativeSourceTurn.Events.Current
 	if current == nil {
 		return NativeSourceCallbackReference{}, ErrNativeSourceFrameUnavailable
 	}
-	return CurrentNativeSourceCallbackReference(*s.state, s.actor, current.Callback)
+	return read.reference(s, current.Callback)
 }
 
 // Only for private callback trials. Insertion detaches and normalizes the
@@ -92,7 +92,7 @@ func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef Nativ
 		if err := trial.beginJustFinishedPrivateEvent(); err != nil {
 			return err
 		}
-		sourceRef, sourceErr = trial.enteredPhaseTailReference()
+		sourceRef, sourceErr = trial.enteredPhaseTailReference(trial.callbackReaderAfterTurnAdmission(true))
 		// Insertion, consumption and entry wrote only the private turn. Reapply
 		// its codec at the old cloneTrial boundary, not the unchanged world codecs.
 		if err := trial.renewOwnedSourceTurn(); err != nil {

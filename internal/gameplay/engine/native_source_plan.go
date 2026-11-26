@@ -298,7 +298,9 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err != nil {
 				return nil, err
 			}
+			inputAdmitted = uninterrupted // Entry admitted the new current candidate.
 		}
+		read := session.callbackReaderAfterTurnAdmission(inputAdmitted)
 		current := state.NativeSourceTurn.Events.Current
 		if current.Kind == NativeSourceEventProposalRejected {
 			task, err := nativeSourceRejectTask(*state, *current, runtime)
@@ -336,8 +338,8 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			}
 			continue
 		}
-		if finish := session.validatedFIFOHandler(current.Callback); finish != nil {
-			if err := finish(); err != nil {
+		if handled, err := session.runValidatedFIFOHandler(current.Callback, read); handled {
+			if err != nil {
 				return nil, err
 			}
 			nextFIFOAdmitted = uninterrupted
@@ -353,7 +355,8 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				return nil, err
 			}
 		case NativeSourceCallbackPlayerEnd:
-			scope, err := openNativeSourceCallbackScope(state, actor, NativeSourceCallbackPlayerEnd)
+			ref, err := read.reference(session, NativeSourceCallbackPlayerEnd)
+			scope := nativeSourceCallbackScope{state: state, ref: ref}
 			if err != nil {
 				return nil, err
 			}
@@ -387,7 +390,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			}
 			return admitted, nil
 		case NativeSourceCallbackPollutionTurn:
-			if err := session.runPollutionTurnEvent(); err != nil {
+			if err := session.runPollutionTurnEvent(read); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackFinishMove, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders:
@@ -515,7 +518,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if traverse {
 				err = session.runPositiveNegotiationsEvent()
 			} else {
-				err = session.runClosedNegotiationsEvent()
+				err = session.runClosedNegotiationsEvent(read)
 				nextFIFOAdmitted = uninterrupted
 			}
 			if err != nil {
@@ -603,7 +606,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				return nil, err
 			}
 		case NativeSourceCallbackPlayerBegin:
-			if err := runNativeSourcePlayerBegin(session); err != nil {
+			if err := runNativeSourcePlayerBegin(session, read); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackPlayerStrengths:

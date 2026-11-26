@@ -59,7 +59,7 @@ func nativeProductionScriptsKnownAbsent(r *rules.RuntimeRules) bool {
 
 // Player.cpp2091–2191, actual owned city order. Pay the readiness ledger
 // from production including franchise income before cities spend the balance.
-func (s *nativeSourceResolutionSession) runProductionEvent() error {
+func (s *nativeSourceResolutionSession) runProductionEvent(read callbackInputRead) error {
 	if s == nil || s.state == nil || s.runtime == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -105,7 +105,7 @@ func (s *nativeSourceResolutionSession) runProductionEvent() error {
 	if err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackBeginProduction, actor); err != nil {
+	if err := read.compareOriginal(s, ref, NativeSourceCallbackBeginProduction, actor); err != nil {
 		return err
 	}
 	if !nativeProductionScriptsKnownAbsent(actual) {

@@ -67,7 +67,7 @@ func nativeCityPreProductionScriptsKnownAbsent(r *rules.RuntimeRules) bool {
 
 // CityEvent.cpp119–129. Only genuine private dispatch owns execution. Current
 // owner is resolved at execution, not relabelled from the producer's actor.
-func (s *nativeSourceResolutionSession) runCityPreProductionEvent() error {
+func (s *nativeSourceResolutionSession) runCityPreProductionEvent(read callbackInputRead) error {
 	if s == nil || s.state == nil || s.runtime == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -113,7 +113,7 @@ func (s *nativeSourceResolutionSession) runCityPreProductionEvent() error {
 	if err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackCityPreProduction, actor); err != nil {
+	if err := read.compareOriginal(s, ref, NativeSourceCallbackCityPreProduction, actor); err != nil {
 		return err
 	}
 	if !nativeCityPreProductionScriptsKnownAbsent(actual) {

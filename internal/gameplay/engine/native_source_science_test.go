@@ -90,7 +90,7 @@ func TestBeginSupportQueuesEarnedGrantBeforeDiscovery(t *testing.T) {
 	if err := beginNativeSourceEvent(&s); err != nil {
 		t.Fatal(err)
 	}
-	if err := session.runSupportEvent(); err != nil {
+	if err := session.runSupportEvent(callbackNeedsAdmission); err != nil {
 		t.Fatal(err)
 	}
 	n = nationForID(&s, nationForPlayer(s, actor))

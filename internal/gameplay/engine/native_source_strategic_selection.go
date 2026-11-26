@@ -222,14 +222,14 @@ func validateNativeStrategicSelectionWithCatalog(state State, row NativeDiplomat
 	return nil
 }
 
-func (s *nativeSourceResolutionSession) runStrategicSelectionEvent() error {
+func (s *nativeSourceResolutionSession) runStrategicSelectionEvent(read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err
 	}
 	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) || !nativeSourcePlayerScriptsExclude(s.runtime, "NextStrategicState") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackStrategicDefense); err != nil {
+	if _, err := read.reference(s, NativeSourceCallbackStrategicDefense); err != nil {
 		return err
 	}
 	before, err := captureGuardedWorld(*s.state, s.runtime)

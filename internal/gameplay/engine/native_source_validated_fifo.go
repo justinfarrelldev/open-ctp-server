@@ -1,55 +1,102 @@
 package engine
 
+import (
+	"context"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+// Only for the raw dispatcher input. A normalized trial always resolves its
+// own reference. Do not carry this read over a mutation or a borrowed call.
+type callbackInputRead bool
+
+const callbackNeedsAdmission callbackInputRead = false
+
+func (s *nativeSourceResolutionSession) callbackReaderAfterTurnAdmission(admitted bool) callbackInputRead {
+	return callbackInputRead(admitted && s.ctx == context.Background())
+}
+func (read callbackInputRead) reference(s *nativeSourceResolutionSession, kind NativeSourceCallbackKind) (NativeSourceCallbackReference, error) {
+	if read {
+		pinned, err := readOnlyRuntimeForState(*s.state)
+		if err != nil {
+			return NativeSourceCallbackReference{}, err
+		}
+		if rules.EqualRuntimeRules(pinned, s.runtime) {
+			return callbackReferenceForValidatedTurn(*s.state, s.actor, kind, pinned)
+		}
+	}
+	return CurrentNativeSourceCallbackReference(*s.state, s.actor, kind)
+}
+
+// A reference from a normalized copy is still compared with the raw world.
+// With borrowed polls, that raw world is admitted independently as before.
+func (read callbackInputRead) compareOriginal(s *nativeSourceResolutionSession, ref NativeSourceCallbackReference, kind NativeSourceCallbackKind, actor string) error {
+	if !read {
+		return ValidateNativeSourceCallbackReference(*s.state, ref, kind, actor)
+	}
+	if s.actor != actor {
+		return ErrNativeSourceFrameUnavailable
+	}
+	actual, err := read.reference(s, kind)
+	if err != nil {
+		return err
+	}
+	if actual != ref {
+		return ErrNativeSourceFrameUnavailable
+	}
+	return nil
+}
+
 // When these handlers consume Current, they publish the entire world just
 // checked by finishSourceEventCandidate, without a subsequent mutation or
 // borrowed function (except context polls). The dispatcher keeps the input
 // read for one background iteration only. Do not add a handler that publishes
 // selected fields, renews a codec after completion, or can yield a policy.
-func (s *nativeSourceResolutionSession) validatedFIFOHandler(kind NativeSourceCallbackKind) func() error {
+func (s *nativeSourceResolutionSession) runValidatedFIFOHandler(kind NativeSourceCallbackKind, read callbackInputRead) (bool, error) {
 	switch kind {
 	case NativeSourceCallbackPeaceMovement:
-		return s.runPeaceMovementEvent
+		return true, s.runPeaceMovementEvent(read)
 	case NativeSourceCallbackWormholeTurn, NativeSourceCallbackPlayerPatience:
-		return s.runEarlyPlayerEvent
+		return true, s.runEarlyPlayerEvent(read)
 	case NativeSourceCallbackConsiderNuclearWar, NativeSourceCallbackBeginScheduler, NativeSourceCallbackDirectorReleaseScheduler:
-		return s.runBeginSchedulerCallbacks
+		return true, s.runBeginSchedulerCallbacks(read)
 	case NativeSourceCallbackFinishBegin, NativeSourceCallbackFinishBuildPhase, NativeSourceCallbackStartMovePhase:
-		return s.runPhaseTailCallbacks
+		return true, s.runPhaseTailCallbacks(read)
 	case NativeSourceCallbackBeginGovernment:
-		return s.runGovernmentBeginEvent
+		return true, s.runGovernmentBeginEvent()
 	case NativeSourceCallbackAttemptRevolt:
-		return s.runRevoltEvent
+		return true, s.runRevoltEvent()
 	case NativeSourceCallbackBeginArmy:
-		return s.runArmyBeginEvent
+		return true, s.runArmyBeginEvent(read)
 	case NativeSourceCallbackBeginUnit:
-		return s.runUnitBeginEvent
+		return true, s.runUnitBeginEvent(read)
 	case NativeSourceCallbackBeginEndGame:
-		return s.runLiteralBeginEndGameEvent
+		return true, s.runLiteralBeginEndGameEvent(read)
 	case NativeSourceCallbackBeginAgreements:
-		return s.runEmptyLegacyAgreementsEvent
+		return true, s.runEmptyLegacyAgreementsEvent(read)
 	case NativeSourceCallbackBeginImprovements:
-		return s.runNativeSourceImprovements
+		return true, s.runNativeSourceImprovements()
 	case NativeSourceCallbackEntrenchOrder, NativeSourceCallbackEntrenchUnit:
-		return s.runNativeSourceEntrench
+		return true, s.runNativeSourceEntrench()
 	case NativeSourceCallbackBeginSupport:
-		return s.runSupportEvent
+		return true, s.runSupportEvent(read)
 	case NativeSourceCallbackCityBegin:
-		return s.runCityBeginEvent
+		return true, s.runCityBeginEvent(read)
 	case NativeSourceCallbackBuildFront:
-		return s.runUnfundedOrEmptyBuildFrontEvent
+		return true, s.runUnfundedOrEmptyBuildFrontEvent(read)
 	case NativeSourceCallbackBeginProduction:
-		return s.runProductionEvent
+		return true, s.runProductionEvent(read)
 	case NativeSourceCallbackCityPreProduction:
-		return s.runCityPreProductionEvent
+		return true, s.runCityPreProductionEvent(read)
 	case NativeSourceCallbackBeginAllCities:
-		return s.runAllCitiesEvent
+		return true, s.runAllCitiesEvent(read)
 	case NativeSourceCallbackKillTile, NativeSourceCallbackResetMovement:
-		return s.runPhysicalEvent
+		return true, s.runPhysicalEvent()
 	case NativeSourceCallbackMotivationFearPollution:
-		return s.runMotivationsEvent
+		return true, s.runMotivationsEvent(read)
 	case NativeSourceCallbackStrategicDefense:
-		return s.runStrategicSelectionEvent
+		return true, s.runStrategicSelectionEvent(read)
 	default:
-		return nil
+		return false, nil
 	}
 }

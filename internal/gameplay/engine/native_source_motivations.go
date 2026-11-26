@@ -67,14 +67,14 @@ func validateNativeMotivationEvaluation(state State, row NativeDiplomaticPartici
 // the event can be prepared atomically, then its genuine callback cursor walked
 // to PRIMARY. Unknown authorized intelligence is retained as unknown, never
 // converted into global foreign census/ranks or permission to propose.
-func (s *nativeSourceResolutionSession) runMotivationsEvent() error {
+func (s *nativeSourceResolutionSession) runMotivationsEvent(read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err
 	}
 	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) || !nativeSourcePlayerScriptsExclude(s.runtime, "ComputeMotivations") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackMotivationFearPollution); err != nil {
+	if _, err := read.reference(s, NativeSourceCallbackMotivationFearPollution); err != nil {
 		return err
 	}
 	before, err := captureGuardedWorld(*s.state, s.runtime)

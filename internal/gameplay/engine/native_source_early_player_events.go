@@ -43,7 +43,7 @@ func validateNativeSourceWormhole(state State, runtime *rules.RuntimeRules) erro
 
 // PlayerEvent.cpp83/94: actual NULL wormhole handler and the unconditional
 // EMPTY Patience handler. Numerical refs cannot grant an executing session.
-func (s *nativeSourceResolutionSession) runEarlyPlayerEvent() error {
+func (s *nativeSourceResolutionSession) runEarlyPlayerEvent(read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -64,7 +64,7 @@ func (s *nativeSourceResolutionSession) runEarlyPlayerEvent() error {
 	default:
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, callback); err != nil {
+	if _, err := read.reference(s, callback); err != nil {
 		return err
 	}
 	if event.Kind == NativeSourceEventWormholeTurn && s.state.NativeSourceTurn.Wormhole == nil {

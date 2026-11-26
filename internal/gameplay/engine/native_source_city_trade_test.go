@@ -159,11 +159,11 @@ func enterNativeSourceCityTradeBegin(t *testing.T, s *State, r *rules.RuntimeRul
 	if err := session.finishCurrentSourceEvent(); err != nil {
 		t.Fatal(err)
 	}
-	for _, run := range []func() error{session.runCityPreProductionEvent, session.runProductionEvent} {
+	for _, run := range []func(callbackInputRead) error{session.runCityPreProductionEvent, session.runProductionEvent} {
 		if err := beginNativeSourceEvent(s); err != nil {
 			t.Fatalf("enter %s: %v", s.NativeSourceTurn.Events.Queue[0].Kind, err)
 		}
-		if err := run(); err != nil {
+		if err := run(callbackNeedsAdmission); err != nil {
 			t.Fatalf("city event serial %d: %v", s.NativeSourceTurn.Events.Current.Serial, err)
 		}
 	}
@@ -177,7 +177,7 @@ func TestNativeSourceCityBeginRemovesUnsupportedExportsInReverseTailOrder(t *tes
 	s, r := nativeSourceCityTradeFixture(t)
 	actor := "source-owner"
 	session := enterNativeSourceCityTradeBegin(t, &s, r)
-	if err := session.runCityBeginEvent(); err != nil {
+	if err := session.runCityBeginEvent(callbackNeedsAdmission); err != nil {
 		t.Fatal(err)
 	}
 	city, _ := cityByID(s, "source")
@@ -264,7 +264,7 @@ func TestNativeSourceCityBeginAnnualTradeQueueExhaustionRollsBackCityTrial(t *te
 	frontier.NextSerial = math.MaxUint64 - 1
 	frontier.Consumed = frontier.NextSerial - uint64(len(frontier.Queue)) - 2
 	before := cloneStateForNormalization(s)
-	if err := session.runCityBeginEvent(); err == nil || !strings.Contains(err.Error(), "queue capacity exhausted") {
+	if err := session.runCityBeginEvent(callbackNeedsAdmission); err == nil || !strings.Contains(err.Error(), "queue capacity exhausted") {
 		t.Fatal("expected late queue exhaustion", err)
 	}
 	if !reflect.DeepEqual(s, before) {

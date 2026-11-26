@@ -62,3 +62,30 @@ func TestDispatcherReopensFinishedFIFOAfterBorrowedPoll(t *testing.T) {
 		t.Fatal(changed, err)
 	}
 }
+
+func TestEnteredCallbackReadsUnderPinnedRules(t *testing.T) {
+	s := patiencePairSession(t)
+	kind := NativeSourceCallbackPlayerPatience
+	read := s.callbackReaderAfterTurnAdmission(true)
+	old := testing.AllocsPerRun(3, func() {
+		_, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+	got := testing.AllocsPerRun(3, func() {
+		ref, err := read.reference(s, kind)
+		if err != nil || ref.Callback != kind {
+			t.Fatal(ref, err)
+		}
+	})
+	if got >= old {
+		t.Fatal("repeated turn admission")
+	}
+	s.ctx = context.WithValue(context.Background(), struct{}{}, true)
+	read = s.callbackReaderAfterTurnAdmission(true)
+	s.state.NativeSourceTurn.Scheduler.Slots[31].NewGoals = []NativeSourceGoal{{}}
+	if _, err := read.reference(s, kind); err == nil {
+		t.Fatal("borrowed context retained callback admission")
+	}
+}

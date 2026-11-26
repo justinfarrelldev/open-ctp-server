@@ -55,7 +55,7 @@ func TestPhaseTailRunMatchesSeparateCallbacks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := s.runPhaseTailCallbacks(); err != nil || !reflect.DeepEqual(state, *s.state) {
+	if err := s.runPhaseTailCallbacks(callbackNeedsAdmission); err != nil || !reflect.DeepEqual(state, *s.state) {
 		t.Fatal("phase run differs from separate callbacks", err)
 	}
 }
@@ -63,7 +63,7 @@ func TestPhaseTailRunBorrowedMutation(t *testing.T) {
 	s := phaseTailSession(t)
 	h := s.state.NativeSourceTurn
 	s.ctx = &controllerRuleMutationContext{Context: context.Background(), mutate: func() { s.state.AIObservationTrace.cities[0].CityID = "changed" }}
-	if err := s.runPhaseTailCallbacks(); !errors.Is(err, ErrNativeSourceFrameUnavailable) || s.state.NativeSourceTurn != h {
+	if err := s.runPhaseTailCallbacks(callbackNeedsAdmission); !errors.Is(err, ErrNativeSourceFrameUnavailable) || s.state.NativeSourceTurn != h {
 		t.Fatal("published despite changed trace", err)
 	}
 }
@@ -136,7 +136,7 @@ func TestPhaseTailRunLeavesOlderFIFOHead(t *testing.T) {
 	p := s.state.NativeSourceTurn.Events
 	p.Queue = append(p.Queue, NativeSourceEvent{Serial: p.NextSerial, Kind: NativeSourceEventBeginAgreements, Actor: s.actor, Turn: 1, PlayerRound: 1})
 	p.NextSerial++
-	if err := s.runPhaseTailCallbacks(); err != nil {
+	if err := s.runPhaseTailCallbacks(callbackNeedsAdmission); err != nil {
 		t.Fatal(err)
 	}
 	p = s.state.NativeSourceTurn.Events
@@ -156,7 +156,7 @@ func TestPhaseTailRunSecondEntryFailureRollsBack(t *testing.T) {
 	}
 	want := beginNativeSourceEvent(ref.state, &ref)
 	h := s.state.NativeSourceTurn
-	if err := s.runPhaseTailCallbacks(); want == nil || err == nil || err.Error() != want.Error() || s.state.NativeSourceTurn != h {
+	if err := s.runPhaseTailCallbacks(callbackNeedsAdmission); want == nil || err == nil || err.Error() != want.Error() || s.state.NativeSourceTurn != h {
 		t.Fatal("different entry failure or partial publication", err, want)
 	}
 }
@@ -165,7 +165,7 @@ func TestPhaseTailRunCancellationRollsBack(t *testing.T) {
 	s := phaseTailSession(t)
 	h := s.state.NativeSourceTurn
 	s.ctx = &nativeCancelAfterChecks{Context: context.Background(), limit: 8}
-	if err := s.runPhaseTailCallbacks(); !errors.Is(err, context.Canceled) || s.state.NativeSourceTurn != h {
+	if err := s.runPhaseTailCallbacks(callbackNeedsAdmission); !errors.Is(err, context.Canceled) || s.state.NativeSourceTurn != h {
 		t.Fatal("published cancelled tail", err)
 	}
 }

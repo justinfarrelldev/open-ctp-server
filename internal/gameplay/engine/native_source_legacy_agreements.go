@@ -84,7 +84,7 @@ func nativeSourceEmptyLegacyAgreementInputs(s State, actor string, r *rules.Runt
 	}
 	return nil
 }
-func (s *nativeSourceResolutionSession) runEmptyLegacyAgreementsEvent() error {
+func (s *nativeSourceResolutionSession) runEmptyLegacyAgreementsEvent(read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -106,7 +106,7 @@ func (s *nativeSourceResolutionSession) runEmptyLegacyAgreementsEvent() error {
 	if err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackBeginAgreements, s.actor); err != nil {
+	if err := read.compareOriginal(s, ref, NativeSourceCallbackBeginAgreements, s.actor); err != nil {
 		return err
 	}
 	// Player.cpp5529: reverse iteration has no entries. In particular do NOT

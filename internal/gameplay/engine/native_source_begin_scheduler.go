@@ -61,7 +61,7 @@ func (s *nativeSourceResolutionSession) considerNuclearInTrial(ref NativeSourceC
 // One private world spans the PRE -> PRIMARY -> POST callbacks of the same
 // held Director event. Never consume ProcessMatches here: its actual queue
 // position and any policy factory belong to the enclosing dispatcher.
-func (s *nativeSourceResolutionSession) runBeginSchedulerCallbacks() error {
+func (s *nativeSourceResolutionSession) runBeginSchedulerCallbacks(read callbackInputRead) error {
 	if err := s.checkRoots(); err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func (s *nativeSourceResolutionSession) runBeginSchedulerCallbacks() error {
 		if err := nativeSourceBeginSchedulerEntry(*s.state, *current, s.runtime); err != nil {
 			return err
 		}
-		ref, err = CurrentNativeSourceCallbackReference(*s.state, s.actor, current.Callback)
+		ref, err = read.reference(s, current.Callback)
 	case NativeSourceCallbackDirectorReleaseScheduler:
 		ref, err = s.directorReleaseReference()
 	}

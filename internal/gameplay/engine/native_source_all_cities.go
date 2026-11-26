@@ -73,7 +73,7 @@ func nativeAllCitiesScriptsAvailable(r *rules.RuntimeRules) bool {
 // Capital distance uses the retained actual Player::m_capitol identity and
 // its real constructor/insertion/build/loss writers, never a last-effect guess.
 // No annual/year simulation is called; subsequent global tails keep their order.
-func (s *nativeSourceResolutionSession) runAllCitiesEvent() error {
+func (s *nativeSourceResolutionSession) runAllCitiesEvent(read callbackInputRead) error {
 	if s == nil || s.state == nil || s.runtime == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -126,7 +126,7 @@ func (s *nativeSourceResolutionSession) runAllCitiesEvent() error {
 	if err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackBeginAllCities, actor); err != nil {
+	if err := read.compareOriginal(s, ref, NativeSourceCallbackBeginAllCities, actor); err != nil {
 		return err
 	}
 	if prepared.NativeReadiness == nil || prepared.NativeReadiness.Version != rules.NativeReadinessAllCitiesVersion {

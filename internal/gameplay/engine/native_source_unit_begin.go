@@ -76,7 +76,7 @@ func beginNativeSourceUnit(ctx context.Context, state *State, event NativeSource
 	u.NativeMovement.ResetFlags.Begin.TurnOver = false
 	return nil
 }
-func (s *nativeSourceResolutionSession) runUnitBeginEvent() error {
+func (s *nativeSourceResolutionSession) runUnitBeginEvent(read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func (s *nativeSourceResolutionSession) runUnitBeginEvent() error {
 	if p.Current == nil || p.Current.Kind != NativeSourceEventBeginUnit || p.Current.Actor != s.actor {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackBeginUnit); err != nil {
+	if _, err := read.reference(s, NativeSourceCallbackBeginUnit); err != nil {
 		return err
 	}
 	trial, err := s.cloneTrial()
