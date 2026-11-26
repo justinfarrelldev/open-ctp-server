@@ -184,6 +184,32 @@ func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
 	return validateNativeSchedulerGoalRows(s, r, &cursors)
 }
 
+// A scheduler has bounded live goals, but its lifetime counter need not
+// be dense or fit in an int. Never allocate based on NextGoalSequence.
+type sourceGoalSequenceSet struct {
+	dense  [maxNativeSourceGoals / 64]uint64
+	sparse map[uint64]struct{}
+}
+
+func (s *sourceGoalSequenceSet) add(id uint64) bool {
+	if word := id / 64; word < uint64(len(s.dense)) {
+		mask := uint64(1) << (id % 64)
+		if s.dense[word]&mask != 0 {
+			return false
+		}
+		s.dense[word] |= mask
+		return true
+	}
+	if _, ok := s.sparse[id]; ok {
+		return false
+	}
+	if s.sparse == nil {
+		s.sparse = make(map[uint64]struct{})
+	}
+	s.sparse[id] = struct{}{}
+	return true
+}
+
 func validateNativeSchedulerGoalRows(s State, r *rules.RuntimeRules, cursors *schedulerRowCursors) error {
 	p := s.NativeSourceTurn.Scheduler
 	program, err := r.NativeController.Program()
@@ -191,7 +217,7 @@ func validateNativeSchedulerGoalRows(s State, r *rules.RuntimeRules, cursors *sc
 		return err
 	}
 	catalog := newSchedulerCatalogScan(program)
-	seen := map[uint64]bool{}
+	var seen sourceGoalSequenceSet
 	cityGoals := map[struct {
 		serial            uint64
 		actor, city, kind string
@@ -221,10 +247,9 @@ func validateNativeSchedulerGoalRows(s State, r *rules.RuntimeRules, cursors *sc
 					return ErrNativeSourceFrameUnavailable
 				}
 				count++
-				if count > maxNativeSourceGoals || goal.Sequence == 0 || goal.Sequence >= p.NextGoalSequence || seen[goal.Sequence] {
+				if count > maxNativeSourceGoals || goal.Sequence == 0 || goal.Sequence >= p.NextGoalSequence || !seen.add(goal.Sequence) {
 					return fmt.Errorf("invalid native source goal lifetime/size")
 				}
-				seen[goal.Sequence] = true
 				ref := goal.Created
 				if goal.SettlementValue != nil {
 					value := *goal.SettlementValue
