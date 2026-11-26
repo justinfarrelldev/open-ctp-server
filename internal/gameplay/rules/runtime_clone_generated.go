@@ -97,6 +97,34 @@ func runtimeOwnDifficultyEffects(v DifficultyEffects) DifficultyEffects {
 	out.Score = runtimeOwnPointer(v.Score, func(v DifficultyScoreFactors) DifficultyScoreFactors { return v })
 	return out
 }
+func runtimeEqualDifficultyEffects(a, b DifficultyEffects) bool {
+	return a.ControllerPolicy == b.ControllerPolicy &&
+		a.AIAdjustmentPolicy == b.AIAdjustmentPolicy &&
+		a.BaseScore == b.BaseScore &&
+		a.BigCityScale == b.BigCityScale &&
+		a.BigCityOffset == b.BigCityOffset &&
+		a.AIStartingUnits == b.AIStartingUnits &&
+		a.ExtraSettlerThreshold == b.ExtraSettlerThreshold &&
+		a.BaseContentment == b.BaseContentment &&
+		a.ScienceHandicap == b.ScienceHandicap &&
+		a.StartingGold == b.StartingGold &&
+		a.AIStartingGold == b.AIStartingGold &&
+		a.AIStartingPublicWorks == b.AIStartingPublicWorks &&
+		a.RiotChance == b.RiotChance &&
+		a.HumanScienceBonus == b.HumanScienceBonus &&
+		a.HumanFoodBonus == b.HumanFoodBonus &&
+		a.DistanceFromCapitol == b.DistanceFromCapitol &&
+		a.AIDistanceFromCapitol == b.AIDistanceFromCapitol &&
+		a.Pollution == b.Pollution &&
+		a.MinBehind == b.MinBehind &&
+		a.MaxBehind == b.MaxBehind &&
+		a.MinAhead == b.MinAhead &&
+		a.MaxAhead == b.MaxAhead &&
+		runtimeEqualSlice(a.Technology, b.Technology, runtimeEqualValue[DifficultyAIBand]) &&
+		runtimeEqualSlice(a.Production, b.Production, runtimeEqualValue[DifficultyAIBand]) &&
+		runtimeEqualSlice(a.Gold, b.Gold, runtimeEqualValue[DifficultyAIBand]) &&
+		runtimeEqualPointer(a.Score, b.Score, runtimeEqualValue[DifficultyScoreFactors])
+}
 
 var _ = func(v DifficultyScoreFactors) {
 	_ = struct {
@@ -150,6 +178,12 @@ func runtimeOwnNativeCivilizationPersonalities(v NativeCivilizationPersonalities
 	out := v
 	out.SourceIndex = runtimeOwnPointer(v.SourceIndex, func(v int) int { return v })
 	return out
+}
+func runtimeEqualNativeCivilizationPersonalities(a, b NativeCivilizationPersonalities) bool {
+	return runtimeEqualPointer(a.SourceIndex, b.SourceIndex, runtimeEqualValue[int]) &&
+		a.ID == b.ID &&
+		a.Male == b.Male &&
+		a.Female == b.Female
 }
 
 var _ = func(v NativeConnectivityImprovement) {
@@ -215,6 +249,13 @@ func runtimeOwnNativeEconomyAsset(v NativeEconomyAsset) NativeEconomyAsset {
 	out.RawFields = runtimeOwnBulkSlice(v.RawFields)
 	return out
 }
+func runtimeEqualNativeEconomyAsset(a, b NativeEconomyAsset) bool {
+	return a.ID == b.ID &&
+		a.Cost == b.Cost &&
+		a.Upkeep == b.Upkeep &&
+		runtimeEqualSlice(a.ObsoleteBy, b.ObsoleteBy, runtimeEqualValue[string]) &&
+		runtimeEqualBytes(a.RawFields, b.RawFields)
+}
 
 var _ = func(v NativeEconomyCitySize) {
 	_ = struct {
@@ -259,6 +300,10 @@ func runtimeOwnNativeEconomyGovernment(v NativeEconomyGovernment) NativeEconomyG
 	out := v
 	out.Values = runtimeOwnMap(v.Values, func(v float64) float64 { return v })
 	return out
+}
+func runtimeEqualNativeEconomyGovernment(a, b NativeEconomyGovernment) bool {
+	return a.ID == b.ID &&
+		runtimeEqualMap(a.Values, b.Values, runtimeEqualValue[float64])
 }
 
 var _ = func(v NativeEconomyPop) {
@@ -337,6 +382,23 @@ func runtimeOwnNativePublicWorksEffect(v NativePublicWorksEffect) NativePublicWo
 	out.Flags = runtimeOwnBulkSlice(v.Flags)
 	return out
 }
+func runtimeEqualNativePublicWorksEffect(a, b NativePublicWorksEffect) bool {
+	return runtimeEqualSlice(a.Terrains, b.Terrains, runtimeEqualValue[string]) &&
+		a.Food == b.Food &&
+		a.Production == b.Production &&
+		a.Gold == b.Gold &&
+		runtimeEqualPointer(a.MovementCost, b.MovementCost, runtimeEqualValue[int]) &&
+		a.Cost == b.Cost &&
+		a.Turns == b.Turns &&
+		a.EnableAdvance == b.EnableAdvance &&
+		runtimeEqualSlice(a.ObsoleteAdvances, b.ObsoleteAdvances, runtimeEqualValue[string]) &&
+		a.DefenseBonus == b.DefenseBonus &&
+		a.HealRate == b.HealRate &&
+		a.VisionRange == b.VisionRange &&
+		a.RadarRange == b.RadarRange &&
+		a.Freight == b.Freight &&
+		runtimeEqualSlice(a.Flags, b.Flags, runtimeEqualValue[string])
+}
 
 var _ = func(v NativePublicWorksRecord) {
 	_ = struct {
@@ -363,6 +425,20 @@ func runtimeOwnNativePublicWorksRecord(v NativePublicWorksRecord) NativePublicWo
 	out.Effects = runtimeOwnSlice(v.Effects, runtimeOwnNativePublicWorksEffect)
 	out.Default = runtimeOwnPointer(v.Default, runtimeOwnNativePublicWorksEffect)
 	return out
+}
+func runtimeEqualNativePublicWorksRecord(a, b NativePublicWorksRecord) bool {
+	return a.ID == b.ID &&
+		a.Class == b.Class &&
+		a.Excludes == b.Excludes &&
+		a.Level == b.Level &&
+		a.TerraformTerrain == b.TerraformTerrain &&
+		runtimeEqualSlice(a.CantBuildOn, b.CantBuildOn, runtimeEqualValue[string]) &&
+		runtimeEqualSlice(a.CanSee, b.CanSee, runtimeEqualValue[string]) &&
+		a.IntBorderRadius == b.IntBorderRadius &&
+		a.SquaredBorderRadius == b.SquaredBorderRadius &&
+		runtimeEqualSlice(a.Flags, b.Flags, runtimeEqualValue[string]) &&
+		runtimeEqualSlice(a.Effects, b.Effects, runtimeEqualNativePublicWorksEffect) &&
+		runtimeEqualPointer(a.Default, b.Default, runtimeEqualNativePublicWorksEffect)
 }
 
 var _ = func(v NativeReadinessGovernment) {
@@ -474,6 +550,19 @@ func runtimeOwnNativeWorldEcology(v NativeWorldEcology) NativeWorldEcology {
 	out.Warming = runtimeOwnBulkSlice(v.Warming)
 	return out
 }
+func runtimeEqualNativeWorldEcology(a, b NativeWorldEcology) bool {
+	return a.Version == b.Version &&
+		runtimeEqualSlice(a.Meridians, b.Meridians, runtimeEqualValue[float64]) &&
+		runtimeEqualSlice(a.Ozone, b.Ozone, runtimeEqualValue[NativeWorldOzoneBand]) &&
+		a.NextToOceanBonus == b.NextToOceanBonus &&
+		a.NeighborBonus == b.NeighborBonus &&
+		a.MaxBonus == b.MaxBonus &&
+		runtimeEqualSlice(a.Warming, b.Warming, runtimeEqualValue[NativeWarmingTransition]) &&
+		a.FloodCoastChance == b.FloodCoastChance &&
+		a.RiverLength == b.RiverLength &&
+		a.RiverCellWidth == b.RiverCellWidth &&
+		a.RiverCellHeight == b.RiverCellHeight
+}
 
 var _ = func(v NativeWorldOzoneBand) {
 	_ = struct {
@@ -496,6 +585,12 @@ func runtimeOwnNativeWorldUnion(v NativeWorldUnion) NativeWorldUnion {
 	out.Objects = runtimeOwnSlice(v.Objects, runtimeOwnNativeWorldUnionObject)
 	return out
 }
+func runtimeEqualNativeWorldUnion(a, b NativeWorldUnion) bool {
+	return runtimeEqualPointer(a.GaiaTowers, b.GaiaTowers, runtimeEqualValue[NativeGaiaTowerBinding]) &&
+		a.Version == b.Version &&
+		a.SourceHash == b.SourceHash &&
+		runtimeEqualSlice(a.Objects, b.Objects, runtimeEqualNativeWorldUnionObject)
+}
 
 var _ = func(v NativeWorldUnionObject) {
 	_ = struct {
@@ -512,6 +607,12 @@ func runtimeOwnNativeWorldUnionObject(v NativeWorldUnionObject) NativeWorldUnion
 	out.MinCoverage = runtimeOwnPointer(v.MinCoverage, func(v float64) float64 { return v })
 	out.TurnsToActivate = runtimeOwnPointer(v.TurnsToActivate, func(v int32) int32 { return v })
 	return out
+}
+func runtimeEqualNativeWorldUnionObject(a, b NativeWorldUnionObject) bool {
+	return runtimeEqualPointer(a.Gaia, b.Gaia, runtimeEqualValue[NativeGaiaObjectGetters]) &&
+		a.ID == b.ID &&
+		runtimeEqualPointer(a.MinCoverage, b.MinCoverage, runtimeEqualValue[float64]) &&
+		runtimeEqualPointer(a.TurnsToActivate, b.TurnsToActivate, runtimeEqualValue[int32])
 }
 
 var _ = func(v RuntimeAI) {
@@ -535,6 +636,14 @@ func runtimeOwnRuntimeAI(v RuntimeAI) RuntimeAI {
 	out.Strategies = runtimeOwnSlice(v.Strategies, runtimeOwnRuntimeAIStrategy)
 	return out
 }
+func runtimeEqualRuntimeAI(a, b RuntimeAI) bool {
+	return runtimeEqualSlice(a.UnitBuildLists, b.UnitBuildLists, runtimeEqualRuntimeAIList) &&
+		runtimeEqualSlice(a.BuildingBuildLists, b.BuildingBuildLists, runtimeEqualRuntimeAIList) &&
+		runtimeEqualSlice(a.WonderBuildLists, b.WonderBuildLists, runtimeEqualRuntimeAIList) &&
+		runtimeEqualSlice(a.AdvanceLists, b.AdvanceLists, runtimeEqualRuntimeAIList) &&
+		runtimeEqualSlice(a.ImprovementLists, b.ImprovementLists, runtimeEqualRuntimeAIList) &&
+		runtimeEqualSlice(a.Strategies, b.Strategies, runtimeEqualRuntimeAIStrategy)
+}
 
 var _ = func(v RuntimeAIList) {
 	_ = struct {
@@ -547,6 +656,10 @@ func runtimeOwnRuntimeAIList(v RuntimeAIList) RuntimeAIList {
 	out := v
 	out.Items = runtimeOwnBulkSlice(v.Items)
 	return out
+}
+func runtimeEqualRuntimeAIList(a, b RuntimeAIList) bool {
+	return a.ID == b.ID &&
+		runtimeEqualSlice(a.Items, b.Items, runtimeEqualValue[string])
 }
 
 var _ = func(v RuntimeAISliderElement) {
@@ -569,6 +682,13 @@ func runtimeOwnRuntimeAIStrategy(v RuntimeAIStrategy) RuntimeAIStrategy {
 	out := v
 	out.SliderElements = runtimeOwnBulkSlice(v.SliderElements)
 	return out
+}
+func runtimeEqualRuntimeAIStrategy(a, b RuntimeAIStrategy) bool {
+	return a.ID == b.ID &&
+		a.SciencePercent == b.SciencePercent &&
+		a.PublicWorksPercent == b.PublicWorksPercent &&
+		a.PublicWorksReserve == b.PublicWorksReserve &&
+		runtimeEqualSlice(a.SliderElements, b.SliderElements, runtimeEqualValue[RuntimeAISliderElement])
 }
 
 var _ = func(v RuntimeAdvanceDefinition) {
@@ -598,6 +718,25 @@ func runtimeOwnRuntimeAdvanceDefinition(v RuntimeAdvanceDefinition) RuntimeAdvan
 	out.Prerequisites = runtimeOwnBulkSlice(v.Prerequisites)
 	return out
 }
+func runtimeEqualRuntimeAdvanceDefinition(a, b RuntimeAdvanceDefinition) bool {
+	return a.SourceIndex == b.SourceIndex &&
+		a.ID == b.ID &&
+		a.Cost == b.Cost &&
+		a.AgeID == b.AgeID &&
+		runtimeEqualSlice(a.Prerequisites, b.Prerequisites, runtimeEqualValue[string]) &&
+		a.TriggerFeatID == b.TriggerFeatID &&
+		a.AllowsPlantNuke == b.AllowsPlantNuke &&
+		a.EnablesCapitalization == b.EnablesCapitalization &&
+		a.EnablesInfrastructure == b.EnablesInfrastructure &&
+		a.EnablesTransform == b.EnablesTransform &&
+		a.EnablesRoads == b.EnablesRoads &&
+		a.EnablesRailroads == b.EnablesRailroads &&
+		a.EnablesMagLev == b.EnablesMagLev &&
+		a.EnablesTunnels == b.EnablesTunnels &&
+		a.EnablesDeepOcean == b.EnablesDeepOcean &&
+		a.PollutionSizeModifier == b.PollutionSizeModifier &&
+		a.PollutionProductionModifier == b.PollutionProductionModifier
+}
 
 var _ = func(v RuntimeAgeDefinition) {
 	_ = struct {
@@ -620,6 +759,12 @@ func runtimeOwnRuntimeBuildingDefense(v RuntimeBuildingDefense) RuntimeBuildingD
 	out := v
 	out.WallPolicy = runtimeOwnPointer(v.WallPolicy, func(v RuntimeBuildingWallPolicy) RuntimeBuildingWallPolicy { return v })
 	return out
+}
+func runtimeEqualRuntimeBuildingDefense(a, b RuntimeBuildingDefense) bool {
+	return runtimeEqualPointer(a.WallPolicy, b.WallPolicy, runtimeEqualValue[RuntimeBuildingWallPolicy]) &&
+		a.Version == b.Version &&
+		a.SourceIndex == b.SourceIndex &&
+		a.DefendersPercent == b.DefendersPercent
 }
 
 var _ = func(v RuntimeBuildingOffense) {
@@ -652,6 +797,12 @@ func runtimeOwnRuntimeCalendar(v RuntimeCalendar) RuntimeCalendar {
 	out.Periods = runtimeOwnBulkSlice(v.Periods)
 	return out
 }
+func runtimeEqualRuntimeCalendar(a, b RuntimeCalendar) bool {
+	return a.FinalTurn == b.FinalTurn &&
+		a.EpochTurn == b.EpochTurn &&
+		runtimeEqualPointer(a.StartYear, b.StartYear, runtimeEqualValue[int]) &&
+		runtimeEqualSlice(a.Periods, b.Periods, runtimeEqualValue[RuntimeCalendarPeriod])
+}
 
 var _ = func(v RuntimeCalendarPeriod) {
 	_ = struct {
@@ -681,6 +832,11 @@ func runtimeOwnRuntimeCityCollection(v RuntimeCityCollection) RuntimeCityCollect
 	out.MaxWorkers = runtimeOwnBulkSlice(v.MaxWorkers)
 	return out
 }
+func runtimeEqualRuntimeCityCollection(a, b RuntimeCityCollection) bool {
+	return a.Version == b.Version &&
+		a.CitySizeSHA256 == b.CitySizeSHA256 &&
+		runtimeEqualSlice(a.MaxWorkers, b.MaxWorkers, runtimeEqualValue[int])
+}
 
 var _ = func(v RuntimeCityInfluenceSize) {
 	_ = struct {
@@ -703,6 +859,11 @@ func runtimeOwnRuntimeCityNaming(v RuntimeCityNaming) RuntimeCityNaming {
 	out.Civilizations = runtimeOwnSlice(v.Civilizations, runtimeOwnRuntimeCivilization)
 	return out
 }
+func runtimeEqualRuntimeCityNaming(a, b RuntimeCityNaming) bool {
+	return a.Version == b.Version &&
+		a.Language == b.Language &&
+		runtimeEqualSlice(a.Civilizations, b.Civilizations, runtimeEqualRuntimeCivilization)
+}
 
 var _ = func(v RuntimeCityTerritory) {
 	_ = struct {
@@ -719,6 +880,13 @@ func runtimeOwnRuntimeCityTerritory(v RuntimeCityTerritory) RuntimeCityTerritory
 	out.Sizes = runtimeOwnBulkSlice(v.Sizes)
 	out.Collection = runtimeOwnPointer(v.Collection, runtimeOwnRuntimeCityCollection)
 	return out
+}
+func runtimeEqualRuntimeCityTerritory(a, b RuntimeCityTerritory) bool {
+	return a.Version == b.Version &&
+		a.BorderIntRadius == b.BorderIntRadius &&
+		a.BorderSquaredRadius == b.BorderSquaredRadius &&
+		runtimeEqualSlice(a.Sizes, b.Sizes, runtimeEqualValue[RuntimeCityInfluenceSize]) &&
+		runtimeEqualPointer(a.Collection, b.Collection, runtimeEqualRuntimeCityCollection)
 }
 
 var _ = func(v RuntimeCivilization) {
@@ -737,6 +905,13 @@ func runtimeOwnRuntimeCivilization(v RuntimeCivilization) RuntimeCivilization {
 	out.CityNames = runtimeOwnBulkSlice(v.CityNames)
 	return out
 }
+func runtimeEqualRuntimeCivilization(a, b RuntimeCivilization) bool {
+	return a.LeaderName == b.LeaderName &&
+		a.FemaleLeaderName == b.FemaleLeaderName &&
+		a.ID == b.ID &&
+		runtimeEqualSlice(a.Aliases, b.Aliases, runtimeEqualValue[string]) &&
+		runtimeEqualSlice(a.CityNames, b.CityNames, runtimeEqualValue[string])
+}
 
 var _ = func(v RuntimeCombatModifierAbsence) {
 	_ = struct {
@@ -751,6 +926,12 @@ func runtimeOwnRuntimeCombatModifierAbsence(v RuntimeCombatModifierAbsence) Runt
 	out := v
 	out.Files = runtimeOwnBulkSlice(v.Files)
 	return out
+}
+func runtimeEqualRuntimeCombatModifierAbsence(a, b RuntimeCombatModifierAbsence) bool {
+	return a.Version == b.Version &&
+		a.Root == b.Root &&
+		a.SourceHash == b.SourceHash &&
+		runtimeEqualSlice(a.Files, b.Files, runtimeEqualValue[CombatModifierSourceFile])
 }
 
 var _ = func(v RuntimeConstants) {
@@ -788,6 +969,31 @@ func runtimeOwnRuntimeConstants(v RuntimeConstants) RuntimeConstants {
 	out.MaxDisbandSize = runtimeOwnPointer(v.MaxDisbandSize, func(v int) int { return v })
 	return out
 }
+func runtimeEqualRuntimeConstants(a, b RuntimeConstants) bool {
+	return runtimeEqualPointer(a.NonSpaceFuelCost, b.NonSpaceFuelCost, runtimeEqualValue[int]) &&
+		runtimeEqualPointer(a.AdvanceChoicesMin, b.AdvanceChoicesMin, runtimeEqualValue[int]) &&
+		runtimeEqualPointer(a.MaxDisbandSize, b.MaxDisbandSize, runtimeEqualValue[int]) &&
+		a.CityGrowthCoefficient == b.CityGrowthCoefficient &&
+		a.UnconvertedIndulgenceGold == b.UnconvertedIndulgenceGold &&
+		a.UnconvertedIndulgenceHappiness == b.UnconvertedIndulgenceHappiness &&
+		a.ConvertedIndulgenceGold == b.ConvertedIndulgenceGold &&
+		a.ConvertedIndulgenceHappiness == b.ConvertedIndulgenceHappiness &&
+		a.OtherFaithIndulgenceGold == b.OtherFaithIndulgenceGold &&
+		a.OtherFaithIndulgenceHappiness == b.OtherFaithIndulgenceHappiness &&
+		a.ClericConversionPercent == b.ClericConversionPercent &&
+		a.TelevangelistConversionPercent == b.TelevangelistConversionPercent &&
+		a.EmancipationUnhappinessTurns == b.EmancipationUnhappinessTurns &&
+		a.EmancipationUnhappinessAmount == b.EmancipationUnhappinessAmount &&
+		a.NukePopulationPercent == b.NukePopulationPercent &&
+		a.NukeKillTiles == b.NukeKillTiles &&
+		a.PollutionCausedByNuke == b.PollutionCausedByNuke &&
+		a.PiracyWastePercent == b.PiracyWastePercent &&
+		a.VeteranCoefPercent == b.VeteranCoefPercent &&
+		a.BombardDestroyBuildingPercent == b.BombardDestroyBuildingPercent &&
+		a.BombardKillPopulationPercent == b.BombardKillPopulationPercent &&
+		a.SpecialActionMoveCost == b.SpecialActionMoveCost &&
+		a.CaravanCoefPercent == b.CaravanCoefPercent
+}
 
 var _ = func(v RuntimeEffect) {
 	_ = struct {
@@ -811,6 +1017,15 @@ func runtimeOwnRuntimeFeatDefinition(v RuntimeFeatDefinition) RuntimeFeatDefinit
 	out := v
 	out.Effects = runtimeOwnBulkSlice(v.Effects)
 	return out
+}
+func runtimeEqualRuntimeFeatDefinition(a, b RuntimeFeatDefinition) bool {
+	return a.ID == b.ID &&
+		a.Duration == b.Duration &&
+		a.BuildingID == b.BuildingID &&
+		a.BuildingCount == b.BuildingCount &&
+		a.BuildingPercent == b.BuildingPercent &&
+		a.MinimumCivSize == b.MinimumCivSize &&
+		runtimeEqualSlice(a.Effects, b.Effects, runtimeEqualValue[RuntimeStarterEffect])
 }
 
 var _ = func(v RuntimeGaia) {
@@ -909,6 +1124,69 @@ func runtimeOwnRuntimeGovernmentDefinition(v RuntimeGovernmentDefinition) Runtim
 	out.MaxSciencePercent = runtimeOwnPointer(v.MaxSciencePercent, func(v int) int { return v })
 	return out
 }
+func runtimeEqualRuntimeGovernmentDefinition(a, b RuntimeGovernmentDefinition) bool {
+	return runtimeEqualPointer(a.Fiscal, b.Fiscal, runtimeEqualValue[RuntimeGovernmentFiscal]) &&
+		runtimeEqualPointer(a.Eligibility, b.Eligibility, runtimeEqualRuntimeGovernmentEligibility) &&
+		runtimeEqualPointer(a.OriginalDefense, b.OriginalDefense, runtimeEqualValue[RuntimeGovernmentDefense]) &&
+		a.ID == b.ID &&
+		a.EnableAdvanceID == b.EnableAdvanceID &&
+		a.ResearchBonus == b.ResearchBonus &&
+		a.ResearchPercent == b.ResearchPercent &&
+		a.PublicWorksBonus == b.PublicWorksBonus &&
+		a.InfrastructureCoefficient == b.InfrastructureCoefficient &&
+		a.CapitalizationCoefficient == b.CapitalizationCoefficient &&
+		a.FoodPercent == b.FoodPercent &&
+		a.ProductionPercent == b.ProductionPercent &&
+		a.GoldPercent == b.GoldPercent &&
+		a.PollutionPercent == b.PollutionPercent &&
+		a.PollutionUnhappyCoef == b.PollutionUnhappyCoef &&
+		a.CrimeCoef == b.CrimeCoef &&
+		a.CrimeOffset == b.CrimeOffset &&
+		a.WorkdayExpectation == b.WorkdayExpectation &&
+		a.PositiveWorkdayCoef == b.PositiveWorkdayCoef &&
+		a.NegativeWorkdayCoef == b.NegativeWorkdayCoef &&
+		a.WagesExpectation == b.WagesExpectation &&
+		a.PositiveWagesCoef == b.PositiveWagesCoef &&
+		a.NegativeWagesCoef == b.NegativeWagesCoef &&
+		a.RationsExpectation == b.RationsExpectation &&
+		a.PositiveRationsCoef == b.PositiveRationsCoef &&
+		a.NegativeRationsCoef == b.NegativeRationsCoef &&
+		a.SupportCoef == b.SupportCoef &&
+		a.DefenseCoef == b.DefenseCoef &&
+		a.ProfessionalUnits == b.ProfessionalUnits &&
+		a.TurnsToNewReadiness == b.TurnsToNewReadiness &&
+		a.ReadyPeaceCoef == b.ReadyPeaceCoef &&
+		a.ReadyPeaceHP == b.ReadyPeaceHP &&
+		a.ReadyAlertCoef == b.ReadyAlertCoef &&
+		a.ReadyAlertHP == b.ReadyAlertHP &&
+		a.ReadyWarCoef == b.ReadyWarCoef &&
+		a.ReadyWarHP == b.ReadyWarHP &&
+		a.WarDiscontentMaxUnits == b.WarDiscontentMaxUnits &&
+		a.WarDiscontentPerUnit == b.WarDiscontentPerUnit &&
+		a.ConquestDistress == b.ConquestDistress &&
+		a.ConquestDistressDecay == b.ConquestDistressDecay &&
+		a.AtHomeRadius == b.AtHomeRadius &&
+		a.OverseasCoef == b.OverseasCoef &&
+		a.OverseasDefeatDecay == b.OverseasDefeatDecay &&
+		a.OverseasDefeatCoef == b.OverseasDefeatCoef &&
+		a.HomeDefeatDecay == b.HomeDefeatDecay &&
+		a.HomeDefeatCoef == b.HomeDefeatCoef &&
+		a.EmpireDistanceScale == b.EmpireDistanceScale &&
+		a.MinEmpireDistance == b.MinEmpireDistance &&
+		a.MaxEmpireDistance == b.MaxEmpireDistance &&
+		a.TooManyCitiesThreshold == b.TooManyCitiesThreshold &&
+		a.TooManyCitiesCoefficient == b.TooManyCitiesCoefficient &&
+		a.MartialLawMaxUnits == b.MartialLawMaxUnits &&
+		a.MartialLawEffect == b.MartialLawEffect &&
+		a.MartialLawThreshold == b.MartialLawThreshold &&
+		a.UnitRushModifier == b.UnitRushModifier &&
+		a.BuildingRushModifier == b.BuildingRushModifier &&
+		a.WonderRushModifier == b.WonderRushModifier &&
+		a.EndGameRushModifier == b.EndGameRushModifier &&
+		a.MaxIncomingTrade == b.MaxIncomingTrade &&
+		a.MaxOutgoingTrade == b.MaxOutgoingTrade &&
+		runtimeEqualPointer(a.MaxSciencePercent, b.MaxSciencePercent, runtimeEqualValue[int])
+}
 
 var _ = func(v RuntimeGovernmentEligibility) {
 	_ = struct {
@@ -921,6 +1199,10 @@ func runtimeOwnRuntimeGovernmentEligibility(v RuntimeGovernmentEligibility) Runt
 	out := v
 	out.ObsoleteBy = runtimeOwnBulkSlice(v.ObsoleteBy)
 	return out
+}
+func runtimeEqualRuntimeGovernmentEligibility(a, b RuntimeGovernmentEligibility) bool {
+	return a.Version == b.Version &&
+		runtimeEqualSlice(a.ObsoleteBy, b.ObsoleteBy, runtimeEqualValue[string])
 }
 
 var _ = func(v RuntimeGovernmentFiscal) {
@@ -955,6 +1237,16 @@ func runtimeOwnRuntimeMovement(v RuntimeMovement) RuntimeMovement {
 	out.Terrains = runtimeOwnSlice(v.Terrains, runtimeOwnRuntimeTerrain)
 	return out
 }
+func runtimeEqualRuntimeMovement(a, b RuntimeMovement) bool {
+	return a.CityCenterYieldVersion == b.CityCenterYieldVersion &&
+		a.SettlementScoreVersion == b.SettlementScoreVersion &&
+		a.RetailMovementVersion == b.RetailMovementVersion &&
+		a.Configured == b.Configured &&
+		a.PolicyConfigured == b.PolicyConfigured &&
+		a.OpenAccess == b.OpenAccess &&
+		a.ZOCStopsPath == b.ZOCStopsPath &&
+		runtimeEqualSlice(a.Terrains, b.Terrains, runtimeEqualRuntimeTerrain)
+}
 
 var _ = func(v RuntimeNativeActionBlock) {
 	_ = struct {
@@ -971,6 +1263,13 @@ func runtimeOwnRuntimeNativeActionBlock(v RuntimeNativeActionBlock) RuntimeNativ
 	out.Floats = runtimeOwnMap(v.Floats, func(v NativeActionFloat) NativeActionFloat { return v })
 	out.Ints = runtimeOwnMap(v.Ints, func(v NativeActionInt) NativeActionInt { return v })
 	return out
+}
+func runtimeEqualRuntimeNativeActionBlock(a, b RuntimeNativeActionBlock) bool {
+	return a.Name == b.Name &&
+		a.SourceOrdinal == b.SourceOrdinal &&
+		a.Admission == b.Admission &&
+		runtimeEqualMap(a.Floats, b.Floats, runtimeEqualValue[NativeActionFloat]) &&
+		runtimeEqualMap(a.Ints, b.Ints, runtimeEqualValue[NativeActionInt])
 }
 
 var _ = func(v RuntimeNativeActionContext) {
@@ -993,6 +1292,15 @@ func runtimeOwnRuntimeNativeActionContext(v RuntimeNativeActionContext) RuntimeN
 	out.Buildings = runtimeOwnSlice(v.Buildings, runtimeOwnRuntimeNativeBuildingActions)
 	return out
 }
+func runtimeEqualRuntimeNativeActionContext(a, b RuntimeNativeActionContext) bool {
+	return a.Version == b.Version &&
+		a.ConstSourceSHA256 == b.ConstSourceSHA256 &&
+		a.BuildingSourceSHA256 == b.BuildingSourceSHA256 &&
+		runtimeEqualMap(a.Floats, b.Floats, runtimeEqualValue[float64]) &&
+		runtimeEqualMap(a.Ints, b.Ints, runtimeEqualValue[int32]) &&
+		runtimeEqualSlice(a.Unavailable, b.Unavailable, runtimeEqualValue[string]) &&
+		runtimeEqualSlice(a.Buildings, b.Buildings, runtimeEqualRuntimeNativeBuildingActions)
+}
 
 var _ = func(v RuntimeNativeBuildingActions) {
 	_ = struct {
@@ -1009,6 +1317,12 @@ func runtimeOwnRuntimeNativeBuildingActions(v RuntimeNativeBuildingActions) Runt
 	out.Unavailable = runtimeOwnBulkSlice(v.Unavailable)
 	return out
 }
+func runtimeEqualRuntimeNativeBuildingActions(a, b RuntimeNativeBuildingActions) bool {
+	return a.ID == b.ID &&
+		a.SourceIndex == b.SourceIndex &&
+		runtimeEqualMap(a.Fields, b.Fields, runtimeEqualValue[float64]) &&
+		runtimeEqualSlice(a.Unavailable, b.Unavailable, runtimeEqualValue[string])
+}
 
 var _ = func(v RuntimeNativeBuildingProduction) {
 	_ = struct {
@@ -1022,6 +1336,11 @@ func runtimeOwnRuntimeNativeBuildingProduction(v RuntimeNativeBuildingProduction
 	out := v
 	out.FeatBuildingIDs = runtimeOwnBulkSlice(v.FeatBuildingIDs)
 	return out
+}
+func runtimeEqualRuntimeNativeBuildingProduction(a, b RuntimeNativeBuildingProduction) bool {
+	return a.Version == b.Version &&
+		a.FeatSourceSHA256 == b.FeatSourceSHA256 &&
+		runtimeEqualSlice(a.FeatBuildingIDs, b.FeatBuildingIDs, runtimeEqualValue[string])
 }
 
 var _ = func(v RuntimeNativeConnectivity) {
@@ -1038,6 +1357,11 @@ func runtimeOwnRuntimeNativeConnectivity(v RuntimeNativeConnectivity) RuntimeNat
 	out.Improvements = runtimeOwnBulkSlice(v.Improvements)
 	return out
 }
+func runtimeEqualRuntimeNativeConnectivity(a, b RuntimeNativeConnectivity) bool {
+	return a.Version == b.Version &&
+		runtimeEqualSlice(a.Terrains, b.Terrains, runtimeEqualValue[NativeConnectivityTerrain]) &&
+		runtimeEqualSlice(a.Improvements, b.Improvements, runtimeEqualValue[NativeConnectivityImprovement])
+}
 
 var _ = func(v RuntimeNativeController) {
 	_ = struct {
@@ -1053,6 +1377,12 @@ func runtimeOwnRuntimeNativeController(v RuntimeNativeController) RuntimeNativeC
 	out.Catalog = runtimeOwnBulkSlice(v.Catalog)
 	out.GovernmentOrder = runtimeOwnBulkSlice(v.GovernmentOrder)
 	return out
+}
+func runtimeEqualRuntimeNativeController(a, b RuntimeNativeController) bool {
+	return a.Version == b.Version &&
+		a.CatalogHash == b.CatalogHash &&
+		runtimeEqualBytes(a.Catalog, b.Catalog) &&
+		runtimeEqualSlice(a.GovernmentOrder, b.GovernmentOrder, runtimeEqualValue[string])
 }
 
 var _ = func(v RuntimeNativeDifficultyPolicy) {
@@ -1101,6 +1431,27 @@ func runtimeOwnRuntimeNativeEconomy(v RuntimeNativeEconomy) RuntimeNativeEconomy
 	out.Wonders = runtimeOwnSlice(v.Wonders, runtimeOwnNativeEconomyAsset)
 	return out
 }
+func runtimeEqualRuntimeNativeEconomy(a, b RuntimeNativeEconomy) bool {
+	return runtimeEqualPointer(a.Revolt, b.Revolt, runtimeEqualValue[NativeRevoltConstants]) &&
+		runtimeEqualPointer(a.VictorySlavery, b.VictorySlavery, runtimeEqualValue[NativeVictorySlavery]) &&
+		runtimeEqualPointer(a.PlayerHappiness, b.PlayerHappiness, runtimeEqualValue[RuntimeNativePlayerHappiness]) &&
+		a.SocialPolicyVersion == b.SocialPolicyVersion &&
+		a.GoldStatsVersion == b.GoldStatsVersion &&
+		runtimeEqualPointer(a.Infection, b.Infection, runtimeEqualValue[NativeEconomicInfection]) &&
+		runtimeEqualPointer(a.WorldEcology, b.WorldEcology, runtimeEqualNativeWorldEcology) &&
+		runtimeEqualSlice(a.PipelineGovernments, b.PipelineGovernments, runtimeEqualValue[NativeEconomicPipelineGovernment]) &&
+		runtimeEqualPointer(a.PipelineConstants, b.PipelineConstants, runtimeEqualValue[NativeEconomicPipelineConstants]) &&
+		a.PipelineVersion == b.PipelineVersion &&
+		a.Version == b.Version &&
+		a.Geometry == b.Geometry &&
+		a.ModPolicy == b.ModPolicy &&
+		a.Constants == b.Constants &&
+		runtimeEqualSlice(a.Pops, b.Pops, runtimeEqualValue[NativeEconomyPop]) &&
+		runtimeEqualSlice(a.Sizes, b.Sizes, runtimeEqualValue[NativeEconomyCitySize]) &&
+		runtimeEqualSlice(a.Governments, b.Governments, runtimeEqualNativeEconomyGovernment) &&
+		runtimeEqualSlice(a.Buildings, b.Buildings, runtimeEqualNativeEconomyAsset) &&
+		runtimeEqualSlice(a.Wonders, b.Wonders, runtimeEqualNativeEconomyAsset)
+}
 
 var _ = func(v RuntimeNativeGoods) {
 	_ = struct {
@@ -1117,6 +1468,14 @@ func runtimeOwnRuntimeNativeGoods(v RuntimeNativeGoods) RuntimeNativeGoods {
 	out := v
 	out.Records = runtimeOwnBulkSlice(v.Records)
 	return out
+}
+func runtimeEqualRuntimeNativeGoods(a, b RuntimeNativeGoods) bool {
+	return a.Version == b.Version &&
+		a.GoodsSourceHash == b.GoodsSourceHash &&
+		a.ConstantsSourceHash == b.ConstantsSourceHash &&
+		a.MinimumValue == b.MinimumValue &&
+		a.MaximumValue == b.MaximumValue &&
+		runtimeEqualSlice(a.Records, b.Records, runtimeEqualValue[NativeGoodsRecord])
 }
 
 var _ = func(v RuntimeNativeGovernmentTransitions) {
@@ -1147,6 +1506,12 @@ func runtimeOwnRuntimeNativePersonalities(v RuntimeNativePersonalities) RuntimeN
 	out.Civilizations = runtimeOwnSlice(v.Civilizations, runtimeOwnNativeCivilizationPersonalities)
 	return out
 }
+func runtimeEqualRuntimeNativePersonalities(a, b RuntimeNativePersonalities) bool {
+	return a.Version == b.Version &&
+		a.CatalogHash == b.CatalogHash &&
+		a.SourceHash == b.SourceHash &&
+		runtimeEqualSlice(a.Civilizations, b.Civilizations, runtimeEqualNativeCivilizationPersonalities)
+}
 
 var _ = func(v RuntimeNativePlayerHappiness) {
 	_ = struct {
@@ -1169,6 +1534,11 @@ func runtimeOwnRuntimeNativePublicWorks(v RuntimeNativePublicWorks) RuntimeNativ
 	out.Records = runtimeOwnSlice(v.Records, runtimeOwnNativePublicWorksRecord)
 	return out
 }
+func runtimeEqualRuntimeNativePublicWorks(a, b RuntimeNativePublicWorks) bool {
+	return a.Version == b.Version &&
+		a.SourceHash == b.SourceHash &&
+		runtimeEqualSlice(a.Records, b.Records, runtimeEqualNativePublicWorksRecord)
+}
 
 var _ = func(v RuntimeNativeReadiness) {
 	_ = struct {
@@ -1184,6 +1554,12 @@ func runtimeOwnRuntimeNativeReadiness(v RuntimeNativeReadiness) RuntimeNativeRea
 	out.Material = runtimeOwnPointer(v.Material, runtimeOwnRuntimeNativeReadinessMaterial)
 	out.Governments = runtimeOwnBulkSlice(v.Governments)
 	return out
+}
+func runtimeEqualRuntimeNativeReadiness(a, b RuntimeNativeReadiness) bool {
+	return runtimeEqualPointer(a.Material, b.Material, runtimeEqualRuntimeNativeReadinessMaterial) &&
+		a.Version == b.Version &&
+		a.GovernmentSourceHash == b.GovernmentSourceHash &&
+		runtimeEqualSlice(a.Governments, b.Governments, runtimeEqualValue[NativeReadinessGovernment])
 }
 
 var _ = func(v RuntimeNativeReadinessMaterial) {
@@ -1202,6 +1578,13 @@ func runtimeOwnRuntimeNativeReadinessMaterial(v RuntimeNativeReadinessMaterial) 
 	out.Governments = runtimeOwnBulkSlice(v.Governments)
 	return out
 }
+func runtimeEqualRuntimeNativeReadinessMaterial(a, b RuntimeNativeReadinessMaterial) bool {
+	return a.Version == b.Version &&
+		a.UnitSourceHash == b.UnitSourceHash &&
+		a.GovernmentSourceHash == b.GovernmentSourceHash &&
+		runtimeEqualSlice(a.Units, b.Units, runtimeEqualValue[NativeReadinessMaterialUnit]) &&
+		runtimeEqualSlice(a.Governments, b.Governments, runtimeEqualValue[NativeReadinessMaterialGovernment])
+}
 
 var _ = func(v RuntimeNativeTradeLifecycle) {
 	_ = struct {
@@ -1218,6 +1601,13 @@ func runtimeOwnRuntimeNativeTradeLifecycle(v RuntimeNativeTradeLifecycle) Runtim
 	out.Governments = runtimeOwnBulkSlice(v.Governments)
 	out.FreeTradeWonderIDs = runtimeOwnBulkSlice(v.FreeTradeWonderIDs)
 	return out
+}
+func runtimeEqualRuntimeNativeTradeLifecycle(a, b RuntimeNativeTradeLifecycle) bool {
+	return a.Version == b.Version &&
+		a.GovernmentSourceHash == b.GovernmentSourceHash &&
+		a.WonderSourceHash == b.WonderSourceHash &&
+		runtimeEqualSlice(a.Governments, b.Governments, runtimeEqualValue[NativeTradeGovernmentCaps]) &&
+		runtimeEqualSlice(a.FreeTradeWonderIDs, b.FreeTradeWonderIDs, runtimeEqualValue[string])
 }
 
 var _ = func(v RuntimeNativeTradeRoutes) {
@@ -1236,6 +1626,14 @@ func runtimeOwnRuntimeNativeTradeRoutes(v RuntimeNativeTradeRoutes) RuntimeNativ
 	out.Lifecycle = runtimeOwnPointer(v.Lifecycle, runtimeOwnRuntimeNativeTradeLifecycle)
 	return out
 }
+func runtimeEqualRuntimeNativeTradeRoutes(a, b RuntimeNativeTradeRoutes) bool {
+	return a.GovernorDistanceVersion == b.GovernorDistanceVersion &&
+		runtimeEqualPointer(a.Lifecycle, b.Lifecycle, runtimeEqualRuntimeNativeTradeLifecycle) &&
+		a.Version == b.Version &&
+		a.Geometry == b.Geometry &&
+		a.ConstSourceHash == b.ConstSourceHash &&
+		a.CaravanCoefficient == b.CaravanCoefficient
+}
 
 var _ = func(v RuntimeNativeTurnConstants) {
 	_ = struct {
@@ -1252,6 +1650,13 @@ func runtimeOwnRuntimeNativeTurnConstants(v RuntimeNativeTurnConstants) RuntimeN
 	out.NewYear = runtimeOwnPointer(v.NewYear, func(v RuntimeNativeYearMessages) RuntimeNativeYearMessages { return v })
 	return out
 }
+func runtimeEqualRuntimeNativeTurnConstants(a, b RuntimeNativeTurnConstants) bool {
+	return a.Version == b.Version &&
+		a.SourceSHA256 == b.SourceSHA256 &&
+		a.CityHealRate == b.CityHealRate &&
+		a.NormalHealRate == b.NormalHealRate &&
+		runtimeEqualPointer(a.NewYear, b.NewYear, runtimeEqualValue[RuntimeNativeYearMessages])
+}
 
 var _ = func(v RuntimeNativeUnitActions) {
 	_ = struct {
@@ -1267,6 +1672,13 @@ func runtimeOwnRuntimeNativeUnitActions(v RuntimeNativeUnitActions) RuntimeNativ
 	out := v
 	out.Blocks = runtimeOwnSlice(v.Blocks, runtimeOwnRuntimeNativeActionBlock)
 	return out
+}
+func runtimeEqualRuntimeNativeUnitActions(a, b RuntimeNativeUnitActions) bool {
+	return a.Version == b.Version &&
+		a.UnitID == b.UnitID &&
+		a.SourceIndex == b.SourceIndex &&
+		a.SourceSHA256 == b.SourceSHA256 &&
+		runtimeEqualSlice(a.Blocks, b.Blocks, runtimeEqualRuntimeNativeActionBlock)
 }
 
 var _ = func(v RuntimeNativeUnitBegin) {
@@ -1303,6 +1715,11 @@ func runtimeOwnRuntimeNativeUnitLifecyclePollution(v RuntimeNativeUnitLifecycleP
 	out := v
 	out.Units = runtimeOwnBulkSlice(v.Units)
 	return out
+}
+func runtimeEqualRuntimeNativeUnitLifecyclePollution(a, b RuntimeNativeUnitLifecyclePollution) bool {
+	return a.Version == b.Version &&
+		a.UnitsSourceHash == b.UnitsSourceHash &&
+		runtimeEqualSlice(a.Units, b.Units, runtimeEqualValue[NativeUnitLifecyclePollution])
 }
 
 var _ = func(v RuntimeNativeUnitMovement) {
@@ -1343,6 +1760,12 @@ func runtimeOwnRuntimeNativeUnitVision(v RuntimeNativeUnitVision) RuntimeNativeU
 	out.Units = runtimeOwnBulkSlice(v.Units)
 	return out
 }
+func runtimeEqualRuntimeNativeUnitVision(a, b RuntimeNativeUnitVision) bool {
+	return a.Version == b.Version &&
+		a.SourceSHA256 == b.SourceSHA256 &&
+		a.MaxRadius == b.MaxRadius &&
+		runtimeEqualSlice(a.Units, b.Units, runtimeEqualValue[NativeUnitVisionRule])
+}
 
 var _ = func(v RuntimeNativeYearMessages) {
 	_ = struct {
@@ -1379,6 +1802,19 @@ func runtimeOwnRuntimeOrderDefinition(v RuntimeOrderDefinition) RuntimeOrderDefi
 	out.Range = runtimeOwnPointer(v.Range, func(v int) int { return v })
 	return out
 }
+func runtimeEqualRuntimeOrderDefinition(a, b RuntimeOrderDefinition) bool {
+	return a.ID == b.ID &&
+		a.SourceIndex == b.SourceIndex &&
+		a.Gold == b.Gold &&
+		a.Move == b.Move &&
+		a.EventName == b.EventName &&
+		runtimeEqualSlice(a.TargetPretest, b.TargetPretest, runtimeEqualValue[string]) &&
+		runtimeEqualSlice(a.UnitPretest, b.UnitPretest, runtimeEqualValue[string]) &&
+		runtimeEqualPointer(a.Range, b.Range, runtimeEqualValue[int]) &&
+		a.IsTeleport == b.IsTeleport &&
+		a.IsTarget == b.IsTarget &&
+		a.GLHidden == b.GLHidden
+}
 
 var _ = func(v RuntimePlayerFiscalInitialization) {
 	_ = struct {
@@ -1392,6 +1828,11 @@ func runtimeOwnRuntimePlayerFiscalInitialization(v RuntimePlayerFiscalInitializa
 	out := v
 	out.GovernmentOrder = runtimeOwnBulkSlice(v.GovernmentOrder)
 	return out
+}
+func runtimeEqualRuntimePlayerFiscalInitialization(a, b RuntimePlayerFiscalInitialization) bool {
+	return a.Version == b.Version &&
+		runtimeEqualSlice(a.GovernmentOrder, b.GovernmentOrder, runtimeEqualValue[string]) &&
+		a.PublicWorksPercent == b.PublicWorksPercent
 }
 
 var _ = func(v RuntimePollutionModel) {
@@ -1422,6 +1863,11 @@ func runtimeOwnRuntimePollutionTriggerDefinition(v RuntimePollutionTriggerDefini
 	out.TriggerLevels = runtimeOwnBulkSlice(v.TriggerLevels)
 	out.DisasterTypes = runtimeOwnBulkSlice(v.DisasterTypes)
 	return out
+}
+func runtimeEqualRuntimePollutionTriggerDefinition(a, b RuntimePollutionTriggerDefinition) bool {
+	return a.ID == b.ID &&
+		runtimeEqualSlice(a.TriggerLevels, b.TriggerLevels, runtimeEqualValue[int64]) &&
+		runtimeEqualSlice(a.DisasterTypes, b.DisasterTypes, runtimeEqualValue[string])
 }
 
 var _ = func(v RuntimePositionDefense) {
@@ -1458,6 +1904,21 @@ func runtimeOwnRuntimeProduction(v RuntimeProduction) RuntimeProduction {
 	out.ObsoleteBy = runtimeOwnBulkSlice(v.ObsoleteBy)
 	out.Effects = runtimeOwnBulkSlice(v.Effects)
 	return out
+}
+func runtimeEqualRuntimeProduction(a, b RuntimeProduction) bool {
+	return runtimeEqualPointer(a.OriginalOffense, b.OriginalOffense, runtimeEqualValue[RuntimeBuildingOffense]) &&
+		runtimeEqualPointer(a.OriginalDefense, b.OriginalDefense, runtimeEqualRuntimeBuildingDefense) &&
+		a.ID == b.ID &&
+		a.Kind == b.Kind &&
+		a.Cost == b.Cost &&
+		a.Upkeep == b.Upkeep &&
+		runtimeEqualSlice(a.Prerequisites, b.Prerequisites, runtimeEqualValue[string]) &&
+		runtimeEqualSlice(a.RequiredBuildings, b.RequiredBuildings, runtimeEqualValue[string]) &&
+		a.CantBuildInSea == b.CantBuildInSea &&
+		a.CantBuildOnLand == b.CantBuildOnLand &&
+		a.CoastalOnly == b.CoastalOnly &&
+		runtimeEqualSlice(a.ObsoleteBy, b.ObsoleteBy, runtimeEqualValue[string]) &&
+		runtimeEqualSlice(a.Effects, b.Effects, runtimeEqualValue[RuntimeStarterEffect])
 }
 
 var _ = func(v RuntimeProductionQueuePolicy) {
@@ -1653,6 +2114,109 @@ func cloneRuntimeRulesOwned(v RuntimeRules) RuntimeRules {
 	out.AI = runtimeOwnPointer(v.AI, runtimeOwnRuntimeAI)
 	return out
 }
+func runtimeEqualRuntimeRules(a, b RuntimeRules) bool {
+	return runtimeEqualPointer(a.NativeUnitVision, b.NativeUnitVision, runtimeEqualRuntimeNativeUnitVision) &&
+		runtimeEqualPointer(a.NativeBuildingProduction, b.NativeBuildingProduction, runtimeEqualRuntimeNativeBuildingProduction) &&
+		runtimeEqualPointer(a.ProductionQueuePolicy, b.ProductionQueuePolicy, runtimeEqualValue[RuntimeProductionQueuePolicy]) &&
+		a.CellCanFightVersion == b.CellCanFightVersion &&
+		a.PairBattleStatsVersion == b.PairBattleStatsVersion &&
+		runtimeEqualPointer(a.CombatModifierAbsence, b.CombatModifierAbsence, runtimeEqualRuntimeCombatModifierAbsence) &&
+		runtimeEqualPointer(a.PositionDefense, b.PositionDefense, runtimeEqualValue[RuntimePositionDefense]) &&
+		runtimeEqualPointer(a.CellCombatAftermath, b.CellCombatAftermath, runtimeEqualValue[RuntimeCellCombatAftermath]) &&
+		runtimeEqualPointer(a.NativeWorldUnion, b.NativeWorldUnion, runtimeEqualNativeWorldUnion) &&
+		runtimeEqualPointer(a.NativeGovernmentTransitions, b.NativeGovernmentTransitions, runtimeEqualValue[RuntimeNativeGovernmentTransitions]) &&
+		a.NativeTerrainWorkVersion == b.NativeTerrainWorkVersion &&
+		a.NativeAdvanceKnowledgeVersion == b.NativeAdvanceKnowledgeVersion &&
+		a.NativeDiplomaticParticipantVersion == b.NativeDiplomaticParticipantVersion &&
+		a.NativeDiplomaticTermsVersion == b.NativeDiplomaticTermsVersion &&
+		a.NativeInitialCompoundVersion == b.NativeInitialCompoundVersion &&
+		a.NativeColdwarHistoryVersion == b.NativeColdwarHistoryVersion &&
+		a.NativeKnownDiplomaticStatesVersion == b.NativeKnownDiplomaticStatesVersion &&
+		a.NativeRobotDiplomaticDeferralVersion == b.NativeRobotDiplomaticDeferralVersion &&
+		a.NativeHumanDiplomaticDeferralVersion == b.NativeHumanDiplomaticDeferralVersion &&
+		a.NativeFairMotivationsVersion == b.NativeFairMotivationsVersion &&
+		a.NativeMapSharingVersion == b.NativeMapSharingVersion &&
+		a.DiplomaticCommandsVersion == b.DiplomaticCommandsVersion &&
+		runtimeEqualPointer(a.NativeGoods, b.NativeGoods, runtimeEqualRuntimeNativeGoods) &&
+		a.NativeUnitResetVersion == b.NativeUnitResetVersion &&
+		runtimeEqualPointer(a.NativeTradeRoutes, b.NativeTradeRoutes, runtimeEqualRuntimeNativeTradeRoutes) &&
+		a.NativeUnitMovementVersion == b.NativeUnitMovementVersion &&
+		a.NativeCellObjectsVersion == b.NativeCellObjectsVersion &&
+		a.NativeStrategicCityMetricsVersion == b.NativeStrategicCityMetricsVersion &&
+		a.NativePlayerContactsVersion == b.NativePlayerContactsVersion &&
+		a.NativeActorEventsVersion == b.NativeActorEventsVersion &&
+		a.NativeSourceEventsVersion == b.NativeSourceEventsVersion &&
+		a.NativeSourceSchedulerVersion == b.NativeSourceSchedulerVersion &&
+		a.NativeUnitHealthVersion == b.NativeUnitHealthVersion &&
+		runtimeEqualPointer(a.NativeTurnConstants, b.NativeTurnConstants, runtimeEqualRuntimeNativeTurnConstants) &&
+		runtimeEqualPointer(a.NativeUnitLifecyclePollution, b.NativeUnitLifecyclePollution, runtimeEqualRuntimeNativeUnitLifecyclePollution) &&
+		runtimeEqualPointer(a.NativeReadiness, b.NativeReadiness, runtimeEqualRuntimeNativeReadiness) &&
+		a.NativeTurnLifecycleVersion == b.NativeTurnLifecycleVersion &&
+		a.NativeTransitVersion == b.NativeTransitVersion &&
+		a.NativeArmyRosterVersion == b.NativeArmyRosterVersion &&
+		a.NativePhysicalQueueVersion == b.NativePhysicalQueueVersion &&
+		a.NativePhysicalOrderVersion == b.NativePhysicalOrderVersion &&
+		runtimeEqualPointer(a.NativeNuclearAttack, b.NativeNuclearAttack, runtimeEqualValue[RuntimeNativeNuclearAttack]) &&
+		runtimeEqualPointer(a.NativeNuclearPollution, b.NativeNuclearPollution, runtimeEqualValue[NativeNuclearPollution]) &&
+		runtimeEqualPointer(a.NativeActionContext, b.NativeActionContext, runtimeEqualRuntimeNativeActionContext) &&
+		a.PhysicalQueueAdvertisementVersion == b.PhysicalQueueAdvertisementVersion &&
+		runtimeEqualPointer(a.NativePublicWorks, b.NativePublicWorks, runtimeEqualRuntimeNativePublicWorks) &&
+		runtimeEqualPointer(a.NativePersonalities, b.NativePersonalities, runtimeEqualRuntimeNativePersonalities) &&
+		a.CachedBattleStatsVersion == b.CachedBattleStatsVersion &&
+		a.ProductionTimingVersion == b.ProductionTimingVersion &&
+		runtimeEqualPointer(a.PlayerFiscalInitialization, b.PlayerFiscalInitialization, runtimeEqualRuntimePlayerFiscalInitialization) &&
+		a.ManagementTimingVersion == b.ManagementTimingVersion &&
+		a.FoundingHistoryVersion == b.FoundingHistoryVersion &&
+		runtimeEqualPointer(a.NativeConnectivity, b.NativeConnectivity, runtimeEqualRuntimeNativeConnectivity) &&
+		runtimeEqualPointer(a.NativeEconomy, b.NativeEconomy, runtimeEqualRuntimeNativeEconomy) &&
+		a.PopulationVersion == b.PopulationVersion &&
+		a.ResearchGoalAliasesVersion == b.ResearchGoalAliasesVersion &&
+		runtimeEqualPointer(a.NativeController, b.NativeController, runtimeEqualRuntimeNativeController) &&
+		a.PlayerIndexVersion == b.PlayerIndexVersion &&
+		a.ResearchStopsVersion == b.ResearchStopsVersion &&
+		a.ResearchCommandsVersion == b.ResearchCommandsVersion &&
+		runtimeEqualPointer(a.ResearchOffers, b.ResearchOffers, runtimeEqualValue[RuntimeResearchOfferPolicy]) &&
+		a.WarHistoryVersion == b.WarHistoryVersion &&
+		a.UnitBuildPolicyVersion == b.UnitBuildPolicyVersion &&
+		a.OrderBindingsVersion == b.OrderBindingsVersion &&
+		runtimeEqualSlice(a.OrderBindings, b.OrderBindings, runtimeEqualValue[RuntimeOrderBinding]) &&
+		a.UnitActionStateVersion == b.UnitActionStateVersion &&
+		a.OrderSchemaVersion == b.OrderSchemaVersion &&
+		a.OrderSourceSHA256 == b.OrderSourceSHA256 &&
+		runtimeEqualSlice(a.Orders, b.Orders, runtimeEqualRuntimeOrderDefinition) &&
+		a.RandomPolicy == b.RandomPolicy &&
+		a.NetworkGame == b.NetworkGame &&
+		a.Bloodlust == b.Bloodlust &&
+		runtimeEqualPointer(a.Risk, b.Risk, runtimeEqualValue[RuntimeRisk]) &&
+		a.Family == b.Family &&
+		a.CompatibilityVersion == b.CompatibilityVersion &&
+		a.ContentHash == b.ContentHash &&
+		runtimeEqualSlice(a.Victory, b.Victory, runtimeEqualValue[RuntimeVictory]) &&
+		runtimeEqualRuntimeCalendar(a.Calendar, b.Calendar) &&
+		runtimeEqualRuntimeConstants(a.Constants, b.Constants) &&
+		a.Gaia == b.Gaia &&
+		runtimeEqualSlice(a.Feats, b.Feats, runtimeEqualRuntimeFeatDefinition) &&
+		runtimeEqualSlice(a.Production, b.Production, runtimeEqualRuntimeProduction) &&
+		runtimeEqualSlice(a.Effects, b.Effects, runtimeEqualValue[RuntimeEffect]) &&
+		runtimeEqualRuntimeStarter(a.Starter, b.Starter) &&
+		runtimeEqualRuntimeMovement(a.Movement, b.Movement) &&
+		runtimeEqualSlice(a.Ages, b.Ages, runtimeEqualValue[RuntimeAgeDefinition]) &&
+		a.StartAgeID == b.StartAgeID &&
+		runtimeEqualPointer(a.NativeDifficultyPolicy, b.NativeDifficultyPolicy, runtimeEqualValue[RuntimeNativeDifficultyPolicy]) &&
+		runtimeEqualPointer(a.StartingAdvances, b.StartingAdvances, runtimeEqualRuntimeStartingAdvances) &&
+		runtimeEqualPointer(a.CityNaming, b.CityNaming, runtimeEqualRuntimeCityNaming) &&
+		runtimeEqualPointer(a.CityTerritory, b.CityTerritory, runtimeEqualRuntimeCityTerritory) &&
+		a.EndAgeID == b.EndAgeID &&
+		runtimeEqualSlice(a.Advances, b.Advances, runtimeEqualRuntimeAdvanceDefinition) &&
+		runtimeEqualSlice(a.TerrainImprovements, b.TerrainImprovements, runtimeEqualRuntimeTerrainImprovementDefinition) &&
+		runtimeEqualSlice(a.PollutionSources, b.PollutionSources, runtimeEqualValue[RuntimePollutionSourceDefinition]) &&
+		runtimeEqualSlice(a.PollutionTriggers, b.PollutionTriggers, runtimeEqualRuntimePollutionTriggerDefinition) &&
+		runtimeEqualPointer(a.PollutionModel, b.PollutionModel, runtimeEqualValue[RuntimePollutionModel]) &&
+		a.PollutionDisabled == b.PollutionDisabled &&
+		runtimeEqualSlice(a.Governments, b.Governments, runtimeEqualRuntimeGovernmentDefinition) &&
+		runtimeEqualSlice(a.Units, b.Units, runtimeEqualRuntimeUnitDefinition) &&
+		runtimeEqualPointer(a.AI, b.AI, runtimeEqualRuntimeAI)
+}
 
 var _ = func(v RuntimeStarter) {
 	_ = struct {
@@ -1684,6 +2248,26 @@ func runtimeOwnRuntimeStarter(v RuntimeStarter) RuntimeStarter {
 	out.Effects = runtimeOwnBulkSlice(v.Effects)
 	return out
 }
+func runtimeEqualRuntimeStarter(a, b RuntimeStarter) bool {
+	return a.TypeID == b.TypeID &&
+		a.Domain == b.Domain &&
+		a.Movement == b.Movement &&
+		a.Attack == b.Attack &&
+		a.Defense == b.Defense &&
+		a.Ranged == b.Ranged &&
+		a.Strength == b.Strength &&
+		a.Armor == b.Armor &&
+		a.Firepower == b.Firepower &&
+		a.Health == b.Health &&
+		a.MaxFuel == b.MaxFuel &&
+		a.ZOC == b.ZOC &&
+		a.TransportCapacity == b.TransportCapacity &&
+		runtimeEqualSlice(a.CargoDomains, b.CargoDomains, runtimeEqualValue[string]) &&
+		runtimeEqualSlice(a.CargoClasses, b.CargoClasses, runtimeEqualValue[string]) &&
+		a.Size == b.Size &&
+		a.VisibilityRange == b.VisibilityRange &&
+		runtimeEqualSlice(a.Effects, b.Effects, runtimeEqualValue[RuntimeStarterEffect])
+}
 
 var _ = func(v RuntimeStarterEffect) {
 	_ = struct {
@@ -1704,6 +2288,11 @@ func runtimeOwnRuntimeStartingAdvances(v RuntimeStartingAdvances) RuntimeStartin
 	out := v
 	out.Difficulties = runtimeOwnSlice(v.Difficulties, runtimeOwnStartingAdvanceDifficulty)
 	return out
+}
+func runtimeEqualRuntimeStartingAdvances(a, b RuntimeStartingAdvances) bool {
+	return a.Version == b.Version &&
+		a.DifficultyID == b.DifficultyID &&
+		runtimeEqualSlice(a.Difficulties, b.Difficulties, runtimeEqualStartingAdvanceDifficulty)
 }
 
 var _ = func(v RuntimeTerrain) {
@@ -1746,6 +2335,38 @@ func runtimeOwnRuntimeTerrain(v RuntimeTerrain) RuntimeTerrain {
 	out.OriginalDefense = runtimeOwnPointer(v.OriginalDefense, func(v RuntimeTerrainDefense) RuntimeTerrainDefense { return v })
 	out.Domains = runtimeOwnBulkSlice(v.Domains)
 	return out
+}
+func runtimeEqualRuntimeTerrain(a, b RuntimeTerrain) bool {
+	return runtimeEqualPointer(a.OriginalDefense, b.OriginalDefense, runtimeEqualValue[RuntimeTerrainDefense]) &&
+		a.StartScore == b.StartScore &&
+		a.RiverStartScore == b.RiverStartScore &&
+		a.CityStartScore == b.CityStartScore &&
+		a.ID == b.ID &&
+		a.Cost == b.Cost &&
+		runtimeEqualSlice(a.Domains, b.Domains, runtimeEqualValue[string]) &&
+		a.Food == b.Food &&
+		a.Production == b.Production &&
+		a.Gold == b.Gold &&
+		a.CityFood == b.CityFood &&
+		a.CityProduction == b.CityProduction &&
+		a.CityGold == b.CityGold &&
+		a.CityCost == b.CityCost &&
+		a.RiverFood == b.RiverFood &&
+		a.RiverProduction == b.RiverProduction &&
+		a.RiverGold == b.RiverGold &&
+		a.RiverCost == b.RiverCost &&
+		a.RiverDefenseBonusPercent == b.RiverDefenseBonusPercent &&
+		a.DefenseBonusPercent == b.DefenseBonusPercent &&
+		a.CanDie == b.CanDie &&
+		a.DeadFood == b.DeadFood &&
+		a.DeadProduction == b.DeadProduction &&
+		a.DeadGold == b.DeadGold &&
+		a.TransformAddAdvanceID == b.TransformAddAdvanceID &&
+		a.TransformAddTime == b.TransformAddTime &&
+		a.TransformAddMaterials == b.TransformAddMaterials &&
+		a.TransformRemoveAdvanceID == b.TransformRemoveAdvanceID &&
+		a.TransformRemoveTime == b.TransformRemoveTime &&
+		a.TransformRemoveMaterials == b.TransformRemoveMaterials
 }
 
 var _ = func(v RuntimeTerrainDefense) {
@@ -1796,6 +2417,37 @@ func runtimeOwnRuntimeTerrainImprovementDefinition(v RuntimeTerrainImprovementDe
 	out.CantBuildOn = runtimeOwnBulkSlice(v.CantBuildOn)
 	out.Excludes = runtimeOwnBulkSlice(v.Excludes)
 	return out
+}
+func runtimeEqualRuntimeTerrainImprovementDefinition(a, b RuntimeTerrainImprovementDefinition) bool {
+	return a.ID == b.ID &&
+		a.Class == b.Class &&
+		a.Level == b.Level &&
+		runtimeEqualSlice(a.ConstructionTiles, b.ConstructionTiles, runtimeEqualValue[int]) &&
+		a.BuildTurns == b.BuildTurns &&
+		a.PublicWorksCost == b.PublicWorksCost &&
+		a.MovementCostDelta == b.MovementCostDelta &&
+		a.YieldFood == b.YieldFood &&
+		a.YieldProduction == b.YieldProduction &&
+		a.YieldGold == b.YieldGold &&
+		a.PollutionDelta == b.PollutionDelta &&
+		a.TargetTerrain == b.TargetTerrain &&
+		a.RequiredAdvanceID == b.RequiredAdvanceID &&
+		runtimeEqualSlice(a.AllowedTerrains, b.AllowedTerrains, runtimeEqualValue[string]) &&
+		a.DefenseBonusPercent == b.DefenseBonusPercent &&
+		a.HealRatePercent == b.HealRatePercent &&
+		a.VisionRange == b.VisionRange &&
+		a.RadarRange == b.RadarRange &&
+		a.Airport == b.Airport &&
+		a.Radar == b.Radar &&
+		a.ListeningPost == b.ListeningPost &&
+		a.CanUpgrade == b.CanUpgrade &&
+		a.Endgame == b.Endgame &&
+		runtimeEqualSlice(a.CanSee, b.CanSee, runtimeEqualValue[string]) &&
+		a.Freight == b.Freight &&
+		a.IntBorderRadius == b.IntBorderRadius &&
+		a.SquaredBorderRadius == b.SquaredBorderRadius &&
+		runtimeEqualSlice(a.CantBuildOn, b.CantBuildOn, runtimeEqualValue[string]) &&
+		runtimeEqualSlice(a.Excludes, b.Excludes, runtimeEqualValue[string])
 }
 
 var _ = func(v RuntimeUnitAirDefense) {
@@ -1914,6 +2566,59 @@ func runtimeOwnRuntimeUnitDefinition(v RuntimeUnitDefinition) RuntimeUnitDefinit
 	out.Effects = runtimeOwnBulkSlice(v.Effects)
 	return out
 }
+func runtimeEqualRuntimeUnitDefinition(a, b RuntimeUnitDefinition) bool {
+	return runtimeEqualPointer(a.NativeBegin, b.NativeBegin, runtimeEqualValue[RuntimeNativeUnitBegin]) &&
+		runtimeEqualPointer(a.CanFight, b.CanFight, runtimeEqualValue[RuntimeUnitCanFight]) &&
+		runtimeEqualPointer(a.TacticalClass, b.TacticalClass, runtimeEqualValue[RuntimeUnitTacticalClass]) &&
+		runtimeEqualPointer(a.AirDefense, b.AirDefense, runtimeEqualValue[RuntimeUnitAirDefense]) &&
+		runtimeEqualPointer(a.MountedDefense, b.MountedDefense, runtimeEqualValue[RuntimeMountedDefense]) &&
+		runtimeEqualPointer(a.NativeSettlement, b.NativeSettlement, runtimeEqualValue[RuntimeNativeUnitSettlement]) &&
+		runtimeEqualPointer(a.NativeMovement, b.NativeMovement, runtimeEqualValue[RuntimeNativeUnitMovement]) &&
+		runtimeEqualPointer(a.NativeHealth, b.NativeHealth, runtimeEqualValue[RuntimeNativeUnitHealth]) &&
+		runtimeEqualPointer(a.NativeActions, b.NativeActions, runtimeEqualRuntimeNativeUnitActions) &&
+		runtimeEqualPointer(a.OrderAbilities, b.OrderAbilities, runtimeEqualRuntimeUnitOrderAbilities) &&
+		runtimeEqualPointer(a.Mobility, b.Mobility, runtimeEqualValue[RuntimeUnitMobility]) &&
+		runtimeEqualPointer(a.OriginalClass, b.OriginalClass, runtimeEqualValue[RuntimeUnitClass]) &&
+		runtimeEqualPointer(a.Buildability, b.Buildability, runtimeEqualValue[RuntimeUnitBuildability]) &&
+		a.SourceIndex == b.SourceIndex &&
+		a.ID == b.ID &&
+		a.Role == b.Role &&
+		a.Domain == b.Domain &&
+		a.Movement == b.Movement &&
+		a.Attack == b.Attack &&
+		a.Defense == b.Defense &&
+		a.Ranged == b.Ranged &&
+		a.BombardRange == b.BombardRange &&
+		a.BombRounds == b.BombRounds &&
+		a.ActiveDefenseRange == b.ActiveDefenseRange &&
+		a.Strength == b.Strength &&
+		a.Armor == b.Armor &&
+		a.Firepower == b.Firepower &&
+		a.Health == b.Health &&
+		a.MaxFuel == b.MaxFuel &&
+		a.ZOC == b.ZOC &&
+		a.TransportCapacity == b.TransportCapacity &&
+		runtimeEqualSlice(a.CargoDomains, b.CargoDomains, runtimeEqualValue[string]) &&
+		runtimeEqualSlice(a.CargoClasses, b.CargoClasses, runtimeEqualValue[string]) &&
+		a.Size == b.Size &&
+		a.ProductionCost == b.ProductionCost &&
+		a.PowerPoints == b.PowerPoints &&
+		a.Upkeep == b.Upkeep &&
+		a.ShieldHunger == b.ShieldHunger &&
+		a.FoodHunger == b.FoodHunger &&
+		a.NeedsNoSupport == b.NeedsNoSupport &&
+		a.IsSpecialForces == b.IsSpecialForces &&
+		runtimeEqualSlice(a.Prerequisites, b.Prerequisites, runtimeEqualValue[string]) &&
+		a.RequiredGovernmentID == b.RequiredGovernmentID &&
+		runtimeEqualSlice(a.RequiredGovernmentIDs, b.RequiredGovernmentIDs, runtimeEqualValue[string]) &&
+		a.NeedsCityGoodID == b.NeedsCityGoodID &&
+		a.SettleCityTypeID == b.SettleCityTypeID &&
+		a.CityGrowthCoefficientPercent == b.CityGrowthCoefficientPercent &&
+		runtimeEqualSlice(a.ObsoleteBy, b.ObsoleteBy, runtimeEqualValue[string]) &&
+		runtimeEqualSlice(a.UpgradeTo, b.UpgradeTo, runtimeEqualValue[string]) &&
+		a.VisibilityRange == b.VisibilityRange &&
+		runtimeEqualSlice(a.Effects, b.Effects, runtimeEqualValue[RuntimeStarterEffect])
+}
 
 var _ = func(v RuntimeUnitMobility) {
 	_ = struct {
@@ -1934,6 +2639,10 @@ func runtimeOwnRuntimeUnitOrderAbilities(v RuntimeUnitOrderAbilities) RuntimeUni
 	out := v
 	out.Pretests = runtimeOwnBulkSlice(v.Pretests)
 	return out
+}
+func runtimeEqualRuntimeUnitOrderAbilities(a, b RuntimeUnitOrderAbilities) bool {
+	return a.Version == b.Version &&
+		runtimeEqualSlice(a.Pretests, b.Pretests, runtimeEqualValue[string])
 }
 
 var _ = func(v RuntimeUnitTacticalClass) {
@@ -1974,4 +2683,11 @@ func runtimeOwnStartingAdvanceDifficulty(v StartingAdvanceDifficulty) StartingAd
 	out.Effects = runtimeOwnPointer(v.Effects, runtimeOwnDifficultyEffects)
 	out.Chances = runtimeOwnBulkSlice(v.Chances)
 	return out
+}
+func runtimeEqualStartingAdvanceDifficulty(a, b StartingAdvanceDifficulty) bool {
+	return runtimeEqualPointer(a.Effects, b.Effects, runtimeEqualDifficultyEffects) &&
+		a.ID == b.ID &&
+		a.MaxHumanAdvances == b.MaxHumanAdvances &&
+		a.MaxAIAdvances == b.MaxAIAdvances &&
+		runtimeEqualSlice(a.Chances, b.Chances, runtimeEqualValue[StartingAdvanceChance])
 }

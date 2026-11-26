@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 // Uses the actual archived producer and its detached replay key, not two
@@ -32,7 +34,13 @@ func BenchmarkCapturedHistoricalBidKey(b *testing.B) {
 		for _, v := range []struct {
 			name    string
 			matches func() bool
-		}{{"lookup", func() bool { return k.lookup() == hit }}, {"runtime", func() bool { return reflect.DeepEqual(k.runtime, hit.inputs.runtime) }}, {"geometry", func() bool { return reflect.DeepEqual(k.provenance.Geometry, hit.inputs.provenance.Geometry) }}, {"goals", func() bool { return reflect.DeepEqual(k.provenance.Goals, hit.inputs.provenance.Goals) }}} {
+		}{
+			{"lookup", func() bool { return k.lookup() == hit }},
+			{"runtime", func() bool { return rules.EqualRuntimeRules(k.runtime, hit.inputs.runtime) }},
+			{"runtime-oracle", func() bool { return reflect.DeepEqual(k.runtime, hit.inputs.runtime) }},
+			{"geometry", func() bool { return reflect.DeepEqual(k.provenance.Geometry, hit.inputs.provenance.Geometry) }},
+			{"goals", func() bool { return reflect.DeepEqual(k.provenance.Goals, hit.inputs.provenance.Goals) }},
+		} {
 			b.Run(v.name, func(b *testing.B) {
 				b.ReportAllocs()
 				for range b.N {

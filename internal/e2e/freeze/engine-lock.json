@@ -1335,7 +1335,7 @@
     },
     {
       "path": "internal/gameplay/engine/human_sort_observed_bid_cache.go",
-      "sha256": "55a5e7df216b5137de53817427aa08bdaeabd3be62ea19e2ceb409bf710b1c8d"
+      "sha256": "9112d6f2c4d49ad815ca29fe468d578908855e7f8b7d0a1af4580c353961bf67"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance.go",
@@ -3519,7 +3519,11 @@
     },
     {
       "path": "internal/gameplay/rules/runtime_clone_generated.go",
-      "sha256": "6caa24b834102d32709414fdd42fb86d928361fc7dc0aae57e682ce9ed281be3"
+      "sha256": "34201cdf1fb84c5be584fe47b903f2abeba88d158c3630047853825fad9b46de"
+    },
+    {
+      "path": "internal/gameplay/rules/runtime_equality.go",
+      "sha256": "65fdb5f477fbe663414dc05bbe8b61722f8749ea5443b611ba3f012567346506"
     },
     {
       "path": "internal/gameplay/rules/runtime_policy_profiles_json.go",

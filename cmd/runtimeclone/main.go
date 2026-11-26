@@ -78,6 +78,7 @@ func generate() error {
 			fmt.Fprintf(&contents, "func %s(v %s) %s {\n", name, g.typeName(n), g.typeName(n))
 			contents.WriteString(g.structBody(s))
 			contents.WriteString("}\n")
+			fmt.Fprintf(&contents, "func %s(a,b %s) bool { return %s }\n", g.equalName(n), g.typeName(n), g.structComparison(s))
 		}
 	}
 	var source bytes.Buffer
@@ -146,7 +147,7 @@ func loadRulesSchema() (*types.Package, error) {
 		}
 		files = append(files, file)
 	}
-	stub, err := parser.ParseFile(fset, output, "package rules\nfunc cloneRuntimeRulesOwned(v RuntimeRules) RuntimeRules { return v }\n", 0)
+	stub, err := parser.ParseFile(fset, output, "package rules\nfunc cloneRuntimeRulesOwned(v RuntimeRules) RuntimeRules { return v }\nfunc runtimeEqualRuntimeRules(a,b RuntimeRules)bool{return false}\n", 0)
 	if err != nil {
 		return nil, err
 	}

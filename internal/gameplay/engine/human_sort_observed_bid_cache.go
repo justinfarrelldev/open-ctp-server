@@ -56,12 +56,23 @@ func (k humanSortBidInputs) prepareObservation(ctx context.Context) (historicalB
 func (k humanSortBidInputs) lookup() *humanSortObservedBids {
 	if entries := recentHumanSortBids.Load(); entries != nil {
 		for _, e := range entries {
-			if e != nil && e.inputs.provenance.Callback == k.provenance.Callback && reflect.DeepEqual(e.inputs, k) {
+			if e != nil && e.inputs.provenance.Callback == k.provenance.Callback && e.inputs.equal(k) {
 				return e
 			}
 		}
 	}
 	return nil
+}
+
+// Rule graphs are large and closed; the generated comparison follows every
+// field without reflect's per-map allocations. Leave new key fields inside
+// the residual comparison rather than maintaining a second field list.
+func (k humanSortBidInputs) equal(other humanSortBidInputs) bool {
+	if !rules.EqualRuntimeRules(k.runtime, other.runtime) {
+		return false
+	}
+	k.runtime, other.runtime = nil, nil
+	return reflect.DeepEqual(k, other)
 }
 
 func (k humanSortBidInputs) remember(bids []retail.AllocationBid, strengths []retail.AllocationStrength) {
