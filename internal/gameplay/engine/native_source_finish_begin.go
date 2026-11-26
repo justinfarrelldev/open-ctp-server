@@ -28,10 +28,17 @@ func (s *nativeSourceResolutionSession) enteredPhaseTailReference() (NativeSourc
 	return CurrentNativeSourceCallbackReference(*s.state, s.actor, current.Callback)
 }
 
-// insert detached every branch on this private trial. Consumption and the
-// next phase-tail entry change the header and events only. Both candidates
-// still undergo the ordinary whole-turn admission, without replay shortcuts.
-func (trial *nativeSourceResolutionSession) finishPrivatePhaseTail() error {
+// Only for private callback trials. Insertion detaches and normalizes the
+// turn; consumption immediately after it writes only the header and FIFO.
+// Both candidates still undergo the ordinary full admission.
+func (trial *nativeSourceResolutionSession) appendPrivateTailAndFinish(next NativeSourceEvent) error {
+	if err := trial.insert(nativeSourceTail, next); err != nil {
+		return err
+	}
+	return trial.finishPrivateInsertedEvent()
+}
+
+func (trial *nativeSourceResolutionSession) finishPrivateInsertedEvent() error {
 	return trial.finishSourceEventCandidate(trial.state.Phase.Turn, clonePrivateEventFrontier, nil)
 }
 
@@ -70,10 +77,7 @@ func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef Nativ
 		if ref != sourceRef {
 			return ErrNativeSourceFrameUnavailable
 		}
-		if err := trial.insert(nativeSourceTail, NativeSourceEvent{Kind: next, Actor: trial.actor}); err != nil {
-			return err
-		}
-		if err := trial.finishPrivatePhaseTail(); err != nil {
+		if err := trial.appendPrivateTailAndFinish(NativeSourceEvent{Kind: next, Actor: trial.actor}); err != nil {
 			return err
 		}
 		// Only the just-produced FIFO head can continue this three-link chain.

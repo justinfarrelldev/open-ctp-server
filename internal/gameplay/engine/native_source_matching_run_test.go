@@ -229,6 +229,43 @@ func (s *nativeSourceResolutionSession) runSeparateSquadChanges() error {
 	return nil
 }
 
+// Observe the graph at the original context checkpoint between enqueue and
+// consumption. The test owns the trial; no gameplay factory receives it.
+type matchingInsertProbe struct {
+	context.Context
+	trial    *nativeSourceResolutionSession
+	inserted *NativeSourceTurnState
+}
+
+func (p *matchingInsertProbe) Err() error {
+	h := p.trial.state.NativeSourceTurn
+	if h.Events.Current != nil && len(h.Events.Queue) == 1 && h.Events.Queue[0].MatchCycle == 1 {
+		p.inserted = h
+	}
+	return nil
+}
+func TestMatchingCycleTransfersInsertedScheduler(t *testing.T) {
+	s := unrankedMatchingFixture(t)
+	if err := s.runSeparateSquadChanges(); err != nil {
+		t.Fatal(err)
+	}
+	if pos, err := s.prepareNativeSourceMatchingPass(); err != nil || pos {
+		t.Fatal(pos, err)
+	}
+	probe := &matchingInsertProbe{Context: context.Background(), trial: s}
+	s.ctx = probe
+	before := s.state.NativeSourceTurn
+	offer, err := s.runUnrankedMatchingCycleInTrial()
+	if offer || err != nil {
+		t.Fatal(offer, err)
+	}
+	after := s.state.NativeSourceTurn
+	mid := probe.inserted
+	if mid == nil || mid.Scheduler == before.Scheduler || mid.Scheduler != after.Scheduler || mid.Events.Current == nil || after.Events.Current != nil {
+		t.Fatal("private nonfinal cycle failed scheduler transfer or FIFO isolation")
+	}
+}
+
 func TestMatchingRunOlderQueueHeadWins(t *testing.T) {
 	s := unrankedMatchingFixture(t)
 	p := s.state.NativeSourceTurn.Events

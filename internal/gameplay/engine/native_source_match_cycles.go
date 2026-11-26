@@ -278,9 +278,10 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 		}
 	}
 	if ref.MatchCycle+1 < cycles {
-		if err := s.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: ref.MatchCycle + 1}); err != nil {
+		if err := s.appendPrivateTailAndFinish(NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: ref.MatchCycle + 1}); err != nil {
 			return false, err
 		}
+		return false, s.check()
 	}
 	if ref.MatchCycle+1 == cycles {
 		offer, err := nativeSourceRefuelOfferAtCallback(*s.state, ref, s.runtime)

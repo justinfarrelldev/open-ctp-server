@@ -33,7 +33,7 @@ func TestPrivatePhaseTailConsumptionTransfersScheduler(t *testing.T) {
 		t.Fatal(err)
 	}
 	owned := trial.state.NativeSourceTurn
-	if err := trial.finishPrivatePhaseTail(); err != nil {
+	if err := trial.finishPrivateInsertedEvent(); err != nil {
 		t.Fatal(err)
 	}
 	if owned.Scheduler == nil || owned.Scheduler != trial.state.NativeSourceTurn.Scheduler || owned.Events.Current == nil || trial.state.NativeSourceTurn.Events.Current != nil {

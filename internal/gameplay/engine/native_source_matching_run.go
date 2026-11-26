@@ -93,7 +93,9 @@ func (s *nativeSourceResolutionSession) runMatchingPrefix() (*nativeMatchingDisp
 		if !trial.canContinueCallbackRun() || len(p.Queue) == 0 || p.Queue[0].Kind != NativeSourceEventProcessMatches {
 			break
 		}
-		if err := beginNativeSourceEvent(trial.state, trial); err != nil {
+		// The nonfinal cycle's insertion detached every branch. Nothing
+		// between consumption and entry exposes this trial to a factory.
+		if err := beginSourceEventWithClone(trial.state, clonePrivateEventFrontier, trial); err != nil {
 			return nil, err
 		}
 		if err := trial.renewOwnedSourceTurn(); err != nil {
@@ -111,8 +113,8 @@ func (s *nativeSourceResolutionSession) runMatchingPrefix() (*nativeMatchingDisp
 // Squad processing and pass preparation write the selected scheduler slot and
 // the callback frontier, never other players' history. Other branches came
 // from ownedCallbackTrial and are still private and codec-normalized. After
-// FIFO insertion/consumption/entry the ordinary writers clone the *whole*
-// header, so use renewOwnedSourceTurn there instead.
+// FIFO insertion the ordinary writer has cloned the whole turn. Preserve
+// its codec renewal even when consumption and entry transfer its scheduler.
 func (s *nativeSourceResolutionSession) renewMatchingWrites() error {
 	h := s.state.NativeSourceTurn
 	player, ok := playerByIDValue(*s.state, s.actor)
