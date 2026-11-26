@@ -3758,6 +3758,10 @@
       "sha256": "055e473fb8a27f919c2f9a848c9cb5bec75f02e81a184c2209337e2dcd4bc758"
     },
     {
+      "path": "internal/gameplay/stateparts/pass_archives.go",
+      "sha256": "ce98c662cc142778c026730f09cb0fb61d5b56a0893962bf5f18aab17d42f42b"
+    },
+    {
       "path": "internal/gameplay/stateparts/raw_patch.go",
       "sha256": "8e216ca28495ac192ca23fd3b5214871545209232b5a84fa5475e2ff4039dc92"
     },
