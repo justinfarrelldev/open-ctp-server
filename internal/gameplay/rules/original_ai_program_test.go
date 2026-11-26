@@ -135,6 +135,14 @@ func TestOriginalAIProgramStrategyInheritance(t *testing.T) {
 	if len(sequence) != 1 || sequence[0].FirstValue("Priority") != "99" || sequence[0].HasFlag("Default") || !sequence[0].HasFlag("ThreatenedCities") {
 		t.Fatalf("sequence replacement=%+v", sequence)
 	}
+	if n := testing.AllocsPerRun(100, func() {
+		b, ok := s.BlockValues("Offensive")
+		if !ok || b.FirstValue("AttackMatch") != "2" || b.FirstValue("DefenseMatch") != "0" || b.FirstValue("Unknown") != "" {
+			t.Fatal("wrong read-only block")
+		}
+	}); n != 0 {
+		t.Fatalf("scalar block access allocates %.0f times", n)
+	}
 	block, ok := s.Block("Offensive")
 	if !ok || block.FirstValue("AttackMatch") != "2" || block.FirstValue("DefenseMatch") != "0" || block.FirstValue("ValueMatch") != "0" {
 		t.Fatalf("force-match assignment must zero absent constructor fields: %+v %v", block, ok)
@@ -183,6 +191,9 @@ func TestOriginalAIProgramPreservesBaseOptionalPresence(t *testing.T) {
 	}
 	if v, ok := s.Scalar("SciencePercent"); ok || v != "" {
 		t.Fatalf("overlay invented a base presence flag: %q %v", v, ok)
+	}
+	if _, ok := s.BlockValues("Offensive"); ok {
+		t.Fatal("unavailable block exposed by read-only accessor")
 	}
 	if _, ok := s.Block("Offensive"); ok {
 		t.Fatal("overlay invented optional struct presence")

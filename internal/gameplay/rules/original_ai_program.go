@@ -311,17 +311,58 @@ func (r *OriginalAIEffectiveRecord) Elements(key string) []RetailRawField {
 	}
 	return fields
 }
-func (r *OriginalAIEffectiveRecord) Block(key string) (RetailRawField, bool) {
+
+// OriginalAIBlockValues reads immutable scalar strings without exposing the
+// mutable child slices. FirstValue mirrors Block(key).FirstValue(name),
+// including numeric defaults appended by the original constructor.
+type OriginalAIBlockValues struct {
+	field  RetailRawField
+	schema []aiSchemaField
+}
+
+func (b OriginalAIBlockValues) FirstValue(key string) string {
+	present := false
+	for _, f := range b.field.Fields {
+		if f.Key == key {
+			present = true
+			if len(f.Values) > 0 {
+				return f.Values[0]
+			}
+		}
+	}
+	if !present {
+		for _, d := range b.schema {
+			if d.Name == key && constructorNumericZero(d) {
+				return "0"
+			}
+		}
+	}
+	return ""
+}
+
+func constructorNumericZero(d aiSchemaField) bool {
+	return !d.Optional && !d.Repeated && (d.Type == "int" || d.Type == "float")
+}
+
+func (r *OriginalAIEffectiveRecord) BlockValues(key string) (OriginalAIBlockValues, bool) {
 	definition, ok := r.definition(key)
 	if !ok || definition.Repeated || definition.Type != "struct" || !r.available(definition) {
-		return RetailRawField{}, false
+		return OriginalAIBlockValues{}, false
 	}
 	fields := r.values[definition.Name]
 	if len(fields) == 0 {
+		return OriginalAIBlockValues{}, false
+	}
+	return OriginalAIBlockValues{fields[0], definition.Fields}, true
+}
+
+func (r *OriginalAIEffectiveRecord) Block(key string) (RetailRawField, bool) {
+	b, ok := r.BlockValues(key)
+	if !ok {
 		return RetailRawField{}, false
 	}
-	result := cloneRetailFields(fields[:1])[0]
-	result.Fields = originalAIConstructorFields(result.Fields, definition.Fields)
+	result := cloneRetailFields([]RetailRawField{b.field})[0]
+	result.Fields = originalAIConstructorFields(result.Fields, b.schema)
 	return result, true
 }
 func originalAIConstructorFields(fields []RetailRawField, schema []aiSchemaField) []RetailRawField {
@@ -330,7 +371,7 @@ func originalAIConstructorFields(fields []RetailRawField, schema []aiSchemaField
 		present[field.Key] = true
 	}
 	for _, definition := range schema {
-		if !present[definition.Name] && !definition.Optional && !definition.Repeated && (definition.Type == "int" || definition.Type == "float") {
+		if !present[definition.Name] && constructorNumericZero(definition) {
 			fields = append(fields, RetailRawField{Key: definition.Name, Values: []string{"0"}})
 		}
 	}

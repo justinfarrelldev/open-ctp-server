@@ -43,7 +43,7 @@ func (g OriginalGoalPolicy) StrengthPolicy(strategy *rules.OriginalAIEffectiveRe
 	if name == "" {
 		return retail.GoalStrengthPolicy{}, fmt.Errorf("unsupported goal force mode")
 	}
-	block, known := strategy.Block(name)
+	block, known := strategy.BlockValues(name)
 	if !known {
 		return retail.GoalStrengthPolicy{}, fmt.Errorf("active strategy lacks available %s force block", name)
 	}
