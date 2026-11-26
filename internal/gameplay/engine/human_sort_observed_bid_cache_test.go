@@ -10,11 +10,10 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-func TestHumanSortBidInputsOwnMutableDependencies(t *testing.T) {
-	index, river := 2, false
-	k := humanSortBidInputs{
+func bidInputsFixture(index *int, river *bool) humanSortBidInputs {
+	return humanSortBidInputs{
 		actor:   "viewer",
-		players: []Player{{NativeIndex: &index}},
+		players: []Player{{NativeIndex: index}},
 		pin:     RulesPin{Definitions: []byte("original")},
 		runtime: &rules.RuntimeRules{Units: []rules.RuntimeUnitDefinition{{Movement: 3}}},
 		squads:  []retail.AllocationSquad{{Agents: []retail.AllocationAgent{{Executable: true}}}},
@@ -24,9 +23,14 @@ func TestHumanSortBidInputsOwnMutableDependencies(t *testing.T) {
 			Goals:    []NativeSourceGoal{}, CityIDs: []string{}, Geometry: []nativeHumanSortPoint{},
 			Cells: []nativeHumanSortCell{}, Units: []nativeHumanSortUnit{}, Armies: []nativeHumanSortArmy{},
 			Cities: []nativeHumanSortCity{}, Blockers: []nativeHumanSortBlocker{}, Overlays: []nativeHumanSortOverlay{},
-			Explored: []nativeHumanSortFog{{River: &river}}, Advances: []string{},
+			Explored: []nativeHumanSortFog{{River: river}}, Advances: []string{},
 		},
 	}
+}
+
+func TestHumanSortBidInputsOwnMutableDependencies(t *testing.T) {
+	index, river := 2, false
+	k := bidInputsFixture(&index, &river)
 	k.remember([]retail.AllocationBid{{Value: 7}}, nil)
 	hit := k.lookup()
 	if hit == nil || hit.bids[0].Value != 7 {
@@ -52,6 +56,42 @@ func TestHumanSortBidInputsOwnMutableDependencies(t *testing.T) {
 	}
 	if k.lookup() != hit {
 		t.Fatal("restore did not match the original immutable inputs")
+	}
+}
+
+func TestObservedBidReplayAcrossAdjacentSorts(t *testing.T) {
+	first := bidInputsFixture(nil, nil)
+	first.provenance.Callback.EventSerial = 540
+	first.remember(nil, nil)
+	second := bidInputsFixture(nil, nil)
+	second.provenance.Callback.EventSerial = 1009
+	second.remember(nil, nil)
+	if first.lookup() == nil || second.lookup() == nil {
+		t.Fatal("alternating retained sorts evicted each other")
+	}
+	first.provenance.Gold++
+	if first.lookup() != nil {
+		t.Fatal("callback alone admitted edited input")
+	}
+}
+
+func TestHugeHumanSortBidGeometryDetachesInBulk(t *testing.T) {
+	k := bidInputsFixture(nil, nil)
+	k.provenance.Geometry = make([]nativeHumanSortPoint, 9800)
+	for i := range k.provenance.Geometry {
+		k.provenance.Geometry[i] = nativeHumanSortPoint{ID: "tile", X: i % 140, Y: i / 140}
+	}
+	n := testing.AllocsPerRun(2, func() { k.remember(nil, nil) })
+	if k.lookup() == nil {
+		t.Fatal("lossless key not retained")
+	}
+	k.provenance.Geometry[99].X++
+	if k.lookup() != nil {
+		t.Fatal("borrowed coordinates")
+	}
+	t.Logf("%.0f allocations", n)
+	if n > 2000 {
+		t.Fatal("decoded scalar geometry point-by-point")
 	}
 }
 

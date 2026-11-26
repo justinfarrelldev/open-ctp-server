@@ -10,9 +10,9 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-// One immutable entry, not a scheduler receipt. Contending games can only
-// evict a result. No locks span live validation or the cold bid computation.
-var lastHumanSortBids atomic.Pointer[humanSortObservedBids]
+// Established turns alternate the previous and current Sort during replay.
+// Contending games can evict either immutable result; a miss is always safe.
+var recentHumanSortBids atomic.Pointer[[2]*humanSortObservedBids]
 
 type humanSortObservedBids struct {
 	inputs    humanSortBidInputs
@@ -34,9 +34,12 @@ type humanSortBidInputs struct {
 }
 
 func (k humanSortBidInputs) lookup() *humanSortObservedBids {
-	e := lastHumanSortBids.Load()
-	if e != nil && e.inputs.provenance.Callback == k.provenance.Callback && reflect.DeepEqual(e.inputs, k) {
-		return e
+	if entries := recentHumanSortBids.Load(); entries != nil {
+		for _, e := range entries {
+			if e != nil && e.inputs.provenance.Callback == k.provenance.Callback && reflect.DeepEqual(e.inputs, k) {
+				return e
+			}
+		}
 	}
 	return nil
 }
@@ -49,8 +52,18 @@ func (k humanSortBidInputs) remember(bids []retail.AllocationBid, strengths []re
 	if err != nil || len(raw) > 8<<20 {
 		return
 	}
+	// Geometry contains only public scalar coordinates and immutable strings.
+	// Keep the size bound above on the full key, but don't parse each point
+	// through its strict external-input decoder to own this in-memory value.
+	rest := *k.provenance
+	rest.Geometry = []nativeHumanSortPoint{}
+	raw, err = json.Marshal(&rest)
 	var p NativeSourceHumanSortProvenance
-	if json.Unmarshal(raw, &p) != nil || !reflect.DeepEqual(&p, k.provenance) {
+	if err != nil || json.Unmarshal(raw, &p) != nil {
+		return
+	}
+	p.Geometry = slices.Clone(k.provenance.Geometry)
+	if !reflect.DeepEqual(&p, k.provenance) {
 		return
 	}
 	k.provenance = &p
@@ -68,5 +81,9 @@ func (k humanSortBidInputs) remember(bids []retail.AllocationBid, strengths []re
 		k.squads[i].Agents = slices.Clone(k.squads[i].Agents)
 	}
 	// Both result slices were computed locally; callers only compare their contents.
-	lastHumanSortBids.Store(&humanSortObservedBids{inputs: k, bids: bids, strengths: strengths})
+	entries := [2]*humanSortObservedBids{{inputs: k, bids: bids, strengths: strengths}, nil}
+	if old := recentHumanSortBids.Load(); old != nil {
+		entries[1] = old[0]
+	}
+	recentHumanSortBids.Store(&entries)
 }
