@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"reflect"
+	"slices"
 	"unicode/utf8"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/jsoncopy"
@@ -106,7 +107,33 @@ var ownedSchedulerWorkCopier = jsoncopy.New([]reflect.Type{
 	reflect.TypeFor[*NativeSourceHumanSort](), reflect.TypeFor[NativeSourceHumanSort](),
 	reflect.TypeFor[*NativeSourceMatchSort](), reflect.TypeFor[NativeSourceMatchSort](),
 	reflect.TypeFor[*NativeSourceCallbackReference](), reflect.TypeFor[NativeSourceCallbackReference](),
-}, copyOwnedGoalCounts)
+}, copyOwnedWorkLeaf)
+
+func copyOwnedWorkLeaf(v reflect.Value) (reflect.Value, bool, error) {
+	if v.Type() != reflect.TypeFor[*NativeSourceHumanSortProvenance]() {
+		return copyOwnedGoalCounts(v)
+	}
+	p := v.Interface().(*NativeSourceHumanSortProvenance)
+	if p == nil || len(p.Geometry) == 0 {
+		return reflect.Value{}, false, nil
+	}
+	for _, point := range p.Geometry {
+		if !utf8.ValidString(point.ID) {
+			return reflect.Value{}, false, nil
+		}
+	}
+	// The enclosing work was marshaled and its entire size checked. For these
+	// scalar coordinates the wire round trip is an identity, so decode only the
+	// remaining object. Keep all nested bounds and required-field checks there.
+	rest := *p
+	rest.Geometry = []nativeHumanSortPoint{}
+	out, err := jsoncopy.CodecCopy(reflect.ValueOf(&rest))
+	if err != nil {
+		return reflect.Value{}, true, err
+	}
+	out.Interface().(*NativeSourceHumanSortProvenance).Geometry = slices.Clone(p.Geometry)
+	return out, true, nil
+}
 
 func copyOwnedGoalCounts(v reflect.Value) (reflect.Value, bool, error) {
 	if v.Type() != reflect.TypeFor[nativeSourceGoalCounts]() {
