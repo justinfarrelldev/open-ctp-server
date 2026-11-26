@@ -40,6 +40,10 @@ func archiveNativeSourceMatching(work *NativeSourceSchedulerWork, ref NativeSour
 }
 
 func (v *nativeMatchingWorkValidation) validateHistory() error {
+	return v.validateHistoryWithCache(&retiredFoundings)
+}
+
+func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFoundingCache) error {
 	state, actor, work, r := *v.state, v.actor, v.work, v.runtime
 	if len(work.MatchingHistory) > maxNativeSourceGoals {
 		return ErrNativeSourceFrameUnavailable
@@ -67,7 +71,16 @@ func (v *nativeMatchingWorkValidation) validateHistory() error {
 	}
 	previous := uint64(0)
 	var predecessor *NativeSourceMatchingPass
-	for _, p := range work.MatchingHistory {
+	prefix := retiredFoundingPrefix(work.MatchingHistory)
+	start := 0
+	if cache != nil {
+		start = cache.validatedPrefix(v, prefix)
+	}
+	if start != 0 {
+		predecessor = prefix[start-1]
+		previous = predecessor.Callback.FrameGeneration
+	}
+	for _, p := range work.MatchingHistory[start:] {
 		if p == nil || p.Callback.FrameGeneration <= previous || work.Matching != nil && p.Callback.FrameGeneration >= work.Matching.Callback.FrameGeneration {
 			return ErrNativeSourceFrameUnavailable
 		}
@@ -133,6 +146,9 @@ func (v *nativeMatchingWorkValidation) validateHistory() error {
 		}
 		v.previous, v.prior = p, schedule
 		previous = p.Callback.FrameGeneration
+	}
+	if cache != nil && start < len(prefix) && len(prefix) == len(work.MatchingHistory) {
+		cache.remember(v, prefix)
 	}
 	if work.Matching != nil && work.Matching.RuinFollowup != nil {
 		return validateNativeSourceRuinFollowup(state, actor, work, predecessor, work.Matching, r)

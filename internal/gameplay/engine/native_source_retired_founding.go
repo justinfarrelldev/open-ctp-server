@@ -1,0 +1,137 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"sync"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/replaycache"
+)
+
+// The founding and subsequent retained cycles have one physical writer and no
+// intervening move, sort or independent matching cycle. All kernel inputs in
+// this prefix are in the exact pass records. The live joins are checked below.
+func retiredFoundingPrefix(history []*NativeSourceMatchingPass) []*NativeSourceMatchingPass {
+	for i, p := range history {
+		if p == nil || p.Human || p.Batch != nil || p.Paired != nil || p.Move != nil || p.ClearOnly != nil || p.RuinFollowup != nil || p.NoMatch || p.SelectionBounds != nil {
+			return history[:i]
+		}
+		if i == 0 {
+			if p.Founding == nil || p.Completion != nil {
+				return history[:i]
+			}
+			continue
+		}
+		if i == 8 || p.Completion == nil || p.Completion.FoundingDigest != history[0].Digest || p.Founding != nil || p.NoActionTail != nil {
+			return history[:i]
+		}
+	}
+	return history
+}
+
+type retiredFoundingReplay struct {
+	identity retail.ScheduleIdentity
+	passes   []*NativeSourceMatchingPass
+	deaths   []NativeSourceAgentDeath
+	goalID   string
+	remove   bool
+}
+
+// At most 32 immutable receipts of <=256 KiB serialized input. Looking up a
+// digest only selects a candidate; aliases in the caller are never retained.
+type retiredFoundingCache struct {
+	sync.RWMutex
+	entries [32]*retiredFoundingReplay
+	next    int
+}
+
+var retiredFoundings retiredFoundingCache
+
+func (c *retiredFoundingCache) remember(v *nativeMatchingWorkValidation, prefix []*NativeSourceMatchingPass) {
+	if len(prefix) < 2 || v.founding != prefix[0] {
+		return
+	}
+	first := prefix[0]
+	// Avoid serializing large checkpoints just to discover they are ineligible.
+	for _, p := range prefix {
+		if !replaycache.Eligible(p.Checkpoint, p.Digest) {
+			return
+		}
+	}
+	if tail := first.NoActionTail; tail != nil && (!replaycache.Eligible(tail.BeforeCheckpoint, tail.BeforeDigest) || !replaycache.Eligible(tail.PhysicalCheckpoint, tail.PhysicalDigest)) {
+		return
+	}
+	raw, err := json.Marshal(struct {
+		Passes []*NativeSourceMatchingPass
+		Deaths []NativeSourceAgentDeath
+	}{prefix, v.work.AgentDeaths})
+	if err != nil || len(raw) > 256<<10 {
+		return
+	}
+	owned := cloneNativeSourceSchedulerWork(&NativeSourceSchedulerWork{MatchingHistory: prefix, AgentDeaths: v.work.AgentDeaths})
+	entry := &retiredFoundingReplay{
+		identity: nativeSourceMatchingIdentity(*v.state, v.actor, first.Callback),
+		passes:   owned.MatchingHistory, deaths: owned.AgentDeaths, goalID: v.goalID, remove: v.remove,
+	}
+	c.Lock()
+	c.entries[c.next] = entry
+	c.next = (c.next + 1) % len(c.entries)
+	c.Unlock()
+}
+
+// Return the longest proven prefix. Appending one more cycle must not force
+// earlier cycles through the retail replay again.
+func (c *retiredFoundingCache) validatedPrefix(v *nativeMatchingWorkValidation, prefix []*NativeSourceMatchingPass) int {
+	if len(prefix) < 2 || v.state.AIControl == nil {
+		return 0
+	}
+	first := prefix[0]
+	identity := nativeSourceMatchingIdentity(*v.state, v.actor, first.Callback)
+	c.RLock()
+	entries := c.entries
+	c.RUnlock()
+	var best *retiredFoundingReplay
+	for _, e := range entries {
+		if e == nil || e.identity != identity {
+			continue
+		}
+		n := len(e.passes)
+		if n > len(prefix) || best != nil && n <= len(best.passes) || e.passes[n-1].Digest != prefix[n-1].Digest {
+			continue
+		}
+		if reflect.DeepEqual(e.passes, prefix[:n]) && reflect.DeepEqual(e.deaths, v.work.AgentDeaths) {
+			best = e
+		}
+	}
+	if best == nil {
+		return 0
+	}
+	n := len(best.passes)
+	last := prefix[n-1]
+	// All MatchResources refs in the validated prefix share a turn, round,
+	// invocation and identity. Only serial, generation and cycle advance.
+	// The last ref bounds all clocks; the first may carry an AI-only tail.
+	s := *v.state
+	if validateNativeSourceMatchingReference(s, v.actor, first, v.runtime) != nil || validateNativeSourceMatchingReference(s, v.actor, last, v.runtime) != nil || validateNativeSourceMatchedFoundingOrders(s, v.actor, first) != nil {
+		return 0
+	}
+	if p := v.work.Matching; p != nil && p.Callback.FrameGeneration <= last.Callback.FrameGeneration {
+		return 0
+	}
+	// Exact passes/deaths preserve the kernel predecessor, founding lookup
+	// and removed-squad projection. They do not prove the live policy or
+	// that those dead units/armies are still absent. A failed join is a
+	// miss: the cold path returns the original first validation error.
+	remove, err := nativeSourceCompletionPolicy(context.Background(), s, v.actor, best.goalID, first, v.runtime)
+	if err != nil || remove != best.remove {
+		return 0
+	}
+	deaths, err := validateNativeSourceAgentDeaths(s, v.actor, v.work, v.runtime)
+	if err != nil {
+		return 0
+	}
+	v.founding, v.goalID, v.remove, v.deaths = first, best.goalID, best.remove, deaths
+	return n
+}

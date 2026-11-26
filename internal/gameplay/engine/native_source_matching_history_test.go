@@ -38,8 +38,8 @@ func TestNativeMatchingCompletionHistoryWorkBudget(t *testing.T) {
 		}
 	})
 	t.Logf("%.0f allocs, warmup + five validations %v", alloc, time.Since(start))
-	// Base f2cad04d needs over 6000 allocations for the same captured work.
-	if alloc > 4200 {
+	// 836c1cec replays the retired chain on every callback (2090 allocations).
+	if alloc > 1500 {
 		t.Fatalf("repeated completion validation: %.0f allocations", alloc)
 	}
 }
@@ -97,5 +97,129 @@ func TestNativeMatchingCompletionHistoryRejectsMutableInputs(t *testing.T) {
 				t.Fatal("accepted mutated work at identical revision")
 			}
 		})
+	}
+}
+
+// The receipt is process-local, not ownership. A cloned foreign slot can hit,
+// but identical revision, digest and object addresses cannot hide changed data.
+func TestRetiredFoundingReplayMatchesColdHistory(t *testing.T) {
+	state, actor, work, r := nativeCompletionHistoryCapture(t)
+	var cache retiredFoundingCache
+	validator := func() *nativeMatchingWorkValidation {
+		return &nativeMatchingWorkValidation{state: &state, actor: actor, work: work, runtime: r}
+	}
+	if err := validator().validateHistoryWithCache(&cache); err != nil {
+		t.Fatal(err)
+	}
+	work = cloneNativeSourceSchedulerWork(work)
+	prefix := retiredFoundingPrefix(work.MatchingHistory)
+	if len(prefix) < 2 || cache.validatedPrefix(validator(), prefix) != len(prefix) {
+		t.Fatal("unchanged restored history did not reuse exact records")
+	}
+	first, last := prefix[0], prefix[len(prefix)-1]
+	for _, tc := range []struct {
+		name   string
+		change func() func()
+	}{
+		{"terminal bytes", func() func() { last.Checkpoint[0] ^= 1; return func() { last.Checkpoint[0] ^= 1 } }},
+		{"intermediate callback", func() func() { prefix[1].Callback.EventSerial++; return func() { prefix[1].Callback.EventSerial-- } }},
+		{"physical receipt", func() func() {
+			first.Founding.ArmyID += "x"
+			return func() { first.Founding.ArmyID = first.Founding.ArmyID[:len(first.Founding.ArmyID)-1] }
+		}},
+		{"source goal no longer settlement", func() func() {
+			player, _ := playerByIDValue(state, actor)
+			goals := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Goals
+			for i := range goals {
+				if nativeSourceGoalAllocationID(goals[i]) == last.Completion.GoalID {
+					old := goals[i].TypeID
+					goals[i].TypeID = "GOAL_EXPLORE"
+					return func() { goals[i].TypeID = old }
+				}
+			}
+			t.Fatal("capture missing retained founding goal")
+			return nil
+		}},
+		{"actual schedule identity", func() func() {
+			old := state.Rules.Version
+			state.Rules.Version += "x"
+			return func() { state.Rules.Version = old }
+		}},
+		{"last serial no longer historical", func() func() {
+			frontier := state.NativeSourceTurn.Events
+			old := frontier.NextSerial
+			frontier.NextSerial = last.Callback.EventSerial
+			return func() { frontier.NextSerial = old }
+		}},
+		{"resurrected founder", func() func() {
+			old := state.Armies
+			state.Armies = append(state.Armies, Army{ID: first.Founding.ArmyID})
+			return func() { state.Armies = old }
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			undo := tc.change()
+			defer undo()
+			cold := validator().validateHistoryWithCache(nil)
+			hot := validator().validateHistoryWithCache(&cache)
+			if cold == nil || hot == nil || cold.Error() != hot.Error() {
+				t.Fatalf("hot=%v cold=%v", hot, cold)
+			}
+		})
+	}
+}
+
+func TestRetiredFoundingReplayExtendsValidatedPrefix(t *testing.T) {
+	state, actor, original, r := nativeCompletionHistoryCapture(t)
+	work := cloneNativeSourceSchedulerWork(original)
+	all := work.MatchingHistory
+	if len(retiredFoundingPrefix(all)) < 3 {
+		t.Fatal("missing retained-cycle chain")
+	}
+	// The next callback can append the newly retired pass to the same chain.
+	work.MatchingHistory = all[:2]
+	work.Matching = all[2]
+	var cache retiredFoundingCache
+	validator := func() *nativeMatchingWorkValidation {
+		return &nativeMatchingWorkValidation{state: &state, actor: actor, work: work, runtime: r}
+	}
+	if err := validator().validateHistoryWithCache(&cache); err != nil {
+		t.Fatal(err)
+	}
+	work.MatchingHistory = all
+	work.Matching = original.Matching
+	if got := cache.validatedPrefix(validator(), retiredFoundingPrefix(all)); got != 2 {
+		t.Fatal("replayed unchanged prefix on append")
+	}
+	all[2].Checkpoint[0] ^= 1
+	if err := validator().validateHistoryWithCache(&cache); err == nil {
+		t.Fatal("accepted malformed appended pass")
+	}
+}
+
+func TestSchedulerWorkRechecksRetiredForeignSlot(t *testing.T) {
+	state, actor, w, r := nativeCompletionHistoryCapture(t)
+	// Select another country's frame. The work validator must still inspect
+	// the old owner's history, independently of dispatcher admission.
+	for _, player := range state.Players {
+		if player.ID != actor && player.Controller == ControllerHuman {
+			state.NativeSourceTurn.Actor = player.ID
+			break
+		}
+	}
+	if state.NativeSourceTurn.Actor == actor {
+		t.Fatal("capture lacks another country")
+	}
+
+	if err := validateNativeSourceSchedulerWork(state, r); err != nil {
+		t.Fatal(err)
+	}
+	last := w.MatchingHistory[len(w.MatchingHistory)-1]
+	last.Checkpoint[len(last.Checkpoint)-1] ^= 1 // same pointer, digest, generation and revision
+	v := nativeMatchingWorkValidation{state: &state, actor: actor, work: w, runtime: r}
+	cold := v.validateHistoryWithCache(nil)
+	hot := validateNativeSourceSchedulerWork(state, r)
+	if cold == nil || hot == nil || hot.Error() != cold.Error() {
+		t.Fatalf("foreign corruption: hot=%v cold=%v", hot, cold)
 	}
 }
