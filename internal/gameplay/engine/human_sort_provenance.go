@@ -521,11 +521,12 @@ func nativeSourceHumanObservedBid(ctx context.Context, observation State, visibl
 	}
 	switch {
 	case goal.Evaluation.Explore != nil:
-		_, known, err := nativeSourceExplorePrepared(ctx, preparedRoute(), true)
+		route := preparedRoute()
+		_, known, err := nativeSourceExplorePrepared(ctx, route, true)
 		if err != nil || !known {
 			return bid, fresh, err
 		}
-		from, ok := tileByID(observation, unit.TileID)
+		from, ok := route.explorationTile(ctx, unit.TileID)
 		if !ok {
 			return bid, fresh, ErrNativeSourceFrameUnavailable
 		}

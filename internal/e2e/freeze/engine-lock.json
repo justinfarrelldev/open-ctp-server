@@ -1327,7 +1327,7 @@
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance.go",
-      "sha256": "ac948832e61ba9b8332b11214cfb15ab1bc0c17cbe137ebc8fb3a934f60a1c97"
+      "sha256": "eeee8a10db34a55000d7db7079dd322efd6071b44962ff40980a73decb36d00f"
     },
     {
       "path": "internal/gameplay/engine/human_sort_provenance_event.go",
@@ -2123,7 +2123,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_bid.go",
-      "sha256": "3c01003a995ae6f29f2d4b82dedbbcfb01b2c55c3de8165b0fa83f8ea9b485c9"
+      "sha256": "ecb3f2a324b463dca244d6f5b33c69cb257dd018cab4f03365af33cb61e314be"
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_decision.go",

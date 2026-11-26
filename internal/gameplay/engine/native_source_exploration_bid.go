@@ -111,7 +111,7 @@ func nativeSourceExplorePrepared(ctx context.Context, route *preparedMovementRou
 	// the same ownership and movement checks. This shortcut never chooses a
 	// physical move and only executes within an immutable background replay.
 	if reachabilityOnly && ctx == context.Background() {
-		if admitted, err := nativeExploreStepAllowed(state, r, *unit, step); err == nil && admitted {
+		if admitted, err := route.exploreStepAllowed(ctx, *unit, step); err == nil && admitted {
 			return step, true, nil
 		}
 	}
@@ -192,10 +192,20 @@ func nativeSourceExplorePrepared(ctx context.Context, route *preparedMovementRou
 }
 
 func nativeExploreStepAllowed(state State, r *rules.RuntimeRules, unit Unit, step Tile) (bool, error) {
+	route := preparedMovementRoute{state: state, runtime: r}
+	return route.exploreStepAllowed(context.Background(), unit, step)
+}
+
+func (route *preparedMovementRoute) exploreStepAllowed(ctx context.Context, unit Unit, step Tile) (bool, error) {
 	if step.OwnerID != "" && step.OwnerID != unit.OwnerID {
 		return false, nil
 	}
-	cost, known := terrainCost(state, r, step.ID)
+	tile, known := route.explorationTile(ctx, step.ID)
+	if !known {
+		return false, nil
+	}
+	r := route.runtime
+	cost, known := terrainCostAtTile(route.state, r, tile)
 	if !known {
 		return false, nil
 	}
