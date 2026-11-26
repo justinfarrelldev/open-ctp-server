@@ -64,7 +64,8 @@ func (session *nativeSourceResolutionSession) sliderPolicy() (*NativeParticipant
 	}
 	s := session.state
 	kind := s.NativeSourceTurn.Events.Current.Callback
-	if _, err := validateNativeSourceSliders(*s, session.actor, kind); err != nil {
+	ref, err := validateNativeSourceSliders(*s, session.actor, kind)
+	if err != nil {
 		return nil, false, err
 	}
 	player, _ := playerByIDValue(*s, session.actor)
@@ -98,7 +99,7 @@ func (session *nativeSourceResolutionSession) sliderPolicy() (*NativeParticipant
 			return nil, err == nil, err
 		}
 	}
-	admitted, err := requestNativeSourcePolicy(*s, session.actor, session.command, session.runtime, session.sources, session.purpose)
+	admitted, err := session.requestEconomicPolicy(ref)
 	if err != nil {
 		return nil, false, err
 	}

@@ -59,7 +59,8 @@ func (session *nativeSourceResolutionSession) readinessPolicy() (*NativeParticip
 		return nil, false, err
 	}
 	s := session.state
-	if _, err := validateNativeSourceReadiness(*s, session.actor); err != nil {
+	ref, err := validateNativeSourceReadiness(*s, session.actor)
+	if err != nil {
 		return nil, false, err
 	}
 	player, _ := playerByIDValue(*s, session.actor)
@@ -76,7 +77,7 @@ func (session *nativeSourceResolutionSession) readinessPolicy() (*NativeParticip
 	if session.runtime.NativeReadiness == nil || nation.NativeEconomy == nil || nation.NativeEconomy.Readiness == nil {
 		return nil, false, nil
 	}
-	admitted, err := requestNativeSourcePolicy(*s, session.actor, session.command, session.runtime, session.sources, session.purpose)
+	admitted, err := session.requestEconomicPolicy(ref)
 	if err != nil {
 		return nil, false, err
 	}

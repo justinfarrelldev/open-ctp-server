@@ -916,6 +916,16 @@ func requestNativeSourcePolicy(state State, actor string, command *Command, runt
 	return scope.requestPolicy(command, runtime, sources, purpose)
 }
 
+// Called immediately after Readiness or Sliders admitted this callback. Only
+// synchronous roster/rules reads may intervene. The factory is still a trust
+// boundary: requestNativeParticipantBody checks its result against the live frame.
+func (s *nativeSourceResolutionSession) requestEconomicPolicy(ref NativeSourceCallbackReference) (*NativeParticipantProgressAdmission, error) {
+	if s.sources.PrepareNativeParticipantProgress == nil || s.state.AIControl == nil {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	return (nativeSourceCallbackScope{state: s.state, ref: ref}).requestPolicy(s.command, s.runtime, s.sources, s.purpose)
+}
+
 func (scope nativeSourceCallbackScope) requestPolicy(command *Command, runtime *rules.RuntimeRules, sources Sources, purpose nativeParticipantProgressPurpose) (*NativeParticipantProgressAdmission, error) {
 	state, ref := *scope.state, scope.ref
 	cursor, err := nativeParticipantCursorFor(state, ref.Actor, runtime)
