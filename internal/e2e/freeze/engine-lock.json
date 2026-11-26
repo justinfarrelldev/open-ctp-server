@@ -1295,7 +1295,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "50f6e21573c09c9bb1cf924b0818731fc934f1af6676ff36d04cf8515b0cf03f"
+      "sha256": "88d1426ccd77134e1a0d16a9ef0f6d10bb6dbb2c69ce83800d6291d8d70be85a"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -2787,7 +2787,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_tile_batch.go",
-      "sha256": "b6521bc412103482e4167a75e29966ee497ce93c8697df7437582f8ae58a0e61"
+      "sha256": "7c84f2d93f04514e6345abf2003f72d10f2df2cc8e541bea0f222e55fb7b7146"
     },
     {
       "path": "internal/gameplay/engine/owner_production_cadence.go",

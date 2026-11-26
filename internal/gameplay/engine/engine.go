@@ -2126,14 +2126,10 @@ func cloneStateForNormalization(state State) State {
 			state.Overlays[index].NativeConnectivity = &value
 		}
 	}
-	state.Tiles = append([]Tile(nil), state.Tiles...)
-	for index := range state.Tiles {
-		state.Tiles[index].NativeEnvironment = cloneNativeCellEnvironment(state.Tiles[index].NativeEnvironment)
-		state.Tiles[index].NativeCellObjects = cloneNativeCellObjects(state.Tiles[index].NativeCellObjects)
-		if state.Tiles[index].Ruin != nil {
-			ruin := *state.Tiles[index].Ruin
-			state.Tiles[index].Ruin = &ruin
-		}
+	if len(state.Tiles) == 0 {
+		state.Tiles = nil
+	} else {
+		state.Tiles = cloneTileBatch(state.Tiles)
 	}
 	state.Units = append([]Unit(nil), state.Units...)
 	for index := range state.Units {

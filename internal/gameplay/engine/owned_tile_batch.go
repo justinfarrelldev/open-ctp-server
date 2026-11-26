@@ -13,39 +13,54 @@ func copyOwnedTileBatch(v reflect.Value) (reflect.Value, bool, error) {
 	if src == nil {
 		return v, true, nil
 	}
-	var envN, catN, costN, invN, objN, ruinN int
 	for i := range src {
 		t := &src[i]
 		if !validTileText(t.ID, t.OwnerID, t.GoodID, t.InfluenceCityID, t.Terrain) {
 			return reflect.Value{}, false, nil
 		}
 		if e := t.NativeEnvironment; e != nil {
-			envN++
 			if !validTileText(e.Version, e.TileID, e.TerrainID, e.RulesHash) {
 				return reflect.Value{}, false, nil
 			}
 			if e.Categories != nil {
-				catN++
 				if !utf8.ValidString(e.Categories.Version) {
 					return reflect.Value{}, false, nil
 				}
-			}
-			if e.TerrainMoveCost != nil {
-				costN++
 			}
 		}
 		if p := t.NativeCellObjects; p != nil {
 			if !copyableCellInventory(p) {
 				return reflect.Value{}, false, nil
 			}
+		}
+		if t.Ruin != nil {
+			if !utf8.ValidString(t.Ruin.Profile) {
+				return reflect.Value{}, false, nil
+			}
+		}
+	}
+	return reflect.ValueOf(cloneTileBatch(src)), true, nil
+}
+
+func cloneTileBatch(src []Tile) []Tile {
+	var envN, catN, costN, invN, objN, ruinN int
+	for i := range src {
+		t := &src[i]
+		if e := t.NativeEnvironment; e != nil {
+			envN++
+			if e.Categories != nil {
+				catN++
+			}
+			if e.TerrainMoveCost != nil {
+				costN++
+			}
+		}
+		if p := t.NativeCellObjects; p != nil {
 			invN++
 			objN += len(p.Objects)
 		}
 		if t.Ruin != nil {
 			ruinN++
-			if !utf8.ValidString(t.Ruin.Profile) {
-				return reflect.Value{}, false, nil
-			}
 		}
 	}
 	dst := make([]Tile, len(src))
@@ -78,7 +93,7 @@ func copyOwnedTileBatch(v reflect.Value) (reflect.Value, bool, error) {
 			t.Ruin = takeTileLeaf(&ruins, *t.Ruin)
 		}
 	}
-	return reflect.ValueOf(dst), true, nil
+	return dst
 }
 
 func validTileText(values ...string) bool {

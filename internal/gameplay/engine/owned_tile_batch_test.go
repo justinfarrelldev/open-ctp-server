@@ -8,6 +8,23 @@ import (
 
 // A new field can introduce a pointer, codec, or JSON omission rule. Review
 // the bulk path when these wire shapes change instead of silently sharing it.
+func TestNormalizationClonesNativeTileStorageInBulk(t *testing.T) {
+	tiles := make([]Tile, 256)
+	for i := range tiles {
+		tiles[i].NativeCellObjects = &NativeCellObjects{TileID: "invalid-\xff"}
+		tiles[i].NativeEnvironment = &NativeCellEnvironment{}
+	}
+	run := func() {
+		cp := cloneStateForNormalization(State{Tiles: tiles})
+		if cp.Tiles[0].NativeCellObjects.TileID != tiles[0].NativeCellObjects.TileID || cp.Tiles[0].NativeCellObjects.Objects == nil || cp.Tiles[0].NativeCellObjects == tiles[0].NativeCellObjects {
+			t.Fatal("changed normalization semantics")
+		}
+	}
+	if n := testing.AllocsPerRun(5, run); n > 16 {
+		t.Fatalf("normalization tile clone allocated %.0f times", n)
+	}
+}
+
 func TestOwnedTileBatchFieldInventory(t *testing.T) {
 	for typ, n := range map[reflect.Type]int{reflect.TypeFor[Tile](): 13, reflect.TypeFor[NativeCellEnvironment](): 8, reflect.TypeFor[NativeCellCategories](): 7, reflect.TypeFor[NativeCellObjects](): 4, reflect.TypeFor[NativeCellObject](): 2, reflect.TypeFor[Ruin](): 3} {
 		if typ.NumField() != n {
