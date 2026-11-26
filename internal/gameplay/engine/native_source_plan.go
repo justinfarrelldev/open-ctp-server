@@ -345,7 +345,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			}
 			continue
 		}
-		if handled, err := session.runValidatedFIFOHandler(current.Callback, read); handled {
+		if handled, err := session.runValidatedFIFOHandler(current.Callback, read, uninterrupted); handled {
 			if err != nil {
 				return nil, err
 			}
@@ -404,7 +404,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				return nil, err
 			}
 		case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackFinishMove, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders:
-			if err := session.runNativeSourceMovePrefix(); err != nil {
+			if err := session.runNativeSourceMovePrefix(uninterrupted); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackClearOrders, NativeSourceCallbackSettleOrder:
@@ -427,7 +427,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			var err error
 			switch {
 			case current.Kind == NativeSourceEventBeginScheduler:
-				decision, err = session.runSchedulerMatchingPrefix(read)
+				decision, err = session.runSchedulerMatchingPrefix(read, uninterrupted)
 				if err != nil {
 					return nil, err
 				}

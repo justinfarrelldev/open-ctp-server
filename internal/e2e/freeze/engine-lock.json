@@ -2395,7 +2395,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_motivations.go",
-      "sha256": "78ebc6b234906eb13a7ce16f98d115cb8a2aa72f3557996eee25b365b4f3c7fc"
+      "sha256": "4bc686c7178d65834dfd0da0b8e6f7b88fc82789e4f218606420f5a8d9f5229c"
     },
     {
       "path": "internal/gameplay/engine/native_source_move_batch.go",
@@ -2415,7 +2415,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_move_prefix.go",
-      "sha256": "901374f4211201ee9bfcb985f1842a43d5c292551c5fe0dc22650e9ad3f8903c"
+      "sha256": "c62217e2a82b467a90ce42d42128baf68eb55308119afa6354b31638a208003f"
     },
     {
       "path": "internal/gameplay/engine/native_source_movement_contact.go",
@@ -2479,7 +2479,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_plan.go",
-      "sha256": "26642009d0d9bcaad469704d8239d9910f607632307e375b133274d44b266ab5"
+      "sha256": "b79babb357098d035c2acf6f8404fc199aceaae93b55d6b2885516c82503771d"
     },
     {
       "path": "internal/gameplay/engine/native_source_planning.go",
@@ -2583,7 +2583,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_matching_run.go",
-      "sha256": "6dcd0cb931ef70162ebe1f27bae0d2e5fd3ca31fe2762800e48a3ddb37f0ba55"
+      "sha256": "4ca5487b97777e4e78dc448f15ce5c1a98ac042ecf70657bb2c08232651685ed"
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
@@ -2723,7 +2723,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_validated_fifo.go",
-      "sha256": "97ed842f9f0eff12c7d299e45b76aa30746ba32a66c89dfa6b13a8697b48a2ff"
+      "sha256": "a429b4aa56737ed0e4a32b7d42b5c0406dc42622057b5c1d2051ac32018a070a"
     },
     {
       "path": "internal/gameplay/engine/native_source_vision_scheduler.go",

@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"context"
 	"fmt"
 	"math"
 	"reflect"
@@ -68,10 +67,6 @@ func validateNativeMotivationEvaluation(state State, row NativeDiplomaticPartici
 // the event can be prepared atomically, then its genuine callback cursor walked
 // to PRIMARY. Unknown authorized intelligence is retained as unknown, never
 // converted into global foreign census/ranks or permission to propose.
-func (s *nativeSourceResolutionSession) runDiplomaticPlanningEvents(read callbackInputRead) error {
-	return s.runMotivationsWithStrategy(s != nil && s.ctx == context.Background(), read)
-}
-
 func (s *nativeSourceResolutionSession) runMotivationsWithStrategy(uninterrupted bool, read callbackInputRead) error {
 	if err := s.check(); err != nil {
 		return err

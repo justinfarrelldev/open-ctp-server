@@ -60,7 +60,7 @@ func TestDiplomaticPlanningRunCaptured(t *testing.T) {
 				}
 				err = ref.runStrategicSelectionEvent(callbackNeedsAdmission)
 			}
-			actual := s.runDiplomaticPlanningEvents(callbackNeedsAdmission)
+			actual := s.runMotivationsWithStrategy(s.ctx == context.Background(), callbackNeedsAdmission)
 			if (err != nil) != (mode == "strategy-exhausted") || (actual == nil) != (err == nil) || err != nil && err.Error() != actual.Error() || !reflect.DeepEqual(*s.state, root) {
 				t.Fatal("full world or error differs", err, actual)
 			}

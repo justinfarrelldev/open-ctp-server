@@ -33,6 +33,7 @@ func TestCapturedMoveDispatchPrefix(t *testing.T) {
 		}
 		return &nativeSourceResolutionSession{state: &x.State, ctx: context.Background(), purpose: nativeParticipantExecute, processing: true, actor: x.Actor, command: &x.Command, runtime: r, matchedMove: &nativeSourceMatchedMoveBody{x.Ref, x.Task, x.Unit, x.To}}
 	}
+	t.Run("replaced-context", func(t *testing.T) { checkBorrowedJoinPoll(t, session(), NativeSourceEventMoveArmy) })
 	old, group := session(), session()
 	inputTurn := group.state.NativeSourceTurn
 	inputQueue := inputTurn.Events.Current
@@ -51,7 +52,7 @@ func TestCapturedMoveDispatchPrefix(t *testing.T) {
 		t.Fatal(e)
 	}
 	one(old)
-	if e = group.runNativeSourceMovePrefix(); e != nil {
+	if e = group.runNativeSourceMovePrefix(true); e != nil {
 		t.Fatal(e)
 	}
 	if !reflect.DeepEqual(old.state, group.state) {
@@ -64,7 +65,7 @@ func TestCapturedMoveDispatchPrefix(t *testing.T) {
 	// step must stop at the same publication boundary as the one-event path.
 	borrowed := session()
 	borrowed.ctx = context.WithValue(context.Background(), struct{}{}, 1)
-	if err := borrowed.runNativeSourceMovePrefix(); err != nil {
+	if err := borrowed.runNativeSourceMovePrefix(false); err != nil {
 		t.Fatal(err)
 	}
 	if q := borrowed.state.NativeSourceTurn.Events.Queue; len(q) == 0 || q[0].Kind != NativeSourceEventMoveArmy {
@@ -82,7 +83,7 @@ func TestCapturedMoveDispatchPrefix(t *testing.T) {
 	a, bad := nearLimit(), nearLimit()
 	one(a)
 	want := beginNativeSourceEvent(a.state, a)
-	got := bad.runNativeSourceMovePrefix()
+	got := bad.runNativeSourceMovePrefix(true)
 	if want == nil || got == nil || want.Error() != got.Error() || !reflect.DeepEqual(a.state, bad.state) {
 		t.Fatalf("entry failure: got %v, want %v with identical prior receipt", got, want)
 	}
@@ -96,7 +97,7 @@ func TestCapturedMoveDispatchPrefix(t *testing.T) {
 			s := *saved
 			s.state = &world
 			if grouped {
-				if err := s.runNativeSourceMovePrefix(); err != nil {
+				if err := s.runNativeSourceMovePrefix(true); err != nil {
 					t.Fatal(err)
 				}
 			} else {

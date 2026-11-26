@@ -1,13 +1,11 @@
 package engine
 
-import "context"
-
 // Keep the two consecutive FIFO producers in one detached world. Never pull
 // a physical move, refuel, factory, foreign event or cancellable dispatcher
 // into this transaction. On failure expose just the earlier successful steps,
 // as the ordinary dispatcher would.
-func (s *nativeSourceResolutionSession) runNativeSourceMovePrefix() error {
-	if s.ctx != context.Background() || s.refuelMove.ref.Callback != "" || s.state.NativeSourceTurn.Events.Current.Callback != NativeSourceCallbackMoveOrder {
+func (s *nativeSourceResolutionSession) runNativeSourceMovePrefix(uninterrupted bool) error {
+	if !uninterrupted || s.refuelMove.ref.Callback != "" || s.state.NativeSourceTurn.Events.Current.Callback != NativeSourceCallbackMoveOrder {
 		return s.runNativeSourceMoveEvent()
 	}
 	trial, check, err := s.ownedCallbackTrial()
