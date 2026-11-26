@@ -1,0 +1,9 @@
+# Huge-seven observer preparation (fb8e53f4)
+
+- [x] Profile `ctp470-run.eLSydq` and the `ctp470-run.9hMpSE` command splits. The initial split attributed 0.64 of 0.67 CPU seconds in sight queries to exact world matching. Validation dominates total projection cost and remains unchanged.
+- [x] Compare retail `Vision.cpp` (`Vision::AddVisible`, `Vision::RemoveVisible`) and released `Units.txt` (`VisionRange`). This is read preparation, not a change to source counting, range, LOS, radar or detection.
+- [x] Freeze the pre-change 9,800-cell canonical and AI-input bytes; run new API/observation index tests red before implementation. Keep last own fog record and source slice order, including legacy duplicate-ID rows. Cover unknown roster identity and remote hidden terrain changes.
+- [x] Batch layout verification for fog, avoid unique-ID terrain hash lookups, index sparse visible and remembered rows, and keep current facts gated by the live sight set. Preserve the full ordered scan for dense knowledge and alias/invalid layouts. No new persistent or shared mutable state.
+- [x] Benchmark with `GOMAXPROCS=2`, `-benchtime=400ms -count=3` (medians on shared host; not whole-turn guarantees): warm single-view sight 1.398 → 0.433 ms; four-viewer fog sight 4.003 → 0.211 ms; full fog update 11.170 → 6.754 ms; sparse AI input 8.032 → 5.867 ms.
+- [x] Cross-check first huge-seven human/AI command group against original integrated probe (actor, catalog, command types, canonical SHA-256 at revisions 1/2/7). Full game replay remains the integration gate.
+- [x] Full engine and visibility test binaries from this worktree passed from the main checkout's corresponding package directories with `CTP_ORIGINAL_AI_INSTALLATION=$CTPCLIENT/ctp2` (the worktree does not contain the relative retail fixtures). Targeted sight race run, package vet and diff checks passed. No freeze edits, staging or commit.

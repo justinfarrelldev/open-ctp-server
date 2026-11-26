@@ -457,13 +457,8 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 	// A viewer projection needs only that empire's sight. Fog maintenance still
 	// updates all empires, but a read must not rebuild every other empire's view.
 	// Preserve the old roster gate for inconsistent legacy owner identities.
-	var visible map[string]bool
-	for _, player := range state.Players {
-		if player.ID == playerID {
-			visible = engine.MovementSight(state, playerID, true)
-			break
-		}
-	}
+	memory := viewerFogIndices(state.Fog, playerID)
+	visible, rows := engine.ObserverTileRows(state, playerID, memory)
 	inspectionIDs := make([]string, 0, len(visible))
 	for id := range visible {
 		inspectionIDs = append(inspectionIDs, id)
@@ -471,8 +466,7 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 	if err := inspector.PrepareTileInspections(ctx, inspectionIDs); err != nil {
 		return Projection{}, err
 	}
-	memory := memoryByTile(state.Fog, playerID)
-	planning, err := planningTiles(state, playerID, visible, inspector)
+	planning, err := planningTiles(state, playerID, visible, rows, inspector)
 	if err != nil {
 		return Projection{}, err
 	}
@@ -582,7 +576,8 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 			result.Notifications = append(result.Notifications, notification)
 		}
 	}
-	for index, tile := range state.Tiles {
+	for index, n := range rows {
+		tile := state.Tiles[n]
 		if index%256 == 0 {
 			if err := ctx.Err(); err != nil {
 				return Projection{}, err
@@ -600,7 +595,8 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 			result.Tiles = append(result.Tiles, projected)
 			continue
 		}
-		if observation, ok := memory[tile.ID]; ok {
+		if observationIndex, ok := memory[tile.ID]; ok {
+			observation := &state.Fog[observationIndex]
 			projected := TileProjection{ID: tile.ID, X: tile.X, Y: tile.Y, Terrain: observation.Terrain, River: copyValue(observation.River), GoodID: copyValue(observation.GoodID), Ruin: copyValue(observation.Ruin), OwnerID: copyValue(observation.OwnerID), InfluenceCityID: copyValue(observation.InfluenceCityID), MapOverlays: cloneMapOverlays(observation.MapOverlays), Stale: true, Observed: observation.Turn}
 			applyInspection(&projected, observation.Inspection)
 			result.Tiles = append(result.Tiles, projected)
@@ -2734,7 +2730,7 @@ func planningStatus(state engine.State, playerID string) string {
 	return PlanningStatusOpen
 }
 
-func planningTiles(state engine.State, playerID string, visible map[string]bool, inspector *engine.Inspector) (map[string]*TilePlanning, error) {
+func planningTiles(state engine.State, playerID string, visible map[string]bool, rows []int, inspector *engine.Inspector) (map[string]*TilePlanning, error) {
 	result := make(map[string]*TilePlanning)
 	if len(state.Rules.Definitions) == 0 || string(state.Rules.Definitions) == "null" {
 		return result, nil
@@ -2757,7 +2753,8 @@ func planningTiles(state engine.State, playerID string, visible map[string]bool,
 	if err != nil {
 		return nil, err
 	}
-	for _, tile := range state.Tiles {
+	for _, n := range rows {
+		tile := state.Tiles[n]
 		if !visible[tile.ID] {
 			continue
 		}
@@ -2892,15 +2889,7 @@ func (p Projector) viewerPlayerID(viewer events.Viewer) string {
 }
 
 func visibleTiles(state engine.State) map[string]map[string]bool {
-	return visibleTilesFor(state, true)
-}
-
-func visibleTilesFor(state engine.State, includeGlobalRadar bool) map[string]map[string]bool {
-	result := make(map[string]map[string]bool)
-	for _, player := range state.Players {
-		result[player.ID] = engine.MovementSight(state, player.ID, includeGlobalRadar)
-	}
-	return result
+	return engine.FogSightByPlayer(state)
 }
 
 func playerHasGlobalRadar(state engine.State, playerID string) bool {
@@ -2965,11 +2954,11 @@ func citiesByTile(cities []engine.City) map[string]engine.City {
 	}
 	return result
 }
-func memoryByTile(fog []engine.FogObservation, playerID string) map[string]engine.FogObservation {
-	result := make(map[string]engine.FogObservation)
-	for _, observation := range fog {
-		if observation.PlayerID == playerID {
-			result[observation.TileID] = observation
+func viewerFogIndices(fog []engine.FogObservation, playerID string) map[string]int {
+	result := make(map[string]int)
+	for i := range fog {
+		if fog[i].PlayerID == playerID {
+			result[fog[i].TileID] = i
 		}
 	}
 	return result

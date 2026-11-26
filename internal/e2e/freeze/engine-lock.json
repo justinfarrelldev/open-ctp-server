@@ -1391,7 +1391,7 @@
     },
     {
       "path": "internal/gameplay/engine/movement_sight.go",
-      "sha256": "1128f2f97ca92fce36148d44470aaa0263edee8558af2bbf71af4eea22b920db"
+      "sha256": "c7cde494324cf770acc269ac119c76437a8aed6dbb1cf03e4fad38ca427bfcb0"
     },
     {
       "path": "internal/gameplay/engine/movement_spatial_index.go",
@@ -3771,7 +3771,7 @@
     },
     {
       "path": "internal/gameplay/visibility/route_navigation.go",
-      "sha256": "203580dd1e9cc8c4afd71cb101bcfac9f548f2b73a9f74dd061ea61766427dd9"
+      "sha256": "d1bc0dbc9beb1bb2e8fbc7114798fcb20fbe28555ca2e4b650077a491d541866"
     },
     {
       "path": "internal/gameplay/visibility/route_preview.go",
@@ -3803,7 +3803,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "865e37fef3c237ca96cf668e79c2ec7462aad7077fb472941dc48514896226ca"
+      "sha256": "1643dd200554e68fb93577bf45cbfd4eb3e9791f20203333f636d93c3468473c"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

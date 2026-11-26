@@ -3,6 +3,7 @@ package engine
 import (
 	"encoding/binary"
 	"math"
+	"sort"
 	"strings"
 	"sync"
 
@@ -62,7 +63,65 @@ func newSightCache(capacity int) *sightCache {
 }
 
 func (c *sightCache) query(state State, player string, globalRadar bool) map[string]bool {
-	world := c.world(state, sightOverrides(state))
+	return c.world(state, sightOverrides(state)).query(state, player, globalRadar)
+}
+
+// FogSightByPlayer prepares the exact layout once for a single fog boundary.
+// Each viewer still has independent sources, radar grants and caller-owned output.
+func FogSightByPlayer(state State) map[string]map[string]bool {
+	result := make(map[string]map[string]bool, len(state.Players))
+	if len(state.Players) == 0 {
+		return result
+	}
+	world := movementSightCache.world(state, sightOverrides(state))
+	for _, p := range state.Players {
+		result[p.ID] = world.query(state, p.ID, true)
+	}
+	return result
+}
+
+// ObserverTileRows indexes the current and remembered tile IDs in canonical slice
+// order. The caller supplies only this player's fog. Memory admits a row, never
+// current inspection, movement facts, or an occupant.
+func ObserverTileRows(state State, player string, memory map[string]int) (map[string]bool, []int) {
+	var world *sightWorld
+	visible := map[string]bool{}
+	for _, p := range state.Players {
+		if p.ID == player {
+			world = movementSightCache.world(state, sightOverrides(state))
+			visible = world.query(state, player, true)
+			break
+		}
+	}
+	if len(visible) == 0 && len(memory) == 0 {
+		return visible, nil
+	}
+	rows := make([]int, 0, min(len(state.Tiles), max(len(visible), len(memory))))
+	// Unique IDs suffice: coordinate aliases remain distinct rows. For dense
+	// knowledge a linear pass costs less than sorting most of the board.
+	if world != nil && len(world.byID) == len(state.Tiles) && len(visible)+len(memory) < len(state.Tiles)/4 {
+		for id := range visible {
+			rows = append(rows, world.byID[id])
+		}
+		for id := range memory {
+			if index, ok := world.byID[id]; ok && !visible[id] {
+				rows = append(rows, index)
+			}
+		}
+		sort.Ints(rows)
+	} else {
+		for i := range state.Tiles {
+			id := state.Tiles[i].ID
+			_, remembered := memory[id]
+			if visible[id] || remembered {
+				rows = append(rows, i)
+			}
+		}
+	}
+	return visible, rows
+}
+
+func (world *sightWorld) query(state State, player string, globalRadar bool) map[string]bool {
 	if world == nil {
 		return map[string]bool{}
 	}
@@ -163,16 +222,23 @@ func (w *sightWorld) matches(state State, overrides map[string]sightOverride) bo
 	if w.grid != nil && *state.Topology != *w.grid {
 		return false
 	}
-	for i, tile := range state.Tiles {
-		cell := w.cells[i]
+	unique := len(w.byID) == len(w.cells)
+	for i := range state.Tiles {
+		tile := &state.Tiles[i]
+		cell := &w.cells[i]
 		if tile.ID != cell.id || tile.X != cell.x || tile.Y != cell.y {
 			return false
 		}
 		// Verified ID order makes the cached first-ID index valid here, including
 		// legacy duplicate IDs. Never use a last-write terrain map.
-		forest := state.Tiles[w.byID[cell.id]].Terrain == TerrainForest
-		if override, exists := overrides[cell.id]; exists && override.applies {
-			forest = override.forest
+		forest := tile.Terrain == TerrainForest
+		if !unique {
+			forest = state.Tiles[w.byID[cell.id]].Terrain == TerrainForest
+		}
+		if len(overrides) > 0 {
+			if override := overrides[cell.id]; override.applies {
+				forest = override.forest
+			}
 		}
 		if forest != cell.forest {
 			return false

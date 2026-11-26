@@ -39,8 +39,8 @@ func ProjectRouteNavigation(ctx context.Context, state engine.State, viewer stri
 	if err != nil {
 		return Projection{}, err
 	}
-	visible := engine.MovementSight(state, viewer, true)
-	planning, err := planningTiles(state, viewer, visible, inspector)
+	visible, rows := engine.ObserverTileRows(state, viewer, nil)
+	planning, err := planningTiles(state, viewer, visible, rows, inspector)
 	if err != nil {
 		return Projection{}, err
 	}
@@ -51,15 +51,14 @@ func ProjectRouteNavigation(ctx context.Context, state engine.State, viewer stri
 			return Projection{}, err
 		}
 	}
-	for i, tile := range state.Tiles {
+	for i, n := range rows {
+		tile := state.Tiles[n]
 		if i%256 == 0 {
 			if err := ctx.Err(); err != nil {
 				return Projection{}, err
 			}
 		}
-		if visible[tile.ID] {
-			result.Tiles = append(result.Tiles, TileProjection{ID: tile.ID, X: tile.X, Y: tile.Y, Planning: planning[tile.ID]})
-		}
+		result.Tiles = append(result.Tiles, TileProjection{ID: tile.ID, X: tile.X, Y: tile.Y, Planning: planning[tile.ID]})
 	}
 	for i, unit := range state.Units {
 		if i%256 == 0 {
