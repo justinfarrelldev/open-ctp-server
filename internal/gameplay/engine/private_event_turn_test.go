@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"math"
 	"reflect"
 	"testing"
 
@@ -33,6 +34,21 @@ func TestPrivateMatchingFirstWriterTransfersIdleSlot(t *testing.T) {
 	got := b.writerTurn(h)
 	if got.Scheduler.Slots[31].Work != h.Scheduler.Slots[31].Work || got.Scheduler.Slots[1].Work == h.Scheduler.Slots[1].Work {
 		t.Fatal("first cycle did not split idle/selected ownership")
+	}
+}
+
+func TestPrivateEventWriterPreservesSignedSettlementValue(t *testing.T) {
+	h := &NativeSourceTurnState{Scheduler: newNativeSourceScheduler()}
+	negativeZero := math.Copysign(0, -1)
+	for _, i := range []int{0, 1} {
+		h.Scheduler.Slots[i].Goals = []NativeSourceGoal{{SettlementValue: &negativeZero}}
+	}
+	next := privateEventWriterSelecting(h, 0)
+	for _, i := range []int{0, 1} {
+		got := next.Scheduler.Slots[i].Goals[0].SettlementValue
+		if got == nil || math.Float64bits(*got) != math.Float64bits(negativeZero) {
+			t.Fatalf("slot %d lost negative zero", i)
+		}
 	}
 }
 

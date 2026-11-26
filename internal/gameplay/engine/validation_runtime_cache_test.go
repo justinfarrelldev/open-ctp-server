@@ -81,15 +81,21 @@ func TestStandaloneValidationAndInspectionBorrowVerifiedGraph(t *testing.T) {
 // writable rule graph. Even unavailable observations still check the pin.
 func TestOwnSourceObservationsDoNotCopyCompiledRules(t *testing.T) {
 	s := validationRulesFixture(t)
-	for name, read := range map[string]func(){
-		"freight":       func() { _, _, _ = OwnNativeFreight(s, "player-a") },
-		"advance-cost":  func() { _, _, _ = SourceAdvanceKnowledgeCost(s, "player-a") },
-		"empire-bounds": func() { _, _, _ = OwnNativeSourceEmpireBounds(s, "player-a") },
-		"matching-task": func() { _, _ = currentNativeSourceMatchingTask(s, "player-a", nil) },
+	for name, read := range map[string]func(State) error{
+		"freight":       func(s State) error { _, _, err := OwnNativeFreight(s, "player-a"); return err },
+		"advance-cost":  func(s State) error { _, _, err := SourceAdvanceKnowledgeCost(s, "player-a"); return err },
+		"empire-bounds": func(s State) error { _, _, err := OwnNativeSourceEmpireBounds(s, "player-a"); return err },
+		"matching-task": func(s State) error { _, err := currentNativeSourceMatchingTask(s, "player-a", nil); return err },
 	} {
 		t.Run(name, func(t *testing.T) {
-			if n := testing.AllocsPerRun(10, read); n > 3 {
+			if n := testing.AllocsPerRun(10, func() { _ = read(s) }); n > 3 {
 				t.Fatalf("warm observation allocated %.0f times", n)
+			}
+			bad := s
+			bad.Rules.ContentHash = string(bytes.Repeat([]byte{'0'}, 64))
+			_, want := rules.CompileRuntime(bad.Rules.Definitions, bad.Rules.ContentHash)
+			if got := read(bad); want == nil || got == nil || got.Error() != want.Error() {
+				t.Fatalf("rebound pin: got %v, want %v", got, want)
 			}
 		})
 	}
