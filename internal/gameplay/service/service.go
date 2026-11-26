@@ -233,7 +233,12 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	if aggregate.Revision != request.ExpectedRevision {
 		return Result{}, codedError(409, "revision_conflict", "gameplay revision is stale")
 	}
-	state, err := engine.DecodeCanonicalStateJSON(aggregate.CanonicalStateJSON)
+	var state engine.State
+	if s.batch != nil {
+		state, err = s.batch.readOwned(request.GameID)
+	} else {
+		state, err = engine.DecodeCanonicalStateJSON(aggregate.CanonicalStateJSON)
+	}
 	if err != nil {
 		return Result{}, commandError(422, "gameplay state is invalid")
 	}

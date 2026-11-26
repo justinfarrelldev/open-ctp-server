@@ -8,6 +8,19 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
+// CloneCanonicalState gives a transaction-local reader the same owned,
+// normalized JSON fields as a restored world, without serializing it. Denied
+// trial graphs are not committed frontiers and cannot become input here.
+func CloneCanonicalState(state State) (State, error) {
+	if state.NativeSourcePreflight {
+		return State{}, ErrNativeSourceFrameUnavailable
+	}
+	if state.NativePhysicalOrderError != nil {
+		return State{}, state.NativePhysicalOrderError
+	}
+	return canonicalClone(state)
+}
+
 // cloneOwnedState retains full validation BEFORE copying/normalization. The
 // shared copier is ownership/JSON representation only, never state admission.
 // Apply's second post-verifier validation remains independently mandatory.

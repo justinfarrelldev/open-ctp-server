@@ -21,6 +21,19 @@ type aiCommandBatch struct {
 	writes    *store.CommandBatch
 }
 
+func (b *aiCommandBatch) readOwned(gameID int64) (engine.State, error) {
+	if gameID != b.aggregate.GameID {
+		return engine.State{}, commandError(403, "invalid AI batch scope")
+	}
+	if b.next.Revision != b.aggregate.Revision || b.next.EventSequence != b.aggregate.LastEventSequence {
+		return engine.State{}, codedError(409, "revision_conflict", "AI batch frontier changed")
+	}
+	if b.next.AIControl != nil && b.next.AIControl.GameID != gameID {
+		return engine.State{}, commandError(422, "private AI controller game identity mismatch")
+	}
+	return engine.CloneCanonicalState(b.next)
+}
+
 type BatchedAIDriver struct {
 	service *Service
 	single  *ai.Driver

@@ -2783,7 +2783,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "9eedfa80210dee0dd92d1dd47083f44ddec1d5d69039e87e98bb9c81372fc36b"
+      "sha256": "a81946308adcc13a8186df8a1a230c69115522e83b3d78924a807be590060521"
     },
     {
       "path": "internal/gameplay/engine/owned_tile_batch.go",
@@ -3511,7 +3511,7 @@
     },
     {
       "path": "internal/gameplay/service/ai.go",
-      "sha256": "2963700e727295dddfd0ded171bdd94511b6f92912002e21fe15afb3d11412b3"
+      "sha256": "048d44c890609d400c2b159ebc9eae68034deaa32eddf4d1cec62483d3ce960e"
     },
     {
       "path": "internal/gameplay/service/ai_actor_history.go",
@@ -3519,7 +3519,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_command_batch.go",
-      "sha256": "74c04ca32abe612e5bbe8a132c6fd00d33620d7bb39778dbf256f6be498fcddc"
+      "sha256": "3bc4f1e6129d391245328c78c98aabbf54ef65cd659449c8c976e6cb63aee6df"
     },
     {
       "path": "internal/gameplay/service/ai_history.go",
@@ -3611,7 +3611,7 @@
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "83f4babbe41f468ff6193f84f1cfb431021188518ebecf65790eafa29307b4e0"
+      "sha256": "c4524ed7c67157021d26a2bc19f9aa848c143f12a1cdc8f539fa6d0e9781aa46"
     },
     {
       "path": "internal/gameplay/service/takeover.go",

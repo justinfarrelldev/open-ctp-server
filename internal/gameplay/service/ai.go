@@ -250,20 +250,18 @@ func (g *AIGateway) readAIState(ctx context.Context, gameID int64, playerID stri
 	if parsed, err := strconv.ParseInt(accountID, 10, 64); err != nil || parsed < 1 {
 		return engine.State{}, commandError(400, "AI actor player is invalid")
 	}
-	var raw []byte
 	if batch := g.service.batch; batch != nil {
-		if batch.aggregate.GameID != gameID {
-			return engine.State{}, commandError(403, "invalid AI batch scope")
+		state, err := batch.readOwned(gameID)
+		if canceled := ctx.Err(); canceled != nil {
+			return engine.State{}, canceled
 		}
-		raw = batch.aggregate.CanonicalStateJSON
-	} else {
-		aggregate, err := g.service.store.ReadAggregateContext(ctx, gameID)
-		if err != nil {
-			return engine.State{}, err
-		}
-		raw = aggregate.CanonicalStateJSON
+		return state, err
 	}
-	state, err := engine.DecodeCanonicalStateJSON(raw)
+	aggregate, err := g.service.store.ReadAggregateContext(ctx, gameID)
+	if err != nil {
+		return engine.State{}, err
+	}
+	state, err := engine.DecodeCanonicalStateJSON(aggregate.CanonicalStateJSON)
 	if canceled := ctx.Err(); canceled != nil {
 		return engine.State{}, canceled
 	}
