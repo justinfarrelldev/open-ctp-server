@@ -26,6 +26,31 @@ func TestOriginalGoalCompilerIsSharedWithoutProjectionOrEngineDependency(t *test
 	}
 }
 
+func TestRepeatedOriginalGoalBindingRequiresExactOrders(t *testing.T) {
+	program, public := originalGoalBindingFixture(t)
+	pin := goalpolicy.OrderPin{ContentHash: public.ContentHash, OrderSchemaVersion: public.OrderSchemaVersion, OrderSourceSHA256: public.OrderSourceSHA256, Orders: public.Orders}
+	compile := func() *goalpolicy.OriginalGoalPolicies {
+		p, e := goalpolicy.CompileOriginalGoalPolicies(context.Background(), program, pin)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return p
+	}
+	compile()
+	if n := testing.AllocsPerRun(6, func() { compile() }); n > 4 {
+		t.Fatalf("static goal binding allocated %.0f times", n)
+	}
+	p := compile()
+	*p = goalpolicy.OriginalGoalPolicies{}
+	if _, ok := compile().Goal("GOAL_EXPEL"); !ok {
+		t.Fatal("caller could mutate cached policy header")
+	}
+	pin.Orders[0].ID = "changed"
+	if _, e := goalpolicy.CompileOriginalGoalPolicies(context.Background(), program, pin); e == nil {
+		t.Fatal("reused a changed order with same hash")
+	}
+}
+
 func originalGoalBindingFixture(t *testing.T) (*rules.OriginalAIProgram, visibility.RulesProjection) {
 	t.Helper()
 	files := originalPolicyTestFiles()

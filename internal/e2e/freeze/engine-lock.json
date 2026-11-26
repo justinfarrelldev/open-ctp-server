@@ -2954,8 +2954,12 @@
       "sha256": "60b79b2d49c0b30c352b345814d76b7be314e674c1a3b858dbe4d1c1006c1fee"
     },
     {
+      "path": "internal/gameplay/goalpolicy/binding_cache.go",
+      "sha256": "56c9ca3e56b384ade49423bc9a36e905933f4909d057b8282d0648c66ab401a6"
+    },
+    {
       "path": "internal/gameplay/goalpolicy/goals.go",
-      "sha256": "853f48399f96ebf66123a3be769d9b730e83d0323337f7db0a76a4e63db3b259"
+      "sha256": "52b69e46500e8299a890e226bd4e49408219c39d9f6ad44d052a6eb395cac9cd"
     },
     {
       "path": "internal/gameplay/goalpolicy/strength.go",

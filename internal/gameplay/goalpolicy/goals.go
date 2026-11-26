@@ -149,6 +149,12 @@ func CompileOriginalGoalPolicies(ctx context.Context, program *rules.OriginalAIP
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	cacheable := ctx == context.Background() && len(public.Orders) <= 512
+	if cacheable {
+		if known := cachedGoalBinding(program, public); known != nil {
+			return known, nil
+		}
+	}
 	if program == nil || !originalGoalHashValid(program.ContentHash()) || !originalGoalHashValid(public.ContentHash) || public.OrderSchemaVersion != rules.OriginalOrderSchemaVersion || len(public.Orders) == 0 {
 		return nil, fmt.Errorf("original goal binding lacks pinned catalog/rules/execution order policy")
 	}
@@ -181,6 +187,9 @@ func CompileOriginalGoalPolicies(ctx context.Context, program *rules.OriginalAIP
 		}
 		result.byID[key] = len(result.goals)
 		result.goals = append(result.goals, goal)
+	}
+	if cacheable {
+		rememberGoalBinding(program, public, result)
 	}
 	return result, nil
 }
