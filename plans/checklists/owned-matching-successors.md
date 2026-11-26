@@ -1,0 +1,4 @@
+- [x] Compare captured MoveOrder and six-cycle matching with full detached trials.
+- [x] Restrict sharing to exact, non-escaping producer→consumer edges.
+- [ ] Verify dirty region isolation, codec ingress, poll, factory and partial publication boundaries.
+- [ ] Measure whole-world copy counts, review diff and commit.

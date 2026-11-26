@@ -8,7 +8,8 @@ import (
 	"testing"
 )
 
-func TestCapturedMoveDispatchPrefix(t *testing.T) {
+func capturedMoveOrderSession(t testing.TB) *nativeSourceResolutionSession {
+	t.Helper()
 	path := os.Getenv("CTP_MOVE_ORDER_FRONTIER")
 	if path == "" {
 		t.Skip("requires entered MoveOrder capture")
@@ -17,22 +18,26 @@ func TestCapturedMoveDispatchPrefix(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	session := func() *nativeSourceResolutionSession {
-		var x struct {
-			State                 State
-			Command               Command
-			Ref                   NativeSourceCallbackReference
-			Task, Unit, To, Actor string
-		}
-		if e := json.Unmarshal(b, &x); e != nil {
-			t.Fatal(e)
-		}
-		r, e := runtimeRulesForState(x.State)
-		if e != nil {
-			t.Fatal(e)
-		}
-		return &nativeSourceResolutionSession{state: &x.State, ctx: context.Background(), purpose: nativeParticipantExecute, processing: true, actor: x.Actor, command: &x.Command, runtime: r, matchedMove: &nativeSourceMatchedMoveBody{x.Ref, x.Task, x.Unit, x.To}}
+
+	var x struct {
+		State                 State
+		Command               Command
+		Ref                   NativeSourceCallbackReference
+		Task, Unit, To, Actor string
 	}
+	if e := json.Unmarshal(b, &x); e != nil {
+		t.Fatal(e)
+	}
+	r, e := runtimeRulesForState(x.State)
+	if e != nil {
+		t.Fatal(e)
+	}
+	return &nativeSourceResolutionSession{state: &x.State, ctx: context.Background(), purpose: nativeParticipantExecute, processing: true, actor: x.Actor, command: &x.Command, runtime: r, matchedMove: &nativeSourceMatchedMoveBody{x.Ref, x.Task, x.Unit, x.To}}
+}
+
+func TestCapturedMoveDispatchPrefix(t *testing.T) {
+	session := func() *nativeSourceResolutionSession { return capturedMoveOrderSession(t) }
+	var e error
 	t.Run("replaced-context", func(t *testing.T) { checkBorrowedJoinPoll(t, session(), NativeSourceEventMoveArmy) })
 	old, group := session(), session()
 	inputTurn := group.state.NativeSourceTurn
@@ -116,5 +121,34 @@ func TestCapturedMoveDispatchPrefix(t *testing.T) {
 	t.Logf("allocations for MoveOrder + MoveArmy: %.0f separate, %.0f grouped", single, batch)
 	if q := group.state.NativeSourceTurn.Events.Queue; len(q) == 0 || q[0].Kind != NativeSourceEventMoveUnits {
 		t.Fatal("advanced through physical MoveUnits")
+	}
+}
+
+// The capture begins at MoveOrder, so re-create its producer's admitted world
+// outside the measured callback. Both paths must leave the receipt and army
+// begin flags in that world untouched even on a failed second entry.
+func TestCapturedOwnedMoveSuccessor(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		s := capturedMoveOrderSession(t)
+		if fail {
+			h := s.state.NativeSourceTurn
+			h.Generation = ^uint64(0) - 1
+			h.Events.Current.CallbackFrameGeneration = h.Generation
+		}
+		s, _, err := s.ownedCallbackTrial()
+		if err != nil {
+			t.Fatal(err)
+		}
+		origin := *s.state
+		a, _ := armyByID(&origin, origin.NativeSourceTurn.Events.Current.SubjectID)
+		executed := a.NativeBegin.ExecutedThisTurn
+		old := *s
+		world := origin
+		old.state = &world
+		want := old.runNativeSourceMovePrefix(true)
+		got := s.runOwnedMovePrefix(true)
+		if (got == nil) != (!fail) || (want == nil) != (got == nil) || want != nil && want.Error() != got.Error() || !reflect.DeepEqual(s.state, old.state) || a.NativeBegin.ExecutedThisTurn != executed || &s.state.Tiles[0] != &origin.Tiles[0] {
+			t.Fatal("dirty move result or ownership differs", want, got)
+		}
 	}
 }

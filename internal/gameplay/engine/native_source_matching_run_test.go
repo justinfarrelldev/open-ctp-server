@@ -431,3 +431,35 @@ func TestMatchingRunRejectsInvalidSchedulerHistory(t *testing.T) {
 		t.Fatal("rebound stored BeginScheduler writer", err)
 	}
 }
+
+func TestMatchingSuccessorKeepsOnlyOwnedColdRows(t *testing.T) {
+	s := unrankedMatchingFixture(t)
+	// Not a codec fixed point. Merely running in Background cannot authorize sharing at ingress.
+	s.state.AchievedFeatIDs = []string{}
+	raw := s.state.Tiles
+	d, err := s.runMatchingPrefix()
+	if err != nil || d == nil || d.positive || d.task != nil || d.ref.MatchCycle != 5 {
+		t.Fatal(d, err)
+	}
+	cold := s.state.Tiles
+	if &raw[0] == &cold[0] || s.state.AchievedFeatIDs != nil {
+		t.Fatal("unowned or unnormalized ingress")
+	}
+	raw[0].Pollution++
+	if raw[0].Pollution == cold[0].Pollution {
+		t.Fatal("escaped input alias")
+	}
+	ref := *s
+	world := *s.state
+	ref.state = &world
+	if a, err := ref.runUnrankedMatchingCycle(); a != nil || err != nil {
+		t.Fatal(a, err)
+	}
+	old := s.state.NativeSourceTurn
+	if a, err := s.finishOwnedMatchingDecision(); a != nil || err != nil {
+		t.Fatal(a, err)
+	}
+	if &cold[0] != &s.state.Tiles[0] || s.state.NativeSourceTurn == old || !reflect.DeepEqual(s.state, ref.state) {
+		t.Fatal("expected only a turn fork and identical committed result")
+	}
+}

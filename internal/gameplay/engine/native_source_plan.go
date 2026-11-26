@@ -237,7 +237,10 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 	// or a borrowed context starts a new read epoch.
 	nextFIFOAdmitted := true
 	var finishedPrivateWriter *NativeSourceTurnState
+	var matchedMoveProducer *NativeSourceTurnState
 	for {
+		moveProducer := matchedMoveProducer
+		matchedMoveProducer = nil
 		priorWriter := finishedPrivateWriter
 		finishedPrivateWriter = nil
 		uninterrupted := ctx == context.Background() && session.ctx == context.Background()
@@ -253,6 +256,9 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 		if frontier.SelectedActor != actor || frontier.Pause == NativeSourcePauseAwaitOutcome || NativeSourceProposalWaiting(*state, actor) {
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
+		// MoveOrder entry writes only the turn. Never carry ownership past a
+		// different queue head, poll, handler, or factory.
+		ownedMoveOrder := uninterrupted && moveProducer == state.NativeSourceTurn && frontier.Current == nil && len(frontier.Queue) > 0 && frontier.Queue[0].Kind == NativeSourceEventMoveOrder
 		var entered *NativeSourceTurnState
 		if frontier.Current == nil {
 			// An accepted ordinary body may leave its physical frame as the
@@ -408,7 +414,11 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				return nil, err
 			}
 		case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackFinishMove, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders:
-			if err := session.runNativeSourceMovePrefix(uninterrupted); err != nil {
+			run := session.runNativeSourceMovePrefix
+			if ownedMoveOrder {
+				run = session.runOwnedMovePrefix
+			}
+			if err := run(uninterrupted); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackClearOrders, NativeSourceCallbackSettleOrder:
@@ -450,6 +460,9 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				if err := session.runNativeSourceMatchedMoveTask(); err != nil {
 					return nil, err
 				}
+				if uninterrupted {
+					matchedMoveProducer = state.NativeSourceTurn
+				}
 				continue
 			case session.matchedFoundingAt(current.Serial):
 				if err := session.runNativeSourceMatchedFoundingTask(); err != nil {
@@ -486,7 +499,11 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				if session.matchedMove != nil {
 					return nil, finishNativeSourceMatchedMoveBody(*state, sources.nativeParticipantProgress)
 				}
-				handled, err := session.runNativeSourceClearOnlyTask()
+				clearTask := session.runNativeSourceClearOnlyTask
+				if uninterrupted {
+					clearTask = session.clearOwnedMatchingDecision
+				}
+				handled, err := clearTask()
 				if err != nil {
 					return nil, err
 				}
@@ -524,7 +541,11 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				}
 				return admitted, nil
 			}
-			admitted, err := session.runUnrankedMatchingCycle()
+			finish := session.runUnrankedMatchingCycle
+			if uninterrupted {
+				finish = session.finishOwnedMatchingDecision
+			}
+			admitted, err := finish()
 			if err != nil || admitted != nil {
 				return admitted, err
 			}

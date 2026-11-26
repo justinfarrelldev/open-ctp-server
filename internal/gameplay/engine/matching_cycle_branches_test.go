@@ -129,3 +129,40 @@ func TestPrivateMatchingCycleKeepsIdleBranches(t *testing.T) {
 		}
 	}
 }
+
+func TestCapturedOwnedMatchingSuccessor(t *testing.T) {
+	path := os.Getenv("CTP_MATCH_CYCLE_FRONTIER")
+	if path == "" {
+		t.Skip("requires six-cycle ProcessSquadChanges capture")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state State
+	if err = json.Unmarshal(raw, &state); err != nil {
+		t.Fatal(err)
+	}
+	r, err := runtimeRulesForState(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &nativeSourceResolutionSession{ctx: context.Background(), state: &state, runtime: r, actor: state.NativeSourceTurn.Actor, purpose: nativeParticipantExecute, processing: true}
+	d, err := s.runMatchingPrefix()
+	if err != nil || d == nil || d.ref.MatchCycle != 5 {
+		t.Fatal("did not reach full captured six-cycle prefix", d, err)
+	}
+	root := *s.state
+	old := *s
+	old.state = &root
+	if a, err := old.runUnrankedMatchingCycle(); err != nil || a != nil {
+		t.Fatal(a, err)
+	}
+	cold := s.state.Tiles
+	if a, err := s.finishOwnedMatchingDecision(); err != nil || a != nil {
+		t.Fatal(a, err)
+	}
+	if !reflect.DeepEqual(s.state, old.state) || &cold[0] != &s.state.Tiles[0] {
+		t.Fatal("final published state or cold branch ownership differs")
+	}
+}

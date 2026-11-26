@@ -1,0 +1,100 @@
+package engine
+
+import (
+	"context"
+	"slices"
+)
+
+// Only the immediate successor of a successfully published owned callback can
+// fork these branches. Its predecessor detached and codec-normalized the whole
+// world and checked the effective runtime. Nothing outside the dispatcher may
+// run between them. This is not an ingress path for restored state.
+type schedulerWrites uint8
+
+const (
+	matchingTaskWrites schedulerWrites = iota + 1
+	finalMatchingWrites
+	moveOrderWrites
+)
+
+func (s *nativeSourceResolutionSession) forkSchedulerSuccessor(writes schedulerWrites) *nativeSourceResolutionSession {
+	if s.checkRoots() != nil || s.ctx != context.Background() || !s.processing || s.state.NativePhysicalOrderError != nil || s.state.AIObservationTrace != nil {
+		return nil
+	}
+	next := *s.state
+	switch writes {
+	case finalMatchingWrites:
+		// Accepted physical continuations have additional private execution roots.
+		if s.combat != nil || s.strategicComplete || s.refuelMove.ref.Callback != "" || s.bombardOrder.ref.Callback != "" {
+			return nil
+		}
+		player, ok := playerByIDValue(next, s.actor)
+		if !ok {
+			return nil
+		}
+		if player.Controller == ControllerAI {
+			// Entrench changes NativeBegin on active armies. Rush and Gaia replace
+			// the economy pointer on a city/nation after cloning its contents.
+			next.Armies = slices.Clone(next.Armies)
+			for i := range next.Armies {
+				if next.Armies[i].OwnerID == s.actor {
+					next.Armies[i].NativeBegin = copyMapValue(next.Armies[i].NativeBegin)
+				}
+			}
+			next.Cities = slices.Clone(next.Cities)
+			next.Nations = slices.Clone(next.Nations)
+		}
+	case moveOrderWrites:
+		cur := next.NativeSourceTurn.Events.Current
+		if cur == nil || cur.Callback != NativeSourceCallbackMoveOrder || s.refuelMove.ref.Callback != "" {
+			return nil
+		}
+		next.Armies = slices.Clone(next.Armies)
+		a, ok := armyByID(&next, cur.SubjectID)
+		if !ok {
+			return nil
+		}
+		a.NativeBegin = copyMapValue(a.NativeBegin)
+	case matchingTaskWrites: // Clear-only probe writes only the matching slot and FIFO.
+	default:
+		return nil
+	}
+	// Scheduler slots can include writer-form empty slices and bounded custom
+	// codecs. Never transfer the turn as if it too were a normalized input.
+	turn, err := copyOwnedSourceTurnFields(next.NativeSourceTurn)
+	if err != nil {
+		return nil
+	}
+	next.NativeSourceTurn = turn
+	trial := *s
+	trial.state = &next
+	return &trial
+}
+
+// Policy may call arbitrary code. Discard an offering speculative branch and
+// enter the original whole-world guard BEFORE invoking that factory.
+func (s *nativeSourceResolutionSession) finishOwnedMatchingDecision() (*NativeParticipantProgressAdmission, error) {
+	if trial := s.forkSchedulerSuccessor(finalMatchingWrites); trial != nil {
+		offer, err := trial.runUnrankedMatchingCycleInTrial()
+		if err != nil {
+			return nil, err
+		}
+		if !offer {
+			*s.state = *trial.state
+			return nil, nil
+		}
+	}
+	return s.runUnrankedMatchingCycle()
+}
+
+func (s *nativeSourceResolutionSession) clearOwnedMatchingDecision() (bool, error) {
+	if trial := s.forkSchedulerSuccessor(matchingTaskWrites); trial != nil {
+		handled, err := trial.runNativeSourceClearOnlyTaskInTrial()
+		if err == nil && handled {
+			*s.state = *trial.state
+			s.clearOnlyTask, s.clearOnlyPrepared = trial.clearOnlyTask, trial.clearOnlyPrepared
+		}
+		return handled, err
+	}
+	return s.runNativeSourceClearOnlyTask()
+}

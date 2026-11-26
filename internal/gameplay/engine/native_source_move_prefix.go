@@ -12,6 +12,20 @@ func (s *nativeSourceResolutionSession) runNativeSourceMovePrefix(uninterrupted 
 	if err != nil {
 		return err
 	}
+	return s.applyMovePrefix(trial, check)
+}
+
+func (s *nativeSourceResolutionSession) runOwnedMovePrefix(uninterrupted bool) error {
+	if uninterrupted {
+		if trial := s.forkSchedulerSuccessor(moveOrderWrites); trial != nil {
+			return s.applyMovePrefix(trial, s.check)
+		}
+	}
+	return s.runNativeSourceMovePrefix(uninterrupted)
+}
+
+func (s *nativeSourceResolutionSession) applyMovePrefix(trial *nativeSourceResolutionSession, check func() error) error {
+	var err error
 	if err = trial.applyMatchedMoveEvent(); err != nil {
 		return err
 	}
