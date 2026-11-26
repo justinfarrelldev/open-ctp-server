@@ -12,25 +12,36 @@ import (
 // strings, integers, booleans and their nullable/ordered aggregates, so its
 // JSON encoding cannot fail. Keep an independent, packed copy instead.
 type guardedWorld struct {
-	tiles []Tile
-	rest  []byte
+	tiles       []Tile
+	rest        []byte
+	checkpoints [][]byte
 }
 
 func captureGuardedWorld(state State, r *rules.RuntimeRules) (guardedWorld, error) {
 	tiles := state.Tiles
 	state.Tiles = nil
+	checkpoints := separateGuardCheckpoints(&state, true)
 	rest, e := nativeWorldRuntimeSnapshot(state, r)
 	if e != nil {
 		return guardedWorld{}, e
 	}
-	return guardedWorld{cloneTileStorage(tiles, true), rest}, nil
+	return guardedWorld{tiles: cloneTileStorage(tiles, true), rest: rest, checkpoints: checkpoints}, nil
 }
 func (g guardedWorld) matches(state State, r *rules.RuntimeRules) (bool, error) {
 	tiles := state.Tiles
 	state.Tiles = nil
+	checkpoints := separateGuardCheckpoints(&state, false)
 	raw, e := nativeWorldRuntimeSnapshot(state, r)
 	if e != nil || !bytes.Equal(raw, g.rest) {
 		return false, e
+	}
+	if len(checkpoints) != len(g.checkpoints) {
+		return false, nil
+	}
+	for i, p := range checkpoints {
+		if !bytes.Equal(p, g.checkpoints[i]) {
+			return false, nil
+		}
 	}
 	if (tiles == nil) != (g.tiles == nil) || len(tiles) != len(g.tiles) {
 		return false, nil

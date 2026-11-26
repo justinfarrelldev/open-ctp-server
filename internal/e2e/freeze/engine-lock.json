@@ -1334,6 +1334,10 @@
       "sha256": "c2da550a734ff4011a5c287d39cee6132a8a7fa4fe40fcbc42f6233b0041a9da"
     },
     {
+      "path": "internal/gameplay/engine/guarded_checkpoints.go",
+      "sha256": "d2669baa86611fed244af4100daa9cf4be59fa091385ae8dc06d101ba7b441de"
+    },
+    {
       "path": "internal/gameplay/engine/human_sort_observed_bid_cache.go",
       "sha256": "8c188302e422946ce71228dbcf1225728b7ee0514f7e89353eb2bef8ec30f443"
     },
@@ -1903,7 +1907,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_snapshot_tiles.go",
-      "sha256": "5aff108b8bffaaaae9deb7ba45a495c3a2e8f559cc3a79e841f9a1814da98764"
+      "sha256": "4f15b59fccdc1d0eeb85aa52a1865dbb30ef3814c545c16c58d98e062deec7d8"
     },
     {
       "path": "internal/gameplay/engine/native_social_policy.go",
