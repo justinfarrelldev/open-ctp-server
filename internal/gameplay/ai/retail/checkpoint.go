@@ -52,14 +52,16 @@ func EncodeSchedule(schedule *Schedule) ([]byte, string, error) {
 	return raw, hex.EncodeToString(sum[:]), nil
 }
 
-var decodedSchedules replaycache.Exact[ScheduleCheckpoint]
+// The year-three validator cycles through 15 distinct 188–191 KiB schedules.
+// Limit the additional window to 4 MiB of raw keys and 16 decoded graphs.
+var decodedSchedules = replaycache.NewTiered[ScheduleCheckpoint](16, 256<<10)
 
 func DecodeSchedule(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity) (*Schedule, error) {
 	if err := scheduleContext(ctx); err != nil {
 		return nil, err
 	}
 	// Live/cancellable contexts must still observe all kernel checkpoints.
-	cacheable := ctx == context.Background() && replaycache.Eligible(raw, hash)
+	cacheable := ctx == context.Background() && decodedSchedules.Eligible(raw, hash)
 	if cacheable {
 		if cp, ok := decodedSchedules.Get(raw, hash); ok && cp.Identity == expected {
 			return &Schedule{checkpoint: cloneScheduleCheckpoint(cp)}, nil

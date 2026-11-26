@@ -2,30 +2,50 @@
 // in place of the exact input bytes. A collision only evicts an older result.
 package replaycache
 
-import "sync"
+import (
+	"strings"
+	"sync"
+)
 
 const MaxBytes = 64 << 10
 
-// Tiered adds four slots for large histories without increasing the byte
-// allowance of every ordinary slot. Entries compare the full bytes and digest.
+// Tiered keeps large entries in a separate FIFO window. Its zero value
+// permits four large entries of at most 1 MiB apiece.
 type Tiered[T any] struct {
-	small Exact[T]
-	mu    sync.RWMutex
-	large [4]entry[T]
-	next  int
+	small    Exact[T]
+	mu       sync.RWMutex
+	large    []entry[T]
+	maxBytes int
+	next     int
+}
+
+// NewTiered sizes the large window independently of the ordinary exact slots.
+func NewTiered[T any](largeSlots, maxBytes int) *Tiered[T] {
+	if largeSlots < 1 || maxBytes <= MaxBytes {
+		panic("invalid large replay window")
+	}
+	return &Tiered[T]{large: make([]entry[T], largeSlots), maxBytes: maxBytes}
+}
+
+func (c *Tiered[T]) Eligible(raw []byte, digest string) bool {
+	if c.maxBytes == 0 {
+		return EligibleTiered(raw, digest)
+	}
+	return eligible(raw, digest, c.maxBytes)
 }
 
 func EligibleTiered(raw []byte, digest string) bool {
-	return len(raw) > 0 && len(raw) <= 1<<20 && len(digest) == 64
+	return eligible(raw, digest, 1<<20)
 }
 func (c *Tiered[T]) Get(raw []byte, digest string) (T, bool) {
 	if len(raw) <= MaxBytes {
 		return c.small.Get(raw, digest)
 	}
-	if EligibleTiered(raw, digest) {
+	if c.Eligible(raw, digest) {
 		c.mu.RLock()
 		defer c.mu.RUnlock()
-		for _, e := range c.large {
+		for i := range c.large {
+			e := &c.large[i]
 			if e.key == digest && e.raw == string(raw) {
 				return e.value, true
 			}
@@ -39,17 +59,22 @@ func (c *Tiered[T]) Put(raw []byte, digest string, value T) {
 		c.small.Put(raw, digest, value)
 		return
 	}
-	if !EligibleTiered(raw, digest) {
+	if !c.Eligible(raw, digest) {
 		return
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for _, e := range c.large {
+	for i := range c.large {
+		e := &c.large[i]
 		if e.key == digest && e.raw == string(raw) {
 			return
 		}
 	}
-	c.large[c.next] = entry[T]{digest, string(raw), value}
+	if c.large == nil {
+		c.large = make([]entry[T], 4)
+	}
+	// Do not retain a large caller-owned backing string through a digest slice.
+	c.large[c.next] = entry[T]{strings.Clone(digest), string(raw), value}
 	c.next = (c.next + 1) % len(c.large)
 }
 
@@ -67,7 +92,10 @@ type Exact[T any] struct {
 
 func slot(d string) int { return (int(d[0])*31 + int(d[1])) % 64 }
 func Eligible(raw []byte, digest string) bool {
-	return len(raw) > 0 && len(raw) <= MaxBytes && len(digest) == 64
+	return eligible(raw, digest, MaxBytes)
+}
+func eligible(raw []byte, digest string, maxBytes int) bool {
+	return len(raw) > 0 && len(raw) <= maxBytes && len(digest) == 64
 }
 func (c *Exact[T]) Get(raw []byte, digest string) (T, bool) {
 	if Eligible(raw, digest) {

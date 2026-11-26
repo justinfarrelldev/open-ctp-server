@@ -239,3 +239,59 @@ func TestScheduleIndependentResumeConcurrency(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// The established seven-player validator revisits fifteen distinct ~190 KiB
+// schedules. One hot key or a four-slot FIFO does not represent that workload.
+func TestDecodeScheduleLargeReplayWorkingSet(t *testing.T) {
+	s := newTestSchedule(t, completionFixture())
+	var raws [15][]byte
+	var hashes [15]string
+	var ids [15]ScheduleIdentity
+	s.checkpoint.Identity.RulesVersion = strings.Repeat("r", 192000)
+	for i := range raws {
+		s.checkpoint.Identity.Turn++
+		ids[i] = s.checkpoint.Identity
+		var err error
+		raws[i], hashes[i], err = EncodeSchedule(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func() {
+		for i, raw := range raws {
+			got, err := DecodeSchedule(context.Background(), raw, hashes[i], ids[i])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.checkpoint.Input.Squads[0].Agents[0].ID != s.checkpoint.Input.Squads[0].Agents[0].ID {
+				t.Fatal("shared mutable agent")
+			}
+			got.checkpoint.Input.Squads[0].Agents[0].ID = "mutated"
+		}
+	}
+	if n := testing.AllocsPerRun(2, run); n > 25*float64(len(raws)) {
+		t.Fatalf("large working-set replay allocated %.0f times per sweep", n)
+	}
+	raw, hash, id := raws[0], hashes[0], ids[0]
+	wrong := id
+	wrong.Turn++
+	corrupt := bytes.Clone(raw)
+	corrupt[0] = '!'
+	for _, tc := range []struct {
+		raw  []byte
+		id   ScheduleIdentity
+		want string
+	}{
+		{raw, wrong, "scheduler checkpoint schema/identity mismatch"},
+		{corrupt, id, "scheduler checkpoint digest mismatch"},
+		{corrupt, wrong, "scheduler checkpoint digest mismatch"},
+	} {
+		if _, err := DecodeSchedule(context.Background(), tc.raw, hash, tc.id); err == nil || err.Error() != tc.want {
+			t.Fatalf("got %v, want %q", err, tc.want)
+		}
+	}
+	ctx := &cancelAfterFirstCheck{Context: context.Background()}
+	if _, err := DecodeSchedule(ctx, raw, hash, id); err != context.Canceled {
+		t.Fatalf("live context lost inner cancellation: %v", err)
+	}
+}
