@@ -617,7 +617,10 @@ func (c *conn) insertGamePlayer(gameID, accountID int64, country, controller str
 func (c *conn) exec(query string, args []driver.NamedValue) (driver.Result, error) {
 	c.record(query)
 	normalized := normalize(query)
-	if normalized == "update world_turn_states set revision=revision+1,last_event_sequence=$1 where game_id=$2 and state_schema_version=1 and revision=$3" {
+	if normalized == "with advanced as (update world_turn_heads set revision=revision+1,last_event_sequence=$2,updated_at=now() where game_id=$3 and state_schema_version=1 and revision=$4 returning game_id) select public.gameplay_apply_state_parts(game_id,$1::jsonb) from advanced" {
+		return c.patchWorld(args)
+	}
+	if normalized == "update world_turn_heads set revision=revision+1,last_event_sequence=$1 where game_id=$2 and state_schema_version=1 and revision=$3" {
 		c.store.mu.Lock()
 		defer c.store.mu.Unlock()
 		gameID := intArg(args, 1)

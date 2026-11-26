@@ -65,7 +65,7 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 		}
 		return d.single.Drive(ctx, gameID, actor, revision)
 	}
-	batch := &aiCommandBatch{tx: tx, aggregate: aggregate, next: state, writes: store.NewCommandBatch(tx, gameID, revision)}
+	batch := &aiCommandBatch{tx: tx, aggregate: aggregate, next: state, writes: store.NewCommandBatch(tx, aggregate)}
 	local := *d.service
 	local.batch = batch
 	local.AfterCommit = nil

@@ -2,13 +2,16 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+
 	"github.com/jmoiron/sqlx"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 )
 
 // Intermediate headers satisfy the per-revision database guard without
 // rewriting the TOASTed world. They are never committed with stale JSON.
-const advanceBatchRevisionQuery = `UPDATE world_turn_states SET revision=revision+1,last_event_sequence=$1 WHERE game_id=$2 AND state_schema_version=1 AND revision=$3`
+const advanceBatchRevisionQuery = `UPDATE world_turn_heads SET revision=revision+1,last_event_sequence=$1 WHERE game_id=$2 AND state_schema_version=1 AND revision=$3`
 
 // CommandBatch is confined to one transaction holding the game's locks. The
 // caller must roll back on ANY error and Flush before committing. Receipts,
@@ -17,12 +20,13 @@ const advanceBatchRevisionQuery = `UPDATE world_turn_states SET revision=revisio
 type CommandBatch struct {
 	tx               *sqlx.Tx
 	gameID, revision int64
+	baseJSON         []byte
 	pending          *Aggregate
 	closed           bool
 }
 
-func NewCommandBatch(tx *sqlx.Tx, gameID, revision int64) *CommandBatch {
-	return &CommandBatch{tx: tx, gameID: gameID, revision: revision}
+func NewCommandBatch(tx *sqlx.Tx, base Aggregate) *CommandBatch {
+	return &CommandBatch{tx: tx, gameID: base.GameID, revision: base.Revision, baseJSON: base.CanonicalStateJSON}
 }
 func (b *CommandBatch) Append(ctx context.Context, expected int64, after Aggregate, r CommandReceipt, events []Event, steps ...AIExplorationStep) (err error) {
 	if b.closed || b.tx == nil || expected != b.revision || after.GameID != b.gameID {
@@ -65,7 +69,36 @@ func (b *CommandBatch) Flush(ctx context.Context) error {
 	}
 	b.closed = true
 	if p := b.pending; p != nil {
-		return writeWorld(ctx, b.tx, *p, p.Revision-1)
+		return writeChangedParts(ctx, b.tx, b.baseJSON, *p, p.Revision-1)
 	}
 	return ctx.Err()
+}
+
+const writeStatePatchQuery = `WITH advanced AS (UPDATE world_turn_heads SET revision=revision+1,last_event_sequence=$2,updated_at=NOW() WHERE game_id=$3 AND state_schema_version=1 AND revision=$4 RETURNING game_id) SELECT public.gameplay_apply_state_parts(game_id,$1::jsonb) FROM advanced`
+
+func writeChangedParts(ctx context.Context, tx *sqlx.Tx, base []byte, after Aggregate, expected int64) error {
+	before, err := stateparts.Split(base)
+	if err != nil {
+		return err
+	}
+	next, err := stateparts.Split(after.CanonicalStateJSON)
+	if err != nil {
+		return err
+	}
+	payload, err := json.Marshal(stateparts.Diff(before, next))
+	if err != nil {
+		return err
+	}
+	r, err := tx.ExecContext(ctx, writeStatePatchQuery, payload, after.LastEventSequence, after.GameID, expected)
+	if err != nil {
+		return err
+	}
+	n, err := r.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrStaleRevision
+	}
+	return nil
 }

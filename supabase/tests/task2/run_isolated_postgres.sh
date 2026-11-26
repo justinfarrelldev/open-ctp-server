@@ -52,13 +52,15 @@ if [ -z "$port" ] || [ "$port" = "54322" ]; then
     printf 'Docker did not allocate a safe dynamic PostgreSQL host port: %s\n' "$port" >&2
     exit 1
 fi
-until docker exec "$container_id" pg_isready --username postgres --dbname postgres >/dev/null 2>&1; do
+until docker exec "$container_id" pg_isready --host 127.0.0.1 --username postgres --dbname postgres >/dev/null 2>&1; do
     sleep 1
 done
 
 docker exec -i "$container_id" psql --username postgres --dbname postgres --set ON_ERROR_STOP=1 --command "$bootstrap_sql" >/dev/null
 apply_migrations postgres
 apply_sql postgres "$tests_dir/isolated_fresh_assertions.sql"
+apply_sql postgres "$tests_dir/sparse_state_assertions.sql"
+apply_sql postgres "$tests_dir/sparse_command_assertions.sql"
 apply_sql postgres "$tests_dir/retail_setup_assertions.sql"
 
 docker exec "$container_id" createdb --username postgres task2_legacy

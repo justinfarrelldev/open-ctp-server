@@ -224,6 +224,43 @@ func TestGameplayAggregateCommandRecordsSurviveRollbackAndRestart(t *testing.T) 
 	}
 }
 
+func TestGameplaySparseBatchRestoresFinalDocument(t *testing.T) {
+	db, _, err := Open(t.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	seedGameplayAggregate(t, db, 41)
+	s := gameplaystore.New(sqlx.NewDb(db, DriverName))
+	base, err := s.ReadAggregate(41)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := s.BeginCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	batch := gameplaystore.NewCommandBatch(tx, base)
+	next := base
+	next.Revision++
+	next.CanonicalStateJSON = []byte(`{"revision":2}`)
+	r := gameplaystore.CommandReceipt{GameID: 41, ActorPlayerID: 8, IdempotencyKey: "sparse", PayloadSHA256: payloadHash, ResultJSON: []byte(`{}`), ResultingRevision: next.Revision, ResultingEventSequence: base.LastEventSequence}
+	if err = batch.Append(context.Background(), base.Revision, next, r, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err = batch.Flush(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.ReadAggregate(41)
+	if err != nil || string(got.CanonicalStateJSON) != string(next.CanonicalStateJSON) {
+		t.Fatal(got, err)
+	}
+}
+
 func TestGameplayReceiptReplayAndConflictArePersisted(t *testing.T) {
 	db, telemetry, err := Open(t.Name())
 	if err != nil {

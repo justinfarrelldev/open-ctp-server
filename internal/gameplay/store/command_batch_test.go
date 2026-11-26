@@ -16,7 +16,7 @@ func TestBatchWritesOneWorldAndRetainsEveryCommand(t *testing.T) {
 	}
 	defer tx.Rollback()
 	a := fixtureAggregate()
-	b := NewCommandBatch(tx, a.GameID, a.Revision)
+	b := NewCommandBatch(tx, a)
 	expect := func(query string) { m.ExpectExec(regexp.QuoteMeta(query)).WillReturnResult(sqlmock.NewResult(0, 1)) }
 	for i := int64(1); i <= 2; i++ {
 		a.Revision = i
@@ -33,7 +33,7 @@ func TestBatchWritesOneWorldAndRetainsEveryCommand(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	expect(updateAggregateQuery)
+	m.ExpectExec("WITH advanced AS").WithArgs([]byte(`{"set":[],"delete":[]}`), int64(2), a.GameID, int64(1)).WillReturnResult(sqlmock.NewResult(0, 1))
 	if err := b.Flush(context.Background()); err != nil {
 		t.Fatal(err)
 	}
