@@ -80,7 +80,13 @@ func TestCancellableExploreGeometryReusesOnlyMatchingKeys(t *testing.T) {
 		return r
 	}
 	first := route()
+	if len(bids.geometry.keys) != 0 {
+		t.Fatal("singleton route recorded an unused comparison window")
+	}
 	next := route()
+	if len(bids.geometry.keys) != len(s.Tiles) {
+		t.Fatal("repeat route did not prepare detached ordered keys")
+	}
 	if first.spatial.geometry != next.spatial.geometry || first.spatial == next.spatial {
 		t.Fatal("expected shared geometry and fresh observer")
 	}

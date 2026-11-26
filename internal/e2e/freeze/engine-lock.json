@@ -1695,7 +1695,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_explore_neighbors.go",
-      "sha256": "f90916ff6293f47ff7560af5ca89f5e3f65ba8ec04621f3a887fff90c42175b3"
+      "sha256": "253af735cdbd99a2a22d0121abb1124393e58162d597c7420d3a02a588050ec4"
     },
     {
       "path": "internal/gameplay/engine/native_gaia_activation.go",
@@ -2139,7 +2139,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_bid.go",
-      "sha256": "e0e95a5130881f063c985d0afd8e4d0023154dc42b2c658eeedf77a07506c389"
+      "sha256": "dc1d1823a5c08b2e118e31086b2ca576327493a7bf798e2eb5be91b31df7688a"
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_decision.go",

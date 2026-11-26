@@ -112,11 +112,11 @@ func TestHugeCancellableExploreStepsMatchFreshAfterCheckpointEdit(t *testing.T) 
 			t.Fatalf("goal %d: %v %v, want %v %v", x, got.ID, err, want.ID, e)
 		}
 	}
-	old := bids.geometry
+	old := bids.geometry.index
 	bids.ctx = &exploreCheckpoint{Context: ctx, at: 1, hook: func() { bids.state.Tiles[1], bids.state.Tiles[140] = bids.state.Tiles[140], bids.state.Tiles[1] }}
 	got, ok, err := bids.step(goal, "army")
 	want, ready, e := nativeSourceExploreStep(ctx, *bids.state, "own", goal, "army", bids.runtime)
-	if old == bids.geometry || err != nil || e != nil || !ok || !ready || !reflect.DeepEqual(got, want) {
+	if old == bids.geometry.index || err != nil || e != nil || !ok || !ready || !reflect.DeepEqual(got, want) {
 		t.Fatal("checkpoint edit escaped revalidation", got.ID, want.ID, err, e)
 	}
 	bids.ctx = &exploreCheckpoint{Context: ctx, at: 50, hook: cancel}

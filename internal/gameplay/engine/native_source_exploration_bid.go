@@ -27,15 +27,15 @@ type nativeExploreBids struct {
 	actor    string
 	runtime  *rules.RuntimeRules
 	observer *preparedMovementRoute
-	geometry *movementRouteGeometry
+	geometry checkedExploreGeometry
 }
 
 func (b *nativeExploreBids) route(order MovementOrder) (*preparedMovementRoute, bool) {
 	state := *b.state
 	if b.ctx != context.Background() {
 		r, ok := prepareMovementRoute(state, order, b.runtime, b.geometry.matchExploreTiles(state.Tiles))
-		if ok {
-			b.geometry = r.spatial.geometry
+		if ok && b.geometry.index != r.spatial.geometry {
+			b.geometry = checkedExploreGeometry{index: r.spatial.geometry}
 		}
 		return r, ok
 	}

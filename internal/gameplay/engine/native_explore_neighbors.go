@@ -62,10 +62,31 @@ func (r *preparedMovementRoute) explorationTile(ctx context.Context, id string) 
 // A borrowed checkpoint may edit even the same backing slice. The immutable
 // lookup keys, not g.tiles (a live alias), witness each original ID and point
 // at its exact position. Bounds and uniqueness depend only on these keys.
-func (g *movementRouteGeometry) matchExploreTiles(tiles []Tile) *movementRouteGeometry {
+type checkedExploreGeometry struct {
+	index *movementRouteGeometry
+	keys  []exploreTileKey // allocated only when the same layout is used twice
+}
+type exploreTileKey struct {
+	id   string
+	x, y int
+}
+
+func (c *checkedExploreGeometry) matchExploreTiles(tiles []Tile) *movementRouteGeometry {
+	g := c.index
 	if g == nil || g.ambiguous || len(tiles) == 0 || len(g.tiles) != len(tiles) || &tiles[0] != &g.tiles[0] {
 		return nil
 	}
+	if c.keys != nil {
+		for i, k := range c.keys {
+			t := &tiles[i]
+			if t.X != k.x || t.Y != k.y || t.ID != k.id {
+				return nil
+			}
+		}
+		return g
+	}
+	// On the second call the source may already differ from the initial
+	// index. Check captured map keys before admitting the sequential witness.
 	for i := range tiles {
 		t := &tiles[i]
 		if n, ok := g.byID[t.ID]; !ok || n != i {
@@ -74,6 +95,11 @@ func (g *movementRouteGeometry) matchExploreTiles(tiles []Tile) *movementRouteGe
 		if n, ok := g.coordinates[[2]int{t.X, t.Y}]; !ok || n != i {
 			return nil
 		}
+	}
+	c.keys = make([]exploreTileKey, len(tiles))
+	for i := range tiles {
+		t := &tiles[i]
+		c.keys[i] = exploreTileKey{t.ID, t.X, t.Y}
 	}
 	return g
 }
