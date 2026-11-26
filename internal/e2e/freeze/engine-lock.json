@@ -3646,6 +3646,10 @@
       "sha256": "82c0535f87baf853fd31532835565603af567b86942e422f949d728ce25af949"
     },
     {
+      "path": "internal/gameplay/stateparts/raw_patch.go",
+      "sha256": "4227f77c6798e701cc0f0c0537a695a0d2ff8d521fff4498fadd6fd8449a487d"
+    },
+    {
       "path": "internal/gameplay/store/aggregate_context.go",
       "sha256": "07fcd1db219a95eb2aa1deb3351e721f4e9f792b55b1c9d0f0ed4ef29268214e"
     },
@@ -3667,7 +3671,7 @@
     },
     {
       "path": "internal/gameplay/store/command_batch.go",
-      "sha256": "a5a60f50d85d93e808f210d0ac489d3929441e3ef91675a95110f78decc93593"
+      "sha256": "77d91ae9e80aeda70224415161b92b8e3fef952b046bdfd2249b3e24bc53a625"
     },
     {
       "path": "internal/gameplay/store/diplomatic_history.go",

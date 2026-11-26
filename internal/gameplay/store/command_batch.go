@@ -92,15 +92,11 @@ func (b *CommandBatch) Flush(ctx context.Context) ([]byte, error) {
 const writeStatePatchQuery = `WITH advanced AS (UPDATE world_turn_heads SET batch_base_revision=$4,revision=$5,last_event_sequence=$2,updated_at=NOW() WHERE game_id=$3 AND state_schema_version=1 AND revision=$4 AND last_event_sequence=$6 RETURNING game_id) SELECT public.gameplay_apply_state_parts(game_id,$1::jsonb) FROM advanced`
 
 func writeChangedParts(ctx context.Context, tx *sqlx.Tx, base, after Aggregate) error {
-	before, err := stateparts.Split(base.CanonicalStateJSON)
+	patch, err := stateparts.DiffRaw(base.CanonicalStateJSON, after.CanonicalStateJSON)
 	if err != nil {
 		return err
 	}
-	next, err := stateparts.Split(after.CanonicalStateJSON)
-	if err != nil {
-		return err
-	}
-	payload, err := json.Marshal(stateparts.Diff(before, next))
+	payload, err := json.Marshal(patch)
 	if err != nil {
 		return err
 	}

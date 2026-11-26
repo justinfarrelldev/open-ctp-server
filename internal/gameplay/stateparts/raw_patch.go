@@ -1,0 +1,56 @@
+package stateparts
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+)
+
+// rawSection is a read-only window into one admitted command document. The
+// JSON decoder still checks syntax, escaping, key spelling and trailing data.
+// No custom scanner and no copy of an entire ruleset or terrain array.
+type rawSection []byte
+
+func (s *rawSection) UnmarshalJSON(b []byte) error { *s = b; return nil }
+
+func readSections(b []byte) (map[string]rawSection, error) {
+	var m map[string]rawSection
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		return nil, fmt.Errorf("expected canonical state object")
+	}
+	return m, nil
+}
+
+// DiffRaw only expands differing sections. Names, manifests, duplicate IDs and
+// PostgreSQL-reordered objects use exactly the same row semantics as Split.
+// Payloads can reference the inputs: keep both byte slices immutable until the
+// patch is consumed. The transactional caller immediately marshals it to SQL.
+func DiffRaw(before, after []byte) (Patch, error) {
+	old, err := readSections(before)
+	if err != nil {
+		return Patch{}, err
+	}
+	next, err := readSections(after)
+	if err != nil {
+		return Patch{}, err
+	}
+	a, b := Document{}, Document{}
+	for name, raw := range old {
+		if bytes.Equal(raw, next[name]) {
+			delete(next, name)
+			continue
+		}
+		if err := splitSection(a, name, json.RawMessage(raw)); err != nil {
+			return Patch{}, err
+		}
+	}
+	for name, raw := range next {
+		if err := splitSection(b, name, json.RawMessage(raw)); err != nil {
+			return Patch{}, err
+		}
+	}
+	return Diff(a, b), nil
+}
