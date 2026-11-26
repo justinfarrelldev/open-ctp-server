@@ -317,27 +317,28 @@ func (i *Inspector) OwnNativeParticipantCursor(actor string) (*NativeParticipant
 	return nativeParticipantCursorFor(i.state, actor, i.runtime)
 }
 func validateNativeParticipantCursors(state State, admitted ...*rules.RuntimeRules) error {
-	var runtime *rules.RuntimeRules
+	scan := participantScan(&state, admitted)
+	return scan.validateParticipantCursors()
+}
+
+func (scan *diplomaticCursorScan) validateParticipantCursors() error {
+	state := *scan.state
 	for _, nation := range state.Nations {
 		if nation.NativeParticipant == nil {
 			continue
 		}
-		if runtime == nil {
-			var err error
-			runtime, err = nativeValidationRuntime(state, admitted)
-			if err != nil {
-				return err
-			}
+		if err := scan.loadRuntime(); err != nil {
+			return err
 		}
 		owner, exists := playerByIDValue(state, nation.NativeParticipant.PlayerID)
 		if !exists || owner.NationID != nation.ID {
 			return fmt.Errorf("native participant source cursor has foreign nation namespace")
 		}
-		_, present, err := nativeParticipantFrontierFor(state, nation.NativeParticipant.PlayerID, runtime)
+		cursor, err := scan.cursor(nation.NativeParticipant.PlayerID)
 		if err != nil {
 			return err
 		}
-		if !present {
+		if cursor == nil {
 			return fmt.Errorf("orphan native participant source cursor")
 		}
 	}

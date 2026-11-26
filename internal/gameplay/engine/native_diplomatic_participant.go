@@ -232,14 +232,37 @@ func (v *diplomaticCursorScan) cursor(actor string) (*NativeParticipantCursor, e
 }
 
 func validateNativeDiplomaticParticipants(s State, admitted ...*rules.RuntimeRules) error {
+	scan := participantScan(&s, admitted)
+	return scan.validateDiplomaticParticipants()
+}
+
+func participantScan(s *State, admitted []*rules.RuntimeRules) diplomaticCursorScan {
+	scan := diplomaticCursorScan{state: s}
+	if len(admitted) != 0 {
+		scan.runtime = admitted[0]
+	}
+	return scan
+}
+
+func (scan *diplomaticCursorScan) loadRuntime() error {
+	if scan.runtime != nil {
+		return nil
+	}
+	r, err := readOnlyRuntimeForState(*scan.state)
+	scan.runtime = r
+	return err
+}
+
+func (scan *diplomaticCursorScan) validateDiplomaticParticipants() error {
+	s := *scan.state
 	p := s.NativeDiplomacy
 	if p == nil {
 		return nil
 	}
-	runtime, err := nativeValidationRuntime(s, admitted)
-	if err != nil {
+	if err := scan.loadRuntime(); err != nil {
 		return err
 	}
+	runtime := scan.runtime
 	if !nativeDiplomaticParticipantSelected(runtime) || p.Version != rules.NativeDiplomaticParticipantVersion || p.RulesHash != s.Rules.ContentHash || s.DiplomaticProtocol == nil || p.GameID != s.DiplomaticProtocol.GameID || p.CatalogHash != s.DiplomaticProtocol.CatalogHash || p.Actors == nil || len(p.Actors) != len(s.Players) || len(p.Actors) > rules.OriginalMaxPlayers {
 		return fmt.Errorf("unbound all-participant diplomatic cache")
 	}
@@ -249,7 +272,6 @@ func validateNativeDiplomaticParticipants(s State, admitted ...*rules.RuntimeRul
 	if err := validateNativeDiplomaticWars(s, runtime); err != nil {
 		return err
 	}
-	scan := diplomaticCursorScan{state: &s, runtime: runtime}
 	cohort, err := nativeDiplomaticParticipantCohort(s, runtime)
 	if err != nil {
 		return err

@@ -1327,7 +1327,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "1a3ddba5d172b573d2b19ab012f1b0f92080cfa19931c9424230556378b95233"
+      "sha256": "3d136feacde17d65dab665b1314e918a6394b09fc3875fbf56337cbccd005314"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -1627,7 +1627,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_participant.go",
-      "sha256": "8dd71b9ce912fe925575da45e0ec23d9097aab858bd4d2da333431d21dfe7ec5"
+      "sha256": "592e765f7a78c507f7a81417f748bc451def44f9384ccb5ba6596328462fa18d"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_piracy.go",
@@ -1871,7 +1871,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_participant_lifecycle.go",
-      "sha256": "9bfbb75a08456c9570fce5217a6c36fa6bebcd19bcbd29e27be74d35732b9e20"
+      "sha256": "d001d7cb4024756775aed4322eb5a8833893b990b9f0f54571aba9cdcb09a310"
     },
     {
       "path": "internal/gameplay/engine/native_participant_progress.go",

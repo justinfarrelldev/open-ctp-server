@@ -1592,7 +1592,9 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	if err := validateProductionBaselines(state, &prepared); err != nil {
 		return err
 	}
-	if err := validateNativeDiplomaticParticipants(state, runtime); err != nil {
+	// Both roster validators inspect this same world without an intervening writer.
+	participants := diplomaticCursorScan{state: &state, runtime: runtime}
+	if err := participants.validateDiplomaticParticipants(); err != nil {
 		return err
 	}
 	if err := validateNativeMapIntelligencePrepared(state, &prepared); err != nil {
@@ -1681,7 +1683,7 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	if err := validateNativeDiplomaticGenesis(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeParticipantCursors(state, runtime); err != nil {
+	if err := participants.validateParticipantCursors(); err != nil {
 		return err
 	}
 	if err := validateNativeIdentities(state, runtime); err != nil {
