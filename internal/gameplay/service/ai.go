@@ -157,7 +157,7 @@ func nativeSourceInputFromSnapshot(ctx context.Context, state engine.State, game
 // This internal projector performs no store read and never returns canonical
 // state. Its callers enforce either private-AI or engine-owned callback scope.
 func participantInputFromSnapshot(ctx context.Context, state engine.State, gameID int64, playerID string) (ai.ControllerInput, error) {
-	projection, controllerRules, err := visibility.ProjectContextWithControllerRules(ctx, state, playerID)
+	projection, controllerRules, read, err := visibility.ProjectControllerFrontier(ctx, state, playerID)
 	if err != nil {
 		return ai.ControllerInput{}, err
 	}
@@ -168,11 +168,18 @@ func participantInputFromSnapshot(ctx context.Context, state engine.State, gameI
 			frontier := state.NativeSourceTurn.Events
 			input.NativeProposalWaiting = engine.NativeSourceProposalWaiting(state, playerID)
 			if frontier.Current != nil && frontier.SelectedActor == playerID && frontier.Pause != engine.NativeSourcePauseAwaitOutcome {
-				ref, err := engine.CurrentNativeSourceCallbackReference(state, playerID, frontier.Current.Callback)
-				if err != nil {
-					return ai.ControllerInput{}, err
+				if read != nil {
+					if read.ReferenceError != nil {
+						return ai.ControllerInput{}, read.ReferenceError
+					}
+					input.SourceCallback = read.Reference
+				} else {
+					ref, err := engine.CurrentNativeSourceCallbackReference(state, playerID, frontier.Current.Callback)
+					if err != nil {
+						return ai.ControllerInput{}, err
+					}
+					input.SourceCallback = &ref
 				}
-				input.SourceCallback = &ref
 			}
 		}
 		input.NativeProfile, input.NativeProgram, err = controllerRules.NativeProgram()
@@ -193,7 +200,12 @@ func participantInputFromSnapshot(ctx context.Context, state engine.State, gameI
 		}
 	}
 	if input.SourceCallback != nil && input.SourceCallback.Callback == engine.NativeSourceCallbackMatchResources {
-		options, err := engine.OwnNativeSourceMatchOptions(state, playerID)
+		var options engine.NativeSourceMatchOptions
+		if read != nil {
+			options, err = read.Options, read.OptionsError
+		} else {
+			options, err = engine.OwnNativeSourceMatchOptions(state, playerID)
+		}
 		if err != nil {
 			return ai.ControllerInput{}, err
 		}

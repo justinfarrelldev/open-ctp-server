@@ -398,15 +398,30 @@ func Project(state engine.State, playerID string) (Projection, error) {
 // loops. Legacy helpers such as sight remain synchronous; this is not a claim
 // that every projection suboperation is preemptible.
 func ProjectContext(ctx context.Context, state engine.State, playerID string) (Projection, error) {
-	return projectContextPrepared(ctx, state, playerID, nil)
+	return projectContextPrepared(ctx, state, playerID, nil, nil)
 }
 
 // ProjectContextWithControllerRules preserves the full viewer projection, then
 // shares only exact-pin verified, read-only static rule preparation with the
 // authority adapter. No canonical state/borrowed mutable runtime enters the AI.
 func ProjectContextWithControllerRules(ctx context.Context, state engine.State, playerID string) (Projection, engine.ControllerRulesView, error) {
+	return projectController(ctx, state, playerID, nil)
+}
+
+// ProjectControllerFrontier prepares the engine observations during the same
+// state admission only when projection cannot call a borrowed Err method.
+// A nil read instructs the caller to observe the post-projection frontier.
+func ProjectControllerFrontier(ctx context.Context, state engine.State, playerID string) (Projection, engine.ControllerRulesView, *engine.ControllerFrontierRead, error) {
+	var read *engine.ControllerFrontierRead
+	if ctx == context.Background() {
+		read = new(engine.ControllerFrontierRead)
+	}
+	p, r, err := projectController(ctx, state, playerID, read)
+	return p, r, read, err
+}
+func projectController(ctx context.Context, state engine.State, playerID string, read *engine.ControllerFrontierRead) (Projection, engine.ControllerRulesView, error) {
 	var inspector *engine.Inspector
-	projection, err := projectContextPrepared(ctx, state, playerID, &inspector)
+	projection, err := projectContextPrepared(ctx, state, playerID, &inspector, read)
 	if err != nil {
 		return Projection{}, engine.ControllerRulesView{}, err
 	}
@@ -428,7 +443,7 @@ func publicParticipantCursor(cursor *engine.NativeParticipantCursor) *engine.Nat
 	return &public
 }
 
-func projectContextPrepared(ctx context.Context, state engine.State, playerID string, controllerInspector **engine.Inspector) (Projection, error) {
+func projectContextPrepared(ctx context.Context, state engine.State, playerID string, controllerInspector **engine.Inspector, frontier *engine.ControllerFrontierRead) (Projection, error) {
 	if ctx == nil {
 		return Projection{}, errors.New("projection requires context")
 	}
@@ -438,7 +453,13 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 	if playerID == "" {
 		return Projection{}, errors.New("viewer player is required")
 	}
-	if err := engine.ValidateState(state); err != nil {
+	if frontier != nil {
+		read, err := engine.ValidateAndReadControllerFrontier(state, playerID)
+		if err != nil {
+			return Projection{}, err
+		}
+		*frontier = read
+	} else if err := engine.ValidateState(state); err != nil {
 		return Projection{}, err
 	}
 	state, err := engine.WithQueueIdentities(state)

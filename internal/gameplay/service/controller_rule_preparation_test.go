@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
 	"reflect"
 	"testing"
 
@@ -91,6 +92,39 @@ func TestControllerRulePreparationActualNativeProgramMatchesOriginalSource(t *te
 	t.Logf("actual native complete input old=%.0f prepared=%.0f allocations", old, prepared)
 	if prepared >= old {
 		t.Fatal("native rule preparation adds work instead of reusing its graph")
+	}
+}
+
+func TestCapturedControllerFrontierMatchesBorrowedRead(t *testing.T) {
+	path := os.Getenv("CTP_NATIVE_PAIRED_MATCH_STATE")
+	if path == "" {
+		t.Skip("requires matching fixture")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := engine.DecodeCanonicalStateJSON(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(ctx context.Context) (bool, error) {
+		input, err := controllerInputFromSnapshot(ctx, s, s.AIControl.GameID, "account-8")
+		return input.NativeMatchingTask != nil, err
+	}
+	ctx := &controllerProjectionCallbackContext{Context: context.Background()}
+	want, err := controllerInputFromSnapshot(ctx, s, s.AIControl.GameID, "account-8")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := controllerInputFromSnapshot(context.Background(), s, s.AIControl.GameID, "account-8")
+	if err != nil || !reflect.DeepEqual(want, got) || got.NativeMatchingTask == nil {
+		t.Fatalf("changed controller frontier: %v", err)
+	}
+	ctx.at, ctx.calls = ctx.calls, 0
+	ctx.mutate = func() { s.NativeSourceTurn.Scheduler.Slots[31].Work.ExecCounts = nil }
+	if ok, e := read(ctx); e == nil || ok {
+		t.Fatal("projection borrowed admission after mutation")
 	}
 }
 

@@ -1576,6 +1576,11 @@ func ValidateState(state State) error {
 	if compileErr != nil {
 		return compileErr
 	}
+	return validateStateWithRuntime(state, runtime)
+}
+
+// runtime belongs to this synchronous read and was compiled from state.Rules.
+func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	if err := validatePaidRushPurchases(state, runtime); err != nil {
 		return err
 	}

@@ -1,5 +1,7 @@
 package engine
 
+import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+
 // NativeSourceMatchOptions contains only the first available observer result.
 // It carries no admission that can be supplied to command execution.
 type NativeSourceMatchOptions struct {
@@ -13,11 +15,14 @@ type NativeSourceMatchOptions struct {
 // controller projection. There are no writes, caller hooks or borrowed
 // contexts between these getters. Stop at the original first result or error.
 func OwnNativeSourceMatchOptions(s State, actor string) (NativeSourceMatchOptions, error) {
-	var out NativeSourceMatchOptions
 	ref, r, err := currentSourceReferenceAndRules(s, actor, NativeSourceCallbackMatchResources)
 	if err != nil {
-		return out, err
+		return NativeSourceMatchOptions{}, err
 	}
+	return matchOptionsAtReference(s, ref, r)
+}
+func matchOptionsAtReference(s State, ref NativeSourceCallbackReference, r *rules.RuntimeRules) (NativeSourceMatchOptions, error) {
+	var out NativeSourceMatchOptions
 	fuel, err := nativeSourceRefuelOfferAtCallback(s, ref, r)
 	if err != nil {
 		return out, err
