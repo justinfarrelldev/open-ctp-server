@@ -486,7 +486,13 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 	if err != nil {
 		return err
 	}
+	// No factory or caller owns this inner clone. Carry the read only from a
+	// completed, non-writing exploration iteration to its immediate successor.
+	// All other branches (notably invalid-goal removal) drop it by default.
+	var previousExplore humanExploreRead
 	for _, goal := range goals {
+		readExplore := previousExplore
+		previousExplore = nil
 		if err := s.ctx.Err(); err != nil {
 			return err
 		}
@@ -603,7 +609,14 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 		}
 		var decision *NativeSourceExploreDecision
 		if player.Controller == ControllerHuman {
-			decision, err = trial.observeNativeSourceHumanExploreDecision(ref, goal, definition)
+			if readExplore == nil {
+				readExplore, err = trial.beginHumanExploreRun(ref)
+				if err != nil {
+					return err
+				}
+			}
+			decision, err = readExplore(goal, definition)
+			previousExplore = readExplore
 		} else {
 			decision, err = trial.observeNativeSourceExploreDecision(ref, goal, definition)
 		}

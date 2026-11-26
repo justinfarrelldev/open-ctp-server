@@ -126,7 +126,9 @@ func (s *nativeSourceResolutionSession) observeNativeSourceExploreDecision(ref N
 // HUMAN allocation still commits real resources. Its observer estimate is
 // produced only within the actual owned BeginScheduler PRIMARY, never by an
 // AI command projector or from serialized decision data.
-func (s *nativeSourceResolutionSession) observeNativeSourceHumanExploreDecision(ref NativeSourceCallbackReference, goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy) (*NativeSourceExploreDecision, error) {
+type humanExploreRead func(NativeSourceGoal, goalpolicy.OriginalGoalPolicy) (*NativeSourceExploreDecision, error)
+
+func (s *nativeSourceResolutionSession) beginHumanExploreRun(ref NativeSourceCallbackReference) (humanExploreRead, error) {
 	if !s.processing {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
@@ -137,7 +139,9 @@ func (s *nativeSourceResolutionSession) observeNativeSourceHumanExploreDecision(
 	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackBeginScheduler, s.actor); err != nil {
 		return nil, err
 	}
-	return s.observeNativeSourceExplorePlanningDecision(ref, goal, definition)
+	return func(goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy) (*NativeSourceExploreDecision, error) {
+		return s.observeNativeSourceExplorePlanningDecision(ref, goal, definition)
+	}, nil
 }
 
 func (s *nativeSourceResolutionSession) observeNativeSourceExplorePlanningDecision(ref NativeSourceCallbackReference, goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy) (*NativeSourceExploreDecision, error) {
