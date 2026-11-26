@@ -388,7 +388,7 @@ func PrepareSourcePhysicalRosters(state State) (*SourcePhysicalRosterReader, err
 	return r, nil
 }
 func (r *SourcePhysicalRosterReader) Actor(actor string) ([]string, error) {
-	if r == nil {
+	if r == nil || r.order == nil {
 		return nil, ErrNativePhysicalOrderUnknown
 	}
 	n, known := physicalActorRow(r.order, actor)
@@ -418,11 +418,17 @@ func (r *SourcePhysicalRosterReader) Cargo(carrier string) ([]string, error) {
 	return append([]string{}, r.order.Cargo[n].UnitIDs...), nil
 }
 func SourceActorUnitRoster(state State, actor string) ([]string, error) {
-	r, err := PrepareSourcePhysicalRosters(state)
-	if err != nil {
+	return sourceActorUnitRoster(state, actor, nil)
+}
+
+// The cell getter needs a tile index. An actor read needs only the physical
+// order itself, but must still reject an invalid cell anywhere in that order.
+func sourceActorUnitRoster(state State, actor string, admitted *rules.RuntimeRules) ([]string, error) {
+	if err := validateNativePhysicalOrder(state, admitted); err != nil {
 		return nil, err
 	}
-	return r.Actor(actor)
+	reader := SourcePhysicalRosterReader{order: state.NativePhysicalOrder}
+	return reader.Actor(actor)
 }
 func SourceCellUnitRoster(state State, tile string) ([]string, error) {
 	r, err := PrepareSourcePhysicalRosters(state)

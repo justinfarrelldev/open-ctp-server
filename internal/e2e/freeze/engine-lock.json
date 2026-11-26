@@ -1811,7 +1811,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_physical_order.go",
-      "sha256": "0a1074ca8d94113ca88dccc453b8aa6745af63e30a92abca435662aa6b97fa19"
+      "sha256": "39cc95e176eae881eb9184fbc3cbe1312acfc2af3919d4a3e3ab669bbf7fd8ff"
     },
     {
       "path": "internal/gameplay/engine/native_physical_order_mutation.go",
@@ -2659,7 +2659,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_unit_vision.go",
-      "sha256": "5869eee3c7bceba4f08f95f6a7cea4ad72154dc06b2cde4918df6498dcc872e5"
+      "sha256": "d443d36bcb9929a943a27e96980ec124897d2f054b632d9c99f52501d68888a6"
     },
     {
       "path": "internal/gameplay/engine/native_source_unmatched.go",

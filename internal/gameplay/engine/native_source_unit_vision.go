@@ -9,7 +9,7 @@ import (
 
 // Both foreign city and ordinary unit loops enqueue UnitBeginTurnVision in
 // Player.cpp2205. Separate subjects retain their actual owned source rosters.
-func nativeSourceVisionSubject(state State, event NativeSourceEvent) (*NativeUnitVision, string, error) {
+func nativeSourceVisionSubject(state State, event NativeSourceEvent, admitted *rules.RuntimeRules) (*NativeUnitVision, string, error) {
 	var vision *NativeUnitVision
 	var owner, typeID string
 	var roster []string
@@ -21,7 +21,7 @@ func nativeSourceVisionSubject(state State, event NativeSourceEvent) (*NativeUni
 			return nil, "", ErrNativeSourceFrameUnavailable
 		}
 		owner, typeID, vision = u.OwnerID, u.TypeID, u.NativeVision
-		roster, err = SourceActorUnitRoster(state, owner)
+		roster, err = sourceActorUnitRoster(state, owner, admitted)
 	case NativeSourceEventCityVision:
 		c, ok := cityByID(state, event.SubjectID)
 		if !ok || c.NativeEconomy == nil {
@@ -47,7 +47,7 @@ func nativeSourceUnitVisionInputs(state State, event NativeSourceEvent, r *rules
 	if !nativeSourceScriptsExcludeEvent(r, "UnitBeginTurnVision") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	_, typeID, err := nativeSourceVisionSubject(state, event)
+	_, typeID, err := nativeSourceVisionSubject(state, event, r)
 	if err != nil {
 		return err
 	}
@@ -158,7 +158,7 @@ func (trial *nativeSourceResolutionSession) writeCurrentVision(history *visionSc
 	if err != nil {
 		return err
 	}
-	vision, typeID, err := nativeSourceVisionSubject(*trial.state, *p.Current)
+	vision, typeID, err := nativeSourceVisionSubject(*trial.state, *p.Current, trial.runtime)
 	if err != nil {
 		return err
 	}
