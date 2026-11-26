@@ -93,13 +93,6 @@ func ResetNativeDiplomaticPlayerRequests(ctx context.Context, s *State, ref Nati
 	if err := ValidateNativeSourceCallbackReference(*s, ref, NativeSourceCallbackPlayerBegin, ref.Actor); err != nil {
 		return err
 	}
-	clock, err := CurrentNativeSourceClock(*s)
-	if err != nil {
-		return err
-	}
-	if err := ValidateNativeSourceClock(*s, clock, NativeSourceCallbackPlayerBegin, ref.Actor); err != nil {
-		return err
-	}
 	if err := validateNativeDiplomaticParticipants(*s); err != nil {
 		return err
 	}

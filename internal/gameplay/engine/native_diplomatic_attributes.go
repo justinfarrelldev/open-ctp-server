@@ -318,13 +318,6 @@ func UpdateNativeDiplomaticAttributeCaches(ctx context.Context, s *State, ref Na
 	if err := ValidateNativeSourceCallbackReference(*s, ref, NativeSourceCallbackDiplomatAttributes, ref.Actor); err != nil {
 		return err
 	}
-	clock, err := CurrentNativeSourceClock(*s)
-	if err != nil {
-		return err
-	}
-	if err := ValidateNativeSourceClock(*s, clock, NativeSourceCallbackDiplomatAttributes, ref.Actor); err != nil {
-		return err
-	}
 	runtime, err := runtimeRulesForState(*s)
 	if err != nil {
 		return err
@@ -440,7 +433,7 @@ func UpdateNativeDiplomaticAttributeCaches(ctx context.Context, s *State, ref Na
 				return err
 			}
 			if delta != 0 {
-				count, complete, err := nativeDiplomaticFollowThroughBonuses(candidate, runtime, ref.Actor, peer.PlayerID, clock.PlayerRound())
+				count, complete, err := nativeDiplomaticFollowThroughBonuses(candidate, runtime, ref.Actor, peer.PlayerID, ref.PlayerRound)
 				if err != nil {
 					return err
 				}
@@ -463,7 +456,7 @@ func UpdateNativeDiplomaticAttributeCaches(ctx context.Context, s *State, ref Na
 				return err
 			}
 			if positive {
-				stamp := int64(clock.PlayerRound())
+				stamp := int64(ref.PlayerRound)
 				peer.LastIncursion = &stamp
 			}
 		}

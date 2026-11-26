@@ -1587,7 +1587,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_attributes.go",
-      "sha256": "9584448e50779549a528cc0ae989dacfc3cae51311df857a9facec830aea40e8"
+      "sha256": "5b753242a73edff96ac2128a656cc3ff2518f2bdf4274ab9073a7a0264775a03"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_begin_caches.go",
@@ -1635,7 +1635,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_player_requests.go",
-      "sha256": "0f7a7189fa8e15c8150c70c5c495da50bf1c50b15aa4a82b50f3bce9e4014fc2"
+      "sha256": "ca0e3b9566693df1cf831ee2f9557cfd04ffe4a1ad81370dcb38a91275db8eb4"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_policy_candidates.go",
@@ -1643,7 +1643,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_regard.go",
-      "sha256": "e7c693d6503a0dc1e44e782c2b39ee41aad44ce8c218c923bcdf25cc5a51de89"
+      "sha256": "9bbc46d52dc50af19482f4c837976559e9243e6ac80f0504c0ea9386c28ea1f5"
     },
     {
       "path": "internal/gameplay/engine/native_diplomatic_self.go",

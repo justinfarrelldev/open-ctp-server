@@ -121,13 +121,6 @@ func RecomputeNativeDiplomaticOwnRegardCaches(ctx context.Context, s *State, ref
 	if err := ValidateNativeSourceCallbackReference(*s, ref, NativeSourceCallbackDiplomatRegard, ref.Actor); err != nil {
 		return err
 	}
-	clock, err := CurrentNativeSourceClock(*s)
-	if err != nil {
-		return err
-	}
-	if err := ValidateNativeSourceClock(*s, clock, NativeSourceCallbackDiplomatRegard, ref.Actor); err != nil {
-		return err
-	}
 	runtime, err := readOnlyRuntimeForState(*s)
 	if err != nil {
 		return err
@@ -154,7 +147,7 @@ func RecomputeNativeDiplomaticOwnRegardCaches(ctx context.Context, s *State, ref
 	if err != nil {
 		return err
 	}
-	if err := recomputeNativeDiplomaticOwnRegard(ctx, candidate, row, clock.PlayerRound(), p, func(peer string) (bool, error) {
+	if err := recomputeNativeDiplomaticOwnRegard(ctx, candidate, row, ref.PlayerRound, p, func(peer string) (bool, error) {
 		return nativeSourceHasContactWith(ctx, candidate, ref.Actor, peer, runtime)
 	}); err != nil {
 		return err
