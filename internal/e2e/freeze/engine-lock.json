@@ -2859,7 +2859,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "0d7fe6143da48dcc384e1bad92659ecd04fa1df76394752fed4725776d68c44b"
+      "sha256": "5d9ace67f30b4d73f98860f966330fd933911ccd5e515cc5078ea17e064823a5"
     },
     {
       "path": "internal/gameplay/engine/owned_tile_batch.go",

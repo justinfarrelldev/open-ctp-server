@@ -61,6 +61,8 @@ func newOwnedStateCopier() *jsoncopy.Copier {
 		reflect.TypeFor[NativeCellCategories](), reflect.TypeFor[*NativeCellCategories](),
 		reflect.TypeOf(AIControlState{}), reflect.TypeOf((*AIControlState)(nil)),
 	}, map[reflect.Type]jsoncopy.Transform{
+		reflect.TypeFor[*NativeNationEconomyState]():   copyOwnedEconomy,
+		reflect.TypeFor[*NativeCityEconomyState]():     copyOwnedEconomy,
 		reflect.TypeFor[*NativeCellObjects]():          copyOwnedCellInventory,
 		reflect.TypeFor[*NativeSourceTurnState]():      copyOwnedSchedulerTurn,
 		reflect.TypeFor[*NativeSourceGoalEvaluation](): copyOwnedGoalEvaluation,
@@ -74,6 +76,24 @@ func newOwnedStateCopier() *jsoncopy.Copier {
 		panic(err)
 	}
 	return copier
+}
+
+// decodeNativeEconomyCache only checks outer keys and non-null presence.
+// Required fields on these two envelopes are ordinary scalars; all pointers
+// are optional. Nested values still go through their ordinary JSON codecs.
+var economyFields = jsoncopy.New([]reflect.Type{
+	reflect.TypeFor[NativeNationEconomyState](), reflect.TypeFor[*NativeNationEconomyState](),
+	reflect.TypeFor[NativeCityEconomyState](), reflect.TypeFor[*NativeCityEconomyState](),
+}, nil)
+
+func copyOwnedEconomy(v reflect.Value) (reflect.Value, bool, error) {
+	next, err := economyFields.CopyReflect(v)
+	if err != nil {
+		// A later field may fail during encoding before an earlier field's
+		// decoder rejects its value. Let the whole-object codec order errors.
+		return reflect.Value{}, false, nil
+	}
+	return next, true, nil
 }
 
 // Avoid encoding the overwhelmingly common short, already typed inventories.
