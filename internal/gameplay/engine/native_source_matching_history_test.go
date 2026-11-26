@@ -116,7 +116,7 @@ func TestRetiredFoundingReplayMatchesColdHistory(t *testing.T) {
 	validator := func() *nativeMatchingWorkValidation {
 		return &nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(state, actor, r), work: work}
 	}
-	if err := validator().validateHistoryWithCache(&cache); err != nil {
+	if err := validator().validateHistoryWithCache(&cache, nil); err != nil {
 		t.Fatal(err)
 	}
 	work = cloneNativeSourceSchedulerWork(work)
@@ -168,8 +168,8 @@ func TestRetiredFoundingReplayMatchesColdHistory(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			undo := tc.change()
 			defer undo()
-			cold := validator().validateHistoryWithCache(nil)
-			hot := validator().validateHistoryWithCache(&cache)
+			cold := validator().validateHistoryWithCache(nil, nil)
+			hot := validator().validateHistoryWithCache(&cache, nil)
 			if cold == nil || hot == nil || cold.Error() != hot.Error() {
 				t.Fatalf("hot=%v cold=%v", hot, cold)
 			}
@@ -191,7 +191,7 @@ func TestRetiredFoundingReplayExtendsValidatedPrefix(t *testing.T) {
 	validator := func() *nativeMatchingWorkValidation {
 		return &nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(state, actor, r), work: work}
 	}
-	if err := validator().validateHistoryWithCache(&cache); err != nil {
+	if err := validator().validateHistoryWithCache(&cache, nil); err != nil {
 		t.Fatal(err)
 	}
 	work.MatchingHistory = all
@@ -200,7 +200,7 @@ func TestRetiredFoundingReplayExtendsValidatedPrefix(t *testing.T) {
 		t.Fatal("replayed unchanged prefix on append")
 	}
 	all[2].Checkpoint[0] ^= 1
-	if err := validator().validateHistoryWithCache(&cache); err == nil {
+	if err := validator().validateHistoryWithCache(&cache, nil); err == nil {
 		t.Fatal("accepted malformed appended pass")
 	}
 }
@@ -225,9 +225,52 @@ func TestSchedulerWorkRechecksRetiredForeignSlot(t *testing.T) {
 	last := w.MatchingHistory[len(w.MatchingHistory)-1]
 	last.Checkpoint[len(last.Checkpoint)-1] ^= 1 // same pointer, digest, generation and revision
 	v := nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(state, actor, r), work: w}
-	cold := v.validateHistoryWithCache(nil)
+	cold := v.validateHistoryWithCache(nil, nil)
 	hot := validateNativeSourceSchedulerWork(state, r)
 	if cold == nil || hot == nil || hot.Error() != cold.Error() {
 		t.Fatalf("foreign corruption: hot=%v cold=%v", hot, cold)
+	}
+}
+
+// A restored established slot need not pass through the earlier, founder-only
+// turn in this process. Later retired Move rows cannot prevent admission of
+// its separately validated prefix, nor are those rows covered by the receipt.
+func TestRetiredFoundingPrefixAfterMixedRestore(t *testing.T) {
+	s := establishedSlotState(t)
+	r, err := runtimeRulesForState(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var chains, passes int
+	for _, slot := range s.NativeSourceTurn.Scheduler.Slots {
+		w := slot.Work
+		if w == nil {
+			continue
+		}
+		prefix := retiredFoundingPrefix(w.MatchingHistory)
+		if len(prefix) < 2 || len(prefix) == len(w.MatchingHistory) {
+			continue
+		}
+		a := prefix[0].Callback.Actor
+		validator := func() *nativeMatchingWorkValidation {
+			return &nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(s, a, r), work: w}
+		}
+		var receipts retiredFoundingCache
+		if err := validator().validateHistoryWithCache(&receipts, nil); err != nil {
+			t.Fatal(err)
+		}
+		passes += receipts.validatedPrefix(validator(), prefix)
+		chains++
+		last := w.MatchingHistory[len(prefix)]
+		last.Checkpoint[0] ^= 1
+		hot, cold := validator().validateHistoryWithCache(&receipts, nil), validator().validateHistoryWithCache(nil, nil)
+		last.Checkpoint[0] ^= 1
+		if cold == nil || hot == nil || cold.Error() != hot.Error() {
+			t.Fatalf("suffix: warm=%v cold=%v", hot, cold)
+		}
+	}
+	t.Logf("mixed restored chains: %d, reusable retired passes: %d", chains, passes)
+	if chains != 5 || passes != 30 {
+		t.Fatal("restored prefix replayed")
 	}
 }

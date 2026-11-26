@@ -9,7 +9,7 @@ func TestRetiredFoundingPolicyUsesCheckpointWhenLiveGoalIsGone(t *testing.T) {
 	state, actor, w, r := nativeCompletionHistoryCapture(t)
 	v := &nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(state, actor, r), work: w}
 	var c retiredFoundingCache
-	if e := v.validateHistoryWithCache(&c); e != nil {
+	if e := v.validateHistoryWithCache(&c, nil); e != nil {
 		t.Fatal(e)
 	}
 	entry := c.entries[0]

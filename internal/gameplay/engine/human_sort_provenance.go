@@ -631,65 +631,76 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 	return newNativeSchedulerReferenceValidator(state, actor, r).humanSortProvenance(ctx, p, ref, input)
 }
 
-func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.Context, p *NativeSourceHumanSortProvenance, ref NativeSourceCallbackReference, input retail.AllocationInput) error {
+// The archived allocation receipt never supplies these live facts. In particular,
+// an old Map, incursion or original goal list can still be rebound at the same revision.
+func (refs *nativeSchedulerReferenceValidator) humanSortLiveJoins(ctx context.Context, p *NativeSourceHumanSortProvenance, ref NativeSourceCallbackReference, cityCount int, catalogRead nativeValidationCatalog) (*NativeParticipantCursor, error) {
 	state, actor, r := refs.state, refs.actor, refs.runtime
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if p == nil || state.Topology == nil || p.Grid != *state.Topology || p.Geometry.data == nil || p.Cells == nil || p.Units == nil || p.Armies == nil || p.Cities == nil || p.Blockers == nil || p.Overlays == nil || p.Explored == nil || p.Advances == nil || p.Callback != ref || p.Map == nil || p.Map.OwnCityCount == nil || *p.Map.OwnCityCount != int64(len(p.CityIDs)) || input.Cities != len(p.CityIDs) || p.Goals == nil || p.CityIDs == nil || p.Gold < 0 {
-		return fmt.Errorf("human Sort producer envelope: %w", ErrNativeSourceFrameUnavailable)
+	if p == nil || state.Topology == nil || p.Grid != *state.Topology || p.Geometry.data == nil || p.Cells == nil || p.Units == nil || p.Armies == nil || p.Cities == nil || p.Blockers == nil || p.Overlays == nil || p.Explored == nil || p.Advances == nil || p.Callback != ref || p.Map == nil || p.Map.OwnCityCount == nil || *p.Map.OwnCityCount != int64(len(p.CityIDs)) || cityCount != len(p.CityIDs) || p.Goals == nil || p.CityIDs == nil || p.Gold < 0 {
+		return nil, fmt.Errorf("human Sort producer envelope: %w", ErrNativeSourceFrameUnavailable)
 	}
 	var cursor *NativeParticipantCursor
 	var err error
-	catalogRead := validationCatalogForRuntime(r)
 	if ctx == context.Background() {
 		// No caller checkpoint can intervene between slot admission and this
 		// historical read. Do not use the prepared cursor after a borrowed Err.
 		cursor, err = refs.readActorCursor()
-		catalogRead.verified = refs.scanProgram
 	} else {
 		cursor, err = nativeParticipantCursorFor(state, actor, r)
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if cursor == nil {
-		return ErrNativeSourceFrameUnavailable
+		return nil, ErrNativeSourceFrameUnavailable
 	}
 	shadow := *cursor
 	shadow.MapAnalysis = p.Map
 	if err := validateNativeParticipantMapWithCatalog(state, &shadow, catalogRead); err != nil {
-		return err
+		return nil, err
 	}
 	m := p.Map.Callback
 	if m.FrameTurn != ref.FrameTurn || m.PlayerRound != ref.PlayerRound || m.ParticipantInvocation != ref.ParticipantInvocation || m.EventSerial >= ref.EventSerial || m.FrameGeneration >= ref.FrameGeneration {
-		return fmt.Errorf("human Sort Map clock: %w", ErrNativeSourceFrameUnavailable)
+		return nil, fmt.Errorf("human Sort Map clock: %w", ErrNativeSourceFrameUnavailable)
 	}
 	if cursor.MapAnalysis != nil && cursor.MapAnalysis.Callback == m && !reflect.DeepEqual(cursor.MapAnalysis, p.Map) {
-		return fmt.Errorf("human Sort original Map changed: %w", ErrNativeSourceFrameUnavailable)
+		return nil, fmt.Errorf("human Sort original Map changed: %w", ErrNativeSourceFrameUnavailable)
 	}
 	if cursor.Invocation == ref.ParticipantInvocation && !equalRetainedSortStrategy(cursor.CurrentStrategy, p.Strategy) {
-		return fmt.Errorf("human Sort retained strategy changed: %w", ErrNativeSourceFrameUnavailable)
+		return nil, fmt.Errorf("human Sort retained strategy changed: %w", ErrNativeSourceFrameUnavailable)
 	}
 	if p.Incursion != nil {
 		row := nativeDiplomaticParticipantFor(&state, actor)
 		if row == nil {
-			return ErrNativeSourceFrameUnavailable
+			return nil, ErrNativeSourceFrameUnavailable
 		}
 		copy := *row
 		copy.Incursion = p.Incursion
 		if err := validateNativeDiplomaticIncursion(state, copy, r); err != nil {
-			return err
+			return nil, err
 		}
 		if p.Incursion.Callback.FrameGeneration >= ref.FrameGeneration || p.Incursion.Callback.PlayerRound > ref.PlayerRound || p.Incursion.Callback.ParticipantInvocation > ref.ParticipantInvocation {
-			return ErrNativeSourceFrameUnavailable
+			return nil, ErrNativeSourceFrameUnavailable
 		}
 	}
 	player, _ := playerByIDValue(state, actor)
 	slot := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
 	if slot.Work != nil && slot.Work.LastGoalChanges != nil && *slot.Work.LastGoalChanges == ref && !equalHistoricalGoals(slot.Goals, p.Goals) {
-		return fmt.Errorf("human Sort original goals changed: %w", ErrNativeSourceFrameUnavailable)
+		return nil, fmt.Errorf("human Sort original goals changed: %w", ErrNativeSourceFrameUnavailable)
 	}
+	return cursor, nil
+}
+
+func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.Context, p *NativeSourceHumanSortProvenance, ref NativeSourceCallbackReference, input retail.AllocationInput) error {
+	state, actor, r := refs.state, refs.actor, refs.runtime
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	catalogRead := refs.humanSortCatalog(ctx)
+	cursor, err := refs.humanSortLiveJoins(ctx, p, ref, input.Cities, catalogRead)
+	if err != nil {
+		return err
+	}
+	m := p.Map.Callback
 	program, err := catalogRead.program()
 	if err != nil {
 		return err
@@ -841,4 +852,12 @@ func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.C
 		bidInputs.remember(bids, strengths, goals)
 	}
 	return ctx.Err()
+}
+
+func (refs *nativeSchedulerReferenceValidator) humanSortCatalog(ctx context.Context) nativeValidationCatalog {
+	c := validationCatalogForRuntime(refs.runtime)
+	if ctx == context.Background() {
+		c.verified = refs.scanProgram
+	}
+	return c
 }

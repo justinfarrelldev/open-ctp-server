@@ -40,10 +40,10 @@ func archiveNativeSourceMatching(work *NativeSourceSchedulerWork, ref NativeSour
 }
 
 func (v *nativeMatchingWorkValidation) validateHistory() error {
-	return v.validateHistoryWithCache(&retiredFoundings)
+	return v.validateHistoryWithCache(&retiredFoundings, &archivedHumanSorts)
 }
 
-func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFoundingCache) error {
+func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFoundingCache, archived *archivedHumanSortCache) error {
 	state, actor, work, r := v.state, v.actor, v.work, v.runtime
 	if len(work.MatchingHistory) > maxNativeSourceGoals {
 		return ErrNativeSourceFrameUnavailable
@@ -62,9 +62,14 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 			return ErrNativeSourceFrameUnavailable
 		}
 		// The current Sort is independently validated by Matching work. Every
-		// archived Sort replays against its own adjacent source allocations.
-		for _, link := range links[:len(links)-1] {
-			if _, err := v.humanSortTransition(context.Background(), work, link.sorted, link.previous, link.next); err != nil {
+		// archived Sort binds its own adjacent source allocations. Keep only
+		// the newest closed edge warm; older edges must not evict it each sweep.
+		for i, link := range links[:len(links)-1] {
+			var receipt *archivedHumanSortCache
+			if i == len(links)-2 {
+				receipt = archived
+			}
+			if err := receipt.validate(v.nativeSchedulerReferenceValidator, work, link); err != nil {
 				return err
 			}
 		}
@@ -146,7 +151,9 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 		v.previous, v.prior = p, schedule
 		previous = p.Callback.FrameGeneration
 	}
-	if cache != nil && start < len(prefix) && len(prefix) == len(work.MatchingHistory) {
+	// Cold restore may first see this chain after a later Move has retired.
+	// Only the founder/cycle prefix is admitted; never include the suffix.
+	if cache != nil && start < len(prefix) {
 		cache.remember(v, prefix)
 	}
 	if work.Matching != nil && work.Matching.RuinFollowup != nil {
