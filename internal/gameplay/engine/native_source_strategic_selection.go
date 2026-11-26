@@ -302,13 +302,20 @@ func (s *nativeSourceResolutionSession) applyStrategicSelection(trial *nativeSou
 	if err != nil {
 		return err
 	}
-	for _, callback := range []NativeSourceCallbackKind{NativeSourceCallbackStrategicExploration, NativeSourceCallbackStrategicExpansion, NativeSourceCallbackStrategicIsland, NativeSourceCallbackStrategicOpening, NativeSourceCallbackStrategicNuclearStrike, NativeSourceCallbackStrategicNuclearReadiness, NativeSourceCallbackStrategicSiege, NativeSourceCallbackStrategicBuildup, NativeSourceCallbackStrategicAttack, NativeSourceCallbackStrategicInit, NativeSourceCallbackSelectStrategicState} {
-		if err := s.ctx.Err(); err != nil {
-			return err
-		}
-		if err := enterNativeSourceCallback(trial.state, callback); err != nil {
-			return err
-		}
+	if err := s.advancePolicyCallbacks(trial,
+		NativeSourceCallbackStrategicExploration,
+		NativeSourceCallbackStrategicExpansion,
+		NativeSourceCallbackStrategicIsland,
+		NativeSourceCallbackStrategicOpening,
+		NativeSourceCallbackStrategicNuclearStrike,
+		NativeSourceCallbackStrategicNuclearReadiness,
+		NativeSourceCallbackStrategicSiege,
+		NativeSourceCallbackStrategicBuildup,
+		NativeSourceCallbackStrategicAttack,
+		NativeSourceCallbackStrategicInit,
+		NativeSourceCallbackSelectStrategicState,
+	); err != nil {
+		return err
 	}
 	ref, err := CurrentNativeSourceCallbackReference(*trial.state, s.actor, NativeSourceCallbackSelectStrategicState)
 	if err != nil {

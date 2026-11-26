@@ -2,10 +2,15 @@
 
 - [x] Count full scheduler scans by caller before edits (established revision 97 PG batch; stack overlay in `.git/verification/huge-seven/private-transition-sweeps`). Frame ingress 95, frame candidate 50, finish 60, entry candidate 14. Ingress after a body or caller poll is not a reusable result.
 - [x] Check generation-only candidates on real BeginTurn frames against full validation.
-- [ ] Remove redundant unchanged scheduler reads on owned transitions; retain full validation after unclassified writes, callback polls and cursor exceptions.
-- [ ] Run focused differential/cost tests, repeat the PG counter capture and review.
+- [x] Remove redundant unchanged scheduler reads on owned transitions; retain full validation after unclassified writes, callback polls and cursor exceptions.
+- [x] Run focused differential/cost tests, repeat the PG counter capture and review.
 
 The real readiness candidate dropped from 14,004 allocations (13,995 full) to 144 (14,018 full). The exact generation-only contract preserves the full input validation and both sides of the scheduler diagnostic order. PlayerBegin, proposal work and equality-sensitive matching still fall back. No change to callback execution or publication.
 
 - [x] On an uninterrupted iteration only, an event actually entered by the dispatcher has a detached, writer-normalized scheduler. Only `PlayerPatience`, NULL `WormholeTurn`, and no-script `BeginTurnEndGame` finish without other writes (`PlayerEvent.cpp:83,94,264`). Preserve ingress/borrowed fallbacks, replay all sensitive matching slots and the changed frontier. No generic effectful completion shares this receipt.
 - [x] Empty event reference + completion: 340 allocations before, 82 after. PG batch full frame candidate scans 50→6; full completion scans 60→54; both runs retained rev101 hash `41d0d85a3cf9269386b05953ada2398315b6e6baa63f139a891304b7541bf0e7` (baseline.log / after.log).
+- [x] Share only the scheduler proof across a policy run's exact ordinal-only writes. Resolve kind before checking the new input, replay sensitive slots and the entire event frontier, and run normal candidate validation. No changed slot or world body crosses this boundary. Verified policy callback ordering against `sstateevent.cpp:688–732` and `motivationevent.cpp:451–488`. A borrowed poll starts independent validation even if it switches the session back to background.
+- [x] Captured three-ordinal differential: 42,426 allocations before; 14,704 after vs 42,408 on the borrowed path. Grouped and separate real motivation/strategy trials matched on success, strategy exhaustion after entry, older FIFO head and borrowed context. Queue normalization and foreign slot mutation controls pass.
+- [x] **PG differential** (`baseline.log`, `final.log`, `inventory-*.txt`): full scheduler scans 561→477, frame ingress 95→61, generation candidate 50→6, completion 60→54. Same four ordered command bodies and rev101 canonical SHA-256; instrumented counts are not playable latency results. The dump requires the current archive migrations before replay; `before.log` is an incomplete pre-migration inventory and not the differential baseline.
+
+Remaining: generic references (215), ordinary state validation (64), effectful or unclassified completions and entries remain independent checks. No changes to persisted authority, scheduler copy/codec, factory, or match/exploration validation. Full-round and integration acceptance are separate gates.

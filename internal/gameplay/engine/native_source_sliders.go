@@ -37,7 +37,7 @@ func advanceNativeSourceSliders(s *State, actor string, kind NativeSourceCallbac
 	if _, err := validateNativeSourceSliders(*s, actor, kind); err != nil {
 		return err
 	}
-	return enterSourceCallbackWithAdmission(s, nextSliderCallback(*s, actor, kind), true)
+	return enterSourceCallbackWithAdmission(s, nextSliderCallback(*s, actor, kind), frameAlreadyAdmitted)
 }
 
 func nextSliderCallback(s State, actor string, kind NativeSourceCallbackKind) NativeSourceCallbackKind {

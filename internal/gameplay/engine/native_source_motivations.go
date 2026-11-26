@@ -158,13 +158,17 @@ func (s *nativeSourceResolutionSession) applyMotivations(trial *nativeSourceReso
 	}
 	// The kernel above did the real work of these exact PRE hooks and PRIMARY.
 	// This advances only the private event cursor, not a caller-supplied clock.
-	for _, callback := range []NativeSourceCallbackKind{NativeSourceCallbackMotivationFearRank, NativeSourceCallbackMotivationPressAdvantage, NativeSourceCallbackMotivationEnlistFriends, NativeSourceCallbackMotivationStopPiracy, NativeSourceCallbackMotivationMakeFriend, NativeSourceCallbackMotivationDesireGold, NativeSourceCallbackMotivationThreatenedCity, NativeSourceCallbackDiplomatMotivations} {
-		if err := s.ctx.Err(); err != nil {
-			return err
-		}
-		if err := enterNativeSourceCallback(trial.state, callback); err != nil {
-			return err
-		}
+	if err := s.advancePolicyCallbacks(trial,
+		NativeSourceCallbackMotivationFearRank,
+		NativeSourceCallbackMotivationPressAdvantage,
+		NativeSourceCallbackMotivationEnlistFriends,
+		NativeSourceCallbackMotivationStopPiracy,
+		NativeSourceCallbackMotivationMakeFriend,
+		NativeSourceCallbackMotivationDesireGold,
+		NativeSourceCallbackMotivationThreatenedCity,
+		NativeSourceCallbackDiplomatMotivations,
+	); err != nil {
+		return err
 	}
 	ref, err := CurrentNativeSourceCallbackReference(*trial.state, s.actor, NativeSourceCallbackDiplomatMotivations)
 	if err != nil {

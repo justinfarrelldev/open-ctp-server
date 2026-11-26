@@ -972,10 +972,18 @@ func advanceNativeSourceCountry(state *State, admitted *NativeParticipantProgres
 }
 
 func enterNativeSourceCallback(state *State, kind NativeSourceCallbackKind) error {
-	return enterSourceCallbackWithAdmission(state, kind, false)
+	return enterSourceCallbackWithAdmission(state, kind, frameNeedsAdmission)
 }
 
-func enterSourceCallbackWithAdmission(state *State, kind NativeSourceCallbackKind, turnAdmitted bool) error {
+type callbackFrameAdmission uint8
+
+const (
+	frameNeedsAdmission callbackFrameAdmission = iota
+	frameAlreadyAdmitted
+	frameAfterPolicyOrdinal
+)
+
+func enterSourceCallbackWithAdmission(state *State, kind NativeSourceCallbackKind, admission callbackFrameAdmission) error {
 	if state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil || state.NativeSourceTurn.Events.Current == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -989,9 +997,17 @@ func enterSourceCallbackWithAdmission(state *State, kind NativeSourceCallbackKin
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	actor := state.NativeSourceTurn.Events.SelectedActor
-	if turnAdmitted {
+	switch admission {
+	case frameAfterPolicyOrdinal:
+		// Ordinal resolution still precedes input admission. Current changed, but
+		// only the FIFO-dependent matching proofs can see that policy write.
+		if err := validateFIFOOnlyCandidate(*state, runtime); err != nil {
+			return err
+		}
+		fallthrough
+	case frameAlreadyAdmitted:
 		err = enterValidatedNativeSourceFrame(context.Background(), state, NativeSourceStageCallback, actor, runtime)
-	} else {
+	default:
 		err = enterNativeSourceFrame(state, NativeSourceStageCallback, actor, runtime)
 	}
 	if err != nil {
