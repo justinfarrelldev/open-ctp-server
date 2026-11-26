@@ -6,3 +6,6 @@
 - [ ] Run focused differential/cost tests, repeat the PG counter capture and review.
 
 The real readiness candidate dropped from 14,004 allocations (13,995 full) to 144 (14,018 full). The exact generation-only contract preserves the full input validation and both sides of the scheduler diagnostic order. PlayerBegin, proposal work and equality-sensitive matching still fall back. No change to callback execution or publication.
+
+- [x] On an uninterrupted iteration only, an event actually entered by the dispatcher has a detached, writer-normalized scheduler. Only `PlayerPatience`, NULL `WormholeTurn`, and no-script `BeginTurnEndGame` finish without other writes (`PlayerEvent.cpp:83,94,264`). Preserve ingress/borrowed fallbacks, replay all sensitive matching slots and the changed frontier. No generic effectful completion shares this receipt.
+- [x] Empty event reference + completion: 340 allocations before, 82 after. PG batch full frame candidate scans 50→6; full completion scans 60→54; both runs retained rev101 hash `41d0d85a3cf9269386b05953ada2398315b6e6baa63f139a891304b7541bf0e7` (baseline.log / after.log).

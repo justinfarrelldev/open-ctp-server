@@ -253,6 +253,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 		if frontier.SelectedActor != actor || frontier.Pause == NativeSourcePauseAwaitOutcome || NativeSourceProposalWaiting(*state, actor) {
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
+		var entered *NativeSourceTurnState
 		if frontier.Current == nil {
 			// An accepted ordinary body may leave its physical frame as the
 			// historical last execution stage. It does not recreate source work.
@@ -305,6 +306,9 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err != nil {
 				return nil, err
 			}
+			if uninterrupted {
+				entered = state.NativeSourceTurn
+			}
 			inputAdmitted = uninterrupted // Entry admitted the new current candidate.
 		}
 		read := session.callbackReaderAfterTurnAdmission(inputAdmitted)
@@ -345,7 +349,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			}
 			continue
 		}
-		if handled, err := session.runValidatedFIFOHandler(current.Callback, read, uninterrupted); handled {
+		if handled, err := session.runValidatedFIFOHandler(current.Callback, read, uninterrupted, entered); handled {
 			if err != nil {
 				return nil, err
 			}

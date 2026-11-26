@@ -102,3 +102,61 @@ func TestPartialSchedulerCallbackEndsFIFORead(t *testing.T) {
 		t.Fatal("finished FIFO read ignored poll boundary")
 	}
 }
+
+func TestPatienceCompletionChecksOnlyChangedFrontier(t *testing.T) {
+	s := patiencePairSession(t)
+	s.processing = true
+	if err := s.finishCurrentSourceEvent(); err != nil {
+		t.Fatal(err)
+	}
+	if err := beginNativeSourceEvent(s.state, s); err != nil {
+		t.Fatal(err)
+	}
+	root := *s.state
+	run := func(entered *NativeSourceTurnState) (State, float64) {
+		var result State
+		n := testing.AllocsPerRun(3, func() {
+			trial := *s
+			result = root
+			trial.state = &result
+			trial.ctx = context.Background()
+			if err := trial.runEarlyPlayerEvent(callbackNeedsAdmission, entered); err != nil {
+				t.Fatal(err)
+			}
+		})
+		return result, n
+	}
+	before, full := run(nil)
+	after, actual := run(root.NativeSourceTurn)
+	if !reflect.DeepEqual(before, after) {
+		t.Fatal("completion changed")
+	}
+	t.Logf("empty event %.0f vs full %.0f allocations", actual, full)
+	if actual >= full {
+		t.Fatal("empty handler revalidated unrelated history after reference admission")
+	}
+}
+
+func TestBorrowedPollCannotTransferEnteredWriter(t *testing.T) {
+	s := patiencePairSession(t)
+	s.processing = true
+	if err := s.finishCurrentSourceEvent(); err != nil {
+		t.Fatal(err)
+	}
+	s.processing = false
+	var injected *NativeSourceTurnState
+	s.ctx = directorPublicationPoll{context.Background(), func() error {
+		h := s.state.NativeSourceTurn
+		if injected == nil && h.Events.Current != nil {
+			injected = h
+			h.Scheduler.Slots[31].NewGoals = []NativeSourceGoal{{}}
+			s.ctx = context.Background()
+		}
+		return nil
+	}}
+	_, got := s.runInline()
+	want := validateNativeSourceTurn(*s.state, s.runtime)
+	if injected == nil || s.state.NativeSourceTurn != injected || want == nil || got == nil || got.Error() != want.Error() {
+		t.Fatalf("borrowed mutation consumed or lost first error: got %v want %v", got, want)
+	}
+}

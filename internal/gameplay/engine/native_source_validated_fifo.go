@@ -68,12 +68,12 @@ func publishesPrivateSchedulerWriter(kind NativeSourceCallbackKind) bool {
 // borrowed function (except context polls). The dispatcher keeps the input
 // read for one background iteration only. Do not add a handler that publishes
 // selected fields, renews a codec after completion, or can yield a policy.
-func (s *nativeSourceResolutionSession) runValidatedFIFOHandler(kind NativeSourceCallbackKind, read callbackInputRead, uninterrupted bool) (bool, error) {
+func (s *nativeSourceResolutionSession) runValidatedFIFOHandler(kind NativeSourceCallbackKind, read callbackInputRead, uninterrupted bool, entered *NativeSourceTurnState) (bool, error) {
 	switch kind {
 	case NativeSourceCallbackPeaceMovement:
 		return true, s.runPeaceMovementEvent(read)
 	case NativeSourceCallbackWormholeTurn, NativeSourceCallbackPlayerPatience:
-		return true, s.runEarlyPlayerEvent(read)
+		return true, s.runEarlyPlayerEvent(read, entered)
 	case NativeSourceCallbackFinishBegin, NativeSourceCallbackFinishBuildPhase, NativeSourceCallbackStartMovePhase:
 		return true, s.runPhaseTailCallbacks(read)
 	case NativeSourceCallbackBeginGovernment:
@@ -85,7 +85,7 @@ func (s *nativeSourceResolutionSession) runValidatedFIFOHandler(kind NativeSourc
 	case NativeSourceCallbackBeginUnit:
 		return true, s.runUnitBeginEvent(read)
 	case NativeSourceCallbackBeginEndGame:
-		return true, s.runLiteralBeginEndGameEvent(read)
+		return true, s.runLiteralBeginEndGameEvent(read, entered)
 	case NativeSourceCallbackBeginAgreements:
 		return true, s.runEmptyLegacyAgreementsEvent(read)
 	case NativeSourceCallbackBeginImprovements:

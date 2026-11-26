@@ -1,8 +1,11 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"math"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 // Only the ONE currently draining private session may execute a typed physical
@@ -156,4 +159,27 @@ func (s *nativeSourceResolutionSession) finishSourceEventCandidate(turn int, clo
 	s.state.NativeSourceTurn = header
 	s.state.Phase = candidate.Phase
 	return nil
+}
+
+// Entry detached and writer-normalized the whole header in this iteration.
+// The empty body only read its callback. Nothing can observe that intermediate
+// writer or retain it across a poll. Transfer its scheduler, never an arbitrary
+// current header from dispatcher ingress, a factory or a previous iteration.
+func (s *nativeSourceResolutionSession) finishEmptyEnteredEvent(entered *NativeSourceTurnState) error {
+	if entered == nil || entered != s.state.NativeSourceTurn || s.ctx != context.Background() {
+		return s.finishCurrentSourceEvent()
+	}
+	pinned, err := readOnlyRuntimeForState(*s.state)
+	if err != nil || !rules.EqualRuntimeRules(pinned, s.runtime) {
+		return s.finishCurrentSourceEvent()
+	}
+	return s.finishSourceEventCandidate(s.state.Phase.Turn, clonePrivateEventFrontier, publishEmptyEventCompletion)
+}
+
+func publishEmptyEventCompletion(world *State, h *NativeSourceTurnState, r *rules.RuntimeRules) error {
+	// This writer only cleared Current, incremented Consumed and entered Dispatch.
+	// These events cannot be an army birth, pending Sort or PlayerBegin witness.
+	current := world.NativeSourceTurn.Events.Current
+	empty := current.Kind == NativeSourceEventWormholeTurn || current.Kind == NativeSourceEventPlayerPatience || current.Kind == NativeSourceEventBeginEndGame
+	return publishFIFOHeader(world, h, r, empty)
 }

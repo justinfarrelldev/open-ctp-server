@@ -126,7 +126,7 @@ func (s *nativeSourceResolutionSession) runRevoltEvent() error {
 // PlayerEvent.cpp264–272 is literally an empty primary callback. Do not run
 // Gaia::CanStartCountdown/ProcessMatches, a legacy science victory, or a year
 // from here. Scripts are a separate real source branch and cannot be skipped.
-func (s *nativeSourceResolutionSession) runLiteralBeginEndGameEvent(read callbackInputRead) error {
+func (s *nativeSourceResolutionSession) runLiteralBeginEndGameEvent(read callbackInputRead, entered *NativeSourceTurnState) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -139,5 +139,5 @@ func (s *nativeSourceResolutionSession) runLiteralBeginEndGameEvent(read callbac
 	if _, err := read.reference(s, NativeSourceCallbackBeginEndGame); err != nil {
 		return err
 	}
-	return s.finishCurrentSourceEvent()
+	return s.finishEmptyEnteredEvent(entered)
 }
