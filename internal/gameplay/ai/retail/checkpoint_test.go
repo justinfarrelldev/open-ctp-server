@@ -40,6 +40,43 @@ func TestRepeatedPureScheduleDecodeOwnsCheckpoint(t *testing.T) {
 	}
 }
 
+func TestDecodeScheduleCheckpointTransfersOnlyPrivateRead(t *testing.T) {
+	s := newTestSchedule(t, completionFixture())
+	raw, hash, err := EncodeSchedule(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := s.checkpoint.Identity
+	check := func(direct bool) {
+		var cp ScheduleCheckpoint
+		var err error
+		if direct {
+			cp, err = DecodeScheduleCheckpoint(context.Background(), raw, hash, id)
+		} else {
+			var old *Schedule
+			old, err = DecodeSchedule(context.Background(), raw, hash, id)
+			if err == nil {
+				cp = old.Checkpoint()
+			}
+		}
+		if err != nil || !reflect.DeepEqual(cp, s.Checkpoint()) {
+			t.Fatal("changed checkpoint", err)
+		}
+		cp.Input.Goals[0].ID = "mutated"
+	}
+	check(true)
+	old := testing.AllocsPerRun(10, func() { check(false) })
+	direct := testing.AllocsPerRun(10, func() { check(true) })
+	t.Logf("direct %.0f vs decode+copy %.0f allocations", direct, old)
+	if direct >= old {
+		t.Fatal("copied private result twice")
+	}
+	id.Pass++
+	if _, err := DecodeScheduleCheckpoint(context.Background(), raw, hash, id); err == nil {
+		t.Fatal("accepted rebound pass")
+	}
+}
+
 func TestScheduleCheckpointEveryTaskBoundary(t *testing.T) {
 	run := func(restart bool) (ScheduleCheckpoint, []ExecutionTask) {
 		s := newTestSchedule(t, allocationFixture())

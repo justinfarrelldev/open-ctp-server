@@ -104,13 +104,29 @@ func nativeSourceMatchingSchedule(ctx context.Context, state State, actor string
 }
 
 func (v *nativeSchedulerReferenceValidator) matchingSchedule(ctx context.Context, p *NativeSourceMatchingPass) (*retail.Schedule, error) {
-	if err := v.validateMatchingReference(p); err != nil {
+	id, err := v.matchingScheduleIdentity(p)
+	if err != nil {
 		return nil, err
 	}
-	if p.Human {
-		return nil, ErrNativeSourceFrameUnavailable
+	return retail.DecodeSchedule(ctx, p.Checkpoint, p.Digest, id)
+}
+
+func (v *nativeSchedulerReferenceValidator) matchingScheduleIdentity(p *NativeSourceMatchingPass) (retail.ScheduleIdentity, error) {
+	if err := v.validateMatchingReference(p); err != nil {
+		return retail.ScheduleIdentity{}, err
 	}
-	return retail.DecodeSchedule(ctx, p.Checkpoint, p.Digest, nativeSourceMatchingIdentity(v.state, v.actor, p.Callback))
+	if p.Human {
+		return retail.ScheduleIdentity{}, ErrNativeSourceFrameUnavailable
+	}
+	return nativeSourceMatchingIdentity(v.state, v.actor, p.Callback), nil
+}
+
+func (v *nativeSchedulerReferenceValidator) matchingCheckpoint(ctx context.Context, p *NativeSourceMatchingPass) (retail.ScheduleCheckpoint, error) {
+	id, err := v.matchingScheduleIdentity(p)
+	if err != nil {
+		return retail.ScheduleCheckpoint{}, err
+	}
+	return retail.DecodeScheduleCheckpoint(ctx, p.Checkpoint, p.Digest, id)
 }
 func nativeSourceGoalAllocationID(goal NativeSourceGoal) string {
 	return "native-goal-" + strconv.FormatUint(goal.Sequence, 10)
@@ -632,11 +648,10 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 	if work.HumanSort != nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	schedule, err := refs.matchingSchedule(context.Background(), work.Matching)
+	cp, err := refs.matchingCheckpoint(context.Background(), work.Matching)
 	if err != nil {
 		return err
 	}
-	cp := schedule.Checkpoint()
 	if bounds := work.Matching.SelectionBounds; bounds != nil {
 		if bounds.Min > bounds.Max || bounds.Min <= int64(retail.BadUtility) || bounds.Max > int64(retail.MaxUtility) || len(cp.Input.Goals) != 1 || len(cp.Input.Squads) != 1 || int64(cp.Input.Goals[0].Priority) != bounds.Min {
 			return fmt.Errorf("source bounded selection lost its single invariant task proof")
@@ -794,13 +809,13 @@ func matchingTaskAtCallback(state State, ref NativeSourceCallbackReference, r *r
 	if work == nil || work.Matching == nil || work.Matching.Callback != ref {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	schedule, err := nativeSourceMatchingSchedule(context.Background(), state, actor, work.Matching, r)
+	cp, err := newNativeSchedulerReferenceValidator(state, actor, r).matchingCheckpoint(context.Background(), work.Matching)
 	if err != nil {
 		return nil, err
 	}
-	task := schedule.Checkpoint().Pending
+	task := cp.Pending
 	if work.Matching.Batch != nil {
-		agent, _, _, err := nativeSourceBatchAgent(schedule.Checkpoint(), work.Matching.Batch.Offers)
+		agent, _, _, err := nativeSourceBatchAgent(cp, work.Matching.Batch.Offers)
 		if err != nil {
 			return nil, err
 		}

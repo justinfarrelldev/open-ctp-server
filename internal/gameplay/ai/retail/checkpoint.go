@@ -71,6 +71,16 @@ func ReadSchedulePass(raw []byte, hash string) (uint64, error) {
 	return cp.Identity.Pass, nil
 }
 
+// DecodeScheduleCheckpoint returns a validated, independently writable replay for
+// readers that inspect the data rather than advancing the execution machine.
+func DecodeScheduleCheckpoint(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity) (ScheduleCheckpoint, error) {
+	s, err := DecodeSchedule(ctx, raw, hash, expected)
+	if err != nil {
+		return ScheduleCheckpoint{}, err
+	}
+	return s.checkpoint, nil
+}
+
 func DecodeSchedule(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity) (*Schedule, error) {
 	if err := scheduleContext(ctx); err != nil {
 		return nil, err
