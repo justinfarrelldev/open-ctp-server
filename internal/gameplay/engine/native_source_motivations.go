@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"bytes"
 	"fmt"
 	"math"
 	"reflect"
@@ -82,7 +81,7 @@ func (s *nativeSourceResolutionSession) runMotivationsEvent() error {
 	if err := ValidateNativeSourceCallbackReference(*s.state, first, first.Callback, s.actor); err != nil {
 		return err
 	}
-	before, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	before, err := captureGuardedWorld(*s.state, s.runtime)
 	if err != nil {
 		return err
 	}
@@ -166,11 +165,11 @@ func (s *nativeSourceResolutionSession) runMotivationsEvent() error {
 	if err := s.check(); err != nil {
 		return err
 	}
-	after, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	same, err := before.matches(*s.state, s.runtime)
 	if err != nil {
 		return err
 	}
-	if !bytes.Equal(before, after) {
+	if !same {
 		return ErrNativeSourceFrameUnavailable
 	}
 	*s.state = *trial.state

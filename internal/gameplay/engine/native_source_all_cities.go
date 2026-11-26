@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"bytes"
 	"fmt"
 	"reflect"
 	"strings"
@@ -78,7 +77,7 @@ func (s *nativeSourceResolutionSession) runAllCitiesEvent() error {
 	if s == nil || s.state == nil || s.runtime == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	baseline, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	baseline, err := captureGuardedWorld(*s.state, s.runtime)
 	if err != nil {
 		return err
 	}
@@ -198,11 +197,11 @@ func (s *nativeSourceResolutionSession) runAllCitiesEvent() error {
 	if err := s.checkRoots(); err != nil {
 		return err
 	}
-	after, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	same, err := baseline.matches(*s.state, s.runtime)
 	if err != nil {
 		return err
 	}
-	if s.actor != actor || !bytes.Equal(baseline, after) || !reflect.DeepEqual(prepared, *s.runtime) || !reflect.DeepEqual(privateBefore.AIObservationTrace, s.state.AIObservationTrace) || s.state.NativePhysicalOrderError != nil {
+	if s.actor != actor || !same || !reflect.DeepEqual(prepared, *s.runtime) || !reflect.DeepEqual(privateBefore.AIObservationTrace, s.state.AIObservationTrace) || s.state.NativePhysicalOrderError != nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	*s.state = owned

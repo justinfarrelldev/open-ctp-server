@@ -1886,6 +1886,10 @@
       "sha256": "0742a1c79243b9ff1698b74ac1e391de7f6c3abb2bbf809b3cac53c64c11b51a"
     },
     {
+      "path": "internal/gameplay/engine/native_snapshot_tiles.go",
+      "sha256": "5aff108b8bffaaaae9deb7ba45a495c3a2e8f559cc3a79e841f9a1814da98764"
+    },
+    {
       "path": "internal/gameplay/engine/native_social_policy.go",
       "sha256": "e2f984845e540fd1b2fe61f5fccfe44e3bcbde075fd38bd88458b3884b5a1760"
     },
@@ -1907,7 +1911,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_all_cities.go",
-      "sha256": "9ccd8856f2f71a16ff4f4832dcf6792e8f55b0df700c71c3bc3dc3b2d21c1aac"
+      "sha256": "1699dd1050b32c2a550113204d2879107ef28848e519053fb32e06cc566e9da5"
     },
     {
       "path": "internal/gameplay/engine/native_source_army_agent_birth.go",
@@ -2151,7 +2155,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_finish_begin.go",
-      "sha256": "5d1ed995dd422b89a330d97ca39b0b0623ee4dc795fb73e99dfa438d9d25e9cb"
+      "sha256": "752cf8b1b951580400f690372b7d7614822e1e5d8ba25805912860f0a21bb7f2"
     },
     {
       "path": "internal/gameplay/engine/native_source_founder_vision.go",
@@ -2223,7 +2227,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_legacy_agreements.go",
-      "sha256": "dd1fd7d6f6c3f3749c2d26b74e8907f7da08deb55588cae6fa1c426a44921619"
+      "sha256": "b6c16546e00914d55d7e9ae93eccc7d3135283845f858e3844c1efc7f6d32539"
     },
     {
       "path": "internal/gameplay/engine/native_source_live_garrison.go",
@@ -2327,7 +2331,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_motivations.go",
-      "sha256": "76a6c6405d4dedead12cb8d495d7b811aef4c0dc314094a34d2ccd54a3607bb5"
+      "sha256": "ccd785f382cf6403148b792c23920563167933ee3cbe53a3d36ed715d257e46b"
     },
     {
       "path": "internal/gameplay/engine/native_source_move_batch.go",
@@ -2391,7 +2395,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_owned_callback.go",
-      "sha256": "b3be9be8eeb8cff3114e21740dda8869630bcd5deebbef40007a1f410ae3c030"
+      "sha256": "4a8a9e9d63945ac866a6c067fff7ad7cdaed6cc9eb102dca446f467e7dcaf717"
     },
     {
       "path": "internal/gameplay/engine/native_source_paired_match.go",
@@ -2443,7 +2447,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_production.go",
-      "sha256": "d5f78d8d5152163b3db86414df8472d01429fc1555fe5545783e04e33b2cf5f9"
+      "sha256": "fe893f6165094e5c33317eb3991c7a7ec660b1ce3c2a98908cb05a481bb78515"
     },
     {
       "path": "internal/gameplay/engine/native_source_proposal_history.go",
@@ -2511,7 +2515,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "0c2d3169c42fef6a022085a96bdc7fabd1743f84eef528f09374541eedbc4c1a"
+      "sha256": "624c484e477050bf2cb3ec5c8b9e32549fe7ec68f1106562754a33042b0943cc"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",
@@ -2591,7 +2595,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_strategic_selection.go",
-      "sha256": "1c8f95fa81e13fecf611ff0361c90bbb349da36c612f24957bbd54ca4c6f9dcc"
+      "sha256": "7ff765c694cf1a7008bc69759cb56c6cf68104d3c1e4fe6c7a952417a020e32c"
     },
     {
       "path": "internal/gameplay/engine/native_source_strength_getter.go",
@@ -2603,7 +2607,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_support.go",
-      "sha256": "1ecb70100bb84e6f512e541ab9170222bfea64a4739e7767311cb1419597eac4"
+      "sha256": "87c1cfbeb65fb4ca03675d49f402930e91dec762023fe549380a7ce86e7f3887"
     },
     {
       "path": "internal/gameplay/engine/native_source_target_guards.go",
@@ -2807,7 +2811,7 @@
     },
     {
       "path": "internal/gameplay/engine/owned_tile_batch.go",
-      "sha256": "7c84f2d93f04514e6345abf2003f72d10f2df2cc8e541bea0f222e55fb7b7146"
+      "sha256": "e7d40faa564ea69c88cc84db510e4c35dc3d4934e60f850423152f7b987980ee"
     },
     {
       "path": "internal/gameplay/engine/owner_production_cadence.go",

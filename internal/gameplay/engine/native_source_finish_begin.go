@@ -1,7 +1,5 @@
 package engine
 
-import "bytes"
-
 // This dispatcher is an authoritative headless server, not a retail DirectPlay
 // client. Server phase modes are NOT g_network.IsActive. UI selection/autosave,
 // game sounds and retail packet synchronization have no canonical server state;
@@ -36,7 +34,7 @@ func (s *nativeSourceResolutionSession) runSourcePhaseTailEvent(callback NativeS
 	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	before, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	before, err := captureGuardedWorld(*s.state, s.runtime)
 	if err != nil {
 		return err
 	}
@@ -63,11 +61,11 @@ func (s *nativeSourceResolutionSession) runSourcePhaseTailEvent(callback NativeS
 	if err := s.check(); err != nil {
 		return err
 	}
-	after, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	same, err := before.matches(*s.state, s.runtime)
 	if err != nil {
 		return err
 	}
-	if !bytes.Equal(before, after) {
+	if !same {
 		return ErrNativeSourceFrameUnavailable
 	}
 	*s.state = *trial.state

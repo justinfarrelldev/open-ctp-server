@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"bytes"
 	"reflect"
 )
 
@@ -19,7 +18,7 @@ func (s *nativeSourceResolutionSession) ownedCallbackTrial() (*nativeSourceResol
 	if s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil {
 		return nil, nil, ErrNativeSourceFrameUnavailable
 	}
-	baseline, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	baseline, err := captureGuardedWorld(*s.state, s.runtime)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -51,11 +50,11 @@ func (s *nativeSourceResolutionSession) ownedCallbackTrial() (*nativeSourceResol
 		if err := s.checkRoots(); err != nil {
 			return err
 		}
-		after, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+		same, err := baseline.matches(*s.state, s.runtime)
 		if err != nil {
 			return err
 		}
-		if actor != s.actor || !bytes.Equal(baseline, after) || !reflect.DeepEqual(*actual, *s.runtime) || !reflect.DeepEqual(traceBefore.AIObservationTrace, s.state.AIObservationTrace) || s.state.NativePhysicalOrderError != nil {
+		if actor != s.actor || !same || !reflect.DeepEqual(*actual, *s.runtime) || !reflect.DeepEqual(traceBefore.AIObservationTrace, s.state.AIObservationTrace) || s.state.NativePhysicalOrderError != nil {
 			return ErrNativeSourceFrameUnavailable
 		}
 		return nil

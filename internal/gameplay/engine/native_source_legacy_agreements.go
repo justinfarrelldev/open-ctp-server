@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"bytes"
 	"fmt"
 	"strings"
 
@@ -88,7 +87,7 @@ func (s *nativeSourceResolutionSession) runEmptyLegacyAgreementsEvent() error {
 	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	before, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	before, err := captureGuardedWorld(*s.state, s.runtime)
 	if err != nil {
 		return err
 	}
@@ -114,11 +113,11 @@ func (s *nativeSourceResolutionSession) runEmptyLegacyAgreementsEvent() error {
 	if err := s.check(); err != nil {
 		return err
 	}
-	after, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	same, err := before.matches(*s.state, s.runtime)
 	if err != nil {
 		return err
 	}
-	if !bytes.Equal(before, after) {
+	if !same {
 		return ErrNativeSourceFrameUnavailable
 	}
 	*s.state = *trial.state

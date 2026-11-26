@@ -42,7 +42,14 @@ func copyOwnedTileBatch(v reflect.Value) (reflect.Value, bool, error) {
 	return reflect.ValueOf(cloneTileBatch(src)), true, nil
 }
 
-func cloneTileBatch(src []Tile) []Tile {
+func cloneTileBatch(src []Tile) []Tile { return cloneTileStorage(src, false) }
+
+// Normalization materializes empty collections. A rollback guard, unlike
+// normalization, must retain the distinction between null and [].
+func cloneTileStorage(src []Tile, preserveNil bool) []Tile {
+	if preserveNil && src == nil {
+		return nil
+	}
 	var envN, catN, costN, invN, objN, ruinN int
 	for i := range src {
 		t := &src[i]
@@ -85,7 +92,9 @@ func cloneTileBatch(src []Tile) []Tile {
 		if p := t.NativeCellObjects; p != nil {
 			t.NativeCellObjects = takeTileLeaf(&invs, *p)
 			n := len(p.Objects)
-			t.NativeCellObjects.Objects = objs[:n:n]
+			if !preserveNil || p.Objects != nil {
+				t.NativeCellObjects.Objects = objs[:n:n]
+			}
 			copy(objs, p.Objects)
 			objs = objs[n:]
 		}

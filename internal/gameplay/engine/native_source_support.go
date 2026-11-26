@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"math"
@@ -202,7 +201,7 @@ func (s *nativeSourceResolutionSession) runSupportEvent() error {
 	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	baseline, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	baseline, err := captureGuardedWorld(*s.state, s.runtime)
 	if err != nil {
 		return err
 	}
@@ -283,11 +282,11 @@ func (s *nativeSourceResolutionSession) runSupportEvent() error {
 	if err := s.checkRoots(); err != nil {
 		return err
 	}
-	after, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)
+	same, err := baseline.matches(*s.state, s.runtime)
 	if err != nil {
 		return err
 	}
-	if !bytes.Equal(baseline, after) || !reflect.DeepEqual(s.runtime, trial.runtime) {
+	if !same || !reflect.DeepEqual(s.runtime, trial.runtime) {
 		return ErrNativeSourceFrameUnavailable
 	}
 	*s.state = *trial.state
