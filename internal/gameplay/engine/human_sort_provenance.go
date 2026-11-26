@@ -671,6 +671,8 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 	var replayRefs *nativeSchedulerReferenceValidator
 	var explore *nativeExploreStaticPreparation
 	var routing *nativeHumanSortRoutePreparation
+	var bidInputs humanSortBidInputs
+	var cached *humanSortObservedBids
 	// Background replay has no caller callbacks between goals. A live context
 	// can run caller code (even via Err), so retain its fresh per-goal reads.
 	if ctx == context.Background() {
@@ -679,6 +681,8 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 		explore = &nativeExploreStaticPreparation{runtime: r, rulesHash: state.Rules.ContentHash, program: program, goalPolicies: policies}
 		explore.bindComposedStrategy(program, p.Strategy, strategy)
 		routing = &nativeHumanSortRoutePreparation{}
+		bidInputs = humanSortBidInputs{actor: actor, pin: state.Rules, players: state.Players, provenance: p, runtime: r, squads: input.Squads}
+		cached = bidInputs.lookup()
 	}
 	var goals []retail.AllocationGoal
 	var bids []retail.AllocationBid
@@ -738,7 +742,7 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 			return ErrNativeSourceFrameUnavailable
 		}
 		goals = append(goals, retail.AllocationGoal{ID: nativeSourceGoalAllocationID(g), TypeID: g.TypeID, Sequence: g.Sequence, TypeOrder: uint32(g.TypeIndex), Priority: retail.Utility(priority), RequiredClass: d.RequiredClass, Needed: *needed, Incremental: d.Incremental})
-		if priority == int64(retail.BadUtility) {
+		if priority == int64(retail.BadUtility) || cached != nil {
 			continue
 		}
 		for _, squad := range input.Squads {
@@ -763,8 +767,14 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 			}
 		}
 	}
+	if cached != nil {
+		bids, strengths = cached.bids, cached.strengths
+	}
 	if !reflect.DeepEqual(goals, input.Goals) || !reflect.DeepEqual(bids, input.Bids) || !reflect.DeepEqual(strengths, input.FreshStrengths) {
 		return fmt.Errorf("human Sort source input differs goals=%v bids=%v strengths=%v: %w", reflect.DeepEqual(goals, input.Goals), reflect.DeepEqual(bids, input.Bids), reflect.DeepEqual(strengths, input.FreshStrengths), ErrNativeSourceFrameUnavailable)
+	}
+	if routing != nil && cached == nil && len(bids) > 0 {
+		bidInputs.remember(bids, strengths)
 	}
 	return ctx.Err()
 }

@@ -1,0 +1,171 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"testing"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+func TestHumanSortBidInputsOwnMutableDependencies(t *testing.T) {
+	index, river := 2, false
+	k := humanSortBidInputs{
+		actor:   "viewer",
+		players: []Player{{NativeIndex: &index}},
+		pin:     RulesPin{Definitions: []byte("original")},
+		runtime: &rules.RuntimeRules{Units: []rules.RuntimeUnitDefinition{{Movement: 3}}},
+		squads:  []retail.AllocationSquad{{Agents: []retail.AllocationAgent{{Executable: true}}}},
+		provenance: &NativeSourceHumanSortProvenance{
+			Map:      &NativeParticipantMapAnalysis{Cells: []NativeObservedAnalysisCell{}, Missing: []string{}},
+			Strategy: rules.OriginalAIRetainedStrategy{Overlays: []string{}},
+			Goals:    []NativeSourceGoal{}, CityIDs: []string{}, Geometry: []nativeHumanSortPoint{},
+			Cells: []nativeHumanSortCell{}, Units: []nativeHumanSortUnit{}, Armies: []nativeHumanSortArmy{},
+			Cities: []nativeHumanSortCity{}, Blockers: []nativeHumanSortBlocker{}, Overlays: []nativeHumanSortOverlay{},
+			Explored: []nativeHumanSortFog{{River: &river}}, Advances: []string{},
+		},
+	}
+	k.remember([]retail.AllocationBid{{Value: 7}}, nil)
+	hit := k.lookup()
+	if hit == nil || hit.bids[0].Value != 7 {
+		t.Fatal("no exact replay")
+	}
+	for _, tt := range []struct {
+		name   string
+		toggle func()
+	}{
+		{"historical sight", func() { river = !river }},
+		{"player index", func() { index ^= 1 }},
+		{"runtime movement", func() { k.runtime.Units[0].Movement ^= 1 }},
+		{"pin definitions", func() { k.pin.Definitions[0] ^= 1 }},
+		{"executable squad", func() { a := &k.squads[0].Agents[0]; a.Executable = !a.Executable }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.toggle()
+			defer tt.toggle()
+			if k.lookup() != nil {
+				t.Fatal("same identity, different inputs reused a bid")
+			}
+		})
+	}
+	if k.lookup() != hit {
+		t.Fatal("restore did not match the original immutable inputs")
+	}
+}
+
+// Use the established-year capture, not a mock policy or generated map.
+func TestCapturedHumanSortObservedBidReuse(t *testing.T) {
+	path := os.Getenv("CTP_VALIDATION_CAPTURE")
+	if path == "" {
+		t.Skip("requires established-year state76 capture")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s State
+	if err = json.Unmarshal(raw, &s); err != nil {
+		t.Fatal(err)
+	}
+	r, err := runtimeRulesForState(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var slot *NativeSourceSchedulerSlot
+	for i := range s.NativeSourceTurn.Scheduler.Slots {
+		candidate := &s.NativeSourceTurn.Scheduler.Slots[i]
+		if candidate.Work != nil && candidate.Work.HumanSort != nil {
+			slot = candidate
+			break
+		}
+	}
+	if slot == nil {
+		t.Fatal("missing retained sort")
+	}
+	h := slot.Work.HumanSort
+	p := h.Provenance
+	var cp nativeSourceHumanAllocation
+	if err = json.Unmarshal(h.Checkpoint, &cp); err != nil {
+		t.Fatal(err)
+	}
+	validate := func(ctx context.Context) error {
+		return validateNativeSourceHumanSortProvenance(ctx, s, h.Callback.Actor, p, h.Callback, cp.Input, r)
+	}
+	if err := validate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	key := humanSortBidInputs{actor: h.Callback.Actor, pin: s.Rules, players: s.Players, provenance: p, runtime: r, squads: cp.Input.Squads}
+	if key.lookup() == nil {
+		t.Fatal("no successful bid replay retained")
+	}
+	check := func(t *testing.T) {
+		t.Helper()
+		warm, cold := validate(context.Background()), validate(context.TODO())
+		if cold == nil || warm == nil || cold.Error() != warm.Error() {
+			t.Fatalf("warm %v, cold %v", warm, cold)
+		}
+	}
+	t.Run("bid shape", func(t *testing.T) {
+		before := cp.Input.Squads[0].Agents
+		defer func() { cp.Input.Squads[0].Agents = before }()
+		cp.Input.Squads[0].Agents = nil
+		check(t)
+	})
+	t.Run("observed movement", func(t *testing.T) {
+		u := p.Units[0].NativeMovement
+		before := u.Current
+		defer func() { u.Current = before }()
+		u.Current = -1
+		check(t)
+	})
+	t.Run("runtime unit policy", func(t *testing.T) {
+		for i := range r.Units {
+			u := &r.Units[i]
+			if u.ID == p.Units[0].TypeID {
+				before := u.TacticalClass
+				defer func() { u.TacticalClass = before }()
+				u.TacticalClass = nil
+				check(t)
+				return
+			}
+		}
+		t.Fatal("missing unit policy")
+	})
+	t.Run("original live goals", func(t *testing.T) {
+		slot.Goals[0].X++
+		defer func() { slot.Goals[0].X-- }()
+		check(t)
+		if key.lookup() == nil {
+			t.Fatal("live goals should be checked independently of the bid key")
+		}
+	})
+	t.Run("claimed result", func(t *testing.T) {
+		cp.Input.Bids[0].Value++
+		defer func() { cp.Input.Bids[0].Value-- }()
+		check(t)
+	})
+	t.Run("archived decision order", func(t *testing.T) {
+		// With the original-goal join expired, compare replay errors for two invalid goals.
+		slot.Work.LastGoalChanges = nil
+		var bad []*NativeSourceGoal
+		for i := range p.Goals {
+			if p.Goals[i].Evaluation.Explore != nil {
+				bad = append(bad, &p.Goals[i])
+				if len(bad) == 2 {
+					break
+				}
+			}
+		}
+		if len(bad) != 2 {
+			t.Fatal("missing exploration decisions")
+		}
+		bad[0].Evaluation.RawPriority = new(int64)
+		bad[1].Sequence = 0
+		check(t)
+		if err := validate(context.Background()); err.Error() != "exploration decision masquerades as source knowledge" {
+			t.Fatal(err)
+		}
+	})
+}
