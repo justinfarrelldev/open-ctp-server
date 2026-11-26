@@ -99,7 +99,7 @@ const aiSchedulingSelect = `SELECT
 		'terminal', state.canonical_state_json->'terminal'
 	)::text AS canonical_state_json,
  COALESCE(state.canonical_state_json #>> '{native_source_turn,events,selected_actor}','') AS native_selected_actor
-FROM gameplay_scheduling_sections AS state
+FROM gameplay_ai_discovery_sections AS state
 JOIN games ON games.id = state.game_id
 WHERE state.state_schema_version = 1
 	AND games.status = 'started'`
