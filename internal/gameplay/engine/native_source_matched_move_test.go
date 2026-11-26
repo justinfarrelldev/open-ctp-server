@@ -203,11 +203,13 @@ func checkNativeSingletonMoveReplay(t *testing.T, pending, terminal *retail.Sche
 	if err := validate(); err != nil {
 		t.Fatal(err)
 	}
+	// The exact before/after transition and immutable task binding may be
+	// reused, but neither a caller projection nor the event clock is cached.
 	if n := testing.AllocsPerRun(3, func() {
 		if err := validate(); err != nil {
 			t.Fatal(err)
 		}
-	}); n > 75 {
+	}); n > 3 {
 		t.Errorf("singleton warm replay: %.0f allocations", n)
 	}
 	for _, raw := range [][]byte{before, after} {
@@ -217,6 +219,21 @@ func checkNativeSingletonMoveReplay(t *testing.T, pending, terminal *retail.Sche
 		}
 		raw[0] ^= 1
 	}
+	pass.Move.TaskID += "-other"
+	if validate() == nil {
+		t.Fatal("accepted rebound task")
+	}
+	pass.Move.TaskID = taskID
+	cp.LastReceipt.TaskID += "-other"
+	if validate() == nil {
+		t.Fatal("ignored caller's changed terminal receipt")
+	}
+	cp.LastReceipt.TaskID = taskID
+	cp.Allocation.Committed[0].AgentID = "other"
+	if validate() == nil {
+		t.Fatal("ignored caller's changed terminal commitment")
+	}
+	cp.Allocation.Committed[0].AgentID = "mover"
 	pass.Move.ArmyID = "other"
 	if validate() == nil {
 		t.Fatal("foreign army accepted")

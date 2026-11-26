@@ -302,10 +302,8 @@ func nativeSourceRetainedCycleReferences(before, after NativeSourceCallbackRefer
 // Lives only for one synchronous, read-only walk of one actor's scheduler work.
 // Never retain these facts on a session: aliases can change between callbacks.
 type nativeMatchingWorkValidation struct {
-	state    *State
-	actor    string
+	*nativeSchedulerReferenceValidator
 	work     *NativeSourceSchedulerWork
-	runtime  *rules.RuntimeRules
 	founding *NativeSourceMatchingPass
 	goalID   string
 	remove   bool
@@ -315,12 +313,12 @@ type nativeMatchingWorkValidation struct {
 }
 
 func validateNativeSourceMatchingCompletion(state State, actor string, w *NativeSourceSchedulerWork, p *NativeSourceMatchingPass, r *rules.RuntimeRules) error {
-	v := nativeMatchingWorkValidation{state: &state, actor: actor, work: w, runtime: r}
+	v := nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(state, actor, r), work: w}
 	return v.validateCompletion(p)
 }
 
 func (v *nativeMatchingWorkValidation) validateCompletion(p *NativeSourceMatchingPass) error {
-	state, actor, w, r := *v.state, v.actor, v.work, v.runtime
+	state, actor, w, r := v.state, v.actor, v.work, v.runtime
 	proof := p.Completion
 	if proof == nil || p.Founding != nil || p.Move != nil || p.ClearOnly != nil || p.NoActionTail != nil || p.Human || p.SelectionBounds != nil {
 		return ErrNativeSourceFrameUnavailable
@@ -374,7 +372,7 @@ func (v *nativeMatchingWorkValidation) validateCompletion(p *NativeSourceMatchin
 	prior := v.prior
 	if prior == nil || previous != v.previous {
 		var err error
-		prior, err = nativeSourceMatchingSchedule(context.Background(), state, actor, previous, r)
+		prior, err = v.matchingSchedule(context.Background(), previous)
 		if err != nil {
 			return err
 		}

@@ -184,7 +184,11 @@ func TestCapturedVisionSchedulerHistoryWork(t *testing.T) {
 		t.Fatal(err)
 	}
 	measure := func(fast bool) float64 {
-		return testing.AllocsPerRun(1, func() {
+		// AllocsPerRun(1) drains one warmup and one measured trial. Prepare
+		// both before measuring: guard capture, clone and shared ingress are
+		// not callback history work and must not dilute its ratio.
+		var trials [2]*nativeSourceResolutionSession
+		for i := range trials {
 			trial, _, err := s.ownedCallbackTrial()
 			if err != nil {
 				t.Fatal(err)
@@ -192,6 +196,12 @@ func TestCapturedVisionSchedulerHistoryWork(t *testing.T) {
 			if err := validateNativeSourceTurn(*trial.state, trial.runtime); err != nil {
 				t.Fatal(err)
 			}
+			trials[i] = trial
+		}
+		i := 0
+		return testing.AllocsPerRun(1, func() {
+			trial := trials[i]
+			i++
 			var history *visionSchedulerFrontier
 			if fast {
 				if !visionSchedulerHistoryStable(*trial.state) {
@@ -205,7 +215,7 @@ func TestCapturedVisionSchedulerHistoryWork(t *testing.T) {
 		})
 	}
 	full, fast := measure(false), measure(true)
-	t.Logf("14 callbacks, same private ownership, clones and FIFO validators: full %.0f inherited %.0f allocations", full, fast)
+	t.Logf("14 callbacks after common owned ingress: full %.0f inherited %.0f allocations", full, fast)
 	if fast >= full*.5 {
 		t.Fatal("repeated scheduler history replay in private vision run")
 	}

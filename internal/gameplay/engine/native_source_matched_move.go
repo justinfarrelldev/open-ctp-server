@@ -329,7 +329,7 @@ const maxMoveReplayCheckpointBytes = 256 << 10
 
 // The capture cycles through seven ~190 KiB pending moves. Cache only the
 // canonical result of resolving the pending task with its sole agent spent.
-var singletonMoveTransitions = replaycache.NewTiered[encodedTransitionCheckpoint](8, maxMoveReplayCheckpointBytes)
+var singletonMoveTransitions = replaycache.NewTiered[verifiedSingletonMove](8, maxMoveReplayCheckpointBytes)
 
 type encodedTransitionCheckpoint struct{ raw, digest string }
 
@@ -345,29 +345,19 @@ func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *Nati
 	if p.TaskID == "" || !physicalBodyToken(p.CommandID) || !physicalBodyToken(p.ArmyID) || !physicalBodyToken(p.UnitID) || !physicalBodyToken(p.FromTileID) || !physicalBodyToken(p.ToTileID) || p.FromTileID == p.ToTileID || p.OrderSerial <= pass.Callback.EventSerial || p.OrderSerial >= state.NativeSourceTurn.Events.NextSerial || cp.Pending != nil || !cp.Done || cp.LastReceipt == nil || len(p.Steps) > 4 || p.Complete != (len(p.Steps) == 4) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	before, err := retail.DecodeSchedule(context.Background(), p.BeforeCheckpoint, p.BeforeDigest, nativeSourceMatchingIdentity(state, actor, pass.Callback))
-	if err != nil {
-		return err
-	}
-	first := before.Checkpoint()
-	task := first.Pending
-	if (pass.RuinFollowup == nil && pass.Paired == nil && (first.Serial != 1 || first.LastReceipt != nil)) || task == nil || task.ID != p.TaskID || !nativeSourceTaskCanAct(task) || len(task.AgentIDs) != 1 || task.AgentIDs[0] != p.ArmyID {
-		return ErrNativeSourceFrameUnavailable
-	}
+	binding := singletonMoveBinding{nativeSourceMatchingIdentity(state, actor, pass.Callback), p.TaskID, p.ArmyID, pass.Paired == nil && pass.RuinFollowup == nil}
 	if pass.NoActionTail != nil {
+		if _, err := binding.pending(p.BeforeCheckpoint, p.BeforeDigest); err != nil {
+			return err
+		}
 		if !bytes.Equal(p.BeforeCheckpoint, pass.NoActionTail.BeforeCheckpoint) || p.BeforeDigest != pass.NoActionTail.BeforeDigest {
 			return ErrNativeSourceFrameUnavailable
 		}
 		if err := replayNativeSourceMatchingNoActionTailFromPending(context.Background(), pass.NoActionTail, pass.Callback, cp, p.TaskID, p.ArmyID, pass.RuinFollowup == nil); err != nil {
 			return err
 		}
-	} else {
-		if cp.LastReceipt.TaskID != p.TaskID || (pass.RuinFollowup == nil && pass.Paired == nil && (len(cp.Allocation.Committed) != 1 || cp.Allocation.Committed[0].AgentID != p.ArmyID)) {
-			return ErrNativeSourceFrameUnavailable
-		}
-		if err := validateSingletonMoveTransition(before, pass); err != nil {
-			return err
-		}
+	} else if err := binding.validateTransition(p.BeforeCheckpoint, p.BeforeDigest, pass.Checkpoint, pass.Digest, cp); err != nil {
+		return err
 	}
 	if len(p.Steps) == 0 && (p.ArmySerial != 0 || p.UnitsSerial != 0) || len(p.Steps) > 0 && (p.ArmySerial <= p.OrderSerial || p.ArmySerial >= state.NativeSourceTurn.Events.NextSerial) || len(p.Steps) < 2 && p.UnitsSerial != 0 || len(p.Steps) >= 2 && (p.UnitsSerial <= p.ArmySerial || p.UnitsSerial >= state.NativeSourceTurn.Events.NextSerial) {
 		return ErrNativeSourceFrameUnavailable
@@ -389,17 +379,56 @@ func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *Nati
 	return nil
 }
 
-// The caller has decoded the exact before bytes with the live identity and
-// joined TaskID and ArmyID to that checkpoint's pending single-agent task.
-func validateSingletonMoveTransition(before *retail.Schedule, pass *NativeSourceMatchingPass) error {
-	p := pass.Move
-	if hit, ok := singletonMoveTransitions.Get(p.BeforeCheckpoint, p.BeforeDigest); ok {
-		if !hit.matches(pass.Checkpoint, pass.Digest) {
+// Only these scalar inputs cross the boundary between live slot work and the
+// immutable pending-task kernel. The cache compares the entire binding; a new
+// dependency cannot be read from State, a callback or a caller's pass here.
+type singletonMoveBinding struct {
+	identity       retail.ScheduleIdentity
+	taskID, armyID string
+	requireFirst   bool
+}
+
+type verifiedSingletonMove struct {
+	binding  singletonMoveBinding
+	terminal encodedTransitionCheckpoint
+}
+
+func (b singletonMoveBinding) pending(raw []byte, digest string) (*retail.Schedule, error) {
+	before, err := retail.DecodeSchedule(context.Background(), raw, digest, b.identity)
+	if err != nil {
+		return nil, err
+	}
+	first := before.Checkpoint()
+	task := first.Pending
+	if b.requireFirst && (first.Serial != 1 || first.LastReceipt != nil) || task == nil || task.ID != b.taskID || !nativeSourceTaskCanAct(task) || len(task.AgentIDs) != 1 || task.AgentIDs[0] != b.armyID {
+		return nil, ErrNativeSourceFrameUnavailable
+	}
+	return before, nil
+}
+
+func (b singletonMoveBinding) validateTransition(prior []byte, priorDigest string, terminal []byte, terminalDigest string, cp retail.ScheduleCheckpoint) error {
+	hit, ok := singletonMoveTransitions.Get(prior, priorDigest)
+	cached := ok && hit.binding == b
+	var before *retail.Schedule
+	if !cached {
+		var err error
+		before, err = b.pending(prior, priorDigest)
+		if err != nil {
+			return err
+		}
+	}
+	// cp is the caller's projection, not the retained receipt. Check it even
+	// on hits, and before the terminal bytes as on the cold path.
+	if cp.LastReceipt.TaskID != b.taskID || b.requireFirst && (len(cp.Allocation.Committed) != 1 || cp.Allocation.Committed[0].AgentID != b.armyID) {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if cached {
+		if !hit.terminal.matches(terminal, terminalDigest) {
 			return ErrNativeSourceFrameUnavailable
 		}
 		return nil
 	}
-	expected, err := before.Resolve(context.Background(), retail.ExecutionOutcome{TaskID: p.TaskID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: p.ArmyID, Executable: false}}})
+	expected, err := before.Resolve(context.Background(), retail.ExecutionOutcome{TaskID: b.taskID, Status: retail.TaskInProgress, Agents: []retail.AgentExecution{{AgentID: b.armyID, Executable: false}}})
 	if err != nil {
 		return err
 	}
@@ -414,11 +443,11 @@ func validateSingletonMoveTransition(before *retail.Schedule, pass *NativeSource
 	if err != nil {
 		return err
 	}
-	if !bytes.Equal(raw, pass.Checkpoint) || digest != pass.Digest {
+	if !bytes.Equal(raw, terminal) || digest != terminalDigest {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if len(raw) <= maxMoveReplayCheckpointBytes && singletonMoveTransitions.Eligible(p.BeforeCheckpoint, p.BeforeDigest) {
-		singletonMoveTransitions.Put(p.BeforeCheckpoint, p.BeforeDigest, encodedTransitionCheckpoint{string(raw), digest})
+	if len(raw) <= maxMoveReplayCheckpointBytes && singletonMoveTransitions.Eligible(prior, priorDigest) {
+		singletonMoveTransitions.Put(prior, priorDigest, verifiedSingletonMove{b, encodedTransitionCheckpoint{string(raw), digest}})
 	}
 	return nil
 }

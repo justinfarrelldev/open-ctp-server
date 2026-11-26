@@ -44,7 +44,7 @@ func (v *nativeMatchingWorkValidation) validateHistory() error {
 }
 
 func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFoundingCache) error {
-	state, actor, work, r := *v.state, v.actor, v.work, v.runtime
+	state, actor, work, r := v.state, v.actor, v.work, v.runtime
 	if len(work.MatchingHistory) > maxNativeSourceGoals {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -91,7 +91,7 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 		}
 		predecessor = p
 		if p.Human {
-			if err := validateNativeSourceMatchingReference(state, actor, p, r); err != nil {
+			if err := v.validateMatchingReference(p); err != nil {
 				return err
 			}
 			if _, err := decodeNativeSourceHumanMatching(context.Background(), p, nativeSourceMatchingIdentity(state, actor, p.Callback)); err != nil {
@@ -100,7 +100,7 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 			previous = p.Callback.FrameGeneration
 			continue
 		}
-		schedule, err := nativeSourceMatchingSchedule(context.Background(), state, actor, p, r)
+		schedule, err := v.matchingSchedule(context.Background(), p)
 		if err != nil {
 			return err
 		}

@@ -2287,7 +2287,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matched_move.go",
-      "sha256": "95b9e2408a72d24b27c558569b7ee4d743820059e95e736f9eb43d3528da497d"
+      "sha256": "f927e947c3a109158fdc5041a074e94b0c98996a45cd4e90e7259be2a08bf650"
     },
     {
       "path": "internal/gameplay/engine/native_source_matched_move_tail.go",
@@ -2299,7 +2299,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_completion.go",
-      "sha256": "28b2f3d1b8271e20c56f3dcf8f88b34306ad183a9e639283c8647772207ad2b6"
+      "sha256": "fa33d0acd136976b5bb4dba0fff5a79977cb3af61a2b7566d64e917cca7566df"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_finish.go",
@@ -2307,7 +2307,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_history.go",
-      "sha256": "439c01eeb35b2053d1803e7a763395770b9e3ddb5f30cce10bd944f41c096dcf"
+      "sha256": "9d9aabbdc0b01e876bb4568b1b58f4e372a74510e806350d04783bb706548b24"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_human.go",
@@ -2319,7 +2319,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_pass.go",
-      "sha256": "7765522dd6c67cb36b966a6e95a81cd56406876cece610f036d13a59507073dd"
+      "sha256": "bf4b7292f283a69a5149730ac477bc260dce01ec590ef7fde90eb34de4401ccf"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_ruin_followup.go",
@@ -2511,7 +2511,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_retired_founding.go",
-      "sha256": "be38a19ae537a9e7f26c5eff3c73fae23032144fe37b3628cd2917e5b5667363"
+      "sha256": "0832f2b50c491d1100fc104f56c75409c75eb31757964556785ddc1bb4bc2790"
     },
     {
       "path": "internal/gameplay/engine/native_source_revolt.go",
@@ -2531,7 +2531,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "fb6668b50a6b30f838d58fc393ea19d354f2383507e9983714739e6821213a7e"
+      "sha256": "0c56072af4466cd944d683759219c7aeb82d1508fbc6b45f4629941940b3e1c3"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",

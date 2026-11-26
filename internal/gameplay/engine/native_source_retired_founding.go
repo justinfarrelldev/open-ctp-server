@@ -72,7 +72,7 @@ func (c *retiredFoundingCache) remember(v *nativeMatchingWorkValidation, prefix 
 	}
 	owned := cloneNativeSourceSchedulerWork(&NativeSourceSchedulerWork{MatchingHistory: prefix, AgentDeaths: v.work.AgentDeaths})
 	entry := &retiredFoundingReplay{
-		identity: nativeSourceMatchingIdentity(*v.state, v.actor, first.Callback),
+		identity: nativeSourceMatchingIdentity(v.state, v.actor, first.Callback),
 		passes:   owned.MatchingHistory, deaths: owned.AgentDeaths, goalID: v.goalID, remove: v.remove,
 	}
 	c.Lock()
@@ -88,7 +88,7 @@ func (c *retiredFoundingCache) validatedPrefix(v *nativeMatchingWorkValidation, 
 		return 0
 	}
 	first := prefix[0]
-	identity := nativeSourceMatchingIdentity(*v.state, v.actor, first.Callback)
+	identity := nativeSourceMatchingIdentity(v.state, v.actor, first.Callback)
 	c.RLock()
 	entries := c.entries
 	c.RUnlock()
@@ -113,8 +113,8 @@ func (c *retiredFoundingCache) validatedPrefix(v *nativeMatchingWorkValidation, 
 	// All MatchResources refs in the validated prefix share a turn, round,
 	// invocation and identity. Only serial, generation and cycle advance.
 	// The last ref bounds all clocks; the first may carry an AI-only tail.
-	s := *v.state
-	if validateNativeSourceMatchingReference(s, v.actor, first, v.runtime) != nil || validateNativeSourceMatchingReference(s, v.actor, last, v.runtime) != nil || validateNativeSourceMatchedFoundingOrders(s, v.actor, first) != nil {
+	s := v.state
+	if v.validateMatchingReference(first) != nil || v.validateMatchingReference(last) != nil || validateNativeSourceMatchedFoundingOrders(s, v.actor, first) != nil {
 		return 0
 	}
 	if p := v.work.Matching; p != nil && p.Callback.FrameGeneration <= last.Callback.FrameGeneration {

@@ -191,19 +191,28 @@ func (v *nativeSchedulerReferenceValidator) validate(ref NativeSourceCallbackRef
 	if !known || ref.CallbackOrdinal != ordinal || ref.EventKind != NativeSourceEventBeginScheduler || ref.Callback != NativeSourceCallbackBeginScheduler || ref.Actor != actor || ref.EventActor != actor || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || runtime.NativeController == nil || ref.ProgramHash != runtime.NativeController.CatalogHash || ref.FrameStage != NativeSourceStageCallback || ref.MatchCycle != 0 {
 		return fmt.Errorf("unbound source goal processing namespace")
 	}
-	if !v.resolved {
-		cursor, err := nativeParticipantCursorFor(state, actor, runtime)
-		if err != nil {
-			return err
-		}
-		if !v.bindValidatedCursor(cursor) {
-			return fmt.Errorf("unbound source goal processing clock")
-		}
+	ok, err := v.resolveCursor()
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("unbound source goal processing clock")
 	}
 	if v.identity != ref.NativeIdentityHash || ref.PlayerRound < 1 || ref.PlayerRound > v.round || ref.ParticipantInvocation == 0 || ref.ParticipantInvocation > v.invocation || ref.FrameTurn < v.birthTurn || ref.FrameTurn > state.Phase.Turn || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation {
 		return fmt.Errorf("unbound source goal processing clock")
 	}
 	return nil
+}
+
+func (v *nativeSchedulerReferenceValidator) resolveCursor() (bool, error) {
+	if v.resolved {
+		return true, nil
+	}
+	cursor, err := validatedParticipantCursor(v.state, v.actor, v.runtime)
+	if err != nil {
+		return false, err
+	}
+	return v.bindValidatedCursor(cursor), nil
 }
 
 // The caller has validated this actor's cursor against the same read-only state
@@ -307,7 +316,7 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 		if w.Squads == nil || w.NewSquads == nil || w.Matches == nil || len(w.ExecCounts) != len(definitions) || len(w.PrunedCounts) != len(definitions) {
 			return fmt.Errorf("unsupported/unknown source scheduler work")
 		}
-		if err := validateNativeSourceMatchingWork(state, actor, w, runtime); err != nil {
+		if err := refs.validateMatchingWork(w); err != nil {
 			return err
 		}
 		expectedUndercommitted := int64(retail.BadUtility)

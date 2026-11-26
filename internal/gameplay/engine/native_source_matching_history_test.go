@@ -38,8 +38,9 @@ func TestNativeMatchingCompletionHistoryWorkBudget(t *testing.T) {
 		}
 	})
 	t.Logf("%.0f allocs, warmup + five validations %v", alloc, time.Since(start))
-	// 836c1cec replays the retired chain on every callback (2090 allocations).
-	if alloc > 1500 {
+	// Even with a warm retired-chain receipt, resolving the live cursor for
+	// each reference used 429 allocations on 596ab447.
+	if alloc > 375 {
 		t.Fatalf("repeated completion validation: %.0f allocations", alloc)
 	}
 }
@@ -62,6 +63,13 @@ func TestNativeMatchingCompletionHistoryRejectsMutableInputs(t *testing.T) {
 		name   string
 		mutate func() func()
 	}{
+		{"live cursor invalid at unchanged revision", func() func() {
+			player, _ := playerByIDValue(state, actor)
+			cursor := nationForID(&state, player.NationID).NativeParticipant
+			old := cursor.Genesis.Sequence
+			cursor.Genesis.Sequence = state.EventSequence + 1
+			return func() { cursor.Genesis.Sequence = old }
+		}},
 		{"founding checkpoint", func() func() { founding.Checkpoint[0] ^= 1; return func() { founding.Checkpoint[0] ^= 1 } }},
 		{"physical death", func() func() {
 			death := &work.AgentDeaths[0]
@@ -106,7 +114,7 @@ func TestRetiredFoundingReplayMatchesColdHistory(t *testing.T) {
 	state, actor, work, r := nativeCompletionHistoryCapture(t)
 	var cache retiredFoundingCache
 	validator := func() *nativeMatchingWorkValidation {
-		return &nativeMatchingWorkValidation{state: &state, actor: actor, work: work, runtime: r}
+		return &nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(state, actor, r), work: work}
 	}
 	if err := validator().validateHistoryWithCache(&cache); err != nil {
 		t.Fatal(err)
@@ -181,7 +189,7 @@ func TestRetiredFoundingReplayExtendsValidatedPrefix(t *testing.T) {
 	work.Matching = all[2]
 	var cache retiredFoundingCache
 	validator := func() *nativeMatchingWorkValidation {
-		return &nativeMatchingWorkValidation{state: &state, actor: actor, work: work, runtime: r}
+		return &nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(state, actor, r), work: work}
 	}
 	if err := validator().validateHistoryWithCache(&cache); err != nil {
 		t.Fatal(err)
@@ -216,7 +224,7 @@ func TestSchedulerWorkRechecksRetiredForeignSlot(t *testing.T) {
 	}
 	last := w.MatchingHistory[len(w.MatchingHistory)-1]
 	last.Checkpoint[len(last.Checkpoint)-1] ^= 1 // same pointer, digest, generation and revision
-	v := nativeMatchingWorkValidation{state: &state, actor: actor, work: w, runtime: r}
+	v := nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(state, actor, r), work: w}
 	cold := v.validateHistoryWithCache(nil)
 	hot := validateNativeSourceSchedulerWork(state, r)
 	if cold == nil || hot == nil || hot.Error() != cold.Error() {

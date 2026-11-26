@@ -74,6 +74,11 @@ func nativeSourceMatchingIdentity(state State, actor string, ref NativeSourceCal
 	return retail.ScheduleIdentity{GameID: state.AIControl.GameID, PlayerID: actor, Turn: int64(ref.FrameTurn), RulesVersion: state.Rules.Version, RulesHash: state.Rules.ContentHash, AIHash: state.AIControl.CatalogHash, Pass: ref.EventSerial}
 }
 func validateNativeSourceMatchingReference(state State, actor string, p *NativeSourceMatchingPass, r *rules.RuntimeRules) error {
+	return newNativeSchedulerReferenceValidator(state, actor, r).validateMatchingReference(p)
+}
+
+func (v *nativeSchedulerReferenceValidator) validateMatchingReference(p *NativeSourceMatchingPass) error {
+	state, actor := v.state, v.actor
 	if p == nil || state.AIControl == nil || p.Human && p.Paired != nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -85,23 +90,27 @@ func validateNativeSourceMatchingReference(state State, actor string, p *NativeS
 	}
 	ref := p.Callback
 	ordinal, known := nativeSourceCallbackOrdinal(NativeSourceEventProcessMatches, NativeSourceCallbackMatchResources)
-	frontier, present, err := nativeParticipantFrontierFor(state, actor, r)
+	present, err := v.resolveCursor()
 	if err != nil {
 		return err
 	}
-	if !known || ref.Version != rules.NativeSourceEventsVersion || ref.EventKind != NativeSourceEventProcessMatches || ref.Callback != NativeSourceCallbackMatchResources || ref.CallbackOrdinal != ordinal || ref.Actor != actor || ref.EventActor != actor || ref.SubjectID != "" || ref.FrameStage != NativeSourceStageCallback || ref.RulesHash != state.Rules.ContentHash || ref.ProgramHash != state.AIControl.CatalogHash || !present || !frontier.hasRound || ref.NativeIdentityHash != frontier.identity || ref.PlayerRound < 1 || ref.PlayerRound > frontier.round || ref.FrameTurn < 1 || ref.FrameTurn > state.Phase.Turn || ref.ParticipantInvocation == 0 || ref.ParticipantInvocation > frontier.invocation || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation || ref.MatchCycle < 0 || ref.MatchCycle >= 8 {
+	if !known || ref.Version != rules.NativeSourceEventsVersion || ref.EventKind != NativeSourceEventProcessMatches || ref.Callback != NativeSourceCallbackMatchResources || ref.CallbackOrdinal != ordinal || ref.Actor != actor || ref.EventActor != actor || ref.SubjectID != "" || ref.FrameStage != NativeSourceStageCallback || ref.RulesHash != state.Rules.ContentHash || ref.ProgramHash != state.AIControl.CatalogHash || !present || ref.NativeIdentityHash != v.identity || ref.PlayerRound < 1 || ref.PlayerRound > v.round || ref.FrameTurn < 1 || ref.FrameTurn > state.Phase.Turn || ref.ParticipantInvocation == 0 || ref.ParticipantInvocation > v.invocation || ref.EventSerial == 0 || ref.EventSerial >= state.NativeSourceTurn.Events.NextSerial || ref.FrameGeneration == 0 || ref.FrameGeneration > state.NativeSourceTurn.Generation || ref.MatchCycle < 0 || ref.MatchCycle >= 8 {
 		return ErrNativeSourceFrameUnavailable
 	}
 	return nil
 }
 func nativeSourceMatchingSchedule(ctx context.Context, state State, actor string, p *NativeSourceMatchingPass, r *rules.RuntimeRules) (*retail.Schedule, error) {
-	if err := validateNativeSourceMatchingReference(state, actor, p, r); err != nil {
+	return newNativeSchedulerReferenceValidator(state, actor, r).matchingSchedule(ctx, p)
+}
+
+func (v *nativeSchedulerReferenceValidator) matchingSchedule(ctx context.Context, p *NativeSourceMatchingPass) (*retail.Schedule, error) {
+	if err := v.validateMatchingReference(p); err != nil {
 		return nil, err
 	}
 	if p.Human {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	return retail.DecodeSchedule(ctx, p.Checkpoint, p.Digest, nativeSourceMatchingIdentity(state, actor, p.Callback))
+	return retail.DecodeSchedule(ctx, p.Checkpoint, p.Digest, nativeSourceMatchingIdentity(v.state, v.actor, p.Callback))
 }
 func nativeSourceGoalAllocationID(goal NativeSourceGoal) string {
 	return "native-goal-" + strconv.FormatUint(goal.Sequence, 10)
@@ -549,10 +558,15 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial()
 }
 
 func validateNativeSourceMatchingWork(state State, actor string, work *NativeSourceSchedulerWork, r *rules.RuntimeRules) error {
+	return newNativeSchedulerReferenceValidator(state, actor, r).validateMatchingWork(work)
+}
+
+func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *NativeSourceSchedulerWork) error {
+	state, actor, r := refs.state, refs.actor, refs.runtime
 	if err := validateNativeSourceCoastalMission(state, actor, work, r); err != nil {
 		return err
 	}
-	validation := nativeMatchingWorkValidation{state: &state, actor: actor, work: work, runtime: r}
+	validation := nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: refs, work: work}
 	if err := validation.validateHistory(); err != nil {
 		return err
 	}
@@ -578,7 +592,7 @@ func validateNativeSourceMatchingWork(state State, actor string, work *NativeSou
 		return nil
 	}
 	if work.Matching.Human {
-		if err := validateNativeSourceMatchingReference(state, actor, work.Matching, r); err != nil {
+		if err := refs.validateMatchingReference(work.Matching); err != nil {
 			return err
 		}
 		player, known := playerByIDValue(state, actor)
@@ -618,7 +632,7 @@ func validateNativeSourceMatchingWork(state State, actor string, work *NativeSou
 	if work.HumanSort != nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	schedule, err := nativeSourceMatchingSchedule(context.Background(), state, actor, work.Matching, r)
+	schedule, err := refs.matchingSchedule(context.Background(), work.Matching)
 	if err != nil {
 		return err
 	}
