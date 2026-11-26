@@ -62,6 +62,14 @@ func PrepareBatchStateSnapshot(state State) (*BatchStateSnapshot, error) {
 	s := &BatchStateSnapshot{tiles: normalized.Tiles}
 	v := reflect.ValueOf(normalized)
 	for _, f := range batchFields {
+		if f.name == "native_source_turn" {
+			if sec, ok, err := batchSchedulerSection(normalized.NativeSourceTurn); err != nil {
+				return nil, err
+			} else if ok {
+				s.fields = append(s.fields, sec)
+				continue
+			}
+		}
 		if f.name == "tiles" {
 			s.tileIndex = len(s.fields)
 			s.fields = append(s.fields, stateparts.Section{Name: "tiles"})
@@ -123,4 +131,27 @@ func (s *BatchStateSnapshot) CanonicalJSON() ([]byte, error) {
 		return nil, e
 	}
 	return w.Bytes(), nil
+}
+
+func batchSchedulerSection(turn *NativeSourceTurnState) (stateparts.Section, bool, error) {
+	if turn == nil || turn.Scheduler == nil || turn.Scheduler.Slots == nil {
+		return stateparts.Section{}, false, nil
+	}
+	header, scheduler := *turn, *turn.Scheduler
+	scheduler.Slots = nil
+	header.Scheduler = &scheduler
+	raw, err := json.Marshal(struct {
+		Turn *NativeSourceTurnState `json:"native_source_turn"`
+	}{&header})
+	if err != nil {
+		return stateparts.Section{}, false, err
+	}
+	slots := make([][]byte, len(turn.Scheduler.Slots))
+	for i := range slots {
+		slots[i], err = json.Marshal(&turn.Scheduler.Slots[i])
+		if err != nil {
+			return stateparts.Section{}, false, err
+		}
+	}
+	return stateparts.SchedulerSection(raw[1:len(raw)-1], slots)
 }

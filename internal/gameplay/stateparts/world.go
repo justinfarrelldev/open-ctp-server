@@ -8,15 +8,17 @@ import (
 // Section is one field emitted by the canonical State encoder, in wire order.
 // Field contains the quoted key, colon and encoded value (no outer braces).
 type Section struct {
-	Name  string
-	Field []byte
+	Name      string
+	Field     []byte
+	scheduler *slotEncoding
 }
 
 // World owns the exact canonical document. Section windows are private and
 // immutable, including while the same committed world is used by two readers.
 type World struct {
-	body     []byte
-	sections map[string]rawSection
+	body          []byte
+	sections      map[string]rawSection
+	schedulerRows Document
 }
 
 // EncodeWorld joins admitted fields without decoding or re-encoding their values.
@@ -25,6 +27,11 @@ func EncodeWorld(fields []Section) *World {
 	n := 2
 	for _, f := range fields {
 		n += len(f.Field) + 1
+		if f.scheduler != nil {
+			for _, slot := range f.scheduler.slots {
+				n += len(slot) + 1
+			}
+		}
 	}
 	w := &World{body: make([]byte, 0, n), sections: make(map[string]rawSection, len(fields))}
 	w.body = append(w.body, '{')
@@ -33,7 +40,11 @@ func EncodeWorld(fields []Section) *World {
 			w.body = append(w.body, ',')
 		}
 		start := len(w.body) + len(f.Name) + 3
-		w.body = append(w.body, f.Field...)
+		if f.scheduler == nil {
+			w.body = append(w.body, f.Field...)
+		} else {
+			f.scheduler.appendField(w, f.Field)
+		}
 		w.sections[f.Name] = w.body[start:]
 	}
 	w.body = append(w.body, '}')
@@ -48,12 +59,12 @@ func ReadWorld(raw []byte) (*World, error) {
 	if e != nil {
 		return nil, e
 	}
-	return &World{body, m}, nil
+	return &World{body: body, sections: m}, nil
 }
 func (w *World) Bytes() []byte { return bytes.Clone(w.body) }
 func (w *World) Size() int     { return len(w.body) }
 func (w *World) PatchJSON(next *World) ([]byte, error) {
-	p, err := diffSections(w.sections, next.sections)
+	p, err := diffSections(w.sections, next.sections, w.schedulerRows, next.schedulerRows)
 	if err != nil {
 		return nil, err
 	}

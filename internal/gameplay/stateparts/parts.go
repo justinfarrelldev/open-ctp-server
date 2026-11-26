@@ -53,6 +53,11 @@ func Split(raw []byte) (Document, error) {
 }
 
 func splitSection(d Document, name string, v json.RawMessage) error {
+	if name == sourceTurnSection {
+		if split, err := splitSchedulerSlots(d, v); split || err != nil {
+			return err
+		}
+	}
 	field, sharded := entityKeys[name]
 	root := Key{Section: name}
 	if !sharded || len(v) == 0 || v[0] != '[' {

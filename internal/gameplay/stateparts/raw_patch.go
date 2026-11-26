@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 )
 
 // rawSection is a read-only window into one admitted command document. The
@@ -37,10 +38,10 @@ func DiffRaw(before, after []byte) (Patch, error) {
 	if err != nil {
 		return Patch{}, err
 	}
-	return diffSections(old, next)
+	return diffSections(old, next, nil, nil)
 }
 
-func diffSections(old, next map[string]rawSection) (Patch, error) {
+func diffSections(old, next map[string]rawSection, oldSlots, newSlots Document) (Patch, error) {
 	a, b := Document{}, Document{}
 
 	for name, raw := range old {
@@ -50,21 +51,29 @@ func diffSections(old, next map[string]rawSection) (Patch, error) {
 		if sparseAlignedRows(a, b, name, raw, next[name]) {
 			continue
 		}
-		if err := splitSection(a, name, json.RawMessage(raw)); err != nil {
+		if err := splitIndexedSection(a, name, raw, oldSlots); err != nil {
 			return Patch{}, err
 		}
 		if n, exists := next[name]; exists {
-			if err := splitSection(b, name, json.RawMessage(n)); err != nil {
+			if err := splitIndexedSection(b, name, n, newSlots); err != nil {
 				return Patch{}, err
 			}
 		}
 	}
 	for name, raw := range next {
 		if _, exists := old[name]; !exists {
-			if err := splitSection(b, name, json.RawMessage(raw)); err != nil {
+			if err := splitIndexedSection(b, name, raw, newSlots); err != nil {
 				return Patch{}, err
 			}
 		}
 	}
 	return Diff(a, b), nil
+}
+
+func splitIndexedSection(d Document, name string, raw rawSection, slots Document) error {
+	if name == sourceTurnSection && slots != nil {
+		maps.Copy(d, slots)
+		return nil
+	}
+	return splitSection(d, name, json.RawMessage(raw))
 }

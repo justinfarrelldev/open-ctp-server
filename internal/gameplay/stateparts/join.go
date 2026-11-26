@@ -33,7 +33,13 @@ func Join(d Document) ([]byte, error) {
 			used[ref] = true
 			items[i] = data.JSON
 		}
-		value, err := json.Marshal(items)
+		var value json.RawMessage
+		var err error
+		if k.Section == sourceTurnSection {
+			value, err = joinSchedulerSlots(keys, items)
+		} else {
+			value, err = json.Marshal(items)
+		}
 		if err != nil {
 			return nil, err
 		}

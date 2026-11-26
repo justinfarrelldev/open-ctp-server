@@ -62,14 +62,18 @@ if [[ ${1:-} == --sparse-ai-movement ]]; then
     docker exec "$container_id" createdb --username postgres "$database"
 fi
 docker exec -i "$container_id" psql --username postgres --dbname "$database" --set ON_ERROR_STOP=1 --command "$bootstrap_sql" >/dev/null
-apply_migrations "$database"
 if [[ ${1:-} == --sparse-ai-movement ]]; then
+    apply_migrations "$database"
     cd "$repo_root"
     CTP_SPARSE_MOVEMENT_DSN="postgres://postgres@127.0.0.1:$port/ctp_sparse_movement_test?sslmode=disable" \
         go test ./internal/gameplay/service -run '^TestLockedAIMovementPostgres$' -count=1 -v
     exit
 fi
+apply_migrations postgres 20260811154000_gameplay_batch_header.sql
 apply_sql postgres "$tests_dir/isolated_fresh_assertions.sql"
+apply_sql postgres "$tests_dir/scheduler_slot_backfill.sql"
+apply_migrations postgres "" 20260811154000_gameplay_batch_header.sql
+apply_sql postgres "$tests_dir/scheduler_slot_assertions.sql"
 apply_sql postgres "$tests_dir/sparse_state_assertions.sql"
 apply_sql postgres "$tests_dir/sparse_command_assertions.sql"
 apply_sql postgres "$tests_dir/world_token_assertions.sql"
