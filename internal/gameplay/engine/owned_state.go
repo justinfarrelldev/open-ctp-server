@@ -158,6 +158,9 @@ func copyOwnedGoalEvaluation(v reflect.Value) (reflect.Value, bool, error) {
 	if v.IsNil() {
 		return v, true, nil
 	}
+	if e := copySimpleExploreEvaluation(v.Interface().(*NativeSourceGoalEvaluation)); e != nil {
+		return reflect.ValueOf(e), true, nil
+	}
 	raw, err := json.Marshal(v.Interface())
 	if err != nil {
 		return reflect.Value{}, true, err
