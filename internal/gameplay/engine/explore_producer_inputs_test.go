@@ -82,11 +82,12 @@ func BenchmarkCapturedExploreProducerScan(b *testing.B) {
 		b.Fatal(err)
 	}
 	for _, tc := range []struct {
-		name  string
-		share bool
-	}{{"lane-reader", false}, {"sweep-producers", true}} {
+		name              string
+		share, rows, cold bool
+	}{{name: "lane-reader"}, {name: "sweep-producers", share: true}, {name: "cold-rows", share: true, rows: true, cold: true}, {name: "warm-rows", share: true, rows: true}} {
 		b.Run(tc.name, func(b *testing.B) {
-			var rows, keys int
+			var rows, keys, representatives, reused int
+			var windows [rules.OriginalMaxPlayers]exploreRowWindow
 			b.ReportAllocs()
 			for range b.N {
 				var table exploreSweepProducers
@@ -94,17 +95,32 @@ func BenchmarkCapturedExploreProducerScan(b *testing.B) {
 				if tc.share {
 					prep.producers = &table
 				}
-				rows, keys = 0, 0
-				for _, slot := range s.NativeSourceTurn.Scheduler.Slots {
+				rows, keys, representatives, reused = 0, 0, 0, 0
+				for si, slot := range s.NativeSourceTurn.Scheduler.Slots {
+					if tc.cold {
+						windows[si].recent.Store(nil)
+					}
 					var refs *nativeSchedulerReferenceValidator
 					for _, goals := range [][]NativeSourceGoal{slot.Goals, slot.NewGoals} {
-						for _, g := range goals {
+						for i := 0; i < len(goals); i++ {
+							g := goals[i]
 							if g.Evaluation == nil || g.Evaluation.Explore == nil {
 								continue
 							}
 							if refs == nil {
 								refs = newNativeSchedulerReferenceValidator(s, g.Evaluation.Callback.Actor, r)
 								refs.scanProgram = program
+							}
+							representatives++
+							if tc.rows {
+								n, k, err := windows[si].validate(goals[i:], &prep, refs)
+								if err != nil {
+									b.Fatal(err)
+								}
+								rows += n
+								reused += k
+								i += n - 1
+								continue
 							}
 							if err := validateNativeSourceExploreDecisionWithRefs(g, &prep, refs); err != nil {
 								b.Fatal(err)
@@ -120,6 +136,8 @@ func BenchmarkCapturedExploreProducerScan(b *testing.B) {
 				}
 			}
 			b.ReportMetric(float64(rows), "rows/sweep")
+			b.ReportMetric(float64(representatives), "full-checks/sweep")
+			b.ReportMetric(float64(rows-reused), "priority-replays/sweep")
 			if tc.share {
 				b.ReportMetric(float64(keys), "producers/sweep")
 			}

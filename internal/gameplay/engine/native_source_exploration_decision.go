@@ -412,17 +412,13 @@ func validateHistoricalExploreDecision(goal NativeSourceGoal, actor string, grid
 	if before.Actor != actor || before.EventActor != actor || before.Callback != NativeSourceCallbackMapAnalysis || before.EventKind != NativeSourceEventBeginTurn || before.RulesHash != after.RulesHash || before.ProgramHash != after.ProgramHash || before.NativeIdentityHash != after.NativeIdentityHash || before.PlayerRound != after.PlayerRound || before.ParticipantInvocation != after.ParticipantInvocation || before.FrameTurn != after.FrameTurn || before.FrameGeneration >= after.FrameGeneration {
 		return ErrNativeSourceFrameUnavailable
 	}
-	shared := preparation != nil && preparation.producers != nil && preparation.scanProgram != nil && preparation.runtime == r && preparation.rulesHash == rulesHash
+	shared := preparation.sharesExploreProducers(rulesHash, r)
 	if shared {
 		if k := preparation.lookupProducer(goal.TypeID, p.Strategy); k != nil {
-			if err := validateExploreGeometry(grid, goal.X, goal.Y, p, true); err != nil {
+			if err := validateExplorePriorityRow(grid, &goal, p, k.weights); err != nil {
 				return err
 			}
-			priority, err := explorePriority(grid, goal.X, goal.Y, p, k.weights)
-			if err != nil {
-				return err
-			}
-			if priority != p.Priority || k.needed != p.NeededWitness {
+			if k.needed != p.NeededWitness {
 				return ErrNativeSourceFrameUnavailable
 			}
 			return nil

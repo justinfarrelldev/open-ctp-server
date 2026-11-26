@@ -321,7 +321,8 @@ func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedule
 	w := slot.Work
 	var writer goalWriterJoin
 	for _, goals := range [][]NativeSourceGoal{slot.Goals, slot.NewGoals} {
-		for _, goal := range goals {
+		for i := 0; i < len(goals); i++ {
+			goal := goals[i]
 			if e := goal.Evaluation; e != nil {
 				writer.observe(goal, w, actor)
 				if e.CityDecision != nil && e.City == nil {
@@ -337,9 +338,12 @@ func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedule
 					continue
 				}
 				if e.Explore != nil {
-					if err := validateNativeSourceExploreDecisionWithRefs(goal, preparation, refs); err != nil {
+					n, _, err := schedulerExploreRows[index%len(schedulerExploreRows)].validate(goals[i:], preparation, refs)
+					if err != nil {
 						return err
 					}
+					// All consumed rows have this exact writer callback and variant.
+					i += n - 1
 					continue
 				}
 				if e.City != nil {

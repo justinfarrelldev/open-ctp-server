@@ -21,6 +21,9 @@ type exploreProducerInputs struct {
 	needed   retail.Strength
 }
 
+func (p *nativeExploreStaticPreparation) sharesExploreProducers(rulesHash string, r *rules.RuntimeRules) bool {
+	return p != nil && p.producers != nil && p.scanProgram != nil && p.runtime == r && p.rulesHash == rulesHash
+}
 func equalRetainedSortStrategy(a, b rules.OriginalAIRetainedStrategy) bool {
 	return a.Version == b.Version && a.CatalogHash == b.CatalogHash && a.Base == b.Base && (a.Overlays == nil) == (b.Overlays == nil) && slices.Equal(a.Overlays, b.Overlays)
 }
