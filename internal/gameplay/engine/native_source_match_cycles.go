@@ -201,6 +201,9 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycle() (*NativeParti
 }
 
 func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool, error) {
+	return s.runMatchingCycleWithBranches(nil)
+}
+func (s *nativeSourceResolutionSession) runMatchingCycleWithBranches(branches *matchingCycleBranches) (bool, error) {
 	if err := s.check(); err != nil {
 		return false, err
 	}
@@ -278,7 +281,11 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool,
 		}
 	}
 	if ref.MatchCycle+1 < cycles {
-		if err := s.appendPrivateTailAndFinish(NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: ref.MatchCycle + 1}); err != nil {
+		next := NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: ref.MatchCycle + 1}
+		if err := s.insertBatchWithClone(nativeSourceTail, []NativeSourceEvent{next}, branches.writerTurn); err != nil {
+			return false, err
+		}
+		if err := s.finishPrivateInsertedEvent(); err != nil {
 			return false, err
 		}
 		return false, s.check()

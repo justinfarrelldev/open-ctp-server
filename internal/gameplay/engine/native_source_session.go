@@ -79,6 +79,9 @@ func (s *nativeSourceResolutionSession) insert(where nativeSourceEventInsertion,
 // every argument before publishing any serial; copy caller arrays and clone the
 // frontier once rather than doing quadratic queue copies for nuclear attempts.
 func (s *nativeSourceResolutionSession) insertBatch(where nativeSourceEventInsertion, events []NativeSourceEvent) error {
+	return s.insertBatchWithClone(where, events, cloneNativeSourceTurn)
+}
+func (s *nativeSourceResolutionSession) insertBatchWithClone(where nativeSourceEventInsertion, events []NativeSourceEvent, clone func(*NativeSourceTurnState) *NativeSourceTurnState) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -142,7 +145,7 @@ func (s *nativeSourceResolutionSession) insertBatch(where nativeSourceEventInser
 		owned[n] = event
 	}
 	candidate := *s.state
-	candidate.NativeSourceTurn = cloneNativeSourceTurn(s.state.NativeSourceTurn)
+	candidate.NativeSourceTurn = clone(s.state.NativeSourceTurn)
 	queue := candidate.NativeSourceTurn.Events
 	queue.NextSerial += uint64(len(owned))
 	if where == nativeSourceAfterCurrent {
