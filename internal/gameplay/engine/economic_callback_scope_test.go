@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -78,4 +79,41 @@ func TestCapturedEconomicCallbackUsesCurrentAdmission(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCapturedReadinessAdvanceSharesIngress(t *testing.T) {
+	dir := os.Getenv("CTP_ECONOMIC_FRAME_CAPTURES")
+	if dir == "" {
+		t.Skip("requires captured economic callback")
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "begin-readiness.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s State
+	if err := json.Unmarshal(raw, &s); err != nil {
+		t.Fatal(err)
+	}
+	actor := s.NativeSourceTurn.Actor
+	measure := func(advance func(*State, string) error) (float64, *NativeSourceTurnState) {
+		var result State
+		alloc := testing.AllocsPerRun(2, func() {
+			result = s
+			if err := advance(&result, actor); err != nil {
+				t.Fatal(err)
+			}
+		})
+		return alloc, result.NativeSourceTurn
+	}
+	old, want := measure(func(s *State, actor string) error {
+		if _, err := validateNativeSourceReadiness(*s, actor); err != nil {
+			return err
+		}
+		return enterNativeSourceCallback(s, NativeSourceCallbackBeginSliders)
+	})
+	got, result := measure(advanceNativeSourceReadiness)
+	if got >= old*0.9 || !reflect.DeepEqual(result, want) {
+		t.Fatal("readiness transition parity/allocations", got, old)
+	}
+	t.Logf("transition %.0f allocations vs %.0f", got, old)
 }

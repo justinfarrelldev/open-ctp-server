@@ -37,14 +37,18 @@ func advanceNativeSourceSliders(s *State, actor string, kind NativeSourceCallbac
 	if _, err := validateNativeSourceSliders(*s, actor, kind); err != nil {
 		return err
 	}
+	return enterSourceCallbackWithAdmission(s, nextSliderCallback(*s, actor, kind), true)
+}
+
+func nextSliderCallback(s State, actor string, kind NativeSourceCallbackKind) NativeSourceCallbackKind {
 	next := NativeSourceCallbackBeginTrade
 	if kind == NativeSourceCallbackBeginSliders {
-		p, _ := playerByIDValue(*s, actor)
+		p, _ := playerByIDValue(s, actor)
 		if p.Controller == ControllerAI {
 			next = NativeSourceCallbackSliderSearch
 		}
 	}
-	return enterNativeSourceCallback(s, next)
+	return next
 }
 func (session *nativeSourceResolutionSession) completeSliders(kind NativeSourceCallbackKind) error {
 	candidate := *session.state
@@ -73,7 +77,7 @@ func (session *nativeSourceResolutionSession) sliderPolicy() (*NativeParticipant
 		if kind != NativeSourceCallbackBeginSliders {
 			return nil, false, ErrNativeSourceFrameUnavailable
 		}
-		err := session.completeSliders(kind)
+		err := session.completeAdmittedEconomicCallback(nextSliderCallback(*s, session.actor, kind))
 		return nil, err == nil, err
 	}
 	if player.Controller != ControllerAI {
@@ -95,7 +99,7 @@ func (session *nativeSourceResolutionSession) sliderPolicy() (*NativeParticipant
 			return nil, false, nil
 		}
 		if *n.Workday == g.WorkdayExpectation && *n.Wages == g.WagesExpectation && *n.Rations == g.RationsExpectation {
-			err := session.completeSliders(kind)
+			err := session.completeAdmittedEconomicCallback(nextSliderCallback(*s, session.actor, kind))
 			return nil, err == nil, err
 		}
 	}

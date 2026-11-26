@@ -940,6 +940,10 @@ func advanceNativeSourceCountry(state *State, admitted *NativeParticipantProgres
 }
 
 func enterNativeSourceCallback(state *State, kind NativeSourceCallbackKind) error {
+	return enterSourceCallbackWithAdmission(state, kind, false)
+}
+
+func enterSourceCallbackWithAdmission(state *State, kind NativeSourceCallbackKind, turnAdmitted bool) error {
 	if state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil || state.NativeSourceTurn.Events.Current == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -952,7 +956,13 @@ func enterNativeSourceCallback(state *State, kind NativeSourceCallbackKind) erro
 	if !known {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if err := enterNativeSourceFrame(state, NativeSourceStageCallback, state.NativeSourceTurn.Events.SelectedActor); err != nil {
+	actor := state.NativeSourceTurn.Events.SelectedActor
+	if turnAdmitted {
+		err = enterValidatedNativeSourceFrame(context.Background(), state, NativeSourceStageCallback, actor, runtime)
+	} else {
+		err = enterNativeSourceFrame(state, NativeSourceStageCallback, actor, runtime)
+	}
+	if err != nil {
 		return err
 	}
 	state.NativeSourceTurn.Events = cloneNativeSourceEvents(state.NativeSourceTurn.Events)
