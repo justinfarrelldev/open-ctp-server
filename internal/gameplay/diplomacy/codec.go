@@ -2,6 +2,7 @@ package diplomacy
 
 import (
 	"bytes"
+	"encoding"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -80,15 +81,80 @@ func participantJSONShape(raw []byte, typ reflect.Type) error {
 	}
 	return nil
 }
+
+type plainParticipantCore ParticipantCore
+
+// A value encoded by this closed graph has exactly the required field set and
+// array widths. Disable the shortcut if a future field can omit a key, flatten
+// an embedded struct, or choose its own wire representation.
+var canonicalCoreShape = plainParticipantShape(reflect.TypeFor[plainParticipantCore](), map[reflect.Type]bool{})
+
+func plainParticipantShape(t reflect.Type, visiting map[reflect.Type]bool) bool {
+	if visiting[t] {
+		return false
+	}
+	for _, codec := range []reflect.Type{reflect.TypeFor[json.Marshaler](), reflect.TypeFor[json.Unmarshaler](), reflect.TypeFor[encoding.TextMarshaler](), reflect.TypeFor[encoding.TextUnmarshaler]()} {
+		if t.Implements(codec) || reflect.PointerTo(t).Implements(codec) {
+			return false
+		}
+	}
+	visiting[t] = true
+	defer delete(visiting, t)
+	switch t.Kind() {
+	case reflect.Bool, reflect.String, reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64, reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Float32, reflect.Float64:
+		return true
+	case reflect.Slice:
+		if t.Elem().Kind() == reflect.Uint8 { // JSON represents byte slices as base64, not arrays.
+			return false
+		}
+		fallthrough
+	case reflect.Pointer, reflect.Array:
+		return plainParticipantShape(t.Elem(), visiting)
+	case reflect.Struct:
+		names := map[string]bool{}
+		for i := 0; i < t.NumField(); i++ {
+			f := t.Field(i)
+			name := f.Tag.Get("json")
+			if name == "" {
+				name = f.Name
+			}
+			const plainNameChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+			if !f.IsExported() || f.Anonymous || names[name] || strings.Trim(name, plainNameChars) != "" || !plainParticipantShape(f.Type, visiting) {
+				return false
+			}
+			names[name] = true
+		}
+		return true
+	}
+	return false
+}
+
 func (c *ParticipantCore) UnmarshalJSON(raw []byte) error {
-	type plain ParticipantCore
 	if len(raw) > 8<<20 {
 		return fmt.Errorf("participant source cache exceeds bound")
 	}
-	if err := participantJSONShape(raw, reflect.TypeOf(plain{})); err != nil {
+	var next plainParticipantCore
+	if canonicalCoreShape {
+		decodeErr := json.Unmarshal(raw, &next)
+		if decodeErr == nil {
+			if canonical, err := json.Marshal(next); err == nil && bytes.Equal(raw, canonical) {
+				*c = ParticipantCore(next)
+				return nil
+			}
+		}
+		// Preserve strict diagnostics and accept valid noncanonical encodings.
+		if err := participantJSONShape(raw, reflect.TypeFor[plainParticipantCore]()); err != nil {
+			return err
+		}
+		if decodeErr != nil {
+			return decodeErr
+		}
+		*c = ParticipantCore(next)
+		return nil
+	}
+	if err := participantJSONShape(raw, reflect.TypeFor[plainParticipantCore]()); err != nil {
 		return err
 	}
-	var next plain
 	if err := json.Unmarshal(raw, &next); err != nil {
 		return err
 	}

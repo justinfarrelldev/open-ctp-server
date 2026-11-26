@@ -943,7 +943,7 @@
     },
     {
       "path": "internal/gameplay/diplomacy/codec.go",
-      "sha256": "ac02873ace9950826a76c239d173ac41431a2a1948d36c4b7ae0ec5ef55bbeaa"
+      "sha256": "2a9c2db8260c37fa2fb7d1105045881966dd13945d7ebfcdb154c10473be9f59"
     },
     {
       "path": "internal/gameplay/diplomacy/diplomatic_decision.go",
