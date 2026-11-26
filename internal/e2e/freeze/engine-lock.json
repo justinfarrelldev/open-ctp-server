@@ -2155,7 +2155,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_decision.go",
-      "sha256": "f2de4603f4105abca7d4b40d7efb24f18c92eaccb626e59a4eb14667a08071bc"
+      "sha256": "a6c5a6f61a6a4bbab4603a3a74c1c57ab256d56221a3e752f9e729ee13afd18b"
     },
     {
       "path": "internal/gameplay/engine/native_source_explore_targets.go",
@@ -2543,7 +2543,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_scheduler_work.go",
-      "sha256": "24e21053a45ace9e3484ff6852e4dfa539a8b88920fcd2a52525d4673e48cbed"
+      "sha256": "717348b9bcc9408712561c5afef881f039a579e4ce5fbdcb2a279bb2424716c9"
     },
     {
       "path": "internal/gameplay/engine/native_source_science.go",

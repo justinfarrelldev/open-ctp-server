@@ -503,7 +503,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 	// No factory or caller owns this inner clone. Carry the read only from a
 	// completed, non-writing exploration iteration to its immediate successor.
 	// All other branches (notably invalid-goal removal) drop it by default.
-	var previousExplore humanExploreRead
+	var previousExplore exploreWriterRead
 	var previousFog *exploreFogPrefix
 	for _, goal := range goals {
 		fog := previousFog
@@ -617,19 +617,18 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 		if needed.Known {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
-		var decision *NativeSourceExploreDecision
-		if player.Controller == ControllerHuman {
-			if readExplore == nil {
+		if readExplore == nil {
+			if player.Controller == ControllerHuman {
 				readExplore, err = s.beginHumanExploreRun(ref)
-				if err != nil {
-					return err
-				}
+			} else {
+				readExplore, err = s.beginAIExploreRun()
 			}
-			decision, err = readExplore(goal, definition)
-			previousExplore = readExplore
-		} else {
-			decision, err = s.observeNativeSourceExploreDecision(ref, goal, definition)
+			if err != nil {
+				return err
+			}
 		}
+		decision, err := readExplore(goal, definition)
+		previousExplore = readExplore
 		if err != nil {
 			return err
 		}

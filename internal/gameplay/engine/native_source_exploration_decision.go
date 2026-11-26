@@ -137,20 +137,24 @@ func (g *exploreGoalReader) decisionValues(ctx context.Context, grid *topology.G
 	return int64(math.Trunc(value)), witness.Strength, nil
 }
 
-func (s *nativeSourceResolutionSession) observeNativeSourceExploreDecision(ref NativeSourceCallbackReference, goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy) (*NativeSourceExploreDecision, error) {
+func (s *nativeSourceResolutionSession) beginAIExploreRun() (exploreWriterRead, error) {
 	player, known := playerByIDValue(*s.state, s.actor)
 	if !known || player.Controller != ControllerAI || player.NativeIndex == nil {
-		return nil, nil
+		return noExploreDecision, nil
 	}
-	return s.observeNativeSourceExplorePlanningDecision(ref, goal, definition)
+	return s.beginExploreWriterRead(player)
+}
+
+func noExploreDecision(NativeSourceGoal, goalpolicy.OriginalGoalPolicy) (*NativeSourceExploreDecision, error) {
+	return nil, nil
 }
 
 // HUMAN allocation still commits real resources. Its observer estimate is
 // produced only within the actual owned BeginScheduler PRIMARY, never by an
 // AI command projector or from serialized decision data.
-type humanExploreRead func(NativeSourceGoal, goalpolicy.OriginalGoalPolicy) (*NativeSourceExploreDecision, error)
+type exploreWriterRead func(NativeSourceGoal, goalpolicy.OriginalGoalPolicy) (*NativeSourceExploreDecision, error)
 
-func (s *nativeSourceResolutionSession) beginHumanExploreRun(ref NativeSourceCallbackReference) (humanExploreRead, error) {
+func (s *nativeSourceResolutionSession) beginHumanExploreRun(ref NativeSourceCallbackReference) (exploreWriterRead, error) {
 	if !s.processing {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
@@ -161,27 +165,32 @@ func (s *nativeSourceResolutionSession) beginHumanExploreRun(ref NativeSourceCal
 	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackBeginScheduler, s.actor); err != nil {
 		return nil, err
 	}
-	return func(goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy) (*NativeSourceExploreDecision, error) {
-		return s.observeNativeSourceExplorePlanningDecision(ref, goal, definition)
-	}, nil
+	return s.beginExploreWriterRead(player)
 }
 
-func (s *nativeSourceResolutionSession) observeNativeSourceExplorePlanningDecision(ref NativeSourceCallbackReference, goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy) (*NativeSourceExploreDecision, error) {
-	player, known := playerByIDValue(*s.state, s.actor)
-	if !known || player.NativeIndex == nil {
-		return nil, ErrNativeSourceFrameUnavailable
-	}
+// Confined to adjacent non-writing rows of an owned scheduler trial. No
+// decision, map observation or physical action is inherited by the next row.
+func (s *nativeSourceResolutionSession) beginExploreWriterRead(player Player) (exploreWriterRead, error) {
 	cities, err := SourceActorCityRoster(*s.state, s.actor)
 	if err != nil {
 		return nil, err
 	}
 	if len(cities) != 0 {
-		admitted, err := nativeSourcePopulatedExploreScope(*s.state, s.actor, s.runtime)
-		if err != nil || !admitted {
+		admitted, err := nativeSourcePopulatedExploreScope(*s.state, s.actor, s.runtime, cities)
+		if err != nil {
 			return nil, err
+		}
+		if !admitted {
+			return noExploreDecision, nil
 		}
 	}
 	work := s.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
+	return func(goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy) (*NativeSourceExploreDecision, error) {
+		return s.exploreDecisionForRoster(work, goal, definition)
+	}, nil
+}
+
+func (s *nativeSourceResolutionSession) exploreDecisionForRoster(work *NativeSourceSchedulerWork, goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy) (*NativeSourceExploreDecision, error) {
 	eligible := false
 	if work != nil {
 		for _, squad := range work.Squads {
@@ -245,14 +254,10 @@ func (s *nativeSourceResolutionSession) observeNativeSourceExplorePlanningDecisi
 // moved away. Source AddExploreTargets/Compute_Raw_Priority impose no home-tile
 // colocation. It does not infer an empty target, reconstruct empire bounds, or
 // invalidate retained data after movement.
-func nativeSourcePopulatedExploreScope(state State, actor string, r *rules.RuntimeRules) (bool, error) {
+func nativeSourcePopulatedExploreScope(state State, actor string, r *rules.RuntimeRules, cities []string) (bool, error) {
 	player, known := playerByIDValue(state, actor)
 	if !known || player.Controller != ControllerAI || player.NativeIndex == nil || *player.NativeIndex <= 0 {
 		return false, nil
-	}
-	cities, err := SourceActorCityRoster(state, actor)
-	if err != nil {
-		return false, err
 	}
 	if len(cities) != 1 {
 		return false, nil
