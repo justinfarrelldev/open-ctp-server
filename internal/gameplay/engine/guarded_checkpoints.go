@@ -49,9 +49,39 @@ func withoutWorkCheckpoints(original *NativeSourceSchedulerWork, visit func([]by
 			take(&move.BeforeCheckpoint)
 			m.Move = &move
 		}
+		if m.ClearOnly != nil {
+			m.ClearOnly = copyMapValue(m.ClearOnly)
+			take(&m.ClearOnly.BeforeCheckpoint)
+		}
+		if m.Paired != nil {
+			m.Paired = copyMapValue(m.Paired)
+			take(&m.Paired.FirstCheckpoint)
+		}
+		if m.NoActionTail != nil {
+			m.NoActionTail = copyMapValue(m.NoActionTail)
+			take(&m.NoActionTail.BeforeCheckpoint)
+			take(&m.NoActionTail.PhysicalCheckpoint)
+		}
 		return &m
 	}
+	humanSort := func(s *NativeSourceHumanSort) *NativeSourceHumanSort {
+		if s == nil {
+			return nil
+		}
+		next := *s
+		take(&next.Checkpoint)
+		return &next
+	}
 	w := *original
+	if w.Coastal != nil {
+		w.Coastal = copyMapValue(w.Coastal)
+		take(&w.Coastal.Checkpoint)
+	}
+	w.HumanSort = humanSort(w.HumanSort)
+	w.HumanSortHistory = slices.Clone(w.HumanSortHistory)
+	for i, s := range w.HumanSortHistory {
+		w.HumanSortHistory[i] = humanSort(s)
+	}
 	if w.Sort != nil {
 		sort := *w.Sort
 		take(&sort.Checkpoint)

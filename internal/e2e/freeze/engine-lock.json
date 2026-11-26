@@ -1339,7 +1339,7 @@
     },
     {
       "path": "internal/gameplay/engine/guarded_checkpoints.go",
-      "sha256": "0381eb4defe9750b5cc522ed67630d1b9d84e2edc05a78fed7fee5841744d2a4"
+      "sha256": "024d677f268100972fe632f6d62052d8a6fac62aee1ca17ed37008c70f1db722"
     },
     {
       "path": "internal/gameplay/engine/guarded_explore.go",
