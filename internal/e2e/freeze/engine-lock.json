@@ -1074,20 +1074,12 @@
       "sha256": "8e30732d1a722edda24d83e0a7cebc700dfba9a78199a7b096ac5bae242099e3"
     },
     {
-      "path": "internal/gameplay/engine/batch_decode_hint.go",
-      "sha256": "0deba54f1b3ec1c6d3dc31066decc4d31e366cffaac2d3258b3e334781c6e3d6"
-    },
-    {
-      "path": "internal/gameplay/engine/batch_hint_fields.go",
-      "sha256": "ed6b53b5220f67d4ddd37b875f882c9978f158bbaa5eaadd69d975a85b97bd3e"
-    },
-    {
       "path": "internal/gameplay/engine/batch_slot_wire.go",
       "sha256": "b42ddc0f7fdaaff965ef4de82b287c7be27691e1d3754c13271b765b72afbe74"
     },
     {
       "path": "internal/gameplay/engine/batch_snapshot.go",
-      "sha256": "7bb8cf76bb1ab2ab9de020d072883fb54ca8be23cd93787998e4947d9b0425ae"
+      "sha256": "9b834a50c89f9f9e0005820a3e98200a1c6ff8351a6b75435b20a80a6531d57e"
     },
     {
       "path": "internal/gameplay/engine/boarding.go",
@@ -1327,7 +1319,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "36f8775bb46f994dbe370ad768adab1e95b160935a4970c023210753afebb27a"
+      "sha256": "3457388e90b586c83efc471a7bca3eb4157b60b2dbc85a5509b722e34a70de87"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -2138,6 +2130,10 @@
       "sha256": "f0a6384aba81eb7bf84c2c2217b3887516f0ff02c93ab7908613ef03ba3f8176"
     },
     {
+      "path": "internal/gameplay/engine/native_source_command_prefix.go",
+      "sha256": "9f9a60136e2844352696c40041d677c6e0584fc48bdb62d8349d0beaede8a0b7"
+    },
+    {
       "path": "internal/gameplay/engine/native_source_completion_messages.go",
       "sha256": "15bd6a7b1c8134a723713b671ca8624b6fca2f076dc4536af835db8f0e8eccec"
     },
@@ -2503,7 +2499,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_plan.go",
-      "sha256": "59ce3dbc7c3fef8508d4196f936e5b5cb6e74f27c43e9bfb1b517525416d658d"
+      "sha256": "ebe83e42b5c42979ebb9d89d0958730722ff6f2294190455bdd7f43604a42060"
     },
     {
       "path": "internal/gameplay/engine/native_source_planning.go",
@@ -2984,6 +2980,10 @@
     {
       "path": "internal/gameplay/engine/production_queue_progress.go",
       "sha256": "ee1dc9a11eabe447310f600386e43d2c1e524590d253a48644621643a38854f8"
+    },
+    {
+      "path": "internal/gameplay/engine/published_batch_snapshot.go",
+      "sha256": "90deb808ec91dcfd00b845c216fd3954f9def49f1756d54c344b0db02f6862cf"
     },
     {
       "path": "internal/gameplay/engine/queue.go",
@@ -3710,8 +3710,12 @@
       "sha256": "888c65c3a5d65fc6b670781ee9067f0eea384378244fb4186ec3da879cd497ba"
     },
     {
+      "path": "internal/gameplay/service/actor_publication.go",
+      "sha256": "4c62d9cf61800c497429d345ee8a484d4cb85aba7ef1910d7bf6a5eb9f5d5ee3"
+    },
+    {
       "path": "internal/gameplay/service/ai.go",
-      "sha256": "e0c697128c093404d31ab90432b51add64a9115b0af6258c42b9b05e7d8dfc22"
+      "sha256": "a3a7574e035d0edc8553b7f35aabcacb7b6a6d92523f05b47faedbe970e6118c"
     },
     {
       "path": "internal/gameplay/service/ai_actor_history.go",
@@ -3719,7 +3723,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_command_batch.go",
-      "sha256": "49e82e50632130ef1125d36be15b19705e4cc07460705533b3156572ecb3b67a"
+      "sha256": "6742def897d2b43bad6453c083f294748f5828bbe0fedeecffb9873a72fb206e"
     },
     {
       "path": "internal/gameplay/service/ai_history.go",
@@ -3811,7 +3815,7 @@
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "b40901c72fc470fb5fcfeb667e530bdad7c9569aaeb9e98c2151dc8190d28327"
+      "sha256": "22a056e725720554367566b5760efc8f091ee3d868ae93e8750747946c9f9bc5"
     },
     {
       "path": "internal/gameplay/service/takeover.go",
@@ -3855,7 +3859,7 @@
     },
     {
       "path": "internal/gameplay/stateparts/world.go",
-      "sha256": "60c39333c8201d2e3dc0c9f2a54cdca71e831c97675bb98680c5026931d6626b"
+      "sha256": "3f59ae611b74e552e66e78ba95fdd6b31ca344928dd5e390852ef6152bb1ee6b"
     },
     {
       "path": "internal/gameplay/store/aggregate_context.go",
@@ -3899,7 +3903,7 @@
     },
     {
       "path": "internal/gameplay/store/published_world.go",
-      "sha256": "406f8ad7714d5453e1ee996ec1a4f787db8f91b40f0aaf0887eab94e3940db9e"
+      "sha256": "e8387908a901e0dac03295677bfd7841cb1fa564b4e8d4b37ac930c33de15e38"
     },
     {
       "path": "internal/gameplay/store/store.go",
