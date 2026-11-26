@@ -36,6 +36,12 @@ type batchField struct {
 	wrapper reflect.Type
 }
 
+func (f batchField) encode(state reflect.Value) ([]byte, error) {
+	one := reflect.New(f.wrapper).Elem()
+	one.Field(0).Set(state.Field(f.index))
+	return json.Marshal(one.Interface())
+}
+
 var batchFields = func() []batchField {
 	typ := reflect.TypeFor[State]()
 	var fields []batchField
@@ -75,9 +81,7 @@ func PrepareBatchStateSnapshot(state State) (*BatchStateSnapshot, error) {
 			s.fields = append(s.fields, stateparts.Section{Name: "tiles"})
 			continue
 		}
-		one := reflect.New(f.wrapper).Elem()
-		one.Field(0).Set(v.Field(f.index))
-		raw, err := json.Marshal(one.Interface())
+		raw, err := f.encode(v)
 		if err != nil {
 			return nil, err
 		}

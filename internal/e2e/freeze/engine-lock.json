@@ -1063,11 +1063,15 @@
     },
     {
       "path": "internal/gameplay/engine/batch_decode_hint.go",
-      "sha256": "7be1cb629414dab89f54e78e0c8700d5d6c339abdb59f11e1abfc900d5a110ae"
+      "sha256": "0deba54f1b3ec1c6d3dc31066decc4d31e366cffaac2d3258b3e334781c6e3d6"
+    },
+    {
+      "path": "internal/gameplay/engine/batch_hint_fields.go",
+      "sha256": "ed6b53b5220f67d4ddd37b875f882c9978f158bbaa5eaadd69d975a85b97bd3e"
     },
     {
       "path": "internal/gameplay/engine/batch_snapshot.go",
-      "sha256": "3dfadfbface31a5529de576107bb321a97ac18a46e0c83d3af840f02c912f64f"
+      "sha256": "9244c378f60352156317abef12a74fe94d7dcd2292f12e5aa6c1df539dc9b0b4"
     },
     {
       "path": "internal/gameplay/engine/boarding.go",
@@ -2867,7 +2871,7 @@
     },
     {
       "path": "internal/gameplay/engine/owner_production_cadence_json.go",
-      "sha256": "edc5a729d0515451db52781d786bb4e1fd72e044f45d88c30121c1ff58c9be0e"
+      "sha256": "cae4a4e9b56b4b7d7533a30d55f15d29b244118279ec17d8aa6897cc40a90249"
     },
     {
       "path": "internal/gameplay/engine/parallel_scheduler_scan.go",

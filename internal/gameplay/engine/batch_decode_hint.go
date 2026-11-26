@@ -26,14 +26,7 @@ func (h *BatchDecodeHint) tryDecode(raw []byte) (*BatchStateSnapshot, bool) {
 		return nil, false
 	}
 	s := h.state
-	wire, err := marshalCanonicalState(s, NativeDiplomaticReplyActor(s))
-	if err != nil || !bytes.Equal(wire, raw) {
-		return nil, false
-	}
-	// Matching bytes only identify the source of the JSON. The raw guards still
-	// govern storage-only metadata, and the typed graph still crosses the same
-	// JSON-semantic copy, validation and normalization boundaries as a cold read.
-	if validateCityProductionMetadataJSON(raw) != nil || validateCanonicalSourceJSONForDecode(raw) != nil {
+	if !admitHintFields(s, NativeDiplomaticReplyActor(s), raw) {
 		return nil, false
 	}
 	parsed, err := copyOwnedStateFields(s)
@@ -44,5 +37,5 @@ func (h *BatchDecodeHint) tryDecode(raw []byte) (*BatchStateSnapshot, bool) {
 	if err != nil {
 		return nil, false
 	}
-	return &BatchStateSnapshot{state: owned, locked: wire}, true
+	return &BatchStateSnapshot{state: owned, locked: bytes.Clone(raw)}, true
 }

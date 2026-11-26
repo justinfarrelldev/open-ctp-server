@@ -34,6 +34,10 @@ func validateCityProductionMetadataJSON(raw []byte) error {
 	if cityProductionMetadataJSONAbsent(raw) {
 		return nil
 	}
+	return checkCityProductionMetadataObject(raw)
+}
+
+func checkCityProductionMetadataObject(raw []byte) error {
 	d := json.NewDecoder(bytes.NewReader(raw))
 	if token, err := d.Token(); err != nil || token != json.Delim('{') {
 		return fmt.Errorf("city production metadata requires state object")
