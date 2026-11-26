@@ -140,6 +140,33 @@ func TestCapturedHumanSortObservedBidReuse(t *testing.T) {
 	if key.lookup() == nil {
 		t.Fatal("no successful bid replay retained")
 	}
+	t.Run("reuse slot cursor only during synchronous replay", func(t *testing.T) {
+		refs := newNativeSchedulerReferenceValidator(s, h.Callback.Actor, r)
+		if _, err := refs.readActorCursor(); err != nil {
+			t.Fatal(err)
+		}
+		run := func(v *nativeSchedulerReferenceValidator) {
+			if err := v.humanSortProvenance(context.Background(), p, h.Callback, cp.Input); err != nil {
+				t.Fatal(err)
+			}
+		}
+		fresh := testing.AllocsPerRun(4, func() { run(newNativeSchedulerReferenceValidator(s, h.Callback.Actor, r)) })
+		warm := testing.AllocsPerRun(4, func() { run(refs) })
+		if warm >= fresh {
+			t.Fatalf("cursor not reused: %.0f vs %.0f", warm, fresh)
+		}
+		t.Logf("fresh %.0f prepared %.0f", fresh, warm)
+		player, _ := playerByIDValue(s, h.Callback.Actor)
+		nation := nationForID(&s, player.NationID)
+		before := nation.NativeParticipant
+		defer func() { nation.NativeParticipant = before }()
+		bad := *before
+		bad.Invocation = 0
+		nation.NativeParticipant = &bad
+		if err := refs.humanSortProvenance(context.TODO(), p, h.Callback, cp.Input); err == nil {
+			t.Fatal("cancellable replay reused old cursor")
+		}
+	})
 	t.Run("project only on miss", func(t *testing.T) {
 		read, err := key.prepareObservation(context.Background())
 		if err != nil || read.cached == nil || read.observation.Tiles != nil || read.visible != nil {

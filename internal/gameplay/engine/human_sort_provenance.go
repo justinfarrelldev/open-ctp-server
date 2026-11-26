@@ -609,19 +609,37 @@ func nativeSourceHumanObservedBid(ctx context.Context, observation State, visibl
 // Historical replay binds allocation inputs to their original source producers,
 // not to numerical hashes or a census/geometry reconstructed at load time.
 func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, actor string, p *NativeSourceHumanSortProvenance, ref NativeSourceCallbackReference, input retail.AllocationInput, r *rules.RuntimeRules) error {
+	return newNativeSchedulerReferenceValidator(state, actor, r).humanSortProvenance(ctx, p, ref, input)
+}
+
+func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.Context, p *NativeSourceHumanSortProvenance, ref NativeSourceCallbackReference, input retail.AllocationInput) error {
+	state, actor, r := refs.state, refs.actor, refs.runtime
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if p == nil || state.Topology == nil || p.Grid != *state.Topology || p.Geometry == nil || p.Cells == nil || p.Units == nil || p.Armies == nil || p.Cities == nil || p.Blockers == nil || p.Overlays == nil || p.Explored == nil || p.Advances == nil || p.Callback != ref || p.Map == nil || p.Map.OwnCityCount == nil || *p.Map.OwnCityCount != int64(len(p.CityIDs)) || input.Cities != len(p.CityIDs) || p.Goals == nil || p.CityIDs == nil || p.Gold < 0 {
 		return fmt.Errorf("human Sort producer envelope: %w", ErrNativeSourceFrameUnavailable)
 	}
-	cursor, err := nativeParticipantCursorFor(state, actor, r)
+	var cursor *NativeParticipantCursor
+	var err error
+	catalogRead := validationCatalogForRuntime(r)
+	if ctx == context.Background() {
+		// No caller checkpoint can intervene between slot admission and this
+		// historical read. Do not use the prepared cursor after a borrowed Err.
+		cursor, err = refs.readActorCursor()
+		catalogRead.verified = refs.scanProgram
+	} else {
+		cursor, err = nativeParticipantCursorFor(state, actor, r)
+	}
 	if err != nil {
 		return err
 	}
+	if cursor == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
 	shadow := *cursor
 	shadow.MapAnalysis = p.Map
-	if err := validateNativeParticipantMapWithRuntime(state, &shadow, r); err != nil {
+	if err := validateNativeParticipantMapWithCatalog(state, &shadow, catalogRead); err != nil {
 		return err
 	}
 	m := p.Map.Callback
@@ -653,7 +671,7 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 	if slot.Work != nil && slot.Work.LastGoalChanges != nil && *slot.Work.LastGoalChanges == ref && !equalHistoricalGoals(slot.Goals, p.Goals) {
 		return fmt.Errorf("human Sort original goals changed: %w", ErrNativeSourceFrameUnavailable)
 	}
-	program, err := r.NativeController.Program()
+	program, err := catalogRead.program()
 	if err != nil {
 		return err
 	}
@@ -684,7 +702,7 @@ func validateNativeSourceHumanSortProvenance(ctx context.Context, state State, a
 	// Background replay has no caller callbacks between goals. A live context
 	// can run caller code (even via Err), so retain its fresh per-goal reads.
 	if ctx == context.Background() {
-		replayRefs = newNativeSchedulerReferenceValidator(state, actor, r)
+		replayRefs = refs
 		replayRefs.bindValidatedCursor(cursor)
 		explore = &nativeExploreStaticPreparation{runtime: r, rulesHash: state.Rules.ContentHash, scanProgram: program, program: program, goalPolicies: policies}
 		explore.bindComposedStrategy(program, p.Strategy, strategy)

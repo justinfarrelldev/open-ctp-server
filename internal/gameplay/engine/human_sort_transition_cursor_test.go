@@ -54,7 +54,7 @@ func TestHumanSortTransitionUsesOneCursorRead(t *testing.T) {
 				p, _ := playerByIDValue(state, actor)
 				nationForID(&state, p.NationID).NativeParticipant.Genesis.InitialStrategy.Base = "rebound"
 			}}
-			if _, err := validateNativeSourceHumanSortTransition(ctx, state, actor, w, link.sorted, link.previous, link.next, r); err == nil || ctx.checks < 2 {
+			if _, err := newNativeSchedulerReferenceValidator(state, actor, r).humanSortTransition(ctx, w, link.sorted, link.previous, link.next); err == nil || ctx.checks < 2 {
 				t.Fatal("lost live cursor mutation", ctx.checks, err)
 			}
 			return

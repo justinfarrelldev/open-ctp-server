@@ -353,6 +353,9 @@ func nativeSourceHumanSortedWaiting(state State, actor string, w *NativeSourceSc
 }
 
 func validateNativeSourceHumanSort(ctx context.Context, state State, actor string, w *NativeSourceSchedulerWork, r *rules.RuntimeRules) (nativeSourceHumanAllocation, error) {
+	return newNativeSchedulerReferenceValidator(state, actor, r).humanSort(ctx, w)
+}
+func (refs *nativeSchedulerReferenceValidator) humanSort(ctx context.Context, w *NativeSourceSchedulerWork) (nativeSourceHumanAllocation, error) {
 	var zero nativeSourceHumanAllocation
 	p := w.HumanSort
 	if p == nil || w.Sort != nil {
@@ -363,15 +366,11 @@ func validateNativeSourceHumanSort(ctx context.Context, state State, actor strin
 		return zero, ErrNativeSourceFrameUnavailable
 	}
 	link := links[len(links)-1]
-	return validateNativeSourceHumanSortTransition(ctx, state, actor, w, p, link.previous, link.next, r)
+	return refs.humanSortTransition(ctx, w, p, link.previous, link.next)
 }
 
 // Explicit predecessor/successor DATA avoids rebinding archived Sort to today's
 // Matching. Only a nil successor may consult the actual current waiting event.
-func validateNativeSourceHumanSortTransition(ctx context.Context, state State, actor string, w *NativeSourceSchedulerWork, p *NativeSourceHumanSort, previous, next *NativeSourceMatchingPass, r *rules.RuntimeRules) (nativeSourceHumanAllocation, error) {
-	return newNativeSchedulerReferenceValidator(state, actor, r).humanSortTransition(ctx, w, p, previous, next)
-}
-
 func (refs *nativeSchedulerReferenceValidator) humanSortTransition(ctx context.Context, w *NativeSourceSchedulerWork, p *NativeSourceHumanSort, previous, next *NativeSourceMatchingPass) (nativeSourceHumanAllocation, error) {
 	state, actor, r := refs.state, refs.actor, refs.runtime
 	var zero nativeSourceHumanAllocation
@@ -404,7 +403,7 @@ func (refs *nativeSchedulerReferenceValidator) humanSortTransition(ctx context.C
 	if !nativeSourceHumanSortPreservesPredecessor(prior, cp) {
 		return zero, ErrNativeSourceFrameUnavailable
 	}
-	if err := validateNativeSourceHumanSortProvenance(ctx, state, actor, p.Provenance, p.Callback, cp.Input, r); err != nil {
+	if err := refs.humanSortProvenance(ctx, p.Provenance, p.Callback, cp.Input); err != nil {
 		return zero, err
 	}
 	if next == nil {

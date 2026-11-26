@@ -633,7 +633,7 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 		}
 		projection := cp
 		if work.HumanSort != nil {
-			sorted, err := validateNativeSourceHumanSort(context.Background(), state, actor, work, r)
+			sorted, err := refs.humanSort(context.Background(), work)
 			if err != nil {
 				return err
 			}
