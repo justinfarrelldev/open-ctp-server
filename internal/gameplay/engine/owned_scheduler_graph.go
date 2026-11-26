@@ -119,7 +119,23 @@ var archivedGoalRows = func() *jsoncopy.Copier {
 	return c
 }()
 
+// The enclosing work is already bounded to 8 MiB, stricter than the
+// matched move decoder's 64 MiB limit. All its required fields are scalars
+// except for these two slices. JSON-semantic copying handles UTF-8 repair
+// and detaches the checkpoint bytes and callback references.
+var ownedMatchedMoveCopier = jsoncopy.New([]reflect.Type{
+	reflect.TypeFor[*NativeSourceMatchedMove](), reflect.TypeFor[NativeSourceMatchedMove](), reflect.TypeFor[NativeSourceCallbackReference](),
+}, nil)
+
 func copyOwnedWorkLeaf(v reflect.Value) (reflect.Value, bool, error) {
+	if v.Type() == reflect.TypeFor[*NativeSourceMatchedMove]() {
+		m := v.Interface().(*NativeSourceMatchedMove)
+		if m == nil || m.BeforeCheckpoint == nil || m.Steps == nil {
+			return reflect.Value{}, false, nil // ordinary decoder preserves null diagnostics
+		}
+		x, err := ownedMatchedMoveCopier.CopyReflect(v)
+		return x, true, err
+	}
 	if v.Type() != reflect.TypeFor[*NativeSourceHumanSortProvenance]() {
 		return copyOwnedGoalCounts(v)
 	}
