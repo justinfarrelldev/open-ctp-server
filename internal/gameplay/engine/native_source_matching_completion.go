@@ -399,9 +399,9 @@ func (v *nativeMatchingWorkValidation) validateCompletion(p *NativeSourceMatchin
 		}
 	}
 	removed := []string{}
-	for _, squad := range prior.Checkpoint().Input.Squads {
-		if d, known := v.deaths[squad.ID]; known && d.Removed != nil && nativeSourceRetainedRemovalReference(*d.Removed, p.Callback) {
-			removed = append(removed, squad.ID)
+	for id := range prior.SquadIDs {
+		if d, known := v.deaths[id]; known && d.Removed != nil && nativeSourceRetainedRemovalReference(*d.Removed, p.Callback) {
+			removed = append(removed, id)
 		}
 	}
 	if !slices.Equal(removed, proof.RemovedSquadIDs) {

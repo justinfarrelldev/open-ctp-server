@@ -270,6 +270,22 @@ func (s *Schedule) StrengthWrites() []AllocationStrengthWrite {
 	return cloneScheduleSlice(s.checkpoint.Allocation.StrengthWrites)
 }
 
+// Finished reports whether traversal ended without an outstanding task.
+func (s *Schedule) Finished() bool {
+	return s != nil && s.checkpoint.Done && s.checkpoint.Pending == nil
+}
+
+// SquadIDs yields the input IDs in order without exposing writable squad rows.
+func (s *Schedule) SquadIDs(yield func(string) bool) {
+	if s != nil {
+		for _, squad := range s.checkpoint.Input.Squads {
+			if !yield(squad.ID) {
+				return
+			}
+		}
+	}
+}
+
 func cloneScheduleSquads(rows []AllocationSquad) []AllocationSquad {
 	out := cloneScheduleSlice(rows)
 	for i := range out {

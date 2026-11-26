@@ -6,6 +6,35 @@ import (
 	"testing"
 )
 
+func TestScheduleHistoryScalarReads(t *testing.T) {
+	s := newTestSchedule(t, completionFixture())
+	for _, done := range []bool{false, true} {
+		for _, pending := range []*ExecutionTask{nil, {}} {
+			s.checkpoint.Done, s.checkpoint.Pending = done, pending
+			if s.Finished() != (done && pending == nil) {
+				t.Fatal("finished disagrees with checkpoint")
+			}
+		}
+	}
+	if n := testing.AllocsPerRun(20, func() {
+		i := 0
+		for id := range s.SquadIDs {
+			if id != s.checkpoint.Input.Squads[i].ID {
+				t.Fatal("squad order")
+			}
+			i++
+		}
+		if i == 0 || i != len(s.checkpoint.Input.Squads) {
+			t.Fatal("squad count")
+		}
+	}); n != 0 {
+		t.Fatalf("scalar iteration: %.0f allocations", n)
+	}
+	for range s.SquadIDs {
+		break
+	}
+}
+
 func TestOpenScheduleDoesNotCloneBeforeConsumer(t *testing.T) {
 	ctx := context.Background()
 	s := newTestSchedule(t, completionFixture())

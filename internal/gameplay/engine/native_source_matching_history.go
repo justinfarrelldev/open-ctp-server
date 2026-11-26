@@ -104,16 +104,15 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 		if err != nil {
 			return err
 		}
-		cp := schedule.Checkpoint()
-		if !cp.Done || cp.Pending != nil {
+		if !schedule.Finished() {
 			return ErrNativeSourceFrameUnavailable
 		}
 		if p.Batch != nil {
-			if err := validateNativeSourceMoveBatch(state, work, p, cp); err != nil {
+			if err := validateNativeSourceMoveBatch(state, work, p, schedule.Checkpoint()); err != nil {
 				return err
 			}
 		} else if p.NoMatch {
-			if err := validateNativeNoMatch(p, cp); err != nil {
+			if err := validateNativeNoMatch(p, schedule.Checkpoint()); err != nil {
 				return err
 			}
 		} else if p.Completion != nil {
@@ -124,24 +123,24 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 			if p.Move == nil || !p.Move.Complete || p.Founding == nil || !p.Founding.OrderConsumed {
 				return ErrNativeSourceFrameUnavailable
 			}
-			if err := validateNativeSourcePairedMatch(state, actor, work, p, cp); err != nil {
+			if err := validateNativeSourcePairedMatch(state, actor, work, p, schedule.Checkpoint()); err != nil {
 				return err
 			}
 		} else if p.Move != nil {
 			if p.Founding != nil || p.ClearOnly != nil || !p.Move.Complete {
 				return ErrNativeSourceFrameUnavailable
 			}
-			if err := validateNativeSourceMatchedMoveRecord(state, actor, p, cp); err != nil {
+			if err := validateNativeSourceMatchedMoveRecord(state, actor, p, schedule.Checkpoint()); err != nil {
 				return err
 			}
 		} else if p.Founding != nil {
 			if p.ClearOnly != nil || !p.Founding.ClearConsumed || !p.Founding.OrderConsumed {
 				return ErrNativeSourceFrameUnavailable
 			}
-			if err := validateNativeSourceMatchedFoundingRecord(state, actor, p, cp); err != nil {
+			if err := validateNativeSourceMatchedFoundingRecord(state, actor, p, schedule.Checkpoint()); err != nil {
 				return err
 			}
-		} else if err := validateNativeSourceMatchedClearRecord(state, actor, p, cp); err != nil {
+		} else if err := validateNativeSourceMatchedClearRecord(state, actor, p, schedule.Checkpoint()); err != nil {
 			return err
 		}
 		v.previous, v.prior = p, schedule
