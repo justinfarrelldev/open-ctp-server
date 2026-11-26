@@ -458,13 +458,15 @@ func generationOnlyCallbackAdvance(state State, next *NativeSourceTurnState) boo
 	if old == nil || next == nil || old.Stage != NativeSourceStageCallback || old.Generation <= 1 || old.Generation == math.MaxUint64 || old.Events == nil || old.Events.Current == nil {
 		return false
 	}
-	// Strategic selection and motivation PRE callbacks are not BeginTurn
-	// cursor transitions: their retained facts use Generation as an upper
-	// bound. Like scheduler callbacks they still exclude any sensitive
-	// matching or diplomacy frontier below. Never inherit after advancing
-	// the actual callback ordinal, nor for the transient PlayerBegin cursor.
+	// At PlayerBegin a new invocation can rely on the current callback's
+	// exact generation until Player.Begin writes LastBegin. Later BeginTurn
+	// callbacks and EndTurn cannot supply that transient cursor witness.
 	switch old.Events.Current.Kind {
-	case NativeSourceEventBeginScheduler, NativeSourceEventProcessMatches,
+	case NativeSourceEventBeginTurn:
+		if old.Events.Current.Callback == NativeSourceCallbackPlayerBegin {
+			return false
+		}
+	case NativeSourceEventEndTurn, NativeSourceEventBeginScheduler, NativeSourceEventProcessMatches,
 		NativeSourceEventNextStrategicState, NativeSourceEventComputeMotivations:
 	default:
 		return false
