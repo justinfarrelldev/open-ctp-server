@@ -623,7 +623,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/checkpoint.go",
-      "sha256": "5b1b30c9897a5eb7fa67c953d89d7c5eb447773948153f55bdea5721c2feea65"
+      "sha256": "d2b75054629f0a728c2f1295b23a6026841b4f117902e117ed153ee536054d60"
     },
     {
       "path": "internal/gameplay/ai/retail/choke.go",
@@ -1955,7 +1955,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_army_agent_birth.go",
-      "sha256": "265bf6bf367d075aa8df103e72ad0c26eda8194e49e6829cc7de287a2475d0d2"
+      "sha256": "18b12672641446108b95c28dcae93d1739c69e34b9f0c16a88be7f7779455fa2"
     },
     {
       "path": "internal/gameplay/engine/native_source_army_begin.go",

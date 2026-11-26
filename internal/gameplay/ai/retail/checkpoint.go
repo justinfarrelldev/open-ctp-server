@@ -253,14 +253,36 @@ func cloneScheduleSlice[T any](input []T) []T {
 	}
 	return append(make([]T, 0, len(input)), input...)
 }
+
+// SquadInputs returns only the original squad/agent rows, in source order.
+func (s *Schedule) SquadInputs() []AllocationSquad {
+	if s == nil {
+		return nil
+	}
+	return cloneScheduleSquads(s.checkpoint.Input.Squads)
+}
+
+// StrengthWrites returns the ordered agent-cache writes, independent of s.
+func (s *Schedule) StrengthWrites() []AllocationStrengthWrite {
+	if s == nil {
+		return nil
+	}
+	return cloneScheduleSlice(s.checkpoint.Allocation.StrengthWrites)
+}
+
+func cloneScheduleSquads(rows []AllocationSquad) []AllocationSquad {
+	out := cloneScheduleSlice(rows)
+	for i := range out {
+		out[i].Agents = cloneScheduleSlice(out[i].Agents)
+	}
+	return out
+}
+
 func cloneAllocationInput(input AllocationInput) AllocationInput {
 	input.FreshStrengths = cloneScheduleSlice(input.FreshStrengths)
 	input.Budgets = cloneScheduleSlice(input.Budgets)
 	input.Goals = cloneScheduleSlice(input.Goals)
-	input.Squads = cloneScheduleSlice(input.Squads)
-	for i := range input.Squads {
-		input.Squads[i].Agents = cloneScheduleSlice(input.Squads[i].Agents)
-	}
+	input.Squads = cloneScheduleSquads(input.Squads)
 	input.Bids = cloneScheduleSlice(input.Bids)
 	input.Initial = cloneScheduleSlice(input.Initial)
 	input.Previous = cloneScheduleSlice(input.Previous)

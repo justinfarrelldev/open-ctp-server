@@ -213,29 +213,29 @@ func (v *nativeSchedulerReferenceValidator) validateArmyAgents(work *NativeSourc
 	}
 	if retiredCache {
 		for _, old := range work.MatchingHistory {
-			var allocation retail.Allocation
+			var writes []retail.AllocationStrengthWrite
 			if old.Human {
 				cp, err := decodeNativeSourceHumanMatching(context.Background(), old, nativeSourceMatchingIdentity(state, actor, old.Callback))
 				if err != nil {
 					return err
 				}
-				allocation = cp.Allocation
+				writes = cp.Allocation.StrengthWrites
 			} else {
 				sched, err := v.matchingSchedule(context.Background(), old)
 				if err != nil {
 					return err
 				}
-				allocation = sched.Checkpoint().Allocation
+				writes = sched.StrengthWrites()
 			}
-			for _, write := range allocation.StrengthWrites {
+			for _, write := range writes {
 				strengths[write.AgentID] = write.After
 			}
 		}
 	}
 	executable := map[string]bool{}
 	if work.Matching != nil {
-		var input retail.AllocationInput
-		var allocation retail.Allocation
+		var inputSquads []retail.AllocationSquad
+		var writes []retail.AllocationStrengthWrite
 		if work.Matching.Human {
 			if err := v.validateMatchingReference(work.Matching); err != nil {
 				return err
@@ -248,20 +248,19 @@ func (v *nativeSchedulerReferenceValidator) validateArmyAgents(work *NativeSourc
 			if err != nil {
 				return err
 			}
-			input, allocation = cp.Input, cp.Allocation
+			inputSquads, writes = cp.Input.Squads, cp.Allocation.StrengthWrites
 		} else {
 			schedule, err := v.matchingSchedule(context.Background(), work.Matching)
 			if err != nil {
 				return err
 			}
-			cp := schedule.Checkpoint()
-			input, allocation = cp.Input, cp.Allocation
+			inputSquads, writes = schedule.SquadInputs(), schedule.StrengthWrites()
 		}
 		// A later human Match consumes the cache from its already replayed
 		// Sort input. An agent not bid on this round has no StrengthWrite;
 		// the lack of a write does not reset its prior cache to birth zero.
 		inherited := nativeSourceMatchingInheritedStrength(work)
-		for _, squad := range input.Squads {
+		for _, squad := range inputSquads {
 			for _, agent := range squad.Agents {
 				executable[agent.ID] = agent.Executable
 				if inherited {
@@ -278,7 +277,7 @@ func (v *nativeSchedulerReferenceValidator) validateArmyAgents(work *NativeSourc
 				}
 			}
 		}
-		for _, write := range allocation.StrengthWrites {
+		for _, write := range writes {
 			strengths[write.AgentID] = write.After
 		}
 	}
