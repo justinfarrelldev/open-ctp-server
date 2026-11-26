@@ -1062,6 +1062,10 @@
       "sha256": "8e30732d1a722edda24d83e0a7cebc700dfba9a78199a7b096ac5bae242099e3"
     },
     {
+      "path": "internal/gameplay/engine/batch_decode_hint.go",
+      "sha256": "7be1cb629414dab89f54e78e0c8700d5d6c339abdb59f11e1abfc900d5a110ae"
+    },
+    {
       "path": "internal/gameplay/engine/batch_snapshot.go",
       "sha256": "3dfadfbface31a5529de576107bb321a97ac18a46e0c83d3af840f02c912f64f"
     },
@@ -3599,7 +3603,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_command_batch.go",
-      "sha256": "538b3e52a9b30800867d76654e05e8a5d7a48604ee8cc7708ce5c6d596c8c48c"
+      "sha256": "55e5f988d871eb8560cf151eb27b0fa12d88f5db6f6a190ba8e93000645a2652"
     },
     {
       "path": "internal/gameplay/service/ai_history.go",
