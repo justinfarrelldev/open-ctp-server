@@ -95,7 +95,7 @@ func (s *nativeSourceResolutionSession) runMatchingPrefix() (*nativeMatchingDisp
 		}
 		// The nonfinal cycle's insertion detached every branch. Nothing
 		// between consumption and entry exposes this trial to a factory.
-		if err := beginSourceEventWithClone(trial.state, clonePrivateEventFrontier, trial); err != nil {
+		if err := trial.beginJustFinishedPrivateEvent(); err != nil {
 			return nil, err
 		}
 		if err := trial.renewOwnedSourceTurn(); err != nil {

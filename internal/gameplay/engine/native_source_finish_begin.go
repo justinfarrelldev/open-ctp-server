@@ -89,7 +89,7 @@ func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef Nativ
 		if err := trial.check(); err != nil {
 			return err
 		}
-		if err := beginSourceEventWithClone(trial.state, clonePrivateEventFrontier, trial); err != nil {
+		if err := trial.beginJustFinishedPrivateEvent(); err != nil {
 			return err
 		}
 		sourceRef, sourceErr = trial.enteredPhaseTailReference()

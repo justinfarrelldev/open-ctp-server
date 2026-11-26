@@ -23,7 +23,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMovePrefix() error {
 		// consumption only touched its FIFO. The only other first-step writes
 		// clear NativeOrders and set an existing boolean on the owned army.
 		prior := *trial.state
-		err = beginSourceEventWithClone(trial.state, clonePrivateEventFrontier, trial)
+		err = trial.beginJustFinishedPrivateEvent()
 		if err == nil {
 			prior = *trial.state // entered MoveArmy; its handler has not published yet
 			err = trial.renewOwnedSourceTurn()

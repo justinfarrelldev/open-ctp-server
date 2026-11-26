@@ -32,7 +32,40 @@ func beginSourceEventWithClone(state *State, clone func(*NativeSourceTurnState) 
 	return beginValidatedNativeSourceEvent(state, runtime, clone, nil, execution...)
 }
 
-// Both callers validated this exact input. The newly entered callback gets
+// Used only between private FIFO consumption and entry. The consumption
+// candidate just passed validateNativeSourceTurn under trial.runtime; reads
+// of the next head do not change that result. Borrowed polls still require
+// independent admission, as do other rules or codecs. The new candidate
+// below is always validated: its changed generation is not a read epoch.
+func (trial *nativeSourceResolutionSession) beginJustFinishedPrivateEvent() error {
+	return trial.beginAdmittedFIFOEvent(clonePrivateEventFrontier)
+}
+
+// Dispatcher ingress also performs a complete turn validation. It can share
+// that read, but must detach the candidate from caller-owned input as usual.
+func (trial *nativeSourceResolutionSession) beginAdmittedFIFOEvent(clone func(*NativeSourceTurnState) *NativeSourceTurnState) error {
+	if trial.state == nil || trial.state.NativeSourcePreflight || trial.state.NativeSourceTurn == nil || trial.state.NativeSourceTurn.Events == nil {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if trial.ctx != context.Background() {
+		return beginSourceEventWithClone(trial.state, clone, trial)
+	}
+	pinned, err := readOnlyRuntimeForState(*trial.state)
+	if err != nil {
+		return err
+	}
+	if pinned == nil || pinned.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
+		return ErrNativeSourceFrameUnavailable
+	}
+	if !rules.EqualRuntimeRules(pinned, trial.runtime) {
+		if err := validateNativeSourceTurn(*trial.state, pinned); err != nil {
+			return err
+		}
+	}
+	return beginValidatedNativeSourceEvent(trial.state, pinned, clone, nil, trial)
+}
+
+// Callers validated this exact input. The newly entered callback gets
 // its own validation; only the private vision loop may inherit scheduler data.
 func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, clone func(*NativeSourceTurnState) *NativeSourceTurnState, history *visionSchedulerFrontier, execution ...*nativeSourceResolutionSession) error {
 	p := state.NativeSourceTurn.Events

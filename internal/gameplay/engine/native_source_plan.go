@@ -223,7 +223,9 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 	if err := validateNativeSourceTurn(*state, runtime); err != nil {
 		return nil, err
 	}
-	for {
+	// Only this iteration starts from the admission above. Even a continue
+	// without entering an event (e.g. Director dispatch) ends the read group.
+	for first := true; ; first = false {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -271,7 +273,13 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if purpose == nativeParticipantConstructCity && (len(frontier.Queue) == 0 || !session.permitsInitialCityEvent(frontier.Queue[0])) {
 				return nil, ErrNativeSourceFrameUnavailable
 			}
-			if err := beginNativeSourceEvent(state, session); err != nil {
+			var err error
+			if first && ctx == context.Background() {
+				err = session.beginAdmittedFIFOEvent(cloneNativeSourceTurn)
+			} else {
+				err = beginNativeSourceEvent(state, session)
+			}
+			if err != nil {
 				return nil, err
 			}
 		}
