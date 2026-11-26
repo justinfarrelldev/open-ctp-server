@@ -15,24 +15,27 @@ type guardedWorld struct {
 	tiles       []Tile
 	rest        []byte
 	checkpoints [][]byte
+	explore     []guardedExploreRow
 }
 
 func captureGuardedWorld(state State, r *rules.RuntimeRules) (guardedWorld, error) {
 	tiles := state.Tiles
 	state.Tiles = nil
 	checkpoints := separateGuardCheckpoints(&state, true)
+	explore := captureGuardExplore(state)
 	rest, e := nativeWorldRuntimeSnapshot(state, r)
 	if e != nil {
 		return guardedWorld{}, e
 	}
-	return guardedWorld{tiles: cloneTileStorage(tiles, true), rest: rest, checkpoints: checkpoints}, nil
+	return guardedWorld{tiles: cloneTileStorage(tiles, true), rest: rest, checkpoints: checkpoints, explore: explore}, nil
 }
 func (g guardedWorld) matches(state State, r *rules.RuntimeRules) (bool, error) {
 	tiles := state.Tiles
 	state.Tiles = nil
 	checkpoints := separateGuardCheckpoints(&state, false)
+	sameExplore := matchGuardExplore(state, g.explore)
 	raw, e := nativeWorldRuntimeSnapshot(state, r)
-	if e != nil || !bytes.Equal(raw, g.rest) {
+	if e != nil || !sameExplore || !bytes.Equal(raw, g.rest) {
 		return false, e
 	}
 	if len(checkpoints) != len(g.checkpoints) {
