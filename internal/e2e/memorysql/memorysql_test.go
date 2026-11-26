@@ -244,9 +244,11 @@ func TestGameplaySparseBatchRestoresFinalDocument(t *testing.T) {
 	batch := gameplaystore.NewCommandBatch(tx, base)
 	next := base
 	next.Revision++
-	next.CanonicalStateJSON = []byte(`{"revision":2}`)
+	next.CanonicalStateJSON = nil
+	body := []byte(`{"revision":2}`)
+	encode := func() ([]byte, error) { return body, nil }
 	r := gameplaystore.CommandReceipt{GameID: 41, ActorPlayerID: 8, IdempotencyKey: "sparse", PayloadSHA256: payloadHash, ResultJSON: []byte(`{}`), ResultingRevision: next.Revision, ResultingEventSequence: base.LastEventSequence}
-	if err = batch.Append(context.Background(), base.Revision, next, r, nil); err != nil {
+	if err = batch.Append(context.Background(), base.Revision, next, encode, r, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err = batch.Flush(context.Background()); err != nil {
@@ -256,7 +258,7 @@ func TestGameplaySparseBatchRestoresFinalDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.ReadAggregate(41)
-	if err != nil || string(got.CanonicalStateJSON) != string(next.CanonicalStateJSON) {
+	if err != nil || string(got.CanonicalStateJSON) != string(body) {
 		t.Fatal(got, err)
 	}
 }

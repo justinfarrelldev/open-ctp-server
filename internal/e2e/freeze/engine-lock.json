@@ -1295,7 +1295,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "88d1426ccd77134e1a0d16a9ef0f6d10bb6dbb2c69ce83800d6291d8d70be85a"
+      "sha256": "cbe83aa8b43cfa3e74f2e4c70432fd4be244a0e768e7c5bc8697989b1361cebc"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -3627,7 +3627,7 @@
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "c4524ed7c67157021d26a2bc19f9aa848c143f12a1cdc8f539fa6d0e9781aa46"
+      "sha256": "6bad960ff6e4f4505fb9db7004569638b1d34045b5286e9a34ab63343976a3b4"
     },
     {
       "path": "internal/gameplay/service/takeover.go",
@@ -3667,7 +3667,7 @@
     },
     {
       "path": "internal/gameplay/store/command_batch.go",
-      "sha256": "f0dc9afa51e8394958379a2a890400a1f3935f5132a0b04c5d8e75eeeaa6b90a"
+      "sha256": "f848bb99ac0f6c4ff70d815f4d2276207296ee2b15b4086ee4583208f02971c6"
     },
     {
       "path": "internal/gameplay/store/diplomatic_history.go",
@@ -3683,7 +3683,7 @@
     },
     {
       "path": "internal/gameplay/store/store.go",
-      "sha256": "fd64723249bae71ea6f0dd1f0e4d121dc6f7a2ed2789cd4408690aca08ef445f"
+      "sha256": "bf5cca0c2f180ee4279f3713afcc7e440cbae2bb725140e35c42c834766729c3"
     },
     {
       "path": "internal/gameplay/visibility/action_neighborhood.go",

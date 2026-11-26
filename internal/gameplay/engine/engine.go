@@ -1947,19 +1947,51 @@ func validateTurnPolicyState(policy TurnPolicyState, players map[string]bool) er
 func CheckInvariants(state State) error { return ValidateState(state) }
 
 func CanonicalStateJSON(state State) ([]byte, error) {
+	normalized, err := prepareCanonicalState(state)
+	if err != nil {
+		return nil, err
+	}
+	return marshalCanonicalState(normalized, NativeDiplomaticReplyActor(normalized))
+}
+
+// PrepareBatchStateJSON checks the complete transition before command evidence is
+// written. Only the last admitted frontier needs its map serialized. Readers of
+// the transaction-local frontier must continue to acquire their own state copies.
+func PrepareBatchStateJSON(state State) (func() ([]byte, error), error) {
+	normalized, err := prepareCanonicalState(state)
+	if err != nil {
+		return nil, err
+	}
+	actor := NativeDiplomaticReplyActor(normalized)
+	check := normalized
+	// Tile's acyclic scalar/struct graph has no fallible JSON leaves. Its
+	// shape is guarded by TestBatchWorldTileEncodingIsInfallible. Marshal every
+	// other section now so even an intermediate bad timestamp/raw value fails.
+	check.Tiles = nil
+	if _, err := marshalCanonicalState(check, actor); err != nil {
+		return nil, err
+	}
+	return func() ([]byte, error) { return marshalCanonicalState(normalized, actor) }, nil
+}
+
+func prepareCanonicalState(state State) (State, error) {
 	if state.NativeSourcePreflight {
-		return nil, ErrNativeSourceFrameUnavailable
+		return State{}, ErrNativeSourceFrameUnavailable
 	}
 	if err := ValidateState(state); err != nil {
-		return nil, err
+		return State{}, err
 	}
 	state = cloneStateForNormalization(state)
 	if err := normalizeState(&state); err != nil {
-		return nil, err
+		return State{}, err
 	}
+	return state, nil
+}
+
+func marshalCanonicalState(state State, actor string) ([]byte, error) {
 	// Scheduling metadata is storage-only: State has no corresponding field,
 	// so restore and gameplay hashing cannot grant it authority.
-	if actor := NativeDiplomaticReplyActor(state); actor != "" {
+	if actor != "" {
 		return json.Marshal(struct {
 			State
 			ReplyActor string `json:"diplomatic_reply_actor"`

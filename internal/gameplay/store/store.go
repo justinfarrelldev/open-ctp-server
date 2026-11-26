@@ -369,7 +369,10 @@ func PersistCommandInTxContext(ctx context.Context, tx *sqlx.Tx, expectedRevisio
 	if tx == nil {
 		return errors.New("gameplay store requires a transaction")
 	}
-	if err := validateCommandWrite(expectedRevision, after, receipt, events, exploration); err != nil {
+	if err := ValidateAggregate(after); err != nil {
+		return err
+	}
+	if err := validateCommandHistory(expectedRevision, after, receipt, events, exploration); err != nil {
 		return err
 	}
 	if err := writeWorld(ctx, tx, after, expectedRevision); err != nil {
@@ -378,10 +381,7 @@ func PersistCommandInTxContext(ctx context.Context, tx *sqlx.Tx, expectedRevisio
 	return writeCommandHistory(ctx, tx, receipt, events, exploration)
 }
 
-func validateCommandWrite(expectedRevision int64, after Aggregate, receipt CommandReceipt, events []Event, exploration []AIExplorationStep) error {
-	if err := ValidateAggregate(after); err != nil {
-		return err
-	}
+func validateCommandHistory(expectedRevision int64, after Aggregate, receipt CommandReceipt, events []Event, exploration []AIExplorationStep) error {
 	if after.Revision != expectedRevision+1 {
 		return fmt.Errorf("gameplay revision must advance exactly one from %d", expectedRevision)
 	}
@@ -475,6 +475,16 @@ func loadAggregate(getter aggregateGetter, query string, gameID int64) (Aggregat
 }
 
 func ValidateAggregate(aggregate Aggregate) error {
+	if err := validateAggregateHeader(aggregate); err != nil {
+		return err
+	}
+	if err := requireJSONObject("canonical state", aggregate.CanonicalStateJSON); err != nil {
+		return err
+	}
+	return validateAggregateRuleset(aggregate.Ruleset)
+}
+
+func validateAggregateHeader(aggregate Aggregate) error {
 	if aggregate.GameID <= 0 {
 		return errors.New("game_id must be positive")
 	}
@@ -484,13 +494,14 @@ func ValidateAggregate(aggregate Aggregate) error {
 	if aggregate.Revision < 0 || aggregate.LastEventSequence < 0 {
 		return errors.New("gameplay revision and sequence must be nonnegative")
 	}
-	if err := requireJSONObject("canonical state", aggregate.CanonicalStateJSON); err != nil {
+	return nil
+}
+
+func validateAggregateRuleset(pin RulesetPin) error {
+	if err := requireJSONObject("ruleset canonical JSON", pin.CanonicalJSON); err != nil {
 		return err
 	}
-	if err := requireJSONObject("ruleset canonical JSON", aggregate.Ruleset.CanonicalJSON); err != nil {
-		return err
-	}
-	if !isSHA256(aggregate.Ruleset.ContentHash) || strings.TrimSpace(aggregate.Ruleset.Version) == "" {
+	if !isSHA256(pin.ContentHash) || strings.TrimSpace(pin.Version) == "" {
 		return errors.New("v1 gameplay aggregate requires a pinned SHA-256 ruleset hash and version")
 	}
 	return nil

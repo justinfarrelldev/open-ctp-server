@@ -22,13 +22,17 @@ type CommandBatch struct {
 	gameID, revision int64
 	baseJSON         []byte
 	pending          *Aggregate
+	encodeWorld      func() ([]byte, error)
 	closed           bool
 }
 
 func NewCommandBatch(tx *sqlx.Tx, base Aggregate) *CommandBatch {
 	return &CommandBatch{tx: tx, gameID: base.GameID, revision: base.Revision, baseJSON: base.CanonicalStateJSON}
 }
-func (b *CommandBatch) Append(ctx context.Context, expected int64, after Aggregate, r CommandReceipt, events []Event, steps ...AIExplorationStep) (err error) {
+
+// Append records evidence immediately. The caller supplies an admitted world
+// encoder, not serialized world bytes, and keeps its frontier immutable.
+func (b *CommandBatch) Append(ctx context.Context, expected int64, after Aggregate, encodeWorld func() ([]byte, error), r CommandReceipt, events []Event, steps ...AIExplorationStep) (err error) {
 	if b.closed || b.tx == nil || expected != b.revision || after.GameID != b.gameID {
 		return ErrStaleRevision
 	}
@@ -40,7 +44,16 @@ func (b *CommandBatch) Append(ctx context.Context, expected int64, after Aggrega
 	if err = ctx.Err(); err != nil {
 		return err
 	}
-	if err = validateCommandWrite(expected, after, r, events, steps); err != nil {
+	if encodeWorld == nil || after.CanonicalStateJSON != nil {
+		return fmt.Errorf("batched world requires a deferred encoding")
+	}
+	if err = validateAggregateHeader(after); err != nil {
+		return err
+	}
+	if err = validateAggregateRuleset(after.Ruleset); err != nil {
+		return err
+	}
+	if err = validateCommandHistory(expected, after, r, events, steps); err != nil {
 		return err
 	}
 	if p := b.pending; p != nil {
@@ -60,15 +73,25 @@ func (b *CommandBatch) Append(ctx context.Context, expected int64, after Aggrega
 		return err
 	}
 	b.pending = &after
+	b.encodeWorld = encodeWorld
 	b.revision = after.Revision
 	return nil
 }
+
 func (b *CommandBatch) Flush(ctx context.Context) error {
 	if b.closed {
 		return ErrStaleRevision
 	}
 	b.closed = true
 	if p := b.pending; p != nil {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		body, err := b.encodeWorld()
+		if err != nil {
+			return fmt.Errorf("encoding batched gameplay state: %w", err)
+		}
+		p.CanonicalStateJSON = body
 		return writeChangedParts(ctx, b.tx, b.baseJSON, *p, p.Revision-1)
 	}
 	return ctx.Err()

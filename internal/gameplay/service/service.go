@@ -288,7 +288,13 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, fmt.Errorf("projecting gameplay result: %w", err)
 	}
 	meter.step(&meter.metric.Persistence)
-	nextJSON, err := engine.CanonicalStateJSON(next)
+	var nextJSON []byte
+	var encodeWorld func() ([]byte, error)
+	if s.batch == nil {
+		nextJSON, err = engine.CanonicalStateJSON(next)
+	} else {
+		encodeWorld, err = engine.PrepareBatchStateJSON(next)
+	}
 	if err != nil {
 		return Result{}, fmt.Errorf("encoding gameplay state: %w", err)
 	}
@@ -319,7 +325,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	if s.batch == nil {
 		err = store.PersistCommandInTxContext(ctx, tx, aggregate.Revision, after, receipt, persistedEvents, exploration...)
 	} else {
-		err = s.batch.writes.Append(ctx, aggregate.Revision, after, receipt, persistedEvents, exploration...)
+		err = s.batch.writes.Append(ctx, aggregate.Revision, after, encodeWorld, receipt, persistedEvents, exploration...)
 	}
 	if err != nil {
 		if errors.Is(err, store.ErrStaleRevision) {
