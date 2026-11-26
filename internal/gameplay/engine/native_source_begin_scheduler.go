@@ -1,8 +1,6 @@
 package engine
 
 import (
-	"reflect"
-
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
@@ -135,11 +133,9 @@ func (trial *nativeSourceResolutionSession) runBeginSchedulerInTrial(ref NativeS
 		// the diplomacy envelope codec, including its rejection/size bounds.
 		player, _ := playerByIDValue(*trial.state, trial.actor)
 		if player.Controller == ControllerAI {
-			v, err := ownedStateCopier.CopyReflect(reflect.ValueOf(trial.state.NativeDiplomacy))
-			if err != nil {
+			if err := trial.renewOwnedDiplomacy(); err != nil {
 				return err
 			}
-			trial.state.NativeDiplomacy = v.Interface().(*NativeDiplomacyState)
 		}
 		if err := trial.renewAfterSchedulerPre(); err != nil {
 			return err

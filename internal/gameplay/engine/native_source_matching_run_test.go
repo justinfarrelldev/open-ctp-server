@@ -279,20 +279,27 @@ func TestMatchingRunOlderQueueHeadWins(t *testing.T) {
 }
 
 func TestMatchingRunReturnsToFactoryAfterPublication(t *testing.T) {
-	s := matchingRunCapture(t)
-	s.processing = false
-	want := errors.New("factory denied")
-	calls := 0
-	s.sources.PrepareNativeParticipantProgress = func(st State, req NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
-		calls++
-		if st.NativeSourceTurn != s.state.NativeSourceTurn || req.SourceCallback == nil || req.SourceCallback.Callback != NativeSourceCallbackMatchResources {
-			t.Fatal("factory called inside trial or outside MatchResources")
-		}
-		return nil, want
-	}
-	a, err := s.runInline()
-	if a != nil || !errors.Is(err, want) || calls != 1 {
-		t.Fatal(a, err, calls)
+	for _, tc := range []struct {
+		name    string
+		capture func(testing.TB) *nativeSourceResolutionSession
+	}{{"ProcessMatches", matchingRunCapture}, {"BeginScheduler", beginSchedulerCapture}} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := tc.capture(t)
+			s.processing = false
+			want := errors.New("factory denied")
+			calls := 0
+			s.sources.PrepareNativeParticipantProgress = func(st State, req NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
+				calls++
+				if st.NativeSourceTurn != s.state.NativeSourceTurn || req.SourceCallback == nil || req.SourceCallback.Callback != NativeSourceCallbackMatchResources {
+					t.Fatal("factory called inside trial or outside MatchResources")
+				}
+				return nil, want
+			}
+			a, err := s.runInline()
+			if a != nil || !errors.Is(err, want) || calls != 1 {
+				t.Fatal(a, err, calls)
+			}
+		})
 	}
 }
 

@@ -1,8 +1,23 @@
-# BeginScheduler through matching dispatch (#4)
+# Scheduler and diplomatic planning callback runs (#4)
 
 - [x] Profile private-branches round 3: 5.04 s BeginScheduler, 6.87 s matching prefix, 15.05 s ownedCallbackTrial (inclusive, not additive). `ctpai.cpp:796,867` inserts ProcessMatches at tail.
 - [x] Differential from captured primary: match world, decision, failure receipt and borrowed boundary.
 - [x] Join consecutive scheduler and matching work without exposing speculative work to policy or physical bodies.
-- [ ] Review remaining yields and quantify ownership boundaries; parent owns combined gate.
+- [x] Review remaining yields and quantify ownership boundaries; parent owns combined gate.
 
 - [x] Scheduler release and matching prefix now share one full-world ownership trial instead of two on the uninterrupted FIFO path (primary/PRE/POST, real entry, squad classification, matching cycles up to a dispatch decision). Borrowed contexts publish at the old scheduler boundary. Failed entry retains POST; failed matching retains entered ProcessMatches including unnormalized writer image. Renew turn + diplomatic envelope before classification. The captured positive case retained identical state and decision; generation exhaustion separately checks both failure roots. `BenchmarkSchedulerMatchingPrefix` (one iteration): 112,696→84,963 allocations, 32.95→17.59 MB. Not a round-time measurement.
+- [x] Trace the other live adjacency from rev97 account-13: entered ComputeMotivations, queued NextStrategicState then FinishBuildPhase. `diplomat.cpp:740–745` queues motivations before NextStrategicState; `motivationevent.cpp:455–488` and `sstateevent.cpp:688–732` bind the ordered handlers. Run both in one private world only if strategic selection is actually next. At the former selection clone, renew the source turn and diplomatic envelope and detach the selected nation's strategy writer. Exhausting the frame at selection completion publishes only the already-entered second event and the first event's complete effects. An older phase wins; borrowed contexts stop after motivations. Captured complete state differential includes RNG, both histories, original decisions and FIFO. Existing independent handler still handles resumed strategic selection.
+- [x] Count at the actual ownership functions with an uncommitted test overlay (no production instrumentation): `bash $GIT_COMMON_DIR/verification/huge-seven/scheduler-diplomacy-runs/run-counts.sh` from this branch checks **2→1** guarded trials per scheduler/matching prefix, **2→1** full `cloneTrial`s per motivations/strategy pair. `counts.log` is component evidence only. The direct dispatcher factory-refusal test starts at BeginScheduler as well as ProcessMatches and checks that only published matching state reaches the factory.
+
+## Dispatcher yield inventory
+
+| Path | Remaining boundary |
+| --- | --- |
+| All callbacks | External contexts (including a custom `Err`), different actor, pause/proposal wait, constructor scope, wrong FIFO head: no new fusion. Independent FIFO admission, handler/reference checks, generation exhaustion and codec errors remain. |
+| Matching | Non-final cycles already share ownership. Stop at a support offer, positive matching decision, bound move/found serial or final opportunity. Refuel/bombard/combat, final army actions and Director end have separate world/session/command publication. |
+| Diplomacy and phases | Motivations/strategy pair ends before FinishBuildPhase in rev97: phase tails require a verified sealed rules graph; then StartNegotiations routes to closed/positive traversal or a deferred Director item. Policy factories in declarations, rejection/reaction and country/economy choices cannot be polled on this trial. Earlier/foreign queue entries are not reordered. Phase-tail chaining remains local to its own eligible FIFO heads. |
+| Physical and construction | MoveOrder→MoveArmy already grouped; MoveUnits changes occupancy, sight, orders and possibly combat/founding. Settlement, building/unit creation, starvation, improvement, trade and nuclear callbacks have separate rollback/trace/codec or accepted-body ownership. No general trial transfer here. |
+| City/army/player begin | Reset, production, support, roster, city and per-unit writes have different world codecs; contiguous unit vision work is already grouped. Some may admit additional audited runs, especially city production and repeated unit starts; not certified by this lane. Player Begin/country reads and Director dispatch/end must still handle stop-player, task, or command boundaries. |
+
+- [ ] Parent: combined installed gate, human-to-human PG traces, receipts and latency; no complete-turn latency result from this lane.
+- [x] Lane validation: installed `go test ./internal/gameplay/engine` and focused captured race passed (`engine.log`, `race.log` next to the counts). Initial engine run without the installation variables failed in unrelated installation/economy tests; rerun with `CTP_ORIGINAL_AI_INSTALLATION` and `OPEN_CTP_RETAIL_GAMEDATA` passed. No public API, decoder, or network changes.

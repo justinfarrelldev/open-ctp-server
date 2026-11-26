@@ -106,3 +106,14 @@ func (s *nativeSourceResolutionSession) renewOwnedSourceTurn() error {
 	}
 	return err
 }
+
+func (trial *nativeSourceResolutionSession) renewOwnedDiplomacy() error {
+	if trial.state.NativeDiplomacy == nil {
+		return nil
+	}
+	v, err := ownedStateCopier.CopyReflect(reflect.ValueOf(trial.state.NativeDiplomacy))
+	if err == nil {
+		trial.state.NativeDiplomacy = v.Interface().(*NativeDiplomacyState)
+	}
+	return err
+}

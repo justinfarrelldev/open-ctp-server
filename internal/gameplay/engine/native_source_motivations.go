@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"reflect"
@@ -67,7 +68,11 @@ func validateNativeMotivationEvaluation(state State, row NativeDiplomaticPartici
 // the event can be prepared atomically, then its genuine callback cursor walked
 // to PRIMARY. Unknown authorized intelligence is retained as unknown, never
 // converted into global foreign census/ranks or permission to propose.
-func (s *nativeSourceResolutionSession) runMotivationsEvent() error {
+func (s *nativeSourceResolutionSession) runDiplomaticPlanningEvents() error {
+	return s.runMotivationsWithStrategy(s != nil && s.ctx == context.Background())
+}
+
+func (s *nativeSourceResolutionSession) runMotivationsWithStrategy(uninterrupted bool) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -85,6 +90,29 @@ func (s *nativeSourceResolutionSession) runMotivationsEvent() error {
 	if err != nil {
 		return err
 	}
+	if err := s.applyMotivations(trial); err != nil {
+		return err
+	}
+	var strategyErr error
+	p := trial.state.NativeSourceTurn.Events
+	if uninterrupted && trial.canContinueCallbackRun() && p.Current == nil && len(p.Queue) > 0 && p.Queue[0].Kind == NativeSourceEventNextStrategicState {
+		strategyErr = trial.continueStrategicSelection()
+	}
+	if err := s.check(); err != nil {
+		return err
+	}
+	same, err := before.matches(*s.state, s.runtime)
+	if err != nil {
+		return err
+	}
+	if !same {
+		return ErrNativeSourceFrameUnavailable
+	}
+	*s.state = *trial.state
+	return strategyErr
+}
+
+func (s *nativeSourceResolutionSession) applyMotivations(trial *nativeSourceResolutionSession) error {
 	facts, err := nativeSourceOwnMotivationFacts(s.ctx, *trial.state, s.actor, s.runtime)
 	if err != nil {
 		return err
@@ -158,16 +186,5 @@ func (s *nativeSourceResolutionSession) runMotivationsEvent() error {
 	if err := validateNativeDiplomaticParticipants(*trial.state); err != nil {
 		return err
 	}
-	if err := s.check(); err != nil {
-		return err
-	}
-	same, err := before.matches(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	if !same {
-		return ErrNativeSourceFrameUnavailable
-	}
-	*s.state = *trial.state
 	return nil
 }

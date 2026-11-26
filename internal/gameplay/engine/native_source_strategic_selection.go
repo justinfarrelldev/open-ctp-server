@@ -222,7 +222,7 @@ func validateNativeStrategicSelectionWithCatalog(state State, row NativeDiplomat
 	return nil
 }
 
-func (s *nativeSourceResolutionSession) runStrategicSelectionEvent() error {
+func (s *nativeSourceResolutionSession) checkStrategicSelection() error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -230,6 +230,13 @@ func (s *nativeSourceResolutionSession) runStrategicSelectionEvent() error {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackStrategicDefense); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *nativeSourceResolutionSession) runStrategicSelectionEvent() error {
+	if err := s.checkStrategicSelection(); err != nil {
 		return err
 	}
 	before, err := captureGuardedWorld(*s.state, s.runtime)
@@ -240,6 +247,24 @@ func (s *nativeSourceResolutionSession) runStrategicSelectionEvent() error {
 	if err != nil {
 		return err
 	}
+	if err := s.applyStrategicSelection(trial); err != nil {
+		return err
+	}
+	if err := s.check(); err != nil {
+		return err
+	}
+	same, err := before.matches(*s.state, s.runtime)
+	if err != nil {
+		return err
+	}
+	if !same {
+		return ErrNativeSourceFrameUnavailable
+	}
+	*s.state = *trial.state
+	return nil
+}
+
+func (s *nativeSourceResolutionSession) applyStrategicSelection(trial *nativeSourceResolutionSession) error {
 	input, err := nativeSourceStrategicObservation(s.ctx, *trial.state, s.actor, s.runtime)
 	if err != nil {
 		return err
@@ -306,16 +331,40 @@ func (s *nativeSourceResolutionSession) runStrategicSelectionEvent() error {
 	if err := validateNativeDiplomaticParticipants(*trial.state); err != nil {
 		return err
 	}
-	if err := s.check(); err != nil {
+	return nil
+}
+
+// Only after uninterrupted ComputeMotivations. Entry publishes independently
+// of selection. Renew the turn and diplomatic envelopes written by the first
+// event; detach the strategy writer (two cursor field replacements) so a
+// late selection failure retains exactly the entered but unexecuted frontier.
+func (trial *nativeSourceResolutionSession) continueStrategicSelection() error {
+	if err := beginNativeSourceEvent(trial.state, trial); err != nil {
 		return err
 	}
-	same, err := before.matches(*s.state, s.runtime)
-	if err != nil {
+	if err := trial.checkStrategicSelection(); err != nil {
 		return err
 	}
-	if !same {
+	candidate := *trial.state
+	step := *trial
+	step.state = &candidate
+	if err := step.renewOwnedSourceTurn(); err != nil {
+		return err
+	}
+	if err := step.renewOwnedDiplomacy(); err != nil {
+		return err
+	}
+	candidate.Nations = append([]Nation(nil), candidate.Nations...)
+	player, _ := playerByIDValue(candidate, trial.actor)
+	nation := nationForID(&candidate, player.NationID)
+	if nation == nil || nation.NativeParticipant == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	*s.state = *trial.state
+	cursor := *nation.NativeParticipant
+	nation.NativeParticipant = &cursor
+	if err := trial.applyStrategicSelection(&step); err != nil {
+		return err
+	}
+	*trial.state = candidate
 	return nil
 }

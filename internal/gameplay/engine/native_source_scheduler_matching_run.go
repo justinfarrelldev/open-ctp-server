@@ -2,14 +2,13 @@ package engine
 
 import (
 	"context"
-	"reflect"
 )
 
 // Drain the held scheduler event and its actual ProcessMatches FIFO successor.
 // Factory calls and physical execution stay outside this owned world. Return
 // the last separately publishable state even if later entry or matching fails.
 func (s *nativeSourceResolutionSession) runSchedulerMatchingPrefix() (*nativeMatchingDispatch, error) {
-	uninterrupted := s.ctx == context.Background()
+	uninterrupted := s != nil && s.ctx == context.Background()
 	ref, err := s.beginSchedulerReference()
 	if err != nil {
 		return nil, err
@@ -31,12 +30,8 @@ func (s *nativeSourceResolutionSession) runSchedulerMatchingPrefix() (*nativeMat
 		if err == nil {
 			entered := *trial.state
 			err = trial.renewOwnedSourceTurn()
-			if err == nil && entered.NativeDiplomacy != nil {
-				v, e := ownedStateCopier.CopyReflect(reflect.ValueOf(entered.NativeDiplomacy))
-				err = e
-				if err == nil {
-					trial.state.NativeDiplomacy = v.Interface().(*NativeDiplomacyState)
-				}
+			if err == nil {
+				err = trial.renewOwnedDiplomacy()
 			}
 			if err == nil {
 				decision, err = trial.runMatchingPrefixInTrial()

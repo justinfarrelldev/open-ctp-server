@@ -540,7 +540,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 				return nil, err
 			}
 		case NativeSourceCallbackMotivationFearPollution:
-			if err := session.runMotivationsEvent(); err != nil {
+			if err := session.runDiplomaticPlanningEvents(); err != nil {
 				return nil, err
 			}
 			finishedPrivateWriter = state.NativeSourceTurn
