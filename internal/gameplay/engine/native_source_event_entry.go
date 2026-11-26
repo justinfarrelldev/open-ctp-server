@@ -12,6 +12,10 @@ import (
 // player handler; a physical leaf preserves the already selected source round.
 // No current parent can be displaced by an AfterCurrent child.
 func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSession) error {
+	return beginSourceEventWithClone(state, cloneNativeSourceTurn, execution...)
+}
+
+func beginSourceEventWithClone(state *State, clone func(*NativeSourceTurnState) *NativeSourceTurnState, execution ...*nativeSourceResolutionSession) error {
 	if state == nil || state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -25,7 +29,7 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 	if err := validateNativeSourceTurn(*state, runtime); err != nil {
 		return err
 	}
-	return beginValidatedNativeSourceEvent(state, runtime, cloneNativeSourceTurn, nil, execution...)
+	return beginValidatedNativeSourceEvent(state, runtime, clone, nil, execution...)
 }
 
 // Both callers validated this exact input. The newly entered callback gets

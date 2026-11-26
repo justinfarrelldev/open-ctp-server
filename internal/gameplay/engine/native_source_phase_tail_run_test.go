@@ -5,11 +5,13 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-func phaseTailSession(t *testing.T) *nativeSourceResolutionSession {
+func phaseTailSession(t *testing.T, configure ...func(*rules.RuntimeRules)) *nativeSourceResolutionSession {
 	t.Helper()
-	state, r := nativeSourceYearFixture(t, sourceYearWarningScript)
+	state, r := nativeSourceYearFixture(t, sourceYearWarningScript, configure...)
 	h := state.NativeSourceTurn
 	h.Stage, h.Generation, h.Actor = NativeSourceStageDispatch, 3, "normal"
 	h.Events.SelectedActor = "normal"
@@ -24,6 +26,19 @@ func phaseTailSession(t *testing.T) *nativeSourceResolutionSession {
 		t.Fatal(err)
 	}
 	return s
+}
+func TestPrivatePhaseTailConsumptionTransfersScheduler(t *testing.T) {
+	trial := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
+	if err := trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventFinishBuildPhase, Actor: trial.actor}); err != nil {
+		t.Fatal(err)
+	}
+	owned := trial.state.NativeSourceTurn
+	if err := trial.finishPrivatePhaseTail(); err != nil {
+		t.Fatal(err)
+	}
+	if owned.Scheduler == nil || owned.Scheduler != trial.state.NativeSourceTurn.Scheduler || owned.Events.Current == nil || trial.state.NativeSourceTurn.Events.Current != nil {
+		t.Fatal("private consumption copied scheduler or modified input events")
+	}
 }
 func TestPhaseTailRunMatchesSeparateCallbacks(t *testing.T) {
 	s := phaseTailSession(t)

@@ -91,7 +91,7 @@ func FuzzVisionSchedulerDispatch(f *testing.F) {
 func TestVisionHeaderAdvanceClosedWriteSet(t *testing.T) {
 	s := nativeSourceVisionQueue(t)
 	h := s.state.NativeSourceTurn
-	q := clonePrivateVisionFrontier(h)
+	q := clonePrivateEventFrontier(h)
 	q.Generation++
 	q.Stage = NativeSourceStageDispatch
 	q.Actor = q.Events.SelectedActor
@@ -116,7 +116,7 @@ func TestVisionHeaderAdvanceClosedWriteSet(t *testing.T) {
 		func(n *NativeSourceTurnState) { n.Events.Pause = "other" },
 		func(n *NativeSourceTurnState) { n.Stage = NativeSourceStageCallback },
 	} {
-		candidate := clonePrivateVisionFrontier(q)
+		candidate := clonePrivateEventFrontier(q)
 		mutate(candidate)
 		if check(candidate) {
 			t.Fatal("non-vision delta inherited history")
@@ -240,7 +240,7 @@ func TestVisionFrontierDoesNotValidateDifferentWorldOrScheduler(t *testing.T) {
 	}
 	// This is otherwise the exact completion, but a replaced scheduler has an
 	// invalid lifetime. Full validation must reject before publishing anything.
-	next := clonePrivateVisionFrontier(h)
+	next := clonePrivateEventFrontier(h)
 	next.Stage = NativeSourceStageDispatch
 	next.Actor = next.Events.SelectedActor
 	next.Generation++

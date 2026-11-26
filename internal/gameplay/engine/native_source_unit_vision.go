@@ -98,7 +98,7 @@ func (trial *nativeSourceResolutionSession) drainValidatedVisionRun(history *vis
 		if err := trial.writeCurrentVision(history); err != nil {
 			return err
 		}
-		if err := trial.finishSourceEventCandidate(trial.state.Phase.Turn, clonePrivateVisionFrontier, history); err != nil {
+		if err := trial.finishSourceEventCandidate(trial.state.Phase.Turn, clonePrivateEventFrontier, history); err != nil {
 			return err
 		}
 		p := trial.state.NativeSourceTurn.Events
@@ -111,7 +111,7 @@ func (trial *nativeSourceResolutionSession) drainValidatedVisionRun(history *vis
 		if !trial.canContinueCallbackRun() {
 			break // Return control to the dispatcher at its normal stop boundary.
 		}
-		if err := beginValidatedNativeSourceEvent(trial.state, trial.runtime, clonePrivateVisionFrontier, history, trial); err != nil {
+		if err := beginValidatedNativeSourceEvent(trial.state, trial.runtime, clonePrivateEventFrontier, history, trial); err != nil {
 			return err
 		}
 		if err := trial.normalizeEnteredVisionFrontier(history); err != nil {
@@ -123,7 +123,7 @@ func (trial *nativeSourceResolutionSession) drainValidatedVisionRun(history *vis
 
 // The guarded trial owns every branch. Entry and consumption only replace the
 // header and FIFO; other histories stay codec-normalized and cannot escape.
-func clonePrivateVisionFrontier(turn *NativeSourceTurnState) *NativeSourceTurnState {
+func clonePrivateEventFrontier(turn *NativeSourceTurnState) *NativeSourceTurnState {
 	header := *turn
 	header.Events = cloneNativeSourceEvents(turn.Events)
 	return &header
