@@ -3359,7 +3359,7 @@
     },
     {
       "path": "internal/gameplay/rules/native_strategic_constructor.go",
-      "sha256": "e63ccca4a97b7bcf5f86ef5cba314d1f9325ec898ee5bc78bfb83acc98830041"
+      "sha256": "ce02e417c7f6c3d184be03755c15f0765effb5481839909a5570caee3637bf5e"
     },
     {
       "path": "internal/gameplay/rules/native_terrain_work.go",
@@ -3447,7 +3447,7 @@
     },
     {
       "path": "internal/gameplay/rules/original_ai_program.go",
-      "sha256": "c01557112346e343148faf0577cf41a4fd018907d26c0aef845426bd6453e5c8"
+      "sha256": "f3fe1dc2e1ee41eebac6a56b6d015df28faa00512a3db91abdaa48496dfccad1"
     },
     {
       "path": "internal/gameplay/rules/original_ai_record_identity.go",

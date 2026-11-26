@@ -68,6 +68,14 @@ func OriginalStrategicPersonality(indexed OriginalAIIndexedRecord) OriginalAIStr
 // InitialStrategicPolicy compiles actual initial retained constructor masks and
 // values from this immutable program. It does not prove a participant's birth.
 func (p *OriginalAIProgram) InitialStrategicPolicy(personalityID string) (OriginalAIRetainedStrategy, error) {
+	if p != nil {
+		if base, ok := p.initialBases[personalityID]; ok {
+			return OriginalAIRetainedStrategy{Version: OriginalAIRetainedStrategyVersion, CatalogHash: p.ContentHash(), Base: base, Overlays: []string{}}, nil
+		}
+	}
+	return p.compileInitialStrategicPolicy(personalityID)
+}
+func (p *OriginalAIProgram) compileInitialStrategicPolicy(personalityID string) (OriginalAIRetainedStrategy, error) {
 	indexed, known := p.Record("Personality", personalityID)
 	if !known {
 		return OriginalAIRetainedStrategy{}, fmt.Errorf("source constructor personality unavailable")

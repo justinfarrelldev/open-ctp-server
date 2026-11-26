@@ -10,6 +10,7 @@ import (
 // verifies and owns the complete graph once; composition never rereads files,
 // recompiles schemas or consults world/player state. It is not the AI driver.
 type OriginalAIProgram struct {
+	initialBases      map[string]string // successful constructor policy by native personality spelling
 	compositionDomain *compositionDomain
 	hash              string
 	schemas           map[string]aiRecordSchema
@@ -47,6 +48,14 @@ func NewOriginalAIProgram(catalog OriginalAICatalog) (*OriginalAIProgram, error)
 			program.ordinals[record.Kind][key] = len(program.records[record.Kind])
 			program.records[record.Kind][key] = record
 			program.orderedIdentities[record.Kind] = append(program.orderedIdentities[record.Kind], originalAIRecordIdentity{key: key, id: record.ID})
+		}
+	}
+	// Only now is the Strategy inheritance table complete. Missing constructor
+	// policies are legal in partial catalogs: report the usual error on read.
+	program.initialBases = make(map[string]string, len(program.records["Personality"]))
+	for _, id := range program.orderedIdentities["Personality"] {
+		if policy, err := program.compileInitialStrategicPolicy(id.id); err == nil {
+			program.initialBases[id.id] = policy.Base
 		}
 	}
 	return program, nil

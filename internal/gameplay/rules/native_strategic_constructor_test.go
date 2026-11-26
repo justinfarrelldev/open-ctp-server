@@ -39,6 +39,18 @@ func TestNativeStrategicConstructorCompilesActualRecordAndRetainedDefaults(t *te
 			t.Fatal("not actual constructor-retained source", initial, err)
 		}
 	}
+	if n := testing.AllocsPerRun(100, func() {
+		initial, err := program.InitialStrategicPolicy("P1")
+		if err != nil || initial.Overlays == nil || cap(initial.Overlays) != 0 {
+			t.Fatal("invalid mutable birth policy")
+		}
+	}); n != 0 {
+		t.Fatalf("immutable birth policy recompiled: %.0f allocations", n)
+	}
+	alias, err := program.InitialStrategicPolicy("p1")
+	if err != nil || alias.Base != "STRATEGY_MILITARIST_DEFAULT" {
+		t.Fatal(alias, err)
+	}
 	indexed, _ := program.Record("Personality", "P1")
 	personality := OriginalStrategicPersonality(indexed)
 	if personality.Barbarian || !personality.Military || !personality.Diplomatic || !personality.Chaotic || !personality.Evil || !personality.ExpansionMaximum || !personality.ExplorationWide || !personality.Aggressive {
