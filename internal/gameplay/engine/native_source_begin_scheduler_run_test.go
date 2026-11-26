@@ -197,3 +197,11 @@ func TestBeginSchedulerRunIgnoresTransientBorrowedSerial(t *testing.T) {
 		t.Fatal("transient serial influenced trial", err, c.checks)
 	}
 }
+
+func (s *nativeSourceResolutionSession) runBeginSchedulerCallbacks() error {
+	ref, err := s.beginSchedulerReference()
+	if err != nil {
+		return err
+	}
+	return s.runOwnedCallbacks(runtimeRulesForState, func(trial *nativeSourceResolutionSession) error { return trial.runBeginSchedulerInTrial(ref) })
+}

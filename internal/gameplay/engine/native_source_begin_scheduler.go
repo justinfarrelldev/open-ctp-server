@@ -58,12 +58,11 @@ func (s *nativeSourceResolutionSession) considerNuclearInTrial(ref NativeSourceC
 	return nil
 }
 
-// One private world spans the PRE -> PRIMARY -> POST callbacks of the same
-// held Director event. Never consume ProcessMatches here: its actual queue
-// position and any policy factory belong to the enclosing dispatcher.
-func (s *nativeSourceResolutionSession) runBeginSchedulerCallbacks() error {
+// Bind PRE/POST to the original held event before normalizing the trial.
+func (s *nativeSourceResolutionSession) beginSchedulerReference() (NativeSourceCallbackReference, error) {
+	var ref NativeSourceCallbackReference
 	if err := s.checkRoots(); err != nil {
-		return err
+		return ref, err
 	}
 	current := s.state.NativeSourceTurn.Events.Current
 	if current != nil && (current.Callback == NativeSourceCallbackConsiderNuclearWar || current.Callback == NativeSourceCallbackDirectorReleaseScheduler) {
@@ -71,36 +70,32 @@ func (s *nativeSourceResolutionSession) runBeginSchedulerCallbacks() error {
 		// the frontier after the borrowed checkpoint; never switch handlers here.
 		expected := current.Callback
 		if err := s.check(); err != nil {
-			return err
+			return ref, err
 		}
 		current = s.state.NativeSourceTurn.Events.Current
 		if current == nil || current.Callback != expected {
-			return ErrNativeSourceFrameUnavailable
+			return ref, ErrNativeSourceFrameUnavailable
 		}
 	}
 	if current == nil || !s.processing {
-		return ErrNativeSourceFrameUnavailable
+		return ref, ErrNativeSourceFrameUnavailable
 	}
-	var ref NativeSourceCallbackReference
 	var err error
 	// PRE and POST bind the actual held event before its former cloneTrial;
 	// do not let codec normalization repair the original admission inputs.
 	switch current.Callback {
 	case NativeSourceCallbackConsiderNuclearWar:
 		if !nativeSourcePlayerScriptsExclude(s.runtime, "BeginScheduler") {
-			return ErrNativeSourceTurnCallbacksUnavailable
+			return ref, ErrNativeSourceTurnCallbacksUnavailable
 		}
 		if err := nativeSourceBeginSchedulerEntry(*s.state, *current, s.runtime); err != nil {
-			return err
+			return ref, err
 		}
 		ref, err = CurrentNativeSourceCallbackReference(*s.state, s.actor, current.Callback)
 	case NativeSourceCallbackDirectorReleaseScheduler:
 		ref, err = s.directorReleaseReference()
 	}
-	if err != nil {
-		return err
-	}
-	return s.runOwnedCallbacks(runtimeRulesForState, func(trial *nativeSourceResolutionSession) error { return trial.runBeginSchedulerInTrial(ref) })
+	return ref, err
 }
 
 // Only after ownedCallbackTrial and the non-escaping nuclear PRE. PRE wrote

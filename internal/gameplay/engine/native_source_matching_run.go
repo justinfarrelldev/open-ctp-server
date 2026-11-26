@@ -45,6 +45,19 @@ func (s *nativeSourceResolutionSession) runMatchingPrefix() (*nativeMatchingDisp
 	if err != nil {
 		return nil, err
 	}
+	decision, err := trial.runMatchingPrefixInTrial()
+	if err != nil {
+		return nil, err
+	}
+	if err := unchanged(); err != nil {
+		return nil, err
+	}
+	*s.state = *trial.state
+	s.clearOnlyPrepared = trial.clearOnlyPrepared
+	return decision, nil
+}
+
+func (trial *nativeSourceResolutionSession) runMatchingPrefixInTrial() (*nativeMatchingDispatch, error) {
 	var decision *nativeMatchingDispatch
 	var branches *matchingCycleBranches
 	for {
@@ -111,11 +124,6 @@ func (s *nativeSourceResolutionSession) runMatchingPrefix() (*nativeMatchingDisp
 		}
 		trial.state.NativeSourceTurn = turn
 	}
-	if err := unchanged(); err != nil {
-		return nil, err
-	}
-	*s.state = *trial.state
-	s.clearOnlyPrepared = trial.clearOnlyPrepared
 	return decision, nil
 }
 

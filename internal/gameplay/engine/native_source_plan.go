@@ -407,10 +407,18 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runNativeSourceMatchedOrder(); err != nil {
 				return nil, err
 			}
-		case NativeSourceCallbackProcessSquadChanges, NativeSourceCallbackMatchResources:
+		case NativeSourceCallbackConsiderNuclearWar, NativeSourceCallbackBeginScheduler, NativeSourceCallbackDirectorReleaseScheduler, NativeSourceCallbackProcessSquadChanges, NativeSourceCallbackMatchResources:
 			var decision *nativeMatchingDispatch
 			var err error
 			switch {
+			case current.Kind == NativeSourceEventBeginScheduler:
+				decision, err = session.runSchedulerMatchingPrefix()
+				if err != nil {
+					return nil, err
+				}
+				if decision == nil {
+					continue
+				}
 			case current.Callback == NativeSourceCallbackProcessSquadChanges:
 				decision, err = session.runMatchingPrefix()
 				if err != nil {
@@ -501,11 +509,6 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err != nil || admitted != nil {
 				return admitted, err
 			}
-		case NativeSourceCallbackConsiderNuclearWar, NativeSourceCallbackBeginScheduler, NativeSourceCallbackDirectorReleaseScheduler:
-			if err := session.runBeginSchedulerCallbacks(); err != nil {
-				return nil, err
-			}
-			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackAIFinishBegin:
 			if err := session.runGovernorFinishEvent(); err != nil {
 				return nil, err
