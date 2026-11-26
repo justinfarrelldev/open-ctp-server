@@ -81,11 +81,11 @@ func rulesResultFormatForState(state engine.State) (string, error) {
 	if len(declared.NativeController) == 0 {
 		return "", nil
 	}
-	runtime, err := rules.CompileRuntime(state.Rules.Definitions, state.Rules.ContentHash)
+	versions, err := rules.PinnedControllerVersions(state.Rules.Definitions, state.Rules.ContentHash)
 	if err != nil {
 		return "", err
 	}
-	if runtime.NativeController != nil && runtime.NativeController.Version == rules.NativeParticipantLifecycleVersion {
+	if versions.Controller == rules.NativeParticipantLifecycleVersion {
 		return NativeGameplayResultVersion, nil
 	}
 	return "", nil

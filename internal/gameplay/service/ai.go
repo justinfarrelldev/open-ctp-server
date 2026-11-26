@@ -80,11 +80,11 @@ func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID 
 	// for the recipient. Read the recipient's ordinary work from that state.
 	answeringSourceOffer := engine.NativeSourceAIProposalRecipient(state) == playerID
 	if raw := bytes.TrimSpace(state.Rules.Definitions); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
-		runtime, err := rules.CompileRuntime(raw, state.Rules.ContentHash)
+		versions, err := rules.PinnedControllerVersions(state.Rules.Definitions, state.Rules.ContentHash)
 		if err != nil {
 			return ai.ControllerInput{}, err
 		}
-		if runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && !answeringSourceOffer {
+		if versions.SourceEvents == rules.NativeSourceEventsVersion && !answeringSourceOffer {
 			// Bind the pre-dispatch read, never the planner's advanced trial.
 			// Prepare clones state before dispatch; its output alone is projected.
 			batch := g.service.batch

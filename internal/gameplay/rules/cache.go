@@ -136,7 +136,30 @@ func PinnedTerrainWorkVersion(definitions []byte, contentHash string) (string, e
 	return r.NativeTerrainWorkVersion, err
 }
 
-type runtimeVersions struct{ economicPipeline, terrainWork string }
+// ControllerVersions contains only static selectors, never authorization to
+// run a callback or use an actor's work.
+type ControllerVersions struct{ SourceEvents, Controller string }
+
+func controllerVersions(r *RuntimeRules) ControllerVersions {
+	v := ControllerVersions{SourceEvents: r.NativeSourceEventsVersion}
+	if r.NativeController != nil {
+		v.Controller = r.NativeController.Version
+	}
+	return v
+}
+
+func PinnedControllerVersions(definitions []byte, contentHash string) (ControllerVersions, error) {
+	if versions, known := cachedRuntimeVersions(compiledRulesCache, definitions, contentHash); known {
+		return versions.controller, nil
+	}
+	r, err := CompileRuntime(definitions, contentHash)
+	return controllerVersions(&r), err
+}
+
+type runtimeVersions struct {
+	economicPipeline, terrainWork string
+	controller                    ControllerVersions
+}
 
 func cachedRuntimeVersions(cache *rulesCache[RuntimeRules], definitions []byte, contentHash string) (runtimeVersions, bool) {
 	if cache.maxEntries < 1 || len(definitions) > cache.maxBytes {
@@ -145,7 +168,7 @@ func cachedRuntimeVersions(cache *rulesCache[RuntimeRules], definitions []byte, 
 	namespace := rulesCacheNamespace{pin: contentHash, nilInput: definitions == nil}
 	cache.mu.RLock()
 	entry, exists := cache.entries[namespace][string(definitions)]
-	versions := runtimeVersions{terrainWork: entry.value.NativeTerrainWorkVersion}
+	versions := runtimeVersions{controller: controllerVersions(&entry.value), terrainWork: entry.value.NativeTerrainWorkVersion}
 	if entry.value.NativeEconomy != nil {
 		versions.economicPipeline = entry.value.NativeEconomy.PipelineVersion
 	}
