@@ -7,7 +7,7 @@ import (
 
 // Cached allocation is a pure calculation, not authority for a callback,
 // command, or work revision. Identity is checked separately from raw bytes.
-var humanAllocationReplays replaycache.Exact[nativeSourceHumanAllocation]
+var humanAllocationReplays replaycache.Tiered[nativeSourceHumanAllocation]
 
 func cloneHumanAllocation(cp nativeSourceHumanAllocation) nativeSourceHumanAllocation {
 	cp.Input, cp.Allocation = retail.CloneAllocationReplay(cp.Input, cp.Allocation)

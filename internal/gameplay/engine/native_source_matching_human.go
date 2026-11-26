@@ -9,6 +9,7 @@ import (
 	"reflect"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/replaycache"
 )
 
 // Human matching has no ExecutionTask or execution receipt. Allocate is the
@@ -40,7 +41,7 @@ func decodeNativeSourceHumanMatching(ctx context.Context, p *NativeSourceMatchin
 	}
 	// Only non-cancellable validation replays may reuse a result. Live
 	// contexts still observe every kernel cancellation checkpoint.
-	cacheable := ctx == context.Background() && len(p.Checkpoint) <= 64<<10 && len(p.Digest) == sha256.Size*2
+	cacheable := ctx == context.Background() && replaycache.EligibleTiered(p.Checkpoint, p.Digest)
 	if cacheable {
 		if cached, ok := cachedHumanAllocation(p, identity); ok {
 			return cached, nil

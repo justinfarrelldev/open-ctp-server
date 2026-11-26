@@ -1743,7 +1743,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_human_allocation_cache.go",
-      "sha256": "3c3c8bbe81abe99c2574f41613f7c5c494e51c6aefc7454062be6e1ab1e712a9"
+      "sha256": "a523c31ed26b2dee0bb42a157e43d6f487ac914dbbae584107c43c495d1d5fb6"
     },
     {
       "path": "internal/gameplay/engine/native_identity.go",
@@ -2291,7 +2291,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_human.go",
-      "sha256": "b77632936ae0a135740a4b1991b7b2dca9cd18869fdcb24a57199eb139d03b4a"
+      "sha256": "9977b7334f0210b6303f595ed4cb72f59b0902ef19172a4a966791008524d128"
     },
     {
       "path": "internal/gameplay/engine/native_source_matching_no_action.go",
@@ -3003,7 +3003,7 @@
     },
     {
       "path": "internal/gameplay/replaycache/exact.go",
-      "sha256": "0484d2bd8ce9c996750691ed426e3c784a55df89973bd680b9dab1389f1fbdec"
+      "sha256": "991e3ae47cbda356af7414e50100a28a42a27f38ba5bb4238f0ddb1f7542e46c"
     },
     {
       "path": "internal/gameplay/rules/air_defense.go",
