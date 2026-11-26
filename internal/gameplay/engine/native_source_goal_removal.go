@@ -2,8 +2,6 @@ package engine
 
 import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
-
-	"reflect"
 )
 
 // Actual Get_Invalid/Remove_Goal -> Remove_Matches_For_Goal1854 rolls back
@@ -102,34 +100,14 @@ func (s *nativeSourceResolutionSession) removeNativeSourceInvalidGoal(ref Native
 	w.GoalRemovals = append(w.GoalRemovals, receipt)
 	return nil
 }
-func nativeSourceSortedGoalRemovalProjection(w *NativeSourceSchedulerWork, p *NativeSourceMatchSort, previous *NativeSourceMatchingPass, cp, prior retail.ScheduleCheckpoint) bool {
-	live := map[string]bool{}
-	for _, goal := range cp.Input.Goals {
-		live[goal.ID] = true
-	}
+func nativeSourceSortedGoalRemovalProjection(w *NativeSourceSchedulerWork, p *NativeSourceMatchSort, previous *NativeSourceMatchingPass, sorted, prior *retail.Schedule) bool {
 	removed := map[string]bool{}
 	for _, entry := range w.GoalRemovals {
 		if entry.PreviousDigest == previous.Digest && entry.Callback == p.Callback {
 			removed[entry.GoalID] = true
 		}
 	}
-	plans := []retail.AllocationPlan{}
-	for _, plan := range prior.Allocation.Plans {
-		if live[plan.GoalID] {
-			plans = append(plans, plan)
-		} else if !removed[plan.GoalID] {
-			return false
-		}
-	}
-	committed := []retail.Commitment{}
-	for _, entry := range prior.Allocation.Committed {
-		if live[entry.GoalID] {
-			committed = append(committed, entry)
-		} else if !removed[entry.GoalID] {
-			return false
-		}
-	}
-	return reflect.DeepEqual(cp.Input.Initial, committed) && reflect.DeepEqual(cp.Input.Previous, plans)
+	return sorted.RetainsLiveAllocation(prior, removed)
 }
 
 func nativeSourceLiveGoalCommitments(goals []NativeSourceGoal, prior []retail.Commitment) []retail.Commitment {

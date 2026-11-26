@@ -247,8 +247,8 @@ func (v *nativeMatchingWorkValidation) sortSchedule(ctx context.Context) (*retai
 	if err != nil {
 		return nil, err
 	}
-	cp := schedule.Checkpoint()
-	if cp.Done || cp.Pending != nil || cp.Serial != 0 || cp.LastReceipt != nil || len(cp.Input.Initial) > 1 || len(cp.Allocation.Committed) != 0 || len(cp.Allocation.StrengthWrites) != 0 {
+	start := schedule.SortStart()
+	if !start.Fresh {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
 	var previous *NativeSourceMatchingPass
@@ -280,16 +280,15 @@ func (v *nativeMatchingWorkValidation) sortSchedule(ctx context.Context) (*retai
 	if err != nil {
 		return nil, err
 	}
-	prior := old.Checkpoint()
-	if (previous.Move == nil && cp.Input.Cities != 1) || len(cp.Input.Squads) != 1 || len(cp.Input.Squads[0].Agents) != 1 || !nativeSourceSortedGoalRemovalProjection(w, p, previous, cp, prior) || p.Callback.PlayerRound <= previous.Callback.PlayerRound || p.Callback.ParticipantInvocation <= previous.Callback.ParticipantInvocation {
+	if (previous.Move == nil && start.Cities != 1) || !start.Singleton || !nativeSourceSortedGoalRemovalProjection(w, p, previous, schedule, old) || p.Callback.PlayerRound <= previous.Callback.PlayerRound || p.Callback.ParticipantInvocation <= previous.Callback.ParticipantInvocation {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	a := cp.Input.Squads[0].Agents[0]
-	if cp.Input.Squads[0].ID != previousArmy || a.ID != previousArmy || a.Dead || !a.Executable || !a.NeedsOrders {
+	a := start.Agent
+	if start.SquadID != previousArmy || a.ID != previousArmy || a.Dead || !a.Executable || !a.NeedsOrders {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
 	written := false
-	for _, write := range prior.Allocation.StrengthWrites {
+	for _, write := range old.StrengthWrites() {
 		if write.AgentID == a.ID {
 			if a.Strength != write.After {
 				return nil, ErrNativeSourceFrameUnavailable
@@ -300,7 +299,7 @@ func (v *nativeMatchingWorkValidation) sortSchedule(ctx context.Context) (*retai
 	if !written {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	if w.Matching != nil && w.Matching.Callback.FrameGeneration > p.Callback.FrameGeneration && (cp.Identity.Pass != w.Matching.Callback.EventSerial || p.Callback.PlayerRound != w.Matching.Callback.PlayerRound || p.Callback.ParticipantInvocation != w.Matching.Callback.ParticipantInvocation) {
+	if w.Matching != nil && w.Matching.Callback.FrameGeneration > p.Callback.FrameGeneration && (identity.Pass != w.Matching.Callback.EventSerial || p.Callback.PlayerRound != w.Matching.Callback.PlayerRound || p.Callback.ParticipantInvocation != w.Matching.Callback.ParticipantInvocation) {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
 	return schedule, nil
