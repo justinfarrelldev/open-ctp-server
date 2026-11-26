@@ -216,7 +216,7 @@ func (s *nativeSourceResolutionSession) runArmyBeginEvent() error {
 			return err
 		}
 	}
-	if err := trial.finishCurrentSourceEvent(); err != nil {
+	if err := trial.finishOwnedEvent(); err != nil {
 		return err
 	}
 	if err := s.check(); err != nil {

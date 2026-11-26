@@ -81,6 +81,13 @@ func (s *nativeSourceResolutionSession) insert(where nativeSourceEventInsertion,
 func (s *nativeSourceResolutionSession) insertBatch(where nativeSourceEventInsertion, events []NativeSourceEvent) error {
 	return s.insertBatchWithClone(where, events, cloneNativeSourceTurn)
 }
+
+// Only for detached trials: no earlier scheduler image can escape, and no
+// pre-insertion slot or history pointer may subsequently be used for a write.
+func (s *nativeSourceResolutionSession) insertPrivateEvent(where nativeSourceEventInsertion, event NativeSourceEvent) error {
+	return s.insertBatchWithClone(where, []NativeSourceEvent{event}, privateEventWriterTurn)
+}
+
 func (s *nativeSourceResolutionSession) insertBatchWithClone(where nativeSourceEventInsertion, events []NativeSourceEvent, clone func(*NativeSourceTurnState) *NativeSourceTurnState) error {
 	if err := s.check(); err != nil {
 		return err
@@ -161,6 +168,15 @@ func (s *nativeSourceResolutionSession) insertBatchWithClone(where nativeSourceE
 	}
 	if err := s.ctx.Err(); err != nil {
 		return err
+	}
+	// Keep argument reads live through the final borrowed poll. Detach the
+	// newly inserted range, not just the pre-existing cloned queue.
+	inserted := queue.Queue[:len(owned)]
+	if where == nativeSourceTail {
+		inserted = queue.Queue[len(queue.Queue)-len(owned):]
+	}
+	for i := range inserted {
+		inserted[i].NegotiationIndex = copyMapValue(inserted[i].NegotiationIndex)
 	}
 	s.state.NativeSourceTurn = candidate.NativeSourceTurn
 	// Outside an event handler AddEvent really processes before returning. This

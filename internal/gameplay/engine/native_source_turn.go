@@ -64,7 +64,14 @@ func cloneNativeSourceTurn(p *NativeSourceTurnState) *NativeSourceTurnState {
 	if p == nil {
 		return nil
 	}
+	copy := cloneSourceTurnWithoutScheduler(p)
+	copy.Scheduler = cloneNativeSourceScheduler(p.Scheduler)
+	return copy
+}
+
+func cloneSourceTurnWithoutScheduler(p *NativeSourceTurnState) *NativeSourceTurnState {
 	copy := *p
+	copy.Scheduler = nil
 	copy.HostContext = copyMapValue(p.HostContext)
 	copy.StopPlayer = copyMapValue(p.StopPlayer)
 	copy.YearlyTriggersEmpty = copyMapValue(p.YearlyTriggersEmpty)
@@ -77,7 +84,6 @@ func cloneNativeSourceTurn(p *NativeSourceTurnState) *NativeSourceTurnState {
 	copy.Director = cloneNativeSourceDirector(p.Director)
 	copy.Events = cloneNativeSourceEvents(p.Events)
 	copy.EmpireBounds = cloneNativeSourceEmpireBounds(p.EmpireBounds)
-	copy.Scheduler = cloneNativeSourceScheduler(p.Scheduler)
 	return &copy
 }
 

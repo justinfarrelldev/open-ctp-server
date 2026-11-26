@@ -104,7 +104,7 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 	if err = recordProductionTurnBaseline(trial.state, city, trial.runtime); err != nil {
 		return err
 	}
-	if err = trial.insert(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventBuildFront, Actor: trial.actor, SubjectID: city.ID}); err != nil {
+	if err = trial.insertPrivateEvent(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventBuildFront, Actor: trial.actor, SubjectID: city.ID}); err != nil {
 		return err
 	}
 	inspector, err := newNativeEconomicInspectorContext(trial.ctx, *trial.state, trial.runtime, nil)
@@ -168,7 +168,7 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 				return ErrNativeSourceTurnCallbacksUnavailable
 			}
 			city.NativeEconomy.TurnState.StarvationSerial = trial.state.NativeSourceTurn.Events.NextSerial
-			if err := trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventKillPop, Actor: trial.actor, SubjectID: city.ID}); err != nil {
+			if err := trial.insertPrivateEvent(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventKillPop, Actor: trial.actor, SubjectID: city.ID}); err != nil {
 				return err
 			}
 			partial += 10000
@@ -180,7 +180,7 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 	if partial >= 10000 {
 		// GrowOrStarve1639 queues exactly ONE global TAIL MakePop. Physical
 		// size, vision, goods and origin changes belong to that real handler.
-		if err = trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventMakePop, Actor: trial.actor, SubjectID: city.ID}); err != nil {
+		if err = trial.insertPrivateEvent(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventMakePop, Actor: trial.actor, SubjectID: city.ID}); err != nil {
 			return err
 		}
 		partial -= 10000
@@ -219,7 +219,7 @@ func (s *nativeSourceResolutionSession) runCityBeginEvent() error {
 	if err != nil {
 		return err
 	}
-	if err = trial.finishCurrentSourceEvent(); err != nil {
+	if err = trial.finishOwnedEvent(); err != nil {
 		return err
 	}
 	if err = validateNativeCityTurnState(*trial.state, *city, trial.runtime); err != nil {
@@ -413,7 +413,7 @@ func (s *nativeSourceResolutionSession) runUnfundedOrEmptyBuildFrontEvent() erro
 	if err = recordProductionTurnBaseline(trial.state, city, trial.runtime); err != nil {
 		return err
 	}
-	if err = trial.finishCurrentSourceEvent(); err != nil {
+	if err = trial.finishOwnedEvent(); err != nil {
 		return err
 	}
 	if err = check(); err != nil {

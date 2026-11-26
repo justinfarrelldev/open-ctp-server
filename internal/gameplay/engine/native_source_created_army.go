@@ -146,7 +146,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreatedArmy() error {
 	// AI-072: do not distribute hidden army identities through the original
 	// blind foreign AttackUnit/SpecialUnit broadcast loop.
 	work.SquadBirths = append(work.SquadBirths, NativeSourceSquadBirth{Version: nativeSourceLiveSquadBirthVersion, ArmyID: army.ID, NativeIdentityHash: cursor.NativeIdentityHash, Turn: trial.state.Phase.Turn, Revision: trial.state.Revision, Sequence: trial.state.EventSequence, Changed: true, Callback: &copyRef, RuinMove: ruinMove})
-	if err = trial.finishCurrentSourceEvent(); err != nil {
+	if err = trial.finishOwnedEvent(); err != nil {
 		return err
 	}
 	if err = check(); err != nil {

@@ -109,7 +109,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreateUnit() error {
 	if err = trial.insert(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventZeroProduction, Actor: s.actor, SubjectID: city.ID}); err != nil {
 		return err
 	}
-	if err = trial.finishCurrentSourceEvent(); err != nil {
+	if err = trial.finishOwnedEvent(); err != nil {
 		return err
 	}
 	if err = check(); err != nil {
@@ -171,7 +171,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceZeroProduction() error {
 	if err = enterNativeSourceCallback(trial.state, NativeSourceCallbackZeroProductionInterface); err != nil {
 		return err
 	}
-	if err = trial.finishCurrentSourceEvent(); err != nil {
+	if err = trial.finishOwnedEvent(); err != nil {
 		return err
 	}
 	if err = check(); err != nil {

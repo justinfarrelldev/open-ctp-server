@@ -569,7 +569,7 @@ func (s *nativeSourceResolutionSession) runGovernorFinishEvent() error {
 	// Cityless loops are empty. Disabled human governors skip assignment, not
 	// demand/garrisons. Robots with positive cached size execute the real source
 	// population policy and shared physical assignment, regardless of that flag.
-	if err := trial.finishCurrentSourceEvent(); err != nil {
+	if err := trial.finishOwnedEvent(); err != nil {
 		return err
 	}
 	if err := validateNativeParticipantCursors(*trial.state); err != nil {

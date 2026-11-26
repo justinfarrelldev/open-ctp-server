@@ -150,10 +150,10 @@ func runNativeSourceEndHandoff(ctx context.Context, state *State, actor, nextAct
 	if !fromDirector {
 		trial.NativeSourceTurn.Stage = NativeSourceStageDispatch
 		trial.NativeSourceTurn.Actor = actor
-		if err := session.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventEndTurn, Actor: actor}); err != nil {
+		if err := session.insertPrivateEvent(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventEndTurn, Actor: actor}); err != nil {
 			return err
 		}
-		if err := beginNativeSourceEvent(&trial); err != nil {
+		if err := beginSourceEventWithClone(&trial, clonePrivateEventFrontier); err != nil {
 			return err
 		}
 	}

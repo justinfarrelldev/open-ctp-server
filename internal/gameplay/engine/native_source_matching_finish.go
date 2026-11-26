@@ -195,7 +195,7 @@ func (s *nativeSourceResolutionSession) runEmptyArmyExecution() error {
 		// cause only after the last real army event decrements, before lookup.
 		trial.state.NativeSourceTurn.Director.GameActions.EndTurnRequested = false
 	}
-	if err := trial.finishCurrentSourceEvent(); err != nil {
+	if err := trial.finishOwnedEvent(); err != nil {
 		return err
 	}
 	if err := s.check(); err != nil {

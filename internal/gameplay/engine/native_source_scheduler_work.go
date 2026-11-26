@@ -102,21 +102,7 @@ func cloneNativeSourceSchedulerWork(p *NativeSourceSchedulerWork) *NativeSourceS
 	next := *p
 	next.Coastal = cloneNativeSourceCoastalMission(p.Coastal)
 	next.GoalRemovals = slices.Clone(p.GoalRemovals)
-	next.Matching = cloneNativeSourceMatchingPass(p.Matching)
-	next.Sort = cloneNativeSourceMatchSort(p.Sort)
-	next.HumanSort = cloneNativeSourceHumanSort(p.HumanSort)
-	if p.HumanSortHistory != nil {
-		next.HumanSortHistory = make([]*NativeSourceHumanSort, len(p.HumanSortHistory))
-		for i, sorted := range p.HumanSortHistory {
-			next.HumanSortHistory[i] = cloneNativeSourceHumanSort(sorted)
-		}
-	}
-	if p.MatchingHistory != nil {
-		next.MatchingHistory = make([]*NativeSourceMatchingPass, len(p.MatchingHistory))
-		for i, pass := range p.MatchingHistory {
-			next.MatchingHistory[i] = cloneNativeSourceMatchingPass(pass)
-		}
-	}
+	copySchedulerWriterHistory(&next, p)
 	next.AgentDeaths = slices.Clone(p.AgentDeaths)
 	for i := range next.AgentDeaths {
 		next.AgentDeaths[i].OwnerRound = copyMapValue(next.AgentDeaths[i].OwnerRound)
@@ -149,6 +135,28 @@ func cloneNativeSourceSchedulerWork(p *NativeSourceSchedulerWork) *NativeSourceS
 	next.LastGoalChanges = copyMapValue(p.LastGoalChanges)
 	return &next
 }
+
+// These branches can change representation under the manual writer (for
+// example nil Move.Steps becomes empty). Run the same writers for transferred
+// private work as for an independently detached slot.
+func copySchedulerWriterHistory(next, p *NativeSourceSchedulerWork) {
+	next.Matching = cloneNativeSourceMatchingPass(p.Matching)
+	next.Sort = cloneNativeSourceMatchSort(p.Sort)
+	next.HumanSort = cloneNativeSourceHumanSort(p.HumanSort)
+	if p.HumanSortHistory != nil {
+		next.HumanSortHistory = make([]*NativeSourceHumanSort, len(p.HumanSortHistory))
+		for i, sorted := range p.HumanSortHistory {
+			next.HumanSortHistory[i] = cloneNativeSourceHumanSort(sorted)
+		}
+	}
+	if p.MatchingHistory != nil {
+		next.MatchingHistory = make([]*NativeSourceMatchingPass, len(p.MatchingHistory))
+		for i, pass := range p.MatchingHistory {
+			next.MatchingHistory[i] = cloneNativeSourceMatchingPass(pass)
+		}
+	}
+}
+
 func cloneNativeSourceGoalEvaluation(p *NativeSourceGoalEvaluation) *NativeSourceGoalEvaluation {
 	if p == nil {
 		return nil
@@ -696,7 +704,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 		}
 	}
 	s.state.NativeSourceTurn.Scheduler.NeededTransport[index] = 0
-	if err := s.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: 0}); err != nil {
+	if err := s.insertPrivateEvent(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: 0}); err != nil {
 		return err
 	}
 	if err := s.bindNativeSourceHumanSortEvent(ref); err != nil {
@@ -749,7 +757,7 @@ func (s *nativeSourceResolutionSession) releaseDirectorInTrial(ref NativeSourceC
 		traversal.Released = &ref
 	}
 	s.state.NativeSourceTurn.Director.Held = nil
-	if err := s.finishCurrentSourceEvent(); err != nil {
+	if err := s.finishOwnedEvent(); err != nil {
 		return err
 	}
 	if err := s.check(); err != nil {

@@ -72,7 +72,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceCreateBuilding() error {
 		return err
 	}
 	applyBuildingTriggerFeats(trial.state, city.OwnerID, item.ID, trial.runtime)
-	if err = trial.finishCurrentSourceEvent(); err != nil {
+	if err = trial.finishOwnedEvent(); err != nil {
 		return err
 	}
 	if err = check(); err != nil {

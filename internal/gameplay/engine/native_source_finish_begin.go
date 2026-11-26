@@ -28,11 +28,11 @@ func (s *nativeSourceResolutionSession) enteredPhaseTailReference() (NativeSourc
 	return CurrentNativeSourceCallbackReference(*s.state, s.actor, current.Callback)
 }
 
-// Only for private callback trials. Insertion detaches and normalizes the
+// Only for private callback trials. Insertion creates the writer image of the
 // turn; consumption immediately after it writes only the header and FIFO.
 // Both candidates still undergo the ordinary full admission.
 func (trial *nativeSourceResolutionSession) appendPrivateTailAndFinish(next NativeSourceEvent) error {
-	if err := trial.insert(nativeSourceTail, next); err != nil {
+	if err := trial.insertPrivateEvent(nativeSourceTail, next); err != nil {
 		return err
 	}
 	return trial.finishPrivateInsertedEvent()

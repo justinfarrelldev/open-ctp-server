@@ -15,6 +15,22 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 	return beginSourceEventWithClone(state, cloneNativeSourceTurn, execution...)
 }
 
+// The dispatcher may transfer a fully detached, writer-normalized scheduler
+// from the immediately preceding terminal handler. This receipt is lexical to
+// one drain iteration, not stored on the session: yields, Director actions and
+// factories cannot preserve it. Do not inherit admission; both checks still run.
+func (s *nativeSourceResolutionSession) beginAfterPrivateWriter(state *State, dispatcherContext context.Context, prior *NativeSourceTurnState) error {
+	if prior != nil && state == s.state && prior == state.NativeSourceTurn && dispatcherContext == context.Background() && s.ctx == context.Background() {
+		clone := func(h *NativeSourceTurnState) *NativeSourceTurnState {
+			next := cloneSourceTurnWithoutScheduler(h)
+			next.Scheduler = h.Scheduler
+			return next
+		}
+		return beginSourceEventWithClone(state, clone, s)
+	}
+	return beginNativeSourceEvent(state, s)
+}
+
 func beginSourceEventWithClone(state *State, clone func(*NativeSourceTurnState) *NativeSourceTurnState, execution ...*nativeSourceResolutionSession) error {
 	if state == nil || state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return ErrNativeSourceFrameUnavailable
@@ -434,6 +450,7 @@ func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, 
 	}
 	header.EnteredRevision, header.EnteredSequence = state.Revision, state.EventSequence
 	frontier := header.Events
+	event = frontier.Queue[0] // use the detached argument pointers, not the input head
 	frontier.Queue = append([]NativeSourceEvent{}, frontier.Queue[1:]...)
 	event.Callback = callback
 	event.CallbackOrdinal = 0

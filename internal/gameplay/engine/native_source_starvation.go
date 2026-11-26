@@ -47,7 +47,7 @@ func (s *nativeSourceResolutionSession) runNativeStarvationEvent() error {
 	if err != nil {
 		return err
 	}
-	if err = trial.finishCurrentSourceEvent(); err != nil {
+	if err = trial.finishOwnedEvent(); err != nil {
 		return err
 	}
 	if err = check(); err != nil {

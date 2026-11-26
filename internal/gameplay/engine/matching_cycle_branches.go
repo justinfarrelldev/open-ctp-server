@@ -61,7 +61,7 @@ func (b *matchingCycleBranches) writerTurn(h *NativeSourceTurnState) *NativeSour
 		return b.install(cloneNativeSourceTurn(b.selectedTurn(h)), b.writer)
 	}
 	b.before = b.idle(h.Scheduler.Slots)
-	w := cloneNativeSourceTurn(h)
+	w := privateEventWriterSelecting(h, b.selected)
 	b.writer = b.idle(w.Scheduler.Slots)
 	return w
 }

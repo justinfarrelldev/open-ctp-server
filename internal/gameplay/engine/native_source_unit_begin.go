@@ -97,7 +97,7 @@ func (s *nativeSourceResolutionSession) runUnitBeginEvent() error {
 	if err := beginNativeSourceUnit(s.ctx, trial.state, *trial.state.NativeSourceTurn.Events.Current, s.runtime); err != nil {
 		return err
 	}
-	if err := trial.finishCurrentSourceEvent(); err != nil {
+	if err := trial.finishOwnedEvent(); err != nil {
 		return err
 	}
 	if err := s.check(); err != nil {

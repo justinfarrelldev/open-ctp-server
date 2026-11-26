@@ -19,7 +19,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMovePrefix() error {
 	}
 	q := trial.state.NativeSourceTurn.Events.Queue
 	if trial.canContinueCallbackRun() && len(q) > 0 && q[0].Kind == NativeSourceEventMoveArmy {
-		// Insertion detached all turn branches, and the intermediate event
+		// Insertion produced a private writer image, and the intermediate event
 		// consumption only touched its FIFO. The only other first-step writes
 		// clear NativeOrders and set an existing boolean on the owned army.
 		prior := *trial.state

@@ -97,7 +97,7 @@ func (s *nativeSourceResolutionSession) runNativeScienceGrant() error {
 	}
 	n.NativeEconomy.SourceSupport.GrantSerial = 0
 	n.NativeEconomy.SourceSupport.GrantAdvanceID = ""
-	if err = trial.finishCurrentSourceEvent(); err != nil {
+	if err = trial.finishOwnedEvent(); err != nil {
 		return err
 	}
 	if err = check(); err != nil {

@@ -149,10 +149,10 @@ func (s *nativeSourceResolutionSession) runMotivationsEvent() error {
 	}
 	row.BeginCaches.Motivations = result.Motivations
 	row.BeginCaches.MotivationEvaluation = &NativeMotivationEvaluation{PolicyVersion: result.PolicyVersion, Exclusions: result.Exclusions, Callback: ref, Unavailable: result.Unavailable}
-	if err := trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventStartNegotiations, Actor: s.actor}); err != nil {
+	if err := trial.insertPrivateEvent(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventStartNegotiations, Actor: s.actor}); err != nil {
 		return err
 	}
-	if err := trial.finishCurrentSourceEvent(); err != nil {
+	if err := trial.finishPrivateInsertedEvent(); err != nil {
 		return err
 	}
 	if err := validateNativeDiplomaticParticipants(*trial.state); err != nil {

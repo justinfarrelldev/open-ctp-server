@@ -92,7 +92,13 @@ func (s *nativeSourceResolutionSession) runOwnedPhysicalEvent() error {
 	if err := s.ctx.Err(); err != nil {
 		return err
 	}
-	return s.finishCurrentSourceEvent()
+	return s.finishOwnedEvent()
+}
+
+// Last write in a detached callback. No pre-finish scheduler pointer is
+// retained by its handler; only the finished world can be published.
+func (s *nativeSourceResolutionSession) finishOwnedEvent() error {
+	return s.finishSourceEventCandidate(s.state.Phase.Turn, privateEventWriterTurn, nil)
 }
 
 // Shared completion frontier ONLY; callers have already bound their ACTUAL

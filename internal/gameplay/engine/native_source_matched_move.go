@@ -169,7 +169,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
 		return err
 	}
 	markNativeSourceSquadExecuted(w, unit.ArmyID)
-	if err = trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventMoveOrder, Actor: s.actor, SubjectID: unit.ArmyID}); err != nil {
+	if err = trial.insertPrivateEvent(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventMoveOrder, Actor: s.actor, SubjectID: unit.ArmyID}); err != nil {
 		return err
 	}
 	cycles, err := nativeSourceMatchingCycles(s.runtime)
@@ -179,10 +179,10 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
 	if ref.MatchCycle+1 >= cycles {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if err = trial.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: ref.MatchCycle + 1}); err != nil {
+	if err = trial.insertPrivateEvent(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: ref.MatchCycle + 1}); err != nil {
 		return err
 	}
-	if err = trial.finishCurrentSourceEvent(); err != nil {
+	if err = trial.finishPrivateInsertedEvent(); err != nil {
 		return err
 	}
 	if err = unchanged(); err != nil {
@@ -278,7 +278,7 @@ func (trial *nativeSourceResolutionSession) applyMatchedMoveEvent() error {
 		army.NativeBegin.ExecutedThisTurn = true
 		p.Steps = append(p.Steps, ref)
 		p.ArmySerial = trial.state.NativeSourceTurn.Events.NextSerial
-		err = trial.insert(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventMoveArmy, Actor: trial.actor, SubjectID: p.ArmyID})
+		err = trial.insertPrivateEvent(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventMoveArmy, Actor: trial.actor, SubjectID: p.ArmyID})
 	case NativeSourceCallbackMoveArmy:
 		if len(p.Steps) != 1 {
 			return ErrNativeSourceFrameUnavailable
@@ -291,7 +291,7 @@ func (trial *nativeSourceResolutionSession) applyMatchedMoveEvent() error {
 		}
 		p.Steps = append(p.Steps, ref)
 		p.UnitsSerial = trial.state.NativeSourceTurn.Events.NextSerial
-		err = trial.insert(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventMoveUnits, Actor: trial.actor, SubjectID: p.ArmyID})
+		err = trial.insertPrivateEvent(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventMoveUnits, Actor: trial.actor, SubjectID: p.ArmyID})
 	case NativeSourceCallbackMoveUnits:
 		if len(p.Steps) != 2 {
 			return ErrNativeSourceFrameUnavailable

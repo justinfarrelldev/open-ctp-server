@@ -235,7 +235,10 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 	}
 	// Only this iteration starts from the admission above. Even a continue
 	// without entering an event (e.g. Director dispatch) ends the read group.
+	var finishedPrivateWriter *NativeSourceTurnState
 	for first := true; ; first = false {
+		priorWriter := finishedPrivateWriter
+		finishedPrivateWriter = nil
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -287,7 +290,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if first && ctx == context.Background() {
 				err = session.beginAdmittedFIFOEvent(cloneNativeSourceTurn)
 			} else {
-				err = beginNativeSourceEvent(state, session)
+				err = session.beginAfterPrivateWriter(state, ctx, priorWriter)
 			}
 			if err != nil {
 				return nil, err
@@ -502,10 +505,12 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runBeginSchedulerCallbacks(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackAIFinishBegin:
 			if err := session.runGovernorFinishEvent(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackStartNegotiations:
 			traverse, err := nativeSourceNegotiationRoute(session.ctx, *state, actor, session.runtime)
 			if err != nil {
@@ -535,10 +540,12 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runMotivationsEvent(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackFinishBegin, NativeSourceCallbackFinishBuildPhase, NativeSourceCallbackStartMovePhase:
 			if err := session.runPhaseTailCallbacks(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackBeginGovernment:
 			if err := session.runGovernmentBeginEvent(); err != nil {
 				return nil, err
@@ -551,10 +558,12 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runEmptyArmyExecution(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackBeginArmy:
 			if err := session.runArmyBeginEvent(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackUnitVision:
 			if err := session.runUnitVisionEvents(); err != nil {
 				return nil, err
@@ -563,6 +572,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runUnitBeginEvent(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackBeginEndGame:
 			if err := session.runLiteralBeginEndGameEvent(); err != nil {
 				return nil, err
@@ -587,10 +597,12 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runNativeStarvationEvent(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackGrantAdvance:
 			if err := session.runNativeScienceGrant(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackBeginSupport:
 			if err := session.runSupportEvent(); err != nil {
 				return nil, err
@@ -599,6 +611,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runCityBeginEvent(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackEntrenchOrder, NativeSourceCallbackEntrenchUnit:
 			if err := session.runNativeSourceEntrench(); err != nil {
 				return nil, err
@@ -616,14 +629,17 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runNativeSourceCreateBuilding(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackCreateUnit:
 			if err := session.runNativeSourceCreateUnit(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackCreatedArmy:
 			if err := session.runNativeSourceCreatedArmy(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackZeroProduction:
 			if err := session.runNativeSourceZeroProduction(); err != nil {
 				return nil, err
@@ -632,6 +648,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runUnfundedOrEmptyBuildFrontEvent(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackBeginProduction:
 			if err := session.runProductionEvent(); err != nil {
 				return nil, err
@@ -672,6 +689,7 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 			if err := session.runPhysicalEvent(); err != nil {
 				return nil, err
 			}
+			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackPlayerBegin:
 			if err := runNativeSourcePlayerBegin(session); err != nil {
 				return nil, err
