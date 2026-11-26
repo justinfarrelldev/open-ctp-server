@@ -2,7 +2,9 @@ package engine
 
 import (
 	"fmt"
+	"hash/maphash"
 	"math"
+	"sync/atomic"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
@@ -304,13 +306,36 @@ func (p *NativeSourceEvent) UnmarshalJSON(raw []byte) error {
 	*p = NativeSourceEvent(next)
 	return nil
 }
+
+// Retained scheduler goals repeat their producer's scalar callback. Intern
+// the decoded value, not its authority: live cursor checks still run. Limit
+// both slot count and input size; hash collisions merely evict another row.
+var callbackWireSeed = maphash.MakeSeed()
+var callbackWireSlots [1024]atomic.Pointer[callbackWireEntry]
+
+type callbackWireEntry struct {
+	wire string
+	ref  NativeSourceCallbackReference
+}
+
 func (p *NativeSourceCallbackReference) UnmarshalJSON(raw []byte) error {
+	var slot *atomic.Pointer[callbackWireEntry]
+	if len(raw) <= 1024 {
+		slot = &callbackWireSlots[maphash.Bytes(callbackWireSeed, raw)%uint64(len(callbackWireSlots))]
+		if entry := slot.Load(); entry != nil && entry.wire == string(raw) {
+			*p = entry.ref
+			return nil
+		}
+	}
 	type plain NativeSourceCallbackReference
 	var next plain
 	if err := decodeNativeGenesisObject(raw, &next); err != nil {
 		return err
 	}
 	*p = NativeSourceCallbackReference(next)
+	if slot != nil {
+		slot.Store(&callbackWireEntry{string(raw), *p})
+	}
 	return nil
 }
 func cloneNativeSourceEvents(p *NativeSourceEventFrontier) *NativeSourceEventFrontier {

@@ -2143,7 +2143,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_events.go",
-      "sha256": "cb276be07939ca422e408ed58e7957ec90efc488bd8a76fc8d346557ace65e94"
+      "sha256": "74a3e9d9679acda3aec20fd8876a70c36d7eabe61077e5ab8eefa579384e9000"
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_bid.go",
