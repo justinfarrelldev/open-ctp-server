@@ -4,13 +4,13 @@ package goalpolicy
 
 import (
 	"context"
-	"encoding/hex"
 	"fmt"
 	"math"
 	"strconv"
 	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/digest"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
@@ -121,8 +121,7 @@ func (p *OriginalGoalPolicies) Goals() []OriginalGoalPolicy {
 	return result
 }
 func originalGoalHashValid(value string) bool {
-	decoded, err := hex.DecodeString(value)
-	return err == nil && len(decoded) == 32 && strings.ToLower(value) == value
+	return digest.IsSHA256(value)
 }
 
 // OrderPin is immutable source binding data, never an observation or a command.

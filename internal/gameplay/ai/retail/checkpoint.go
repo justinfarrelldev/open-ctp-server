@@ -12,17 +12,15 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/digest"
+
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/replaycache"
 )
 
 const MaxScheduleCheckpointBytes = 8 << 20
 
 func validScheduleHash(value string) bool {
-	if len(value) != 64 || value != strings.ToLower(value) {
-		return false
-	}
-	_, err := hex.DecodeString(value)
-	return err == nil
+	return digest.IsSHA256(value)
 }
 func validateScheduleIdentity(identity ScheduleIdentity) error {
 	if identity.GameID < 1 || identity.Turn < 0 || strings.TrimSpace(identity.PlayerID) == "" || !utf8.ValidString(identity.PlayerID) || strings.TrimSpace(identity.RulesVersion) == "" || !utf8.ValidString(identity.RulesVersion) || !validScheduleHash(identity.RulesHash) || !validScheduleHash(identity.AIHash) {

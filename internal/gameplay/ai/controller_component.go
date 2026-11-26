@@ -7,11 +7,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"io"
 	"math"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/digest"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 )
 
 type controllerComponentEnvelope struct {
@@ -147,19 +149,7 @@ func (input ControllerInput) Identity() ControllerIdentity {
 	return ControllerIdentity{GameID: input.GameID, PlayerID: input.Projection.ViewerPlayerID, RulesHash: input.RulesHash, AIHash: input.CatalogHash}
 }
 func controllerHashValid(value string) bool {
-	if len(value) != 64 {
-		return false
-	}
-	// Digest spelling only: the original lowercase check plus hex decoder
-	// accepts exactly these ASCII bytes. No allocation, Unicode folding or
-	// decoded digest is needed; callers still verify their actual checksum.
-	for n := 0; n < len(value); n++ {
-		c := value[n]
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
-			return false
-		}
-	}
-	return true
+	return digest.IsSHA256(value)
 }
 func validateControllerIdentity(identity ControllerIdentity) error {
 	if identity.GameID < 1 || strings.TrimSpace(identity.PlayerID) == "" || !utf8.ValidString(identity.PlayerID) || !controllerHashValid(identity.RulesHash) || !controllerHashValid(identity.AIHash) {

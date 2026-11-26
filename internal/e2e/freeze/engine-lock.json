@@ -119,7 +119,7 @@
     },
     {
       "path": "internal/gameplay/ai/controller_component.go",
-      "sha256": "46cd98b4819e12e3806ca24637cb713ceafff437b91564b1586a6b4dc5d5e6ca"
+      "sha256": "c23beab20595167d4cfe84ac25a75a746c18f5532c57ff2b93797359afd8936f"
     },
     {
       "path": "internal/gameplay/ai/controller_envelope_encoding.go",
@@ -623,7 +623,7 @@
     },
     {
       "path": "internal/gameplay/ai/retail/checkpoint.go",
-      "sha256": "6b97b4e340a24764488a805c5c40f3adaeed7c46c88536a3e98ae40d8cadc502"
+      "sha256": "18147e5d22c3c73ca47b9ec1c668422f4325cb63b499332e40b54a4dc8500c03"
     },
     {
       "path": "internal/gameplay/ai/retail/choke.go",
@@ -946,6 +946,10 @@
       "sha256": "7725bdb41688934858d2b336037864e264139b7d884e48866ccef6e0fb322281"
     },
     {
+      "path": "internal/gameplay/digest/syntax.go",
+      "sha256": "d1d928a21509ba469db4224be52979ac24a7c4b56c9a03eb89ccbef9cfb0a6dd"
+    },
+    {
       "path": "internal/gameplay/diplomacy/codec.go",
       "sha256": "2a9c2db8260c37fa2fb7d1105045881966dd13945d7ebfcdb154c10473be9f59"
     },
@@ -1051,7 +1055,7 @@
     },
     {
       "path": "internal/gameplay/engine/ai_work.go",
-      "sha256": "d7034dce0a3c869fa73ef2f15d10fed339f34445e67ba980e8084c3d7dbbe97d"
+      "sha256": "45c4eaa5e8b70b112332b5a8f66be483b887f697ac1c15f9e548a5847cc15705"
     },
     {
       "path": "internal/gameplay/engine/ai_work_admission_cache.go",
@@ -3067,7 +3071,7 @@
     },
     {
       "path": "internal/gameplay/goalpolicy/goals.go",
-      "sha256": "52b69e46500e8299a890e226bd4e49408219c39d9f6ad44d052a6eb395cac9cd"
+      "sha256": "36fe5e1d679b4192c977737fa2ec2241c67e20be294770bef180c5b6a5c04150"
     },
     {
       "path": "internal/gameplay/goalpolicy/strength.go",

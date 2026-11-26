@@ -10,6 +10,8 @@ import (
 	"math"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/digest"
 )
 
 // This is the private controller-state protocol, not a claim that every retail
@@ -44,11 +46,7 @@ type AIWorkTransition struct {
 }
 
 func aiHashValid(value string) bool {
-	if len(value) != 64 || value != strings.ToLower(value) {
-		return false
-	}
-	_, err := hex.DecodeString(value)
-	return err == nil
+	return digest.IsSHA256(value)
 }
 func validateAIWorkData(data json.RawMessage) error {
 	return admittedAIWorkData.validate(data)
