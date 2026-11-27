@@ -51,7 +51,10 @@ These are implementation TODOs. The narrower wins recorded below do not complete
 - [ ] Prove positive matching hints actually resume at MatchResources and compare accepting execution against cold, in addition to the existing rejecting chooser test.
 - [x] Add a deterministic capture-independent slider reset/search factory comparison and fail on an explicitly supplied wrong revision (`c970eecb`; both stages run without environment setup).
 - [x] Share admission and tile inspection from the post-command fog update to receipt projection only. Keep storage independent after the clock callback. Rev97 full validations 12→8; tile-index scans 8→4. See `post-command-observation.md`.
-- [ ] Review replacement-fog dependency scope, direct Explore leg proof and participant validation read boundaries on the combined build.
+- [x] Review replacement-fog dependency scope, direct Explore leg proof and participant validation read boundaries. Independent reviews found no authority or privacy defect; default test coverage follow-up below.
+- [ ] Exercise stale scheduler output and warm city receipt rejection in default tests without a PG capture.
+- [x] Scope private vision/entrench/empty-army fork writes (`physical-event-write-sets.md`); PG97 four targeted whole-world copies → one, all copies 52→49. No demonstrated speedup; broad writer work remains open.
+- [ ] Independently review the physical write-set fork for aliasing, first-error ordering, interrupted/borrowed reads and rollback.
 
 `c3fb1b2d` ordinary PG16: 47.058 / 84.998 / 88.559 seconds, all three expected handoff revisions and hashes. All fail the latency gate. Excludes same-read participant validation, direct neighbor and post-command fog changes.
 - [ ] Reuse verified rules, indexes and read-only projections at remaining measured boundaries; invalidate for viewer/fog, topology, movement capabilities, rules and order changes as applicable.
