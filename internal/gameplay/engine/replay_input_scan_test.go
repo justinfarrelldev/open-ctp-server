@@ -45,11 +45,14 @@ func TestCapturedMatchingPreparesRuleInputs(t *testing.T) {
 			continue
 		}
 		prep := &nativeExploreStaticPreparation{runtime: r, scanProgram: program, rulesHash: s.Rules.ContentHash}
+		// World decoding can warm the process-wide receipts. Start this slot
+		// cold so the test exercises policy preparation, not a receipt hit.
+		windows := newTestMatchingWindows()
 		run := func() error {
 			refs := newNativeSchedulerReferenceValidator(s, w.Matching.Callback.Actor, r)
 			refs.scanProgram = program
 			refs.preparation = prep
-			return refs.validateMatchingWork(w)
+			return refs.validateMatchingWithWindows(w, windows)
 		}
 		if err := run(); err != nil || prep.goalPolicies == nil {
 			t.Fatalf("missing matching policies: %v", err)
