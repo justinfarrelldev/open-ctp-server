@@ -57,7 +57,13 @@ func (h matchingHistory) cloneWriter() matchingHistory {
 	return out
 }
 
+// A receipt may retain the seal without retaining the row or its spare
+// storage. A new projection gets a new seal, even if its JSON is unchanged.
+// Nonzero size gives each live allocation a distinct address.
+type matchingPassSeal struct{ _ byte }
+
 type matchingPassRecord struct {
+	seal       *matchingPassSeal
 	writer     *matchingPassRecord // first writer projection, if storage changes
 	typedFixed bool
 	row        *NativeSourceMatchingPass
@@ -77,7 +83,7 @@ func archiveMatchingWriter(p *NativeSourceMatchingPass) *ArchivedMatchingPass {
 // owned belongs exclusively to this record. Encoding is optional: it must not
 // move a later wire failure ahead of an unrelated validator or decoder error.
 func sealMatchingPass(owned *NativeSourceMatchingPass) *ArchivedMatchingPass {
-	r := &matchingPassRecord{row: owned, size: -1}
+	r := &matchingPassRecord{seal: new(matchingPassSeal), row: owned, size: -1}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)

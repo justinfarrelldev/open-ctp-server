@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"sync"
+	"sync/atomic"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/replaycache"
@@ -24,7 +25,7 @@ func retiredFoundingPrefix(history []*NativeSourceMatchingPass) []*NativeSourceM
 			}
 			continue
 		}
-		if i == 8 || p.Paired != nil || p.Move != nil || p.Completion == nil || p.Completion.FoundingDigest != history[0].Digest || p.Founding != nil || p.NoActionTail != nil {
+		if i == maxRetiredFoundingPrefix || p.Paired != nil || p.Move != nil || p.Completion == nil || p.Completion.FoundingDigest != history[0].Digest || p.Founding != nil || p.NoActionTail != nil {
 			return history[:i]
 		}
 	}
@@ -40,7 +41,12 @@ func closedFoundingMove(p *NativeSourceMatchingPass) bool {
 	return p.Move != nil && p.Move.Complete && len(p.Move.Steps) == 4 && p.Founding.ClearConsumed && p.Founding.OrderConsumed && p.NoActionTail == nil
 }
 
+const maxRetiredFoundingPrefix = 8
+
+type retiredFoundingSeals [maxRetiredFoundingPrefix]*matchingPassSeal
+
 type retiredFoundingReplay struct {
+	seals            atomic.Pointer[retiredFoundingSeals]
 	identity         retail.ScheduleIdentity
 	passes           []*NativeSourceMatchingPass
 	deaths           []NativeSourceAgentDeath
@@ -110,7 +116,7 @@ func (c *retiredFoundingCache) validatedPrefix(v *nativeMatchingWorkValidation, 
 	c.RLock()
 	entries := c.entries
 	c.RUnlock()
-	best := longestRetiredPrefix(entries, identity, prefix, v.work.AgentDeaths)
+	best := longestRetiredPrefix(entries, identity, prefix, v.work.AgentDeaths, v.work.MatchingHistory)
 	if best == nil {
 		return 0
 	}
@@ -148,7 +154,7 @@ func (c *retiredFoundingCache) validatedPrefix(v *nativeMatchingWorkValidation, 
 	return n
 }
 
-func longestRetiredPrefix(entries [32]*retiredFoundingReplay, identity retail.ScheduleIdentity, prefix []*NativeSourceMatchingPass, deaths []NativeSourceAgentDeath) *retiredFoundingReplay {
+func longestRetiredPrefix(entries [32]*retiredFoundingReplay, identity retail.ScheduleIdentity, prefix []*NativeSourceMatchingPass, deaths []NativeSourceAgentDeath, history matchingHistory) *retiredFoundingReplay {
 	// retiredFoundingPrefix admits at most eight passes. Search by length
 	// before touching any nested checkpoints; ties retain cache slot order.
 	for n := len(prefix); n >= 2; n-- {
@@ -156,12 +162,40 @@ func longestRetiredPrefix(entries [32]*retiredFoundingReplay, identity retail.Sc
 			if e == nil || len(e.passes) != n || e.identity != identity || e.passes[n-1].Digest != prefix[n-1].Digest {
 				continue
 			}
-			if reflect.DeepEqual(e.passes, prefix[:n]) && reflect.DeepEqual(e.deaths, deaths) {
+			if e.matchesRows(prefix[:n], history) && reflect.DeepEqual(e.deaths, deaths) {
 				return e
 			}
 		}
 	}
 	return nil
+}
+
+// A positive content comparison binds only these immutable rows. It says
+// nothing about deaths, live units, callback clocks or the current policy.
+func (e *retiredFoundingReplay) matchesRows(rows []*NativeSourceMatchingPass, history matchingHistory) bool {
+	if len(history) < len(rows) || len(rows) > maxRetiredFoundingPrefix {
+		return reflect.DeepEqual(e.passes, rows)
+	}
+	var current retiredFoundingSeals
+	previous := e.seals.Load()
+	for i, row := range rows {
+		h := history[i]
+		if h == nil || h.record == nil || h.record.seal == nil || h.borrow() != row {
+			return reflect.DeepEqual(e.passes, rows)
+		}
+		current[i] = h.record.seal
+		if previous != nil && previous[i] == current[i] {
+			continue
+		}
+		if !reflect.DeepEqual(e.passes[i], row) {
+			return false
+		}
+	}
+	if previous == nil || current != *previous {
+		installed := current
+		e.seals.Store(&installed)
+	}
+	return true
 }
 
 func cloneRetiredFoundingPrefix(prefix []*NativeSourceMatchingPass) []*NativeSourceMatchingPass {

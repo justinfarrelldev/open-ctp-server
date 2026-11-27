@@ -22,7 +22,7 @@ func TestRetiredPrefixSearchAvoidsShorterExactChecks(t *testing.T) {
 	var id retail.ScheduleIdentity
 	check := func(set [32]*retiredFoundingReplay) float64 {
 		return testing.AllocsPerRun(30, func() {
-			if longestRetiredPrefix(set, id, prefix, nil) != entries[7] {
+			if longestRetiredPrefix(set, id, prefix, nil, nil) != entries[7] {
 				t.Fatal("wrong longest prefix")
 			}
 		})
@@ -32,11 +32,11 @@ func TestRetiredPrefixSearchAvoidsShorterExactChecks(t *testing.T) {
 		t.Fatalf("accumulated receipts %.0f allocations, only longest %.0f", a, b)
 	}
 	entries[7].passes[0].Completion.RemovedSquadIDs[0] = "bad"
-	if longestRetiredPrefix(entries, id, prefix, nil) != entries[6] {
+	if longestRetiredPrefix(entries, id, prefix, nil, nil) != entries[6] {
 		t.Fatal("corrupt long record hid valid shorter prefix")
 	}
 	entries[6].deaths = []NativeSourceAgentDeath{}
-	if longestRetiredPrefix(entries, id, prefix, nil) != entries[5] {
+	if longestRetiredPrefix(entries, id, prefix, nil, nil) != entries[5] {
 		t.Fatal("aliased nil/empty deaths")
 	}
 }
