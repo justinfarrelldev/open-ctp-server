@@ -3,6 +3,8 @@ package engine
 import (
 	"bytes"
 	"encoding/json"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 )
 
 // BatchSnapshotSequence retains matching rows and HumanSort checkpoint fragments
@@ -38,6 +40,7 @@ type matchingWireRow struct {
 	remainder, wire    []byte
 }
 type batchPassWireJournal struct {
+	slotRecords                  []*stateparts.SlotWire
 	sorts                        sortFields
 	sortBytes                    int
 	publication                  *participantPublication

@@ -31,7 +31,8 @@ func batchPublicationState(input, normalized, local State, p *participantPublica
 			}
 			// A freshly encoded field may have a different local JSON clone (for
 			// example, a nil raw message). Do not carry its identity across that copy.
-			if !reflect.DeepEqual(reflect.ValueOf(local).Field(f.index).Interface(), after.Field(f.index).Interface()) {
+			localField := reflect.ValueOf(local).Field(f.index)
+			if !samePhysicalValue(localField, after.Field(f.index)) || f.recordCollection() && !samePhysicalValue(before.Field(f.index), localField) {
 				delete(sections, f.name)
 			}
 		}

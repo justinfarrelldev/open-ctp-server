@@ -13,6 +13,7 @@ import (
 // BatchStateSnapshot owns both representations. A read normalizes fields
 // (including invalid UTF-8) and must not be used to recreate storage bytes.
 type BatchStateSnapshot struct {
+	slotRecords      []*stateparts.SlotWire
 	sorts            sortFields
 	sections         map[string]*stateparts.Section
 	publicationState *State
@@ -77,9 +78,16 @@ func prepareBatchStateSnapshot(state State, journal *batchPassWireJournal) (*Bat
 		publication = journal.publication
 	}
 	input, inherited := publication.withoutInherited(state)
+	tiles := publication.successorTiles(input.Tiles)
+	if tiles != nil {
+		input.Tiles = nil
+	}
 	normalized, err := normalizedStorageCopy(input)
 	if err != nil {
 		return nil, err
+	}
+	if tiles != nil {
+		normalized.Tiles = tiles
 	}
 	publication.restoreInherited(&normalized, inherited)
 	actor := NativeDiplomaticReplyActor(normalized)
@@ -141,7 +149,7 @@ func prepareBatchStateSnapshot(state State, journal *batchPassWireJournal) (*Bat
 	// snapshot representations can share it. ReadOwned still detaches it.
 	// Keep the codec path for repaired text and the original empty/nil forms.
 	localInput := input
-	shareTiles := len(state.Tiles) != 0 && canCloneTileBatch(state.Tiles)
+	shareTiles := tiles != nil || len(state.Tiles) != 0 && canCloneTileBatch(state.Tiles)
 	if shareTiles {
 		localInput.Tiles = nil
 	}
@@ -152,6 +160,9 @@ func prepareBatchStateSnapshot(state State, journal *batchPassWireJournal) (*Bat
 	publication.restoreInherited(&s.state, inherited)
 	if shareTiles {
 		s.state.Tiles = normalized.Tiles
+	}
+	if journal != nil {
+		s.sealSlotRecords(journal.slotRecords, normalized.NativeSourceTurn)
 	}
 	// Local reads reproduce CloneCanonicalState(input); publication reads must
 	// instead reproduce a decode of the normalized storage representation.
@@ -221,8 +232,11 @@ func batchSchedulerSection(turn *NativeSourceTurnState, journal *batchPassWireJo
 		return stateparts.Section{}, false, err
 	}
 	slots := make([]stateparts.SlotWire, len(turn.Scheduler.Slots))
+	if journal != nil && journal.publication != nil {
+		journal.slotRecords = make([]*stateparts.SlotWire, len(slots))
+	}
 	for i := range slots {
-		slots[i], err = batchSlotWire(&turn.Scheduler.Slots[i], journal)
+		slots[i], err = journal.encodeStorageSlot(i, &turn.Scheduler.Slots[i])
 		if err != nil {
 			return stateparts.Section{}, false, err
 		}

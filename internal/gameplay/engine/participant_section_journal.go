@@ -21,6 +21,7 @@ type LockedParticipantPublication struct {
 type participantPublication struct {
 	base        *BatchStateSnapshot
 	retailDrawn bool
+	recordHits  map[string]*stateparts.Section
 }
 
 // ApplyLocked lends the accepted graph to the synchronous observer for reading
@@ -84,9 +85,16 @@ func (p *participantPublication) withoutInherited(state State) (State, []int) {
 	if p == nil || p.base == nil || len(p.base.sections) == 0 {
 		return state, nil
 	}
+	p.recordHits = nil
 	var inherited []int
-	dst := reflect.ValueOf(&state).Elem()
+	dst, prior := reflect.ValueOf(&state).Elem(), reflect.ValueOf(p.base.state)
 	for _, f := range batchFields {
+		if sec := p.base.sections[f.name]; sec != nil && f.recordCollection() && samePhysicalValue(dst.Field(f.index), prior.Field(f.index)) {
+			if p.recordHits == nil {
+				p.recordHits = make(map[string]*stateparts.Section)
+			}
+			p.recordHits[f.name] = sec
+		}
 		if p.inherited(f.name) != nil {
 			dst.Field(f.index).SetZero()
 			inherited = append(inherited, f.index)
@@ -104,6 +112,9 @@ func (p *participantPublication) restoreInherited(state *State, indices []int) {
 	}
 }
 func (p *participantPublication) inherited(name string) *stateparts.Section {
+	if p != nil && p.recordHits[name] != nil {
+		return p.recordHits[name]
+	}
 	tracked, dirty := p.classify(name)
 	if !tracked || dirty || p.base == nil {
 		return nil
@@ -114,7 +125,7 @@ func (p *participantPublication) inherited(name string) *stateparts.Section {
 // Omitted, oversized and repaired fields retain their original codec path.
 func (p *participantPublication) field(f batchField, v reflect.Value) (*stateparts.Section, error) {
 	tracked, _ := p.classify(f.name)
-	if !tracked {
+	if !tracked && (p == nil || !f.recordCollection()) {
 		return nil, nil
 	}
 	if previous := p.inherited(f.name); previous != nil {
