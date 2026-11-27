@@ -84,7 +84,7 @@ func TestNativeMoveBatchKeepsNextIndependentTask(t *testing.T) {
 	if cp.Pending == nil || len(cp.Pending.AgentIDs) != 1 || cp.Pending.AgentIDs[0] != failed.ArmyID || len(cp.Allocation.Committed) != 2 {
 		t.Fatalf("lost retained ready offer or prior commitment: %+v", cp.Pending)
 	}
-	work := &NativeSourceSchedulerWork{MatchingHistory: []*NativeSourceMatchingPass{&p}}
+	work := &NativeSourceSchedulerWork{MatchingHistory: fixtureMatchingHistory(&p)}
 	if err := validateNativeSourceMoveBatch(state, work, next, cp); err != nil {
 		t.Fatal(err)
 	}

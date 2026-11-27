@@ -34,7 +34,7 @@ func archiveNativeSourceMatching(work *NativeSourceSchedulerWork, ref NativeSour
 	if !nativeSourceMatchingRetired(work) || work.Matching.Callback.FrameGeneration >= ref.FrameGeneration || len(work.MatchingHistory) >= maxNativeSourceGoals {
 		return ErrNativeSourceFrameUnavailable
 	}
-	work.MatchingHistory = append(work.MatchingHistory, cloneNativeSourceMatchingPass(work.Matching))
+	work.MatchingHistory = append(work.MatchingHistory, archiveMatchingWriter(work.Matching))
 	work.Matching = nil
 	return nil
 }
@@ -77,7 +77,7 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 	}
 	previous := uint64(0)
 	var predecessor *NativeSourceMatchingPass
-	prefix := retiredFoundingPrefix(work.MatchingHistory)
+	prefix := retiredFoundingPrefix(work.MatchingHistory.rows())
 	start := 0
 	if cache != nil {
 		start = cache.validatedPrefix(v, prefix)
@@ -87,7 +87,7 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 		previous = predecessor.Callback.FrameGeneration
 	}
 	for index := start; index < len(work.MatchingHistory); index++ {
-		p := work.MatchingHistory[index]
+		p := work.MatchingHistory[index].borrow()
 		if p == nil || p.Callback.FrameGeneration <= previous || work.Matching != nil && p.Callback.FrameGeneration >= work.Matching.Callback.FrameGeneration {
 			return ErrNativeSourceFrameUnavailable
 		}
@@ -195,14 +195,15 @@ func nativeSourceHumanSortHistoryLinks(work *NativeSourceSchedulerWork) ([]nativ
 		if len(work.HumanSortHistory) != 0 {
 			return nil, ErrNativeSourceFrameUnavailable
 		}
-		for _, pass := range work.MatchingHistory {
+		for _, record := range work.MatchingHistory {
+			pass := record.borrow()
 			if pass != nil && pass.Human {
 				return nil, ErrNativeSourceFrameUnavailable
 			}
 		}
 		return nil, nil
 	}
-	passes := append(append([]*NativeSourceMatchingPass{}, work.MatchingHistory...), work.Matching)
+	passes := work.matchingPasses()
 	for i, pass := range passes {
 		if pass == nil || !pass.Human || i > 0 && pass.Callback.FrameGeneration <= passes[i-1].Callback.FrameGeneration {
 			return nil, ErrNativeSourceFrameUnavailable

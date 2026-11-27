@@ -21,7 +21,7 @@ func TestOwnedSchedulerGraph(t *testing.T) {
 		}},
 		{"checkpoint histories", func(s *NativeSourceSchedulerSlot) {
 			s.Work.HumanSortHistory = []*ArchivedHumanSort{nil, mustArchiveSort(t, &NativeSourceHumanSort{Checkpoint: freezePassCheckpoint([]byte{})})}
-			s.Work.MatchingHistory = []*NativeSourceMatchingPass{{Checkpoint: freezePassCheckpoint([]byte{1, 2, 3})}, nil}
+			s.Work.MatchingHistory = fixtureMatchingHistory(&NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte{1, 2, 3})}, nil)
 			s.FieldObjective = &s.Goals[0]
 		}},
 		{"missing human checkpoint", func(s *NativeSourceSchedulerSlot) { s.Work.HumanSortHistory = []*ArchivedHumanSort{{}} }},
@@ -58,10 +58,15 @@ func TestOwnedSchedulerGraph(t *testing.T) {
 			}
 			slot := &got.Interface().(*NativeSourceTurnState).Scheduler.Slots[0]
 			if slot.FieldObjective != nil {
-				setPassByte(&slot.Work.MatchingHistory[0].Checkpoint, 0, 9)
+				p, err := slot.Work.MatchingHistory[0].Read()
+				if err != nil {
+					t.Fatal(err)
+				}
+				setPassByte(&p.Checkpoint, 0, 9)
+				*slot.Work.MatchingHistory[0] = *archiveMatchingWriter(p)
 				*slot.FieldObjective.SettlementValue = 99
 				original := turn.Scheduler.Slots[0]
-				if original.Work.MatchingHistory[0].Checkpoint.bytes()[0] != 1 || *original.FieldObjective.SettlementValue == 99 || *slot.Goals[0].SettlementValue == 99 {
+				if original.Work.MatchingHistory[0].borrow().Checkpoint.bytes()[0] != 1 || *original.FieldObjective.SettlementValue == 99 || *slot.Goals[0].SettlementValue == 99 {
 					t.Fatal("checkpoint or field objective not independently owned")
 				}
 			}

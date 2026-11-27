@@ -12,7 +12,7 @@ import (
 func TestSchedulerHistoryWireSizes(t *testing.T) {
 	w := newNativeSourceSchedulerWork()
 	p := &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte{255}), Digest: "<&>\u2028", Move: &NativeSourceMatchedMove{Steps: []NativeSourceCallbackReference{{Actor: "x"}}, BeforeCheckpoint: freezePassCheckpoint([]byte{})}}
-	w.MatchingHistory = []*NativeSourceMatchingPass{p, nil}
+	w.MatchingHistory = fixtureMatchingHistory(p, nil)
 	raw, err := json.Marshal(w)
 	if err != nil {
 		t.Fatal(err)
@@ -21,7 +21,12 @@ func TestSchedulerHistoryWireSizes(t *testing.T) {
 	if err = json.Unmarshal(raw, &got); err != nil {
 		t.Fatal(err)
 	}
-	got.MatchingHistory[0].Move.Steps[0].Actor = "\xff<&>"
+	changed, err := got.MatchingHistory[0].Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed.Move.Steps[0].Actor = "\xff<&>"
+	got.MatchingHistory[0] = archiveMatchingWriter(changed)
 	raw, err = json.Marshal(&got)
 	if err != nil {
 		t.Fatal(err)
@@ -111,8 +116,9 @@ func TestSchedulerHistoryWirePG97(t *testing.T) {
 		rest, remaining := w.wireRemainder(maxNativeSchedulerWorkBytes)
 		for _, p := range rest.MatchingHistory {
 			if p != nil {
-				if !matchingWireSizes.candidate(p.Digest).matches(p) {
-					t.Fatal("missing private matching size")
+				wire, err := json.Marshal(p.borrow())
+				if err != nil || p.wireSize() != len(wire) {
+					t.Fatal("missing sealed matching size", err)
 				}
 				rows++
 			}
@@ -151,7 +157,7 @@ func TestSchedulerHistoryWirePG97(t *testing.T) {
 
 func TestSchedulerHistoryWireMalformedOrder(t *testing.T) {
 	w := newNativeSourceSchedulerWork()
-	w.MatchingHistory = []*NativeSourceMatchingPass{{Checkpoint: freezePassCheckpoint([]byte{1}), SelectionBounds: &NativeSourcePriorityBounds{Min: 1, Max: 2}}}
+	w.MatchingHistory = fixtureMatchingHistory(&NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte{1}), SelectionBounds: &NativeSourcePriorityBounds{Min: 1, Max: 2}})
 	good, err := json.Marshal(w)
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +213,7 @@ func TestSchedulerHistoryWireEightMiBBoundary(t *testing.T) {
 
 func TestSchedulerHistoryWireMutationErrorBeforeBound(t *testing.T) {
 	w := newNativeSourceSchedulerWork()
-	w.MatchingHistory = []*NativeSourceMatchingPass{{Checkpoint: freezePassCheckpoint([]byte("a"))}}
+	w.MatchingHistory = fixtureMatchingHistory(&NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte("a"))})
 	w.HumanSort = &NativeSourceHumanSort{Provenance: &NativeSourceHumanSortProvenance{Goals: []NativeSourceGoal{{SettlementValue: new(float64)}}}}
 	*w.HumanSort.Provenance.Goals[0].SettlementValue = math.Inf(1)
 	if _, err := ArchiveNativeSourceHumanSort(w.HumanSort); err == nil {
@@ -253,15 +259,15 @@ func TestSchedulerHistoryWireAppendAndReorder(t *testing.T) {
 	pass := func(blob string) *NativeSourceMatchingPass {
 		return &NativeSourceMatchingPass{Digest: "same", Checkpoint: freezePassCheckpoint([]byte(blob))}
 	}
-	w.MatchingHistory = []*NativeSourceMatchingPass{pass("former"), nil}
+	w.MatchingHistory = fixtureMatchingHistory(pass("former"), nil)
 	w.Matching = pass("current<&>")
 	if err := w.admitWire(); err != nil {
 		t.Fatal(err)
 	}
-	w.MatchingHistory = append(w.MatchingHistory, w.Matching)
+	w.MatchingHistory = append(w.MatchingHistory, archiveMatchingWriter(w.Matching))
 	w.Matching = pass("new")
 	w.MatchingHistory[0], w.MatchingHistory[2] = w.MatchingHistory[2], w.MatchingHistory[0]
-	w.MatchingHistory[1] = pass("in place of null")
+	w.MatchingHistory[1] = archiveMatchingWriter(pass("in place of null"))
 	raw, err := json.Marshal(w)
 	if err != nil {
 		t.Fatal(err)

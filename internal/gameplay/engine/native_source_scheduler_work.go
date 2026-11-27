@@ -23,7 +23,7 @@ type NativeSourceSchedulerWork struct {
 	HumanSort         *NativeSourceHumanSort         `json:"human_sort,omitempty"`
 	GoalRemovals      []NativeSourceGoalRemoval      `json:"goal_removals,omitempty"`
 	Sort              *NativeSourceMatchSort         `json:"sort,omitempty"`
-	MatchingHistory   []*NativeSourceMatchingPass    `json:"matching_history,omitempty"`
+	MatchingHistory   matchingHistory                `json:"matching_history,omitempty"`
 	Matching          *NativeSourceMatchingPass      `json:"matching,omitempty"`
 	AgentDeaths       []NativeSourceAgentDeath       `json:"agent_deaths,omitempty"`
 	Classes           *NativeSourceSquadClassPass    `json:"classes,omitempty"`
@@ -164,12 +164,7 @@ func copySchedulerWriterHistory(next, p *NativeSourceSchedulerWork) {
 			h.wire = h.wire.writer
 		}
 	}
-	if p.MatchingHistory != nil {
-		next.MatchingHistory = make([]*NativeSourceMatchingPass, len(p.MatchingHistory))
-		for i, pass := range p.MatchingHistory {
-			next.MatchingHistory[i] = cloneNativeSourceMatchingPass(pass)
-		}
-	}
+	next.MatchingHistory = p.MatchingHistory.cloneWriter()
 }
 
 func cloneNativeSourceGoalEvaluation(p *NativeSourceGoalEvaluation) *NativeSourceGoalEvaluation {
@@ -529,7 +524,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 		if !sch.Checkpoint().Done || len(w.MatchingHistory) >= maxNativeSourceGoals {
 			return ErrNativeSourceFrameUnavailable
 		}
-		w.MatchingHistory = append(w.MatchingHistory, cloneNativeSourceMatchingPass(w.Matching))
+		w.MatchingHistory = append(w.MatchingHistory, archiveMatchingWriter(w.Matching))
 		w.Matching = nil
 		w.Matches = []retail.AllocationPlan{}
 		w.CommittedAgents = 0

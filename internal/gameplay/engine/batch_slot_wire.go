@@ -105,6 +105,8 @@ func marshalBatchPass(field reflect.Value, journal *batchPassWireJournal) (state
 	var err error
 	if pass, ok := field.Interface().(*NativeSourceMatchingPass); ok {
 		raw, err = journal.encode(pass)
+	} else if archived, ok := field.Interface().(*ArchivedMatchingPass); ok {
+		raw, err = journal.encode(archived.borrow())
 	} else {
 		raw, err = json.Marshal(field.Interface())
 	}

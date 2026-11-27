@@ -160,6 +160,9 @@ func TestPrivateFIFOWireRootsHaveNoBorrowedEncoders(t *testing.T) {
 		for _, encoder := range []reflect.Type{reflect.TypeFor[json.Marshaler](), reflect.TypeFor[encoding.TextMarshaler]()} {
 			if typ.Implements(encoder) || reflect.PointerTo(typ).Implements(encoder) {
 				switch typ {
+				case reflect.TypeFor[*ArchivedMatchingPass]():
+					// Malformed images fall back to encoding the typed receipt.
+					visit(reflect.TypeFor[NativeSourceMatchingPass]())
 				case reflect.TypeFor[*ArchivedHumanSort](): // Copies only sealed JSON bytes, without calling a borrowed encoder.
 				case reflect.TypeFor[time.Time](), reflect.TypeFor[json.RawMessage](), reflect.TypeFor[frozenSortGeometry](), reflect.TypeFor[passCheckpoint](), reflect.TypeFor[sortCheckpoint](): // Sort delegates to the same sealed base64 encoder.
 				default:

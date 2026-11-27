@@ -65,12 +65,13 @@ func (s *nativeSourceResolutionSession) preferBatchChild(sch *retail.Schedule, w
 	if len(w.MatchingHistory) == 0 || ref.MatchCycle != 0 || slices.ContainsFunc(goals, func(g NativeSourceGoal) bool { return nativeSourceUnrankedGoal(g) && !nativeSourceFieldGoal(g) }) {
 		return sch, nil
 	}
-	last := w.MatchingHistory[len(w.MatchingHistory)-1]
+	last := w.MatchingHistory[len(w.MatchingHistory)-1].borrow()
 	if last == nil || last.Batch == nil || last.Callback.PlayerRound+1 != ref.PlayerRound {
 		return sch, nil
 	}
 	seen := map[string]bool{}
-	for _, p := range w.MatchingHistory {
+	for _, record := range w.MatchingHistory {
+		p := record.borrow()
 		if p.Batch == nil || p.Callback.PlayerRound != last.Callback.PlayerRound {
 			continue
 		}

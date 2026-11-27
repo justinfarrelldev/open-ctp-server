@@ -9,7 +9,7 @@ func TestCompletedPassFindsOriginalFounderDeathAfterAnotherActorFounds(t *testin
 	end.FrameGeneration = 30
 	death := ref
 	death.Callback, death.SubjectID, death.FrameGeneration = NativeSourceCallbackKillFounder, "unit", 20
-	w := &NativeSourceSchedulerWork{MatchingHistory: []*NativeSourceMatchingPass{pass}, AgentDeaths: []NativeSourceAgentDeath{{ArmyID: "army", UnitID: "unit", Callback: death}}}
+	w := &NativeSourceSchedulerWork{MatchingHistory: fixtureMatchingHistory(pass), AgentDeaths: []NativeSourceAgentDeath{{ArmyID: "army", UnitID: "unit", Callback: death}}}
 	if got := historicalFoundingPass(w, end, pass.Digest); got != pass {
 		t.Fatal("validated historical founder death ignored")
 	}

@@ -22,7 +22,7 @@ func TestBatchArchiveWriterWireContract(t *testing.T) {
 			t.Fatalf("%s archive field contract changed", name)
 		}
 	}
-	slot := NativeSourceSchedulerSlot{Work: &NativeSourceSchedulerWork{MatchingHistory: []*NativeSourceMatchingPass{nil, {Digest: "invalid\xff"}}, HumanSort: &NativeSourceHumanSort{Digest: "<&>"}}, NewGoals: []NativeSourceGoal{}}
+	slot := NativeSourceSchedulerSlot{Work: &NativeSourceSchedulerWork{MatchingHistory: fixtureMatchingHistory(nil, &NativeSourceMatchingPass{Digest: "invalid\xff"}), HumanSort: &NativeSourceHumanSort{Digest: "<&>"}}, NewGoals: []NativeSourceGoal{}}
 	turn := NativeSourceTurnState{Scheduler: &NativeSourceSchedulerState{Slots: []NativeSourceSchedulerSlot{slot}}}
 	section, ok, err := batchSchedulerSection(&turn, nil)
 	if err != nil || !ok {

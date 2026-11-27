@@ -528,7 +528,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceHumanSortedMatch(ref 
 	if len(w.MatchingHistory) >= maxNativeSourceGoals {
 		return false, ErrNativeSourceFrameUnavailable
 	}
-	w.MatchingHistory = append(w.MatchingHistory, cloneNativeSourceMatchingPass(w.Matching))
+	w.MatchingHistory = append(w.MatchingHistory, archiveMatchingWriter(w.Matching))
 	w.Matching = pass
 	// Prune counters already belong to this Begin's Sort, not a second pass.
 	w.Matches = nativeSourceKnownPlans(matched.Allocation.Plans)

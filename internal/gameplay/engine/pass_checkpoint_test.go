@@ -70,7 +70,7 @@ func TestArchivedPassMutationRestoreWireOracle(t *testing.T) {
 	s.NativeSourceTurn.Version = "fidelity"
 	w := s.NativeSourceTurn.Scheduler.Slots[0].Work
 	blob := freezePassCheckpoint([]byte{255, 0, 1})
-	w.MatchingHistory = []*NativeSourceMatchingPass{{Checkpoint: blob, Move: &NativeSourceMatchedMove{BeforeCheckpoint: blob, Steps: []NativeSourceCallbackReference{}}}}
+	w.MatchingHistory = fixtureMatchingHistory(&NativeSourceMatchingPass{Checkpoint: blob, Move: &NativeSourceMatchedMove{BeforeCheckpoint: blob, Steps: []NativeSourceCallbackReference{}}})
 	w.HumanSortHistory = []*ArchivedHumanSort{mustArchiveSort(t, &NativeSourceHumanSort{Checkpoint: blob})}
 	g, err := captureGuardedWorld(s, nil)
 	if err != nil {
@@ -92,11 +92,18 @@ func TestArchivedPassMutationRestoreWireOracle(t *testing.T) {
 		t.Fatal("copy changed canonical bytes")
 	}
 	cw := clone.NativeSourceTurn.Scheduler.Slots[0].Work
-	for _, p := range []*passCheckpoint{&cw.MatchingHistory[0].Checkpoint, &cw.MatchingHistory[0].Move.BeforeCheckpoint} {
+	original := cw.MatchingHistory[0]
+	read, err := original.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []*passCheckpoint{&read.Checkpoint, &read.Move.BeforeCheckpoint} {
 		restore := flipPassByte(p, 0)
+		cw.MatchingHistory[0] = archiveMatchingWriter(read)
 		for _, edited := range []bool{true, false} {
 			if !edited {
 				restore()
+				cw.MatchingHistory[0] = original
 			}
 			equal := bytes.Equal(before, wire(clone))
 			matches, err := g.matches(clone, nil)
@@ -139,11 +146,11 @@ func TestEstablishedPassCheckpointSharing(t *testing.T) {
 			continue
 		}
 		cw := cloned.NativeSourceTurn.Scheduler.Slots[i].Work
-		for j, p := range w.MatchingHistory {
+		for j, p := range w.MatchingHistory.rows() {
 			passes++
-			q := cw.MatchingHistory[j]
-			if p == q {
-				t.Fatal("shared mutable receipt")
+			q := cw.MatchingHistory[j].borrow()
+			if w.MatchingHistory[j] == cw.MatchingHistory[j] {
+				t.Fatal("shared replaceable handle")
 			}
 			share(p.Checkpoint, q.Checkpoint)
 			if p.Move != nil {
@@ -191,7 +198,7 @@ func TestPassCheckpointDecoderErrorPrecedence(t *testing.T) {
 func TestArchivedPassCheckpointAtWorkLimit(t *testing.T) {
 	w := newNativeSourceSchedulerWork()
 	p := &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte{})}
-	w.MatchingHistory = []*NativeSourceMatchingPass{p}
+	w.MatchingHistory = fixtureMatchingHistory(p)
 	blank, err := json.Marshal(w)
 	if err != nil {
 		t.Fatal(err)
@@ -206,6 +213,7 @@ func TestArchivedPassCheckpointAtWorkLimit(t *testing.T) {
 		if over {
 			p.Digest += "d"
 		}
+		w.MatchingHistory[0] = archiveMatchingWriter(p)
 		wire, err := json.Marshal(w)
 		if err != nil {
 			t.Fatal(err)

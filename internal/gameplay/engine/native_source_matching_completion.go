@@ -48,7 +48,7 @@ func nativeSourceFoundingPass(state State, actor string, work *NativeSourceSched
 	if f == nil || !f.Killed || f.Created == nil || f.Actor != actor {
 		return nil
 	}
-	for _, pass := range append(append([]*NativeSourceMatchingPass{}, work.MatchingHistory...), work.Matching) {
+	for _, pass := range work.matchingPasses() {
 		if pass == nil || pass.Founding == nil {
 			continue
 		}
@@ -285,7 +285,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceRetainedFounding(ref 
 	if err != nil {
 		return false, err
 	}
-	w.MatchingHistory = append(w.MatchingHistory, cloneNativeSourceMatchingPass(previous))
+	w.MatchingHistory = append(w.MatchingHistory, archiveMatchingWriter(previous))
 	result := matchingResultWire{schedule: next}
 	if err := result.encode(); err != nil {
 		return false, err
@@ -298,7 +298,8 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceRetainedFounding(ref 
 }
 
 func historicalFoundingPass(work *NativeSourceSchedulerWork, end NativeSourceCallbackReference, digest string) *NativeSourceMatchingPass {
-	for _, pass := range work.MatchingHistory {
+	for _, record := range work.MatchingHistory {
+		pass := record.borrow()
 		if pass == nil || pass.Founding == nil || pass.Digest != digest || pass.Callback.Actor != end.Actor {
 			continue
 		}
@@ -353,7 +354,7 @@ func (v *nativeMatchingWorkValidation) validateCompletion(p *NativeSourceMatchin
 	}
 	var previous *NativeSourceMatchingPass
 	found := false
-	for _, candidate := range append(append([]*NativeSourceMatchingPass{}, w.MatchingHistory...), w.Matching) {
+	for _, candidate := range w.matchingPasses() {
 		if candidate == p {
 			found = true
 			break

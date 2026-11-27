@@ -74,7 +74,7 @@ func (p *NativeCommandPrefix) captureInput(s State, r *rules.RuntimeRules) bool 
 	// The typed baseline distinguishes nil/empty and all non-wire fields. The
 	// wire guard distinguishes signed zeros; both include the complete fog.
 	before, err := copyOwnedStateFields(s)
-	if err != nil || s.NativeSourcePreflight || s.NativePhysicalOrderError != nil || s.AIObservationTrace != nil || !reflect.DeepEqual(s, before) {
+	if err != nil || s.NativeSourcePreflight || s.NativePhysicalOrderError != nil || s.AIObservationTrace != nil || !samePhysicalValue(reflect.ValueOf(s), reflect.ValueOf(before)) {
 		return false
 	}
 	guard, err := captureGuardedWorld(s, r)
@@ -91,7 +91,7 @@ func exactPrefixCopy(s State) *State {
 		return nil
 	}
 	owned, err := copyOwnedStateFields(s)
-	if err != nil || !reflect.DeepEqual(owned, s) {
+	if err != nil || !samePhysicalValue(reflect.ValueOf(owned), reflect.ValueOf(s)) {
 		return nil
 	}
 	// Go numeric equality treats +0 and -0 as equal. The closed wire image
@@ -145,7 +145,7 @@ func (p *NativeCommandPrefix) resume(ctx context.Context, actual *State, cmd *Co
 		*actual = *p.takeOwnedWriter()
 		return true
 	}
-	if p == nil || p.after == nil || ctx != context.Background() || cmd == nil || !reflect.DeepEqual(p.expected, *cmd) || !rules.EqualRuntimeRules(p.runtime, r) || !reflect.DeepEqual(p.before, *actual) {
+	if p == nil || p.after == nil || ctx != context.Background() || cmd == nil || !reflect.DeepEqual(p.expected, *cmd) || !rules.EqualRuntimeRules(p.runtime, r) || !samePhysicalValue(reflect.ValueOf(p.before), reflect.ValueOf(*actual)) {
 		return false
 	}
 	if same, err := p.wireBefore.matches(*actual, r); err != nil || !same {

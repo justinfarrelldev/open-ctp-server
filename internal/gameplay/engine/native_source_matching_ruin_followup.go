@@ -199,7 +199,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceRuinFollowup(slot Nat
 	if err != nil {
 		return false, err
 	}
-	w.MatchingHistory = append(w.MatchingHistory, cloneNativeSourceMatchingPass(prior))
+	w.MatchingHistory = append(w.MatchingHistory, archiveMatchingWriter(prior))
 	w.Matching = &NativeSourceMatchingPass{Callback: ref, RuinFollowup: proof}
 	if err := installNativeSourceMatchingNoActionResult(w, cp, pending, nil); err != nil {
 		return false, err
@@ -290,7 +290,7 @@ func finishNativeSourceMoveAtRuinFollowup(state State, scope NativeParticipantPr
 	if !nativeSourceRuinPendingAt(w, ref) || len(w.MatchingHistory) == 0 || len(state.NativeSourceTurn.Events.Queue) != 0 {
 		return ErrNativeSourceFrameUnavailable
 	}
-	prior := w.MatchingHistory[len(w.MatchingHistory)-1]
+	prior := w.MatchingHistory[len(w.MatchingHistory)-1].borrow()
 	if scope.SourceCallback == nil || prior.Callback != *scope.SourceCallback || prior.Move == nil || !prior.Move.Complete || prior.Move.CommandID != scope.Command.ID || prior.Digest != w.Matching.RuinFollowup.PreviousDigest {
 		return ErrNativeSourceFrameUnavailable
 	}

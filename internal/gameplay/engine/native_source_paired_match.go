@@ -277,7 +277,8 @@ func nativeSourcePairedMovePass(state State, scope NativeParticipantProgressRequ
 	if matches(w.Matching) {
 		return w.Matching
 	}
-	for _, p := range w.MatchingHistory {
+	for _, record := range w.MatchingHistory {
+		p := record.borrow()
 		if matches(p) {
 			return p
 		}

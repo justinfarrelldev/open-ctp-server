@@ -41,7 +41,7 @@ func TestCapturedMatchingPreparesRuleInputs(t *testing.T) {
 		if w == nil || w.Matching == nil {
 			continue
 		}
-		if w.HumanSort == nil && len(retiredFoundingPrefix(w.MatchingHistory)) < 2 {
+		if w.HumanSort == nil && len(retiredFoundingPrefix(w.MatchingHistory.rows())) < 2 {
 			continue
 		}
 		prep := &nativeExploreStaticPreparation{runtime: r, scanProgram: program, rulesHash: s.Rules.ContentHash}
@@ -107,7 +107,7 @@ func TestCapturedFoundingUsesOnePendingReplay(t *testing.T) {
 		if slot.Work == nil || len(slot.Work.MatchingHistory) == 0 {
 			continue
 		}
-		p := slot.Work.MatchingHistory[0]
+		p := slot.Work.MatchingHistory[0].borrow()
 		if p.Founding == nil || p.NoActionTail == nil {
 			continue
 		}

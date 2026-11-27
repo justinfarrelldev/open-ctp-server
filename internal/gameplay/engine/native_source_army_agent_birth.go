@@ -205,14 +205,16 @@ func (v *nativeSchedulerReferenceValidator) validateArmyAgents(work *NativeSourc
 	// empty allocation is allowed to erase the actual writer. Replay histories
 	// in order only when such a retired writer exists.
 	retiredCache := false
-	for _, old := range work.MatchingHistory {
+	for _, record := range work.MatchingHistory {
+		old := record.borrow()
 		if old == nil {
 			return ErrNativeSourceFrameUnavailable
 		}
 		retiredCache = retiredCache || old.NoMatch || old.Batch != nil
 	}
 	if retiredCache {
-		for _, old := range work.MatchingHistory {
+		for _, record := range work.MatchingHistory {
+			old := record.borrow()
 			var writes []retail.AllocationStrengthWrite
 			if old.Human {
 				cp, err := decodeNativeSourceHumanMatching(context.Background(), old, nativeSourceMatchingIdentity(state, actor, old.Callback))

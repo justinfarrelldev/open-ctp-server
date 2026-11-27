@@ -153,8 +153,7 @@ func omitSizedReceipts(w *NativeSourceSchedulerWork, limit int) int {
 	}
 	for i, p := range w.MatchingHistory {
 		if p != nil {
-			n, err := matchingWireSizes.size(p.Digest, p)
-			if take(n, -len("null"), err) {
+			if n := p.wireSize(); n >= 0 && take(n, -len("null"), nil) {
 				w.MatchingHistory[i] = nil
 			}
 		}

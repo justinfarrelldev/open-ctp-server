@@ -83,10 +83,10 @@ func (c *retiredFoundingCache) remember(v *nativeMatchingWorkValidation, prefix 
 	if err != nil || len(raw) > 256<<10 {
 		return
 	}
-	owned := cloneNativeSourceSchedulerWork(&NativeSourceSchedulerWork{MatchingHistory: prefix, AgentDeaths: v.work.AgentDeaths})
+	owned := cloneNativeSourceSchedulerWork(&NativeSourceSchedulerWork{AgentDeaths: v.work.AgentDeaths})
 	entry := &retiredFoundingReplay{
 		identity: nativeSourceMatchingIdentity(v.state, v.actor, first.Callback),
-		passes:   owned.MatchingHistory, deaths: owned.AgentDeaths, goalID: v.goalID, remove: v.remove,
+		passes:   cloneRetiredFoundingPrefix(prefix), deaths: owned.AgentDeaths, goalID: v.goalID, remove: v.remove,
 	}
 	// The live goal can disappear at a later Begin. Record what the original
 	// checkpoint actually contained, never the current city's goal type.
@@ -162,4 +162,12 @@ func longestRetiredPrefix(entries [32]*retiredFoundingReplay, identity retail.Sc
 		}
 	}
 	return nil
+}
+
+func cloneRetiredFoundingPrefix(prefix []*NativeSourceMatchingPass) []*NativeSourceMatchingPass {
+	out := make([]*NativeSourceMatchingPass, len(prefix))
+	for i, p := range prefix {
+		out[i] = cloneNativeSourceMatchingPass(p)
+	}
+	return out
 }

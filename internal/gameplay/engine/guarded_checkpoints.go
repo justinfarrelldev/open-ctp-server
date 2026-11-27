@@ -27,7 +27,18 @@ func separateGuardCheckpoints(s *State, own bool) (blobs [][]byte, sealed []pass
 	for i := range sched.Slots {
 		slot := &sched.Slots[i]
 		if slot.Work != nil {
-			w := withoutWorkCheckpoints(slot.Work, take, func(p passCheckpoint) { sealed = append(sealed, p) })
+			history := slot.Work.MatchingHistory
+			w := withoutLiveWorkCheckpoints(slot.Work, take, func(p passCheckpoint) { sealed = append(sealed, p) })
+			// Keep order and null positions. A sealed string has no writable
+			// aliases, so an owning guard need not copy its checkpoint bytes.
+			for i, archive := range history {
+				var image passCheckpoint
+				if archive != nil && archive.record != nil && archive.record.wire != "" {
+					image = passCheckpoint{present: true, raw: archive.record.wire}
+					w.MatchingHistory[i] = nil
+				}
+				sealed = append(sealed, image)
+			}
 			slot.Work = &w
 		}
 	}
@@ -36,7 +47,7 @@ func separateGuardCheckpoints(s *State, own bool) (blobs [][]byte, sealed []pass
 
 // Visit and then empty each base64 field on a shallow copy of its enclosing
 // records. Both wire size accounting and guard comparison use the same shape.
-func withoutWorkCheckpoints(original *NativeSourceSchedulerWork, visit func([]byte), visitSealed func(passCheckpoint)) NativeSourceSchedulerWork {
+func withoutLiveWorkCheckpoints(original *NativeSourceSchedulerWork, visit func([]byte), visitSealed func(passCheckpoint)) NativeSourceSchedulerWork {
 	take := func(field *[]byte) { visit(*field); *field = (*field)[:0] }
 	takeSealed := func(p *passCheckpoint) { visitSealed(*p); p.raw = "" }
 	match := func(p *NativeSourceMatchingPass) *NativeSourceMatchingPass {
@@ -93,8 +104,5 @@ func withoutWorkCheckpoints(original *NativeSourceSchedulerWork, visit func([]by
 	}
 	w.Matching = match(w.Matching)
 	w.MatchingHistory = slices.Clone(w.MatchingHistory)
-	for j, h := range w.MatchingHistory {
-		w.MatchingHistory[j] = match(h)
-	}
 	return w
 }

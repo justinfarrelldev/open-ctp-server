@@ -35,7 +35,7 @@ func TestEstablishedSingletonMoveReplayWindow(t *testing.T) {
 		if w == nil {
 			continue
 		}
-		passes := append([]*NativeSourceMatchingPass{}, w.MatchingHistory...)
+		passes := append([]*NativeSourceMatchingPass{}, w.MatchingHistory.rows()...)
 		for _, p := range append(passes, w.Matching) {
 			if p == nil || p.Move == nil || p.NoActionTail != nil {
 				continue

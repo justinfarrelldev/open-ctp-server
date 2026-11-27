@@ -60,7 +60,9 @@ func TestArchivedHumanSortHistoryReplay(t *testing.T) {
 			name   string
 			change func() func()
 		}{
-			{"predecessor bytes", func() func() { return flipPassByte(&w.MatchingHistory[0].Checkpoint, 0) }},
+			{"predecessor bytes", func() func() {
+				return editMatchingFixture(t, w.MatchingHistory[0], func(p *NativeSourceMatchingPass) { flipPassByte(&p.Checkpoint, 0) })
+			}},
 			{"sort bytes and invalid strategy", func() func() {
 				flipPassByte(&h.Checkpoint, 0)
 				h.Provenance.Strategy.Base += "x"
@@ -76,7 +78,9 @@ func TestArchivedHumanSortHistoryReplay(t *testing.T) {
 				w.HumanSortHistory[0] = mustArchiveSort(t, h)
 				return func() { h.Provenance.Goals[0].Sequence--; w.HumanSortHistory[0] = oldArchive }
 			}},
-			{"changed successor", func() func() { return flipPassByte(&w.MatchingHistory[1].Checkpoint, 0) }},
+			{"changed successor", func() func() {
+				return editMatchingFixture(t, w.MatchingHistory[1], func(p *NativeSourceMatchingPass) { flipPassByte(&p.Checkpoint, 0) })
+			}},
 			{"new removal", func() func() {
 				old := w.GoalRemovals
 				w.GoalRemovals = append(w.GoalRemovals, NativeSourceGoalRemoval{PreviousDigest: h.PreviousDigest})

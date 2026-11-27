@@ -33,7 +33,7 @@ func TestValidatedRuinSquadBirthArchiveRequiresExactCompletedMove(t *testing.T) 
 	move := NativeSourceCallbackReference{Actor: "ai", EventSerial: 20, FrameGeneration: 30, EventKind: NativeSourceEventMoveUnits, Callback: NativeSourceCallbackMoveUnits}
 	birth := NativeSourceSquadBirth{RuinMove: &move}
 	pass := &NativeSourceMatchingPass{Move: &NativeSourceMatchedMove{Complete: true, Steps: []NativeSourceCallbackReference{{}, {}, move, {}}}}
-	work := &NativeSourceSchedulerWork{MatchingHistory: []*NativeSourceMatchingPass{pass}}
+	work := &NativeSourceSchedulerWork{MatchingHistory: fixtureMatchingHistory(pass)}
 	if !nativeSourceRuinSquadBirthHasMove(work, birth) {
 		t.Fatal("archived physical move did not join the retained birth")
 	}

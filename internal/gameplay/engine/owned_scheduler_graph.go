@@ -79,7 +79,8 @@ func copyOwnedSchedulerWork(v reflect.Value) (reflect.Value, bool, error) {
 		(w.HumanSort != nil && !w.HumanSort.Checkpoint.present) {
 		return reflect.Value{}, false, nil
 	}
-	for _, p := range w.MatchingHistory {
+	for _, record := range w.MatchingHistory {
+		p := record.borrow()
 		if p != nil && !p.Checkpoint.present {
 			return reflect.Value{}, false, nil
 		}
@@ -123,8 +124,10 @@ func (w *NativeSourceSchedulerWork) wireRemainder(limit int) (NativeSourceSchedu
 		}
 		limit -= base64.StdEncoding.EncodedLen(n)
 	}
-	rest := withoutWorkCheckpoints(w, func(b []byte) { account(len(b)) }, func(p passCheckpoint) { account(len(p.raw)) })
-	// withoutWorkCheckpoints detached the current and archived pass envelopes.
+	// Retired records already own their complete escaped size; do not walk
+	// their checkpoints just to subtract and then measure the same bytes.
+	rest := withoutLiveWorkCheckpoints(w, func(b []byte) { account(len(b)) }, func(p passCheckpoint) { account(len(p.raw)) })
+	// The helper detached the live envelopes and the archived handle slice.
 	// Geometry is sealed at capture/decode. Account for its exact encoded
 	// length in place of [], without walking an unrelated map on each trial.
 	strip := func(h *NativeSourceHumanSort) {
@@ -170,6 +173,28 @@ func copyOwnedPassCheckpoint(v reflect.Value) (reflect.Value, bool, error) {
 }
 
 func copyOwnedWorkLeaf(v reflect.Value) (reflect.Value, bool, error) {
+	if v.Type() == reflect.TypeFor[matchingHistory]() {
+		history := v.Interface().(matchingHistory)
+		out := make(matchingHistory, 0, len(history))
+		if len(history) == 0 {
+			return reflect.Value{}, false, nil
+		}
+		for _, row := range history {
+			if row == nil {
+				out = append(out, nil)
+				continue
+			}
+			record := row.record
+			if row.codecOrigin != nil {
+				record = row.codecOrigin
+			}
+			if record == nil || !record.codecFixed {
+				return reflect.Value{}, false, nil
+			}
+			out = append(out, &ArchivedMatchingPass{record: record})
+		}
+		return reflect.ValueOf(out), true, nil
+	}
 	if v.Type() == reflect.TypeFor[[]*ArchivedHumanSort]() {
 		return reflect.ValueOf(cloneArchivedSorts(v.Interface().([]*ArchivedHumanSort))), true, nil
 	}

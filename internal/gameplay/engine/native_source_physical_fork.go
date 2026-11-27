@@ -122,6 +122,13 @@ func comparePhysicalValue(a, b reflect.Value, actorStorage bool) bool {
 	if a.Type() != b.Type() {
 		return false
 	}
+	if a.Type() == reflect.TypeFor[ArchivedMatchingPass]() && a.CanInterface() && b.CanInterface() {
+		// An archive's derived wire/projection metadata isn't world data.
+		// Keep comparing the original typed image, including spare elements
+		// when this is an actor-storage comparison rather than a codec check.
+		x, y := a.Interface().(ArchivedMatchingPass), b.Interface().(ArchivedMatchingPass)
+		return x.record == y.record || comparePhysicalValue(reflect.ValueOf(x.borrow()), reflect.ValueOf(y.borrow()), actorStorage)
+	}
 	switch a.Kind() {
 	case reflect.Pointer, reflect.Interface:
 		if a.IsNil() || b.IsNil() {

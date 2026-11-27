@@ -104,7 +104,8 @@ func nativeSourceRuinSquadBirthHasMove(work *NativeSourceSchedulerWork, birth Na
 	if valid(work.Matching) {
 		return true
 	}
-	for _, p := range work.MatchingHistory {
+	for _, record := range work.MatchingHistory {
+		p := record.borrow()
 		if valid(p) {
 			return true
 		}

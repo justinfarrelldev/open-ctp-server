@@ -272,7 +272,8 @@ func (v *nativeMatchingWorkValidation) sortSchedule(ctx context.Context) (*retai
 	if w.Matching != nil && w.Matching.Digest == p.PreviousDigest {
 		previous = w.Matching
 	}
-	for _, old := range w.MatchingHistory {
+	for _, record := range w.MatchingHistory {
+		old := record.borrow()
 		if old != nil && old.Digest == p.PreviousDigest {
 			if previous != nil {
 				return nil, ErrNativeSourceFrameUnavailable
@@ -456,7 +457,7 @@ func installNativeSourceSortedPass(w *NativeSourceSchedulerWork, p *NativeSource
 	if !completed || p.Callback.FrameGeneration <= w.Matching.Callback.FrameGeneration || len(w.MatchingHistory) >= maxNativeSourceGoals {
 		return ErrNativeSourceFrameUnavailable
 	}
-	w.MatchingHistory = append(w.MatchingHistory, cloneNativeSourceMatchingPass(w.Matching))
+	w.MatchingHistory = append(w.MatchingHistory, archiveMatchingWriter(w.Matching))
 	w.Matching = p
 	return nil
 }

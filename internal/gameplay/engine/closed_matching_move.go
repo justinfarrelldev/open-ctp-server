@@ -101,7 +101,8 @@ func (v *nativeMatchingWorkValidation) closedSortPredecessor() *closedMoveReceip
 		return nil
 	}
 	count := 0
-	for _, old := range v.work.MatchingHistory {
+	for _, record := range v.work.MatchingHistory {
+		old := record.borrow()
 		if old != nil && old.Digest == p.PreviousDigest {
 			count++
 		}

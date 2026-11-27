@@ -44,7 +44,7 @@ func TestSchedulerCheckpointWireBound(t *testing.T) {
 		w := newNativeSourceSchedulerWork()
 		w.Sort = &NativeSourceMatchSort{Checkpoint: freezeSortCheckpoint(blob)}
 		w.Matching = &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint(blob), Move: &NativeSourceMatchedMove{BeforeCheckpoint: freezePassCheckpoint(blob)}}
-		w.MatchingHistory = []*NativeSourceMatchingPass{nil, w.Matching}
+		w.MatchingHistory = fixtureMatchingHistory(nil, w.Matching)
 		w.Coastal = &NativeSourceCoastalMission{Checkpoint: blob}
 		w.HumanSort = &NativeSourceHumanSort{Checkpoint: freezePassCheckpoint(blob)}
 		w.HumanSortHistory = []*ArchivedHumanSort{mustArchiveSort(t, w.HumanSort), nil}
@@ -52,9 +52,9 @@ func TestSchedulerCheckpointWireBound(t *testing.T) {
 		w.Matching.Paired = &NativeSourcePairedMatch{FirstCheckpoint: blob}
 		w.Matching.ClearOnly = &NativeSourceMatchedClear{BeforeCheckpoint: blob}
 		bytesTaken := 0
-		rest := withoutWorkCheckpoints(w, func(p []byte) { bytesTaken += len(p) }, func(p passCheckpoint) { bytesTaken += len(p.raw) })
-		if bytesTaken != 15*n {
-			t.Fatalf("separated %d bytes, want %d", bytesTaken, 15*n)
+		rest := withoutLiveWorkCheckpoints(w, func(p []byte) { bytesTaken += len(p) }, func(p passCheckpoint) { bytesTaken += len(p.raw) })
+		if bytesTaken != 9*n || rest.MatchingHistory[1] != w.MatchingHistory[1] {
+			t.Fatalf("separated %d live bytes, want %d, and no retired pass walk", bytesTaken, 9*n)
 		}
 		if n != 0 && (len(rest.HumanSort.Checkpoint.raw) != 0 || len(w.Matching.NoActionTail.BeforeCheckpoint) != n) {
 			t.Fatal("did not isolate checkpoint paths")

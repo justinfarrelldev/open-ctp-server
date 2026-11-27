@@ -10,10 +10,10 @@ func TestRetiredPairedHistoryLiveJoins(t *testing.T) {
 	}
 	for _, slot := range s.NativeSourceTurn.Scheduler.Slots {
 		w := slot.Work
-		if w == nil || len(w.MatchingHistory) < 2 || w.MatchingHistory[0].Paired == nil {
+		if w == nil || len(w.MatchingHistory) < 2 || w.MatchingHistory[0].borrow().Paired == nil {
 			continue
 		}
-		first := w.MatchingHistory[0]
+		first := w.MatchingHistory[0].borrow()
 		actor := first.Callback.Actor
 		v := func() *nativeMatchingWorkValidation {
 			return &nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(s, actor, r), work: w}
@@ -22,7 +22,7 @@ func TestRetiredPairedHistoryLiveJoins(t *testing.T) {
 		if err := v().validateHistoryWithCache(&cache, nil); err != nil {
 			t.Fatal(err)
 		}
-		prefix := retiredFoundingPrefix(w.MatchingHistory)
+		prefix := retiredFoundingPrefix(w.MatchingHistory.rows())
 		if n := cache.validatedPrefix(v(), prefix); n != 6 {
 			t.Fatalf("replayed paired founder and five archived completions: reused %d", n)
 		}
@@ -38,12 +38,10 @@ func TestRetiredPairedHistoryLiveJoins(t *testing.T) {
 				return func() { s.EventSequence = old }
 			},
 			"move order": func() func() {
-				first.Move.Steps[3].SubjectID += "x"
-				return func() { first.Move.Steps[3].SubjectID = first.Move.ArmyID }
+				return editMatchingFixture(t, w.MatchingHistory[0], func(p *NativeSourceMatchingPass) { p.Move.Steps[3].SubjectID += "x" })
 			},
 			"paired bytes": func() func() {
-				first.Paired.FirstCheckpoint[0] ^= 1
-				return func() { first.Paired.FirstCheckpoint[0] ^= 1 }
+				return editMatchingFixture(t, w.MatchingHistory[0], func(p *NativeSourceMatchingPass) { p.Paired.FirstCheckpoint[0] ^= 1 })
 			},
 			"founder live again": func() func() {
 				old := s.Units

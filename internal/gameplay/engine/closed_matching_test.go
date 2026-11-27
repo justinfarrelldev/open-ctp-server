@@ -63,7 +63,7 @@ func TestClosedMatchingLiveJoins(t *testing.T) {
 		if w.HumanSort != nil {
 			human = slot
 		}
-		if w.Sort != nil && len(w.MatchingHistory) > 0 && w.MatchingHistory[len(w.MatchingHistory)-1].Move != nil {
+		if w.Sort != nil && len(w.MatchingHistory) > 0 && w.MatchingHistory[len(w.MatchingHistory)-1].borrow().Move != nil {
 			mover = slot
 		}
 	}
@@ -123,7 +123,7 @@ func TestClosedMatchingLiveJoins(t *testing.T) {
 	t.Run("waiting human Sort needs the actual queue", func(t *testing.T) {
 		w := human.Work
 		history, matched := w.MatchingHistory, w.Matching
-		w.Matching = history[len(history)-1]
+		w.Matching = cloneNativeSourceMatchingPass(history[len(history)-1].borrow())
 		w.MatchingHistory = history[:len(history)-1]
 		defer func() { w.MatchingHistory, w.Matching = history, matched }()
 		q := s.NativeSourceTurn.Events

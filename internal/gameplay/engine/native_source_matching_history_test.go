@@ -16,13 +16,13 @@ func nativeCompletionHistoryCapture(tb testing.TB) (State, string, *NativeSource
 			continue
 		}
 		n := 0
-		for _, p := range w.MatchingHistory {
+		for _, p := range w.MatchingHistory.rows() {
 			if p.Completion != nil {
 				n++
 			}
 		}
 		if n >= 3 {
-			return state, w.MatchingHistory[0].Callback.Actor, w, r
+			return state, w.MatchingHistory[0].borrow().Callback.Actor, w, r
 		}
 	}
 	tb.Fatal("capture lacks repeated retained-cycle completions")
@@ -49,7 +49,7 @@ func TestNativeMatchingCompletionHistoryRejectsMutableInputs(t *testing.T) {
 	state, actor, work, r := nativeCompletionHistoryCapture(t)
 	validate := func() error { return validateNativeSourceMatchingWork(state, actor, work, r) }
 	var completions []*NativeSourceMatchingPass
-	for _, p := range work.MatchingHistory {
+	for _, p := range work.MatchingHistory.rows() {
 		if p.Completion != nil {
 			completions = append(completions, p)
 		}
@@ -123,7 +123,7 @@ func TestRetiredFoundingReplayMatchesColdHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	work = cloneNativeSourceSchedulerWork(work)
-	prefix := retiredFoundingPrefix(work.MatchingHistory)
+	prefix := retiredFoundingPrefix(work.MatchingHistory.rows())
 	if len(prefix) < 2 || cache.validatedPrefix(validator(), prefix) != len(prefix) {
 		t.Fatal("unchanged restored history did not reuse exact records")
 	}
@@ -132,11 +132,14 @@ func TestRetiredFoundingReplayMatchesColdHistory(t *testing.T) {
 		name   string
 		change func() func()
 	}{
-		{"terminal bytes", func() func() { flipPassByte(&last.Checkpoint, 0); return func() { flipPassByte(&last.Checkpoint, 0) } }},
-		{"intermediate callback", func() func() { prefix[1].Callback.EventSerial++; return func() { prefix[1].Callback.EventSerial-- } }},
+		{"terminal bytes", func() func() {
+			return editMatchingFixture(t, work.MatchingHistory[len(prefix)-1], func(p *NativeSourceMatchingPass) { flipPassByte(&p.Checkpoint, 0) })
+		}},
+		{"intermediate callback", func() func() {
+			return editMatchingFixture(t, work.MatchingHistory[1], func(p *NativeSourceMatchingPass) { p.Callback.EventSerial++ })
+		}},
 		{"physical receipt", func() func() {
-			first.Founding.ArmyID += "x"
-			return func() { first.Founding.ArmyID = first.Founding.ArmyID[:len(first.Founding.ArmyID)-1] }
+			return editMatchingFixture(t, work.MatchingHistory[0], func(p *NativeSourceMatchingPass) { p.Founding.ArmyID += "x" })
 		}},
 		{"source goal no longer settlement", func() func() {
 			player, _ := playerByIDValue(state, actor)
@@ -184,12 +187,12 @@ func TestRetiredFoundingReplayExtendsValidatedPrefix(t *testing.T) {
 	state, actor, original, r := nativeCompletionHistoryCapture(t)
 	work := cloneNativeSourceSchedulerWork(original)
 	all := work.MatchingHistory
-	if len(retiredFoundingPrefix(all)) < 3 {
+	if len(retiredFoundingPrefix(all.rows())) < 3 {
 		t.Fatal("missing retained-cycle chain")
 	}
 	// The next callback can append the newly retired pass to the same chain.
 	work.MatchingHistory = all[:2]
-	work.Matching = all[2]
+	work.Matching = cloneNativeSourceMatchingPass(all[2].borrow())
 	var cache retiredFoundingCache
 	validator := func() *nativeMatchingWorkValidation {
 		return &nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(state, actor, r), work: work}
@@ -199,10 +202,10 @@ func TestRetiredFoundingReplayExtendsValidatedPrefix(t *testing.T) {
 	}
 	work.MatchingHistory = all
 	work.Matching = original.Matching
-	if got := cache.validatedPrefix(validator(), retiredFoundingPrefix(all)); got != 2 {
+	if got := cache.validatedPrefix(validator(), retiredFoundingPrefix(all.rows())); got != 2 {
 		t.Fatal("replayed unchanged prefix on append")
 	}
-	flipPassByte(&all[2].Checkpoint, 0)
+	editMatchingFixture(t, all[2], func(p *NativeSourceMatchingPass) { flipPassByte(&p.Checkpoint, 0) })
 	if err := validator().validateHistoryWithCache(&cache, nil); err == nil {
 		t.Fatal("accepted malformed appended pass")
 	}
@@ -225,8 +228,7 @@ func TestSchedulerWorkRechecksRetiredForeignSlot(t *testing.T) {
 	if err := validateNativeSourceSchedulerWork(state, r); err != nil {
 		t.Fatal(err)
 	}
-	last := w.MatchingHistory[len(w.MatchingHistory)-1]
-	flipPassByte(&last.Checkpoint, len(last.Checkpoint.raw)-1) // same pointer, digest, generation and revision
+	editMatchingFixture(t, w.MatchingHistory[len(w.MatchingHistory)-1], func(p *NativeSourceMatchingPass) { flipPassByte(&p.Checkpoint, len(p.Checkpoint.raw)-1) }) // same handle, digest, generation and revision
 	v := nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(state, actor, r), work: w}
 	cold := v.validateHistoryWithCache(nil, nil)
 	hot := validateNativeSourceSchedulerWork(state, r)
@@ -250,7 +252,7 @@ func TestRetiredFoundingPrefixAfterMixedRestore(t *testing.T) {
 		if w == nil {
 			continue
 		}
-		prefix := retiredFoundingPrefix(w.MatchingHistory)
+		prefix := retiredFoundingPrefix(w.MatchingHistory.rows())
 		if len(prefix) < 2 || len(prefix) == len(w.MatchingHistory) {
 			continue
 		}
@@ -264,10 +266,9 @@ func TestRetiredFoundingPrefixAfterMixedRestore(t *testing.T) {
 		}
 		passes += receipts.validatedPrefix(validator(), prefix)
 		chains++
-		last := w.MatchingHistory[len(prefix)]
-		flipPassByte(&last.Checkpoint, 0)
+		restore := editMatchingFixture(t, w.MatchingHistory[len(prefix)], func(p *NativeSourceMatchingPass) { flipPassByte(&p.Checkpoint, 0) })
 		hot, cold := validator().validateHistoryWithCache(&receipts, nil), validator().validateHistoryWithCache(nil, nil)
-		flipPassByte(&last.Checkpoint, 0)
+		restore()
 		if cold == nil || hot == nil || cold.Error() != hot.Error() {
 			t.Fatalf("suffix: warm=%v cold=%v", hot, cold)
 		}

@@ -23,7 +23,7 @@ func TestNativeSortedNoMatchRetiresPriorWriter(t *testing.T) {
 	if err := installNativeSourceSortedPass(w, p); err != nil {
 		t.Fatal(err)
 	}
-	if w.Matching != p || len(w.MatchingHistory) != 1 || w.MatchingHistory[0] == before || w.MatchingHistory[0].Move == nil {
+	if w.Matching != p || len(w.MatchingHistory) != 1 || w.MatchingHistory[0].borrow() == before || w.MatchingHistory[0].borrow().Move == nil {
 		t.Fatal("old physical writer lost or aliased")
 	}
 }

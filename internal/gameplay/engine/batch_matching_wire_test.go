@@ -72,7 +72,7 @@ func TestBatchMatchingWireIntermediateError(t *testing.T) {
 	// A cached record moved from current to history. A later, fallible field
 	// must still be visited before the snapshot can be accepted or discarded.
 	slot.Work.Matching = nil
-	slot.Work.MatchingHistory = []*NativeSourceMatchingPass{nil, p}
+	slot.Work.MatchingHistory = fixtureMatchingHistory(nil, p)
 	n := math.NaN()
 	slot.Goals = []NativeSourceGoal{{SettlementValue: &n}}
 	next := newBatchPassWireJournal(first.next)

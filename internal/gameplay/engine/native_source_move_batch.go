@@ -254,7 +254,7 @@ func (s *nativeSourceResolutionSession) prepareMoveBatch(w *NativeSourceSchedule
 				if err != nil {
 					return false, err
 				}
-				w.MatchingHistory = append(w.MatchingHistory, p)
+				w.MatchingHistory = append(w.MatchingHistory, archiveMatchingRaw(copyMatchingStorage(p)))
 				w.Matching = next
 				if err := installNativeSourceMatchingNoActionResult(w, before, retained, nil); err != nil {
 					return false, err

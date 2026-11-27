@@ -50,7 +50,7 @@ func retireNativeSourceNoMatch(ctx context.Context, state State, actor string, w
 			if len(w.MatchingHistory) >= maxNativeSourceGoals {
 				return ErrNativeSourceFrameUnavailable
 			}
-			w.MatchingHistory = append(w.MatchingHistory, cloneNativeSourceMatchingPass(w.Matching))
+			w.MatchingHistory = append(w.MatchingHistory, archiveMatchingWriter(w.Matching))
 			break
 		}
 	}

@@ -21,7 +21,8 @@ func validateNativeSourceMoveBatch(state State, w *NativeSourceSchedulerWork, p 
 	first := s.Checkpoint()
 	if b.PreviousDigest != "" {
 		var prior *NativeSourceMatchingPass
-		for _, old := range w.MatchingHistory {
+		for _, record := range w.MatchingHistory {
+			old := record.borrow()
 			if old == nil {
 				return ErrNativeSourceFrameUnavailable
 			}
