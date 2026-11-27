@@ -92,10 +92,20 @@ func (p *preparedMovementRoute) visibleRouteNodes() (map[string]Tile, string) {
 // Full unchanged A* fallback remains separate from the proven unique-prefix
 // shortcut, allowing direct differential verification of every shortcut choice.
 func (p *preparedMovementRoute) search() (Tile, bool) {
-	p.path = nil
-	state, order, runtime := p.state, p.order, p.runtime
-	visible, known, spatial := p.visible, p.known, p.spatial
-	movers, domains := p.group.movers, p.group.domains
+	inputs, targetID := p.prepareSearchInputs()
+	return p.searchWithInputs(inputs, targetID)
+}
+
+// These inputs are independent of the target but not of the mover, terrain
+// or viewer. They never carry an A* result or stand in for a movement check.
+type routeSearchInputs struct {
+	tiles   map[string]Tile
+	costs   map[string]int
+	minimum int
+}
+
+func (p *preparedMovementRoute) prepareSearchInputs() (routeSearchInputs, string) {
+	state, runtime, spatial := p.state, p.runtime, p.spatial
 	armyMax, allAir, pretty := p.group.armyMax, p.group.allAir, p.group.pretty
 	tiles, targetID := p.visibleRouteNodes()
 	// Unlike the original nearby-world heuristic, this lower bound reads only
@@ -111,12 +121,22 @@ func (p *preparedMovementRoute) search() (Tile, bool) {
 			minimum = min(minimum, MovementRouteCostForVersion(runtime.Movement.RetailMovementVersion, Tile{}, Tile{}, cost, armyMax, allAir, pretty))
 		}
 	}
+	if allAir && minimum != int(^uint(0)>>1) {
+		minimum = min(minimum, 9000)
+	} // UnitAstar::EstimateFutureCost: 90 points.
+	return routeSearchInputs{tiles, costs, minimum}, targetID
+}
+
+func (p *preparedMovementRoute) searchWithInputs(inputs routeSearchInputs, targetID string) (Tile, bool) {
+	p.path = nil
+	tiles, costs, minimum := inputs.tiles, inputs.costs, inputs.minimum
 	if minimum == int(^uint(0)>>1) {
 		return Tile{}, false
 	}
-	if allAir {
-		minimum = min(minimum, 9000)
-	} // UnitAstar::EstimateFutureCost: 90 points.
+	state, order, runtime := p.state, p.order, p.runtime
+	visible, known, spatial := p.visible, p.known, p.spatial
+	movers, domains := p.group.movers, p.group.domains
+	armyMax, allAir, pretty := p.group.armyMax, p.group.allAir, p.group.pretty
 	target := Tile{X: order.TargetX, Y: order.TargetY}
 	best := map[string]int{order.TileID: 0}
 	bestPreference := map[string]int{order.TileID: 0}

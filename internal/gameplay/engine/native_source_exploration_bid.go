@@ -98,7 +98,8 @@ func nativeSourceExplorePrepared(ctx context.Context, route *preparedMovementRou
 	if !present {
 		return Tile{}, false, ErrNativeSourceFrameUnavailable
 	}
-	step, known := route.search()
+	inputs, targetID := route.prepareSearchInputs()
+	step, known := route.searchWithInputs(inputs, targetID)
 	if !known {
 		return Tile{}, false, nil
 	}
@@ -160,11 +161,23 @@ func nativeSourceExplorePrepared(ctx context.Context, route *preparedMovementRou
 		probe.TargetX, probe.TargetY = candidate.X, candidate.Y
 		prepared := *route
 		prepared.order, prepared.path = probe, nil
-		first, ready := prepared.search()
+		// Indexed handles are unique and currently visible; no borrowed poll
+		// can change the mover or this observation between candidate probes.
+		// Keep the complete search for each target, but not the table rebuild.
+		var first Tile
+		var ready bool
+		if indexed {
+			first, ready = prepared.searchWithInputs(inputs, candidate.ID)
+		} else {
+			first, ready = prepared.search()
+		}
 		if !ready || first.ID != candidate.ID {
 			continue
 		}
-		cost, ready := terrainCost(state, r, candidate.ID)
+		cost, ready := inputs.costs[candidate.ID]
+		if !indexed {
+			cost, ready = terrainCost(state, r, candidate.ID)
+		}
 		if !ready {
 			continue
 		}
@@ -186,7 +199,10 @@ func nativeSourceExplorePrepared(ctx context.Context, route *preparedMovementRou
 	}
 	// A route is a proposal, not mutation authority. Check the actual own
 	// allowance against this observed first step without consuming it.
-	cost, known := terrainCost(state, r, step.ID)
+	cost, known := inputs.costs[step.ID]
+	if !indexed {
+		cost, known = terrainCost(state, r, step.ID)
+	}
 	if !known {
 		return Tile{}, false, nil
 	}

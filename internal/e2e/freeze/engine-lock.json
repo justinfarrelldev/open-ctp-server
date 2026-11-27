@@ -1467,7 +1467,7 @@
     },
     {
       "path": "internal/gameplay/engine/movement_route.go",
-      "sha256": "6289d3bb0d218f05daf6ae28575a6f97c9d068feb96a1309418005e363715af2"
+      "sha256": "8de62acc3530a4a295e5b14310b09d101930fa32c5edad1e1795b6fe96b87c99"
     },
     {
       "path": "internal/gameplay/engine/movement_route_prefix.go",
@@ -2227,7 +2227,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_bid.go",
-      "sha256": "dc1d1823a5c08b2e118e31086b2ca576327493a7bf798e2eb5be91b31df7688a"
+      "sha256": "b457bb6fbb67020ca8372133664c5e2a37baab5c0e06b762a7f54ed6c13d8d59"
     },
     {
       "path": "internal/gameplay/engine/native_source_exploration_decision.go",
