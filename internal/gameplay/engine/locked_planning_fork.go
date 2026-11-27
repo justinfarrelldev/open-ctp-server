@@ -21,7 +21,7 @@ func (s *BatchStateSnapshot) planningFork(read State) *lockedPlanningFork {
 		if field.name == "tiles" {
 			fixed = sameActorBranch(actorTiles, root.Field(i), snapshot.Field(i))
 		} else {
-			fixed = samePhysicalValue(root.Field(i), snapshot.Field(i))
+			fixed = sameActorStorage(root.Field(i), snapshot.Field(i))
 		}
 		if fixed {
 			root.Field(i).Set(snapshot.Field(i))

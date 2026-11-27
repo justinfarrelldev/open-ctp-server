@@ -54,6 +54,38 @@ func TestLockedPlanningForkTransfersOnlyFixedFields(t *testing.T) {
 	}
 }
 
+func TestLockedPlanningForkPreservesRawSpareStorage(t *testing.T) {
+	s, err := PrepareBatchStateSnapshot(richState())
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := s.ReadOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := len(read.Players)
+	spare := make([]Player, n+1)
+	copy(spare, read.Players)
+	spare[n].ID = "raw spare"
+	read.Players = spare[:n]
+	fork := s.planningFork(read)
+	p := fork.root.Players
+	if cap(p) != cap(read.Players) || p[:cap(p)][n].ID != "raw spare" {
+		t.Fatal("planning transfer replaced raw storage on the apply root")
+	}
+	trial, err := fork.trial()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := canonicalClone(read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cap(trial.Players) != cap(want.Players) {
+		t.Fatal("planning trial retained non-codec storage")
+	}
+}
+
 // Include the exclusive read, field comparison, raw admission and normalization
 // on both paths. Measuring only the avoided codec would hide the journal cost.
 func BenchmarkCapturedLockedPlanningFork(b *testing.B) {
