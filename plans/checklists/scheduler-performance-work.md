@@ -38,7 +38,11 @@ Acceptance is **every measured playable human-to-human handoff <500 ms**, not a 
 - [x] Skip A* for an indexed visible adjacent Explore candidate only when its legal direct edge has a strictly minimal primary cost. PG97→101: 5,119→4,126 A* calls, identical rev101; individual driver samples 16.97/13.88 s, not seven-player timings. Mixed terrain costs exercise the final allowance; substituting origin cost fails the control.
 - [x] Reuse cursor and program admissions during one pure validation read. See `participant-validation-read.md`; no seal crosses writers or runtime changes.
 - [ ] Prove positive matching hints actually resume at MatchResources and compare accepting execution against cold, in addition to the existing rejecting chooser test.
-- [ ] Add a deterministic capture-independent slider reset/search factory comparison and fail on an explicitly supplied wrong revision.
+- [x] Add a deterministic capture-independent slider reset/search factory comparison and fail on an explicitly supplied wrong revision (`c970eecb`; both stages run without environment setup).
+- [x] Share admission and tile inspection from the post-command fog update to receipt projection only. Keep storage independent after the clock callback. Rev97 full validations 12→8; tile-index scans 8→4. See `post-command-observation.md`.
+- [ ] Review replacement-fog dependency scope, direct Explore leg proof and participant validation read boundaries on the combined build.
+
+`c3fb1b2d` ordinary PG16: 47.058 / 84.998 / 88.559 seconds, all three expected handoff revisions and hashes. All fail the latency gate. Excludes same-read participant validation, direct neighbor and post-command fog changes.
 - [ ] Reuse verified rules, indexes and read-only projections at remaining measured boundaries; invalidate for viewer/fog, topology, movement capabilities, rules and order changes as applicable.
 - [x] Avoid decoding an unchanged emitted snapshot from scratch across matching committed actor/human publications. Require the locked durable publication identity, schema and head; mutable readers get owned state. Lane rev105→113 locked human read 3008→71 ms, following AI read 3657→94 ms; not handoff clocks. See `actor-batch-publication.md`.
 - [x] Detach and sort packed tiles once for both private batch snapshot representations when codec-equivalent. Invalid text/empty forms retain original path; readers still detach. Rev97 preparation median 70.68→67.35 MB/op; identical 29,477,645-byte documents. Shared-host timings did not improve (`huge-seven/snapshot-packed-tiles`).
