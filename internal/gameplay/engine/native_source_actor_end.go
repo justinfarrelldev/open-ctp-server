@@ -146,7 +146,7 @@ func runNativeSourceEndHandoff(ctx context.Context, state *State, actor, nextAct
 	copyAIObservationTrace(&trial, *state)
 	// Returning from the prior body is not a callback. The real end request
 	// now inserts the ordinary EndTurn GEV at the already quiescent frontier.
-	session := &nativeSourceResolutionSession{ctx: ctx, state: &trial, runtime: runtime, sources: sources, purpose: nativeParticipantExecute, actor: actor, processing: true}
+	session := &nativeSourceResolutionSession{ctx: ctx, state: &trial, runtime: runtime, sources: sources, purpose: nativeParticipantExecute, actor: actor, processing: true, ownsEndHandoff: true}
 	if !fromDirector {
 		trial.NativeSourceTurn.Stage = NativeSourceStageDispatch
 		trial.NativeSourceTurn.Actor = actor
@@ -361,7 +361,7 @@ func (session *nativeSourceResolutionSession) endNativeSourcePlayer(scope native
 		return err
 	}
 	// Unit.EndTurn uses the real source-order roster and exact heal/fuel kernel.
-	if err := endNativeSourceUnits(ctx, state, ref.Actor, runtime); err != nil {
+	if err := session.endHandoffUnits(ctx, state, ref.Actor, runtime); err != nil {
 		return err
 	}
 	if err := EndNativeEconomyPlayerEcology(ctx, state, ref.Actor); err != nil {

@@ -10,7 +10,7 @@
 - [x] Route existing session polls through pollContext without adding/reordering Err calls. Audit delegated context paths: borrowed scope is blocked at checkRoots/canUse before lending ctx, not merely at directly grepped polls; annual session and captured director publication polls are included.
 - [x] Race tests: scope regressions, cancelled/delegated rebound, root replacement, factory refusal, existing FIFO rebound regressions, collection audits and actual CreateBuilding→ZeroProduction late rollback.
 - [x] Measured PG97 accepted/late-refused actor scripts pass at expected revision101/revision98 hashes.
-- [ ] Three-round exact command/callback/hash/SQL differential on repaired build.
+- [x] Three-round exact command/callback/hash/SQL differential on repaired build; combined15dd2bf4 integration also measured separately in owned-end-cohort.
 - [x] Atomic repair commit with normal hook; integration review remains required.
 
 Evidence: common git `verification/huge-seven/actor-tile-scope-fix` (RED/GREEN logs, race.log, installed.log, after/pg97-{accept,reject}, generated current-source overlays).

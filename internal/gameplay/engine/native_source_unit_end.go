@@ -12,6 +12,10 @@ import (
 // declare EndPlayer complete, reset movement, or drain Player::BeginTurn events.
 // The canonical source-event handler must call it at the real end boundary.
 func endNativeSourceUnits(ctx context.Context, state *State, actor string, runtime *rules.RuntimeRules) error {
+	return endNativeSourceUnitsWithClone(ctx, state, actor, runtime, canonicalClone)
+}
+
+func endNativeSourceUnitsWithClone(ctx context.Context, state *State, actor string, runtime *rules.RuntimeRules, prepare func(State) (State, error)) error {
 	if ctx == nil || state == nil || runtime == nil || runtime.ContentHash != state.Rules.ContentHash {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -28,33 +32,41 @@ func endNativeSourceUnits(ctx context.Context, state *State, actor string, runti
 	if err != nil {
 		return err
 	}
-	next, err := canonicalClone(*state)
+	next, err := prepare(*state)
 	if err != nil {
 		return err
 	}
 	copyAIObservationTrace(&next, *state)
+	if err := endNativeSourceUnitCohort(ctx, &next, actor, runtime, cohort); err != nil {
+		return err
+	}
+	*state = next
+	return nil
+}
+
+// The enclosing trial owns rollback for the complete source-order cohort.
+func endNativeSourceUnitCohort(ctx context.Context, state *State, actor string, runtime *rules.RuntimeRules, cohort []string) error {
 	for _, id := range cohort {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		unit, alive := unitByID(next, id)
+		unit, alive := unitByID(*state, id)
 		if !alive {
 			continue
 		} // real earlier cargo death
 		if unit.OwnerID != actor {
 			return ErrNativePhysicalOrderUnknown
 		}
-		if err := endNativeSourceUnit(ctx, &next, unit, runtime); err != nil {
+		if err := endNativeSourceUnit(ctx, state, unit, runtime); err != nil {
 			return err
 		}
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := ValidateState(next); err != nil {
+	if err := ValidateState(*state); err != nil {
 		return err
 	}
-	*state = next
 	return nil
 }
 func sourceUnitPosition(state State, unit Unit) (Tile, error) {

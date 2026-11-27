@@ -14,9 +14,10 @@ import (
 // receive one. Source leaves may have transient CityData-constructor population0
 // inside this trial; public validation/publication remains at quiescence.
 type nativeSourceResolutionSession struct {
+	tileReadLease   *actorTileReadLease
 	tileReadRoot    *State
 	tileReadBlocked bool
-	tileReadLease   *actorTileReadLease
+	ownsEndHandoff  bool
 	state           *State
 	runtime         *rules.RuntimeRules
 	sources         Sources

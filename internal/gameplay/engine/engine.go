@@ -2369,6 +2369,12 @@ func cloneStateForNormalization(state State) State {
 }
 
 func normalizeState(state *State) error {
+	return normalizeStateWithTileSort(state, true)
+}
+
+// A retained physical root may omit sorting only after its owner proved strict
+// ID order. Every codec/normalization step for the remaining graph still runs.
+func normalizeStateWithTileSort(state *State, sortTiles bool) error {
 	if err := normalizeNativeLifecycleRules(state); err != nil {
 		return err
 	}
@@ -2376,7 +2382,9 @@ func normalizeState(state *State) error {
 		sortNontrivialStateSlice(state.AIControl.Players, func(i, j int) bool { return state.AIControl.Players[i].PlayerID < state.AIControl.Players[j].PlayerID })
 	}
 	sortNontrivialStateSlice(state.Overlays, func(i, j int) bool { return state.Overlays[i].ID < state.Overlays[j].ID })
-	sortNontrivialStateSlice(state.Tiles, func(i, j int) bool { return state.Tiles[i].ID < state.Tiles[j].ID })
+	if sortTiles {
+		sortNontrivialStateSlice(state.Tiles, func(i, j int) bool { return state.Tiles[i].ID < state.Tiles[j].ID })
+	}
 	sortNontrivialStateSlice(state.Units, func(i, j int) bool { return state.Units[i].ID < state.Units[j].ID })
 	sortNontrivialStateSlice(state.Cities, func(i, j int) bool { return state.Cities[i].ID < state.Cities[j].ID })
 	sortNontrivialStateSlice(state.Armies, func(i, j int) bool { return state.Armies[i].ID < state.Armies[j].ID })
