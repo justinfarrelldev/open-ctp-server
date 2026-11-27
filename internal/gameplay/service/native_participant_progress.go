@@ -51,6 +51,9 @@ func projectedNativePolicy(ctx context.Context, state engine.State) engine.Proje
 		if input, ok := countryHeaderFactoryInput(ctx, actual, request); ok {
 			return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
 		}
+		if input, ok := countryChooserFactoryInput(ctx, actual, request); ok {
+			return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
+		}
 		if input, ok := sliderFactoryInput(ctx, actual, request); ok {
 			return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
 		}

@@ -1400,10 +1400,6 @@ func governmentActions(projection Projection, playerID string) []ActionProjectio
 	if projection.Rules == nil || projection.Diplomacy == nil {
 		return nil
 	}
-	known := []string(nil)
-	if projection.Research != nil {
-		known = projection.Research.Advances
-	}
 	actions := make([]ActionProjection, 0)
 	currentSciencePercent := 100
 	if projection.Diplomacy.SciencePercent != nil {
@@ -1443,6 +1439,14 @@ func governmentActions(projection Projection, playerID string) []ActionProjectio
 	}
 	actions = append(actions, socialPolicyAction(projection, playerID))
 	actions = appendReadinessActions(actions, playerID, projection.Diplomacy.Readiness)
+	return appendGovernmentAdoptions(actions, projection, playerID)
+}
+
+func appendGovernmentAdoptions(actions []ActionProjection, projection Projection, playerID string) []ActionProjection {
+	known := []string(nil)
+	if projection.Research != nil {
+		known = projection.Research.Advances
+	}
 	for _, government := range projection.Rules.Governments {
 		if government.ID == "" || government.ID == projection.Diplomacy.GovernmentID || !advanceSatisfied(known, government.EnableAdvanceID) {
 			continue
