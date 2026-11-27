@@ -116,7 +116,7 @@ func (s *nativeSourceResolutionSession) runTradeEvent() error {
 		}
 		result.Status, result.RouteID = "created", id
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	if len(state.NativeTradeRoutes.EventOutcomes) >= maxNativeTradeEventOutcomes {
@@ -129,7 +129,7 @@ func (s *nativeSourceResolutionSession) runTradeEvent() error {
 	if err := trial.finishCurrentSourceEvent(); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	*s.state = *state

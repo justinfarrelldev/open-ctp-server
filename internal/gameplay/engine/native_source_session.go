@@ -14,15 +14,17 @@ import (
 // receive one. Source leaves may have transient CityData-constructor population0
 // inside this trial; public validation/publication remains at quiescence.
 type nativeSourceResolutionSession struct {
-	tileReadLease *actorTileReadLease
-	state         *State
-	runtime       *rules.RuntimeRules
-	sources       Sources
-	ctx           context.Context
-	purpose       nativeParticipantProgressPurpose
-	command       *Command
-	actor         string
-	processing    bool
+	tileReadRoot    *State
+	tileReadBlocked bool
+	tileReadLease   *actorTileReadLease
+	state           *State
+	runtime         *rules.RuntimeRules
+	sources         Sources
+	ctx             context.Context
+	purpose         nativeParticipantProgressPurpose
+	command         *Command
+	actor           string
+	processing      bool
 	// Installed only around an explicitly closed callback. Dispatcher ingress
 	// and external continuations do not receive this writer scope.
 	dispatchAdmission *closedDispatchAdmission
@@ -55,17 +57,25 @@ const (
 // Root availability only, not callback/body/work-CAS/factory admission. Keep
 // this callback-free so a borrowed Err cannot invalidate roots after the check.
 func (s *nativeSourceResolutionSession) checkRoots() error {
+	s.observeTileReadScope()
 	if s == nil || s.state == nil || s.ctx == nil || s.runtime == nil || s.runtime.ContentHash != s.state.Rules.ContentHash || s.purpose != nativeParticipantExecute && s.purpose != nativeParticipantReadPlan && s.purpose != nativeParticipantConstructCity || s.state.NativeSourcePreflight || s.sources.nativePreflight || s.runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || s.state.NativeSourceTurn == nil || s.state.NativeSourceTurn.Events == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	return nil
 }
 
+// A borrowed context may mutate or rebind its session from Err, including in
+// a delegated kernel. Interrupt the lexical scope BEFORE lending it control.
+func (s *nativeSourceResolutionSession) pollContext() error {
+	s.observeTileReadScope()
+	return s.ctx.Err()
+}
+
 func (s *nativeSourceResolutionSession) check() error {
 	if err := s.checkRoots(); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	return s.checkRoots()
@@ -130,7 +140,7 @@ func (s *nativeSourceResolutionSession) insertBatchWithClone(where nativeSourceE
 	}
 	owned := make([]NativeSourceEvent, len(events))
 	for n, event := range events {
-		if err := s.ctx.Err(); err != nil {
+		if err := s.pollContext(); err != nil {
 			return err
 		}
 		if event.Serial != 0 || event.Callback != "" || event.CallbackOrdinal != 0 || event.CallbackFrameGeneration != 0 {
@@ -170,7 +180,7 @@ func (s *nativeSourceResolutionSession) insertBatchWithClone(where nativeSourceE
 	if err := validateNativeSourceEvents(candidate, s.runtime); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	// Keep argument reads live through the final borrowed poll. Detach the
@@ -231,5 +241,8 @@ func (s *nativeSourceResolutionSession) trialWithState(next State) *nativeSource
 		}
 	}
 	clone.state = &next
+	if clone.tileReadLease != nil {
+		clone.bindTileReadLease(clone.tileReadLease)
+	}
 	return &clone
 }

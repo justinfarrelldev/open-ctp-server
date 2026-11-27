@@ -127,7 +127,7 @@ func addBarbariansAtRound(state *State, centerID string, fromHut bool, round int
 	var tried [8]bool
 	for attempts := 0; attempts < 8 && count < wanted; attempts++ {
 		if annual != nil {
-			if err := annual.ctx.Err(); err != nil {
+			if err := annual.pollContext(); err != nil {
 				return false, err
 			}
 			if state.RetailRNG.Calls == math.MaxUint64 {

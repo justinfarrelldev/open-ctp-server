@@ -56,7 +56,7 @@ func (s *nativeSourceResolutionSession) observedSettleTargets(checkpoint retail.
 	}
 	budgets := []budget{}
 	for _, element := range elements {
-		if err := s.ctx.Err(); err != nil {
+		if err := s.pollContext(); err != nil {
 			return nil, false, err
 		}
 		definition, known := program.Record("Goal", element.GoalID)
@@ -81,7 +81,7 @@ func (s *nativeSourceResolutionSession) observedSettleTargets(checkpoint retail.
 	// desired goal it cannot contribute anything: do not prepare a whole world
 	// or query irrelevant unknown coefficients/settler flags just to discard it.
 	if len(budgets) == 0 {
-		return inputs, true, s.ctx.Err()
+		return inputs, true, s.pollContext()
 	}
 	if s.state.NativePhysicalOrder == nil || s.runtime.Movement.SettlementScoreVersion != rules.CellSettlementScoreVersion || !s.runtime.Movement.Configured {
 		return nil, false, nil
@@ -117,7 +117,7 @@ func (s *nativeSourceResolutionSession) observedSettleTargets(checkpoint retail.
 			}
 		}
 		for _, target := range selected.Targets {
-			if err := s.ctx.Err(); err != nil {
+			if err := s.pollContext(); err != nil {
 				return nil, false, err
 			}
 			if room <= 0 {
@@ -134,7 +134,7 @@ func (s *nativeSourceResolutionSession) observedSettleTargets(checkpoint retail.
 			room--
 		}
 	}
-	return inputs, true, s.ctx.Err()
+	return inputs, true, s.pollContext()
 }
 
 // An old goal can survive until BeginScheduler, after today's target callback.

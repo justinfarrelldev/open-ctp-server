@@ -43,11 +43,12 @@ func (s *nativeSourceResolutionSession) callbackTrialWithCopy(load func(State) (
 	}
 	trial := *s
 	trial.state, trial.runtime = owned, actual
+	trial.bindTileReadLease(trial.tileReadLease)
 	if err = s.check(); err != nil {
 		return nil, nil, err
 	}
 	check := func() error {
-		if err := s.ctx.Err(); err != nil {
+		if err := s.pollContext(); err != nil {
 			return err
 		}
 		if err := s.checkRoots(); err != nil {
@@ -120,7 +121,15 @@ func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody,
 			if !s.canUseActorSavepoint() {
 				return fork.copyFields(state)
 			}
-			return s.copyTileFields(state, nil, fork.copyFields)
+			if fork == nil {
+				return s.copyTileReadFields(state)
+			}
+			next, err := s.copyTileFields(state, nil, copyOwnedStateFields)
+			fork.fixed, fork.publishedCopy = false, false
+			if err == nil && s.tileReadLease.matches(&s.sources.actorWriter.tiles, next.Tiles) && samePhasePolicyRemainder(state, next) {
+				fork.fixed, fork.publishedCopy = true, true
+			}
+			return next, err
 		}
 	}
 	var trial *nativeSourceResolutionSession

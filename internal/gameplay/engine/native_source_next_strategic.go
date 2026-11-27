@@ -80,7 +80,7 @@ func (session *nativeSourceResolutionSession) nextStrategicPolicy(step *privateO
 	if err := validateNativeDiplomaticParticipants(candidate); err != nil {
 		return err
 	}
-	if err := session.ctx.Err(); err != nil {
+	if err := session.pollContext(); err != nil {
 		return err
 	}
 	state.NativeDiplomacy, state.NativeSourceTurn, state.Nations = candidate.NativeDiplomacy, candidate.NativeSourceTurn, candidate.Nations

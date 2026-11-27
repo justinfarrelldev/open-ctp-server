@@ -37,7 +37,7 @@ func (session *nativeSourceResolutionSession) checkRoadPriorities() (bool, error
 	if err := session.callbackDispatchAdmission().ordinal(&candidate, NativeSourceCallbackBeginGaia); err != nil {
 		return false, err
 	}
-	if err := session.ctx.Err(); err != nil {
+	if err := session.pollContext(); err != nil {
 		return false, err
 	}
 	s.NativeSourceTurn = candidate.NativeSourceTurn

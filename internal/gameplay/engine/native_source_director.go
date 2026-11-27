@@ -525,7 +525,7 @@ func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent(read callback
 	if err := validateNativeDiplomaticParticipants(*trial.state); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	if err := s.check(); err != nil {
@@ -576,6 +576,7 @@ func (s *nativeSourceResolutionSession) publishDirectorTrial(before directorWorl
 		return ErrNativeSourceFrameUnavailable
 	}
 	ctx := s.ctx
+	s.observeTileReadScope()
 	if err := ctx.Err(); err != nil {
 		return err
 	}

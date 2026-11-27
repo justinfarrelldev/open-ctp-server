@@ -26,7 +26,7 @@ func (s *nativeSourceResolutionSession) observedMiscTargets(chokes, huts bool) (
 	remembered := map[string]bool{}
 	if huts {
 		for _, seen := range s.state.Fog {
-			if err := s.ctx.Err(); err != nil {
+			if err := s.pollContext(); err != nil {
 				return nil, err
 			}
 			if seen.PlayerID != s.actor || visible[seen.TileID] || seen.Ruin == nil || !*seen.Ruin {
@@ -59,7 +59,7 @@ func (s *nativeSourceResolutionSession) observedMiscTargets(chokes, huts bool) (
 	}
 	if prepared != nil {
 		for _, overlay := range s.state.Overlays {
-			if err := s.ctx.Err(); err != nil {
+			if err := s.pollContext(); err != nil {
 				return nil, err
 			}
 			if !visible[overlay.TileID] || overlay.Remaining > 0 {
@@ -76,7 +76,7 @@ func (s *nativeSourceResolutionSession) observedMiscTargets(chokes, huts bool) (
 	cells := []retail.ChokeObservedCell{}
 	facts := map[[2]int]retail.MapGoalMiscObservation{}
 	for _, tile := range s.state.Tiles {
-		if err := s.ctx.Err(); err != nil {
+		if err := s.pollContext(); err != nil {
 			return nil, err
 		}
 		current := visible[tile.ID]
@@ -142,7 +142,7 @@ func (s *nativeSourceResolutionSession) observedMiscTargets(chokes, huts bool) (
 		}
 		return result[i].Y < result[j].Y
 	})
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return nil, err
 	}
 	return result, nil

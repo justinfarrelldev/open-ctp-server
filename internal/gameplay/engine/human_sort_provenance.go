@@ -322,7 +322,7 @@ func (s *nativeSourceResolutionSession) observeNativeSourceHumanSort(ref NativeS
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}
-	return cloneNativeSourceHumanSortProvenance(p), s.ctx.Err()
+	return cloneNativeSourceHumanSortProvenance(p), s.pollContext()
 }
 
 // Projection only for pure routing/math. It deliberately has NO event queue,

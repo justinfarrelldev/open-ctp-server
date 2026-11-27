@@ -55,7 +55,7 @@ func (session *nativeSourceResolutionSession) completeSliders(kind NativeSourceC
 	if err := advanceNativeSourceSliders(&candidate, session.actor, kind); err != nil {
 		return err
 	}
-	if err := session.ctx.Err(); err != nil {
+	if err := session.pollContext(); err != nil {
 		return err
 	}
 	session.state.NativeSourceTurn = candidate.NativeSourceTurn
@@ -107,7 +107,7 @@ func (session *nativeSourceResolutionSession) sliderPolicy() (*NativeParticipant
 	if err != nil {
 		return nil, false, err
 	}
-	if err := session.ctx.Err(); err != nil {
+	if err := session.pollContext(); err != nil {
 		return nil, false, err
 	}
 	switch admitted.disposition {

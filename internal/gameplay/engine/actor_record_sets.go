@@ -61,7 +61,7 @@ func (s *nativeSourceResolutionSession) recordCallbackTrial(writes actorBranches
 func (s *nativeSourceResolutionSession) copyActorRecordCallbackFields(state State, writes actorBranches, records actorRecordSet) (State, error) {
 	if s.canUseActorSavepoint() {
 		next, lease, err := s.sources.actorWriter.recordSavepoint(state, writes, records, s.tileReadLease)
-		s.tileReadLease = lease
+		s.bindTileReadLease(lease)
 		if err == nil {
 			return next, nil
 		}

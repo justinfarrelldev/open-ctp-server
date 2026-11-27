@@ -282,7 +282,7 @@ func (s *nativeSourceResolutionSession) runSupportEvent(read callbackInputRead) 
 	if err := validateNativeSourceSupport(*trial.state, *n, s.runtime); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	if err := s.checkRoots(); err != nil {

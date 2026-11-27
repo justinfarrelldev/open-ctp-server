@@ -62,7 +62,7 @@ func (s *nativeSourceResolutionSession) applyMapBirthDiscovery(unit *Unit, funde
 	wakeByViewer := map[uint32]string{}
 	wakeArmies := map[string]bool{}
 	apply := func(actor, kind, tileID, sleepingArmy string, vision *NativeUnitVision, city *City) error {
-		if err := s.ctx.Err(); err != nil {
+		if err := s.pollContext(); err != nil {
 			return err
 		}
 		tile, known := tiles[tileID]

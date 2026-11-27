@@ -175,7 +175,7 @@ func (s *nativeSourceResolutionSession) runMakePopEvent() error {
 	if err := trial.finishCurrentSourceEvent(); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	// Last borrowed callback has returned. Recheck the original world/runtime

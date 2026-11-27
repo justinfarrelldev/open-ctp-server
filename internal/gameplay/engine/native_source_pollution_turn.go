@@ -44,7 +44,7 @@ func (s *nativeSourceResolutionSession) runPollutionTurnEvent(read callbackInput
 	if err := trial.finishCurrentSourceEvent(); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	// Preserve borrowed ordinary ecology root, as the shared scalar callback does.

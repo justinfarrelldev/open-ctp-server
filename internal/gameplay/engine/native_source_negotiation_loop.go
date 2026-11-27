@@ -515,7 +515,7 @@ func (s *nativeSourceResolutionSession) finishNativeNegotiationEvent() error {
 	}
 	callbacks := nativeNegotiationCallbacks(current.Kind, s.runtime)
 	for _, callback := range callbacks[current.CallbackOrdinal+1:] {
-		if err := trial.ctx.Err(); err != nil {
+		if err := trial.pollContext(); err != nil {
 			return err
 		}
 		if err := enterNativeSourceCallback(trial.state, callback); err != nil {

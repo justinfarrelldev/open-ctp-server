@@ -55,13 +55,13 @@ func (s *nativeSourceResolutionSession) runBuildingSaleEvent() error {
 			}
 		}
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	if err := trial.finishCurrentSourceEvent(); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	*s.state = *trial.state

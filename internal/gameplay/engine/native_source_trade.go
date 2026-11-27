@@ -159,7 +159,7 @@ func (session *nativeSourceResolutionSession) checkGoodsTrade() (bool, error) {
 	if err := session.callbackDispatchAdmission().ordinal(&candidate, NativeSourceCallbackSettleTargets); err != nil {
 		return false, err
 	}
-	if err := session.ctx.Err(); err != nil {
+	if err := session.pollContext(); err != nil {
 		return false, err
 	}
 	s.Nations = candidate.Nations

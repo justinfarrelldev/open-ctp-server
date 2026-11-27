@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"reflect"
 	"slices"
 )
@@ -13,12 +14,16 @@ type actorTileJournal struct {
 	base        []Tile
 	changed     map[int]Tile
 	initialized bool
+	epoch       *actorTileEpoch
 }
 
 // A lease is passed only along the private synchronous session that declared
 // its tile branch read-only. It is not recovered from pointer identity, State,
 // revision or serialized data. Unknown copies and borrowed ingress revoke it.
+type actorTileEpoch struct{ marker byte }
+
 type actorTileReadLease struct {
+	epoch *actorTileEpoch
 	owner *actorTileJournal
 	tiles []Tile
 }
@@ -26,11 +31,29 @@ type actorTileReadLease struct {
 func (s *nativeSourceResolutionSession) revokeTileReadLease() {
 	if s != nil {
 		s.tileReadLease = nil
+		s.tileReadRoot = nil
 	}
 }
+func (s *nativeSourceResolutionSession) observeTileReadScope() {
+	if s == nil {
+		return
+	}
+	if s.ctx != context.Background() || s.tileReadRoot != nil && s.tileReadRoot != s.state {
+		s.tileReadBlocked = true
+		s.revokeTileReadLease()
+	}
+}
+func (s *nativeSourceResolutionSession) bindTileReadLease(lease *actorTileReadLease) {
+	if s.tileReadBlocked {
+		s.revokeTileReadLease()
+		return
+	}
+	s.tileReadLease, s.tileReadRoot = lease, s.state
+}
+func (j *actorTileJournal) interrupt() { j.epoch = &actorTileEpoch{} }
 
 func (l *actorTileReadLease) matches(owner *actorTileJournal, tiles []Tile) bool {
-	return l != nil && l.owner == owner && len(l.tiles) == len(tiles) && cap(l.tiles) == cap(tiles) && (l.tiles == nil) == (tiles == nil) && (len(tiles) == 0 || &l.tiles[0] == &tiles[0])
+	return l != nil && l.owner == owner && l.epoch == owner.epoch && len(l.tiles) == len(tiles) && cap(l.tiles) == cap(tiles) && (l.tiles == nil) == (tiles == nil) && (len(tiles) == 0 || &l.tiles[0] == &tiles[0])
 }
 func (j *actorTileJournal) fork(live []Tile, writes []int, all bool, lease *actorTileReadLease) ([]Tile, *actorTileReadLease, error) {
 	if !all && len(writes) == 0 && lease.matches(j, live) {
@@ -44,7 +67,7 @@ func (j *actorTileJournal) fork(live []Tile, writes []int, all bool, lease *acto
 	if err != nil || len(writes) > 0 {
 		return next, nil, err
 	}
-	return next, &actorTileReadLease{j, next}, nil
+	return next, &actorTileReadLease{epoch: j.epoch, owner: j, tiles: next}, nil
 }
 
 func copyActorTiles(tiles []Tile) ([]Tile, error) {
@@ -118,7 +141,9 @@ func (s *nativeSourceResolutionSession) copyTileFields(state State, writes []int
 	rest.Tiles = nil
 	next, err := fields(rest)
 	if err == nil {
-		next.Tiles, s.tileReadLease, err = s.sources.actorWriter.tiles.fork(state.Tiles, writes, false, s.tileReadLease)
+		var lease *actorTileReadLease
+		next.Tiles, lease, err = s.sources.actorWriter.tiles.fork(state.Tiles, writes, false, s.tileReadLease)
+		s.bindTileReadLease(lease)
 	}
 	if err != nil {
 		s.revokeTileReadLease()

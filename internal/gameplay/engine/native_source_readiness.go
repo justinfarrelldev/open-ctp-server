@@ -49,7 +49,7 @@ func (session *nativeSourceResolutionSession) completeAdmittedEconomicCallback(n
 	if err := enterSourceCallbackWithAdmission(&candidate, next, frameAlreadyAdmitted); err != nil {
 		return err
 	}
-	if err := session.ctx.Err(); err != nil {
+	if err := session.pollContext(); err != nil {
 		return err
 	}
 	session.state.NativeSourceTurn = candidate.NativeSourceTurn
@@ -61,7 +61,7 @@ func (session *nativeSourceResolutionSession) completeReadiness() error {
 	if err := advanceNativeSourceReadiness(&candidate, session.actor); err != nil {
 		return err
 	}
-	if err := session.ctx.Err(); err != nil {
+	if err := session.pollContext(); err != nil {
 		return err
 	}
 	session.state.NativeSourceTurn = candidate.NativeSourceTurn
@@ -95,7 +95,7 @@ func (session *nativeSourceResolutionSession) readinessPolicy() (*NativeParticip
 	if err != nil {
 		return nil, false, err
 	}
-	if err := session.ctx.Err(); err != nil {
+	if err := session.pollContext(); err != nil {
 		return nil, false, err
 	}
 	switch admitted.disposition {

@@ -72,7 +72,7 @@ func (s *nativeSourceResolutionSession) runEarlyPlayerEvent(read callbackInputRe
 	}
 	// No Move/probe/RNG/gameplay body is claimed for a legacy portal. This is the
 	// source's genuine fresh NULL branch; Patience's body is literally empty.
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	if err := s.finishEmptyEnteredEvent(entered); err != nil {

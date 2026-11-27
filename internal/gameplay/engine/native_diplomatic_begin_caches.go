@@ -209,7 +209,7 @@ func (session *nativeSourceResolutionSession) prepareDiplomaticPolicies(step *pr
 	if err := validateNativeDiplomaticParticipants(candidate); err != nil {
 		return err
 	}
-	if err := session.ctx.Err(); err != nil {
+	if err := session.pollContext(); err != nil {
 		return err
 	}
 	session.state.NativeDiplomacy, session.state.NativeSourceTurn = candidate.NativeDiplomacy, candidate.NativeSourceTurn

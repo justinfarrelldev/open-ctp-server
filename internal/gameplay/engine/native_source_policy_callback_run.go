@@ -11,7 +11,7 @@ func (s *nativeSourceResolutionSession) advancePolicyCallbacks(trial *nativeSour
 	uninterrupted := s.ctx == context.Background() && trial.ctx == context.Background()
 	admission := frameNeedsAdmission
 	for i, callback := range callbacks {
-		if err := s.ctx.Err(); err != nil {
+		if err := s.pollContext(); err != nil {
 			return err
 		}
 		prior := trial.state.NativeSourceTurn

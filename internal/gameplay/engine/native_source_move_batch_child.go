@@ -93,8 +93,8 @@ func (s *nativeSourceResolutionSession) preferBatchChild(sch *retail.Schedule, w
 			}
 			_, _, err = nativeSourceBatchTask(s.ctx, *s.state, s.actor, goals, t, s.runtime)
 			if err != errNativeBatchChildOrder {
-				if s.ctx.Err() != nil {
-					return nil, s.ctx.Err()
+				if s.pollContext() != nil {
+					return nil, s.pollContext()
 				}
 				continue
 			}

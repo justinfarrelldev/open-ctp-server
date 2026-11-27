@@ -180,18 +180,18 @@ func (s *nativeSourceResolutionSession) evaluateNativeSourceSettlementGoal(bound
 	}
 	sight := frame.sightFor(s.ctx, *s.state, s.actor)
 	if !nativeObservedFoundingSite(*s.state, sight, s.actor, target) {
-		return nil, true, s.ctx.Err()
+		return nil, true, s.pollContext()
 	}
 	land, known := nativeSettlementTerrainDomain(effectiveTerrainAtTile(*s.state, target), s.runtime)
 	if !known || land != (definition.Targets == retail.GoalTargetSettleLand) {
-		return nil, true, s.ctx.Err()
+		return nil, true, s.pollContext()
 	}
 	if retail.SettlementExcludedByCurrentCity(frame.SettlementObservation, goal.X, goal.Y) {
-		return nil, true, s.ctx.Err()
+		return nil, true, s.pollContext()
 	}
 	evaluation, err := s.observeNativeSourceSettlementEvaluation(boundsRead, ref, goal, definition, frame)
 	if errors.Is(err, errNativeSettlementSiteUnscored) {
-		return nil, true, s.ctx.Err()
+		return nil, true, s.pollContext()
 	}
 	return evaluation, false, err
 }
@@ -199,7 +199,7 @@ func (s *nativeSourceResolutionSession) evaluateNativeSourceSettlementGoal(bound
 // Called only by the source BeginScheduler PRIMARY on an owned trial. Uses
 // retained Map output and current authorized settlement/choke facts.
 func (s *nativeSourceResolutionSession) observeNativeSourceSettlementEvaluation(boundsRead *goalBoundsRead, ref NativeSourceCallbackReference, goal NativeSourceGoal, definition goalpolicy.OriginalGoalPolicy, frame nativeSettlementCapture) (*NativeSourceGoalEvaluation, error) {
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return nil, err
 	}
 	if !nativeSourceSettlementGoalKind(definition.Targets) {

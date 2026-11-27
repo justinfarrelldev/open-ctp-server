@@ -34,7 +34,7 @@ func (s *nativeSourceResolutionSession) bindNativeSourceHumanSortEvent(ref Nativ
 		return err
 	}
 	sum := sha256.Sum256(raw)
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	w.HumanSort.Checkpoint, w.HumanSort.Digest = freezePassCheckpoint(raw), hex.EncodeToString(sum[:])

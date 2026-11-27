@@ -152,7 +152,7 @@ func (s *nativeSourceResolutionSession) runEconomyCallback(kind NativeSourceCall
 	if err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	if err := s.checkRoots(); err != nil {

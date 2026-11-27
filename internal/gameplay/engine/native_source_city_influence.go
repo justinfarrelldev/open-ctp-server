@@ -92,7 +92,7 @@ func (s *nativeSourceResolutionSession) runCityInfluenceChangedEvent() error {
 	if err := trial.finishCurrentSourceEvent(); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	after, err := nativeWorldRuntimeSnapshot(*s.state, s.runtime)

@@ -569,7 +569,7 @@ func (s *nativeSourceResolutionSession) drainNativeProposalNotifications() error
 				// Negotiation entry changes only the owned header. Restore the same
 				// head for the regular sender dispatcher to arbitrate and admit.
 				s.state.NativeSourceTurn = before
-				return s.ctx.Err()
+				return s.pollContext()
 			}
 		}
 		if err := run(); err != nil {

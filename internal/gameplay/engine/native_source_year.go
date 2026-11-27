@@ -85,7 +85,7 @@ func (s *nativeSourceResolutionSession) endNativeSourceWorldRound(ref NativeSour
 	if total < math.MinInt32 || total > math.MaxInt32 {
 		return fmt.Errorf("source EndRound pollution overflow")
 	}
-	if err = s.ctx.Err(); err != nil {
+	if err = s.pollContext(); err != nil {
 		return err
 	}
 	next := cloneNativeWorldPollution(world)

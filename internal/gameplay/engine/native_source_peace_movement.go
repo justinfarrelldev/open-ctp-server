@@ -51,7 +51,7 @@ func (s *nativeSourceResolutionSession) runPeaceMovementEvent(read callbackInput
 	if err := validateNativeNationEconomy(candidate, *nation, s.runtime); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	trial := *s
@@ -59,7 +59,7 @@ func (s *nativeSourceResolutionSession) runPeaceMovementEvent(read callbackInput
 	if err := trial.finishCurrentSourceEvent(); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	*s.state = candidate

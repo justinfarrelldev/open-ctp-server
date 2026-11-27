@@ -147,6 +147,7 @@ func copyActorSavepointFields(rest State, shared actorBranches) (State, error) {
 }
 
 func (s *nativeSourceResolutionSession) canUseActorSavepoint() bool {
+	s.observeTileReadScope()
 	if s == nil || s.sources.actorWriter == nil || s.ctx != context.Background() || !s.processing || s.checkRoots() != nil || s.state.NativePhysicalOrderError != nil {
 		return false
 	}
@@ -160,7 +161,7 @@ func (s *nativeSourceResolutionSession) actorRecordSavepoint(writes actorBranche
 		return State{}, false
 	}
 	next, lease, err := s.sources.actorWriter.recordSavepoint(*s.state, writes, records, s.tileReadLease)
-	s.tileReadLease = lease
+	s.bindTileReadLease(lease)
 	if err != nil {
 		return State{}, false
 	}

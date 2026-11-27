@@ -288,7 +288,7 @@ func (s *nativeSourceResolutionSession) retireNativeSourcePlayer(ref NativeSourc
 	n.NativeEconomy.PlayerDeath.Removed = &ref
 	eliminated, _ := playerByID(state, p.ID)
 	eliminated.Lifecycle, eliminated.TakeoverPending = PlayerLeft, false
-	return s.ctx.Err()
+	return s.pollContext()
 }
 
 func nativeSourceSoleSurvivor(state State) string {

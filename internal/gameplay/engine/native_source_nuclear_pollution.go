@@ -57,7 +57,7 @@ func (s *nativeSourceResolutionSession) addNuclearPollution(centerID string) err
 	if err := queued.insertBatch(nativeSourceAfterCurrent, events); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	if s.nuclearPollutionApplied == nil {

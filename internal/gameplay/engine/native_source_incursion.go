@@ -223,7 +223,7 @@ func (session *nativeSourceResolutionSession) computeIncursionPermissions(step *
 	if err := validateNativeDiplomaticParticipants(candidate); err != nil {
 		return false, err
 	}
-	if err := session.ctx.Err(); err != nil {
+	if err := session.pollContext(); err != nil {
 		return false, err
 	}
 	s.NativeDiplomacy, s.NativeSourceTurn = candidate.NativeDiplomacy, candidate.NativeSourceTurn

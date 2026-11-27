@@ -571,7 +571,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 		previousFog = nil
 		readExplore := previousExplore
 		previousExplore = nil
-		if err := s.ctx.Err(); err != nil {
+		if err := s.pollContext(); err != nil {
 			return err
 		}
 		definition, known := policies.Goal(goal.TypeID)

@@ -30,7 +30,7 @@ func (s *nativeSourceResolutionSession) checkExploreTargets() (bool, error) {
 	inputs := []NativeSourcePositionGoal{}
 	var explored map[[2]int]bool
 	for _, element := range elements {
-		if err := s.ctx.Err(); err != nil {
+		if err := s.pollContext(); err != nil {
 			return false, err
 		}
 		definition, known := program.Record("Goal", element.GoalID)
@@ -101,7 +101,7 @@ func (s *nativeSourceResolutionSession) checkExploreTargets() (bool, error) {
 		}
 		for x := 0; x < width; x += 5 {
 			for y := 0; y < height; y += 5 {
-				if err := s.ctx.Err(); err != nil {
+				if err := s.pollContext(); err != nil {
 					return false, err
 				}
 				if !explored[[2]int{x, y}] {
@@ -123,7 +123,7 @@ func (s *nativeSourceResolutionSession) checkExploreTargets() (bool, error) {
 	if err := s.callbackDispatchAdmission().ordinal(&candidate, NativeSourceCallbackMiscTargets); err != nil {
 		return false, err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return false, err
 	}
 	s.state.NativeSourceTurn = candidate.NativeSourceTurn

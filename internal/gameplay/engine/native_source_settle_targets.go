@@ -34,7 +34,7 @@ func (s *nativeSourceResolutionSession) checkSettleTargets() (bool, error) {
 	if err := s.callbackDispatchAdmission().ordinal(&candidate, NativeSourceCallbackExploreTargets); err != nil {
 		return false, err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return false, err
 	}
 	s.state.NativeSourceTurn = candidate.NativeSourceTurn

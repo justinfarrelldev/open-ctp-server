@@ -31,7 +31,7 @@ func (s *nativeSourceResolutionSession) queueUnsupportedCityExports(city *City, 
 	}
 	var dead []NativeSourceEvent
 	for _, id := range ids {
-		if err := s.ctx.Err(); err != nil {
+		if err := s.pollContext(); err != nil {
 			return err
 		}
 		route, found := tradeRouteByID(s.state, id)

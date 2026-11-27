@@ -35,7 +35,7 @@ func (s *nativeSourceResolutionSession) checkMiscTargets() (bool, error) {
 	}
 	families := []family{}
 	for _, element := range elements {
-		if err := s.ctx.Err(); err != nil {
+		if err := s.pollContext(); err != nil {
 			return false, err
 		}
 		definition, known := program.Record("Goal", element.GoalID)
@@ -86,7 +86,7 @@ func (s *nativeSourceResolutionSession) checkMiscTargets() (bool, error) {
 		}
 		for _, f := range families {
 			for _, fact := range facts {
-				if err := s.ctx.Err(); err != nil {
+				if err := s.pollContext(); err != nil {
 					return false, err
 				}
 				for _, contributes := range []bool{f.choke && fact.Choke, f.hut && fact.Hut} {
@@ -120,7 +120,7 @@ func (s *nativeSourceResolutionSession) checkMiscTargets() (bool, error) {
 	if err := s.callbackDispatchAdmission().ordinal(&candidate, NativeSourceCallbackBeginSales); err != nil {
 		return false, err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return false, err
 	}
 	s.state.NativeSourceTurn = candidate.NativeSourceTurn

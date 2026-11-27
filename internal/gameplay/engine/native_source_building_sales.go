@@ -72,7 +72,7 @@ func (s *nativeSourceResolutionSession) checkBeginSales() (bool, error) {
 	if err := trial.finishCurrentSourceEvent(); err != nil {
 		return false, err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return false, err
 	}
 	*s.state = *trial.state

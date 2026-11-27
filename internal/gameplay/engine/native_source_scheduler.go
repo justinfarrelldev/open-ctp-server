@@ -529,7 +529,7 @@ func (s *nativeSourceResolutionSession) appendSourcePositionGoals(read targetCal
 	}
 	registry := candidate.NativeSourceTurn.Scheduler
 	for _, input := range inputs {
-		if err := s.ctx.Err(); err != nil {
+		if err := s.pollContext(); err != nil {
 			return err
 		}
 		definition, known := nativePositionGoalDefinition(program, input.TypeID, ref.Callback)
@@ -545,7 +545,7 @@ func (s *nativeSourceResolutionSession) appendSourcePositionGoals(read targetCal
 	if err := validator.validateSchedulerAfterSlotWrites(changed); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	s.state.NativeSourceTurn = candidate.NativeSourceTurn

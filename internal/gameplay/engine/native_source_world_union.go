@@ -237,7 +237,7 @@ func (session *nativeSourceResolutionSession) checkWorldUnion(step *privateOrdin
 	if err := validateNativeDiplomaticParticipants(candidate); err != nil {
 		return false, err
 	}
-	if err := session.ctx.Err(); err != nil {
+	if err := session.pollContext(); err != nil {
 		return false, err
 	}
 	*s = candidate

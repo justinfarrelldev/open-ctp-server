@@ -92,7 +92,7 @@ func (s *nativeSourceResolutionSession) runOwnedPhysicalEvent() error {
 			}
 		}
 	}
-	if err := s.ctx.Err(); err != nil {
+	if err := s.pollContext(); err != nil {
 		return err
 	}
 	return s.finishOwnedEvent()
