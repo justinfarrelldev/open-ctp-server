@@ -444,11 +444,14 @@ func (s *nativeSourceResolutionSession) dispatchSourceDirector() error {
 	if err := validateNativeSourceDirector(*s.state, s.runtime); err != nil {
 		return err
 	}
-	before, err := s.captureDirectorGuard()
-	if err != nil {
-		return err
+	var local *nativeSourceResolutionSession
+	item := d.Queue[0]
+	// Even an empty completed traversal may have a Start cause. Only the
+	// non-traversal Director path shares the closed diplomat savepoint.
+	if item.Cause.EventKind == NativeSourceEventStartNegotiations && nativeNegotiationsFor(*s.state, item.Actor) == nil {
+		local = s.closedDiplomatTrial(0, nil)
 	}
-	trial, err := s.cloneActorTrial(0)
+	trial, publish, err := s.directorTrial(local, func() (*nativeSourceResolutionSession, error) { return s.cloneActorTrial(0) })
 	if err != nil {
 		return err
 	}
@@ -468,7 +471,7 @@ func (s *nativeSourceResolutionSession) dispatchSourceDirector() error {
 	if err := s.check(); err != nil {
 		return err
 	}
-	return s.publishDirectorTrial(before, trial.state)
+	return publish()
 }
 
 func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent(read callbackInputRead, fork *phasePolicyFork) error {
@@ -485,11 +488,8 @@ func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent(read callback
 	if err != nil {
 		return err
 	}
-	before, err := s.captureDirectorGuard()
-	if err != nil {
-		return err
-	}
-	trial, err := s.cloneTrialWith(fork)
+	local := s.closedDiplomatTrial(actorDiplomacy, fork)
+	trial, publish, err := s.directorTrial(local, func() (*nativeSourceResolutionSession, error) { return s.cloneTrialWith(fork) })
 	if err != nil {
 		return err
 	}
@@ -531,7 +531,25 @@ func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent(read callback
 	if err := s.check(); err != nil {
 		return err
 	}
-	return s.publishDirectorTrial(before, trial.state)
+	return publish()
+}
+
+// Only a successfully prepared closed trial has no intervening borrower.
+// All other executions retain the original guard-before-copy error order and
+// the Director's extra comparison after its final borrowed poll.
+func (s *nativeSourceResolutionSession) directorTrial(local *nativeSourceResolutionSession, ordinary func() (*nativeSourceResolutionSession, error)) (*nativeSourceResolutionSession, func() error, error) {
+	if local != nil {
+		return local, func() error { *s.state = *local.state; return nil }, nil
+	}
+	before, err := s.captureDirectorGuard()
+	if err != nil {
+		return nil, nil, err
+	}
+	trial, err := ordinary()
+	if err != nil {
+		return nil, nil, err
+	}
+	return trial, func() error { return s.publishDirectorTrial(before, trial.state) }, nil
 }
 
 type directorWorldGuard struct {

@@ -81,13 +81,20 @@ func (s *nativeSourceResolutionSession) runMotivationTrial(uninterrupted bool, r
 	if _, err := read.reference(s, NativeSourceCallbackMotivationFearPollution); err != nil {
 		return err
 	}
-	before, err := captureGuardedWorld(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	trial, err := s.cloneTrialWith(fork)
-	if err != nil {
-		return err
+	// Strategic continuation detaches its own nation header and cursor before
+	// writing. The initial event writes only Diplomacy and the turn frontier.
+	trial := s.closedDiplomatTrial(actorDiplomacy, fork)
+	var guard *guardedWorld
+	if trial == nil {
+		before, err := captureGuardedWorld(*s.state, s.runtime)
+		if err != nil {
+			return err
+		}
+		guard = &before
+		trial, err = s.cloneTrialWith(fork)
+		if err != nil {
+			return err
+		}
 	}
 	if err := s.applyMotivations(trial); err != nil {
 		return err
@@ -100,12 +107,14 @@ func (s *nativeSourceResolutionSession) runMotivationTrial(uninterrupted bool, r
 	if err := s.check(); err != nil {
 		return err
 	}
-	same, err := before.matches(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	if !same {
-		return ErrNativeSourceFrameUnavailable
+	if guard != nil {
+		same, err := guard.matches(*s.state, s.runtime)
+		if err != nil {
+			return err
+		}
+		if !same {
+			return ErrNativeSourceFrameUnavailable
+		}
 	}
 	*s.state = *trial.state
 	return strategyErr
