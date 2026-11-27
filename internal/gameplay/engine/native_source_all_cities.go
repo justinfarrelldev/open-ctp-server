@@ -84,7 +84,7 @@ func (s *nativeSourceResolutionSession) allCitiesInTrial(trial *nativeSourceReso
 	if current == nil || current.Kind != NativeSourceEventBeginAllCities || current.Actor != actor || owned.NativeSourceTurn.Events.SelectedActor != actor || owned.NativeSourceTurn.Events.Pause != "" {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*owned, actor, NativeSourceCallbackBeginAllCities)
+	ref, err := trial.fifoTrialReference(NativeSourceCallbackBeginAllCities)
 	if err != nil {
 		return err
 	}

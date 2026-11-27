@@ -108,7 +108,7 @@ func (s *nativeSourceResolutionSession) runRevoltEvent() error {
 	if err := nativeSourceNonrevoltingInputs(*trial.state, trial.actor, trial.runtime); err != nil {
 		return err
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, s.actor, NativeSourceCallbackAttemptRevolt)
+	ref, err := trial.fifoTrialReference(NativeSourceCallbackAttemptRevolt)
 	if err != nil {
 		return err
 	}

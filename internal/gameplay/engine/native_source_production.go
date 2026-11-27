@@ -73,7 +73,7 @@ func (s *nativeSourceResolutionSession) productionInTrial(trial *nativeSourceRes
 	if event == nil || event.Kind != NativeSourceEventBeginProduction || event.Actor != actor || owned.NativeSourceTurn.Events.SelectedActor != actor || owned.NativeSourceTurn.Events.Pause != "" {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*owned, actor, NativeSourceCallbackBeginProduction)
+	ref, err := trial.fifoTrialReference(NativeSourceCallbackBeginProduction)
 	if err != nil {
 		return err
 	}

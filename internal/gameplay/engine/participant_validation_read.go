@@ -7,10 +7,11 @@ import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 // Borrowed cursors must not cross a write, context poll, factory or public
 // callback. Never store the read on an inspector, session, request or State.
 type participantValidationRead struct {
-	state   *State
-	runtime *rules.RuntimeRules
-	program *rules.OriginalAIProgram
-	actors  map[string]*NativeParticipantCursor
+	slotCertificates *schedulerSlotCertificates
+	state            *State
+	runtime          *rules.RuntimeRules
+	program          *rules.OriginalAIProgram
+	actors           map[string]*NativeParticipantCursor
 }
 
 func (v *participantValidationRead) cursor(actor string) (*NativeParticipantCursor, error) {

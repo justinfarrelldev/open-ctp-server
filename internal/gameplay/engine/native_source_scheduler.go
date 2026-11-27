@@ -240,6 +240,8 @@ func (read *participantValidationRead) validateSchedulerSlots(closed bool, chang
 	}
 	var err error
 	switch {
+	case closed && read.slotCertificates != nil:
+		err = read.slotCertificates.scan(read, &cursors)
 	case closed:
 		err = read.scanClosedDispatchSlots(&cursors)
 	case changed != nil:

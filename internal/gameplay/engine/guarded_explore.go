@@ -72,14 +72,8 @@ func sameGuardExplore(a, b *NativeSourceGoalEvaluation) bool {
 	if b == nil {
 		return false
 	}
-	x, y := *a, *b
-	x.Explore, y.Explore = nil, nil
-	if x == y && equalHistoricalExplore(a.Explore, b.Explore) {
-		// Numeric equality merges -0 and 0, but encoding/json does not.
-		f, g := a.Explore.NeededWitness, b.Explore.NeededWitness
-		if math.Float64bits(f.Attack) == math.Float64bits(g.Attack) && math.Float64bits(f.Defense) == math.Float64bits(g.Defense) && math.Float64bits(f.Ranged) == math.Float64bits(g.Ranged) && math.Float64bits(f.Value) == math.Float64bits(g.Value) && math.Float64bits(f.LandBombard) == math.Float64bits(g.LandBombard) && math.Float64bits(f.WaterBombard) == math.Float64bits(g.WaterBombard) && math.Float64bits(f.AirBombard) == math.Float64bits(g.AirBombard) {
-			return true
-		}
+	if b.Explore != nil && sameTypedExploreEvaluation(a, b) {
+		return true
 	}
 	// A typed mismatch alone is not wire inequality. Leave a failed encoding
 	// in the world so its full snapshot still produces the first marshal error.
@@ -89,4 +83,18 @@ func sameGuardExplore(a, b *NativeSourceGoalEvaluation) bool {
 	}
 	before, err := json.Marshal(a)
 	return err == nil && bytes.Equal(before, actual)
+}
+
+// Both evaluations have Explore rows; no JSON-equivalence fallback here.
+func sameTypedExploreEvaluation(a, b *NativeSourceGoalEvaluation) bool {
+	x, y := *a, *b
+	x.Explore, y.Explore = nil, nil
+	if x == y && equalHistoricalExplore(a.Explore, b.Explore) {
+		// Numeric equality merges -0 and 0, but encoding/json does not.
+		f, g := a.Explore.NeededWitness, b.Explore.NeededWitness
+		if math.Float64bits(f.Attack) == math.Float64bits(g.Attack) && math.Float64bits(f.Defense) == math.Float64bits(g.Defense) && math.Float64bits(f.Ranged) == math.Float64bits(g.Ranged) && math.Float64bits(f.Value) == math.Float64bits(g.Value) && math.Float64bits(f.LandBombard) == math.Float64bits(g.LandBombard) && math.Float64bits(f.WaterBombard) == math.Float64bits(g.WaterBombard) && math.Float64bits(f.AirBombard) == math.Float64bits(g.AirBombard) {
+			return true
+		}
+	}
+	return false
 }

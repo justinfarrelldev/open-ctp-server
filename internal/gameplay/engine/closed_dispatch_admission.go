@@ -16,6 +16,8 @@ import (
 type closedDispatchAdmission struct {
 	session  *nativeSourceResolutionSession
 	admitted *NativeSourceTurnState
+	slotRoot *State
+	slots    *schedulerSlotCertificates
 	producer *schedulerProducerFrontier
 }
 
@@ -23,7 +25,25 @@ func openClosedDispatchAdmission(ctx context.Context, s *nativeSourceResolutionS
 	if ctx != context.Background() || s == nil || s.ctx != context.Background() {
 		return nil
 	}
-	return &closedDispatchAdmission{session: s}
+	a := &closedDispatchAdmission{session: s}
+	if s.canUseActorSavepoint() && !s.sources.actorWriter.tiles.escaped {
+		a.slotRoot, a.slots = s.state, &s.sources.actorWriter.slots
+	}
+	return a
+}
+
+// A detached trial may borrow the dispatcher's read path, but must not
+// re-open an escaped, rebound or replaced ingress writer.
+func (a *closedDispatchAdmission) ownsSlotRead() bool {
+	if a == nil || a.slots == nil {
+		return false
+	}
+	s := a.session
+	if s.state != a.slotRoot || !s.canUseActorSavepoint() || s.sources.actorWriter.tiles.escaped || a.slots != &s.sources.actorWriter.slots {
+		a.slots, a.slotRoot = nil, nil
+		return false
+	}
+	return true
 }
 
 func (a *closedDispatchAdmission) active() bool {
@@ -125,6 +145,9 @@ func (a *closedDispatchAdmission) validateRead(read *participantValidationRead) 
 	}
 	if a.producer != nil {
 		return a.producer.validateRead(read)
+	}
+	if a.ownsSlotRead() {
+		read.slotCertificates = a.slots
 	}
 	return read.validateNativeSourceTurnForClosedDispatch(true)
 }

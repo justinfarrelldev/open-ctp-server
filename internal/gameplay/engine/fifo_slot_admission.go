@@ -1,0 +1,381 @@
+package engine
+
+import (
+	"reflect"
+	"slices"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+)
+
+// The slot validator consumes its own Work but can look up other actors and
+// their initial births. Do not project the rest of the registry away. Retain
+// current proposal, FIFO, physical and participant checks for any unclassified
+// difference; a normalized Work is dirty even at the same revision.
+func fifoTrialSlotWrites(before, next State) (uint32, bool) {
+	old, h := before.NativeSourceTurn, next.NativeSourceTurn
+	if old == nil || h == nil || old.Scheduler == nil || h.Scheduler == nil || len(old.Scheduler.Slots) != rules.OriginalMaxPlayers || len(h.Scheduler.Slots) != rules.OriginalMaxPlayers || before.NativeSourcePreflight || next.NativeSourcePreflight || before.NativePhysicalOrderError != nil || next.NativePhysicalOrderError != nil {
+		return 0, false
+	}
+	a, b := *old, *h
+	a.Scheduler, b.Scheduler = nil, nil
+	var clockDirty uint32
+	if slotClockAdvance(before, next) {
+		clockDirty = generationDependentSlots(old)
+		a.Stage, a.Generation, a.EnteredRevision, a.EnteredSequence = b.Stage, b.Generation, b.EnteredRevision, b.EnteredSequence
+		e, f := *a.Events, *b.Events
+		e.Consumed, e.Current, e.Queue, e.NextSerial = f.Consumed, f.Current, f.Queue, f.NextSerial
+		a.Events = &e
+	}
+	if !sameSlotValue(&a, &b) {
+		return 0, false
+	}
+	var changedActors uint32
+	if !sameSlotAccounts(before, next, &changedActors) || !sameSlotDiplomacy(before, next, &changedActors) {
+		return 0, false
+	}
+	before.Nations, before.Cities = next.Nations, next.Cities
+	before.NativeDiplomacy = next.NativeDiplomacy
+	before.RetailRNG = next.RetailRNG
+	before.NativeSourceTurn, next.NativeSourceTurn = nil, nil
+	if !sameCodecWorld(before, next) {
+		return 0, false
+	}
+	dirty, ok := comparedSlotWork(old.Scheduler, h.Scheduler)
+	next.NativeSourceTurn = h
+	return dirty | clockDirty | combatCursorSlots(next, changedActors), ok
+}
+
+func (s *nativeSourceResolutionSession) fifoTrialReference(kind NativeSourceCallbackKind) (NativeSourceCallbackReference, error) {
+	if a := s.callbackDispatchAdmission(); a.ownsSlotRead() {
+		return s.dispatchReference(kind)
+	}
+	return CurrentNativeSourceCallbackReference(*s.state, s.actor, kind)
+}
+
+// Frozen validator inputs, never supplied to a writer, a policy, or a State
+// read. The codec may change some slots: those slots get no certificate.
+type schedulerSlotCertificates struct {
+	world   *State
+	runtime *rules.RuntimeRules
+	missing uint32
+}
+
+func comparedSlotWork(old, next *NativeSourceSchedulerState) (uint32, bool) {
+	a, b := *old, *next
+	a.Slots, b.Slots = nil, nil
+	if !samePhysicalValue(reflect.ValueOf(&a), reflect.ValueOf(&b)) {
+		return 0, false
+	}
+	var changed uint32
+	for i, x := range old.Slots {
+		y := next.Slots[i]
+		if !sameSlotValue(x.Work, y.Work) || !sameSlotGoals(x.Goals, y.Goals) || !sameSlotGoals(x.NewGoals, y.NewGoals) {
+			changed |= 1 << i
+		}
+		x.Work, y.Work = nil, nil
+		x.Goals, y.Goals, x.NewGoals, y.NewGoals = nil, nil, nil, nil
+		if !samePhysicalValue(reflect.ValueOf(&x), reflect.ValueOf(&y)) {
+			return 0, false
+		}
+	}
+	return changed, true
+}
+func (c *schedulerSlotCertificates) scan(read *participantValidationRead, cursors *schedulerRowCursors) error {
+	state := *read.state
+	if !slotCertificateEligible(state) {
+		return read.scanClosedDispatchSlots(cursors)
+	}
+	state = slotValidationInputs(state)
+	if c.world != nil && rules.EqualRuntimeRules(c.runtime, read.runtime) {
+		if dirty, ok := fifoTrialSlotWrites(*c.world, state); ok {
+			return validateSchedulerWriterSlots(*read.state, read.runtime, dirty|c.missing)
+		}
+	}
+	if err := read.scanClosedDispatchSlots(cursors); err != nil {
+		return err
+	}
+	c.refresh(state, read.runtime)
+	return nil
+}
+
+func slotValidationInputs(state State) State {
+	state.AIObservationTrace = nil
+	// These produced histories are never read by slot validation. In particular
+	// keep physical membership, FOG, city sight and actual work CAS intact.
+	state.RetailRNG, state.Notifications, state.Pollution, state.NativeObserverLifecycle, state.NativeLifecycleJournal = nil, nil, nil, nil, nil
+	return state
+}
+
+// Pending army birth, PlayerBegin's transient invocation exception, and the
+// waiting human Sort inspect individual FIFO witnesses. Do not carry a clock
+// across those windows. Ordinary historical serials/generations are inclusive
+// upper bounds; equality-bound matching work is replayed separately.
+func slotClockAdvance(before, next State) bool {
+	a, b := before.NativeSourceTurn, next.NativeSourceTurn
+	if !schedulerFIFOWithoutProposals(before) || !schedulerFIFOWithoutProposals(next) || b.Generation < a.Generation || b.Events.NextSerial < a.Events.NextSerial {
+		return false
+	}
+	for _, h := range []*NativeSourceTurnState{a, b} {
+		if h.Stage != NativeSourceStageCallback && h.Stage != NativeSourceStageDispatch || h.Actor != h.Events.SelectedActor || h.Events.Pause != "" || h.Events.Combat != nil {
+			return false
+		}
+		if h.Events.Current != nil && !slotClockEvent(*h.Events.Current) {
+			return false
+		}
+		for _, e := range h.Events.Queue {
+			if !slotClockEvent(e) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// Only these economic and phase tails have no FIFO-dependent slot births,
+// pending matching or transient PlayerBegin cursor reads. Unlisted events
+// keep exact frontier comparison, including events not yet dispatched.
+func slotClockEvent(e NativeSourceEvent) bool {
+	if e.Callback == NativeSourceCallbackPlayerBegin {
+		return false
+	}
+	switch e.Kind {
+	case NativeSourceEventBeginAllCities, NativeSourceEventCityPreProduction, NativeSourceEventBeginProduction,
+		NativeSourceEventCityBegin, NativeSourceEventBuildFront, NativeSourceEventBeginSupport,
+		NativeSourceEventBeginImprovements, NativeSourceEventUnitVision, NativeSourceEventCityVision,
+		NativeSourceEventBeginAgreements, NativeSourceEventResetMovement, NativeSourceEventAttemptRevolt,
+		NativeSourceEventBeginEndGame, NativeSourceEventBeginUnit, NativeSourceEventBeginArmy,
+		NativeSourceEventBeginTurnExecute, NativeSourceEventBeginGovernment, NativeSourceEventFinishBegin,
+		NativeSourceEventFinishBuildPhase, NativeSourceEventStartNegotiations, NativeSourceEventStartMovePhase,
+		NativeSourceEventAIFinishBegin:
+		return true
+	default:
+		return false
+	}
+}
+
+// Economic callbacks update many retained accounts, but scheduler/cursor
+// validation reads country turnover, not treasury or happiness; city reads
+// join position/identity, physical sight, size, and pending unit births.
+func sameSlotAccounts(a, b State, changed *uint32) bool {
+	if len(a.Nations) != len(b.Nations) || len(a.Cities) != len(b.Cities) {
+		return false
+	}
+	for i, x := range a.Nations {
+		y := b.Nations[i]
+		if !sameSlotValue(x.NativeParticipant, y.NativeParticipant) {
+			markNationSlots(a.Players, x.ID, changed)
+		}
+		x.NativeParticipant = y.NativeParticipant
+		x.Gold = y.Gold
+		x.ResearchProgress = y.ResearchProgress
+		if x.NativeEconomy != nil && y.NativeEconomy != nil {
+			if !sameSlotValue(x.NativeEconomy.TurnFlags, y.NativeEconomy.TurnFlags) {
+				markNationSlots(a.Players, x.ID, changed)
+			}
+			x.NativeEconomy = y.NativeEconomy
+		}
+		if !sameSlotValue(&x, &y) {
+			return false
+		}
+	}
+	for i, x := range a.Cities {
+		y := b.Cities[i]
+		x.ProductionBaseline = y.ProductionBaseline
+		x.StoredProduction = y.StoredProduction
+		if x.NativeEconomy != nil && y.NativeEconomy != nil {
+			p, q := x.NativeEconomy, y.NativeEconomy
+			if p.CityID != q.CityID || p.OwnerID != q.OwnerID || p.RulesHash != q.RulesHash || !sameSlotValue(p.Vision, q.Vision) || !sameSlotValue(p.Size, q.Size) || (p.TurnState == nil) != (q.TurnState == nil) || p.TurnState != nil && !sameSlotValue(p.TurnState.UnitBuild, q.TurnState.UnitBuild) {
+				return false
+			}
+			x.NativeEconomy = q
+		}
+		if !sameSlotValue(&x, &y) {
+			return false
+		}
+	}
+	return true
+}
+func sameSlotValue[T any](a, b T) bool {
+	return samePhysicalValue(reflect.ValueOf(a), reflect.ValueOf(b))
+}
+
+// A goal lookup by actor must resolve to the slot being certified. Transient
+// CreatedArmy can also look into a different owner's active Move; never
+// issue a receipt with that trace installed.
+func slotCertificateEligible(s State) bool {
+	if t := s.AIObservationTrace; t != nil && (t.matchedRuinArmy != nil || len(t.annualBarbarianBirths) != 0 || t.nuclearExecution != nil || t.nativeReplyDate != nil) {
+		return false
+	}
+	var used uint32
+	for i, p := range s.Players {
+		if p.NativeIndex == nil {
+			continue
+		}
+		n := *p.NativeIndex
+		if n < 0 || n >= rules.OriginalMaxPlayers || used&(1<<n) != 0 {
+			return false
+		}
+		for _, q := range s.Players[:i] {
+			if p.ID == q.ID {
+				return false
+			}
+		}
+		used |= 1 << n
+	}
+	return true
+}
+func sameSlotGoals(a, b []NativeSourceGoal) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) == 0 || &a[0] == &b[0] {
+		return true
+	}
+	for i, x := range a {
+		y := b[i]
+		p, q := x.Evaluation, y.Evaluation
+		x.Evaluation, y.Evaluation = nil, nil
+		if x != y && !sameSlotValue(&x, &y) {
+			return false
+		}
+		if p != q && (p == nil || q == nil || p.Explore == nil || q.Explore == nil || !sameTypedExploreEvaluation(p, q)) && !sameSlotValue(p, q) {
+			return false
+		}
+	}
+	return true
+}
+
+// Preserve independently frozen unchanged fields on a live-input miss. Never
+// install the current writer in the certificate, even when it compares equal.
+func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) {
+	pinned, err := readOnlyRuntimeForState(state)
+	if err != nil || !rules.EqualRuntimeRules(pinned, r) {
+		return
+	}
+	input := state
+	h := *input.NativeSourceTurn
+	registry := *h.Scheduler
+	h.Scheduler = nil
+	input.NativeSourceTurn = &h
+	var reused []batchField
+	if c.world != nil {
+		current, prev := reflect.ValueOf(&input).Elem(), reflect.ValueOf(*c.world)
+		for _, f := range batchFields {
+			if f.name == "native_source_turn" {
+				continue
+			}
+			a, b := current.Field(f.index), prev.Field(f.index)
+			var equal bool
+			if f.name == "tiles" {
+				equal = sameCodecWorld(State{Tiles: input.Tiles}, State{Tiles: c.world.Tiles})
+			} else {
+				equal = samePhysicalValue(a, b)
+			}
+			if equal {
+				a.SetZero()
+				reused = append(reused, f)
+			}
+		}
+	}
+	frozen, err := copyOwnedStateFields(input)
+	if err != nil {
+		return
+	}
+	if len(reused) > 0 {
+		out, prev := reflect.ValueOf(&frozen).Elem(), reflect.ValueOf(*c.world)
+		for _, f := range reused {
+			out.Field(f.index).Set(prev.Field(f.index))
+		}
+	}
+	registry.NeededTransport = slices.Clone(registry.NeededTransport)
+	registry.Slots = make([]NativeSourceSchedulerSlot, len(registry.Slots))
+	frozen.NativeSourceTurn.Scheduler = &registry
+	for i, row := range state.NativeSourceTurn.Scheduler.Slots {
+		if c.world != nil {
+			prev := c.world.NativeSourceTurn.Scheduler.Slots[i]
+			if sameSlotGoals(row.Goals, prev.Goals) && sameSlotGoals(row.NewGoals, prev.NewGoals) {
+				a, b := row, prev
+				a.Goals, a.NewGoals, b.Goals, b.NewGoals = nil, nil, nil, nil
+				if sameSlotValue(&a, &b) {
+					registry.Slots[i] = prev
+					continue
+				}
+			}
+		}
+		v, err := ownedSourceTurnCopier.CopyReflect(reflect.ValueOf(row))
+		if err != nil {
+			return
+		}
+		registry.Slots[i] = v.Interface().(NativeSourceSchedulerSlot)
+	}
+	if missing, ok := fifoTrialSlotWrites(state, frozen); ok {
+		c.world, c.runtime, c.missing = &frozen, pinned, missing
+	}
+}
+
+func markNationSlots(players []Player, nation string, changed *uint32) {
+	for _, p := range players {
+		if p.NationID == nation {
+			if p.NativeIndex == nil {
+				*changed = ^uint32(0)
+			} else {
+				*changed |= 1 << *p.NativeIndex
+			}
+		}
+	}
+}
+
+// validateAgentDeaths reads the attacking callback's independently validated
+// cursor in addition to the owner's. This includes its TurnFlags and policy
+// history. Do not narrow changes to just the country currently executing.
+func combatCursorSlots(s State, changed uint32) uint32 {
+	if changed == 0 {
+		return 0
+	}
+	dirty := changed
+	for i, slot := range s.NativeSourceTurn.Scheduler.Slots {
+		if slot.Work == nil {
+			continue
+		}
+		for _, d := range slot.Work.AgentDeaths {
+			if d.Callback.Callback != NativeSourceCallbackCombatKill {
+				continue
+			}
+			p, ok := playerByIDValue(s, d.Callback.Actor)
+			if !ok || p.NativeIndex == nil || changed&(1<<*p.NativeIndex) != 0 {
+				dirty |= 1 << i
+				break
+			}
+		}
+	}
+	return dirty
+}
+func sameSlotDiplomacy(a, b State, changed *uint32) bool {
+	if a.NativeDiplomacy == b.NativeDiplomacy {
+		return true
+	}
+	if a.NativeDiplomacy == nil || b.NativeDiplomacy == nil {
+		return false
+	}
+	p, q := *a.NativeDiplomacy, *b.NativeDiplomacy
+	rows, other := p.Actors, q.Actors
+	p.Actors, q.Actors = nil, nil
+	if !sameSlotValue(&p, &q) || len(rows) != len(other) {
+		return false
+	}
+	for i, x := range rows {
+		y := other[i]
+		if x.PlayerID != y.PlayerID {
+			return false
+		}
+		if x.NativeIdentityHash == y.NativeIdentityHash && x.BirthTurn == y.BirthTurn && sameSlotValue(x.Incursion, y.Incursion) && sameSlotValue(x.PolicyCandidates, y.PolicyCandidates) {
+			continue
+		}
+		owner, ok := playerByIDValue(a, x.PlayerID)
+		if !ok || owner.NativeIndex == nil {
+			return false
+		}
+		*changed |= 1 << *owner.NativeIndex
+	}
+	return true
+}

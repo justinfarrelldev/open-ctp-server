@@ -15,6 +15,7 @@ type LockedActorWriter struct {
 	base  State
 	fixed actorBranches
 	tiles actorTileJournal
+	slots schedulerSlotCertificates
 }
 type actorBranches uint16
 
