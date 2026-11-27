@@ -5,16 +5,22 @@ import (
 	"encoding/json"
 )
 
-// BatchSnapshotSequence retains prepared matching rows for one actor transaction.
+// BatchSnapshotSequence retains matching rows and HumanSort checkpoint fragments
+// for one actor transaction.
 // It carries no validation result and never retains a caller's mutable graph.
 // Its zero value is ready for use by one synchronous command writer.
-type BatchSnapshotSequence struct{ matching map[string]matchingWireRow }
+type BatchSnapshotSequence struct {
+	matching  map[string]matchingWireRow
+	humanSort map[passCheckpoint][]byte
+}
 
 func (s *BatchSnapshotSequence) Prepare(state State) (*BatchStateSnapshot, error) {
-	j := newMatchingWireJournal(s.matching)
+	j := newBatchPassWireJournal(s.matching)
+	j.previousHumanSort = s.humanSort
 	snapshot, err := prepareBatchStateSnapshot(state, j)
 	if err == nil {
 		s.matching = j.next
+		s.humanSort = j.humanSort
 	}
 	return snapshot, err
 }
@@ -23,17 +29,21 @@ type matchingWireRow struct {
 	checkpoint, before passCheckpoint
 	remainder, wire    []byte
 }
-type matchingWireJournal struct{ previous, next map[string]matchingWireRow }
+type batchPassWireJournal struct {
+	previous, next               map[string]matchingWireRow
+	previousHumanSort, humanSort map[passCheckpoint][]byte
+	humanSortBytes               int
+}
 
-func newMatchingWireJournal(previous map[string]matchingWireRow) *matchingWireJournal {
-	return &matchingWireJournal{previous: previous, next: make(map[string]matchingWireRow)}
+func newBatchPassWireJournal(previous map[string]matchingWireRow) *batchPassWireJournal {
+	return &batchPassWireJournal{previous: previous, next: make(map[string]matchingWireRow)}
 }
 
 // The digest only locates a candidate. Compare the exact immutable binary
 // checkpoints and encode *all* remaining fields with their normal codecs.
 // The two checkpoint keys are non-omitted and their base64 codec cannot fail;
 // substituting null there cannot hide any other field's encoding failure.
-func (j *matchingWireJournal) encode(p *NativeSourceMatchingPass) ([]byte, error) {
+func (j *batchPassWireJournal) encode(p *NativeSourceMatchingPass) ([]byte, error) {
 	if j == nil || p == nil {
 		return json.Marshal(p)
 	}

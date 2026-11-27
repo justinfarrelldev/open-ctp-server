@@ -11,7 +11,7 @@ func TestArchivedWireRetainsIndependentFragments(t *testing.T) {
 	goal := []byte(`"goals":["q"]`)
 	// Deliberately emit the current record before its predecessor. Storage
 	// position follows history order, independently of JSON member order.
-	s := ArchivedSlot([][]byte{[]byte(`"initial":null`)}, []SlotWorkField{{Name: "matching", Records: [][]byte{current}}, {Field: []byte(`"squads":[]`)}, {Name: "matching_history", Records: [][]byte{[]byte(`null`)}}}, [][]byte{goal})
+	s := ArchivedSlot([][]byte{[]byte(`"initial":null`)}, []SlotWorkField{{Name: "matching", Records: []RecordWire{{current}}}, {Field: []byte(`"squads":[]`)}, {Name: "matching_history", Records: []RecordWire{{[]byte(`nu`), []byte(`ll`)}}}}, [][]byte{goal})
 	field, ok, e := SchedulerSection([]byte(`"native_source_turn":{"scheduler":{"slots":null}}`), []SlotWire{s})
 	if e != nil || !ok {
 		t.Fatal(e)

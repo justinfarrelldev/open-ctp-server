@@ -66,7 +66,7 @@ func PrepareBatchStateSnapshot(state State) (*BatchStateSnapshot, error) {
 	return prepareBatchStateSnapshot(state, nil)
 }
 
-func prepareBatchStateSnapshot(state State, journal *matchingWireJournal) (*BatchStateSnapshot, error) {
+func prepareBatchStateSnapshot(state State, journal *batchPassWireJournal) (*BatchStateSnapshot, error) {
 	normalized, err := prepareCanonicalState(state)
 	if err != nil {
 		return nil, err
@@ -161,7 +161,7 @@ func (s *BatchStateSnapshot) CanonicalJSON() ([]byte, error) {
 	return w.Bytes(), nil
 }
 
-func batchSchedulerSection(turn *NativeSourceTurnState, journal *matchingWireJournal) (stateparts.Section, bool, error) {
+func batchSchedulerSection(turn *NativeSourceTurnState, journal *batchPassWireJournal) (stateparts.Section, bool, error) {
 	if turn == nil || turn.Scheduler == nil || turn.Scheduler.Slots == nil {
 		return stateparts.Section{}, false, nil
 	}

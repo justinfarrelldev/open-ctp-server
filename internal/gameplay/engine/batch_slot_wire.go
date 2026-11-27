@@ -14,7 +14,7 @@ var batchWorkFields = batchFieldsFor(reflect.TypeFor[NativeSourceSchedulerWork](
 // their full struct tags (including omission), and pass records retain their
 // normal nested codecs. Only the containing object/array separators change
 // between the canonical document and its sparse storage projection.
-func batchSlotWire(slot *NativeSourceSchedulerSlot, journal *matchingWireJournal) (stateparts.SlotWire, error) {
+func batchSlotWire(slot *NativeSourceSchedulerSlot, journal *batchPassWireJournal) (stateparts.SlotWire, error) {
 	w := slot.Work
 	if w == nil || w.Matching == nil && len(w.MatchingHistory) == 0 && w.HumanSort == nil && len(w.HumanSortHistory) == 0 {
 		raw, err := json.Marshal(slot)
@@ -44,11 +44,11 @@ func batchSlotWire(slot *NativeSourceSchedulerSlot, journal *matchingWireJournal
 	}
 	return stateparts.ArchivedSlot(before, work, after), nil
 }
-func batchArchiveWork(w *NativeSourceSchedulerWork, journal *matchingWireJournal) ([]stateparts.SlotWorkField, error) {
+func batchArchiveWork(w *NativeSourceSchedulerWork, journal *batchPassWireJournal) ([]stateparts.SlotWorkField, error) {
 	var fields []stateparts.SlotWorkField
 	v := reflect.ValueOf(w).Elem()
 	for _, f := range batchWorkFields {
-		var records [][]byte
+		var records []stateparts.RecordWire
 		field := v.Field(f.index)
 		switch f.name {
 		case "matching", "human_sort":
@@ -59,12 +59,12 @@ func batchArchiveWork(w *NativeSourceSchedulerWork, journal *matchingWireJournal
 			if err != nil {
 				return nil, err
 			}
-			records = [][]byte{row}
+			records = []stateparts.RecordWire{row}
 		case "matching_history", "human_sort_history":
 			if field.Len() == 0 {
 				continue
 			}
-			records = make([][]byte, field.Len())
+			records = make([]stateparts.RecordWire, field.Len())
 			for i := range records {
 				var err error
 				records[i], err = marshalBatchPass(field.Index(i), journal)
@@ -87,9 +87,16 @@ func batchArchiveWork(w *NativeSourceSchedulerWork, journal *matchingWireJournal
 	return fields, nil
 }
 
-func marshalBatchPass(field reflect.Value, journal *matchingWireJournal) ([]byte, error) {
-	if pass, ok := field.Interface().(*NativeSourceMatchingPass); ok {
-		return journal.encode(pass)
+func marshalBatchPass(field reflect.Value, journal *batchPassWireJournal) (stateparts.RecordWire, error) {
+	if h, ok := field.Interface().(*NativeSourceHumanSort); ok && journal != nil && journalHumanSort(h) {
+		return journal.humanSortWire(h)
 	}
-	return json.Marshal(field.Interface())
+	var raw []byte
+	var err error
+	if pass, ok := field.Interface().(*NativeSourceMatchingPass); ok {
+		raw, err = journal.encode(pass)
+	} else {
+		raw, err = json.Marshal(field.Interface())
+	}
+	return stateparts.RecordWire{raw}, err
 }

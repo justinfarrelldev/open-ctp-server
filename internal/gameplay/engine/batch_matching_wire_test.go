@@ -12,12 +12,12 @@ import (
 
 func TestBatchMatchingWireReuse(t *testing.T) {
 	p := &NativeSourceMatchingPass{Digest: "same", Checkpoint: freezePassCheckpoint([]byte("original")), Move: &NativeSourceMatchedMove{BeforeCheckpoint: freezePassCheckpoint([]byte{}), Steps: []NativeSourceCallbackReference{{SubjectID: "<&>"}}}}
-	j := newMatchingWireJournal(nil)
+	j := newBatchPassWireJournal(nil)
 	a, err := j.encode(p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	j = newMatchingWireJournal(j.next)
+	j = newBatchPassWireJournal(j.next)
 	b, err := j.encode(p)
 	if err != nil || &a[0] != &b[0] {
 		t.Fatal("unchanged row re-encoded", err)
@@ -31,7 +31,7 @@ func TestBatchMatchingWireReuse(t *testing.T) {
 		func() { p.Batch.First[2]++ },
 	} {
 		change()
-		j = newMatchingWireJournal(j.next)
+		j = newBatchPassWireJournal(j.next)
 		c, err := j.encode(p)
 		want, _ := json.Marshal(p)
 		if err != nil || &b[0] == &c[0] || !bytes.Equal(c, want) {
@@ -41,13 +41,14 @@ func TestBatchMatchingWireReuse(t *testing.T) {
 	}
 }
 
-func TestMatchingWireCheckpointContract(t *testing.T) {
+func TestBatchPassWireCheckpointContract(t *testing.T) {
 	for _, tc := range []struct {
 		typ        reflect.Type
 		field, tag string
 	}{
 		{reflect.TypeFor[NativeSourceMatchingPass](), "Checkpoint", "checkpoint"},
 		{reflect.TypeFor[NativeSourceMatchedMove](), "BeforeCheckpoint", "before_checkpoint"},
+		{reflect.TypeFor[NativeSourceHumanSort](), "Checkpoint", "checkpoint"},
 	} {
 		for _, codec := range []reflect.Type{reflect.TypeFor[json.Marshaler](), reflect.TypeFor[encoding.TextMarshaler]()} {
 			if reflect.PointerTo(tc.typ).Implements(codec) {
@@ -64,7 +65,7 @@ func TestMatchingWireCheckpointContract(t *testing.T) {
 func TestBatchMatchingWireIntermediateError(t *testing.T) {
 	p := &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte("record"))}
 	slot := NativeSourceSchedulerSlot{Work: &NativeSourceSchedulerWork{Matching: p}}
-	first := newMatchingWireJournal(nil)
+	first := newBatchPassWireJournal(nil)
 	if _, err := batchSlotWire(&slot, first); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func TestBatchMatchingWireIntermediateError(t *testing.T) {
 	slot.Work.MatchingHistory = []*NativeSourceMatchingPass{nil, p}
 	n := math.NaN()
 	slot.Goals = []NativeSourceGoal{{SettlementValue: &n}}
-	next := newMatchingWireJournal(first.next)
+	next := newBatchPassWireJournal(first.next)
 	_, got := batchSlotWire(&slot, next)
 	_, want := json.Marshal(&slot)
 	if want == nil || got == nil || got.Error() != want.Error() {

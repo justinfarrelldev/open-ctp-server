@@ -7,7 +7,7 @@ import "encoding/json"
 type SlotWire struct {
 	wire, shell     [][]byte
 	size, shellSize int
-	rows            [len(passFamilies)][]int // offsets in wire, not in caller-owned State
+	rows            [len(passFamilies)][]wireSpan // offsets in wire, not in caller-owned State
 	current         [len(passFamilies)]bool
 }
 
@@ -19,8 +19,13 @@ func PlainSlot(raw []byte) SlotWire { return SlotWire{wire: [][]byte{raw}, size:
 type SlotWorkField struct {
 	Field   []byte
 	Name    string
-	Records [][]byte
+	Records []RecordWire
 }
+
+// RecordWire is a single encoded JSON value in contiguous wire order.
+type RecordWire [][]byte
+
+type wireSpan struct{ first, end int }
 
 func (s *SlotWire) write(raw []byte, wire, shell bool) {
 	if wire {
@@ -38,7 +43,7 @@ func (s *SlotWire) write(raw []byte, wire, shell bool) {
 // sentinel substitution is involved. All inputs come from encoding/json.
 func ArchivedSlot(before [][]byte, work []SlotWorkField, after [][]byte) SlotWire {
 	var s SlotWire
-	var currentIndex [len(passFamilies)]int
+	var currentIndex [len(passFamilies)]wireSpan
 	both := func(b []byte) { s.write(b, true, true) }
 	comma := []byte(",")
 	both([]byte("{"))
@@ -71,12 +76,15 @@ func ArchivedSlot(before [][]byte, work []SlotWorkField, after [][]byte) SlotWir
 			if j > 0 {
 				s.write(comma, true, false)
 			}
+			span := wireSpan{len(s.wire), len(s.wire) + len(row)}
 			if history {
-				s.rows[family] = append(s.rows[family], len(s.wire))
+				s.rows[family] = append(s.rows[family], span)
 			} else {
-				currentIndex[family] = len(s.wire)
+				currentIndex[family] = span
 			}
-			s.write(row, true, false)
+			for _, part := range row {
+				s.write(part, true, false)
+			}
 		}
 		if history {
 			s.write([]byte("]"), true, false)
@@ -129,7 +137,7 @@ func (s SlotWire) appendRows(w *World, rows Document, i int, keys []string) []st
 	for f, indexes := range s.rows {
 		a.rows[f] = make([]json.RawMessage, len(indexes))
 		for j, k := range indexes {
-			a.rows[f][j] = w.body[offsets[k]:offsets[k+1]]
+			a.rows[f][j] = w.body[offsets[k.first]:offsets[k.end]]
 		}
 	}
 	envelope := make([]byte, 1, s.shellSize+32)
