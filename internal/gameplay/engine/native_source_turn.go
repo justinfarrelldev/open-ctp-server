@@ -314,7 +314,10 @@ func InitializeNativeSourceTurnWithOptions(ctx context.Context, state *State, op
 		if err != nil {
 			return err
 		}
-		candidate.NativeSourceTurn.Scheduler = newNativeSourceScheduler(program.RecordIDs("Goal")...)
+		candidate.NativeSourceTurn.Scheduler, err = newBoundedNativeSourceScheduler(program.RecordIDs("Goal"))
+		if err != nil {
+			return err
+		}
 		// This constructor has not imported source army-agent registration.
 		// Existing physical units/armies cannot certify empty scheduler lists.
 		// Preserve UNKNOWN for their slots until the genuine producer joins.

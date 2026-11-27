@@ -113,12 +113,16 @@ func cloneNativeSourceScheduler(p *NativeSourceSchedulerState) *NativeSourceSche
 	}
 	return &next
 }
-func newNativeSourceScheduler(goalIDs ...string) *NativeSourceSchedulerState {
+func newBoundedNativeSourceScheduler(goalIDs []string) (*NativeSourceSchedulerState, error) {
+	work := newNativeSourceSchedulerWork(goalIDs...)
+	if err := work.admitWire(); err != nil {
+		return nil, err
+	}
 	p := &NativeSourceSchedulerState{NeededTransport: make([]int32, rules.OriginalMaxPlayers), Version: rules.NativeSourceSchedulerVersion, NextGoalSequence: 1, Slots: make([]NativeSourceSchedulerSlot, rules.OriginalMaxPlayers)}
 	for i := range p.Slots {
-		p.Slots[i] = NativeSourceSchedulerSlot{InitialSquadBirths: newNativeSourceInitialSquadBirthArchive(), Work: newNativeSourceSchedulerWork(goalIDs...), Goals: []NativeSourceGoal{}, NewGoals: []NativeSourceGoal{}}
+		p.Slots[i] = NativeSourceSchedulerSlot{InitialSquadBirths: newNativeSourceInitialSquadBirthArchive(), Work: cloneNativeSourceSchedulerWork(work), Goals: []NativeSourceGoal{}, NewGoals: []NativeSourceGoal{}}
 	}
-	return p
+	return p, nil
 }
 func nativePositionGoalDefinition(program *rules.OriginalAIProgram, id string, callback NativeSourceCallbackKind) (rules.OriginalAIRecordView, bool) {
 	record, known := program.RecordView("Goal", id)

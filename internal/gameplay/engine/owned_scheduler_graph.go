@@ -98,12 +98,27 @@ func copyOwnedSchedulerWork(v reflect.Value) (reflect.Value, bool, error) {
 		return reflect.Value{}, false, nil
 	}
 	out, err := ownedSchedulerWorkCopier.CopyReflect(v)
+	if err == nil {
+		next := out.Interface().(*NativeSourceSchedulerWork)
+		next.HistoryWire = w.HistoryWire
+		next.measureHistoryWire()
+	}
 	return out, true, err
 }
 
 // Replacing base64 with the empty string removes exactly EncodedLen bytes;
 // the quotes, null markers, ordering and all other escaped fields stay intact.
 func schedulerWorkFitsWireBound(w *NativeSourceSchedulerWork, limit int) (bool, error) {
+	rest, remaining := w.wireRemainder(limit)
+	if w.HistoryWire.remainder.matches(&rest) {
+		return w.HistoryWire.remainder.size <= remaining, nil
+	}
+	// Even over budget, report the first encoding error in ordinary field order.
+	raw, err := json.Marshal(&rest)
+	return err == nil && len(raw) <= remaining, err
+}
+
+func (w *NativeSourceSchedulerWork) wireRemainder(limit int) (NativeSourceSchedulerWork, int) {
 	account := func(n int) {
 		if n > limit {
 			limit = -1
@@ -111,7 +126,13 @@ func schedulerWorkFitsWireBound(w *NativeSourceSchedulerWork, limit int) (bool, 
 		}
 		limit -= base64.StdEncoding.EncodedLen(n)
 	}
-	rest := withoutWorkCheckpoints(w, func(b []byte) { account(len(b)) }, func(p passCheckpoint) { account(len(p.raw)) })
+	live, measured := w.withoutMeasuredHistory()
+	if measured > limit {
+		limit = -1
+	} else {
+		limit -= measured
+	}
+	rest := withoutWorkCheckpoints(&live, func(b []byte) { account(len(b)) }, func(p passCheckpoint) { account(len(p.raw)) })
 	// withoutWorkCheckpoints detached the current and archived pass envelopes.
 	// Geometry is sealed at capture/decode. Account for its exact encoded
 	// length in place of [], without walking an unrelated map on each trial.
@@ -131,9 +152,7 @@ func schedulerWorkFitsWireBound(w *NativeSourceSchedulerWork, limit int) (bool, 
 	for _, h := range rest.HumanSortHistory {
 		strip(h)
 	}
-	// Even when over budget, preserve encoding errors in other fields.
-	raw, err := json.Marshal(&rest)
-	return err == nil && len(raw) <= limit, err
+	return rest, limit
 }
 
 var ownedSchedulerWorkCopier = jsoncopy.New([]reflect.Type{

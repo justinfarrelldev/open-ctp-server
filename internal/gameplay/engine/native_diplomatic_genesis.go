@@ -78,6 +78,9 @@ func nativeGenesisShapeFor(typ reflect.Type) *nativeGenesisShape {
 	}
 	for i := 0; i < typ.NumField(); i++ {
 		name, options, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+		if name == "-" {
+			continue
+		}
 		first, _, _ := strings.Cut(options, ",")
 		id, known := shape.fieldIDs[name]
 		if !known {

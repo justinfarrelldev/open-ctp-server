@@ -1,0 +1,14 @@
+# Scheduler work wire limits (execution model 4)
+
+- [x] Red: history differential could not find a measured row; the signed-zero control failed against `reflect.DeepEqual` (`0` and `-0` encode to different lengths). A stable-remainder control and the checked constructor also failed before implementation.
+- [x] Check the original raw ingress bound before nested decoders. Then check the decoded object's actual escaped size, including noncanonical ingress such as unescaped `<`. Bound the initial scheduler work template before constructing its independent slot maps. Keep size checks at normalized-copy and ProcessSquad mutation boundaries.
+- [x] Retain privately detached current/archived receipts and the checkpoint-stripped live remainder. Compare the complete candidate graph (including nil, slice order, map contents, IEEE signed zero); a miss still runs the ordered encoder. Nothing is keyed solely by a digest, pointer, actor or revision. A measured former current can become the appended history entry. No disk format or CTP2 callback/order change.
+- [x] Verify the final direct-mutation, malformed ingress, error order, 8 MiB ±1, PG97 sweep and four-command replay differentials, and the engine suite.
+
+**PG97:** One restored Huge/seven scheduler sweep dropped from 32 residual marshals (2,201,459 bytes **after** the old base64/geometry accounting) to zero. All 50 archived receipts were omitted; the complete escaped-work oracle agreed at exact and one-byte-under limits on every slot. Independent PG16 restore emitted `set-social-policy`, `set-social-policy`, `move-unit`, `pass`, rev101 SHA-256 `41d0d85a3cf9269386b05953ada2398315b6e6baa63f139a891304b7541bf0e7`. This is removed codec work, not a claim about the whole handoff clock.
+
+Source check: `ctp2/ctp2_source_code/ctp2_code/ai/strategy/scheduler/scheduler.cpp`, `Scheduler::Initialize`, still corresponds to per-goal zero exec/pruned counts, zero agent totals, and cleared matches. The checked template does not share writable maps among slots.
+
+Repeat from the repository root with `A=$(git rev-parse --path-format=absolute --git-common-dir)/verification/huge-seven`. `CTP_VALIDATION_CAPTURE=$A/established-ai/state97.json go test ./internal/gameplay/engine -run 'TestScheduler(HistoryWire|WorkIngress)|TestMeasuredPass' -v`; four-command SQL probe: `bash "$A/closed-current-matching/run.sh"`. Logs: `huge-seven/scheduler-history-wire-bound/` in the common Git verification directory.
+
+Full engine suite passed with the installed release tree available at `ctp2/`, `CTP_ORIGINAL_AI_INSTALLATION=$CTPCLIENT/ctp2`, and `CTP_MOVE_ORDER_FRONTIER=$A/shared-rules-rounds/after/move-order.json`. Engine vet and `git diff --check` passed. The earlier fixtureless full run could not open `DiffDB.txt` or the MoveOrder frontier; it was not counted as a pass.
