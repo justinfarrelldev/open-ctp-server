@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
@@ -176,6 +177,25 @@ func TestCapturedCommandPrefixMatchingChooser(t *testing.T) {
 				calls++
 				if req.IsNativeSourceReadPlan() || req.SourceCallback == nil || req.SourceCallback.Callback != engine.NativeSourceCallbackMatchResources || !reflect.DeepEqual(req.Command, *cmd) {
 					t.Fatal("expected original matching submission at locked chooser")
+				}
+				partial, ok := matchingTaskFactoryInput(ctx, actual, req)
+				if !ok || partial.NativeMatchingTask == nil || len(partial.Projection.Tiles) != 0 || len(partial.Projection.Units) != 1 || partial.Projection.Units[0].ID != partial.NativeMatchingTask.UnitID {
+					t.Fatal("missing owner-only matching input")
+				}
+				if _, ok := matchingTaskFactoryInput(struct{ context.Context }{ctx}, actual, req); ok {
+					t.Fatal("shortened borrowed read")
+				}
+				full, err := nativeSourceInputFromSnapshot(ctx, actual, req.GameID, req.Cursor.PlayerID, req.SourceCallback)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want, err := ai.PlanNativeParticipantFactoryResult(ctx, full, full.NativeProgram, req)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := ai.PlanNativeParticipantFactoryResult(ctx, partial, partial.NativeProgram, req)
+				if err != nil || !reflect.DeepEqual(want, got) {
+					t.Fatal("narrow matching decision differs", err)
 				}
 				return policy(actual, req)
 			}

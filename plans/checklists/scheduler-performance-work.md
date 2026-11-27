@@ -48,13 +48,17 @@ These are implementation TODOs. The narrower wins recorded below do not complete
 - [x] Measure `32f087a9` ordinary PG16 handoffs: **50.241 / 86.254 / 95.731 s**, all expected actors, receipt counts, revisions and hashes; no latency pass.
 - [x] Skip A* for an indexed visible adjacent Explore candidate only when its legal direct edge has a strictly minimal primary cost. PG97→101: 5,119→4,126 A* calls, identical rev101; individual driver samples 16.97/13.88 s, not seven-player timings. Mixed terrain costs exercise the final allowance; substituting origin cost fails the control.
 - [x] Reuse cursor and program admissions during one pure validation read. See `participant-validation-read.md`; no seal crosses writers or runtime changes.
-- [ ] Prove positive matching hints actually resume at MatchResources and compare accepting execution against cold, in addition to the existing rejecting chooser test.
+- [x] Prove positive matching hints actually resume at MatchResources and compare accepting execution against cold, in addition to the existing rejecting chooser test.
 - [x] Add a deterministic capture-independent slider reset/search factory comparison and fail on an explicitly supplied wrong revision (`c970eecb`; both stages run without environment setup).
 - [x] Share admission and tile inspection from the post-command fog update to receipt projection only. Keep storage independent after the clock callback. Rev97 full validations 12→8; tile-index scans 8→4. See `post-command-observation.md`.
 - [x] Review replacement-fog dependency scope, direct Explore leg proof and participant validation read boundaries. Independent reviews found no authority or privacy defect; default test coverage follow-up below.
 - [ ] Exercise stale scheduler output and warm city receipt rejection in default tests without a PG capture.
 - [x] Scope private vision/entrench/empty-army fork writes (`physical-event-write-sets.md`); PG97 four targeted whole-world copies → one, all copies 52→49. No demonstrated speedup; broad writer work remains open.
-- [ ] Independently review the physical write-set fork for aliasing, first-error ordering, interrupted/borrowed reads and rollback.
+- [x] Independently review the physical write-set fork for aliasing, first-error ordering, interrupted/borrowed reads and rollback. Review blocked on a codec error-order test and requested a production handoff control.
+- [ ] Prove hot/cold codec first-error parity with two invalid dirty fields and no write leakage; exercise the actual improvements→vision receipt handoff and ineligible successor fallback.
+- [x] Project only the owning participant and chosen unit identity for the sealed plain matching task. Higher-priority offers, borrowed contexts and failed admission stay on the full projection. Rev99 accepting locked move gives identical full vs narrow decision, ordered events, result and state.
+
+`c3fb1b2d` logical trace: 1,854 physical callback entries + 510 carried at verified resumes = 2,364; all 2,575 records, three handoffs and four SQL tables identical. Fresh/race/suite/sparse/vet passed. Next frozen `b6e44cf6` ordinary: 43.582 / 51.080 / 59.618 s, same three handoff hashes. None <500 ms.
 
 `c3fb1b2d` ordinary PG16: 47.058 / 84.998 / 88.559 seconds, all three expected handoff revisions and hashes. All fail the latency gate. Excludes same-read participant validation, direct neighbor and post-command fog changes.
 - [ ] Reuse verified rules, indexes and read-only projections at remaining measured boundaries; invalidate for viewer/fog, topology, movement capabilities, rules and order changes as applicable.

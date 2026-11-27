@@ -51,6 +51,9 @@ func projectedNativePolicy(ctx context.Context, state engine.State) engine.Proje
 		if input, ok := sliderFactoryInput(ctx, actual, request); ok {
 			return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
 		}
+		if input, ok := matchingTaskFactoryInput(ctx, actual, request); ok {
+			return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
+		}
 		input, err := nativeSourceInputFromSnapshot(ctx, actual, state.AIControl.GameID, actor, request.SourceCallback)
 		if err != nil {
 			return nil, err
