@@ -3,8 +3,9 @@ package engine
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 	"slices"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 // A guard compares the same wire-visible world and execution-only preflight
@@ -12,6 +13,7 @@ import (
 // strings, integers, booleans and their nullable/ordered aggregates, so its
 // JSON encoding cannot fail. Keep an independent, packed copy instead.
 type guardedWorld struct {
+	runtimeWire string
 	pin         *guardedRawPin
 	tiles       []Tile
 	rest        []byte
@@ -28,11 +30,15 @@ func captureGuardedWorld(state State, r *rules.RuntimeRules) (guardedWorld, erro
 	geometry := separateGuardGeometry(state)
 	explore := captureGuardExplore(state)
 	pin := separateGuardPin(&state.Rules)
+	wire := guardRuntimeWire(r)
+	if wire != "" {
+		r = nil
+	}
 	rest, e := nativeWorldRuntimeSnapshot(state, r)
 	if e != nil {
 		return guardedWorld{}, e
 	}
-	return guardedWorld{tiles: cloneTileStorage(tiles, true), rest: rest, checkpoints: checkpoints, sealed: sealed, explore: explore, geometry: geometry, pin: pin}, nil
+	return guardedWorld{runtimeWire: wire, tiles: cloneTileStorage(tiles, true), rest: rest, checkpoints: checkpoints, sealed: sealed, explore: explore, geometry: geometry, pin: pin}, nil
 }
 func (g guardedWorld) matches(state State, r *rules.RuntimeRules) (bool, error) {
 	tiles := state.Tiles
@@ -41,7 +47,17 @@ func (g guardedWorld) matches(state State, r *rules.RuntimeRules) (bool, error) 
 	geometry := separateGuardGeometry(state)
 	sameExplore := matchGuardExplore(state, g.explore)
 	samePin := g.pin.separateMatch(&state.Rules)
-	raw, e := nativeWorldRuntimeSnapshot(state, r)
+	worldRuntime := r
+	if g.runtimeWire != "" {
+		worldRuntime = nil
+	}
+	raw, e := nativeWorldRuntimeSnapshot(state, worldRuntime)
+	if e == nil && g.runtimeWire != "" {
+		// World precedes Runtime in the envelope, including when both fail.
+		if same, err := matchesGuardRuntimeWire(g.runtimeWire, r); err != nil || !same {
+			return false, err
+		}
+	}
 	if e != nil || !samePin || !sameExplore || !bytes.Equal(raw, g.rest) {
 		return false, e
 	}

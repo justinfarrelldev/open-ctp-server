@@ -1,0 +1,24 @@
+- [x] Inspect existing raw-pin and runtime guards and profile the established PG97 transaction and Huge/seven full-round samples.
+- [x] Red: compare the complete guard against the old world/runtime encoder on independently mutable inputs; benchmark captured PG97 capture+match.
+- [x] Green/refactor: keep only a bounded profitable fast path, with exact fallback and no mutable key in State.
+- [x] Check actual PG97 replay, record profile/benchmark results and review the final diff.
+
+**Decision.** PG97 (restored PostgreSQL 16, four actual batch submissions): 0.35 sampled CPU-s in `CompileRuntime` (0.34 cold compilation), 0.02 s in `CanonicalDefinitions`, 0.21/0.24 s in `captureGuardedWorld`/`matches`. Do not broaden the compiler or pin caches, or substitute a content hash for their exact inputs. A counted replay had 32 guard accesses to the same 1,051,942-byte runtime encoding. Leave nil, small, oversized, unverified and dirty captures on the old path.
+
+**Ownership and equivalence.** A guard can retain the immutable encoding, never the mutable comparison graph. Only the most recent validation-cache entry can seed a key: lazily, once, after successfully marshaling its verified graph. Both definition and encoding sizes must be 64 KiB–2 MiB. Clone the comparison key; check descendants even for repeated caller pointers. Use float bits only for this sufficient hit test, not for the existing DeepEqual-style admissions. On a miss or eviction use JSON, including its error after the world encoder. No game mechanic, persisted field, pin admission or retail default changes.
+
+**Controls.** Red: ordinary capture kept the runtime inline. Using `EqualRuntimeRules` as a wire test accepted opposite zero signs. Green tests include aliased maps, pointer/scalar-struct floats, invalid UTF-8, omitted empty slices, RawMessage normalization/errors, eviction, bounds and a broken world preceding runtime NaN. `go generate ./internal/gameplay/rules` is byte-idempotent. On the actual PG97 state, capture **plus** match with a caller-owned clone (3 × 8 ops, GOMAXPROCS=2) went from 24,530 to 23,346–23,356 allocs/op; median elapsed 67.6 → 33.2 ms under variable load. Do not attribute this entire time difference to the change.
+
+**Reproduction.** Logs, profiles, overlay controls and fixed-clock replay under `$GIT_COMMON_DIR/verification/huge-seven/guarded-runtime-wire-1795753620` (`E`). With `CTPCLIENT` set, run `bash "$E/run.sh" cold` / `bash "$E/run.sh" hit` from the repository root; `split.sh split` serializes the runtime separately on every access. `CTP_VALIDATION_CAPTURE=$GIT_COMMON_DIR/verification/huge-seven/established-ai/state97.json GOMAXPROCS=2 go test ./internal/gameplay/engine -run '^$' -bench BenchmarkGuardedRuntimePG97 -benchtime=8x -count=3`. Round profiles: set `OPEN_CTP_RETAIL_GAMEDATA` to `$CTPCLIENT/ctp2/ctp2_data/default/gamedata`, `CTP_HUGE_SEVEN_PROFILE_DIR` to a fresh existing absolute directory, then `bash supabase/tests/task2/run_isolated_postgres.sh --huge-seven` (cold control adds `GOFLAGS=-overlay=$E/cold-overlay.json`).
+
+**End-to-end evidence.** Six PG97 restores (disabled, enabled, repeat pair in reverse order, separately serialized, counted) emitted `set-social-policy`, `set-social-policy`, `move-unit`, `pass`, rev101 `41d0d85a3cf9269386b05953ada2398315b6e6baa63f139a891304b7541bf0e7`. Complete `batch.Drive` TotalAlloc, disabled → enabled: **3,706 → 3,648 MB** and **3,722 → 3,640 MB**. Reject splitting without reuse: 3,722 MB, still 32 serializations. Complete transaction elapsed was mixed (13.7 → 17.0 and 24.2 → 22.6 s); no transaction-latency claim.
+
+| Huge/seven human-to-human round | Guard capture + match, sampled CPU-s disabled → enabled | Wall seconds disabled → enabled |
+| --- | ---: | ---: |
+| 1 | 3.75 → 3.13 | 71.0 → 52.1 |
+| 2 | 4.70 → 4.08 | 85.8 → 100.1 |
+| 3 | 5.98 → 4.60 | 126.9 → 102.4 |
+
+These are inclusive guard profiles (including typed checks, initialization, remaining world marshal and tiles), not codec-only synthetic speedups. Profiles overlapped other builds and probes. Both round runs matched the non-timing rows at revisions 44/76/108, including receipts, participants and all canonical hashes. **Both failed the existing <500 ms latency gate** in every round. The evidence supports lower guard CPU and PG97 allocated bytes, not meeting the full-round SLO.
+
+**Validation.** Engine (123.3 s) and rules (12.1 s) suites passed with the original `ctp2` source/data present. Engine additionally used `CTP_ORIGINAL_AI_INSTALLATION=$CTPCLIENT/ctp2` and `CTP_MOVE_ORDER_FRONTIER=$GIT_COMMON_DIR/verification/huge-seven/shared-rules-rounds/after/move-order.json`; an unconfigured run failed fixture-dependent tests. Targeted `-race` tests and `go vet ./cmd/runtimeclone ./internal/gameplay/rules ./internal/gameplay/engine` passed.

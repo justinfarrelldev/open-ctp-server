@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"sync"
 	"sync/atomic"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -14,6 +15,8 @@ import (
 type validationRulesEntry struct {
 	hash, definitions string
 	graph             *rules.RuntimeRules
+	guardOnce         sync.Once
+	guard             *guardRuntimeEncoding
 }
 
 var recentValidationRules atomic.Pointer[validationRulesEntry]
@@ -31,6 +34,6 @@ func readOnlyRuntimeForState(s State) (*rules.RuntimeRules, error) {
 	if err != nil || graph == nil {
 		return graph, err
 	}
-	recentValidationRules.Store(&validationRulesEntry{s.Rules.ContentHash, string(d), graph})
+	recentValidationRules.Store(&validationRulesEntry{hash: s.Rules.ContentHash, definitions: string(d), graph: graph})
 	return graph, nil
 }
