@@ -89,6 +89,10 @@ func validateNativeSourceEmpireBounds(s State, r *rules.RuntimeRules) error {
 // OwnNativeSourceEmpireBounds never exposes another source slot or reconstructs
 // old extents. Numeric checkpoint data does NOT authorize any target callback.
 func OwnNativeSourceEmpireBounds(s State, actor string) (retail.EmpireBoundsCheckpoint, bool, error) {
+	return ownNativeSourceEmpireBounds(s, actor, nil)
+}
+
+func ownNativeSourceEmpireBounds(s State, actor string, producer *schedulerProducerFrontier) (retail.EmpireBoundsCheckpoint, bool, error) {
 	var zero retail.EmpireBoundsCheckpoint
 	if s.NativeSourcePreflight {
 		return zero, false, ErrNativeSourceFrameUnavailable
@@ -97,7 +101,7 @@ func OwnNativeSourceEmpireBounds(s State, actor string) (retail.EmpireBoundsChec
 	if err != nil {
 		return zero, false, err
 	}
-	if err := validateNativeSourceTurn(s, r); err != nil {
+	if err := producer.validateTurn(s, r); err != nil {
 		return zero, false, err
 	}
 	return readAdmittedEmpireBounds(s, actor, r)
@@ -141,7 +145,11 @@ func (r *goalBoundsRead) own(s *nativeSourceResolutionSession) (retail.EmpireBou
 		return OwnNativeSourceEmpireBounds(*s.state, s.actor)
 	}
 	if !r.loaded {
-		b, k, err := OwnNativeSourceEmpireBounds(*s.state, s.actor)
+		var producer *schedulerProducerFrontier
+		if a := s.callbackDispatchAdmission(); a != nil {
+			producer = a.producer
+		}
+		b, k, err := ownNativeSourceEmpireBounds(*s.state, s.actor, producer)
 		if err != nil {
 			return b, k, err
 		}

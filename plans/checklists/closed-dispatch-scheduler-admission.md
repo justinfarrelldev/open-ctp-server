@@ -24,3 +24,26 @@ Both restores started at rev97 `ccd3540ac35a94b4d7232da07fbb281c77a12714ac1f6b43
 
 - [x] Engine vet and focused differential tests. No integrated freeze-manifest refresh in this lane.
 - [x] With the ignored CTP2 checkout symlink and installed `CTP_ORIGINAL_AI_INSTALLATION`, `CTP_ECONOMIC_FRAME_CAPTURES`, `CTP_MOVE_ORDER_FRONTIER`, and `CTP_NATIVE_BATCH_CAPTURE`, both engine and service suites passed (`installed-final.log`). Source-dispatch engine race controls and the locked-decision/service race suite passed (`race-final.log`, `race-commit-focused.log`, `service-race.log`). The first attempt failed on missing relative retail assets; no engine or fixture expectations changed. Integrated `go test ./...` and the whole-round latency gate were not run in this lane.
+
+## Review repair and held scheduler producer
+
+- [x] `134af405`: keep the 32-slot dispatch mask out of the standalone cold work scan. Direct 33rd-slot and real PG97 DEFEND borrowed-`Err` tests both reproduced a false `nil` before the repair and then returned the same malformed Work diagnostic. The borrowed test does not change its admitted selected slot.
+- [x] Audit remaining 152 cold sweeps. The 14 post-factory reference checks, 10 factory projection/state checks, and other unrestricted/state/savepoint boundaries stay cold. Choose the held BeginScheduler → ProcessMatches engine producer: it can re-admit selected Work without traversing every occupied slot. The frontier opens only on the detached actual Director Held event; its first scheduler check is cold. PRIMARY marks selected Work before squad/goal mutations. FIFO changes retain every non-producer witness in order; exact work heads and pending paired/ruin joins replay independently. A different writer/codec image compares actual slot contents and replays changed slots; changed diplomacy codec output, unexpected events, rules or non-writer header changes drop the frontier. Roster, sight, participant and pin writers are outside this scope. Global birth, goal lifetime/ownership and turn checks retain cold diagnostic order. Only the first ProcessMatches input consumes this producer frontier; the existing matching-loop admission owns later cycles. No frontier crosses a factory.
+- [x] Red/green/refactor: tests cover missing API, a dirty foreign row plus an independent FIFO error, fallback on an unexpected birth witness, no inherited admission through a borrowed origin, and PRE plus PRIMARY cold-versus-scoped capture parity. Source check: `ctpai.cpp:686–727` nuclear PRE, `scheduler.cpp:364/550/1354–1384` class/sort/goal processing, and `GameEventManager.cpp:168/174` FIFO order; no body effects or queue order changed.
+
+Paired independent PG16 runs (`repair-baseline/` and `producer-held/` in the evidence directory above):
+
+| Whole Drive metric | After cold-mask fix | Held producer scope |
+|---|---:|---:|
+| Cold sweeps | 152 | 140 |
+| Cold `validateSchedulerSlotWork` calls | 4,864 | 4,480 |
+| Existing closed-dispatch live slot calls | 855 | 855 |
+| Exact selected writer calls (all such paths) | 42 | 52 |
+| Total slot calls | **5,761** | **5,387** |
+| Archived Matching pass iterations | 1,844 | 1,760 |
+| Sort provenance comparisons | 247 | 235 |
+| Full archived Sort edge replays | 3 | 3 |
+
+The 12 removed full sweeps saved 374 slot calls net, including historical work in occupied slots, not just dormant constructors. Ordered submissions, rev101 canonical SHA-256 and all four sorted SQL outputs still match byte-for-byte. Instrumented Drive logged 11.263 s vs 10.100 s on a shared host; no elapsed speedup claim. No state/savepoint/SQL changes.
+
+- [x] Engine and service suites passed with installed fixtures; scoped tests and engine vet passed on the final writer code. See `cold-mask-red.log`, `producer-red.log`, `producer-installed.log`, and `producer-held-race.log` in the evidence directory. No integrated freeze-manifest refresh or whole-round timing gate.

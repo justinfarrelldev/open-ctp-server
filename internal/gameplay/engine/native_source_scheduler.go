@@ -183,8 +183,9 @@ func (read *participantValidationRead) validateNativeSourceSchedulerState() erro
 	return read.validateSchedulerAfterSlotWrites(nil)
 }
 
-// Only a detached position-goal writer may supply changed slots. In particular
-// lifetime/uniqueness joins still run across every goal row in source order.
+// Only classified detached writers supply a slot mask. A mask includes actual
+// writes and live dependencies; lifetime/uniqueness joins still run for all
+// goal rows in source order.
 func (read *participantValidationRead) validateSchedulerAfterSlotWrites(changed *uint32) error {
 	return read.validateSchedulerSlots(false, changed)
 }

@@ -561,11 +561,13 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			var err error
 			switch {
 			case current.Kind == NativeSourceEventBeginScheduler:
+				session.dispatchAdmission = dispatch
 				if ownedHead {
 					decision, err = session.runSchedulerAfterDirector(read)
 				} else {
 					decision, err = session.runSchedulerMatchingPrefix(read, uninterrupted)
 				}
+				session.dispatchAdmission = nil // never transport the scheduler read to a factory
 				if err != nil {
 					return nil, err
 				}

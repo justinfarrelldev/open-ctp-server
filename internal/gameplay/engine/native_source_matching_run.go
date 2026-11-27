@@ -64,9 +64,16 @@ func (s *nativeSourceResolutionSession) runMatchingPrefix() (*nativeMatchingDisp
 }
 
 func (trial *nativeSourceResolutionSession) runMatchingPrefixInTrial() (*nativeMatchingDispatch, error) {
+	return trial.runMatchingPrefixAfterProducer(nil)
+}
+
+func (trial *nativeSourceResolutionSession) runMatchingPrefixAfterProducer(producer *schedulerProducerFrontier) (*nativeMatchingDispatch, error) {
 	var decision *nativeMatchingDispatch
 	var branches *matchingCycleBranches
 	b := newMatchingPrefixAdmission(trial)
+	if b != nil {
+		b.producer = producer
+	}
 	for {
 		if err := trial.processMatchingSquads(b); err != nil {
 			return nil, err

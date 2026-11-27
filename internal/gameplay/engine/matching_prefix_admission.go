@@ -16,6 +16,7 @@ import (
 // It is never attached to State or a resolution session.
 type matchingPrefixAdmission struct {
 	branches               *matchingCycleBranches
+	producer               *schedulerProducerFrontier // consumed on first ProcessMatches scheduler input
 	actor                  string
 	selected               int
 	runtime                *rules.RuntimeRules
@@ -110,6 +111,8 @@ func (b *matchingPrefixAdmission) scheduler(s State, r *rules.RuntimeRules) erro
 	if !b.acceptHeader(s, r) {
 		return validateNativeSourceSchedulerState(s, r)
 	}
+	producer := b.producer
+	b.producer = nil
 	h := s.NativeSourceTurn
 	row := h.Scheduler.Slots[b.selected]
 	work := row.Work
@@ -135,7 +138,8 @@ func (b *matchingPrefixAdmission) scheduler(s State, r *rules.RuntimeRules) erro
 			}
 		}
 		if !found {
-			if err := validateNativeSourceSchedulerState(s, r); err != nil {
+			read := participantValidationRead{state: &s, runtime: r}
+			if err := producer.scheduler(&read); err != nil {
 				return err
 			}
 		}

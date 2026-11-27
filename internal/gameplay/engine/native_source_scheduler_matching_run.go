@@ -30,6 +30,14 @@ func (s *nativeSourceResolutionSession) runBoundSchedulerPrefix(ref NativeSource
 			return nil, err
 		}
 	}
+	var producer *schedulerProducerFrontier
+	if uninterrupted && s.callbackDispatchAdmission().active() {
+		producer = newSchedulerProducerFrontier(s.ctx, trial)
+	}
+	trial.dispatchAdmission = nil
+	if producer != nil {
+		trial.dispatchAdmission = &closedDispatchAdmission{session: trial, producer: producer}
+	}
 	if err = trial.runBeginSchedulerInTrial(ref); err != nil {
 		return nil, err
 	}
@@ -39,21 +47,27 @@ func (s *nativeSourceResolutionSession) runBoundSchedulerPrefix(ref NativeSource
 		// Entry is atomic. Preserve its writer image on handler failure. Matching
 		// writes only to the renewed turn; scheduler POST may also have stamped
 		// the negotiations traversal. Renew both at the former world codec boundary.
-		err = trial.beginPrivateWriterSuccessor()
+		if producer != nil {
+			err = producer.beginProcessMatches()
+		} else {
+			err = trial.beginPrivateWriterSuccessor()
+		}
 		if err == nil {
 			entered := *trial.state
 			err = trial.renewOwnedSourceTurn()
 			if err == nil {
-				err = trial.renewOwnedDiplomacy()
+				err = trial.renewSchedulerProducerDiplomacy()
 			}
 			if err == nil {
-				decision, err = trial.runMatchingPrefixInTrial()
+				trial.dispatchAdmission = nil
+				decision, err = trial.runMatchingPrefixAfterProducer(producer)
 			}
 			if err != nil {
 				*trial.state = entered
 			}
 		}
 	}
+	trial.dispatchAdmission = nil
 	if changed := check(); changed != nil {
 		return nil, changed
 	}

@@ -45,7 +45,7 @@ func (s *nativeSourceResolutionSession) removeNativeSourceInvalidGoal(ref Native
 	if !s.processing || w == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackBeginScheduler, s.actor); err != nil {
+	if err := s.compareDispatchReference(ref, NativeSourceCallbackBeginScheduler, s.actor); err != nil {
 		return err
 	}
 	if w.Matching == nil {

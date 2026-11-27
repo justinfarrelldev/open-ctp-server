@@ -824,10 +824,10 @@ func CurrentNativeSourceCallbackReference(state State, actor string, required Na
 
 // Returns the pinned rules actually used for this synchronous full admission.
 func currentSourceReferenceAndRules(state State, actor string, required NativeSourceCallbackKind) (NativeSourceCallbackReference, *rules.RuntimeRules, error) {
-	return sourceReferenceAndRules(state, actor, required, false)
+	return sourceReferenceAndRules(state, actor, required, nil)
 }
 
-func sourceReferenceAndRules(state State, actor string, required NativeSourceCallbackKind, closed bool) (NativeSourceCallbackReference, *rules.RuntimeRules, error) {
+func sourceReferenceAndRules(state State, actor string, required NativeSourceCallbackKind, admission *closedDispatchAdmission) (NativeSourceCallbackReference, *rules.RuntimeRules, error) {
 	var zero NativeSourceCallbackReference
 	if state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return zero, nil, ErrNativeSourceFrameUnavailable
@@ -837,7 +837,7 @@ func sourceReferenceAndRules(state State, actor string, required NativeSourceCal
 		return zero, nil, err
 	}
 	read := participantValidationRead{state: &state, runtime: runtime}
-	if err := read.validateNativeSourceTurnForClosedDispatch(closed); err != nil {
+	if err := admission.validateRead(&read); err != nil {
 		return zero, nil, err
 	}
 	ref, err := read.callbackReferenceForValidatedTurn(actor, required)

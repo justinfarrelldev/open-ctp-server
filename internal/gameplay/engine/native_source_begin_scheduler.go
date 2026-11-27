@@ -51,7 +51,7 @@ func (s *nativeSourceResolutionSession) considerNuclearInTrial(ref NativeSourceC
 		row.Nuclear.Target = -1
 		row.Nuclear.LastConsideration = &ref
 	}
-	if err := enterNativeSourceCallback(s.state, NativeSourceCallbackBeginScheduler); err != nil {
+	if err := s.callbackDispatchAdmission().ordinal(s.state, NativeSourceCallbackBeginScheduler); err != nil {
 		return err
 	}
 	if err := s.check(); err != nil {
@@ -162,7 +162,7 @@ func (trial *nativeSourceResolutionSession) runBeginSchedulerInTrial(ref NativeS
 	}
 	switch cur.Callback {
 	case NativeSourceCallbackConsiderNuclearWar:
-		if err := ValidateNativeSourceCallbackReference(*trial.state, ref, NativeSourceCallbackConsiderNuclearWar, trial.actor); err != nil {
+		if err := trial.compareDispatchReference(ref, NativeSourceCallbackConsiderNuclearWar, trial.actor); err != nil {
 			return err
 		}
 		if err := trial.considerNuclearInTrial(ref); err != nil {
@@ -175,7 +175,7 @@ func (trial *nativeSourceResolutionSession) runBeginSchedulerInTrial(ref NativeS
 		// the diplomacy envelope codec, including its rejection/size bounds.
 		player, _ := playerByIDValue(*trial.state, trial.actor)
 		if player.Controller == ControllerAI {
-			if err := trial.renewOwnedDiplomacy(); err != nil {
+			if err := trial.renewSchedulerProducerDiplomacy(); err != nil {
 				return err
 			}
 		}

@@ -218,7 +218,7 @@ func (s *nativeSourceResolutionSession) sortNativeSourceRetainedHuman(ref Native
 	if !s.processing {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackBeginScheduler, s.actor); err != nil {
+	if err := s.compareDispatchReference(ref, NativeSourceCallbackBeginScheduler, s.actor); err != nil {
 		return err
 	}
 	player, _ := playerByIDValue(*s.state, s.actor)

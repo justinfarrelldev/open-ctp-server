@@ -462,7 +462,7 @@ func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedule
 // borrowed factory, or world write here. A different session runtime still
 // needs the original second check, even at the same content hash.
 func (s *nativeSourceResolutionSession) primaryRosterAdmission() (NativeSourceCallbackReference, Player, error) {
-	ref, pinned, err := currentSourceReferenceAndRules(*s.state, s.actor, NativeSourceCallbackBeginScheduler)
+	ref, pinned, err := s.callbackDispatchAdmission().reference(*s.state, s.actor, NativeSourceCallbackBeginScheduler)
 	if err != nil {
 		return ref, Player{}, err
 	}
@@ -502,6 +502,9 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 	}
 	index := *player.NativeIndex
 	original := s.state.NativeSourceTurn.Scheduler.Slots[index]
+	if admission := s.callbackDispatchAdmission(); admission != nil {
+		admission.producer.beginSelectedWorkWrite()
+	}
 	if err := s.processSquadsAtCurrentCallback(ref); err != nil {
 		return err
 	}
@@ -749,7 +752,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 	if err := s.bindNativeSourceHumanSortEvent(ref); err != nil {
 		return err
 	}
-	if err := enterNativeSourceCallback(s.state, NativeSourceCallbackDirectorReleaseScheduler); err != nil {
+	if err := s.callbackDispatchAdmission().ordinal(s.state, NativeSourceCallbackDirectorReleaseScheduler); err != nil {
 		return err
 	}
 	if err := s.check(); err != nil {
@@ -759,7 +762,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSchedulerPrimaryInTrial() err
 }
 
 func (s *nativeSourceResolutionSession) directorReleaseReference() (NativeSourceCallbackReference, error) {
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackDirectorReleaseScheduler)
+	ref, err := s.dispatchReference(NativeSourceCallbackDirectorReleaseScheduler)
 	if err != nil {
 		return ref, err
 	}

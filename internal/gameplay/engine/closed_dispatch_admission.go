@@ -16,6 +16,7 @@ import (
 type closedDispatchAdmission struct {
 	session  *nativeSourceResolutionSession
 	admitted *NativeSourceTurnState
+	producer *schedulerProducerFrontier
 }
 
 func openClosedDispatchAdmission(ctx context.Context, s *nativeSourceResolutionSession) *closedDispatchAdmission {
@@ -115,14 +116,21 @@ func evaluatedDispatchGoals(goals []NativeSourceGoal) bool {
 // replay selected work in native slot order. Unknown writers use the cold API.
 func (a *closedDispatchAdmission) validateChangedWorld(state State, r *rules.RuntimeRules) error {
 	read := participantValidationRead{state: &state, runtime: r}
-	if !a.active() || state.NativeSourceTurn == nil || state.NativeSourceTurn.Scheduler == nil {
+	return a.validateRead(&read)
+}
+
+func (a *closedDispatchAdmission) validateRead(read *participantValidationRead) error {
+	if !a.active() {
 		return read.validateNativeSourceTurn()
+	}
+	if a.producer != nil {
+		return a.producer.validateRead(read)
 	}
 	return read.validateNativeSourceTurnForClosedDispatch(true)
 }
 
 func (a *closedDispatchAdmission) reference(state State, actor string, kind NativeSourceCallbackKind) (NativeSourceCallbackReference, *rules.RuntimeRules, error) {
-	return sourceReferenceAndRules(state, actor, kind, a.active())
+	return sourceReferenceAndRules(state, actor, kind, a)
 }
 
 func (a *closedDispatchAdmission) ordinal(state *State, kind NativeSourceCallbackKind) error {
