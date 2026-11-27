@@ -206,6 +206,7 @@ type RNGSource interface {
 }
 
 type Sources struct {
+	actorWriter        *LockedActorWriter
 	nativeNuclearQueue *NativeDiplomaticNuclearQueueReference
 	Clock              Clock
 	IDs                IDSource

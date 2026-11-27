@@ -127,7 +127,7 @@ func (s *nativeSourceResolutionSession) dispatchSourceDirectorEnd() error {
 	if err := validateNativeSourceDirectorEnd(*s.state, s.runtime); err != nil {
 		return err
 	}
-	trial, err := s.cloneTrial()
+	trial, err := s.cloneActorTrial(0)
 	if err != nil {
 		return err
 	}

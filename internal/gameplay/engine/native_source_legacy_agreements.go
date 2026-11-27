@@ -95,7 +95,7 @@ func (s *nativeSourceResolutionSession) runEmptyLegacyAgreementsEvent(read callb
 	if err != nil {
 		return err
 	}
-	trial, err := s.cloneTrial()
+	trial, err := s.cloneActorTrial(0)
 	if err != nil {
 		return err
 	}

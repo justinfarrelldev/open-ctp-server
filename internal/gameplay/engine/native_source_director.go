@@ -448,7 +448,7 @@ func (s *nativeSourceResolutionSession) dispatchSourceDirector() error {
 	if err != nil {
 		return err
 	}
-	trial, err := s.cloneTrial()
+	trial, err := s.cloneActorTrial(0)
 	if err != nil {
 		return err
 	}

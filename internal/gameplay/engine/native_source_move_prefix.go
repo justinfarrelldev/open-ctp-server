@@ -8,7 +8,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMovePrefix(uninterrupted 
 	if !uninterrupted || s.refuelMove.ref.Callback != "" || s.state.NativeSourceTurn.Events.Current.Callback != NativeSourceCallbackMoveOrder {
 		return s.runNativeSourceMoveEvent()
 	}
-	trial, check, err := s.ownedCallbackTrial()
+	trial, check, err := s.actorCallbackTrial(actorArmies)
 	if err != nil {
 		return err
 	}

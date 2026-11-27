@@ -16,6 +16,10 @@ func (s *nativeSourceResolutionSession) ownedCallbackTrial() (*nativeSourceResol
 }
 
 func (s *nativeSourceResolutionSession) callbackTrialWithRules(load func(State) (*rules.RuntimeRules, error)) (*nativeSourceResolutionSession, func() error, error) {
+	return s.callbackTrialWithCopy(load, copyOwnedStateFields)
+}
+
+func (s *nativeSourceResolutionSession) callbackTrialWithCopy(load func(State) (*rules.RuntimeRules, error), fields func(State) (State, error)) (*nativeSourceResolutionSession, func() error, error) {
 	if err := s.checkRoots(); err != nil {
 		return nil, nil, err
 	}
@@ -32,7 +36,7 @@ func (s *nativeSourceResolutionSession) callbackTrialWithRules(load func(State) 
 	traceBefore := State{}
 	copyAIObservationTrace(&traceBefore, *s.state)
 	actor := s.actor
-	owned, actual, err := s.copyCallbackInputs(load, nil)
+	owned, actual, err := s.copyCallbackInputs(load, fields)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -60,8 +64,8 @@ func (s *nativeSourceResolutionSession) callbackTrialWithRules(load func(State) 
 	return &trial, check, nil
 }
 
-func (s *nativeSourceResolutionSession) copyCallbackInputs(load func(State) (*rules.RuntimeRules, error), fork *phasePolicyFork) (*State, *rules.RuntimeRules, error) {
-	owned, err := fork.copyFields(*s.state)
+func (s *nativeSourceResolutionSession) copyCallbackInputs(load func(State) (*rules.RuntimeRules, error), fields func(State) (State, error)) (*State, *rules.RuntimeRules, error) {
+	owned, err := fields(*s.state)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -116,7 +120,7 @@ func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody,
 		// A successful codec copy implies the typed world encodes. The effective
 		// runtime must equal the graph compiled from its normalized pin. On any
 		// failure repeat guarded ingress: snapshot marshal errors come first there.
-		owned, actual, err := s.copyCallbackInputs(load, fork)
+		owned, actual, err := s.copyCallbackInputs(load, fork.copyFields)
 		if err == nil && reflect.DeepEqual(owned.AIObservationTrace, s.state.AIObservationTrace) {
 			// Construct a session without borrowed sources or private execution roots.
 			// The original is consulted only for raw city callback reference admission.

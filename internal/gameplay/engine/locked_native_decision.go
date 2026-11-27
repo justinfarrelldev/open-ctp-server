@@ -11,6 +11,7 @@ import (
 // reusable prefix, it accepts no replacement world or execution policy. Its
 // owner transfers a private, unmodified root; no trial escapes to the driver.
 type LockedNativeDecision struct {
+	writer *LockedActorWriter
 	root   State
 	policy func(context.Context, State) ProjectedNativePolicy
 	prefix *NativeCommandPrefix
@@ -27,10 +28,11 @@ type LockedNativePlan struct {
 
 // DecideLockedNativeCommand is the built-in gateway's private-root protocol.
 // policy must be its actor-projected, nonmutating chooser, not a Sources hook.
-func DecideLockedNativeCommand(ctx context.Context, owner actorbatch.Owner, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy) (LockedNativePlan, error) {
-	if !owner.IsLocked() || ctx != context.Background() || policy == nil || sources.hasNativePolicyFactory() || sources.VerifyAIEvidence != nil || root.NativeSourcePreflight || root.NativePhysicalOrderError != nil || root.AIObservationTrace != nil || root.Phase.Mode != "sequential" || root.NativeSourceTurn == nil || root.NativeSourceTurn.Events == nil {
+func (w *LockedActorWriter) DecideLockedNativeCommand(ctx context.Context, owner actorbatch.Owner, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy) (LockedNativePlan, error) {
+	if w == nil || !owner.IsLocked() || ctx != context.Background() || policy == nil || sources.hasNativePolicyFactory() || sources.VerifyAIEvidence != nil || root.NativeSourcePreflight || root.NativePhysicalOrderError != nil || root.AIObservationTrace != nil || root.Phase.Mode != "sequential" || root.NativeSourceTurn == nil || root.NativeSourceTurn.Events == nil {
 		return LockedNativePlan{}, ErrNativeSourceFrameUnavailable
 	}
+	sources.actorWriter = w
 	p := &NativeCommandPrefix{owned: true}
 	next, cmd, err := prepareNativeParticipantSource(ctx, root, actor, policy(ctx, root).Sources(sources), p)
 	if err != nil {
@@ -46,7 +48,7 @@ func DecideLockedNativeCommand(ctx context.Context, owner actorbatch.Owner, root
 	} else {
 		p = nil
 	}
-	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{root, policy, p}}, nil
+	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{root: root, policy: policy, prefix: p, writer: w}}, nil
 }
 
 // No change of FIFO event or command-sensitive BeginSales drain is allowed.
@@ -73,7 +75,7 @@ func sameDecisionEvent(root, trial State, body string) bool {
 // sight upgrade is the only writer between decide and submit. Changed fog,
 // including legacy nil/empty shapes, invalidates the prepared dispatcher.
 func (d *LockedNativeDecision) Apply(ctx context.Context, fog []FogObservation, cmd Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
-	root, policy, p := d.root, d.policy, d.prefix
+	root, policy, p, writer := d.root, d.policy, d.prefix, d.writer
 	*d = LockedNativeDecision{}
 	if policy == nil {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
@@ -84,6 +86,9 @@ func (d *LockedNativeDecision) Apply(ctx context.Context, fog []FogObservation, 
 	root.Fog = fog
 	if sources.hasNativePolicyFactory() {
 		return ApplyContext(ctx, root, cmd, pin, sources)
+	}
+	if ctx == context.Background() {
+		sources.actorWriter = writer
 	}
 	chooser := policy(ctx, root)
 	if p != nil {

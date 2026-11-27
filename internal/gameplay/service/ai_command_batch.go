@@ -17,6 +17,7 @@ import (
 // each command. Only the transaction, locked aggregate and final write are
 // shared. Never lend this service copy to asynchronous or human callers.
 type aiCommandBatch struct {
+	actorWriter     engine.LockedActorWriter
 	snapshots       engine.BatchSnapshotSequence
 	tx              *sqlx.Tx
 	aggregate       store.Aggregate
@@ -268,7 +269,7 @@ func (b *aiCommandBatch) decideAndSubmit(ctx context.Context, g *AIGateway, game
 	}
 	read := &batchFrontierRead{frontier: b.frontier, state: root}
 	if root.NativeSourceTurn != nil && root.Phase.Mode == "sequential" && root.AIControl != nil && root.NativeSourceTurn.Events != nil && engine.NativeSourceAIProposalRecipient(root) != actor && root.AIObservationTrace == nil && root.NativePhysicalOrderError == nil && !root.NativeSourcePreflight {
-		plan, err := engine.DecideLockedNativeCommand(ctx, batchowner.Locked(), root, actor, g.service.sources, projectedNativePolicy)
+		plan, err := b.actorWriter.DecideLockedNativeCommand(ctx, batchowner.Locked(), root, actor, g.service.sources, projectedNativePolicy)
 		if err != nil {
 			return ai.Result{}, false, err
 		}

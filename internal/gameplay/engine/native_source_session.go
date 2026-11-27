@@ -214,6 +214,10 @@ func (s *nativeSourceResolutionSession) cloneTrialWith(fork *phasePolicyFork) (*
 	}
 	next.NativeSourcePreflight = s.state.NativeSourcePreflight
 	copyAIObservationTrace(&next, *s.state)
+	return s.trialWithState(next), nil
+}
+
+func (s *nativeSourceResolutionSession) trialWithState(next State) *nativeSourceResolutionSession {
 	clone := *s
 	if s.nuclearPollutionApplied != nil {
 		clone.nuclearPollutionApplied = make(map[uint64]bool, len(s.nuclearPollutionApplied))
@@ -222,5 +226,5 @@ func (s *nativeSourceResolutionSession) cloneTrialWith(fork *phasePolicyFork) (*
 		}
 	}
 	clone.state = &next
-	return &clone, nil
+	return &clone
 }

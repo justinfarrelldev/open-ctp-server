@@ -121,7 +121,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
 	if ref != s.matchedMove.ref {
 		return ErrNativeSourceFrameUnavailable
 	}
-	trial, unchanged, err := s.ownedCallbackTrial()
+	trial, unchanged, err := s.actorCallbackTrial(0)
 	if err != nil {
 		return err
 	}
@@ -233,7 +233,11 @@ func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
 	if s.refuelMove.ref.Callback != "" {
 		return s.runNativeSourceRefuelMoveEvent()
 	}
-	trial, unchanged, err := s.ownedCallbackTrial()
+	fork := s.ownedCallbackTrial
+	if s.state != nil && s.state.NativeSourceTurn != nil && s.state.NativeSourceTurn.Events != nil && s.state.NativeSourceTurn.Events.Current != nil && s.state.NativeSourceTurn.Events.Current.Callback == NativeSourceCallbackCheckMoveOrders {
+		fork = func() (*nativeSourceResolutionSession, func() error, error) { return s.actorCallbackTrial(actorArmies) }
+	}
+	trial, unchanged, err := fork()
 	if err != nil {
 		return err
 	}

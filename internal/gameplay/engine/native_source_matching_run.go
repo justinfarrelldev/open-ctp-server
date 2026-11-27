@@ -47,7 +47,7 @@ func (s *nativeSourceResolutionSession) matchedFoundingAt(serial uint64) bool {
 // non-final, non-yielding cycles execute inside the same guarded world. No
 // factory or accepted physical body may see the speculative session.
 func (s *nativeSourceResolutionSession) runMatchingPrefix() (*nativeMatchingDispatch, error) {
-	trial, unchanged, err := s.ownedCallbackTrial()
+	trial, unchanged, err := s.actorCallbackTrial(actorDiplomacy | actorNations)
 	if err != nil {
 		return nil, err
 	}

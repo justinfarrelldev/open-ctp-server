@@ -160,7 +160,15 @@ func (s *nativeSourceResolutionSession) processMatchingSquads(b *matchingPrefixA
 	return s.check()
 }
 func (s *nativeSourceResolutionSession) runUnrankedMatchingCycle() (*NativeParticipantProgressAdmission, error) {
-	trial, unchanged, err := s.ownedCallbackTrial()
+	fork := s.ownedCallbackTrial
+	// The ordinary final cycle updates idle armies, domestic rush/Gaia, and the
+	// scheduler. Combat, bombard and refuel continuations have wider writes.
+	if s.combat == nil && !s.strategicComplete && s.refuelMove.ref.Callback == "" && s.bombardOrder.ref.Callback == "" {
+		fork = func() (*nativeSourceResolutionSession, func() error, error) {
+			return s.actorCallbackTrial(actorArmies | actorCities | actorNations)
+		}
+	}
+	trial, unchanged, err := fork()
 	if err != nil {
 		return nil, err
 	}
