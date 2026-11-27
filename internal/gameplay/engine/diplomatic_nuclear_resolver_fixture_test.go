@@ -43,7 +43,7 @@ func applyNativeResolverBodyEventsFixture(t *testing.T, state State, actor, kind
 	}
 	var events []Event
 	if immediateManagement(runtime, command) {
-		next, events, _, err = applyManagementCommand(next, command, runtime, sources)
+		next, events, _, err = applyManagementCommand(next, command, runtime, sources, nil)
 	} else if kind == CommandRoundComplete {
 		next, events, _, err = applyPolicyCommand(next, command, runtime, sources)
 	} else if kind == CommandSetWar {

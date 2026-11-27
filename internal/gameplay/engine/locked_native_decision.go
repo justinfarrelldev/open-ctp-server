@@ -95,6 +95,10 @@ func (d *LockedNativeDecision) PreCommandRoot(owner actorbatch.Owner) (State, er
 // A verifier already configured in Sources is unrestricted; discard the planned
 // trial and validate again after its call.
 func (d *LockedNativeDecision) ApplyLocked(ctx context.Context, owner actorbatch.Owner, fog []FogObservation, cmd Command, pin RulesPin, sources Sources, verifyLockedEvidence func(AIEvidenceRequest) error) (State, []Event, Result, error) {
+	return d.applyLocked(ctx, owner, fog, cmd, pin, sources, verifyLockedEvidence, nil)
+}
+
+func (d *LockedNativeDecision) applyLocked(ctx context.Context, owner actorbatch.Owner, fog []FogObservation, cmd Command, pin RulesPin, sources Sources, verifyLockedEvidence func(AIEvidenceRequest) error, observation *finalizedCommandObservation) (State, []Event, Result, error) {
 	if !owner.IsLocked() {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
@@ -105,17 +109,17 @@ func (d *LockedNativeDecision) ApplyLocked(ctx context.Context, owner actorbatch
 		return d.Apply(ctx, fog, cmd, pin, sources)
 	}
 	sources.VerifyAIEvidence = verifyLockedEvidence
-	return d.apply(ctx, owner, fog, cmd, pin, sources)
+	return d.apply(ctx, owner, fog, cmd, pin, sources, observation)
 }
 
 // Apply consumes the decision even on rejection. The gateway's pre-command
 // sight upgrade is the only writer between decide and submit. Changed fog,
 // including legacy nil/empty shapes, invalidates the prepared dispatcher.
 func (d *LockedNativeDecision) Apply(ctx context.Context, fog []FogObservation, cmd Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
-	return d.apply(ctx, actorbatch.Owner{}, fog, cmd, pin, sources)
+	return d.apply(ctx, actorbatch.Owner{}, fog, cmd, pin, sources, nil)
 }
 
-func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner, fog []FogObservation, cmd Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
+func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner, fog []FogObservation, cmd Command, pin RulesPin, sources Sources, observation *finalizedCommandObservation) (State, []Event, Result, error) {
 	root, policy, p, writer := d.root, d.policy, d.prefix, d.writer
 	*d = LockedNativeDecision{}
 	if policy == nil {
@@ -141,7 +145,10 @@ func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner
 		if !sameFog {
 			admission = changedLockedRoot
 		}
-		return applyContextWithPrefix(ctx, root, cmd, pin, chooser.Sources(sources), p, admission)
+		if writer == nil {
+			observation = nil
+		}
+		return applyContextWithPrefix(ctx, root, cmd, pin, chooser.Sources(sources), p, admission, observation)
 	}
 	return ApplyProjectedNativeCommand(ctx, root, cmd, pin, sources, p, chooser)
 }

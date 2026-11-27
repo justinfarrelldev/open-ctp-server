@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/service/actorbatch"
 )
 
 // CommandObservation records post-command sight and produces the ordinary full
@@ -13,9 +14,23 @@ import (
 // supplied by the caller. before has the same contract as UpdateAfterCommand.
 func CommandObservation(before, after engine.State, kind, playerID string) (engine.State, []byte, error) {
 	inspector, err := engine.InspectCommandObservation(after)
-	if err == nil {
-		after, err = updateCommandFog(before, after, kind, inspector.FogInspector())
+	if err != nil {
+		return engine.State{}, nil, fmt.Errorf("updating gameplay visibility: %w", err)
 	}
+	return observeInspectedCommand(before, inspector, kind, playerID)
+}
+
+// ObserveLockedCommand is the private gateway's synchronous observer. It reads
+// only the inspected world, never a caller-supplied replacement.
+func ObserveLockedCommand(owner actorbatch.Owner, before engine.State, inspector *engine.CommandObservationInspection, kind, playerID string) (engine.State, []byte, error) {
+	if !owner.IsLocked() {
+		return engine.State{}, nil, engine.ErrNativeSourceFrameUnavailable
+	}
+	return observeInspectedCommand(before, inspector, kind, playerID)
+}
+
+func observeInspectedCommand(before engine.State, inspector *engine.CommandObservationInspection, kind, playerID string) (engine.State, []byte, error) {
+	after, err := updateCommandFog(before, inspector.World(), kind, inspector.FogInspector())
 	if err != nil {
 		return engine.State{}, nil, fmt.Errorf("updating gameplay visibility: %w", err)
 	}

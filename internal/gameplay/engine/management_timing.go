@@ -33,7 +33,7 @@ func immediateManagement(runtime *rules.RuntimeRules, command Command) bool {
 	return runtime != nil && IsManagementCommand(runtime.ManagementTimingVersion, command.Type, command.Payload)
 }
 
-func applyManagementCommand(next State, command Command, runtime *rules.RuntimeRules, sources Sources) (State, []Event, Result, error) {
+func applyManagementCommand(next State, command Command, runtime *rules.RuntimeRules, sources Sources, observation *finalizedCommandObservation) (State, []Event, Result, error) {
 	policy, err := turns.New(next.Phase.Mode, time.Second)
 	if err != nil {
 		return State{}, nil, Result{}, err
@@ -63,5 +63,5 @@ func applyManagementCommand(next State, command Command, runtime *rules.RuntimeR
 	if err := scheduleNativeDiplomaticNuclearIntents(&next, command.ActorPlayerID, runtime, sources); err != nil {
 		return State{}, nil, Result{}, err
 	}
-	return finalizeApply(next, command, event, payload, combat, sources)
+	return finalizeApplyObserving(observation, next, command, event, payload, combat, sources)
 }

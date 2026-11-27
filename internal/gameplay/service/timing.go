@@ -23,18 +23,20 @@ type CommandTiming struct {
 }
 
 type commandMeter struct {
-	now    func() time.Time
-	last   time.Time
-	stage  *time.Duration
-	metric CommandTiming
+	builtinClock bool
+	now          func() time.Time
+	last         time.Time
+	stage        *time.Duration
+	metric       CommandTiming
 }
 
 func newCommandMeter(now func() time.Time, request CommandRequest) *commandMeter {
-	if now == nil {
+	builtinClock := now == nil
+	if builtinClock {
 		now = time.Now
 	}
 	hash := sha256.Sum256([]byte(request.CommandID))
-	meter := &commandMeter{now: now, metric: CommandTiming{GameID: request.GameID, CommandSHA256: hex.EncodeToString(hash[:])}}
+	meter := &commandMeter{builtinClock: builtinClock, now: now, metric: CommandTiming{GameID: request.GameID, CommandSHA256: hex.EncodeToString(hash[:])}}
 	meter.last = now()
 	meter.stage = &meter.metric.Admission
 	return meter

@@ -709,7 +709,7 @@ func Apply(state State, command Command, pin RulesPin, sources Sources) (State, 
 }
 
 func ApplyContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
-	return applyContextWithPrefix(ctx, state, command, pin, sources, nil, borrowedCommandRoot)
+	return applyContextWithPrefix(ctx, state, command, pin, sources, nil, borrowedCommandRoot, nil)
 }
 
 // ProjectedNativePolicy is the gateway's modeled-value chooser. It may read
@@ -726,7 +726,7 @@ func ApplyProjectedNativeCommand(ctx context.Context, state State, command Comma
 	if chooser == nil {
 		return ApplyContext(ctx, state, command, pin, sources)
 	}
-	return applyContextWithPrefix(ctx, state, command, pin, chooser.Sources(sources), prefix, borrowedCommandRoot)
+	return applyContextWithPrefix(ctx, state, command, pin, chooser.Sources(sources), prefix, borrowedCommandRoot, nil)
 }
 
 // Sources installs the same chooser for both policy factory protocols. The
@@ -743,13 +743,13 @@ func (chooser ProjectedNativePolicy) Sources(sources Sources) Sources {
 	return sources
 }
 
-func applyContextWithPrefix(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix, root commandRootAdmission) (State, []Event, Result, error) {
+func applyContextWithPrefix(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix, root commandRootAdmission, observation *finalizedCommandObservation) (State, []Event, Result, error) {
 	var before ctp2rng.State
 	hasRetailStream := state.RetailRNG != nil
 	if hasRetailStream {
 		before = *state.RetailRNG
 	}
-	next, events, result, err := applyCommandContext(ctx, state, command, pin, sources, prefix, root)
+	next, events, result, err := applyCommandContext(ctx, state, command, pin, sources, prefix, root, observation)
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
@@ -770,7 +770,7 @@ func applyContextWithPrefix(ctx context.Context, state State, command Command, p
 	return next, events, result, nil
 }
 
-func applyCommandContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix, root commandRootAdmission) (State, []Event, Result, error) {
+func applyCommandContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix, root commandRootAdmission, observation *finalizedCommandObservation) (State, []Event, Result, error) {
 	if ctx == nil {
 		return State{}, nil, Result{}, errors.New("engine apply requires context")
 	}
@@ -829,7 +829,7 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 			return State{}, nil, Result{}, err
 		}
 		if command.Type == CommandNoop {
-			return finalizeApply(next, command, "command.accepted", canonicalPayload(command.Payload), nil, sources)
+			return finalizeApplyObserving(observation, next, command, "command.accepted", canonicalPayload(command.Payload), nil, sources)
 		}
 	}
 	neutral := nativePlanningNeutralActiveActor(next)
@@ -852,7 +852,7 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 	if next.Terminal.Ended && next.Terminal.Reason == nativeWorldUnionVictory {
 		// The dispatcher resolved BeginTurn before the submitted body. Its
 		// original actor/key/CAS owns the sole receipt; do not apply another action.
-		return finalizeApply(next, command, EventTerminal, terminalPayload(&next), nil, sources)
+		return finalizeApplyObserving(observation, next, command, EventTerminal, terminalPayload(&next), nil, sources)
 	}
 	if command.Type == CommandResolveWorldUnion {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
@@ -872,7 +872,7 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 		return applyNativeSourcePlanningNeutral(next, command, runtime, sources)
 	}
 	if immediateManagement(runtime, command) {
-		return applyManagementCommand(next, command, runtime, sources)
+		return applyManagementCommand(next, command, runtime, sources, observation)
 	}
 	if command.Type != CommandSetWar && command.Type != CommandTakeoverAI && (command.Type == CommandPass || next.Phase.Mode == turns.ModeLongTurn || next.Phase.Mode == turns.ModeSimultaneous || next.Phase.Mode == turns.ModeHybrid) {
 		return applyPolicyCommand(next, command, runtime, sources)
@@ -884,7 +884,7 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 	if err := scheduleNativeDiplomaticNuclearIntents(&next, command.ActorPlayerID, runtime, sources); err != nil {
 		return State{}, nil, Result{}, err
 	}
-	return finalizeApply(next, command, eventType, eventPayload, combatResult, sources)
+	return finalizeApplyObserving(observation, next, command, eventType, eventPayload, combatResult, sources)
 }
 
 type preparedRuntime struct{ rules *rules.RuntimeRules }
@@ -1134,6 +1134,10 @@ func applyValidatedMutation(state *State, command Command, runtime *rules.Runtim
 }
 
 func finalizeApply(next State, command Command, eventType string, eventPayload json.RawMessage, combatResult *CombatResult, sources Sources) (State, []Event, Result, error) {
+	return finalizeApplyObserving(nil, next, command, eventType, eventPayload, combatResult, sources)
+}
+
+func finalizeApplyObserving(observation *finalizedCommandObservation, next State, command Command, eventType string, eventPayload json.RawMessage, combatResult *CombatResult, sources Sources) (State, []Event, Result, error) {
 	if sources.context != nil {
 		if err := sources.context.Err(); err != nil {
 			return State{}, nil, Result{}, err
@@ -1192,6 +1196,12 @@ func finalizeApply(next State, command Command, eventType string, eventPayload j
 		if err := admitBattlePresentationEvent(event); err != nil {
 			return State{}, nil, Result{}, err
 		}
+	}
+	if observation != nil {
+		// Capture the graph being returned, not a command ID, generation or a
+		// success flag that could be paired with a different command exit.
+		accepted := next
+		observation.world = &accepted
 	}
 	return next, append(events, event), Result{Revision: next.Revision, EventSequence: next.EventSequence, CommandID: command.ID, Combat: combatResult}, nil
 }

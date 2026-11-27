@@ -97,7 +97,7 @@ type Service struct {
 }
 
 func New(commandStore *store.Store, sources engine.Sources) *Service {
-	return &Service{store: commandStore, published: new(actorPublication), sources: sources, now: time.Now, ObserveCommand: logCommandTiming}
+	return &Service{store: commandStore, published: new(actorPublication), sources: sources, ObserveCommand: logCommandTiming}
 }
 
 // ExecuteCommand is the only accepted gameplay mutation path. The session is server-authenticated
@@ -296,16 +296,16 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	var engineEvents []engine.Event
 	var applied engine.Result
 	var publication engine.LockedParticipantPublication
+	observation := timedCommandObservation{meter: meter, before: state, kind: request.Type, viewer: actorID}
 	if decision != nil {
-		next, engineEvents, applied, err = publication.ApplyLocked(ctx, batchowner.Locked(), decision, state.Fog, command, rulesPin(aggregate.Ruleset), s.sources, sources.VerifyAIEvidence)
+		next, engineEvents, applied, err = publication.ApplyLockedObserving(ctx, batchowner.Locked(), decision, state.Fog, command, rulesPin(aggregate.Ruleset), s.sources, sources.VerifyAIEvidence, observation.lockedObserver())
 	} else {
 		next, engineEvents, applied, err = engine.ApplyProjectedNativeCommand(ctx, state, command, rulesPin(aggregate.Ruleset), sources, nil, projectedNativePolicy(ctx, state))
 	}
 	if err != nil {
 		return Result{}, engineRejection(err)
 	}
-	meter.step(&meter.metric.Visibility)
-	next, projection, err := visibility.CommandObservation(state, next, request.Type, actorID)
+	next, projection, err := observation.finish(next)
 	if err != nil {
 		return Result{}, err
 	}
