@@ -18,6 +18,16 @@ const actorRecordBranches = actorNations | actorCities | actorArmies | actorUnit
 // a publication or a mutable rollback root. Each entered callback gets its own
 // writable graph; discarding that graph rolls back without undoing siblings.
 func (w *LockedActorWriter) savepointRecords(state State, writes actorBranches, records actorRecordSet) (State, error) {
+	next, err := w.copyRecordSavepoint(state, writes, records)
+	if err != nil {
+		// Splitting fields changes traversal order. Repeat the original codec on
+		// failure so its marshal/decode ordering, error type and context win.
+		return copyOwnedStateFields(state)
+	}
+	return next, nil
+}
+
+func (w *LockedActorWriter) copyRecordSavepoint(state State, writes actorBranches, records actorRecordSet) (State, error) {
 	rest := state
 	r := reflect.ValueOf(&rest).Elem()
 	for _, f := range actorBranchFields {
@@ -61,6 +71,16 @@ func (w *LockedActorWriter) savepointRecords(state State, writes actorBranches, 
 		read := actorReadHeader(input, image)
 		if len(indices) == 0 && sameActorBranch(f.bit, read, image) {
 			out.Field(f.index).Set(read)
+			continue
+		}
+		if f.bit == actorArmies {
+			// Army has a custom decoder: the cold copier encodes/decodes the entire
+			// slice, including JSON's capacity growth and marshal-before-decode order.
+			copied, err := copyJSONValue(input)
+			if err != nil {
+				return State{}, err
+			}
+			out.Field(f.index).Set(copied)
 			continue
 		}
 		if input.IsNil() {
