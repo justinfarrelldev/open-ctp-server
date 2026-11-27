@@ -8,3 +8,6 @@
 - [x] Instrumented `Drive` allocation pair: 3,444,314,248 → 3,404,226,480 bytes and 17,256,741 → 17,103,040 allocations. Includes pre/post sight, full DB path and probes, excludes subsequent replay; one comparison, not a latency claim.
 
 Evidence (scripts, Go overlays, logs, profiles and row comparisons): `$GIT_COMMON_DIR/verification/huge-seven/historical-slot-1795752184/closed-dispatch-pair/locked-native-intent/slider-search/gateway-ce8d1f9a/` (`baseline`, `final`, `baseline-late`, `final-late`, `mem`). Set `CTP_NATIVE_BATCH_CAPTURE` and `CTP_VALIDATION_CAPTURE` to `established-ai/state97.json` for the installed capture tests.
+
+- [x] At the engine entry, refuse an otherwise exact PG97 offer only on compiled runtime mismatch; compare with cold command execution and write through the replaced original to check predecessor isolation.
+  Removing only `*original = detached` in an overlay fails `TestCapturedLateRuntimeRefusal` with `replaced original aliases predecessor`; installed command state, events and result match the cold path.
