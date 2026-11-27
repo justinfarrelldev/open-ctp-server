@@ -241,8 +241,13 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	}
 	var state engine.State
 	var decision *engine.LockedNativeDecision
+	var projected *engine.CommandAdmissionRead
 	if s.batch != nil {
-		state, decision, err = s.batch.takeSubmissionRead(request.GameID)
+		var read *batchFrontierRead
+		read, err = s.batch.takeSubmissionRead(request.GameID)
+		if err == nil {
+			state, projected, decision = read.state, read.admission, read.decision
+		}
 	} else if publishedFrontier != nil {
 		state, err = publishedFrontier.ReadOwned()
 	} else {
@@ -251,24 +256,39 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	if err != nil {
 		return Result{}, commandError(422, "gameplay state is invalid")
 	}
-	if state.AIControl != nil && state.AIControl.GameID != request.GameID {
+	admission := engine.ReadCommandAdmission(state)
+	if projected != nil {
+		admission = *projected
+	}
+	if admission.HasAIControl && admission.GameID != request.GameID {
 		return Result{}, commandError(422, "private AI controller game identity mismatch")
 	}
-	if state.Revision != aggregate.Revision || state.EventSequence != aggregate.LastEventSequence {
+	if admission.Revision != aggregate.Revision || admission.EventSequence != aggregate.LastEventSequence {
 		return Result{}, codedError(409, "revision_conflict", "gameplay state revision is stale")
 	}
 	actorID := strconv.FormatInt(player.ID, 10)
 	if actorAccountID != nil {
 		canonicalActor := fmt.Sprintf("account-%d", *actorAccountID)
-		if _, exists := statePlayer(state, canonicalActor); exists {
+		if _, exists := admission.Player(canonicalActor); exists {
 			actorID = canonicalActor
 		}
+	}
+
+	// A deadline or non-offered request may inspect stores outside the sequential
+	// actor admission. Restore its ordinary isolated authority before any check.
+	if projected != nil && (request.deadline != nil || !decision.IsGatewayBody(actorID, request.Type)) {
+		state, err = decision.PreCommandRoot(batchowner.Locked())
+		if err != nil {
+			return Result{}, err
+		}
+		projected = nil
+		admission = engine.ReadCommandAdmission(state)
 	}
 	if d := request.deadline; d != nil && !deadlineMatches(state, actorID, request.Type, *d, s.sources.Clock.Now()) {
 		return Result{}, commandError(409, "gameplay deadline changed")
 	}
-	if err := validateAuthority(state, actorID, controller, request.Type); err != nil {
-		actor, known := statePlayer(state, actorID)
+	if err := validateAuthority(admission, actorID, controller, request.Type); err != nil {
+		actor, known := admission.Player(actorID)
 		if !known || actor.Controller != controller || (request.AI != nil) != (controller == engine.ControllerAI) ||
 			!engine.AllowsNativeSourceProposalResponse(state, actorID, request.Type, request.Payload) {
 			return Result{}, err
@@ -278,7 +298,13 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	// safely upgrades legacy saves with empty/incomplete memory, but only for
 	// cells currently visible before this command, never hidden backfills.
 	meter.step(&meter.metric.Visibility)
-	if decision != nil {
+	var sight *visibility.LockedCommandSight
+	if projected != nil {
+		sight, err = visibility.ReadLockedCommandSight(batchowner.Locked(), decision)
+		if err == nil {
+			state.Fog = sight.Fog()
+		}
+	} else if decision != nil {
 		state, err = visibility.UpdateLockedDecision(batchowner.Locked(), decision)
 	} else {
 		state, err = visibility.Update(state)
@@ -291,14 +317,25 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		SchemaVersion: engine.CommandSchemaV1, ID: request.CommandID, ActorPlayerID: actorID,
 		IdempotencyKey: request.IdempotencyKey, Type: request.Type, Payload: canonicalCommandPayload(request), AI: request.AI,
 	}
-	sources := evidenceSources(ctx, tx, state, s.sources)
+	var sources engine.Sources
+	if projected != nil {
+		sources = evidenceAdmissionSources(ctx, tx, admission, s.sources)
+	} else {
+		// The ordinary timing clock may call user code before verifier installation.
+		sources = evidenceSources(ctx, tx, state, s.sources)
+	}
 	var next engine.State
 	var engineEvents []engine.Event
 	var applied engine.Result
 	var publication engine.LockedParticipantPublication
-	observation := timedCommandObservation{meter: meter, before: state, kind: request.Type, viewer: actorID}
+	observation := timedCommandObservation{meter: meter, before: state, sight: sight, kind: request.Type, viewer: actorID}
 	if decision != nil {
-		next, engineEvents, applied, err = publication.ApplyLockedObserving(ctx, batchowner.Locked(), decision, state.Fog, command, rulesPin(aggregate.Ruleset), s.sources, sources.VerifyAIEvidence, observation.lockedObserver())
+		applySources, verify := s.sources, sources.VerifyAIEvidence
+		if projected != nil {
+			applySources = engine.WithGatewayEvidence(batchowner.Submitting(), applySources, verify)
+			verify = nil
+		}
+		next, engineEvents, applied, err = publication.ApplyLockedObserving(ctx, batchowner.Locked(), decision, state.Fog, command, rulesPin(aggregate.Ruleset), applySources, verify, observation.lockedObserver())
 	} else {
 		next, engineEvents, applied, err = engine.ApplyProjectedNativeCommand(ctx, state, command, rulesPin(aggregate.Ruleset), sources, nil, projectedNativePolicy(ctx, state))
 	}
@@ -337,7 +374,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, fmt.Errorf("encoding gameplay state: %w", err)
 	}
 	result = Result{Revision: applied.Revision, ReceiptID: request.IdempotencyKey, EventCursor: applied.EventSequence, ViewerProjection: projection, Combat: applied.Combat, Terminal: next.Terminal.Ended}
-	result.ResultFormat, err = resultFormatForCommand(next, request, state.Policy.Queue)
+	result.ResultFormat, err = resultFormatForCommand(next, request, admission.Queue)
 	if err != nil {
 		return Result{}, fmt.Errorf("selecting gameplay result format: %w", err)
 	}
@@ -509,15 +546,15 @@ func acceptedAIExplorationStep(request CommandRequest, controller string, receip
 // mechanics remain the engine's responsibility and unsupported commands are rejected there.
 func commandRequiresOwner(commandType string) bool { return commandType == "end-game" }
 
-func validateAuthority(state engine.State, actorID, controller, commandType string) error {
-	if state.Terminal.Ended {
+func validateAuthority(state engine.CommandAdmissionRead, actorID, controller, commandType string) error {
+	if state.TerminalEnded {
 		return commandError(409, "game is already terminal")
 	}
 	for _, player := range state.Players {
 		if player.ID != actorID || player.Lifecycle != engine.PlayerActive || player.Controller != controller {
 			continue
 		}
-		if commandType == engine.CommandEndGame || state.Phase.Mode == "simultaneous" || (state.Phase.Mode == "hybrid" && state.Policy.Stage != "conflict") {
+		if commandType == engine.CommandEndGame || state.Phase.Mode == "simultaneous" || (state.Phase.Mode == "hybrid" && state.Stage != "conflict") {
 			return nil
 		}
 		if len(state.Phase.ActivePlayerOrder) == 0 || state.Phase.ActivePlayerIndex < 0 || state.Phase.ActivePlayerIndex >= len(state.Phase.ActivePlayerOrder) || state.Phase.ActivePlayerOrder[state.Phase.ActivePlayerIndex] != actorID {

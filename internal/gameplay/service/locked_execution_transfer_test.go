@@ -12,6 +12,7 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/service/internal/batchowner"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
 func TestFrontierSliderConsumesPlannedIntentWithoutRechoosing(t *testing.T) {
@@ -220,10 +221,13 @@ func TestRejectedSliderExecutionCannotExposePredecessor(t *testing.T) {
 	if err != nil || plan.Command == nil {
 		t.Fatal(err)
 	}
+	if _, ok := plan.Decision.GatewayAdmission(owner); !ok {
+		t.Fatal("substitution test requires a detached gateway offer")
+	}
 	cmd := *plan.Command
 	cmd.Type = engine.CommandNoop
 	cmd.Payload = []byte(`{}`)
-	_, _, _, err = plan.Decision.ApplyLocked(ctx, owner, fog, cmd, pin, svc.sources, nil)
+	_, _, _, err = plan.Decision.ApplyLocked(ctx, owner, fog, cmd, pin, engine.WithGatewayEvidence(batchowner.Submitting(), svc.sources, nil), nil)
 	if retained == nil || !errors.Is(err, rejected) {
 		t.Fatalf("factory not reached: %v", err)
 	}
@@ -232,5 +236,121 @@ func TestRejectedSliderExecutionCannotExposePredecessor(t *testing.T) {
 	actual, err := frontier.ReadOwned()
 	if err != nil || actual.Generation.GeneratorVersion != "setup" || actual.Cities[1].Name == "retained" {
 		t.Fatal("execution exposed raw predecessor", err)
+	}
+}
+
+func TestCapturedDirectGatewayAdmission(t *testing.T) {
+	root := countryPG97(t)
+	frontier, err := engine.PrepareBatchStateSnapshot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prior, err := frontier.ReadOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, owner := context.Background(), batchowner.Locked()
+	for _, mode := range []string{"exact", "changed fog", "stale work", "verifier rejection", "compatibility raw read"} {
+		t.Run(mode, func(t *testing.T) {
+			read, err := frontier.ReadOwned()
+			if err != nil {
+				t.Fatal(err)
+			}
+			svc, _ := newMockService(t)
+			var writer engine.LockedActorWriter
+			sources := engine.WithLockedMapProjector(svc.sources, visibility.LockedMapProjector(), ai.ChooseLockedMap)
+			actor := read.Phase.ActivePlayerOrder[read.Phase.ActivePlayerIndex]
+			plan, err := writer.DecideLockedNativeIntentWithBinding(ctx, owner, frontier, read, actor, sources, ai.ChooseLockedNativeIntent, projectedNativePolicyForBinding)
+			if err != nil {
+				t.Fatal(err)
+			}
+			admission, ok := plan.Decision.GatewayAdmission(owner)
+			if !ok || admission.Revision != 97 {
+				t.Fatal("no scoped admission")
+			}
+			admission.Phase.ActivePlayerOrder[admission.Phase.ActivePlayerIndex] = "not-authoritative"
+			admission.Players[0].Controller = "not-authoritative"
+			admission.GameID++
+			copyDecision := *plan.Decision
+			if mode == "compatibility raw read" {
+				raw, err := copyDecision.PreCommandRoot(owner)
+				if err != nil {
+					t.Fatal(err)
+				}
+				raw.Cities[0].Name = "raw read"
+				other, err := plan.Decision.PreCommandRoot(owner)
+				if err != nil || other.Cities[0].Name != "raw read" {
+					t.Fatal("separate materializations", err)
+				}
+				submit := svc.sources
+				submit.VerifyAIEvidence = func(engine.AIEvidenceRequest) error { raw.Cities[0].Name = "verifier mutation"; return nil }
+				next, _, _, err := plan.Decision.ApplyLocked(ctx, owner, raw.Fog, *plan.Command, raw.Rules, submit, nil)
+				if err != nil || next.Cities[0].Name != "verifier mutation" {
+					t.Fatal("lost unrestricted verifier write", err)
+				}
+			} else {
+				sight, err := visibility.ReadLockedCommandSight(owner, plan.Decision)
+				if err != nil {
+					t.Fatal(err)
+				}
+				fog := sight.Fog()
+				cmd := *plan.Command
+				calls := 0
+				denied := errors.New("SQL evidence rejected")
+				verifier := func(engine.AIEvidenceRequest) error {
+					calls++
+					if mode == "verifier rejection" {
+						return denied
+					}
+					return nil
+				}
+				submit := engine.WithGatewayEvidence(batchowner.Submitting(), svc.sources, verifier)
+				if mode == "changed fog" {
+					visible := engine.FogSightByPlayer(prior)
+					hidden := false
+					for _, r := range fog {
+						if r.River != nil && !visible[r.PlayerID][r.TileID] {
+							*r.River = !*r.River
+							hidden = true
+							break
+						}
+					}
+					if !hidden {
+						t.Fatal("capture requires a nested hidden row")
+					}
+				}
+				if mode == "stale work" {
+					cmd.AI.ExpectedSequence++
+				}
+				next, events, result, err := plan.Decision.ApplyLocked(ctx, owner, fog, cmd, root.Rules, submit, nil)
+				switch mode {
+				case "changed fog", "exact":
+					cold := prior
+					cold.Fog = fog
+					coldSvc, _ := newMockService(t)
+					src := coldSvc.sources
+					src.VerifyAIEvidence = func(engine.AIEvidenceRequest) error { return nil }
+					want, ev, res, e := engine.ApplyProjectedNativeCommand(ctx, cold, cmd, cold.Rules, src, nil, projectedNativePolicy(ctx, cold))
+					if e != nil || err != nil || calls != 1 || !reflect.DeepEqual(next, want) || !reflect.DeepEqual(events, ev) || !reflect.DeepEqual(result, res) {
+						t.Fatalf("cold parity at %s: cold=%v gateway=%v verifier=%d eventsEqual=%t resultEqual=%t", mode, e, err, calls, reflect.DeepEqual(events, ev), reflect.DeepEqual(result, res))
+					}
+				case "stale work":
+					if err == nil || calls != 0 || len(events) != 0 || next.Revision != 0 {
+						t.Fatal("stale work", err, calls)
+					}
+				case "verifier rejection":
+					if !errors.Is(err, denied) || calls != 1 || len(events) != 0 || next.Revision != 0 {
+						t.Fatal("verification", err, calls)
+					}
+				}
+				if _, err := copyDecision.PreCommandRoot(owner); !errors.Is(err, engine.ErrNativeSourceFrameUnavailable) {
+					t.Fatal("consumed copy exposed original", err)
+				}
+			}
+			after, err := frontier.ReadOwned()
+			if err != nil || !reflect.DeepEqual(after, prior) {
+				t.Fatal("changed predecessor", err)
+			}
+		})
 	}
 }

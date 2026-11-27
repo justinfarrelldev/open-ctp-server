@@ -8,7 +8,7 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
 )
 
-func verifyLockedEarlyQueueAbsences(ctx context.Context, state engine.State, request engine.AIEvidenceRequest) error {
+func verifyLockedEarlyQueueAbsences(ctx context.Context, state engine.CommandAdmissionRead, request engine.AIEvidenceRequest) error {
 	if len(request.Retirements) == 0 && request.NewPending == nil {
 		return nil
 	}
@@ -39,7 +39,7 @@ func verifyLockedEarlyQueueAbsences(ctx context.Context, state engine.State, req
 			return fmt.Errorf("retirement is not a supported scalar body")
 		}
 	}
-	for n, queued := range state.Policy.Queue {
+	for n, queued := range state.Queue {
 		if n%256 == 0 {
 			if err := ctx.Err(); err != nil {
 				return err

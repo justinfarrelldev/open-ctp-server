@@ -12,6 +12,7 @@ import (
 // reusable prefix, it accepts no replacement world or execution policy. Its
 // owner transfers a private, unmodified root; no trial escapes to the driver.
 type LockedNativeDecision struct {
+	gateway          *lockedGatewayRoot
 	mapIntent        lockedMapIntent
 	executionEscaped bool // retained on the consumed decision for its synchronous publication
 	writer           *LockedActorWriter
@@ -102,7 +103,10 @@ func (w *LockedActorWriter) decideLockedNativeCommand(ctx context.Context, owner
 	} else {
 		p = nil
 	}
-	if fork != nil {
+	var gateway *lockedGatewayRoot
+	if fork != nil && gatewayFogSupported && len(fork.delta) == 0 && p.directGatewayOffer() {
+		gateway = new(lockedGatewayRoot)
+	} else if fork != nil {
 		// fork.root can borrow entire records from the immutable frontier. The
 		// execution protocol (including legacy progress) can lend its raw root
 		// as well as its trial. Neither may carry those predecessor aliases.
@@ -111,7 +115,7 @@ func (w *LockedActorWriter) decideLockedNativeCommand(ctx context.Context, owner
 			return LockedNativePlan{}, err
 		}
 	}
-	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{frontier: frontier, root: root, actor: actor, mapIntent: route.mapIntent, boundPolicy: boundPolicy, prefix: p, writer: w, intent: chooser, used: new(atomic.Bool)}}, nil
+	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{gateway: gateway, frontier: frontier, root: root, actor: actor, mapIntent: route.mapIntent, boundPolicy: boundPolicy, prefix: p, writer: w, intent: chooser, used: new(atomic.Bool)}}, nil
 }
 
 func decideCompatibilityNativeCommand(ctx context.Context, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy, chooser LockedNativeIntentChooser) (LockedNativePlan, error) {
@@ -176,13 +180,15 @@ func sameDecisionEvent(root, trial State, body string) bool {
 	return false
 }
 
-// PreCommandRoot lends the original (not the normalized planning trial) to
-// the locked gateway for read-only authorization and visibility. Planning
-// validated precisely this raw image. Never mutate its backing storage;
-// visibility produces a replacement Fog slice.
+// PreCommandRoot materializes the exclusive original for the compatibility
+// gateway. It never lends fixed fields from the immutable frontier. Visibility
+// reads this unnormalized image and returns a replacement Fog slice.
 func (d *LockedNativeDecision) PreCommandRoot(owner actorbatch.Owner) (State, error) {
 	if !owner.IsLocked() || d == nil || (d.policy == nil && d.boundPolicy == nil) || d.used != nil && d.used.Load() {
 		return State{}, ErrNativeSourceFrameUnavailable
+	}
+	if err := d.materializeGatewayRoot(); err != nil {
+		return State{}, err
 	}
 	return d.root, nil
 }
@@ -198,6 +204,19 @@ func (d *LockedNativeDecision) ApplyLocked(ctx context.Context, owner actorbatch
 func (d *LockedNativeDecision) applyLocked(ctx context.Context, owner actorbatch.Owner, fog []FogObservation, cmd Command, pin RulesPin, sources Sources, verifyLockedEvidence func(AIEvidenceRequest) error, observation *finalizedCommandObservation) (State, []Event, Result, error) {
 	if !owner.IsLocked() || !d.take() {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
+	}
+	if d.exactGatewayExecution(ctx, owner, cmd, sources, verifyLockedEvidence) && sameActorStorage(reflect.ValueOf(d.root.Fog), reflect.ValueOf(fog)) {
+		// Keep a cold original available until directExecution checks the compiled
+		// runtime after admission. Never attach the original to a factory request.
+		d.prefix.gatewayFallback = d.frontier
+	} else {
+		if err := d.materializeGatewayRoot(); err != nil {
+			return State{}, nil, Result{}, err
+		}
+	}
+	if e := sources.gatewayEvidence; e != nil {
+		verifyLockedEvidence = e.verify
+		sources.gatewayEvidence = nil
 	}
 	if sources.VerifyAIEvidence != nil {
 		// A configured hook can replace even valid inputs before the copy.
@@ -216,6 +235,9 @@ func (d *LockedNativeDecision) Apply(ctx context.Context, fog []FogObservation, 
 	if !d.take() {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
+	if err := d.materializeGatewayRoot(); err != nil {
+		return State{}, nil, Result{}, err
+	}
 	return d.apply(ctx, actorbatch.Owner{}, fog, cmd, pin, sources, nil)
 }
 
@@ -230,7 +252,7 @@ func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner
 	if policy == nil && boundPolicy == nil {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
-	sameFog := sameActorStorage(reflect.ValueOf(root.Fog), reflect.ValueOf(fog))
+	sameFog := p != nil && p.gatewayFallback != nil || sameActorStorage(reflect.ValueOf(root.Fog), reflect.ValueOf(fog))
 	if !sameFog || intent != nil && (!owner.IsLocked() || ctx != context.Background()) {
 		p = nil
 	}

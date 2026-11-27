@@ -5,3 +5,5 @@ package actorbatch
 import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/service/internal/batchowner"
 
 type Owner = batchowner.Owner
+
+type Submission = batchowner.Submission

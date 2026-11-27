@@ -206,6 +206,7 @@ type RNGSource interface {
 }
 
 type Sources struct {
+	gatewayEvidence    *lockedGatewayEvidence
 	actorWriter        *LockedActorWriter
 	nativeNuclearQueue *NativeDiplomaticNuclearQueueReference
 	Clock              Clock
@@ -751,7 +752,7 @@ func applyContextWithPrefix(ctx context.Context, state State, command Command, p
 	if hasRetailStream {
 		before = *state.RetailRNG
 	}
-	next, events, result, err := applyCommandContext(ctx, state, command, pin, sources, prefix, root, observation)
+	next, events, result, err := applyCommandContext(ctx, &state, command, pin, sources, prefix, root, observation)
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
@@ -772,7 +773,8 @@ func applyContextWithPrefix(ctx context.Context, state State, command Command, p
 	return next, events, result, nil
 }
 
-func applyCommandContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix, root commandRootAdmission, observation *finalizedCommandObservation) (State, []Event, Result, error) {
+func applyCommandContext(ctx context.Context, original *State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix, root commandRootAdmission, observation *finalizedCommandObservation) (State, []Event, Result, error) {
+	state := *original
 	if ctx == nil {
 		return State{}, nil, Result{}, errors.New("engine apply requires context")
 	}
@@ -809,6 +811,21 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 	}
 	var next State
 	entry := prefix.directExecution(ctx, root, command, runtime)
+	if prefix != nil && prefix.gatewayFallback != nil {
+		base := prefix.gatewayFallback
+		prefix.gatewayFallback = nil
+		if entry == nil {
+			// The compiled command did not take the detached writer. Ordinary
+			// execution (including legacy progress) requires two independent worlds.
+			detached, e := base.ReadOwned()
+			if e != nil {
+				return State{}, nil, Result{}, e
+			}
+			detached.Fog = state.Fog
+			state = detached
+			*original = detached
+		}
+	}
 	if entry != nil {
 		next = *entry
 	} else {

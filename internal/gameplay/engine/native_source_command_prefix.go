@@ -12,8 +12,9 @@ import (
 // admission. Only the outer batch prepare/apply pair sees it. Nested source
 // sessions, post-body drains and mechanical probes cannot resume it.
 type NativeCommandPrefix struct {
-	directEntry            bool // planning cloned and entered this private sequential root
-	owned                  bool // minted only inside LockedNativeDecision; never exported as a hint
+	gatewayFallback        *BatchStateSnapshot // private original, only until the direct-entry decision
+	directEntry            bool                // planning cloned and entered this private sequential root
+	owned                  bool                // minted only inside LockedNativeDecision; never exported as a hint
 	offerScope             *NativeParticipantProgressRequest
 	intentOffer            *lockedNativeIntentOffer
 	resumed                bool
@@ -112,18 +113,25 @@ func exactPrefixCopy(s State) *State {
 // immediately discard the copy in resume. No mutable field is ever lent from
 // the unnormalized root. All other command routing stays on executionClone.
 func (p *NativeCommandPrefix) directExecution(ctx context.Context, root commandRootAdmission, cmd Command, r *rules.RuntimeRules) *State {
-	if p == nil || !p.owned || !p.directEntry || p.intentOffer == nil || root != unchangedLockedRoot || ctx != context.Background() || p.after == nil || cmd.AI == nil || !ordinaryPrefixEntry(*p.after) || r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
-		return nil
-	}
-	switch cmd.Type {
-	case CommandPass, CommandMoveUnit, CommandFoundCity, CommandSetSocialPolicy: // none can be a diplomatic proposal response
-	default:
+	if !p.directGatewayOffer() || root != unchangedLockedRoot || ctx != context.Background() || cmd.AI == nil || r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 		return nil
 	}
 	if !reflect.DeepEqual(p.expected, cmd) || !rules.EqualRuntimeRules(p.runtime, r) {
 		return nil
 	}
 	return p.takeOwnedWriter()
+}
+
+func (p *NativeCommandPrefix) directGatewayOffer() bool {
+	if p == nil || !p.owned || !p.directEntry || p.after == nil || p.intentOffer == nil || !ordinaryPrefixEntry(*p.after) {
+		return false
+	}
+	switch p.expected.Type {
+	case CommandPass, CommandMoveUnit, CommandFoundCity, CommandSetSocialPolicy: // none can be a diplomatic proposal response
+	default:
+		return false
+	}
+	return true
 }
 
 func (p *NativeCommandPrefix) takeOwnedWriter() *State {

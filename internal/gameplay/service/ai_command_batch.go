@@ -84,6 +84,7 @@ func (b *aiCommandBatch) publicationEncoder(s *engine.BatchStateSnapshot) func()
 // Each slot transfers an owned, pre-dispatch read of this exact private
 // frontier. Only the synchronous built-in transaction can carry a decision.
 type batchFrontierRead struct {
+	admission *engine.CommandAdmissionRead
 	quiescent *engine.State // projection only, never transferred to submission
 	actor     string        // owner of quiescent
 	decision  *engine.LockedNativeDecision
@@ -91,14 +92,26 @@ type batchFrontierRead struct {
 	state     engine.State
 }
 
-func (b *aiCommandBatch) takeSubmissionRead(gameID int64) (engine.State, *engine.LockedNativeDecision, error) {
+func (b *aiCommandBatch) takeSubmissionRead(gameID int64) (*batchFrontierRead, error) {
 	read := b.submissionRead
 	b.submissionRead = nil
-	state, err := b.readFrontier(gameID, read)
-	if err != nil || b.frontier == nil || read == nil || read.frontier != b.frontier {
-		return state, nil, err
+	if gameID != b.aggregate.GameID {
+		return nil, commandError(403, "invalid AI batch scope")
 	}
-	return state, read.decision, nil
+	if read != nil && b.frontier != nil && read.frontier == b.frontier && read.admission != nil {
+		if err := validateBatchAdmission(b.aggregate, *read.admission); err != nil {
+			return nil, err
+		}
+		return read, nil
+	}
+	state, err := b.readFrontier(gameID, read)
+	if err != nil {
+		return nil, err
+	}
+	if b.frontier == nil || read == nil || read.frontier != b.frontier {
+		return &batchFrontierRead{state: state}, nil
+	}
+	return read, nil
 }
 
 func (b *aiCommandBatch) quiescentFor(ctx context.Context, gameID int64, actor string) *engine.State {
@@ -139,10 +152,13 @@ func (b *aiCommandBatch) readFrontier(gameID int64, original *batchFrontierRead)
 }
 
 func validateBatchFrontier(a store.Aggregate, state engine.State) error {
+	return validateBatchAdmission(a, engine.ReadCommandAdmission(state))
+}
+func validateBatchAdmission(a store.Aggregate, state engine.CommandAdmissionRead) error {
 	if state.Revision != a.Revision || state.EventSequence != a.LastEventSequence {
 		return codedError(409, "revision_conflict", "AI batch frontier changed")
 	}
-	if state.AIControl != nil && state.AIControl.GameID != a.GameID {
+	if state.HasAIControl && state.GameID != a.GameID {
 		return commandError(422, "private AI controller game identity mismatch")
 	}
 	return nil
@@ -318,14 +334,22 @@ func (b *aiCommandBatch) decideAndSubmit(ctx context.Context, g *AIGateway, game
 		}
 		read.actor, read.quiescent = actor, plan.Quiescent
 		if cmd := plan.Command; cmd != nil {
-			read.state, err = plan.Decision.PreCommandRoot(batchowner.Locked())
-			if err != nil {
-				return ai.Result{}, false, err
+			var revision int64
+			if admission, ok := plan.Decision.GatewayAdmission(batchowner.Locked()); ok && g.service.now == nil {
+				read.state = engine.State{}
+				read.admission = &admission
+				revision = admission.Revision
+			} else {
+				read.state, err = plan.Decision.PreCommandRoot(batchowner.Locked())
+				if err != nil {
+					return ai.Result{}, false, err
+				}
+				revision = read.state.Revision
 			}
 			read.decision = plan.Decision
 			b.submissionRead = read
 			defer func() { b.submissionRead = nil }()
-			sub := ai.Submission{GameID: gameID, ExpectedRevision: read.state.Revision, ActorPlayerID: actor, CommandID: cmd.ID, IdempotencyKey: cmd.IdempotencyKey, Type: cmd.Type, Payload: cmd.Payload, AI: cmd.AI}
+			sub := ai.Submission{GameID: gameID, ExpectedRevision: revision, ActorPlayerID: actor, CommandID: cmd.ID, IdempotencyKey: cmd.IdempotencyKey, Type: cmd.Type, Payload: cmd.Payload, AI: cmd.AI}
 			got, err := g.Submit(ctx, sub)
 			if err != nil {
 				return ai.Result{}, true, err

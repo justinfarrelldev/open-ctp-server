@@ -17,15 +17,18 @@ import (
 // scoped to that exact old frontier. Never delegate to an AI/controller callback
 // or open a second connection outside the command transaction.
 func evidenceSources(ctx context.Context, tx *sqlx.Tx, state engine.State, sources engine.Sources) engine.Sources {
-	if state.AIControl == nil || state.AIControl.EvidenceVerificationVersion == "" {
+	return evidenceAdmissionSources(ctx, tx, engine.ReadCommandAdmission(state), sources)
+}
+func evidenceAdmissionSources(ctx context.Context, tx *sqlx.Tx, state engine.CommandAdmissionRead, sources engine.Sources) engine.Sources {
+	if !state.HasAIControl || state.EvidenceVerificationVersion == "" {
 		return sources
 	}
-	game, rules, catalog := state.AIControl.GameID, state.Rules.ContentHash, state.AIControl.CatalogHash
+	game, rules, catalog := state.GameID, state.RulesHash, state.CatalogHash
 	sources.VerifyAIEvidence = func(request engine.AIEvidenceRequest) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		player, ok := statePlayer(state, request.PlayerID)
+		player, ok := state.Player(request.PlayerID)
 		if !ok || player.Controller != engine.ControllerAI || player.Lifecycle != engine.PlayerActive || request.GameID != game || request.RulesHash != rules || request.CatalogHash != catalog || request.Revision != state.Revision || request.ThroughSequence != state.EventSequence || request.Turn != state.Phase.Turn {
 			return fmt.Errorf("evidence verifier lost locked command scope")
 		}

@@ -9,6 +9,7 @@ import (
 type timedCommandObservation struct {
 	meter        *commandMeter
 	before       engine.State
+	sight        *visibility.LockedCommandSight
 	kind, viewer string
 	observed     *engine.State
 	projection   []byte
@@ -21,7 +22,14 @@ func (o *timedCommandObservation) lockedObserver() func(*engine.CommandObservati
 	}
 	return func(i *engine.CommandObservationInspection) {
 		o.meter.step(&o.meter.metric.Visibility)
-		next, projection, err := visibility.ObserveLockedCommand(batchowner.Locked(), o.before, i, o.kind, o.viewer)
+		var next engine.State
+		var projection []byte
+		var err error
+		if o.sight != nil {
+			next, projection, err = o.sight.Observe(batchowner.Locked(), i, o.kind, o.viewer)
+		} else {
+			next, projection, err = visibility.ObserveLockedCommand(batchowner.Locked(), o.before, i, o.kind, o.viewer)
+		}
 		o.observed, o.projection, o.err = &next, projection, err
 	}
 }
@@ -32,5 +40,8 @@ func (o *timedCommandObservation) finish(next engine.State) (engine.State, []byt
 	}
 	// An injected clock may run arbitrary code. Admit the world after the poll.
 	o.meter.step(&o.meter.metric.Visibility)
+	if o.sight != nil {
+		return o.sight.Finish(next, o.kind, o.viewer)
+	}
 	return visibility.CommandObservation(o.before, next, o.kind, o.viewer)
 }
