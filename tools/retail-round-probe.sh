@@ -44,13 +44,18 @@ printf 'pcm.!default { type null }\n' >"$ALSA_CONFIG_PATH"
 wine ctp2.exe >/work/game.log 2>&1 &
 game=$!
 sleep 15
-xwininfo -root -tree
+windows=$(xwininfo -root -tree)
+printf '%s\n' "$windows"
 if ! kill -0 "$game" 2>/dev/null; then
   wait "$game" || echo "Game exit: $?"
   tail -30 /work/game.log
   exit 2
 fi
-echo 'Process still present (not proof of gameplay)'
 tail -30 /work/game.log
 if grep -q 'Unhandled page fault' /work/game.log; then echo 'Startup fault; no round measured' >&2; exit 2; fi
+if grep -Eq '"[^"]+ line [0-9]+: Error": \("ctp2[.]exe"' <<<"$windows"; then
+  echo 'Startup error dialog; no round measured' >&2
+  exit 2
+fi
+echo 'Process still present (not proof of gameplay)'
 PROBE
