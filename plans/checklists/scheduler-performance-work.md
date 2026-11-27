@@ -15,6 +15,10 @@ These are implementation TODOs. The narrower wins recorded below do not complete
 
 ## Integrated execution-model changes
 
+- [x] Store the indexed publication as independently owned fields instead of building a complete new byte array. Reuse only the identical frozen field or a proven unchanged ordered tile field; materialize contiguous bytes for actual byte readers. Real two-actor PG97 control and candidate: both ordered histories and rev101/105 hashes match. Warm storage assembly allocated 41.45→33.55 MB (9,800 unchanged tiles); cold 47.42→47.46 MB. No elapsed-time gain established. Dirty scheduler fields still need finer-grained writes.
+- [x] Integrated actor publication records and transaction-local game-row reuse (PG97: 128→33 slot encodes; 37→30 SQL statements); retired Sort provenance (494→247 comparisons, not fewer scheduler sweeps); guarded rules wire (32 avoided encodes per PG97 actor); and changed MoveOrder/MoveArmy scheduler records. Record/codec, cold fallback and late refusal race tests passed on captured states.
+- [x] Government and research read actor-visible policy inputs instead of the full display; the PG97 parity and positive ordinary commands ran under race. Immediate finalized observation is integrated; injected clocks and untrusted exits remain cold. These are components, not the 500 ms gate.
+
 - [x] Share one private world across adjacent AllCities, CityPreProduction and BeginProduction with per-callback rollback. PG97: 52→50 whole forks, 26→24 guarded captures; scope and remaining fallbacks in `economy-callback-writer.md`.
 - [x] Account for actual escaped work size on ingestion/construction and reuse measured receipt sizes after exact graph checks. PG97 sweep: 32 residual marshals / 2,201,459 bytes → zero. See `scheduler-history-wire-bound.md`; broader item remains open pending review of mutable-graph comparison costs and equivalence.
 - [x] Narrow country/diplomacy/End ordinal successors without admitting changed or borrowed frontiers: full sweeps 337→310 and slot checks 10,827→9,963 with the same 157 ordered callback reads on PG97. See `private-country-end-ordinals.md`.

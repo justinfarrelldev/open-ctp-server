@@ -205,7 +205,7 @@ func (s *BatchStateSnapshot) storageWorld(base *BatchStateSnapshot) (*stateparts
 	}
 	fields := append([]stateparts.Section(nil), s.fields...)
 	fields[s.tileIndex] = section
-	return stateparts.EncodeWorld(fields), nil
+	return stateparts.EncodeWorldFrom(fields, prior), nil
 }
 func (s *BatchStateSnapshot) CanonicalJSON() ([]byte, error) {
 	if s != nil && s.locked != nil {

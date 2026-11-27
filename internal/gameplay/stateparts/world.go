@@ -26,6 +26,9 @@ type frozenField struct{ wire string }
 // World owns the exact canonical document. Section windows are private and
 // immutable, including while the same committed world is used by two readers.
 type World struct {
+	fields        []worldField // ordered immutable sections; cold reads instead own body
+	fieldIndex    map[string]int
+	size          int
 	sortShells    map[Key]sortShellSpan
 	frozen        map[string]*frozenField
 	body          []byte
@@ -37,45 +40,91 @@ type World struct {
 // EncodeWorld joins admitted fields without decoding or re-encoding their values.
 // Canonical State section names are plain ASCII identifiers (no JSON escaping).
 func EncodeWorld(fields []Section) *World {
-	n := 2
-	for _, f := range fields {
-		n += len(f.Field) + 1
-		if f.frozen != nil {
-			n += len(f.frozen.wire)
-		}
-		if f.tiles != nil {
-			n += f.tiles.size
-		}
-		if f.scheduler != nil {
-			for _, slot := range f.scheduler.slots {
-				n += slot.size + 1
-			}
-		}
-	}
-	w := &World{body: make([]byte, 0, n), sections: make(map[string]rawSection, len(fields))}
-	w.body = append(w.body, '{')
+	return EncodeWorldFrom(fields, nil)
+}
+
+// Each field owns an independent allocation. Keeping a large unchanged section
+// across transactions must not retain old unrelated sections or whole worlds.
+type worldField struct {
+	raw           []byte
+	valid, repair bool
+}
+
+// EncodeWorldFrom carries a predecessor section only for the same frozen writer
+// or the same complete indexed tile array. Arbitrary input fields are copied.
+func EncodeWorldFrom(fields []Section, base *World) *World {
+	w := &World{fields: make([]worldField, 0, len(fields)), fieldIndex: make(map[string]int, len(fields)), sections: make(map[string]rawSection, len(fields)), size: 2}
 	for i, f := range fields {
-		if i > 0 {
-			w.body = append(w.body, ',')
+		var field worldField
+		if base != nil {
+			field = base.priorField(f)
 		}
-		start := len(w.body) + len(f.Name) + 3
-		if f.tiles != nil {
-			f.tiles.appendField(w)
-		} else if f.frozen != nil {
-			w.body = append(w.body, f.frozen.wire...)
+		if field.raw == nil {
+			field = w.encodeField(f)
+		}
+		if f.frozen != nil {
 			if w.frozen == nil {
 				w.frozen = make(map[string]*frozenField)
 			}
 			w.frozen[f.Name] = f.frozen
-		} else if f.scheduler == nil {
-			w.body = append(w.body, f.Field...)
-		} else {
-			f.scheduler.appendField(w, f.Field)
 		}
-		w.sections[f.Name] = w.body[start:]
+		if f.tiles != nil {
+			w.tiles = f.tiles.index
+		}
+		w.sections[f.Name] = field.raw[len(f.Name)+3:]
+		w.fieldIndex[f.Name] = i
+		w.fields = append(w.fields, field)
+		w.size += len(field.raw)
+		if i != 0 {
+			w.size++
+		}
 	}
-	w.body = append(w.body, '}')
 	return w
+}
+
+func (w *World) priorField(f Section) worldField {
+	idx, ok := w.fieldIndex[f.Name]
+	if !ok {
+		return worldField{}
+	}
+	if f.frozen != nil && f.frozen == w.frozen[f.Name] || f.tiles != nil && f.tiles.index != nil && f.tiles.index == w.tiles {
+		return w.fields[idx]
+	}
+	return worldField{}
+}
+
+// Only the scheduler row and tile indexes are published. The append buffer
+// is local to this field; it never becomes the enclosing World's cold body.
+func (w *World) encodeField(f Section) worldField {
+	n := len(f.Field) + 2
+	if f.tiles != nil {
+		n += f.tiles.size
+	}
+	if f.frozen != nil {
+		n += len(f.frozen.wire)
+	}
+	if f.scheduler != nil {
+		for _, s := range f.scheduler.slots {
+			n += s.size + 1
+		}
+	}
+	// Validate at the actual nesting depth, including the outer object.
+	b := World{body: make([]byte, 1, n)}
+	b.body[0] = '{'
+	switch {
+	case f.tiles != nil:
+		f.tiles.appendField(&b)
+	case f.frozen != nil:
+		b.body = append(b.body, f.frozen.wire...)
+	case f.scheduler != nil:
+		f.scheduler.appendField(&b, f.Field)
+		w.schedulerRows, w.sortShells = b.schedulerRows, b.sortShells
+	default:
+		b.body = append(b.body, f.Field...)
+	}
+	doc := append(b.body, '}')
+	raw := doc[1 : len(doc)-1 : len(doc)-1]
+	return worldField{raw: raw, valid: json.Valid(doc), repair: bytes.Contains(raw, []byte(`\ufffd`))}
 }
 
 // ReadWorld indexes untrusted or PostgreSQL-reordered bytes using the ordinary
@@ -88,17 +137,52 @@ func ReadWorld(raw []byte) (*World, error) {
 	}
 	return &World{body: body, sections: m}, nil
 }
-func (w *World) Bytes() []byte { return bytes.Clone(w.body) }
+func (w *World) Bytes() []byte {
+	if w.fields == nil {
+		return bytes.Clone(w.body)
+	}
+	b := make([]byte, 1, w.size)
+	b[0] = '{'
+	for i, f := range w.fields {
+		if i > 0 {
+			b = append(b, ',')
+		}
+		b = append(b, f.raw...)
+	}
+	return append(b, '}')
+}
 
 // HasUTF8RepairEscape reports a possible lossy Go string encoding. The JSON
 // encoder emits this escape (rather than literal U+FFFD) for invalid UTF-8.
 // False positives from embedded JSON/text merely force cold typed admission.
-func (w *World) HasUTF8RepairEscape() bool { return bytes.Contains(w.body, []byte(`\ufffd`)) }
+func (w *World) HasUTF8RepairEscape() bool {
+	for _, f := range w.fields {
+		if f.repair {
+			return true
+		}
+	}
+	return bytes.Contains(w.body, []byte(`\ufffd`))
+}
 
-// ValidJSON checks the complete stored document without making a second
-// copy. A valid field may exceed the nesting limit once its parent is added.
-func (w *World) ValidJSON() bool { return json.Valid(w.body) }
-func (w *World) Size() int       { return len(w.body) }
+// Each member was checked with its outer object at construction. If that
+// check failed, use the full document as the final syntax oracle.
+func (w *World) ValidJSON() bool {
+	if w.fields == nil {
+		return json.Valid(w.body)
+	}
+	for _, f := range w.fields {
+		if !f.valid {
+			return json.Valid(w.Bytes())
+		}
+	}
+	return true
+}
+func (w *World) Size() int {
+	if w.fields != nil {
+		return w.size
+	}
+	return len(w.body)
+}
 func (w *World) PatchJSON(next *World) ([]byte, error) {
 	var sameEnvelope func(Key) bool
 	if len(w.sortShells) != 0 && len(next.sortShells) != 0 {

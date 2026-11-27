@@ -43,6 +43,7 @@ func EncodeTileSectionFrom[T any](tiles []T, id func(*T) string, base *World, un
 	}
 	idx := &tileRows{ids: make([]string, len(tiles)), ends: make([]int, len(tiles))}
 	t := &encodedTiles{rows: make([][]byte, len(tiles)), index: idx, size: len(`"tiles":[]`)}
+	allFromPrior := prior != nil
 	seen := make(map[string]struct{}, len(tiles))
 	pos := 1
 	for i := range tiles {
@@ -50,6 +51,7 @@ func EncodeTileSectionFrom[T any](tiles []T, id func(*T) string, base *World, un
 		if prior != nil && unchanged(i) {
 			row = prior.row(raw, i)
 		} else {
+			allFromPrior = false
 			var err error
 			row, err = json.Marshal(&tiles[i])
 			if err != nil {
@@ -70,6 +72,9 @@ func EncodeTileSectionFrom[T any](tiles []T, id func(*T) string, base *World, un
 		pos += len(row)
 		idx.ends[i] = pos
 		t.size += len(row)
+	}
+	if allFromPrior && slices.Equal(idx.ids, prior.ids) {
+		t.index = prior
 	}
 	return Section{Name: "tiles", tiles: t}, nil
 }
