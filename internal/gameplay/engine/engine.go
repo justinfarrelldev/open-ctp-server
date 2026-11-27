@@ -2,6 +2,7 @@
 package engine
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -893,11 +894,8 @@ func prepareApply(state State, command Command, pin RulesPin, sources Sources) (
 	if err := ValidateState(state); err != nil {
 		return nil, err
 	}
-	if err := validateRulesPin(pin); err != nil {
+	if err := validateCommandRulesPin(state.Rules, pin); err != nil {
 		return nil, err
-	}
-	if !sameRulesPin(state.Rules, pin) {
-		return nil, ErrRulesPinMismatch
 	}
 	if err := validateCommand(command); err != nil {
 		return nil, err
@@ -1704,7 +1702,7 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	if state.SchemaVersion != StateSchemaV1 {
 		return fmt.Errorf("%w: %d", ErrUnknownStateSchema, state.SchemaVersion)
 	}
-	if err := validateRulesPin(state.Rules); err != nil {
+	if err := validateRulesPinRead(state.Rules, runtime != nil); err != nil {
 		return err
 	}
 	if err := validateAIControl(state); err != nil {
@@ -2416,6 +2414,34 @@ func normalizeState(state *State) error {
 func normalizeEffects(effects []Effect) {
 	slices.SortFunc(effects, func(a, b Effect) int { return cmp.Compare(a.ID, b.ID) })
 }
+
+// ValidateState admitted world immediately before this call. Nothing borrowed
+// has run since. Only byte-identical definitions AND matching metadata inherit
+// that result. Equivalent but differently encoded inputs take the cold path.
+func validateCommandRulesPin(world, pin RulesPin) error {
+	if world.Version == pin.Version && world.ContentHash == pin.ContentHash && bytes.Equal(world.Definitions, pin.Definitions) {
+		return nil
+	}
+	if err := validateRulesPin(pin); err != nil {
+		return err
+	}
+	if !sameRulesPin(world, pin) {
+		return ErrRulesPinMismatch
+	}
+	return nil
+}
+
+// runtimeBound is local to validateStateWithRuntime: readOnlyRuntimeForState
+// compiled these exact definition bytes under this exact hash during this read.
+// Compilation does not validate the outer pin version, and legacy/no-program
+// inputs retain the ordinary pin checks.
+func validateRulesPinRead(pin RulesPin, runtimeBound bool) error {
+	if runtimeBound && strings.TrimSpace(pin.Version) != "" {
+		return nil
+	}
+	return validateRulesPin(pin)
+}
+
 func validateRulesPin(pin RulesPin) error {
 	if strings.TrimSpace(pin.Version) == "" || len(pin.ContentHash) != sha256.Size*2 {
 		return errors.New("rules pin requires version and SHA-256 content hash")
