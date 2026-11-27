@@ -127,7 +127,9 @@ func (w *LockedActorWriter) savepointFields(state State, writes actorBranches) (
 		current, copied := live.Field(f.index), out.Field(f.index)
 		if shared&f.bit == 0 {
 			current = actorReadHeader(current, copied)
-			if w.fixed&f.bit != 0 || !sameActorBranch(f.bit, current, copied) {
+			// A later writer can change the live value without changing its
+			// codec shape. Replace the obsolete private image on a fixed read.
+			if !sameActorBranch(f.bit, current, copied) {
 				continue
 			}
 			base.Field(f.index).Set(copied)

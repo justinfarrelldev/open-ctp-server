@@ -15,7 +15,8 @@ These are implementation TODOs. The narrower wins recorded below do not complete
 
 ### Immediate implementation targets
 
-- [ ] Renew private read images at rollback points after a record changes; do not copy it again on following read-only callbacks. Preserve an independently detached image, codec normalization and truly writable branches.
+- [x] Renew private read images at rollback points after a record changes. PG97→105 read-only City/Nation/Unit copies fell from 518 to 50 and read-only Army collection copies from 20 to 6; no resized collections in this sample. The image is independently detached; selected writers, nonfixed storage and codec error order remain cold. Focused race, eight accepted commands, and a refused callback at revision 99 matched canonical readbacks and all four ordered SQL histories (`actor-row-codec`). These are copy counts, not handoff times.
+- [x] Carry a validated closed vision or matched-move completion to its actual FIFO entry. PG97→105 raw reopens 16→8, identical accepted/refused frontiers. Rejecting an ineligible reader spends the receipt even if a later reader becomes eligible (`locked-fifo-completion-entry.md`).
 - [ ] Have closed scheduler writers report their actual changes (including normalization) at FIFO entry and validation, instead of rescanning every slot. Keep distinct baselines and unknown-writer fallback.
 - [ ] Store shared Explore evidence once per immutable observation, not once per goal; keep per-goal targets, priority and ordering, canonical wire compatibility, live eligibility and historical links.
 - [ ] Eliminate the second human Sort live bid build under a proved current observation; measure it on the real HTTP path (detailed scope below).

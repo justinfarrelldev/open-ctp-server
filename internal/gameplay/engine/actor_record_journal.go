@@ -83,12 +83,21 @@ func (w *LockedActorWriter) copyRecordSavepoint(state State, writes actorBranche
 			out.Field(f.index).Set(read)
 			continue
 		}
-		if f.bit == actorArmies {
-			// Army has a custom decoder: the cold copier encodes/decodes the entire
-			// slice, including JSON's capacity growth and marshal-before-decode order.
+		if f.bit == actorArmies || len(indices) == 0 && (input.Len() != image.Len() || input.IsNil() != image.IsNil()) {
+			// The Army decoder owns its collection shape, including capacity.
+			// Rebuild a changed-length read at the collection boundary as well.
 			copied, err := copyJSONValue(input)
 			if err != nil {
 				return State{}, nil, err
+			}
+			if len(indices) == 0 {
+				// A fixed live collection can be lent; the independently decoded
+				// graph becomes our comparison image, never a callback result.
+				read := actorReadHeader(input, copied)
+				if sameActorBranch(f.bit, read, copied) {
+					image.Set(copied)
+					copied = read
+				}
 			}
 			out.Field(f.index).Set(copied)
 			continue
@@ -100,13 +109,20 @@ func (w *LockedActorWriter) copyRecordSavepoint(state State, writes actorBranche
 		collection := reflect.MakeSlice(input.Type(), input.Len(), input.Len())
 		for i := 0; i < input.Len(); i++ {
 			item := input.Index(i)
-			if !slices.Contains(indices, i) && i < image.Len() && sameActorStorage(item, image.Index(i)) {
+			readOnly := !slices.Contains(indices, i)
+			if readOnly && i < image.Len() && sameActorStorage(item, image.Index(i)) {
 				collection.Index(i).Set(item)
 				continue
 			}
 			copied, err := copyJSONValue(item)
 			if err != nil {
 				return State{}, nil, err
+			}
+			if readOnly && i < image.Len() && sameActorStorage(item, copied) {
+				// Keep the copy we just paid for. A subsequent read of the
+				// same value should not miss on the old comparison record.
+				image.Index(i).Set(copied)
+				copied = item
 			}
 			collection.Index(i).Set(copied)
 		}
