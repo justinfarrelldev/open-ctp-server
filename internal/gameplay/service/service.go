@@ -286,8 +286,8 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		SchemaVersion: engine.CommandSchemaV1, ID: request.CommandID, ActorPlayerID: actorID,
 		IdempotencyKey: request.IdempotencyKey, Type: request.Type, Payload: canonicalCommandPayload(request), AI: request.AI,
 	}
-	sources := evidenceSources(ctx, tx, state, nativeParticipantSources(ctx, state, s.sources))
-	next, engineEvents, applied, err := engine.ApplyContextWithNativePrefix(ctx, state, command, rulesPin(aggregate.Ruleset), sources, prefix)
+	sources := evidenceSources(ctx, tx, state, s.sources)
+	next, engineEvents, applied, err := engine.ApplyProjectedNativeCommand(ctx, state, command, rulesPin(aggregate.Ruleset), sources, prefix, projectedNativePolicy(ctx, state))
 	if err != nil {
 		return Result{}, engineRejection(err)
 	}

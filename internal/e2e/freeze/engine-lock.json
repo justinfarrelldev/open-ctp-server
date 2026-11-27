@@ -1319,7 +1319,7 @@
     },
     {
       "path": "internal/gameplay/engine/engine.go",
-      "sha256": "089de00f42b644116b11e6838fa750f6c8c8505b96560acfee695ebfe79439f7"
+      "sha256": "453302a4a3d277540ffde2cf9db8db72638f7c9774aac6d3c6ed332f256d1f31"
     },
     {
       "path": "internal/gameplay/engine/evidence_gateway.go",
@@ -3803,7 +3803,7 @@
     },
     {
       "path": "internal/gameplay/service/native_participant_progress.go",
-      "sha256": "c9c32b9543d3a5f374b078212e6faa7e8e140d29af437b088671ac16b113e8fe"
+      "sha256": "dd6db1b44a7e4184abcb6b2b88f90dba7d8d6b2057b83c4b106885677c313b1b"
     },
     {
       "path": "internal/gameplay/service/native_receipt.go",
@@ -3819,7 +3819,7 @@
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "22a056e725720554367566b5760efc8f091ee3d868ae93e8750747946c9f9bc5"
+      "sha256": "f76308e25eb0dfd7d4aedc9f13db8e72c5067049802f6fd34ca1539c6215d488"
     },
     {
       "path": "internal/gameplay/service/takeover.go",

@@ -707,12 +707,41 @@ func Apply(state State, command Command, pin RulesPin, sources Sources) (State, 
 }
 
 func ApplyContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
-	return ApplyContextWithNativePrefix(ctx, state, command, pin, sources, nil)
+	return applyContextWithPrefix(ctx, state, command, pin, sources, nil)
 }
 
-// ApplyContextWithNativePrefix performs ordinary command admission first. The
-// optional prefix is considered only at the original outer dispatcher call.
-func ApplyContextWithNativePrefix(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix) (State, []Event, Result, error) {
+// ProjectedNativePolicy is the gateway's modeled-value chooser. It may read
+// gameplay fields but must not inspect backing storage (capacity, addresses,
+// aliases or elements outside slice length). Ordinary Sources factories have
+// no such restriction and always start at the original dispatcher entry.
+// The chooser still runs on the actual execution request after work CAS.
+type ProjectedNativePolicy func(State, NativeParticipantProgressRequest) (*NativePolicyFactoryResult, error)
+
+// ApplyProjectedNativeCommand installs the specific value-only chooser, never
+// inferring this contract from the identity of a function in Sources. A nil
+// chooser preserves the unrestricted callbacks and declines prefix reuse.
+func ApplyProjectedNativeCommand(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix, chooser ProjectedNativePolicy) (State, []Event, Result, error) {
+	if chooser == nil {
+		return ApplyContext(ctx, state, command, pin, sources)
+	}
+	return applyContextWithPrefix(ctx, state, command, pin, chooser.Sources(sources), prefix)
+}
+
+// Sources installs the same chooser for both policy factory protocols. The
+// returned Sources alone does not permit a dispatcher shortcut.
+func (chooser ProjectedNativePolicy) Sources(sources Sources) Sources {
+	sources.PrepareNativePolicyResult = chooser
+	sources.PrepareNativeParticipantProgress = func(s State, req NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
+		result, err := chooser(s, req)
+		if err != nil {
+			return nil, err
+		}
+		return result.Admission()
+	}
+	return sources
+}
+
+func applyContextWithPrefix(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix) (State, []Event, Result, error) {
 	var before ctp2rng.State
 	hasRetailStream := state.RetailRNG != nil
 	if hasRetailStream {

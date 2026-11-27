@@ -63,8 +63,9 @@ func TestCapturedCommandPrefixUsesActualPolicyAfterCAS(t *testing.T) {
 				submission.AI = &work
 			}
 			var firstState engine.State
+			var firstQueueCap int
 			var firstErr string
-			for i, p := range []*engine.NativeCommandPrefix{nil, prefix} {
+			for i, p := range []*engine.NativeCommandPrefix{nil, prefix, prefix} {
 				calls := 0
 				locked := svc.sources
 				locked.VerifyAIEvidence = func(engine.AIEvidenceRequest) error { return nil }
@@ -75,12 +76,22 @@ func TestCapturedCommandPrefixUsesActualPolicyAfterCAS(t *testing.T) {
 					}
 					if i == 0 {
 						firstState = actual
+						turn := *actual.NativeSourceTurn
+						events := *turn.Events
+						current := *events.Current
+						events.Current, turn.Events, firstState.NativeSourceTurn = &current, &events, &turn
+						firstQueueCap = cap(actual.NativeSourceTurn.Events.Queue)
+					} else if n := cap(actual.NativeSourceTurn.Events.Queue); n != firstQueueCap {
+						t.Fatalf("unrestricted factory observed queue capacity %d instead of %d", n, firstQueueCap)
 					} else if !reflect.DeepEqual(firstState, actual) {
 						t.Fatal("prefix changed first locked observation")
 					}
+					// A rejecting factory owns no part of the locked input. Mutate a
+					// nested branch after observing it; retry uses the same handle.
+					actual.NativeSourceTurn.Events.Current.CallbackOrdinal++
 					return nil, rejection
 				}
-				_, _, _, err := engine.ApplyContextWithNativePrefix(ctx, root, submission, root.Rules, locked, p)
+				_, _, _, err := engine.ApplyProjectedNativeCommand(ctx, root, submission, root.Rules, locked, p, nil)
 				if err == nil {
 					t.Fatal("unexpected publication")
 				}

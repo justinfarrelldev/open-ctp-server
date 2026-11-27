@@ -15,7 +15,7 @@ fi
 if [[ $suffix = reject ]]; then
  # Only the third *execution* factory rejects; the read planner succeeds.
  factory=internal/gameplay/service/native_participant_progress.go
- sed '/prepare := func(actual engine.State, request engine.NativeParticipantProgressRequest).*{/a\        if actual.Revision == 99 \&\& !request.IsNativeSourceReadPlan() { fmt.Println("rejected locked suffix"); return nil, fmt.Errorf("late locked suffix rejected") }' "$factory" >"$out/factory.go"
+ sed '/return func(actual engine.State, request engine.NativeParticipantProgressRequest).*{/a\        if actual.Revision == 99 \&\& !request.IsNativeSourceReadPlan() { actual.NativeSourceTurn.Events.Current.CallbackOrdinal++; fmt.Println("rejected locked suffix"); return nil, fmt.Errorf("late locked suffix rejected") }' "$factory" >"$out/factory.go"
  jq --arg f "$PWD/$factory" --arg replacement "$out/factory.go" '.Replace[$f]=$replacement' "$out/overlay.json" >"$out/reject-overlay.json"
  mv "$out/reject-overlay.json" "$out/overlay.json"
 fi
@@ -38,13 +38,16 @@ fi
 for spec in 'gameplay_command_receipts resulting_revision' 'gameplay_events sequence' 'gameplay_event_outbox sequence' 'gameplay_ai_exploration_history sequence'; do
  read -r table ord <<<"$spec"; "${sql[@]}" -c "select md5(row_to_json(r)::text) from public.$table r where game_id=771 order by $ord,1" >"$out/$table.rows"
 done
-if [[ $suffix = reject ]]; then exit 0; fi
-grep -q '^prefix-count 99 1 begin-all-cities$' "$out/log"
+# A rejected actor batch falls back to ordinary submissions after rollback.
+# Count only the batch being tested, not those later recovery submissions.
+sed '/^rejected locked suffix$/q' "$out/log" > "$out/dispatcher.log"
+grep -q '^prefix-count 99 1 begin-all-cities$' "$out/dispatcher.log"
 for step in '97 player-begin' '99 begin-all-cities' '99 begin-government'; do
- read -r rev handler <<<"$step"; grep -q "^prefix-count $rev 1 $handler$" "$out/log"
- if grep -q "^prefix-count $rev 0 $handler$" "$out/log"; then [[ $mode = cold ]]; else [[ $mode = prefix ]]; fi
+ read -r rev handler <<<"$step"; grep -q "^prefix-count $rev 1 $handler$" "$out/dispatcher.log"
+ if grep -q "^prefix-count $rev 0 $handler$" "$out/dispatcher.log"; then [[ $mode = cold ]]; else [[ $mode = prefix ]]; fi
 done
-# Locked suffix still executes in both arms.
-for step in '97 country-government' '99 consider-nuclear-war' '100 player-end'; do
- read -r rev handler <<<"$step"; grep -q "^prefix-count $rev 0 $handler$" "$out/log"
+# The rejecting arm must also demonstrate a hit on the rejected command.
+steps=('97 country-government' '99 consider-nuclear-war'); if [[ $suffix = accept ]]; then steps+=('100 player-end'); fi
+for step in "${steps[@]}"; do
+ read -r rev handler <<<"$step"; grep -q "^prefix-count $rev 0 $handler$" "$out/dispatcher.log"
 done

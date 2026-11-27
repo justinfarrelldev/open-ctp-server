@@ -34,6 +34,9 @@ Acceptance is **every measured playable human-to-human handoff <500 ms**, not a 
 - [x] Compare batched Explore with independent row-by-row dispatch on simultaneous faults; race two games with distinct evidence through the shared Explore/Sort windows.
 - [x] Compare callback trials from independently decoded inputs, checking originals for nested mutation; test mixed dispatcher and trial contexts at ordinal continuation.
 
+`f1e5812f` ordinary Huge PG16: **47.215 / 69.121 / 77.373 s**, all three expected playable handoff hashes, none <500 ms. This is the integrated prefix/publication build **before** the review fixes. `b08254f8` ordered trace comparison completed: all 2,575 entries, three handoffs and checked SQL rows identical.
+
+- [x] Restrict prepared-prefix execution to an explicitly installed modeled-value chooser. Rev97 unrestricted factory reproduced a different Go queue capacity (36 vs cold 35); it now takes the cold path, even with a real handle. With the service chooser, rejecting rev99 after a proven resume and a nested write leaves the same rev98 publication/hash and SQL rows as cold. Repeated unrestricted apply and changed fog/CAS covered (`huge-seven/opaque-factory-replay`).
 - [ ] Fix published typed graph divergence from cold decode for encoder-normalized values (e.g. explicit empty deadlines); bind the publication world and typed cache atomically across concurrent publishers. Verify both before relying on warm publication.
 - [ ] Fix the positive final matching offer probing twice after a private successor fork; preserve a single guarded factory invocation and stale-input rejection.
 - [ ] Add failing regression and cost controls before each change; compare against the full validator and ordered legacy execution. Test invalid input, unrelated mutation, wrong actor, stale revision, cancellation, first error, and failed-trial isolation.
