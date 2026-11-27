@@ -8,6 +8,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/service/internal/batchowner"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
 )
@@ -37,22 +38,21 @@ func (b *aiCommandBatch) publicationEncoder(s *engine.BatchStateSnapshot) func()
 }
 
 // Each slot transfers an owned, pre-dispatch read of this exact private
-// frontier. The submission slot may also carry an opaque prefix hint; only
-// Apply, after old-work CAS and complete input comparison, may use that hint.
+// frontier. Only the synchronous built-in transaction can carry a decision.
 type batchFrontierRead struct {
-	prefix   *engine.NativeCommandPrefix
+	decision *engine.LockedNativeDecision
 	frontier *engine.BatchStateSnapshot
 	state    engine.State
 }
 
-func (b *aiCommandBatch) takeSubmissionRead(gameID int64) (engine.State, *engine.NativeCommandPrefix, error) {
+func (b *aiCommandBatch) takeSubmissionRead(gameID int64) (engine.State, *engine.LockedNativeDecision, error) {
 	read := b.submissionRead
 	b.submissionRead = nil
 	state, err := b.readFrontier(gameID, read)
 	if err != nil || b.frontier == nil || read == nil || read.frontier != b.frontier {
 		return state, nil, err
 	}
-	return state, read.prefix, nil
+	return state, read.decision, nil
 }
 
 func (b *aiCommandBatch) readOwned(gameID int64) (engine.State, error) {
@@ -172,7 +172,15 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 		if len(due) != 1 || due[0].PlayerID != actor {
 			break
 		}
-		step, e := driver.Drive(ctx, gameID, actor, result.Revision)
+		var step ai.Result
+		var e error
+		var submitted bool
+		if canDecideNative(ctx, local.sources) {
+			step, submitted, e = batch.decideAndSubmit(ctx, gateway, gameID, actor, config.Observe)
+		}
+		if !submitted && e == nil {
+			step, e = driver.Drive(ctx, gameID, actor, result.Revision)
+		}
 		terminal = errors.Is(e, ai.ErrTerminal)
 		if e != nil && !terminal {
 			// A late rejected command must not permanently withhold an earlier
@@ -229,4 +237,45 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 		return result, ai.ErrTerminal
 	}
 	return result, nil
+}
+
+func canDecideNative(ctx context.Context, s engine.Sources) bool {
+	return ctx == context.Background() && s.VerifyAIEvidence == nil && s.PrepareNativeParticipantProgress == nil && s.PrepareNativePolicyResult == nil
+}
+
+// Keep the proposed order inside the locked actor loop. The service policy
+// projects each request for the actor; the outer driver need not rebuild the
+// final projection and make exactly the same choice again.
+func (b *aiCommandBatch) decideAndSubmit(ctx context.Context, g *AIGateway, gameID int64, actor string, observe func(ai.Submission)) (ai.Result, bool, error) {
+	root, err := b.readOwned(gameID)
+	if err != nil {
+		return ai.Result{}, false, err
+	}
+	read := &batchFrontierRead{frontier: b.frontier, state: root}
+	if root.NativeSourceTurn != nil && root.Phase.Mode == "sequential" && root.AIControl != nil && root.NativeSourceTurn.Events != nil && engine.NativeSourceAIProposalRecipient(root) != actor && root.AIObservationTrace == nil && root.NativePhysicalOrderError == nil && !root.NativeSourcePreflight {
+		cmd, decision, err := engine.DecideLockedNativeCommand(ctx, batchowner.Locked(), root, actor, g.service.sources, projectedNativePolicy)
+		if err != nil {
+			return ai.Result{}, false, err
+		}
+		if cmd != nil {
+			read.decision = decision
+			b.submissionRead = read
+			defer func() { b.submissionRead = nil }()
+			sub := ai.Submission{GameID: gameID, ExpectedRevision: root.Revision, ActorPlayerID: actor, CommandID: cmd.ID, IdempotencyKey: cmd.IdempotencyKey, Type: cmd.Type, Payload: cmd.Payload, AI: cmd.AI}
+			got, err := g.Submit(ctx, sub)
+			if err != nil {
+				return ai.Result{}, true, err
+			}
+			if observe != nil {
+				observe(sub)
+			}
+			result := ai.Result{Commands: 1, Revision: got.Revision, Replayed: got.Replayed}
+			if got.Terminal {
+				return result, true, ai.ErrTerminal
+			}
+			return result, true, nil
+		}
+	}
+	b.initialRead = read
+	return ai.Result{}, false, nil
 }

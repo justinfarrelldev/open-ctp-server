@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/service/internal/batchowner"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
 )
 
@@ -108,8 +109,8 @@ func TestBatchSubmissionTakesOriginalOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hint := new(engine.NativeCommandPrefix)
-	b.submissionRead = &batchFrontierRead{frontier: snap, state: original, prefix: hint}
+	hint := new(engine.LockedNativeDecision)
+	b.submissionRead = &batchFrontierRead{frontier: snap, state: original, decision: hint}
 	got, prefix, err := b.takeSubmissionRead(44)
 	if err != nil || prefix != hint || &got.Players[0] != &original.Players[0] {
 		t.Fatal("copied original submission read", err)
@@ -119,7 +120,7 @@ func TestBatchSubmissionTakesOriginalOnce(t *testing.T) {
 	if err != nil || prefix != nil || again.Players[0].ID == "changed" {
 		t.Fatal("reused consumed read", err)
 	}
-	b.submissionRead = &batchFrontierRead{frontier: snap, state: original, prefix: hint}
+	b.submissionRead = &batchFrontierRead{frontier: snap, state: original, decision: hint}
 	b.frontier, err = engine.PrepareBatchStateSnapshot(s)
 	if err != nil {
 		t.Fatal(err)
@@ -188,5 +189,102 @@ func TestCapturedNativeBatchSubmissionRead(t *testing.T) {
 	got, _, err := b.takeSubmissionRead(gameID)
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatal("planning or returned input changed the execution root", err)
+	}
+}
+
+func TestLockedNativeDecisionRequiresPrivatePolicy(t *testing.T) {
+	bg := context.Background()
+	sources := engine.Sources{}
+	if !canDecideNative(bg, sources) {
+		t.Fatal("built-in chooser remained cold")
+	}
+	if canDecideNative(context.WithValue(bg, struct{}{}, true), sources) {
+		t.Fatal("borrowed context enabled continuation")
+	}
+	sources.PrepareNativePolicyResult = func(engine.State, engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+		panic("injected")
+	}
+	if canDecideNative(bg, sources) {
+		t.Fatal("injected policy result enabled continuation")
+	}
+	sources = engine.Sources{PrepareNativeParticipantProgress: func(engine.State, engine.NativeParticipantProgressRequest) (*engine.NativeParticipantProgressAdmission, error) {
+		panic("injected")
+	}}
+	if canDecideNative(bg, sources) {
+		t.Fatal("injected progress factory enabled continuation")
+	}
+	sources = engine.Sources{}
+	sources.VerifyAIEvidence = func(engine.AIEvidenceRequest) error { return nil }
+	if canDecideNative(bg, sources) {
+		t.Fatal("borrowed evidence callback enabled continuation")
+	}
+}
+
+func capturedLockedDecisionRoot(t *testing.T) engine.State {
+	t.Helper()
+	path := os.Getenv("CTP_NATIVE_BATCH_CAPTURE")
+	if path == "" {
+		t.Skip("set CTP_NATIVE_BATCH_CAPTURE to PG97")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := engine.DecodeCanonicalStateJSON(raw)
+	if err != nil || s.Revision != 97 {
+		t.Fatal("expected PG97", err)
+	}
+	return s
+}
+
+func TestCapturedLockedDecisionRejectsStaleWork(t *testing.T) {
+	s := capturedLockedDecisionRoot(t)
+	actor := s.Phase.ActivePlayerOrder[s.Phase.ActivePlayerIndex]
+	ctx := context.Background()
+	svc, _ := newMockService(t)
+	if _, d, err := engine.DecideLockedNativeCommand(ctx, batchowner.Owner{}, s, actor, svc.sources, projectedNativePolicy); d != nil || !errors.Is(err, engine.ErrNativeSourceFrameUnavailable) {
+		t.Fatal("minted decision without service ownership", err)
+	}
+	cmd, d, err := engine.DecideLockedNativeCommand(ctx, batchowner.Locked(), s, actor, svc.sources, projectedNativePolicy)
+	if err != nil || cmd == nil || d == nil {
+		t.Fatal("no owned decision", err)
+	}
+	cmd.AI.ExpectedSequence++
+	cold := svc.sources
+	cold.VerifyAIEvidence = func(engine.AIEvidenceRequest) error { t.Fatal("evidence after stale work"); return nil }
+	_, _, _, want := engine.ApplyProjectedNativeCommand(ctx, s, *cmd, s.Rules, cold, nil, projectedNativePolicy(ctx, s))
+	_, _, _, got := d.Apply(ctx, s.Fog, *cmd, s.Rules, cold)
+	if want == nil || got == nil || got.Error() != want.Error() {
+		t.Fatal("stale submission", want, got)
+	}
+	if _, _, _, err = d.Apply(ctx, s.Fog, *cmd, s.Rules, cold); !errors.Is(err, engine.ErrNativeSourceFrameUnavailable) {
+		t.Fatal("reused rejected decision", err)
+	}
+}
+
+func TestCapturedLockedDecisionChecksSliderWithoutReplanning(t *testing.T) {
+	root := capturedLockedDecisionRoot(t)
+	ctx := context.Background()
+	svc, _ := newMockService(t)
+	actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
+	locked := 0
+	counted := func(ctx context.Context, s engine.State) engine.ProjectedNativePolicy {
+		builtin := projectedNativePolicy(ctx, s)
+		return func(actual engine.State, r engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+			if !r.IsNativeSourceReadPlan() {
+				locked++
+			}
+			return builtin(actual, r)
+		}
+	}
+	cmd, d, err := engine.DecideLockedNativeCommand(ctx, batchowner.Locked(), root, actor, svc.sources, counted)
+	if err != nil || cmd == nil || cmd.Type != engine.CommandSetSocialPolicy {
+		t.Fatal("missing real slider decision", err)
+	}
+	s := svc.sources
+	s.VerifyAIEvidence = func(engine.AIEvidenceRequest) error { return nil }
+	next, _, _, err := d.Apply(ctx, root.Fog, *cmd, root.Rules, s)
+	if err != nil || next.Revision != 98 || locked != 0 {
+		t.Fatalf("rev=%d repeated locked policy calls=%d err=%v", next.Revision, locked, err)
 	}
 }

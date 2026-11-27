@@ -63,3 +63,39 @@ func TestNativeCommandPrefixRequiresActualInputs(t *testing.T) {
 		})
 	}
 }
+
+func TestLockedNativeDecisionDeclinesChangedCommand(t *testing.T) {
+	original := State{Revision: 97}
+	advanced := State{Revision: 98}
+	cmd := Command{ActorPlayerID: "account-2", ID: "original", Payload: []byte(`{"key":1}`)}
+	for _, kind := range []string{"actor", "body", "id", "context", "match"} {
+		t.Run(kind, func(t *testing.T) {
+			p := NativeCommandPrefix{owned: true, after: &advanced, expected: cloneNativeProgressCommand(cmd)}
+			actual := original
+			submitted := cloneNativeProgressCommand(cmd)
+			ctx := context.Background()
+			var poll context.Context = ctx
+			switch kind {
+			case "actor":
+				submitted.ActorPlayerID = "account-7"
+			case "body":
+				submitted.Payload[7] = '2'
+			case "id":
+				submitted.ID = "replacement"
+			case "context":
+				poll = context.WithValue(ctx, struct{}{}, true)
+			}
+			hit := p.resume(poll, &actual, &submitted, nil)
+			if hit != (kind == "match") {
+				t.Fatal("wrong owned resume", hit)
+			}
+			if hit {
+				if actual.Revision != 98 || p.resume(poll, &actual, &submitted, nil) {
+					t.Fatal("ownership not transferred exactly once")
+				}
+			} else if actual.Revision != 97 {
+				t.Fatal("miss changed actual state")
+			}
+		})
+	}
+}

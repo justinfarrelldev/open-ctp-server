@@ -239,9 +239,9 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, codedError(409, "revision_conflict", "gameplay revision is stale")
 	}
 	var state engine.State
-	var prefix *engine.NativeCommandPrefix
+	var decision *engine.LockedNativeDecision
 	if s.batch != nil {
-		state, prefix, err = s.batch.takeSubmissionRead(request.GameID)
+		state, decision, err = s.batch.takeSubmissionRead(request.GameID)
 	} else if publishedFrontier != nil {
 		state, err = publishedFrontier.ReadOwned()
 	} else {
@@ -287,7 +287,14 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		IdempotencyKey: request.IdempotencyKey, Type: request.Type, Payload: canonicalCommandPayload(request), AI: request.AI,
 	}
 	sources := evidenceSources(ctx, tx, state, s.sources)
-	next, engineEvents, applied, err := engine.ApplyProjectedNativeCommand(ctx, state, command, rulesPin(aggregate.Ruleset), sources, prefix, projectedNativePolicy(ctx, state))
+	var next engine.State
+	var engineEvents []engine.Event
+	var applied engine.Result
+	if decision != nil {
+		next, engineEvents, applied, err = decision.Apply(ctx, state.Fog, command, rulesPin(aggregate.Ruleset), sources)
+	} else {
+		next, engineEvents, applied, err = engine.ApplyProjectedNativeCommand(ctx, state, command, rulesPin(aggregate.Ruleset), sources, nil, projectedNativePolicy(ctx, state))
+	}
 	if err != nil {
 		return Result{}, engineRejection(err)
 	}

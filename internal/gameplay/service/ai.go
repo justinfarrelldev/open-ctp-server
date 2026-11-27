@@ -93,10 +93,8 @@ func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID 
 			sources := nativeParticipantSources(ctx, state, g.service.sources)
 			if batch != nil {
 				original = &batchFrontierRead{frontier: batch.frontier, state: state}
-				planned, original.prefix, err = engine.PrepareBatchNativeParticipantSource(ctx, state, playerID, sources)
-			} else {
-				planned, _, err = engine.PrepareNativeParticipantSource(ctx, state, playerID, sources)
 			}
+			planned, _, err = engine.PrepareNativeParticipantSource(ctx, state, playerID, sources)
 			if err != nil {
 				return ai.ControllerInput{}, err
 			}

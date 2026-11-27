@@ -11,6 +11,8 @@ import (
 // admission. Only the outer batch prepare/apply pair sees it. Nested source
 // sessions, post-body drains and mechanical probes cannot resume it.
 type NativeCommandPrefix struct {
+	owned                  bool // minted only inside LockedNativeDecision; never exported as a hint
+	offerScope             *NativeParticipantProgressRequest
 	before                 State
 	wireBefore             guardedWorld
 	after                  *State
@@ -101,6 +103,14 @@ func exactPrefixCopy(s State) *State {
 }
 
 func (p *NativeCommandPrefix) resume(ctx context.Context, actual *State, cmd *Command, r *rules.RuntimeRules) bool {
+	if p != nil && p.owned {
+		if ctx != context.Background() || p.after == nil || cmd == nil || !reflect.DeepEqual(p.expected, *cmd) || !rules.EqualRuntimeRules(p.runtime, r) {
+			return false
+		}
+		*actual = *p.after
+		p.after = nil
+		return true
+	}
 	if p == nil || p.after == nil || ctx != context.Background() || cmd == nil || !reflect.DeepEqual(p.expected, *cmd) || !rules.EqualRuntimeRules(p.runtime, r) || !reflect.DeepEqual(p.before, *actual) {
 		return false
 	}

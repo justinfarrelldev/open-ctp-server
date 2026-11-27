@@ -10,16 +10,32 @@ sed -e '/} else if purpose == nativeParticipantExecute && prefix.resume(ctx, sta
         fmt.Printf("prefix-hit %d matching=%t\\n", state.Revision, prefix.positiveMatchingPolicy)' -e '/^		current := state.NativeSourceTurn.Events.Current$/a\        fmt.Printf("prefix-count %d %d %s\\n",state.Revision,purpose,current.Callback)' "$plan" >"$out/plan.go"
 jq -n --arg src "$PWD/main.go" --arg probe "$(realpath "$fixture/probe.go")" --arg plan "$PWD/$plan" --arg traced "$out/plan.go" '{Replace:{($src):$probe,($plan):$traced}}' >"$out/overlay.json"
 if [[ $mode = cold ]]; then
- # Disable recording, not just the hit, for the old-path control.
- sed -i 's/if prefix != nil \&\& ctx == context.Background()/if false \&\& prefix != nil \&\& ctx == context.Background()/' "$out/plan.go"
+ # Disable the owned decide/submit path, not just its final resume.
+ batch=internal/gameplay/service/ai_command_batch.go
+ sed 's/if canDecideNative(ctx, local.sources) {/if false {/' "$batch" >"$out/batch.go"
+ jq --arg k "$PWD/$batch" --arg v "$out/batch.go" '.Replace[$k]=$v' "$out/overlay.json" >"$out/cold-overlay.json"
+ mv "$out/cold-overlay.json" "$out/overlay.json"
 fi
 if [[ $suffix = reject ]]; then
- # Only the third *execution* factory rejects; the read planner succeeds.
- factory=internal/gameplay/service/native_participant_progress.go
- sed '/return func(actual engine.State, request engine.NativeParticipantProgressRequest).*{/a\        if actual.Revision == 99 \&\& !request.IsNativeSourceReadPlan() { actual.NativeSourceTurn.Events.Current.CallbackOrdinal++; fmt.Println("rejected locked suffix"); return nil, fmt.Errorf("late locked suffix rejected") }' "$factory" >"$out/factory.go"
+ # Reject the third ordinary execution admission after actual body/old work
+ # checks, regardless of how its proposal was obtained. The nested mutation
+ # must die with the rejected actor transaction.
+ factory=internal/gameplay/engine/native_participant_callback_admission.go
+ sed '/return validateAIWorkTransition(state, request.Command)/i\
+        if request.Revision == 99 { state.NativeSourceTurn.Events.Current.CallbackOrdinal++; fmt.Println("rejected locked suffix"); return fmt.Errorf("late locked suffix rejected") }' "$factory" >"$out/factory.go"
  jq --arg f "$PWD/$factory" --arg replacement "$out/factory.go" '.Replace[$f]=$replacement' "$out/overlay.json" >"$out/reject-overlay.json"
  mv "$out/reject-overlay.json" "$out/overlay.json"
 fi
+guard=internal/gameplay/engine/native_source_command_prefix.go
+sed -e '/^func (p \*NativeCommandPrefix) captureInput.*{/a\
+        println("world-input-guard")' -e '/^func exactPrefixCopy.*{/a\
+        println("world-output-guard")' "$guard" >"$out/guard.go"
+jq --arg k "$PWD/$guard" --arg v "$out/guard.go" '.Replace[$k]=$v' "$out/overlay.json" >"$out/guard-overlay.json"
+mv "$out/guard-overlay.json" "$out/overlay.json"
+factory=internal/gameplay/service/native_participant_progress.go
+sed '/return func(actual engine.State, request engine.NativeParticipantProgressRequest).*{/a\
+        fmt.Printf("policy-call %d read=%t\\n", actual.Revision, request.IsNativeSourceReadPlan())' "$factory" >"$out/policy.go"
+jq --arg f "$PWD/$factory" --arg v "$out/policy.go" '.Replace[$f]=$v' "$out/overlay.json" >"$out/policy-overlay.json"; mv "$out/policy-overlay.json" "$out/overlay.json"
 GOMAXPROCS=2 go build -overlay "$out/overlay.json" -o "$out/probe" .
 id=$(docker run -d --rm --tmpfs /var/lib/postgresql/data:rw -e POSTGRES_DB=probe -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1::5432 postgres:16-alpine); trap 'docker stop "$id" >/dev/null' EXIT
 for i in {1..120}; do docker exec "$id" pg_isready -h 127.0.0.1 -U postgres >/dev/null && break; sleep .25; done
@@ -33,7 +49,7 @@ if [[ $suffix = accept ]]; then
  [[ $(sed -n 's/.*body=//p' "$out/log" | paste -sd,) = set-social-policy,set-social-policy,move-unit,pass ]]
 else
  grep -q '^rejected locked suffix$' "$out/log"
- grep -q 'after rev=98 hash=' "$out/log"
+ grep -q 'after rev=98 hash=bcca6082065ba8320fb4439d148c9c6459bba797180231d6c65ea4c7fa015949' "$out/log"
  [[ $(sed -n 's/.*body=//p' "$out/log" | paste -sd,) = set-social-policy ]]
 fi
 for spec in 'gameplay_command_receipts resulting_revision' 'gameplay_events sequence' 'gameplay_event_outbox sequence' 'gameplay_ai_exploration_history sequence'; do
@@ -48,15 +64,20 @@ for step in '97 player-begin' '99 begin-all-cities' '99 begin-government' '99 fi
  if grep -q "^prefix-count $rev 0 $handler$" "$out/dispatcher.log"; then [[ $mode = cold ]]; else [[ $mode = prefix ]]; fi
 done
 # The rejecting arm must also demonstrate a hit on the rejected command.
-steps=('97 country-government'); if [[ $suffix = accept ]]; then steps+=('100 player-end'); fi
+steps=('97 begin-sliders'); if [[ $suffix = accept ]]; then steps+=('100 player-end'); fi
 for step in "${steps[@]}"; do
  read -r rev handler <<<"$step"; grep -q "^prefix-count $rev 0 $handler$" "$out/dispatcher.log"
 done
 
 if [[ $mode = prefix ]]; then
- [[ $(grep '^prefix-hit ' "$out/dispatcher.log") = $'prefix-hit 97 matching=false\nprefix-hit 99 matching=true' ]]
+ hits=$'prefix-hit 97 matching=false\nprefix-hit 98 matching=false\nprefix-hit 99 matching=true'; [[ $suffix != accept ]] || hits+=$'\nprefix-hit 100 matching=false'
+ [[ $(grep '^prefix-hit ' "$out/dispatcher.log") = "$hits" ]]
 fi
 if [[ $suffix = accept ]]; then
- expected=57; [[ $mode = cold ]] || expected=29
+ expected=57; [[ $mode = cold ]] || expected=12
  [[ $(grep -c '^prefix-count [0-9]* 0 ' "$out/dispatcher.log") = "$expected" ]]
 fi
+
+if grep -q "^world-.*-guard$" "$out/dispatcher.log"; then echo "unexpected world guard" >&2; exit 1; fi
+
+if [[ $mode = prefix ]] && grep -q "^policy-call .* read=false$" "$out/dispatcher.log"; then echo "repeated locked chooser" >&2; exit 1; fi

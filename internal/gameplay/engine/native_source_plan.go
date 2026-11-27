@@ -193,6 +193,11 @@ func prepareNativeParticipantSource(ctx context.Context, state State, actor stri
 	if err := ctx.Err(); err != nil {
 		return State{}, nil, err
 	}
+	if prefix != nil && prefix.owned {
+		// Keep the read tuple, never its origin/world or admission.
+		scope := admitted.origin.scope
+		prefix.offerScope = &scope
+	}
 	return next, command, nil
 }
 
@@ -261,7 +266,12 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 	var previousOrdinal *privateOrdinalWriter
 	var recording *NativeCommandPrefix
 	if prefix != nil && ctx == context.Background() {
-		if purpose == nativeParticipantReadPlan && nativeCommandPrefixStep(*state) {
+		if purpose == nativeParticipantReadPlan && prefix.owned {
+			prefix.runtime = runtime
+			if nativeCommandPrefixStep(*state) {
+				recording = prefix
+			}
+		} else if purpose == nativeParticipantReadPlan && nativeCommandPrefixStep(*state) {
 			if prefix.captureInput(*state, runtime) {
 				recording = prefix
 			}
@@ -275,7 +285,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 	for {
 		if recording != nil && !nativeCommandPrefixStep(*state) {
 			// Do not transport the private writer pointer across a factory.
-			if finishedPrivateWriter == nil && nextSchedulerHead.turn == nil && previousPolicyTurn == nil && physicalFork.turn == nil {
+			if !recording.owned && finishedPrivateWriter == nil && nextSchedulerHead.turn == nil && previousPolicyTurn == nil && physicalFork.turn == nil {
 				recording.after = exactPrefixCopy(*state)
 				recording.nextFIFOAdmitted = nextFIFOAdmitted
 			}
@@ -596,8 +606,12 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 					continue
 				}
 				if schedulerPrefix != nil && current.Kind == NativeSourceEventBeginScheduler {
-					schedulerPrefix.after = exactPrefixCopy(*state)
-					schedulerPrefix.positiveMatchingPolicy = schedulerPrefix.after != nil
+					if schedulerPrefix.owned {
+						schedulerPrefix.positiveMatchingPolicy = true
+					} else {
+						schedulerPrefix.after = exactPrefixCopy(*state)
+						schedulerPrefix.positiveMatchingPolicy = schedulerPrefix.after != nil
+					}
 				}
 				return requestPositiveMatchingPolicy()
 			}
