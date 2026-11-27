@@ -120,6 +120,9 @@ func SchedulerSection(field []byte, slots []SlotWire) (Section, bool, error) {
 	if !bytes.HasPrefix(field, prefix) || bytes.Count(field, marker) != 1 {
 		return Section{}, false, nil
 	}
+	// The sparse header is derived now; the world will splice slots later.
+	// Keep the same private field for both, never a writable Section.Field.
+	field = bytes.Clone(field)
 	var turn, scheduler map[string]json.RawMessage
 	if err := json.Unmarshal(field[len(prefix):], &turn); err != nil {
 		return Section{}, false, err
@@ -136,11 +139,12 @@ func SchedulerSection(field []byte, slots []SlotWire) (Section, bool, error) {
 		return Section{}, false, err
 	}
 	offset := bytes.Index(field, marker) + len(marker) - len("null")
-	s := &slotEncoding{offset: offset, header: header, slots: slots}
-	return Section{Name: sourceTurnSection, Field: field, scheduler: s}, true, nil
+	s := &slotEncoding{field: field, offset: offset, header: header, slots: slots}
+	return Section{Name: sourceTurnSection, scheduler: s}, true, nil
 }
 
 type slotEncoding struct {
+	field  []byte
 	offset int
 	header []byte
 	slots  []SlotWire

@@ -14,7 +14,7 @@ func (w *World) schedulerDocument() Document {
 	s.addHeader(d)
 	keys := []string{"header"}
 	for i, slot := range s.slots {
-		keys = slot.addRows(i, d, keys)
+		keys = append(keys, slot.indexRows(i, d)...)
 	}
 	d[Key{sourceTurnSection, ""}] = slotManifest(keys)
 	return d
@@ -22,14 +22,14 @@ func (w *World) schedulerDocument() Document {
 func (s *storedScheduler) addHeader(d Document) {
 	d[Key{sourceTurnSection, "header"}] = Value{JSON: s.header}
 }
-func (s *storedSlot) addRows(i int, d Document, keys []string) []string {
+func (s *storedSlot) indexRows(i int, d Document) []string {
 	members := s.memberKeys(i)
 	if s.envelope == nil {
 		d[Key{sourceTurnSection, members[0]}] = Value{JSON: s.wire}
 	} else {
 		indexArchiveMembers(d, members, s.envelope, s.rows)
 	}
-	return append(keys, members...)
+	return members
 }
 
 // Positional member names move with neither the slot nor its passes. Most
@@ -60,11 +60,11 @@ func (s *storedScheduler) changedRows(t *storedScheduler) (Document, Document) {
 	layoutChanged := len(s.slots) != len(t.slots)
 	for i := range max(len(s.slots), len(t.slots)) {
 		if i >= len(s.slots) {
-			t.slots[i].addRows(i, b, nil)
+			t.slots[i].indexRows(i, b)
 			continue
 		}
 		if i >= len(t.slots) {
-			s.slots[i].addRows(i, a, nil)
+			s.slots[i].indexRows(i, a)
 			continue
 		}
 		x, y := s.slots[i], t.slots[i]
@@ -72,8 +72,8 @@ func (s *storedScheduler) changedRows(t *storedScheduler) (Document, Document) {
 			continue
 		}
 		if x.envelope == nil || y.envelope == nil {
-			x.addRows(i, a, nil)
-			y.addRows(i, b, nil)
+			x.indexRows(i, a)
+			y.indexRows(i, b)
 			layoutChanged = layoutChanged || (x.envelope == nil) != (y.envelope == nil)
 			continue
 		}

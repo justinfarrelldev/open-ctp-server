@@ -72,7 +72,8 @@ func (s SlotWire) seal(i int) *storedSlot {
 	v.envelope = finishArchiveEnvelope(env, v.rows, s.current)
 	return v
 }
-func (s *slotEncoding) store(field []byte) *storedScheduler {
+func (s *slotEncoding) store() *storedScheduler {
+	field := s.field
 	v := &storedScheduler{header: s.header, prefix: append(slices.Clone(field[:s.offset]), '['), suffix: append([]byte{']'}, field[s.offset+len("null"):]...), repair: bytes.Contains(field, []byte(`\ufffd`)), slots: make([]*storedSlot, len(s.slots))}
 	header := append([]byte{'{'}, field...)
 	depth, _ := containerDepth(field[:s.offset], 1)

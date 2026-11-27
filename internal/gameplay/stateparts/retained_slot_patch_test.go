@@ -71,7 +71,7 @@ func TestRetainedSlotPatchCandidates(t *testing.T) {
 func TestRetainedSlotManifestUsesOnlyItsStoredMemberKeys(t *testing.T) {
 	s := ArchivedSlot(nil, []SlotWorkField{{Name: "matching_history", History: []SlotPass{sealSlotPass([]byte(`null`))}}}, nil).seal(2)
 	original := s.memberKeys(2)
-	carried := s.memberKeys(2)
+	carried := s.indexRows(2, Document{})
 	moved := s.memberKeys(1)
 	if &original[0] != &carried[0] || moved[0] != "archive-slot:1" || moved[1] != "pass:1:m:0" || original[1] != "pass:2:m:0" {
 		t.Fatal(original, carried, moved)
@@ -92,5 +92,26 @@ func TestFrozenPassNestingMatchesCompleteWorld(t *testing.T) {
 		if w.ValidJSON() != want || w.Size() != len(w.Bytes()) {
 			t.Fatalf("depth %d: segmented=%t want %t", depth, w.ValidJSON(), want)
 		}
+	}
+}
+
+func BenchmarkUnmatchedSchedulerSlotRows(b *testing.B) {
+	records := make([]RecordWire, 64)
+	for i := range records {
+		records[i] = RecordWire{[]byte(`null`)}
+	}
+	slot := ArchivedSlot(nil, []SlotWorkField{{Name: "matching_history", Records: records}}, nil).seal(0)
+	empty := &storedScheduler{}
+	full := &storedScheduler{slots: []*storedSlot{slot}}
+	for _, tc := range []struct {
+		name      string
+		old, next *storedScheduler
+	}{{"added", empty, full}, {"deleted", full, empty}} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				tc.old.changedRows(tc.next)
+			}
+		})
 	}
 }

@@ -6,7 +6,8 @@ import (
 )
 
 // Section is one field emitted by the canonical State encoder, in wire order.
-// Field contains the quoted key, colon and encoded value (no outer braces).
+// For a plain section, Field contains the quoted key, colon and encoded value
+// (no outer braces). Specialized sections carry their encoding privately.
 type Section struct {
 	Name      string
 	Field     []byte
@@ -58,7 +59,7 @@ func EncodeWorldFrom(fields []Section, base *World) *World {
 	w := &World{fields: make([]worldField, 0, len(fields)), fieldIndex: make(map[string]int, len(fields)), sections: make(map[string]rawSection, len(fields)), size: 2}
 	for i, f := range fields {
 		if f.scheduler != nil {
-			s := f.scheduler.store(f.Field)
+			s := f.scheduler.store()
 			w.scheduler = s
 			w.fields = append(w.fields, worldField{scheduler: s, valid: s.valid, repair: s.repair})
 			w.sections[f.Name] = nil

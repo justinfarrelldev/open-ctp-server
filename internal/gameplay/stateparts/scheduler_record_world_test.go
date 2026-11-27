@@ -53,3 +53,59 @@ func TestPublishedSlotRecordOwnsDurableRows(t *testing.T) {
 		t.Fatal(string(p), string(oracle), err, e)
 	}
 }
+
+func TestSchedulerSectionOwnsHeaderAcrossWorldPublication(t *testing.T) {
+	field := func(generation byte) []byte {
+		return []byte(`"native_source_turn":{"generation":` + string(generation) + `,"scheduler":{"slots":null}}`)
+	}
+	section := func(raw []byte, slots ...SlotWire) Section {
+		t.Helper()
+		s, ok, err := SchedulerSection(raw, slots)
+		if !ok || err != nil {
+			t.Fatal(ok, err)
+		}
+		return s
+	}
+	world := func(s Section) *World { return EncodeWorld([]Section{s}) }
+	one, two := world(section(field('1'))), world(section(field('2')))
+	archived := world(section(field('1'), ArchivedSlot(nil, []SlotWorkField{{Name: "matching", Records: []RecordWire{{[]byte(`{"id":1}`)}}}}, nil)))
+	for _, alias := range []string{"constructor", "section"} {
+		t.Run(alias, func(t *testing.T) {
+			raw := field('1')
+			s := section(raw)
+			view := raw
+			if alias == "section" {
+				if s.Field == nil { // Opaque sections have no writable header; even a replacement Field must not override it.
+					s.Field = field('1')
+				}
+				view = s.Field
+			}
+			i := bytes.IndexByte(view, '1')
+			view[i] = '2'
+			published := world(s)
+			view[i] = '3'
+			for _, tc := range []struct {
+				a, b          *World
+				sets, deletes int
+			}{
+				{two, published, 1, 0},      // real header change
+				{one, published, 0, 0},      // equal canonical bytes
+				{published, archived, 3, 0}, // manifest, envelope and pass
+				{archived, published, 1, 2}, // updated manifest, removed rows
+			} {
+				got, err := tc.a.PatchJSON(tc.b)
+				p, e := DiffRaw(tc.a.Bytes(), tc.b.Bytes())
+				want, marshalErr := json.Marshal(p)
+				if err != nil || e != nil || marshalErr != nil || !sameValue(got, want) {
+					t.Fatalf("patch %s -> %s: got %s, want %s (%v, %v, %v)", tc.a.Bytes(), tc.b.Bytes(), got, want, err, e, marshalErr)
+				}
+				if len(p.Set) != tc.sets || len(p.Delete) != tc.deletes {
+					t.Fatalf("unexpected control patch: %s", want)
+				}
+			}
+			if !bytes.Equal(published.Bytes(), one.Bytes()) || !bytes.Equal(world(s).Bytes(), one.Bytes()) {
+				t.Fatal("scheduler header changed through", alias)
+			}
+		})
+	}
+}
