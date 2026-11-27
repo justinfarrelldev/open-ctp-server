@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"reflect"
 	"testing"
@@ -125,5 +126,75 @@ func TestGovernorFinishCapturedSavepoint(t *testing.T) {
 	locked, sharedLocked := run(true)
 	if !reflect.DeepEqual(locked, cold) || sharedCold || !sharedLocked {
 		t.Fatal("Governor publication differs or scoped fork not selected")
+	}
+	assertPublishedSliceStorage(t, "State", reflect.ValueOf(locked), reflect.ValueOf(cold))
+}
+
+// DeepEqual checks only the visible prefix. Inspect what a caller can reach
+// through each exported slice header, independently of the writer's comparer.
+func assertPublishedSliceStorage(t *testing.T, path string, a, b reflect.Value) {
+	switch a.Kind() {
+	case reflect.Struct:
+		for i := 0; i < a.NumField(); i++ {
+			field := a.Type().Field(i)
+			if field.IsExported() {
+				assertPublishedSliceStorage(t, path+"."+field.Name, a.Field(i), b.Field(i))
+			}
+		}
+	case reflect.Map:
+		it := a.MapRange()
+		for it.Next() {
+			assertPublishedSliceStorage(t, fmt.Sprintf("%s[%v]", path, it.Key()), it.Value(), b.MapIndex(it.Key()))
+		}
+	case reflect.Interface, reflect.Pointer:
+		if !a.IsNil() {
+			assertPublishedSliceStorage(t, path, a.Elem(), b.Elem())
+		}
+	case reflect.Slice:
+		if a.Cap() != b.Cap() {
+			t.Errorf("%s len %d: actor cap %d, cold cap %d", path, a.Len(), a.Cap(), b.Cap())
+			return
+		}
+		if a.Len() < a.Cap() && !reflect.DeepEqual(a.Slice(a.Len(), a.Cap()).Interface(), b.Slice(b.Len(), b.Cap()).Interface()) {
+			t.Errorf("%s: different spare elements", path)
+		}
+		fallthrough
+	case reflect.Array:
+		switch a.Type().Elem().Kind() {
+		case reflect.Slice, reflect.Array, reflect.Struct, reflect.Pointer, reflect.Interface, reflect.Map:
+			for i := 0; i < a.Len(); i++ {
+				assertPublishedSliceStorage(t, fmt.Sprintf("%s[%d]", path, i), a.Index(i), b.Index(i))
+			}
+		}
+	}
+}
+
+// The research-offer codec rounds a 107-entry PG99 roster up to the next
+// allocation class. Even with canonical capacity, a truncated live roster
+// can still contain data that the cold callback would discard.
+func TestGovernorRecordsForeignResearchOfferSpare(t *testing.T) {
+	id := "advance"
+	cache := cloneNativeResearchOffers(&NativeResearchOfferCache{Version: NativeResearchOfferCacheVersion, Ages: make([]uint16, 107), Offered: make([]bool, 107), LastAdvanceID: &id, ResetCount: 1})
+	live := []Nation{{ID: "foreign", ResearchOffers: cache}}
+	var w LockedActorWriter
+	records := func() []Nation {
+		t.Helper()
+		got, err := governorRecords(&w, actorNations, live, &w.base.Nations, func(Nation) bool { return false })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if records()[0].ResearchOffers != cache {
+		t.Fatal("fixed foreign cache was detached")
+	}
+	n := len(cache.Ages)
+	if cap(cache.Ages) <= n {
+		t.Skip("allocator returned an exact-fit research roster")
+	}
+	cache.Ages[:n+1][n] = 1
+	got := records()[0].ResearchOffers
+	if got == cache || got.Ages[:n+1][n] != 0 || cache.Ages[:n+1][n] != 1 {
+		t.Fatal("foreign record published a stale spare research age or modified its input")
 	}
 }

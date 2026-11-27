@@ -111,6 +111,14 @@ func sameCodecWorld(a, b State) bool {
 // codec storage). Wire equality drops omitted fields; DeepEqual alone loses
 // the sign of zero. Reject unknown kinds rather than guessing equivalence.
 func samePhysicalValue(a, b reflect.Value) bool {
+	return comparePhysicalValue(a, b, false)
+}
+
+// A lent actor branch is also the published result: a reader can reslice its
+// exported fields up to capacity. Private codec storage is not part of that API.
+func sameActorStorage(a, b reflect.Value) bool { return comparePhysicalValue(a, b, true) }
+
+func comparePhysicalValue(a, b reflect.Value, actorStorage bool) bool {
 	if a.Type() != b.Type() {
 		return false
 	}
@@ -122,7 +130,7 @@ func samePhysicalValue(a, b reflect.Value) bool {
 		if a.Kind() == reflect.Pointer && a.Pointer() == b.Pointer() {
 			return true
 		}
-		return samePhysicalValue(a.Elem(), b.Elem())
+		return comparePhysicalValue(a.Elem(), b.Elem(), actorStorage)
 	case reflect.Map:
 		// Codec world maps have string or integer keys. Go map lookup would
 		// otherwise conflate distinct representations such as -0.0 and 0.0.
@@ -140,7 +148,7 @@ func samePhysicalValue(a, b reflect.Value) bool {
 		it := a.MapRange()
 		for it.Next() {
 			v := b.MapIndex(it.Key())
-			if !v.IsValid() || !samePhysicalValue(it.Value(), v) {
+			if !v.IsValid() || !comparePhysicalValue(it.Value(), v, actorStorage) {
 				return false
 			}
 		}
@@ -148,6 +156,14 @@ func samePhysicalValue(a, b reflect.Value) bool {
 	case reflect.Slice:
 		if a.IsNil() != b.IsNil() || a.Len() != b.Len() {
 			return false
+		}
+		if actorStorage && a.CanInterface() {
+			if a.Cap() != b.Cap() {
+				return false
+			}
+			if a.Len() < a.Cap() {
+				a, b = a.Slice(0, a.Cap()), b.Slice(0, b.Cap())
+			}
 		}
 		if a.Pointer() == b.Pointer() {
 			return true
@@ -158,14 +174,14 @@ func samePhysicalValue(a, b reflect.Value) bool {
 		fallthrough
 	case reflect.Array:
 		for i := 0; i < a.Len(); i++ {
-			if !samePhysicalValue(a.Index(i), b.Index(i)) {
+			if !comparePhysicalValue(a.Index(i), b.Index(i), actorStorage) {
 				return false
 			}
 		}
 		return true
 	case reflect.Struct:
 		for i := 0; i < a.NumField(); i++ {
-			if !samePhysicalValue(a.Field(i), b.Field(i)) {
+			if !comparePhysicalValue(a.Field(i), b.Field(i), actorStorage) {
 				return false
 			}
 		}

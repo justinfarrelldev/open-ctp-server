@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"reflect"
+	"slices"
 )
 
 // LockedActorWriter belongs to one synchronous built-in actor transaction.
@@ -60,18 +61,34 @@ var actorBranchFields = [...]actorBranchField{
 
 func sameActorBranch(bit actorBranches, a, b reflect.Value) bool {
 	if bit != actorTiles {
-		return samePhysicalValue(a, b)
+		return sameActorStorage(a, b)
 	}
 	x, y := a.Interface().([]Tile), b.Interface().([]Tile)
-	if len(x) != len(y) || (x == nil) != (y == nil) {
+	if cap(x) != len(x) || cap(y) != len(y) || len(x) != len(y) || (x == nil) != (y == nil) {
 		return false
 	}
 	for i := range x {
 		if !sameGuardTile(x[i], y[i]) {
 			return false
 		}
+		if m, n := x[i].NativeCellObjects, y[i].NativeCellObjects; m != nil && m != n {
+			// The packed codec fences each inventory at len. Unlike the wire
+			// guard, a published read branch must not expose the following row.
+			if cap(m.Objects) != cap(n.Objects) || !slices.Equal(m.Objects[len(m.Objects):cap(m.Objects)], n.Objects[len(n.Objects):cap(n.Objects)]) {
+				return false
+			}
+		}
 	}
 	return true
+}
+
+// Only the root slice header is ours to narrow; a nested mismatch needs the
+// detached codec output instead of a write into a shared record.
+func actorReadHeader(live, codec reflect.Value) reflect.Value {
+	if live.Kind() == reflect.Slice && live.Cap() > live.Len() && codec.Cap() == live.Len() {
+		return live.Slice3(0, live.Len(), live.Len())
+	}
+	return live
 }
 
 // Only read branches identical to an independently owned codec fixed point
@@ -82,7 +99,11 @@ func (w *LockedActorWriter) savepoint(state State, writes actorBranches) (State,
 	live, base, r := reflect.ValueOf(state), reflect.ValueOf(&w.base).Elem(), reflect.ValueOf(&rest).Elem()
 	var shared actorBranches
 	for _, f := range actorBranchFields {
-		if writes&f.bit == 0 && w.fixed&f.bit != 0 && sameActorBranch(f.bit, live.Field(f.index), base.Field(f.index)) {
+		if writes&f.bit != 0 || w.fixed&f.bit == 0 {
+			continue
+		}
+		codec := base.Field(f.index)
+		if sameActorBranch(f.bit, actorReadHeader(live.Field(f.index), codec), codec) {
 			r.Field(f.index).SetZero()
 			shared |= f.bit
 		}
@@ -98,11 +119,14 @@ func (w *LockedActorWriter) savepoint(state State, writes actorBranches) (State,
 		}
 		current, copied := live.Field(f.index), out.Field(f.index)
 		if shared&f.bit == 0 {
+			current = actorReadHeader(current, copied)
 			if w.fixed&f.bit != 0 || !sameActorBranch(f.bit, current, copied) {
 				continue
 			}
 			base.Field(f.index).Set(copied)
 			w.fixed |= f.bit
+		} else {
+			current = actorReadHeader(current, base.Field(f.index))
 		}
 		copied.Set(current)
 	}

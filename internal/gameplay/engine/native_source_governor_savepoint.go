@@ -64,7 +64,7 @@ func governorRecords[T any](w *LockedActorWriter, bit actorBranches, live []T, b
 	}
 	next := slices.Clip(slices.Clone(live)) // the field codec allocates len elements, with no spare capacity
 	for i, item := range live {
-		if !writes(item) && i < len(*base) && samePhysicalValue(reflect.ValueOf(item), reflect.ValueOf((*base)[i])) {
+		if !writes(item) && i < len(*base) && sameActorStorage(reflect.ValueOf(item), reflect.ValueOf((*base)[i])) {
 			continue
 		}
 		v, err := copyJSONValue(reflect.ValueOf(item))
