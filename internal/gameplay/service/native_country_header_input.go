@@ -34,10 +34,10 @@ func bindOwnPolicyInput(state engine.State, view visibility.Projection, r engine
 
 func countryHeaderFactoryInput(ctx context.Context, state engine.State, req engine.NativeParticipantProgressRequest) (ai.ControllerInput, bool) {
 	ref, actor := req.SourceCallback, req.Cursor.PlayerID
-	if ref == nil || ref.Callback != engine.NativeSourceCallbackBeginReadiness || !canReadOwnPolicy(ctx, state, actor) {
+	if ref == nil || (ref.Callback != engine.NativeSourceCallbackBeginReadiness && ref.Callback != engine.NativeSourceCallbackPlayerEnd) || !canReadOwnPolicy(ctx, state, actor) {
 		return ai.ControllerInput{}, false
 	}
-	view, r, ok := visibility.ReadOwnReadinessPolicy(state, actor, *ref)
+	view, r, ok := visibility.ReadOwnCountryHeader(state, actor, *ref)
 	if !ok {
 		return ai.ControllerInput{}, false
 	}
