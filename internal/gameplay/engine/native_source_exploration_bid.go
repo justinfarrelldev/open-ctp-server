@@ -28,11 +28,14 @@ type nativeExploreBids struct {
 	runtime  *rules.RuntimeRules
 	observer *preparedMovementRoute
 	geometry checkedExploreGeometry
+	// Lexical to this immutable matching observation. No movement path is cached.
+	unseenReachable map[string]bool
 }
 
 func (b *nativeExploreBids) route(order MovementOrder) (*preparedMovementRoute, bool) {
 	state := *b.state
 	if b.ctx != context.Background() {
+		b.observer, b.unseenReachable = nil, nil
 		r, ok := prepareMovementRoute(state, order, b.runtime, b.geometry.matchExploreTiles(state.Tiles))
 		if ok && b.geometry.index != r.spatial.geometry {
 			b.geometry = checkedExploreGeometry{index: r.spatial.geometry}
@@ -85,7 +88,21 @@ func (b *nativeExploreBids) explore(goal NativeSourceGoal, armyID string, reacha
 	}
 	// A bid scores distance to the goal, not the preferred first leg. Never
 	// use the shortcut for another owner's unit or ambiguous input geometry.
-	return nativeSourceExplorePrepared(ctx, route, reachabilityOnly && unit.OwnerID == actor && route.exploreGeometry(ctx) != nil)
+	bidOnly := reachabilityOnly && unit.OwnerID == actor && route.exploreGeometry(ctx) != nil
+	unseen := bidOnly && route.unseenBidTarget()
+	if unseen && b.unseenReachable[unit.ID] {
+		// Only bid() uses this answer. A step request always searches for its
+		// own target and runs the preference and final allowance checks.
+		return Tile{}, true, nil
+	}
+	step, ready, err := nativeSourceExplorePrepared(ctx, route, bidOnly)
+	if unseen && ready && err == nil && route.allExploreExitsAdmitted(*unit) {
+		if b.unseenReachable == nil {
+			b.unseenReachable = make(map[string]bool)
+		}
+		b.unseenReachable[unit.ID] = true
+	}
+	return step, ready, err
 }
 
 // Pure search over one owned prepared observation; neither routes nor retained
