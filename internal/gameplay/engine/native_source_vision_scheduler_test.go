@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"reflect"
 	"testing"
 )
@@ -143,6 +145,7 @@ func TestCapturedVisionSchedulerDispatchMatchesFullValidation(t *testing.T) {
 	if !visionSchedulerWriterEligible(state) {
 		t.Fatal("expected eligible populated scheduler")
 	}
+	inputScheduler := state.NativeSourceTurn.Scheduler
 	before := state
 	ref := s
 	ref.state = &before
@@ -152,8 +155,44 @@ func TestCapturedVisionSchedulerDispatchMatchesFullValidation(t *testing.T) {
 	if err := s.runUnitVisionEvents(); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(state, before) {
+	// A full header write clones each matching row; the vision-only writer
+	// retains the typed Work image. These routes had different spare capacity
+	// even before sealing. Compare each with its own plain-row reference.
+	for i, slot := range inputScheduler.Slots {
+		if slot.Work == nil || len(slot.Work.MatchingHistory) == 0 {
+			continue
+		}
+		owned, err := ownedSchedulerWorkCopier.CopyReflect(reflect.ValueOf(slot.Work.MatchingHistory.rows()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := owned.Interface().([]*NativeSourceMatchingPass)
+		fast := state.NativeSourceTurn.Scheduler.Slots[i].Work.MatchingHistory
+		full := before.NativeSourceTurn.Scheduler.Slots[i].Work.MatchingHistory
+		if len(fast) != len(rows) || len(full) != len(rows) || cap(fast) != cap(rows) || cap(full) != len(rows) {
+			t.Fatalf("slot %d history length or capacity changed", i)
+		}
+		for j, row := range rows {
+			if !sameActorStorage(reflect.ValueOf(fast[j].borrow()), reflect.ValueOf(row)) || !sameActorStorage(reflect.ValueOf(full[j].borrow()), reflect.ValueOf(cloneNativeSourceMatchingPass(row))) {
+				t.Fatalf("slot %d history row %d differs from pre-archive writer storage", i, j)
+			}
+		}
+	}
+	// The whole-world comparison inspects typed archive rows instead of the
+	// private projections they cache. Check their serialized form as well.
+	if !samePhysicalValue(reflect.ValueOf(state), reflect.ValueOf(before)) {
 		t.Fatal("capture diverged from full validation")
+	}
+	got, err := json.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := json.Marshal(before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatal("capture wire diverged from full validation")
 	}
 }
 
