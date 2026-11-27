@@ -10,13 +10,23 @@ import (
 type Section struct {
 	Name      string
 	Field     []byte
+	frozen    *frozenField
 	scheduler *slotEncoding
 	tiles     *encodedTiles
 }
 
+// FreezeSection detaches a complete plain canonical field. Its identity can be
+// carried by an authoritative writer; independently encoded fields never match.
+func FreezeSection(name string, field []byte) Section {
+	return Section{Name: name, frozen: &frozenField{string(field)}}
+}
+
+type frozenField struct{ wire string }
+
 // World owns the exact canonical document. Section windows are private and
 // immutable, including while the same committed world is used by two readers.
 type World struct {
+	frozen        map[string]*frozenField
 	body          []byte
 	sections      map[string]rawSection
 	schedulerRows Document
@@ -29,6 +39,9 @@ func EncodeWorld(fields []Section) *World {
 	n := 2
 	for _, f := range fields {
 		n += len(f.Field) + 1
+		if f.frozen != nil {
+			n += len(f.frozen.wire)
+		}
 		if f.tiles != nil {
 			n += f.tiles.size
 		}
@@ -47,6 +60,12 @@ func EncodeWorld(fields []Section) *World {
 		start := len(w.body) + len(f.Name) + 3
 		if f.tiles != nil {
 			f.tiles.appendField(w)
+		} else if f.frozen != nil {
+			w.body = append(w.body, f.frozen.wire...)
+			if w.frozen == nil {
+				w.frozen = make(map[string]*frozenField)
+			}
+			w.frozen[f.Name] = f.frozen
 		} else if f.scheduler == nil {
 			w.body = append(w.body, f.Field...)
 		} else {
@@ -80,9 +99,14 @@ func (w *World) HasUTF8RepairEscape() bool { return bytes.Contains(w.body, []byt
 func (w *World) ValidJSON() bool { return json.Valid(w.body) }
 func (w *World) Size() int       { return len(w.body) }
 func (w *World) PatchJSON(next *World) ([]byte, error) {
-	p, err := diffSections(w.sections, next.sections, w.schedulerRows, next.schedulerRows, w.tiles, next.tiles)
+	p, err := diffSectionsExcept(w.sections, next.sections, w.schedulerRows, next.schedulerRows, w.tiles, next.tiles, func(name string) bool { return w.sameFrozenSection(next, name) })
 	if err != nil {
 		return nil, err
 	}
 	return json.Marshal(p)
+}
+
+func (w *World) sameFrozenSection(next *World, name string) bool {
+	f := w.frozen[name]
+	return f != nil && f == next.frozen[name]
 }

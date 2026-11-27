@@ -43,10 +43,13 @@ func DiffRaw(before, after []byte) (Patch, error) {
 }
 
 func diffSections(old, next map[string]rawSection, oldSlots, newSlots Document, oldTiles, newTiles *tileRows) (Patch, error) {
+	return diffSectionsExcept(old, next, oldSlots, newSlots, oldTiles, newTiles, nil)
+}
+func diffSectionsExcept(old, next map[string]rawSection, oldSlots, newSlots Document, oldTiles, newTiles *tileRows, unchanged func(string) bool) (Patch, error) {
 	a, b := Document{}, Document{}
 
 	for name, raw := range old {
-		if bytes.Equal(raw, next[name]) {
+		if unchanged != nil && unchanged(name) || bytes.Equal(raw, next[name]) {
 			continue
 		}
 		if name == "tiles" && indexedTileChanges(a, b, raw, next[name], oldTiles, newTiles) {
