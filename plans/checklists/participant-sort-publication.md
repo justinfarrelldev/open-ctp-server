@@ -24,8 +24,8 @@ Restored canonical SHA-256 at rev101 `41d0d85a3cf9269386b05953ada2398315b6e6baa6
 ## Review rework
 
 - [x] Restore and benchmark the identical-section fast path, retaining envelope reuse on a difference.
-- [ ] Exercise fresh equal receipt identity, the []byte representation oracle and detached typed API.
-- [ ] Run the captured round trip and independent sequence isolation under the race detector.
+- [x] Exercise fresh equal receipt identity, the []byte representation oracle and detached typed API.
+- [x] Run the captured round trip and independent sequence isolation under the race detector.
 
 ### PatchJSON control (synthetic, not actor wall time)
 
@@ -38,3 +38,11 @@ Restored canonical SHA-256 at rev101 `41d0d85a3cf9269386b05953ada2398315b6e6baa6
 | changed slot, shared seal | 2430 / 1920739 / 119 | 2627 / 1922180 / 120 |
 
 Unchanged schedulers no longer expand row maps. The changed-slot sample pays for a section comparison and still writes the changed envelope; it does not establish an elapsed improvement for that case. Raw samples: `/tmp/sort-review/{bypass,restored-solo}`.
+
+### Receipt API and controls
+
+**Go source compatibility:** `NativeSourceMatchSort.Checkpoint` used to be a writable `[]byte`. It is now a sealed value; slice literals, indexing and nil comparison on that field no longer compile. Use `receipt.CheckpointBytes()` for a detached slice (including nil vs present-empty), and `receipt.ReplaceCheckpoint(b)` for a detached replacement. Replacement changes identity, not callback metadata or digest. JSON still uses the old slice representation.
+
+`TestSortCheckpointByteOracle` checks direct marshal, strict decode, storage clone and the scheduler owned copy against slice behavior, including null rejection. `TestEqualDecodedSortReceiptsHaveDistinctWriters` fails against an overlaid content-keyed implementation (`fresh decode reused first writer`); equal wire is not evidence of common origin. The same receipt read through the scheduler owned copier retains identity. Red logs: `/tmp/sort-review/{api-red,mutant-red,rows-red}`.
+
+Rev99 capture `/tmp/physical-order-rev99.json`, SHA-256 `00df813becd8fa6c36babecb5d498ba0d0bd906ab065de45dd9eb49ebe361c4d`. With `CTP_VALIDATION_CAPTURE` set, `GOMAXPROCS=2 go test -race ./internal/gameplay/engine -run '^Test(CapturedIndependentSortPublicationBranches|CapturedSortFieldSurvivesParticipantPublication|EqualDecodedSortReceiptsHaveDistinctWriters|SortCheckpointByteOracle)$' -count=1 -parallel=3 -v` passed (50.665s). This includes two separate writer sequences and a parallel owned reader from one published base. One writer installs a fresh, byte-identical valid checkpoint, then edits its local input after preparation. Both prepared branches and the base retain their original bytes. No shared mutable sequence, new PG16 actor measurement, SQL-write savings claim, or full round.

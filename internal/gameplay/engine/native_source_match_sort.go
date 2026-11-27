@@ -20,6 +20,13 @@ type NativeSourceMatchSort struct {
 	Digest         string                        `json:"digest"`
 }
 
+// CheckpointBytes returns a detached copy of the binary receipt, preserving nil and empty.
+func (p *NativeSourceMatchSort) CheckpointBytes() []byte { return p.Checkpoint.value().bytes() }
+
+// ReplaceCheckpoint detaches b and starts a new checkpoint identity. It does not
+// change or validate the surrounding receipt header.
+func (p *NativeSourceMatchSort) ReplaceCheckpoint(b []byte) { p.Checkpoint = freezeSortCheckpoint(b) }
+
 func (p *NativeSourceMatchSort) UnmarshalJSON(raw []byte) error {
 	type fields NativeSourceMatchSort
 	var next fields
