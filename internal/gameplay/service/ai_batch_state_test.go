@@ -11,6 +11,7 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/service/internal/batchowner"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
 func TestPrivateBatchReadsTypedRevisionWithoutSerializedWorld(t *testing.T) {
@@ -255,7 +256,7 @@ func TestCapturedLockedDecisionRejectsStaleWork(t *testing.T) {
 	cold := svc.sources
 	cold.VerifyAIEvidence = func(engine.AIEvidenceRequest) error { t.Fatal("evidence after stale work"); return nil }
 	_, _, _, want := engine.ApplyProjectedNativeCommand(ctx, s, *cmd, s.Rules, cold, nil, projectedNativePolicy(ctx, s))
-	_, _, _, got := d.Apply(ctx, s.Fog, *cmd, s.Rules, cold)
+	_, _, _, got := d.ApplyLocked(ctx, batchowner.Locked(), s.Fog, *cmd, s.Rules, svc.sources, cold.VerifyAIEvidence)
 	if want == nil || got == nil || got.Error() != want.Error() {
 		t.Fatal("stale submission", want, got)
 	}
@@ -290,5 +291,65 @@ func TestCapturedLockedDecisionChecksSliderWithoutReplanning(t *testing.T) {
 	next, _, _, err := d.Apply(ctx, root.Fog, *cmd, root.Rules, s)
 	if err != nil || next.Revision != 98 || locked != 0 {
 		t.Fatalf("rev=%d repeated locked policy calls=%d err=%v", next.Revision, locked, err)
+	}
+}
+
+func capturedRootAndDecision(t *testing.T) (engine.State, engine.Sources, engine.LockedNativePlan) {
+	t.Helper()
+	root := capturedLockedDecisionRoot(t)
+	ctx := context.Background()
+	svc, _ := newMockService(t)
+	actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
+	var writer engine.LockedActorWriter
+	plan, err := writer.DecideLockedNativeCommand(ctx, batchowner.Locked(), root, actor, svc.sources, projectedNativePolicy)
+	if err != nil || plan.Decision == nil {
+		t.Fatal("missing decision", err)
+	}
+	return root, svc.sources, plan
+}
+
+func TestCapturedLockedRootAdmissionChecksChangedFogBeforeCommand(t *testing.T) {
+	root, sources, plan := capturedRootAndDecision(t)
+	if _, err := plan.Decision.PreCommandRoot(batchowner.Owner{}); !errors.Is(err, engine.ErrNativeSourceFrameUnavailable) {
+		t.Fatal("unowned visibility read", err)
+	}
+	got, err := visibility.UpdateLockedDecision(batchowner.Locked(), plan.Decision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := visibility.Update(root)
+	if err != nil || !reflect.DeepEqual(want.Fog, got.Fog) {
+		t.Fatal("pre-command visibility changed", err)
+	}
+	got.Fog = []engine.FogObservation{{MapOverlays: &engine.NativeMapOverlaySnapshot{}}}
+	cmd := *plan.Command
+	cmd.AI.ExpectedSequence++
+	_, _, _, err = plan.Decision.ApplyLocked(context.Background(), batchowner.Locked(), got.Fog, cmd, engine.RulesPin{}, sources, nil)
+	if err == nil || err.Error() != "invalid source map overlay snapshot" {
+		t.Fatal("changed root must fail before pin and CAS", err)
+	}
+	if _, err := plan.Decision.PreCommandRoot(batchowner.Locked()); !errors.Is(err, engine.ErrNativeSourceFrameUnavailable) {
+		t.Fatal("consumed root", err)
+	}
+}
+
+func TestCapturedLockedDecisionRechecksAfterUnrestrictedVerifier(t *testing.T) {
+	root, sources, plan := capturedRootAndDecision(t)
+	called := 0
+	sources.VerifyAIEvidence = func(engine.AIEvidenceRequest) error { called++; root.Tiles[0].ID = ""; return nil }
+	_, _, _, err := plan.Decision.ApplyLocked(context.Background(), batchowner.Locked(), root.Fog, *plan.Command, root.Rules, sources, nil)
+	want := engine.ValidateState(root)
+	if called != 1 || want == nil || err == nil || err.Error() != want.Error() {
+		t.Fatal("post-verifier root admission", called, err, want)
+	}
+}
+
+func TestCapturedLockedDecisionKeepsValidVerifierWrite(t *testing.T) {
+	root, sources, plan := capturedRootAndDecision(t)
+	const changed = "Changed by verifier"
+	sources.VerifyAIEvidence = func(engine.AIEvidenceRequest) error { root.Cities[0].Name = changed; return nil }
+	next, _, _, err := plan.Decision.ApplyLocked(context.Background(), batchowner.Locked(), root.Fog, *plan.Command, root.Rules, sources, nil)
+	if err != nil || next.Cities[0].Name != changed {
+		t.Fatal("lost valid post-verifier input", err)
 	}
 }

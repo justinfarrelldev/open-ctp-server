@@ -709,7 +709,7 @@ func Apply(state State, command Command, pin RulesPin, sources Sources) (State, 
 }
 
 func ApplyContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
-	return applyContextWithPrefix(ctx, state, command, pin, sources, nil)
+	return applyContextWithPrefix(ctx, state, command, pin, sources, nil, borrowedCommandRoot)
 }
 
 // ProjectedNativePolicy is the gateway's modeled-value chooser. It may read
@@ -726,7 +726,7 @@ func ApplyProjectedNativeCommand(ctx context.Context, state State, command Comma
 	if chooser == nil {
 		return ApplyContext(ctx, state, command, pin, sources)
 	}
-	return applyContextWithPrefix(ctx, state, command, pin, chooser.Sources(sources), prefix)
+	return applyContextWithPrefix(ctx, state, command, pin, chooser.Sources(sources), prefix, borrowedCommandRoot)
 }
 
 // Sources installs the same chooser for both policy factory protocols. The
@@ -743,13 +743,13 @@ func (chooser ProjectedNativePolicy) Sources(sources Sources) Sources {
 	return sources
 }
 
-func applyContextWithPrefix(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix) (State, []Event, Result, error) {
+func applyContextWithPrefix(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix, root commandRootAdmission) (State, []Event, Result, error) {
 	var before ctp2rng.State
 	hasRetailStream := state.RetailRNG != nil
 	if hasRetailStream {
 		before = *state.RetailRNG
 	}
-	next, events, result, err := applyCommandContext(ctx, state, command, pin, sources, prefix)
+	next, events, result, err := applyCommandContext(ctx, state, command, pin, sources, prefix, root)
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
@@ -770,7 +770,7 @@ func applyContextWithPrefix(ctx context.Context, state State, command Command, p
 	return next, events, result, nil
 }
 
-func applyCommandContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix) (State, []Event, Result, error) {
+func applyCommandContext(ctx context.Context, state State, command Command, pin RulesPin, sources Sources, prefix *NativeCommandPrefix, root commandRootAdmission) (State, []Event, Result, error) {
 	if ctx == nil {
 		return State{}, nil, Result{}, errors.New("engine apply requires context")
 	}
@@ -786,7 +786,7 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 	sources.context = ctx
 	sources.nativePreflight = false
 	sources.nativeSourceSession = nil
-	runtime, err := prepareApply(state, command, pin, sources)
+	runtime, err := root.prepareApply(state, command, pin, sources)
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
@@ -805,7 +805,7 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 	if err := ctx.Err(); err != nil {
 		return State{}, nil, Result{}, err
 	}
-	next, err := canonicalClone(state)
+	next, err := root.executionClone(state)
 	if err != nil {
 		return State{}, nil, Result{}, err
 	}
@@ -889,11 +889,33 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 
 type preparedRuntime struct{ rules *rules.RuntimeRules }
 
+// This read belongs only to the outer Apply call; never install it in Sources
+// where a nested preflight or replay could inherit the original root's proof.
+type commandRootAdmission uint8
+
+const (
+	borrowedCommandRoot commandRootAdmission = iota
+	unchangedLockedRoot
+	changedLockedRoot
+)
+
+func (root commandRootAdmission) executionClone(state State) (State, error) {
+	if root == unchangedLockedRoot || root == changedLockedRoot {
+		return copyAndNormalizeState(state)
+	}
+	return canonicalClone(state)
+}
+
 // prepareApply centralizes the shared validation phase for normal commands and
 // persisted policy replays. It never mutates the caller's state.
 func prepareApply(state State, command Command, pin RulesPin, sources Sources) (*rules.RuntimeRules, error) {
-	if err := ValidateState(state); err != nil {
-		return nil, err
+	return borrowedCommandRoot.prepareApply(state, command, pin, sources)
+}
+func (root commandRootAdmission) prepareApply(state State, command Command, pin RulesPin, sources Sources) (*rules.RuntimeRules, error) {
+	if root != unchangedLockedRoot {
+		if err := ValidateState(state); err != nil {
+			return nil, err
+		}
 	}
 	if err := validateCommandRulesPin(state.Rules, pin); err != nil {
 		return nil, err

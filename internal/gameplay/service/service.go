@@ -17,6 +17,7 @@ import (
 	auth "github.com/justinfarrelldev/open-ctp-server/internal/auth"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/service/internal/batchowner"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
@@ -277,7 +278,11 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	// safely upgrades legacy saves with empty/incomplete memory, but only for
 	// cells currently visible before this command, never hidden backfills.
 	meter.step(&meter.metric.Visibility)
-	state, err = visibility.Update(state)
+	if decision != nil {
+		state, err = visibility.UpdateLockedDecision(batchowner.Locked(), decision)
+	} else {
+		state, err = visibility.Update(state)
+	}
 	if err != nil {
 		return Result{}, fmt.Errorf("recording pre-command visibility: %w", err)
 	}
@@ -291,7 +296,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	var engineEvents []engine.Event
 	var applied engine.Result
 	if decision != nil {
-		next, engineEvents, applied, err = decision.Apply(ctx, state.Fog, command, rulesPin(aggregate.Ruleset), sources)
+		next, engineEvents, applied, err = decision.ApplyLocked(ctx, batchowner.Locked(), state.Fog, command, rulesPin(aggregate.Ruleset), s.sources, sources.VerifyAIEvidence)
 	} else {
 		next, engineEvents, applied, err = engine.ApplyProjectedNativeCommand(ctx, state, command, rulesPin(aggregate.Ruleset), sources, nil, projectedNativePolicy(ctx, state))
 	}

@@ -71,16 +71,49 @@ func sameDecisionEvent(root, trial State, body string) bool {
 	return false
 }
 
+// PreCommandRoot lends the original (not the normalized planning trial) to
+// the locked gateway for its read-only visibility pass. prepareNativeParticipantSource
+// validated precisely this root before cloning it. Only Fog may be replaced.
+func (d *LockedNativeDecision) PreCommandRoot(owner actorbatch.Owner) (State, error) {
+	if !owner.IsLocked() || d == nil || d.policy == nil {
+		return State{}, ErrNativeSourceFrameUnavailable
+	}
+	return d.root, nil
+}
+
+// ApplyLocked is the service-owned continuation. Between the decision and the
+// execution clone, the gateway installs only its read-only SQL evidence verifier.
+// A verifier already configured in Sources is unrestricted; discard the planned
+// trial and validate again after its call.
+func (d *LockedNativeDecision) ApplyLocked(ctx context.Context, owner actorbatch.Owner, fog []FogObservation, cmd Command, pin RulesPin, sources Sources, verifyLockedEvidence func(AIEvidenceRequest) error) (State, []Event, Result, error) {
+	if !owner.IsLocked() {
+		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
+	}
+	if sources.VerifyAIEvidence != nil {
+		// A configured hook can replace even valid inputs before the copy.
+		// Its continuation cannot resume the earlier planning trial either.
+		d.prefix, d.writer = nil, nil
+		return d.Apply(ctx, fog, cmd, pin, sources)
+	}
+	sources.VerifyAIEvidence = verifyLockedEvidence
+	return d.apply(ctx, owner, fog, cmd, pin, sources)
+}
+
 // Apply consumes the decision even on rejection. The gateway's pre-command
 // sight upgrade is the only writer between decide and submit. Changed fog,
 // including legacy nil/empty shapes, invalidates the prepared dispatcher.
 func (d *LockedNativeDecision) Apply(ctx context.Context, fog []FogObservation, cmd Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
+	return d.apply(ctx, actorbatch.Owner{}, fog, cmd, pin, sources)
+}
+
+func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner, fog []FogObservation, cmd Command, pin RulesPin, sources Sources) (State, []Event, Result, error) {
 	root, policy, p, writer := d.root, d.policy, d.prefix, d.writer
 	*d = LockedNativeDecision{}
 	if policy == nil {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
-	if p != nil && !reflect.DeepEqual(root.Fog, fog) {
+	sameFog := reflect.DeepEqual(root.Fog, fog)
+	if !sameFog {
 		p = nil
 	}
 	root.Fog = fog
@@ -93,6 +126,13 @@ func (d *LockedNativeDecision) Apply(ctx context.Context, fog []FogObservation, 
 	chooser := policy(ctx, root)
 	if p != nil {
 		chooser = p.checkedOfferOrPolicy(chooser)
+	}
+	if owner.IsLocked() && ctx == context.Background() && chooser != nil {
+		admission := unchangedLockedRoot
+		if !sameFog {
+			admission = changedLockedRoot
+		}
+		return applyContextWithPrefix(ctx, root, cmd, pin, chooser.Sources(sources), p, admission)
 	}
 	return ApplyProjectedNativeCommand(ctx, root, cmd, pin, sources, p, chooser)
 }

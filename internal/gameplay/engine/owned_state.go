@@ -24,7 +24,7 @@ func CloneCanonicalState(state State) (State, error) {
 
 // cloneOwnedState retains full validation BEFORE copying/normalization. The
 // shared copier is ownership/JSON representation only, never state admission.
-// Apply's second post-verifier validation remains independently mandatory.
+// Apply with a borrowed verifier must validate again after the hook.
 func cloneOwnedState(state State) (State, error) {
 	if err := ValidateState(state); err != nil {
 		return State{}, err

@@ -13,6 +13,7 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/events"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/service/actorbatch"
 )
 
 const (
@@ -328,6 +329,20 @@ func Update(state engine.State) (engine.State, error) {
 	if err := engine.ValidateState(state); err != nil {
 		return engine.State{}, err
 	}
+	return updateAdmittedFog(state)
+}
+
+// UpdateLockedDecision refreshes sight from the decision's actual input; a
+// caller-supplied world (even at the same revision) cannot use this read.
+func UpdateLockedDecision(owner actorbatch.Owner, decision *engine.LockedNativeDecision) (engine.State, error) {
+	state, err := decision.PreCommandRoot(owner)
+	if err != nil {
+		return engine.State{}, err
+	}
+	return updateAdmittedFog(state)
+}
+
+func updateAdmittedFog(state engine.State) (engine.State, error) {
 	inspector, err := engine.NewInspector(state)
 	if err != nil {
 		return engine.State{}, err
