@@ -74,7 +74,7 @@ func beginSourceEventWithReader(state *State, clone func(*NativeSourceTurnState)
 		// candidate still checks the actual changed queue, clock and rows.
 		publish = reader.publishFIFOEntry
 	}
-	return beginValidatedNativeSourceEvent(state, runtime, clone, publish, execution...)
+	return read.beginSourceEvent(clone, publish, execution...)
 }
 
 // Used only between private FIFO consumption and entry. The consumption
@@ -113,6 +113,12 @@ func (trial *nativeSourceResolutionSession) beginAdmittedFIFOEvent(clone func(*N
 // Callers validated this exact input. The newly entered callback gets
 // its own validation; the publisher sees only its header, never a proposed world.
 func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, clone func(*NativeSourceTurnState) *NativeSourceTurnState, publishHeader fifoHeaderPublisher, execution ...*nativeSourceResolutionSession) error {
+	read := participantValidationRead{state: state, runtime: runtime}
+	return read.beginSourceEvent(clone, publishHeader, execution...)
+}
+
+func (read *participantValidationRead) beginSourceEvent(clone func(*NativeSourceTurnState) *NativeSourceTurnState, publishHeader fifoHeaderPublisher, execution ...*nativeSourceResolutionSession) error {
+	state, runtime := read.state, read.runtime
 	p := state.NativeSourceTurn.Events
 	if p.Current != nil || p.Pause != "" || len(p.Queue) == 0 {
 		return ErrNativeSourceFrameUnavailable
@@ -134,9 +140,27 @@ func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, 
 			return err
 		}
 	}
-	cursor, err := nativeParticipantCursorFor(*state, event.Actor, runtime)
-	if err != nil || cursor == nil || cursor.SourceRound == nil {
+	participant := read.actors[event.Actor]
+	if participant == nil {
+		// This is the last participant lookup on the input. An entry without
+		// an earlier cursor read does not need to build a new cursor map.
+		catalog := validationCatalogForRuntime(runtime)
+		catalog.verified = read.program
+		var err error
+		participant, err = validatedParticipantCursorWithCatalog(*state, event.Actor, runtime, &catalog)
+		if err != nil {
+			return ErrNativeSourceFrameUnavailable
+		}
+	}
+	if participant == nil || participant.SourceRound == nil {
 		return ErrNativeSourceFrameUnavailable
+	}
+	// Non-Begin heads read only the scalar from this point forward. Begin
+	// advances the cursor, so detach it before any candidate writes.
+	round := *participant.SourceRound
+	var cursor *NativeParticipantCursor
+	if event.Kind == NativeSourceEventBeginTurn {
+		cursor = cloneNativeParticipantCursor(participant)
 	}
 	callback := NativeSourceCallbackKind("")
 	switch event.Kind {
@@ -174,7 +198,7 @@ func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, 
 		if err := validatePaidRushPurchases(*state, runtime); err != nil {
 			return err
 		}
-		if *cursor.SourceRound == math.MaxInt32 || event.PlayerRound != *cursor.SourceRound+1 {
+		if round == math.MaxInt32 || event.PlayerRound != round+1 {
 			return fmt.Errorf("source BeginTurn round is not actual old+1")
 		}
 		callback = NativeSourceCallbackPlayerBegin
@@ -452,7 +476,7 @@ func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, 
 	}
 	if event.Kind != NativeSourceEventBeginTurn {
 		initial := len(execution) == 1 && execution[0] != nil && execution[0].state == state && execution[0].permitsInitialCityEvent(event)
-		if event.PlayerRound != *cursor.SourceRound || event.PlayerRound < 1 && !initial {
+		if event.PlayerRound != round || event.PlayerRound < 1 && !initial {
 			return fmt.Errorf("physical source event rebound selected round")
 		}
 	}

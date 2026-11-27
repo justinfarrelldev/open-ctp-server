@@ -102,8 +102,12 @@ func TestNativeSourceEventFrontierRequiresActualEnqueueNotPhysicalStagePermissio
 	if _, err := CurrentNativeSourceClock(fresh); !errors.Is(err, ErrNativeSourceFrameUnavailable) {
 		t.Fatal("pending begin supplied clock", err)
 	}
+	prior := nationForID(&fresh, nationForPlayer(fresh, "zzz")).NativeParticipant
 	if err := beginNativeSourceEvent(&fresh); err != nil {
 		t.Fatal(err)
+	}
+	if *prior.SourceRound != 0 || nationForID(&fresh, nationForPlayer(fresh, "zzz")).NativeParticipant == prior {
+		t.Fatal("BeginTurn advanced its predecessor's participant in place")
 	}
 	clock, err := CurrentNativeSourceClock(fresh)
 	if err != nil {
