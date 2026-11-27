@@ -34,13 +34,21 @@ func TestCapturedNonBeginQueueReadsRoundWithoutOwningParticipant(t *testing.T) {
 			t.Fatalf("participant: %v", err)
 		}
 	})
+	owned := alloc(func() {
+		c, err := nativeParticipantCursorFor(state, e.Actor, r)
+		if err != nil || c == nil || c.SourceRound == nil {
+			t.Fatalf("owned participant: %v", err)
+		}
+	})
 	got := alloc(func() {
 		err := beginValidatedNativeSourceEvent(&state, r, cloneNativeSourceTurn, nil)
 		if err != ErrNativeSourceTurnCallbacksUnavailable {
 			t.Fatalf("unknown head: %v", err)
 		}
 	})
-	if got > plain+3 {
-		t.Fatalf("non-Begin head copied participant history: %.0f allocations, %.0f for validation", got, plain)
+	// Use the same build's owned control. Race instrumentation can add a
+	// few fixed allocations around an interface call without copying a row.
+	if owned <= plain+12 || got > plain+(owned-plain)/4 {
+		t.Fatalf("non-Begin entry %.0f allocations, round-only %.0f, owned cursor %.0f", got, plain, owned)
 	}
 }
