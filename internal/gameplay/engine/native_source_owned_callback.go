@@ -100,6 +100,7 @@ func (s *nativeSourceResolutionSession) runPrivateFIFO(body privateFIFOBody, rea
 }
 
 func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody, read callbackInputRead, fork *phasePolicyFork) error {
+	s.observeTileReadScope()
 	if err := s.checkRoots(); err != nil {
 		return err
 	}
@@ -142,7 +143,7 @@ func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody,
 		// A successful codec copy implies the typed world encodes. The effective
 		// runtime must equal the graph compiled from its normalized pin. On any
 		// failure repeat guarded ingress: snapshot marshal errors come first there.
-		owned, actual, err := s.copyCallbackInputs(load, fields)
+		owned, actual, err := s.copyCallbackInputs(load, s.privateFIFOFields(body, fork, fields))
 		if err == nil && reflect.DeepEqual(owned.AIObservationTrace, s.state.AIObservationTrace) {
 			// Construct a session without borrowed sources or private execution roots.
 			// The original is consulted only for raw city callback reference admission.
@@ -182,6 +183,34 @@ func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody,
 	}
 	*s.state = *trial.state
 	return nil
+}
+
+// Select a record savepoint only for bodies with a closed write set. Do
+// not change the ordinary guarded copy used to retry a failed preparation.
+func (s *nativeSourceResolutionSession) privateFIFOFields(body privateFIFOBody, fork *phasePolicyFork, ordinary func(State) (State, error)) func(State) (State, error) {
+	var writes actorBranches
+	switch body {
+	case privateVision:
+		// The contiguous run can write both foreign unit and city sight.
+		writes = actorCities | actorUnits
+	case privatePhaseTails:
+		// Only the event frontier changes.
+	default:
+		return ordinary
+	}
+	if !s.canUseActorSavepoint() || s.sources.actorWriter.tiles.escaped {
+		return ordinary
+	}
+	return func(state State) (State, error) {
+		if next, ok := s.closedRecordSavepoint(writes, nil, readSchedulerSlots); ok {
+			// Record ownership does not certify a subsequent phase-policy copy.
+			if fork != nil {
+				*fork = phasePolicyFork{}
+			}
+			return next, nil
+		}
+		return ordinary(state)
+	}
 }
 
 // A private batch yields back to runInline at any stop boundary. This is not
