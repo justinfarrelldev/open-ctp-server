@@ -13,6 +13,7 @@ import (
 // BatchStateSnapshot owns both representations. A read normalizes fields
 // (including invalid UTF-8) and must not be used to recreate storage bytes.
 type BatchStateSnapshot struct {
+	workImages []*batchWorkImage
 	// Only the exact privately owned image that passed pure state validation.
 	// A byte stream, slot index or successful decode alone is not this proof.
 	validated        *State
@@ -156,7 +157,7 @@ func prepareBatchStateSnapshot(state State, journal *batchPassWireJournal) (*Bat
 	if shareTiles {
 		localInput.Tiles = nil
 	}
-	s.state, err = copyAndNormalizeState(localInput)
+	s.state, err = s.copyLocalState(localInput, publication)
 	if err != nil {
 		return nil, err
 	}

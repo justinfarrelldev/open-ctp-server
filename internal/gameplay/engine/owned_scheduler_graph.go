@@ -13,7 +13,9 @@ import (
 // non-null fields; all nullable required fields are checked before traversal.
 // Other nested decoders (including the event frontier and initial squad birth
 // archive) retain their own contracts. No state validation is performed here.
-var ownedSourceTurnCopier = func() *jsoncopy.Copier {
+var ownedSourceTurnCopier = newSourceTurnCopier(copyOwnedSchedulerWork)
+
+func newSourceTurnCopier(work jsoncopy.Transform) *jsoncopy.Copier {
 	c, err := jsoncopy.NewTyped([]reflect.Type{
 		reflect.TypeFor[*NativeSourceTurnState](), reflect.TypeFor[NativeSourceTurnState](),
 		reflect.TypeFor[*NativeSourceSchedulerState](), reflect.TypeFor[NativeSourceSchedulerState](),
@@ -21,15 +23,19 @@ var ownedSourceTurnCopier = func() *jsoncopy.Copier {
 		reflect.TypeFor[NativeSourceCallbackReference](), reflect.TypeFor[*NativeSourceCallbackReference](),
 	}, map[reflect.Type]jsoncopy.Transform{
 		reflect.TypeFor[*NativeSourceGoalEvaluation](): copyOwnedGoalEvaluation,
-		reflect.TypeFor[*NativeSourceSchedulerWork]():  copyOwnedSchedulerWork,
+		reflect.TypeFor[*NativeSourceSchedulerWork]():  work,
 	})
 	if err != nil {
 		panic(err)
 	}
 	return c
-}()
+}
 
 func copyOwnedSchedulerTurn(v reflect.Value) (reflect.Value, bool, error) {
+	return copySchedulerTurnUsing(v, ownedSourceTurnCopier)
+}
+
+func copySchedulerTurnUsing(v reflect.Value, c *jsoncopy.Copier) (reflect.Value, bool, error) {
 	turn := v.Interface().(*NativeSourceTurnState)
 	if turn == nil {
 		return v, true, nil
@@ -37,7 +43,7 @@ func copyOwnedSchedulerTurn(v reflect.Value) (reflect.Value, bool, error) {
 	if !copyableSchedulerEnvelope(turn) {
 		return reflect.Value{}, false, nil
 	}
-	out, err := ownedSourceTurnCopier.CopyReflect(v)
+	out, err := c.CopyReflect(v)
 	if err != nil {
 		// The real codec marshals the entire turn before decoding a single field.
 		// Replay it on failure rather than changing which nested error is returned.

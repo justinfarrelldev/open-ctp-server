@@ -33,10 +33,15 @@ func cloneOwnedState(state State) (State, error) {
 }
 
 func copyAndNormalizeState(state State) (State, error) {
-	next, err := copyOwnedStateFields(state)
+	return copyAndNormalizeUsing(state, ownedStateCopier)
+}
+
+func copyAndNormalizeUsing(state State, c *jsoncopy.Copier) (State, error) {
+	value, err := c.CopyReflect(reflect.ValueOf(state))
 	if err != nil {
-		return State{}, err
+		return State{}, matchingArchiveWireError(err)
 	}
+	next := value.Interface().(State)
 	// Denial is monotonic and is deliberately not durable JSON. Do not launder a
 	// counterfactual nested probe into a current physical source frame.
 	next.NativeSourcePreflight = state.NativeSourcePreflight
@@ -52,7 +57,9 @@ func copyAndNormalizeState(state State) (State, error) {
 var ownedRulesPinType = reflect.TypeOf(RulesPin{})
 var ownedStateCopier = newOwnedStateCopier()
 
-func newOwnedStateCopier() *jsoncopy.Copier {
+func newOwnedStateCopier() *jsoncopy.Copier { return newStateCopierWithTurn(copyOwnedSchedulerTurn) }
+
+func newStateCopierWithTurn(turn jsoncopy.Transform) *jsoncopy.Copier {
 	copier, err := jsoncopy.NewTyped([]reflect.Type{
 		reflect.TypeOf(Tile{}), reflect.TypeOf(TurnPolicyCommand{}),
 		// Both decoders only require a closed object with non-null fields.
@@ -66,7 +73,7 @@ func newOwnedStateCopier() *jsoncopy.Copier {
 		reflect.TypeFor[*NativeNationEconomyState]():   copyOwnedEconomy,
 		reflect.TypeFor[*NativeCityEconomyState]():     copyOwnedEconomy,
 		reflect.TypeFor[*NativeCellObjects]():          copyOwnedCellInventory,
-		reflect.TypeFor[*NativeSourceTurnState]():      copyOwnedSchedulerTurn,
+		reflect.TypeFor[*NativeSourceTurnState]():      turn,
 		reflect.TypeFor[*NativeSourceGoalEvaluation](): copyOwnedGoalEvaluation,
 		reflect.TypeFor[[]Tile]():                      copyOwnedTileBatch,
 		ownedRulesPinType:                              copyOwnedStateLeaf,

@@ -10,6 +10,7 @@ import (
 // encoded for Flush. It does not retain the producer or its deferred encoders.
 // A database publication check, not this value, admits cross-transaction reuse.
 type PublishedBatchSnapshot struct {
+	workImages  []*batchWorkImage
 	slotRecords []*stateparts.SlotWire
 	sorts       sortFields
 	state       State
@@ -87,11 +88,34 @@ func (s *BatchStateSnapshot) PublicationWorldFrom(base *BatchStateSnapshot) (*st
 			return world, nil, nil
 		}
 	}
-	return world, &PublishedBatchSnapshot{slotRecords: s.publishedSlotRecords(world), state: *s.publicationState, world: *world, sections: s.sections, sorts: s.sorts}, nil
+	return world, &PublishedBatchSnapshot{workImages: s.publishedWorkImages(), slotRecords: s.publishedSlotRecords(world), state: *s.publicationState, world: *world, sections: s.sections, sorts: s.sorts}, nil
 }
 
 func (s *BatchStateSnapshot) publicationAlreadyAdmitted() bool {
 	return s.validated != nil && s.publicationState != nil && sameValidationWorld(*s.validated, *s.publicationState)
+}
+
+// Do not pin an additional local Work graph across a database handoff.
+func (s *BatchStateSnapshot) publishedWorkImages() []*batchWorkImage {
+	h := s.publicationState.NativeSourceTurn
+	if len(s.workImages) == 0 || h == nil || h.Scheduler == nil || len(h.Scheduler.Slots) != len(s.workImages) {
+		return nil
+	}
+	out := make([]*batchWorkImage, len(s.workImages))
+	for i, r := range s.workImages {
+		w := h.Scheduler.Slots[i].Work
+		if r == nil || w == nil {
+			continue
+		}
+		if w == r.local {
+			out[i] = r
+			continue
+		}
+		if sameActorStorage(reflect.ValueOf(w), reflect.ValueOf(r.local)) {
+			out[i] = &batchWorkImage{local: w, history: r.history}
+		}
+	}
+	return out
 }
 
 // Keep only the independent storage records from the published World, never
@@ -126,7 +150,7 @@ func (p *PublishedBatchSnapshot) Frontier() *BatchStateSnapshot {
 	}
 	// PublicationWorldFrom validated this immutable storage representation,
 	// not the producer's potentially different local codec image.
-	frontier := &BatchStateSnapshot{slotRecords: p.slotRecords, state: p.state, published: &p.world, sections: p.sections, sorts: p.sorts}
+	frontier := &BatchStateSnapshot{workImages: p.workImages, slotRecords: p.slotRecords, state: p.state, published: &p.world, sections: p.sections, sorts: p.sorts}
 	frontier.validated = &p.state
 	return frontier
 }
