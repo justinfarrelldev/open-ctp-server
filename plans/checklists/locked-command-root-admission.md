@@ -13,3 +13,6 @@
 Accepted orders in order: two social policies, move, pass. Rev101 `41d0d85a3cf9269386b05953ada2398315b6e6baa63f139a891304b7541bf0e7`. Independent cold/owned rows identical (101 receipts, 102 events, 102 outbox, 14 exploration). The stock cold prefix probe's old dispatcher-count assertion expects 57, measured 55; it produced the correct durable hash and rows before that assertion. No harness expectation changed.
 
 Final verifier-fallback build (`checked` in the same directory) again measured **34** full validations at the same rev101 hash. Concurrent suites/builds: 1,060 ms inside full validators, 20.855 s drive. No elapsed improvement established.
+
+- [x] Independent cold/owned rev99 late-fault restores both rejected after the live callback/work check, rolled back the actor batch, then recovered just the first policy at rev98 `bcca6082065ba8320fb4439d148c9c6459bba797180231d6c65ea4c7fa015949`. Four ordered SQL outputs compared byte-for-byte (98 receipts, 99 events/outbox, 13 exploration).
+- [x] Installed engine suite passed with `CTP_MOVE_ORDER_FRONTIER=.../shared-rules-rounds/after/move-order.json` (without it an existing subtest skips its parent incorrectly). Service and visibility suites, PG97 locked-decision race tests, and vet on all three packages passed.
