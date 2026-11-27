@@ -34,7 +34,8 @@ func TestMatchedMoveRecordWriter(t *testing.T) {
 		t.Fatal("captured positive goals missed record fork")
 	}
 	got := trial.state.NativeSourceTurn
-	if !reflect.DeepEqual(cold, got) || len(codec.Slots[i].Goals) == 0 || &codec.Slots[i].Goals[0] != &got.Scheduler.Slots[i].Goals[0] {
+	t.Logf("slot capacities: source codec=%d, cold=%d, record=%d", cap(codec.Slots), cap(cold.Scheduler.Slots), cap(got.Scheduler.Slots))
+	if !sameActorStorage(reflect.ValueOf(cold), reflect.ValueOf(got)) || len(codec.Slots[i].Goals) == 0 || &codec.Slots[i].Goals[0] != &got.Scheduler.Slots[i].Goals[0] {
 		t.Fatal("codec goals copied or changed")
 	}
 	if err = trial.applyMatchedMoveEventWithWriter(images.writeTurn); err != nil {
@@ -48,7 +49,7 @@ func TestMatchedMoveRecordWriter(t *testing.T) {
 }
 
 func TestMatchedMoveRecordWriterFallbacks(t *testing.T) {
-	for _, why := range []string{"borrowed", "changed idle", "oversize", "missing checkpoint"} {
+	for _, why := range []string{"borrowed", "changed idle", "spare codec slots", "oversize", "missing checkpoint"} {
 		t.Run(why, func(t *testing.T) {
 			h := &NativeSourceTurnState{Scheduler: newNativeSourceScheduler()}
 			pass := &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte{}), Move: &NativeSourceMatchedMove{Steps: []NativeSourceCallbackReference{}, BeforeCheckpoint: freezePassCheckpoint([]byte{})}}
@@ -65,6 +66,10 @@ func TestMatchedMoveRecordWriterFallbacks(t *testing.T) {
 				trial.ctx = context.WithValue(trial.ctx, struct{}{}, 1)
 			case "changed idle":
 				writer.Scheduler.Slots[31].Goals = []NativeSourceGoal{{TypeID: "GOAL_EXPLORE"}}
+			case "spare codec slots":
+				slots := make([]NativeSourceSchedulerSlot, len(codec.Scheduler.Slots), len(codec.Scheduler.Slots)+1)
+				copy(slots, codec.Scheduler.Slots)
+				codec.Scheduler.Slots = slots
 			case "oversize":
 				writer.Scheduler.Slots[1].Work.Matching.Move.TaskID = strings.Repeat("x", maxNativeSchedulerWorkBytes)
 			case "missing checkpoint":

@@ -33,6 +33,11 @@ func (b matchedMoveRecordWriter) renew(trial *nativeSourceResolutionSession) boo
 	if trial.ctx != context.Background() || b.input == nil || b.writer != h.Scheduler || b.selected < 0 || b.selected >= len(b.input.Slots) || b.input.Slots[b.selected].Work == nil || b.input.Slots[b.selected].Work.Matching == nil {
 		return false
 	}
+	// A codec fork must reproduce the full observable slice header. A
+	// decoder with spare slot storage is not this record fork's input.
+	if cap(b.codec.Slots) != len(b.codec.Slots) {
+		return false
+	}
 	if !samePhysicalValue(reflect.ValueOf(b.withMove(b.input, nil)), reflect.ValueOf(b.withMove(b.writer, nil))) {
 		return false
 	}
@@ -52,6 +57,7 @@ func (b matchedMoveRecordWriter) renew(trial *nativeSourceResolutionSession) boo
 		return false
 	}
 	next.Scheduler = b.withMove(b.codec, move.Interface().(*NativeSourceMatchedMove))
+	next.Scheduler.Slots = slices.Clip(next.Scheduler.Slots)
 	trial.state.NativeSourceTurn = next
 	return true
 }
