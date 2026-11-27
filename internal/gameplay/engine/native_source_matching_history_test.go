@@ -48,15 +48,22 @@ func TestNativeMatchingCompletionHistoryWorkBudget(t *testing.T) {
 func TestNativeMatchingCompletionHistoryRejectsMutableInputs(t *testing.T) {
 	state, actor, work, r := nativeCompletionHistoryCapture(t)
 	validate := func() error { return validateNativeSourceMatchingWork(state, actor, work, r) }
-	var completions []*NativeSourceMatchingPass
-	for _, p := range work.MatchingHistory.rows() {
-		if p.Completion != nil {
-			completions = append(completions, p)
+	var last *ArchivedMatchingPass
+	for _, h := range work.MatchingHistory {
+		if h.borrow().Completion != nil {
+			last = h
 		}
 	}
-	last := completions[len(completions)-1]
-	founding := historicalFoundingPass(work, last.Callback, last.Completion.FoundingDigest)
-	if founding == nil || len(work.AgentDeaths) == 0 {
+	row := last.borrow()
+	founding := historicalFoundingPass(work, row.Callback, row.Completion.FoundingDigest)
+	var founder *ArchivedMatchingPass
+	for _, h := range work.MatchingHistory {
+		if h.borrow() == founding {
+			founder = h
+			break
+		}
+	}
+	if founder == nil || len(work.AgentDeaths) == 0 {
 		t.Fatal("expected physical founding and death")
 	}
 	for _, tc := range []struct {
@@ -71,8 +78,7 @@ func TestNativeMatchingCompletionHistoryRejectsMutableInputs(t *testing.T) {
 			return func() { cursor.Genesis.Sequence = old }
 		}},
 		{"founding checkpoint", func() func() {
-			flipPassByte(&founding.Checkpoint, 0)
-			return func() { flipPassByte(&founding.Checkpoint, 0) }
+			return editMatchingFixture(t, founder, func(p *NativeSourceMatchingPass) { flipPassByte(&p.Checkpoint, 0) })
 		}},
 		{"physical death", func() func() {
 			death := &work.AgentDeaths[0]
@@ -81,21 +87,13 @@ func TestNativeMatchingCompletionHistoryRejectsMutableInputs(t *testing.T) {
 			return func() { death.UnitID = old }
 		}},
 		{"later goal link", func() func() {
-			proof := last.Completion
-			old := proof.GoalID
-			proof.GoalID += "changed"
-			return func() { proof.GoalID = old }
+			return editMatchingFixture(t, last, func(p *NativeSourceMatchingPass) { p.Completion.GoalID += "changed" })
 		}},
 		{"later policy link", func() func() {
-			proof := last.Completion
-			proof.RemoveWhenComplete = !proof.RemoveWhenComplete
-			return func() { proof.RemoveWhenComplete = !proof.RemoveWhenComplete }
+			return editMatchingFixture(t, last, func(p *NativeSourceMatchingPass) { p.Completion.RemoveWhenComplete = !p.Completion.RemoveWhenComplete })
 		}},
 		{"later predecessor", func() func() {
-			proof := last.Completion
-			old := proof.PreviousDigest
-			proof.PreviousDigest = last.Digest
-			return func() { proof.PreviousDigest = old }
+			return editMatchingFixture(t, last, func(p *NativeSourceMatchingPass) { p.Completion.PreviousDigest = p.Digest })
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -104,6 +102,7 @@ func TestNativeMatchingCompletionHistoryRejectsMutableInputs(t *testing.T) {
 			}
 			undo := tc.mutate()
 			defer undo()
+			assertMatchingFixtureWire(t, work.MatchingHistory)
 			if err := validate(); err == nil {
 				t.Fatal("accepted mutated work at identical revision")
 			}

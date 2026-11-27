@@ -172,3 +172,20 @@ func TestMatchingArchiveWorkCopyErrorOrder(t *testing.T) {
 		checkMatchingArchiveError(t, err, want)
 	}
 }
+
+func assertMatchingFixtureWire(t *testing.T, history matchingHistory) {
+	t.Helper()
+	for i, h := range history {
+		raw, err := json.Marshal(h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		row, err := json.Marshal(h.borrow())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(raw, row) {
+			t.Fatalf("matching handle %d serialized stale evidence", i)
+		}
+	}
+}

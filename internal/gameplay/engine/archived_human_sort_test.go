@@ -90,8 +90,8 @@ func TestArchivedHumanSortHistoryReplay(t *testing.T) {
 				row := nativeDiplomaticParticipantFor(&s, a)
 				before := row.NativeIdentityHash
 				row.NativeIdentityHash += "x"
-				link.next.Callback.CallbackOrdinal++
-				return func() { row.NativeIdentityHash = before; link.next.Callback.CallbackOrdinal-- }
+				undo := editMatchingFixture(t, w.MatchingHistory[1], func(p *NativeSourceMatchingPass) { p.Callback.CallbackOrdinal++ })
+				return func() { row.NativeIdentityHash = before; undo() }
 			}},
 			{"original goals rebound", func() func() {
 				old := w.LastGoalChanges
@@ -145,7 +145,7 @@ func TestArchivedHumanSortWindowReplacement(t *testing.T) {
 	var window archivedHumanSortCache
 	type game struct {
 		scan func(*archivedHumanSortCache) error
-		next *NativeSourceMatchingPass
+		next *ArchivedMatchingPass
 	}
 	var games [2]game
 	for k := range games {
@@ -169,17 +169,16 @@ func TestArchivedHumanSortWindowReplacement(t *testing.T) {
 			link := links[0]
 			a := link.sorted.Callback.Actor
 			if k != 0 {
-				link.sorted, err = w.HumanSortHistory[0].Read()
-				if err != nil {
-					t.Fatal(err)
-				}
-				reissueArchivedHumanSortLink(t, s.AIControl.GameID, link)
-				w.HumanSortHistory[0] = mustArchiveSort(t, link.sorted)
-				link.wire = w.HumanSortHistory[0].wire
+				reissueArchivedHumanSortLink(t, s.AIControl.GameID, w)
 			}
+			assertMatchingFixtureWire(t, w.MatchingHistory)
 			games[k] = game{func(c *archivedHumanSortCache) error {
-				return c.validate(newNativeSchedulerReferenceValidator(s, a, r), w, link)
-			}, link.next}
+				links, err := nativeSourceHumanSortHistoryLinks(w)
+				if err != nil {
+					return err
+				}
+				return c.validate(newNativeSchedulerReferenceValidator(s, a, r), w, links[0])
+			}, w.MatchingHistory[1]}
 			break
 		}
 		g := games[k]
@@ -203,9 +202,9 @@ func TestArchivedHumanSortWindowReplacement(t *testing.T) {
 				if err := g.scan(&window); err != nil {
 					t.Fatal(err)
 				}
-				flipPassByte(&g.next.Checkpoint, 0)
+				undo := editMatchingFixture(t, g.next, func(p *NativeSourceMatchingPass) { flipPassByte(&p.Checkpoint, 0) })
 				want, got := g.scan(nil), g.scan(&window)
-				flipPassByte(&g.next.Checkpoint, 0)
+				undo()
 				if want == nil || got == nil || got.Error() != want.Error() {
 					t.Fatalf("cached=%v uncached=%v", got, want)
 				}
@@ -214,7 +213,7 @@ func TestArchivedHumanSortWindowReplacement(t *testing.T) {
 	}
 }
 
-func reissueArchivedHumanSortLink(t *testing.T, gameID int64, link nativeSourceHumanSortHistoryLink) {
+func reissueArchivedHumanSortLink(t *testing.T, gameID int64, w *NativeSourceSchedulerWork) {
 	t.Helper()
 	read := func(raw []byte) nativeSourceHumanAllocation {
 		var cp nativeSourceHumanAllocation
@@ -224,19 +223,28 @@ func reissueArchivedHumanSortLink(t *testing.T, gameID int64, link nativeSourceH
 		cp.Identity.GameID = gameID
 		return cp
 	}
-	for _, p := range []*NativeSourceMatchingPass{link.previous, link.next} {
-		cp := read(p.Checkpoint.bytes())
-		reissued, err := newNativeSourceHumanMatching(context.Background(), cp.Identity, cp.Input, p.Callback)
-		if err != nil {
-			t.Fatal(err)
-		}
-		p.Checkpoint, p.Digest = reissued.Checkpoint, reissued.Digest
+	for _, handle := range w.MatchingHistory[:2] {
+		editMatchingFixture(t, handle, func(p *NativeSourceMatchingPass) {
+			cp := read(p.Checkpoint.bytes())
+			reissued, err := newNativeSourceHumanMatching(context.Background(), cp.Identity, cp.Input, p.Callback)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.Checkpoint, p.Digest = reissued.Checkpoint, reissued.Digest
+		})
 	}
-	h := link.sorted
+	h, err := w.HumanSortHistory[0].Read()
+	if err != nil {
+		t.Fatal(err)
+	}
 	cp := read(h.Checkpoint.bytes())
-	sort, err := newNativeSourceHumanSort(context.Background(), cp.Identity, cp.Input, h.Callback, link.previous.Digest)
+	sort, err := newNativeSourceHumanSort(context.Background(), cp.Identity, cp.Input, h.Callback, w.MatchingHistory[0].borrow().Digest)
 	if err != nil {
 		t.Fatal(err)
 	}
 	h.Checkpoint, h.Digest, h.PreviousDigest = sort.Checkpoint, sort.Digest, sort.PreviousDigest
+	w.HumanSortHistory[0] = mustArchiveSort(t, h)
+	// Keep the structural join from the successor to the current Sort;
+	// validation below still exercises only the archived transition.
+	w.HumanSort.PreviousDigest = w.MatchingHistory[1].borrow().Digest
 }
