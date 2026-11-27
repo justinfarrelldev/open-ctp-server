@@ -226,7 +226,7 @@ func (s *nativeSourceResolutionSession) processSquadsAtCurrentCallback(ref Nativ
 	if len(all) == 0 {
 		work.TotalAgents = 0
 		if len(work.AgentDeaths) > 0 {
-			work.Classes = &NativeSourceSquadClassPass{Callback: ref, Armies: []NativeSourceArmyClassInput{}}
+			work.installProcessedSquadClasses(&NativeSourceSquadClassPass{Callback: ref, Armies: []NativeSourceArmyClassInput{}}, !borrowed)
 		}
 		return nil
 	}
@@ -279,6 +279,6 @@ func (s *nativeSourceResolutionSession) processSquadsAtCurrentCallback(ref Nativ
 	}
 	work.Squads, work.NewSquads = all, []retail.AllocationSquad{}
 	work.TotalAgents = int32(len(all)) // one CTPAgent per squad, NOT unit count
-	work.Classes = pass
+	work.installProcessedSquadClasses(pass, !borrowed)
 	return nil
 }

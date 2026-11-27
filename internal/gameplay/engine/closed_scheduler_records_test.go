@@ -216,6 +216,14 @@ func TestClosedMatchingRefusalDiscardsClassPass(t *testing.T) {
 	if want == nil || pass == nil || pass.Callback.FrameGeneration != math.MaxUint64 {
 		t.Fatal("expected real refusal after class pass", want)
 	}
+	// No reader has renewed this failed producer. It may have sized the
+	// speculative successor, but it cannot authorize the rollback root.
+	candidate := remainderWireSizes.candidate(work.LastGoalChanges.Actor)
+	if candidate.owned == nil || candidate.owned.Classes == nil || candidate.owned.Classes.Callback != pass.Callback {
+		t.Fatal("closed class writer did not account for its changed callback")
+	}
+	checkProcessedSquadWorkBound(t, work)
+
 	_, got := s.runMatchingPrefix()
 	if got == nil || got.Error() != want.Error() || s.state.NativeSourceTurn != h || work.Classes != prior {
 		t.Fatalf("failed matching prefix published a slot write: got %v, want %v", got, want)
