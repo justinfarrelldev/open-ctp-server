@@ -51,10 +51,11 @@ type nativeSourceMovementContact struct {
 	before      Unit
 	destination string
 	facts       []byte
+	mapAndTurn  guardedWorld
 	used        bool
 }
 
-func nativeMovementContactFacts(state State, moving, origin string) ([]byte, error) {
+func movementContactRemainder(state State, moving, origin string) ([]byte, error) {
 	// Physical membership still names the old cell until the scoped callback.
 	state.Units = append([]Unit(nil), state.Units...)
 	for i := range state.Units {
@@ -108,17 +109,22 @@ func nativeMovementContactFacts(state State, moving, origin string) ([]byte, err
 		Rosters            map[string][][]string
 		Players            []Player
 		Physical           *NativePhysicalOrderState
-		Tiles              []Tile
 		Topology           *topology.Grid
 		RulesHash          string
 		Revision, Sequence int64
-		Source             *NativeSourceTurnState
 		Wonders            []Wonder
 		Overlays           []TileOverlay
 	}{Subjects: subjects, Contacts: contacts, Rosters: rosters, Players: state.Players,
-		Physical: state.NativePhysicalOrder, Tiles: state.Tiles, Topology: state.Topology,
+		Physical: state.NativePhysicalOrder, Topology: state.Topology,
 		RulesHash: state.Rules.ContentHash, Revision: state.Revision, Sequence: state.EventSequence,
-		Source: state.NativeSourceTurn, Wonders: state.Wonders, Overlays: state.Overlays})
+		Wonders: state.Wonders, Overlays: state.Overlays})
+}
+
+// Guard only these two original wire fields with the same detached tile and
+// scheduler representation used at callback boundaries. The other contact
+// facts retain their own wire tags (including null vs empty wonders).
+func movementContactMapAndTurn(s State) State {
+	return State{Tiles: s.Tiles, NativeSourceTurn: s.NativeSourceTurn}
 }
 
 func prepareNativeSourceMovementContact(ctx context.Context, state *State, before Unit, path []string, r *rules.RuntimeRules) *nativeSourceMovementContact {
@@ -158,12 +164,16 @@ func prepareNativeSourceMovementContact(ctx context.Context, state *State, befor
 			return nil
 		}
 	}
-	facts, err := nativeMovementContactFacts(*state, before.ID, before.TileID)
+	facts, err := movementContactRemainder(*state, before.ID, before.TileID)
+	if err != nil {
+		return nil
+	}
+	mapAndTurn, err := captureGuardedWorld(movementContactMapAndTurn(*state), nil)
 	if err != nil || ctx.Err() != nil {
 		return nil
 	}
 	before.NativeVision = cloneNativeUnitVision(before.NativeVision)
-	return &nativeSourceMovementContact{state: state, before: before, destination: path[len(path)-1], facts: facts}
+	return &nativeSourceMovementContact{state: state, before: before, destination: path[len(path)-1], facts: facts, mapAndTurn: mapAndTurn}
 }
 
 func (proof *nativeSourceMovementContact) consume(ctx context.Context, state *State, before Unit) bool {
@@ -187,8 +197,12 @@ func (proof *nativeSourceMovementContact) consume(ctx context.Context, state *St
 	if !reflect.DeepEqual(unchanged, before) {
 		return false
 	}
-	facts, err := nativeMovementContactFacts(*state, before.ID, before.TileID)
-	if err != nil || !bytes.Equal(facts, proof.facts) || ctx.Err() != nil {
+	facts, err := movementContactRemainder(*state, before.ID, before.TileID)
+	if err != nil || !bytes.Equal(facts, proof.facts) {
+		return false
+	}
+	same, err := proof.mapAndTurn.matches(movementContactMapAndTurn(*state), nil)
+	if err != nil || !same || ctx.Err() != nil {
 		return false
 	}
 	player, _ := playerByIDValue(*state, before.OwnerID)
