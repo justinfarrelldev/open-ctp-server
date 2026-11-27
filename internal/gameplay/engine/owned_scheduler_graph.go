@@ -142,13 +142,16 @@ func (w *NativeSourceSchedulerWork) wireRemainder(limit int) (NativeSourceSchedu
 	return rest, limit
 }
 
-var ownedSchedulerWorkCopier = jsoncopy.New([]reflect.Type{
+var ownedWorkFieldTypes = []reflect.Type{
 	reflect.TypeFor[*NativeSourceSchedulerWork](), reflect.TypeFor[NativeSourceSchedulerWork](),
 	reflect.TypeFor[*NativeSourceMatchingPass](), reflect.TypeFor[NativeSourceMatchingPass](),
 	reflect.TypeFor[*NativeSourceHumanSort](), reflect.TypeFor[NativeSourceHumanSort](),
 	reflect.TypeFor[*NativeSourceMatchSort](), reflect.TypeFor[NativeSourceMatchSort](),
 	reflect.TypeFor[*NativeSourceCallbackReference](), reflect.TypeFor[NativeSourceCallbackReference](),
-}, copyOwnedWorkLeaf)
+}
+
+var ownedSchedulerWorkCopier = jsoncopy.New(ownedWorkFieldTypes, copyOwnedWorkLeaf)
+var ownedMatchingRowCopier = jsoncopy.New(ownedWorkFieldTypes, copyOwnedWorkValue)
 
 // Goal rows in archived provenance have the same wire contract as the live
 // scheduler slot. Each nested evaluation still enforces its 8 KiB bound.
@@ -175,26 +178,33 @@ func copyOwnedPassCheckpoint(v reflect.Value) (reflect.Value, bool, error) {
 func copyOwnedWorkLeaf(v reflect.Value) (reflect.Value, bool, error) {
 	if v.Type() == reflect.TypeFor[matchingHistory]() {
 		history := v.Interface().(matchingHistory)
-		out := make(matchingHistory, 0, len(history))
-		if len(history) == 0 {
-			return reflect.Value{}, false, nil
+		if history == nil {
+			return v, true, nil
 		}
-		for _, row := range history {
-			if row == nil {
-				out = append(out, nil)
+		out := make(matchingHistory, len(history))
+		for i, h := range history {
+			if h == nil {
 				continue
 			}
-			record := row.record
-			if row.codecOrigin != nil {
-				record = row.codecOrigin
+			if h.record == nil {
+				_, err := marshalMatchingArchiveEnvelope(h)
+				return reflect.Value{}, true, err
 			}
-			if record == nil || !record.codecFixed {
-				return reflect.Value{}, false, nil
+			if h.record.typedFixed {
+				out[i] = &ArchivedMatchingPass{record: h.record}
+				continue
 			}
-			out = append(out, &ArchivedMatchingPass{record: record})
+			row, err := ownedMatchingRowCopier.CopyReflect(reflect.ValueOf(h.borrow()))
+			if err != nil {
+				return reflect.Value{}, true, err
+			}
+			out[i] = archiveMatchingRaw(row.Interface().(*NativeSourceMatchingPass))
 		}
 		return reflect.ValueOf(out), true, nil
 	}
+	return copyOwnedWorkValue(v)
+}
+func copyOwnedWorkValue(v reflect.Value) (reflect.Value, bool, error) {
 	if v.Type() == reflect.TypeFor[[]*ArchivedHumanSort]() {
 		return reflect.ValueOf(cloneArchivedSorts(v.Interface().([]*ArchivedHumanSort))), true, nil
 	}

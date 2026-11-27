@@ -13,9 +13,6 @@ import (
 // returned graph. Retiring a pass does not validate its live scheduler links.
 type ArchivedMatchingPass struct {
 	record *matchingPassRecord
-	// A writer can change capacity but preserve bytes. Its handle remembers
-	// the exact restored codec image without a cycle between records.
-	codecOrigin *matchingPassRecord
 }
 type matchingHistory []*ArchivedMatchingPass
 
@@ -51,9 +48,6 @@ func (h matchingHistory) cloneWriter() matchingHistory {
 		if p != nil {
 			if p.record != nil && p.record.writer != nil {
 				out[i] = &ArchivedMatchingPass{record: p.record.writer}
-				if p.record.writerReturnsToOrigin {
-					out[i].codecOrigin = p.record
-				}
 			} else {
 				v := *p
 				out[i] = &v
@@ -64,12 +58,11 @@ func (h matchingHistory) cloneWriter() matchingHistory {
 }
 
 type matchingPassRecord struct {
-	writer                *matchingPassRecord // first writer projection, if storage changes
-	writerReturnsToOrigin bool
-	codecFixed            bool
-	row                   *NativeSourceMatchingPass
-	wire                  string
-	size                  int
+	writer     *matchingPassRecord // first writer projection, if storage changes
+	typedFixed bool
+	row        *NativeSourceMatchingPass
+	wire       string
+	size       int
 }
 
 // The retirement writer has historically applied this typed projection,
@@ -91,13 +84,10 @@ func sealMatchingPass(owned *NativeSourceMatchingPass) *ArchivedMatchingPass {
 	if err := enc.Encode(owned); err == nil {
 		r.wire = strings.TrimSuffix(buf.String(), "\n")
 		r.size = len(r.wire) + 5*(strings.Count(r.wire, "<")+strings.Count(r.wire, ">")+strings.Count(r.wire, "&"))
-		// Nested decoder bounds see HTML-escaped bytes. An error here only
-		// declines reuse; it is reported at the ordinary codec boundary.
-		var decoded NativeSourceMatchingPass
-		wire, err := json.Marshal(json.RawMessage(r.wire))
-		if err == nil && json.Unmarshal(wire, &decoded) == nil {
-			r.codecFixed = sameActorStorage(reflect.ValueOf(owned), reflect.ValueOf(&decoded))
-		}
+		// A Work copy used the fields-only row copier (not the cold JSON
+		// decoder). Nested receipt slice capacities can differ between them.
+		typed, err := ownedMatchingRowCopier.CopyReflect(reflect.ValueOf(owned))
+		r.typedFixed = err == nil && sameActorStorage(reflect.ValueOf(owned), typed)
 	}
 	return &ArchivedMatchingPass{record: r}
 }
@@ -143,7 +133,6 @@ func archiveMatchingRaw(row *NativeSourceMatchingPass) *ArchivedMatchingPass {
 	if !sameActorStorage(reflect.ValueOf(row), reflect.ValueOf(projected)) {
 		writer := sealMatchingPass(projected).record
 		a.record.writer = writer
-		a.record.writerReturnsToOrigin = a.record.codecFixed && writer.wire == a.record.wire
 	}
 	return a
 }

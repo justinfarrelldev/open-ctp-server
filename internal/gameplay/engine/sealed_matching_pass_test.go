@@ -3,6 +3,7 @@ package engine
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"reflect"
 	"testing"
 )
@@ -47,29 +48,6 @@ func TestMatchingHistoryClonesHandlesNotFormerWorldEvidence(t *testing.T) {
 	}
 }
 
-func TestRestoredMatchingWriterReturnsToExactCodecStorage(t *testing.T) {
-	p := &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte("cp")), Move: &NativeSourceMatchedMove{BeforeCheckpoint: freezePassCheckpoint([]byte("a")), Steps: make([]NativeSourceCallbackReference, 3)}}
-	wire, err := json.Marshal(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var a ArchivedMatchingPass
-	if err = json.Unmarshal(wire, &a); err != nil {
-		t.Fatal(err)
-	}
-	w := newNativeSourceSchedulerWork()
-	w.MatchingHistory = matchingHistory{&a}
-	writer := cloneNativeSourceSchedulerWork(w)
-	v, used, err := copyOwnedWorkLeaf(reflect.ValueOf(writer.MatchingHistory))
-	if err != nil || !used {
-		t.Fatalf("codec redecoded retired row: %v %v", used, err)
-	}
-	got := v.Interface().(matchingHistory)[0]
-	if got == &a || got.record != a.record {
-		t.Fatal("codec did not transfer detached handle to exact restored storage")
-	}
-}
-
 func TestSealedMatchingPassOwnsWriterAndWireSize(t *testing.T) {
 	p := &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte("kernel")), Digest: "<one>", Move: &NativeSourceMatchedMove{BeforeCheckpoint: freezePassCheckpoint([]byte("before")), Steps: []NativeSourceCallbackReference{{Actor: "old"}}}}
 	want, err := json.Marshal(cloneNativeSourceMatchingPass(p))
@@ -109,5 +87,88 @@ func TestSealedMatchingPassOwnsWriterAndWireSize(t *testing.T) {
 	}
 	if restored.borrow().Digest != "<one>" {
 		t.Fatal("replacement corrupted original record")
+	}
+}
+
+// Before sealing, MatchingHistory held []*NativeSourceMatchingPass; its
+// elements were fields-only in the typed Work copier, unlike cold JSON.
+func TestMatchingArchiveWorkCopyStorage(t *testing.T) {
+	for _, digest := range []string{"plain", "\xff"} {
+		t.Run(digest, func(t *testing.T) {
+			p := &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte("a"))}
+			mid := *p
+			mid.Digest = digest
+			mid.Move = &NativeSourceMatchedMove{BeforeCheckpoint: p.Checkpoint, Steps: make([]NativeSourceCallbackReference, 3)}
+			rows := []*NativeSourceMatchingPass{p, &mid, p}
+			ref, err := ownedSchedulerWorkCopier.CopyReflect(reflect.ValueOf(rows))
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := ref.Interface().([]*NativeSourceMatchingPass)
+			w := newNativeSourceSchedulerWork()
+			w.MatchingHistory = fixtureMatchingHistory(rows...)
+			got, used, err := copyOwnedSchedulerWork(reflect.ValueOf(w))
+			if err != nil || !used {
+				t.Fatalf("typed work %v %v", used, err)
+			}
+			history := got.Interface().(*NativeSourceSchedulerWork).MatchingHistory
+			if cap(history) != cap(want) || cap(want) != 3 {
+				t.Fatalf("typed cap=%d old=%d", cap(history), cap(want))
+			}
+			for i, h := range history {
+				if !sameActorStorage(reflect.ValueOf(h.borrow()), reflect.ValueOf(want[i])) {
+					t.Fatalf("row %d storage differs", i)
+				}
+				if i != 1 && (h == w.MatchingHistory[i] || h.record != w.MatchingHistory[i].record) {
+					t.Fatal("fixed sibling not shared behind detached handle")
+				}
+			}
+			raw, err := json.Marshal(w)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var cold NativeSourceSchedulerWork
+			if err = json.Unmarshal(raw, &cold); err != nil {
+				t.Fatal(err)
+			}
+			raw, err = json.Marshal(rows)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var oldCold []*NativeSourceMatchingPass
+			if err = json.Unmarshal(raw, &oldCold); err != nil {
+				t.Fatal(err)
+			}
+			if cap(cold.MatchingHistory) != cap(oldCold) || cap(oldCold) == cap(want) {
+				t.Fatalf("cold cap=%d old=%d", cap(cold.MatchingHistory), cap(oldCold))
+			}
+			for i, h := range cold.MatchingHistory {
+				if !sameActorStorage(reflect.ValueOf(h.borrow()), reflect.ValueOf(oldCold[i])) {
+					t.Fatal("cold row storage", i)
+				}
+			}
+		})
+	}
+}
+func TestMatchingArchiveWorkCopyErrorOrder(t *testing.T) {
+	w := newNativeSourceSchedulerWork()
+	p := &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte("a")), Move: &NativeSourceMatchedMove{}}
+	nan := &NativeSourceMatchingPass{Checkpoint: p.Checkpoint, RuinFollowup: &NativeSourceRuinFollowup{}}
+	nan.RuinFollowup.Strength.Strength.Attack = math.NaN()
+	for _, rows := range [][]*NativeSourceMatchingPass{{p}, {p, nan}} {
+		w.MatchingHistory = fixtureMatchingHistory(rows...)
+		_, used, err := copyOwnedSchedulerWork(reflect.ValueOf(w))
+		if !used {
+			t.Fatal("unexpected decline")
+		}
+		raw, want := json.Marshal(rows)
+		if want == nil {
+			var cold []*NativeSourceMatchingPass
+			want = json.Unmarshal(raw, &cold)
+		}
+		if want == nil {
+			t.Fatal("invalid fixture")
+		}
+		checkMatchingArchiveError(t, err, want)
 	}
 }
