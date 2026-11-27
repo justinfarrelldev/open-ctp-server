@@ -26,6 +26,12 @@ func (a *NativeSourceEndTurnAction) UnmarshalJSON(raw []byte) error {
 }
 
 func validateNativeSourceDirectorEnd(state State, runtime *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeSourceDirectorEnd()
+}
+
+func (read *participantValidationRead) validateNativeSourceDirectorEnd() error {
+	state, runtime := *read.state, read.runtime
 	h := state.NativeSourceTurn
 	if h == nil || h.Director == nil || h.Director.End == nil {
 		return nil
@@ -35,7 +41,7 @@ func validateNativeSourceDirectorEnd(state State, runtime *rules.RuntimeRules) e
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	player, known := playerByIDValue(state, a.Actor)
-	cursor, err := nativeParticipantCursorFor(state, a.Actor, runtime)
+	cursor, err := read.cursor(a.Actor)
 	if err != nil {
 		return err
 	}

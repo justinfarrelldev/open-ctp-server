@@ -8,7 +8,7 @@ func TestNationRosterUsesSameReadAsDiplomaticRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scan := diplomaticCursorScan{state: &s, runtime: r}
+	scan := participantValidationRead{state: &s, runtime: r}
 	if err := scan.validateDiplomaticParticipants(); err != nil {
 		t.Fatal(err)
 	}

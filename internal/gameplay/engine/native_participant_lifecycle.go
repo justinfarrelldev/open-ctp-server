@@ -178,8 +178,8 @@ func prepareBornNativeParticipantCursor(state State, identity NativePlayerIdenti
 
 // A cursor admission verifies the mutable catalog once, then passes only its
 // immutable program through nested read-only checks. Standalone validators
-// resolve their own controller at their original lookup point. Neither form
-// is retained across callbacks or subsequent admissions.
+// resolve their own controller at their original lookup point. A read may reuse
+// the verified program for its fixed runtime, but not across observations.
 type nativeValidationCatalog struct {
 	controller *rules.RuntimeNativeController
 	verified   *rules.OriginalAIProgram
@@ -209,7 +209,13 @@ type nativeParticipantFrontier struct {
 
 // Scalar bindings for reference validation. Never retain a live cursor graph.
 func nativeParticipantFrontierFor(state State, actor string, runtime *rules.RuntimeRules) (nativeParticipantFrontier, bool, error) {
-	c, e := validatedParticipantCursor(state, actor, runtime)
+	return participantFrontier(validatedParticipantCursor(state, actor, runtime))
+}
+
+func (read *participantValidationRead) frontier(actor string) (nativeParticipantFrontier, bool, error) {
+	return participantFrontier(read.cursor(actor))
+}
+func participantFrontier(c *NativeParticipantCursor, e error) (nativeParticipantFrontier, bool, error) {
 	if e != nil || c == nil {
 		return nativeParticipantFrontier{}, false, e
 	}
@@ -227,10 +233,11 @@ func nativeParticipantCursorFor(state State, actor string, runtime *rules.Runtim
 
 // Borrowed only for immediate inspection by the scalar and owned readers.
 func validatedParticipantCursor(state State, actor string, runtime *rules.RuntimeRules) (*NativeParticipantCursor, error) {
-	return validatedParticipantCursorWithCatalog(state, actor, runtime, validationCatalogForRuntime(runtime))
+	catalog := validationCatalogForRuntime(runtime)
+	return validatedParticipantCursorWithCatalog(state, actor, runtime, &catalog)
 }
 
-func validatedParticipantCursorWithCatalog(state State, actor string, runtime *rules.RuntimeRules, catalog nativeValidationCatalog) (*NativeParticipantCursor, error) {
+func validatedParticipantCursorWithCatalog(state State, actor string, runtime *rules.RuntimeRules, catalog *nativeValidationCatalog) (*NativeParticipantCursor, error) {
 	player, known := playerByIDValue(state, actor)
 	if !known {
 		return nil, nil
@@ -292,13 +299,13 @@ func validatedParticipantCursorWithCatalog(state State, actor string, runtime *r
 		return nil, err
 	}
 	catalog.verified = program
-	if err := validateNativeParticipantMapWithCatalog(state, cursor, catalog); err != nil {
+	if err := validateNativeParticipantMapWithCatalog(state, cursor, *catalog); err != nil {
 		return nil, err
 	}
 	if err := validateNativeStrengths(state, cursor, program); err != nil {
 		return nil, err
 	}
-	if err := validateNativeCountryCursor(state, cursor, catalog); err != nil {
+	if err := validateNativeCountryCursor(state, cursor, *catalog); err != nil {
 		return nil, err
 	}
 	return cursor, nil
@@ -321,7 +328,7 @@ func validateNativeParticipantCursors(state State, admitted ...*rules.RuntimeRul
 	return scan.validateParticipantCursors()
 }
 
-func (scan *diplomaticCursorScan) validateParticipantCursors() error {
+func (scan *participantValidationRead) validateParticipantCursors() error {
 	state := *scan.state
 	for _, nation := range state.Nations {
 		if nation.NativeParticipant == nil {

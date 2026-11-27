@@ -98,24 +98,26 @@ func (s *nativeSourceResolutionSession) endNativeSourceWorldRound(ref NativeSour
 	return nil
 }
 
-func validateNativeSourceWorldEndHistory(state State, ref NativeSourceCallbackReference, runtime *rules.RuntimeRules) error {
+func (read *participantValidationRead) validateNativeSourceWorldEndHistory(ref NativeSourceCallbackReference) error {
+	state := *read.state
 	if state.Pollution == nil || state.Pollution.Native == nil || ref.FrameTurn != state.Pollution.Native.EndTurn {
 		return ErrNativeSourceFrameUnavailable
 	}
-	return validateNativeSourceYearHistory(state, ref, runtime)
+	return read.validateNativeSourceYearHistory(ref)
 }
 
-func validateNativeSourceYearHistory(state State, ref NativeSourceCallbackReference, runtime *rules.RuntimeRules) error {
+func (read *participantValidationRead) validateNativeSourceYearHistory(ref NativeSourceCallbackReference) error {
+	state, runtime := *read.state, read.runtime
 	if runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	player, known := playerByIDValue(state, ref.Actor)
-	cursor, err := nativeParticipantCursorFor(state, ref.Actor, runtime)
+	cursor, err := read.cursor(ref.Actor)
 	if err != nil || !known || player.NativeIndex == nil || *player.NativeIndex != 0 || cursor == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	eventPlayer, eventKnown := playerByIDValue(state, ref.EventActor)
-	program, err := runtime.NativeController.Program()
+	program, err := read.verifiedProgram()
 	if err != nil {
 		return err
 	}

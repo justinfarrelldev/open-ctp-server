@@ -63,6 +63,12 @@ func (s *nativeSourceResolutionSession) finishNativeSourceTerminalCityWork() err
 }
 
 func validateNativeSourceScoreState(state State, runtime *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeSourceScoreState()
+}
+
+func (read *participantValidationRead) validateNativeSourceScoreState() error {
+	state, runtime := *read.state, read.runtime
 	source := runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion
 	for _, n := range state.Nations {
 		if !source && nativePlayerDeath(&n) != nil {
@@ -93,7 +99,7 @@ func validateNativeSourceScoreState(state State, runtime *rules.RuntimeRules) er
 			}
 		}
 	}
-	if err := validateNativePlayerDeaths(state, runtime); err != nil {
+	if err := read.validateNativePlayerDeaths(); err != nil {
 		return err
 	}
 	if state.Terminal.Reason == sourceConquestVictory {
@@ -111,7 +117,7 @@ func validateNativeSourceScoreState(state State, runtime *rules.RuntimeRules) er
 	if ref.FrameTurn != state.Phase.Turn || ref.Actor != h.Events.SelectedActor || ref.EventSerial >= h.Events.NextSerial || h.Generation <= ref.FrameGeneration {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := validateNativeSourceYearHistory(state, ref, runtime); err != nil {
+	if err := read.validateNativeSourceYearHistory(ref); err != nil {
 		return err
 	}
 	// The annual receipt is the later callback of the same EndTurn event.
@@ -125,7 +131,7 @@ func validateNativeSourceScoreState(state State, runtime *rules.RuntimeRules) er
 	if last == nil || last.EventSerial != ref.EventSerial || last.FrameTurn != ref.FrameTurn || last.FrameGeneration >= ref.FrameGeneration || !flags.IsTurnOver || flags.EndTurnSoon || flags.TerrainPollution {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := validateNativePlayerTurnFlags(state, ref.EventActor, flags, runtime); err != nil {
+	if err := read.validateNativePlayerTurnFlags(ref.EventActor, flags); err != nil {
 		return err
 	}
 	deadline := int64(runtime.NativeTurnConstants.NewYear.EndYear)

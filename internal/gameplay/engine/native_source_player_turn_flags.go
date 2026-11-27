@@ -43,6 +43,12 @@ func cloneNativePlayerTurnFlags(p *NativePlayerTurnFlags) *NativePlayerTurnFlags
 }
 
 func validateNativePlayerTurnFlags(state State, actor string, p *NativePlayerTurnFlags, runtime *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativePlayerTurnFlags(actor, p)
+}
+
+func (read *participantValidationRead) validateNativePlayerTurnFlags(actor string, p *NativePlayerTurnFlags) error {
+	state, runtime := *read.state, read.runtime
 	if p == nil {
 		return nil
 	}
@@ -55,7 +61,7 @@ func validateNativePlayerTurnFlags(state State, actor string, p *NativePlayerTur
 		}
 		return nil
 	}
-	cursor, err := nativeParticipantCursorFor(state, actor, runtime)
+	cursor, err := read.cursor(actor)
 	if err != nil || cursor == nil {
 		return ErrNativeSourceFrameUnavailable
 	}

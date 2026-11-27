@@ -91,6 +91,12 @@ func cloneNativeCityTurnState(p *NativeCityTurnState) *NativeCityTurnState {
 	return &out
 }
 func validateNativeCityTurnState(s State, city City, r *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &s, runtime: r}
+	return read.validateNativeCityTurnState(city)
+}
+
+func (read *participantValidationRead) validateNativeCityTurnState(city City) error {
+	s, r := *read.state, read.runtime
 	if city.NativeEconomy == nil || city.NativeEconomy.TurnState == nil {
 		return nil
 	}
@@ -108,13 +114,13 @@ func validateNativeCityTurnState(s State, city City, r *rules.RuntimeRules) erro
 			}
 		}
 	}
-	if err := validateNativeSourceBuildingBuild(s, city, r); err != nil {
+	if err := read.validateNativeSourceBuildingBuild(city); err != nil {
 		return err
 	}
-	if err := validateNativeSourceUnitBuild(s, city, r); err != nil {
+	if err := read.validateNativeSourceUnitBuild(city); err != nil {
 		return err
 	}
-	if err := validateNativeSourceAIRush(s, city, r); err != nil {
+	if err := read.validateNativeSourceAIRush(city); err != nil {
 		return err
 	}
 	if p.BuyFront && p.BuyFrontEventSerial != 0 {
@@ -137,7 +143,7 @@ func validateNativeCityTurnState(s State, city City, r *rules.RuntimeRules) erro
 		if ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != s.Rules.ContentHash || ref.Actor != city.OwnerID || ref.EventActor != ref.Actor || ref.EventKind != item.kind || ref.Callback != item.cb || ref.FrameStage != NativeSourceStageCallback || ref.SubjectID != "" || ref.FrameTurn < city.NativeEconomy.CreatedTurn || ref.FrameTurn > s.Phase.Turn || ref.PlayerRound < 1 || ref.EventSerial == 0 || ref.FrameGeneration == 0 || ref.ParticipantInvocation == 0 {
 			return fmt.Errorf("unbound source city turn history")
 		}
-		cursor, err := nativeParticipantCursorFor(s, ref.Actor, r)
+		cursor, err := read.cursor(ref.Actor)
 		if err != nil {
 			return err
 		}

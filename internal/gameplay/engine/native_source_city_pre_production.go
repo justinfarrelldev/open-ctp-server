@@ -30,6 +30,12 @@ func (p *NativeCityPreProductionState) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func validateNativeCityPreProduction(state State, city City, r *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: r}
+	return read.validateNativeCityPreProduction(city)
+}
+
+func (read *participantValidationRead) validateNativeCityPreProduction(city City) error {
+	state, r := *read.state, read.runtime
 	if city.NativeEconomy == nil || city.NativeEconomy.SourcePreProduction == nil {
 		return nil
 	}
@@ -44,7 +50,7 @@ func validateNativeCityPreProduction(state State, city City, r *rules.RuntimeRul
 		ref.PlayerRound < 1 || ref.EventSerial == 0 || ref.FrameGeneration == 0 || ref.ParticipantInvocation == 0 {
 		return fmt.Errorf("unbound source city first-pass history")
 	}
-	cursor, err := nativeParticipantCursorFor(state, ref.Actor, r)
+	cursor, err := read.cursor(ref.Actor)
 	if err != nil || cursor == nil || cursor.SourceRound == nil || ref.PlayerRound > *cursor.SourceRound {
 		return ErrNativeSourceFrameUnavailable
 	}

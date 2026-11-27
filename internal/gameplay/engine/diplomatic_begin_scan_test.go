@@ -10,7 +10,7 @@ func TestDiplomaticBeginChecksShareOnlyTheCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scan := diplomaticCursorScan{state: &s, runtime: r}
+	scan := participantValidationRead{state: &s, runtime: r}
 	for _, row := range s.NativeDiplomacy.Actors {
 		if row.WorldUnion == nil || row.WorldUnion.LastCheck == nil || row.LastAgreementCheck == nil || row.Incursion == nil {
 			continue

@@ -92,7 +92,7 @@ func logNativeSourceWonderInfluence(ctx context.Context, s *State, ref NativeSou
 	return nil
 }
 
-func (scan *diplomaticCursorScan) validateWonderInfluenceReference(row NativeDiplomaticParticipant, ref *NativeSourceCallbackReference, self bool) error {
+func (scan *participantValidationRead) validateWonderInfluenceReference(row NativeDiplomaticParticipant, ref *NativeSourceCallbackReference, self bool) error {
 	if ref == nil {
 		return nil
 	}

@@ -584,7 +584,8 @@ func validateNativeNegotiationEvent(s State, event NativeSourceEvent) error {
 	return fmt.Errorf("negotiation event lost actual cycle")
 }
 
-func validateNativeNegotiationTraversal(s State, row NativeDiplomaticParticipant, r *rules.RuntimeRules) error {
+func (read *participantValidationRead) validateNativeNegotiationTraversal(row NativeDiplomaticParticipant) error {
+	s, r := *read.state, read.runtime
 	n := row.Negotiations
 	t := n.Traversal
 	caches := row.BeginCaches
@@ -594,7 +595,7 @@ func validateNativeNegotiationTraversal(s State, row NativeDiplomaticParticipant
 	if t.ReleasePrimary != nil && r.NativeActorEventsVersion != rules.NativeActorEventsVersion {
 		return fmt.Errorf("negotiation PRIMARY archive outside retained-event profile")
 	}
-	if err := validateNativeNegotiationReference(s, n.Callback, row.PlayerID, r); err != nil {
+	if err := read.validateNativeNegotiationReference(n.Callback, row.PlayerID); err != nil {
 		return err
 	}
 	var visits []NativeNegotiationVisit
@@ -625,7 +626,7 @@ func validateNativeNegotiationTraversal(s State, row NativeDiplomaticParticipant
 		return fmt.Errorf("negotiation history does not follow its motivation producer")
 	}
 	frontier := s.NativeSourceTurn.Events
-	cursor, err := nativeParticipantCursorFor(s, row.PlayerID, r)
+	cursor, err := read.cursor(row.PlayerID)
 	if err != nil || cursor == nil {
 		return ErrNativeSourceFrameUnavailable
 	}

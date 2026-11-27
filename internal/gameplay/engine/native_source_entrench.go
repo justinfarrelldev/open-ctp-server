@@ -248,7 +248,8 @@ func (s *nativeSourceResolutionSession) runNativeSourceEntrench() error {
 	return nil
 }
 
-func validateNativeSourceEntrench(state State, a Army, r *rules.RuntimeRules) error {
+func (read *participantValidationRead) validateNativeSourceEntrench(a Army) error {
+	state, r := *read.state, read.runtime
 	if a.NativeBegin == nil || a.NativeBegin.Entrench == nil {
 		return nil
 	}
@@ -261,7 +262,7 @@ func validateNativeSourceEntrench(state State, a Army, r *rules.RuntimeRules) er
 	if err != nil || ref.MatchCycle != cycles-1 {
 		return ErrNativeSourceFrameUnavailable
 	}
-	c, err := nativeParticipantCursorFor(state, a.OwnerID, r)
+	c, err := read.cursor(a.OwnerID)
 	if err != nil {
 		return err
 	}

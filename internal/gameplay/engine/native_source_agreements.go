@@ -104,7 +104,7 @@ func nativeSourcePersistentAgreementsHaveNoEffect(ctx context.Context, s State, 
 }
 
 // Integrity of retained data only, never permission to skip or execute a body.
-func (scan *diplomaticCursorScan) validateBeginCheck(row NativeDiplomaticParticipant, ref *NativeSourceCallbackReference, kind NativeSourceCallbackKind) error {
+func (scan *participantValidationRead) validateBeginCheck(row NativeDiplomaticParticipant, ref *NativeSourceCallbackReference, kind NativeSourceCallbackKind) error {
 	if ref == nil {
 		return nil
 	}

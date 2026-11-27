@@ -8,7 +8,7 @@ func TestDiplomaticCursorScanResolvesEachActorOnce(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	scan := diplomaticCursorScan{state: &s, runtime: r}
+	scan := participantValidationRead{state: &s, runtime: r}
 	var actor string
 	for _, row := range s.NativeDiplomacy.Actors {
 		if row.Self != nil && row.Self.Callback != nil {
@@ -34,7 +34,7 @@ func TestDiplomaticCursorScanResolvesEachActorOnce(t *testing.T) {
 	}
 	v := cursor.Invocation
 	cursor.Invocation = 0
-	fresh := diplomaticCursorScan{state: &s, runtime: r}
+	fresh := participantValidationRead{state: &s, runtime: r}
 	if _, e := fresh.cursor(actor); e == nil {
 		t.Fatal("reused stale cursor across scans")
 	}

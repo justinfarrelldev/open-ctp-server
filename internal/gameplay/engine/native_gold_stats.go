@@ -52,6 +52,12 @@ func cloneNativeGoldStats(p *NativeGoldStatsState) *NativeGoldStatsState {
 	return &next
 }
 func validateNativeGoldStats(state State, nation Nation, runtime *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeGoldStats(nation)
+}
+
+func (read *participantValidationRead) validateNativeGoldStats(nation Nation) error {
+	state, runtime := *read.state, read.runtime
 	if nation.NativeEconomy == nil || nation.NativeEconomy.GoldStats == nil {
 		return nil
 	}
@@ -64,17 +70,18 @@ func validateNativeGoldStats(state State, nation Nation, runtime *rules.RuntimeR
 		if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || ref.Actor != nation.NativeEconomy.OwnerID || ref.EventActor != ref.Actor || ref.EventKind != NativeSourceEventBeginTurn || ref.Callback != NativeSourceCallbackPlayerBegin || ref.CallbackOrdinal != 0 || ref.FrameStage != NativeSourceStageCallback || ref.EventSerial == 0 || ref.FrameGeneration == 0 || ref.PlayerRound < 1 || ref.FrameTurn < nation.NativeEconomy.CreatedTurn || ref.FrameTurn > state.Phase.Turn {
 			return fmt.Errorf("invalid native Gold clear invocation")
 		}
-		cursor, err := nativeParticipantCursorFor(state, ref.Actor, runtime)
+		cursor, err := read.cursor(ref.Actor)
 		if err != nil || cursor == nil || cursor.SourceRound == nil || ref.PlayerRound > *cursor.SourceRound {
 			return ErrNativeSourceFrameUnavailable
 		}
 	}
-	return validateNativeGoldSavingsHistory(state, nation, runtime)
+	return read.validateNativeGoldSavingsHistory(nation)
 }
 
 // Called after the enclosing Gold statistics compartment has been validated.
 // Saved references are retained history, never execution authority.
-func validateNativeGoldSavingsHistory(state State, nation Nation, runtime *rules.RuntimeRules) error {
+func (read *participantValidationRead) validateNativeGoldSavingsHistory(nation Nation) error {
+	state, runtime := *read.state, read.runtime
 	p := nation.NativeEconomy.GoldStats
 	ref := p.LastSavings
 	if ref == nil {
@@ -89,7 +96,7 @@ func validateNativeGoldSavingsHistory(state State, nation Nation, runtime *rules
 	if ref.Version != rules.NativeSourceEventsVersion || ref.Actor != nation.NativeEconomy.OwnerID || ref.EventActor != ref.Actor || ref.RulesHash != state.Rules.ContentHash || ref.EventKind != NativeSourceEventBeginAllCities || ref.Callback != NativeSourceCallbackBeginAllCities || ref.FrameStage != NativeSourceStageCallback || ref.PlayerRound < 1 || ref.FrameTurn < nation.NativeEconomy.CreatedTurn || ref.FrameTurn > state.Phase.Turn || ref.EventSerial == 0 || ref.FrameGeneration == 0 {
 		return fmt.Errorf("invalid native Gold savings invocation")
 	}
-	cursor, err := nativeParticipantCursorFor(state, ref.Actor, runtime)
+	cursor, err := read.cursor(ref.Actor)
 	if err != nil || cursor == nil || cursor.SourceRound == nil || ref.PlayerRound > *cursor.SourceRound {
 		return ErrNativeSourceFrameUnavailable
 	}

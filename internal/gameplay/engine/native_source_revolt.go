@@ -30,12 +30,18 @@ func (p *NativeSourceRevoltState) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func validateNativeSourceRevolt(state State, n Nation, r *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: r}
+	return read.validateNativeSourceRevolt(n)
+}
+
+func (read *participantValidationRead) validateNativeSourceRevolt(n Nation) error {
+	state, r := *read.state, read.runtime
 	if n.NativeEconomy == nil || n.NativeEconomy.SourceRevolt == nil {
 		return nil
 	}
 	p := n.NativeEconomy.SourceRevolt
 	ref := p.Callback
-	cursor, err := nativeParticipantCursorFor(state, n.NativeEconomy.OwnerID, r)
+	cursor, err := read.cursor(n.NativeEconomy.OwnerID)
 	if err != nil || cursor == nil || cursor.SourceRound == nil {
 		return ErrNativeSourceFrameUnavailable
 	}

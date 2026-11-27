@@ -250,6 +250,12 @@ func (p *PollutionState) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func validateNativeWorldEcologyCache(state State, runtime *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeWorldEcologyCache()
+}
+
+func (read *participantValidationRead) validateNativeWorldEcologyCache() error {
+	state, runtime := *read.state, read.runtime
 	if state.Pollution == nil || state.Pollution.Native == nil {
 		return nil
 	}
@@ -259,6 +265,7 @@ func validateNativeWorldEcologyCache(state State, runtime *rules.RuntimeRules) e
 		if err != nil {
 			return err
 		}
+		read.runtime = runtime
 	}
 	p := state.Pollution.Native
 	if state.Pollution.Phase < 0 || state.Pollution.Phase > math.MaxInt32 || state.Pollution.GWPhase < 0 || state.Pollution.GWPhase > math.MaxInt32 {
@@ -268,7 +275,7 @@ func validateNativeWorldEcologyCache(state State, runtime *rules.RuntimeRules) e
 		return fmt.Errorf("invalid native world ecology binding")
 	}
 	if p.SourceEnd != nil {
-		if err := validateNativeSourceWorldEndHistory(state, *p.SourceEnd, runtime); err != nil {
+		if err := read.validateNativeSourceWorldEndHistory(*p.SourceEnd); err != nil {
 			return err
 		}
 	}

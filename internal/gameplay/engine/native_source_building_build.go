@@ -43,6 +43,12 @@ func nativeSourceBuildingEventPending(s State, city City, serial uint64, kind Na
 }
 
 func validateNativeSourceBuildingBuild(s State, city City, r *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &s, runtime: r}
+	return read.validateNativeSourceBuildingBuild(city)
+}
+
+func (read *participantValidationRead) validateNativeSourceBuildingBuild(city City) error {
+	s, r := *read.state, read.runtime
 	b := city.NativeEconomy.TurnState.BuildingBuild
 	if b == nil {
 		return nil
@@ -52,7 +58,7 @@ func validateNativeSourceBuildingBuild(s State, city City, r *rules.RuntimeRules
 	if h == nil || h.Events == nil || ref.Actor != city.OwnerID || ref.EventActor != ref.Actor || ref.SubjectID != "" || ref.EventKind != NativeSourceEventBuildFront || ref.Callback != NativeSourceCallbackBuildFront || ref.CallbackOrdinal != 0 || ref.MatchCycle != 0 || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != s.Rules.ContentHash || ref.FrameStage != NativeSourceStageCallback || ref.FrameTurn < city.NativeEconomy.CreatedTurn || ref.FrameTurn > s.Phase.Turn || ref.PlayerRound < 1 || ref.EventSerial == 0 || ref.FrameGeneration == 0 || ref.FrameGeneration > h.Generation || b.CreateSerial <= ref.EventSerial || b.CreateSerial >= h.Events.NextSerial || !physicalBodyToken(b.EntryID) || !physicalBodyToken(b.BuildingID) || b.Cost < 1 || b.Cost > math.MaxInt32 {
 		return ErrNativeSourceFrameUnavailable
 	}
-	cursor, err := nativeParticipantCursorFor(s, ref.Actor, r)
+	cursor, err := read.cursor(ref.Actor)
 	if err != nil {
 		return err
 	}

@@ -179,6 +179,12 @@ func (s *nativeSourceResolutionSession) queueNativeSourceAICityRush(ref NativeSo
 }
 
 func validateNativeSourceAIRush(s State, city City, r *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &s, runtime: r}
+	return read.validateNativeSourceAIRush(city)
+}
+
+func (read *participantValidationRead) validateNativeSourceAIRush(city City) error {
+	s, r := *read.state, read.runtime
 	p := city.NativeEconomy.TurnState.PendingAIRush
 	if p == nil {
 		return nil
@@ -192,7 +198,7 @@ func validateNativeSourceAIRush(s State, city City, r *rules.RuntimeRules) error
 	if !known || player.Controller != ControllerAI || p.Serial == 0 || p.ProductionCost <= 0 || p.ProductionCost > math.MaxInt32 || p.QuotedGold < 0 || p.QuotedGold > math.MaxInt32 || ref.Callback != NativeSourceCallbackMatchResources || ref.EventKind != NativeSourceEventProcessMatches || ref.CallbackOrdinal != 1 || ref.MatchCycle != cycles-1 || ref.Actor != city.OwnerID || ref.EventActor != city.OwnerID || ref.SubjectID != "" || ref.FrameStage != NativeSourceStageCallback || ref.EventSerial >= p.Serial || len(city.Queue) == 0 || city.Queue[0].EntryID != p.EntryID || city.Queue[0].ID != p.ProductionID || city.Queue[0].Kind != p.Kind || city.PaidRush != nil || city.NativeEconomy.TurnState.BuyFront || city.NativeEconomy.TurnState.BuyFrontEventSerial != 0 {
 		return ErrNativeSourceFrameUnavailable
 	}
-	cursor, err := nativeParticipantCursorFor(s, city.OwnerID, r)
+	cursor, err := read.cursor(city.OwnerID)
 	if err != nil {
 		return err
 	}

@@ -39,7 +39,8 @@ func (p *NativeSourceUnitBuild) UnmarshalJSON(raw []byte) error {
 	*p = NativeSourceUnitBuild(next)
 	return nil
 }
-func validateNativeSourceUnitBuild(state State, city City, r *rules.RuntimeRules) error {
+func (read *participantValidationRead) validateNativeSourceUnitBuild(city City) error {
+	state, r := *read.state, read.runtime
 	b := city.NativeEconomy.TurnState.UnitBuild
 	if b == nil {
 		return nil
@@ -49,7 +50,7 @@ func validateNativeSourceUnitBuild(state State, city City, r *rules.RuntimeRules
 	if h == nil || h.Events == nil || ref.Actor != city.OwnerID || ref.EventActor != ref.Actor || ref.SubjectID != "" || ref.EventKind != NativeSourceEventBuildFront || ref.Callback != NativeSourceCallbackBuildFront || ref.CallbackOrdinal != 0 || ref.MatchCycle != 0 || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || ref.FrameStage != NativeSourceStageCallback || ref.FrameTurn < city.NativeEconomy.CreatedTurn || ref.FrameTurn > state.Phase.Turn || ref.PlayerRound < 1 || ref.EventSerial == 0 || ref.FrameGeneration == 0 || ref.FrameGeneration > h.Generation || b.CreateSerial <= ref.EventSerial || b.CreateSerial >= h.Events.NextSerial || !physicalBodyToken(b.EntryID) || !physicalBodyToken(b.UnitTypeID) || b.Cost < 1 || b.Cost > math.MaxInt32 || b.ZerosConsumed > 3 {
 		return ErrNativeSourceFrameUnavailable
 	}
-	cursor, err := nativeParticipantCursorFor(state, ref.Actor, r)
+	cursor, err := read.cursor(ref.Actor)
 	if err != nil {
 		return err
 	}

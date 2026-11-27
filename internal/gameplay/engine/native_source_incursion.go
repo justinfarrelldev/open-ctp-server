@@ -31,7 +31,7 @@ func (p *NativeDiplomaticIncursion) UnmarshalJSON(raw []byte) error {
 	*p = NativeDiplomaticIncursion(next)
 	return nil
 }
-func (scan *diplomaticCursorScan) validateIncursion(row NativeDiplomaticParticipant) error {
+func (scan *participantValidationRead) validateIncursion(row NativeDiplomaticParticipant) error {
 	s := *scan.state
 	p := row.Incursion
 	if p == nil {

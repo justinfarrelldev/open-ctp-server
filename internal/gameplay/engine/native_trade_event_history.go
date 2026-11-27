@@ -39,6 +39,12 @@ func (p *NativeTradeEventOutcome) UnmarshalJSON(raw []byte) error {
 }
 
 func validateNativeTradeEventOutcomes(s State, r *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &s, runtime: r}
+	return read.validateNativeTradeEventOutcomes()
+}
+
+func (read *participantValidationRead) validateNativeTradeEventOutcomes() error {
+	s, r := *read.state, read.runtime
 	if s.NativeTradeRoutes == nil || len(s.NativeTradeRoutes.EventOutcomes) == 0 {
 		return nil
 	}
@@ -109,7 +115,7 @@ func validateNativeTradeEventOutcomes(s State, r *rules.RuntimeRules) error {
 			}
 		}
 		ordinal, known := nativeSourceCallbackOrdinal(ref.EventKind, ref.Callback)
-		cursor, err := nativeParticipantCursorFor(s, ref.Actor, r)
+		cursor, err := read.cursor(ref.Actor)
 		if err != nil || cursor == nil || cursor.SourceRound == nil {
 			return ErrNativeSourceFrameUnavailable
 		}

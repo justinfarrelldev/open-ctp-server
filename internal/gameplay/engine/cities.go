@@ -4166,14 +4166,19 @@ func validateCityState(state State) error {
 }
 
 func validateCityStatePrepared(state State, prepared *stateValidationRules) error {
-	var nativeRuntime *rules.RuntimeRules
+	read := participantValidationRead{state: &state}
+	return read.validateCityStatePrepared(prepared)
+}
+
+func (read *participantValidationRead) validateCityStatePrepared(prepared *stateValidationRules) error {
+	state := *read.state
 	for _, city := range state.Cities {
 		if city.NativeEconomy != nil {
-			var err error
-			nativeRuntime, err = validationRuntime(state, prepared, false)
+			nativeRuntime, err := validationRuntime(state, prepared, false)
 			if err != nil {
 				return err
 			}
+			read = read.forRuntime(nativeRuntime)
 			break
 		}
 	}
@@ -4192,7 +4197,7 @@ func validateCityStatePrepared(state State, prepared *stateValidationRules) erro
 		if city.ID == "" || city.OwnerID == "" || city.TileID == "" {
 			return errors.New("city is invalid")
 		}
-		if err := validateNativeCityEconomy(state, city, nativeRuntime); err != nil {
+		if err := read.validateNativeCityEconomy(city); err != nil {
 			return err
 		}
 		if len(state.Tiles) > 0 {

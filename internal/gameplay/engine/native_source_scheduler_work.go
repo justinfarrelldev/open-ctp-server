@@ -238,7 +238,7 @@ func (v *nativeSchedulerReferenceValidator) readActorCursor() (*NativeParticipan
 	}
 	catalog := validationCatalogForRuntime(v.runtime)
 	catalog.verified = v.scanProgram
-	c, err := validatedParticipantCursorWithCatalog(v.state, v.actor, v.runtime, catalog)
+	c, err := validatedParticipantCursorWithCatalog(v.state, v.actor, v.runtime, &catalog)
 	if err == nil {
 		v.cursor = c
 	}
@@ -284,7 +284,16 @@ func validateNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules)
 	return scanNativeSourceSchedulerWork(state, runtime, nil)
 }
 func scanNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules, cursors *schedulerRowCursors) error {
-	program, err := runtime.NativeController.Program()
+	read := participantValidationRead{state: &state, runtime: runtime}
+	if cursors != nil {
+		*cursors = schedulerRowCursors{}
+	}
+	return read.scanNativeSourceSchedulerWork(cursors)
+}
+
+func (read *participantValidationRead) scanNativeSourceSchedulerWork(cursors *schedulerRowCursors) error {
+	state, runtime := *read.state, read.runtime
+	program, err := read.verifiedProgram()
 	if err != nil {
 		return err
 	}
@@ -316,6 +325,9 @@ func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedule
 	refs.scanProgram = catalog.program
 	refs.preparation = preparation
 	if cursors != nil {
+		if c := cursors[index]; c != nil && c.PlayerID == actor {
+			refs.cursor = c
+		}
 		defer func() { cursors[index] = refs.cursor }()
 	}
 	w := slot.Work

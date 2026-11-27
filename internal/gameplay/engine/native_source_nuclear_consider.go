@@ -30,7 +30,8 @@ func (p *NativeSourceNuclearState) UnmarshalJSON(raw []byte) error {
 	*p = NativeSourceNuclearState(v)
 	return nil
 }
-func validateNativeSourceNuclearState(state State, row NativeDiplomaticParticipant, runtime *rules.RuntimeRules) error {
+func (read *participantValidationRead) validateNativeSourceNuclearState(row NativeDiplomaticParticipant) error {
+	state, runtime := *read.state, read.runtime
 	p := row.Nuclear
 	if p == nil {
 		return nil
@@ -41,7 +42,7 @@ func validateNativeSourceNuclearState(state State, row NativeDiplomaticParticipa
 	if runtime == nil || runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 		return ErrNativeSourceFrameUnavailable
 	}
-	cursor, err := nativeParticipantCursorFor(state, row.PlayerID, runtime)
+	cursor, err := read.cursor(row.PlayerID)
 	if err != nil || cursor == nil || cursor.SourceRound == nil {
 		return ErrNativeSourceFrameUnavailable
 	}

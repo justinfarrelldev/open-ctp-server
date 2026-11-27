@@ -72,6 +72,12 @@ func validateNativeAllCitiesReferenceHistory(header *NativeSourceTurnState, runt
 	return nil
 }
 func validateNativeReadinessState(state State, nation Nation, runtime *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeReadinessState(nation)
+}
+
+func (read *participantValidationRead) validateNativeReadinessState(nation Nation) error {
+	state, runtime := *read.state, read.runtime
 	if nation.NativeEconomy == nil || nation.NativeEconomy.Readiness == nil {
 		return nil
 	}
@@ -81,7 +87,7 @@ func validateNativeReadinessState(state State, nation Nation, runtime *rules.Run
 	}
 	sourceClock := runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion
 	if sourceClock {
-		cursor, err := nativeParticipantCursorFor(state, p.OwnerID, runtime)
+		cursor, err := read.cursor(p.OwnerID)
 		if err != nil || cursor == nil || cursor.SourceRound == nil {
 			return ErrNativeSourceFrameUnavailable
 		}

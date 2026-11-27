@@ -208,52 +208,12 @@ func nativeValidationRuntime(s State, admitted []*rules.RuntimeRules) (*rules.Ru
 	return readOnlyRuntimeForState(s)
 }
 
-// Local to one read-only validation call. Resolve at the first consumer so
-// missing or malformed history is reported in the original check order.
-// Borrowed cursors do not escape the scan, including for foreign emitters.
-type diplomaticCursorScan struct {
-	state   *State
-	runtime *rules.RuntimeRules
-	actors  map[string]*NativeParticipantCursor
-}
-
-func (v *diplomaticCursorScan) cursor(actor string) (*NativeParticipantCursor, error) {
-	if c := v.actors[actor]; c != nil {
-		return c, nil
-	}
-	c, err := validatedParticipantCursor(*v.state, actor, v.runtime)
-	if err == nil && c != nil {
-		if v.actors == nil {
-			v.actors = make(map[string]*NativeParticipantCursor)
-		}
-		v.actors[actor] = c
-	}
-	return c, err
-}
-
 func validateNativeDiplomaticParticipants(s State, admitted ...*rules.RuntimeRules) error {
 	scan := participantScan(&s, admitted)
 	return scan.validateDiplomaticParticipants()
 }
 
-func participantScan(s *State, admitted []*rules.RuntimeRules) diplomaticCursorScan {
-	scan := diplomaticCursorScan{state: s}
-	if len(admitted) != 0 {
-		scan.runtime = admitted[0]
-	}
-	return scan
-}
-
-func (scan *diplomaticCursorScan) loadRuntime() error {
-	if scan.runtime != nil {
-		return nil
-	}
-	r, err := readOnlyRuntimeForState(*scan.state)
-	scan.runtime = r
-	return err
-}
-
-func (scan *diplomaticCursorScan) validateDiplomaticParticipants() error {
+func (scan *participantValidationRead) validateDiplomaticParticipants() error {
 	s := *scan.state
 	p := s.NativeDiplomacy
 	if p == nil {
@@ -269,7 +229,7 @@ func (scan *diplomaticCursorScan) validateDiplomaticParticipants() error {
 	if err := validateNativeGreetingBirth(s, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeDiplomaticWars(s, runtime); err != nil {
+	if err := scan.validateNativeDiplomaticWars(); err != nil {
 		return err
 	}
 	cohort, err := nativeDiplomaticParticipantCohort(s, runtime)
@@ -315,7 +275,7 @@ func (scan *diplomaticCursorScan) validateDiplomaticParticipants() error {
 			return err
 		}
 		if row.Negotiations != nil {
-			if err := validateNativeSourceNegotiations(s, row, runtime); err != nil {
+			if err := scan.validateNativeSourceNegotiations(row); err != nil {
 				return err
 			}
 		}
@@ -331,7 +291,7 @@ func (scan *diplomaticCursorScan) validateDiplomaticParticipants() error {
 		if err := validateNativeDiplomaticColdwarValues(row.Coldwar); err != nil {
 			return err
 		}
-		if err := validateNativeSourceNuclearState(s, row, runtime); err != nil {
+		if err := scan.validateNativeSourceNuclearState(row); err != nil {
 			return err
 		}
 		if err := scan.validateBeginCaches(row); err != nil {

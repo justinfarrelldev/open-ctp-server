@@ -79,7 +79,7 @@ func cloneNativeDiplomaticPolicyCandidates(p *NativeDiplomaticPolicyCandidates) 
 	out.LastDiplomaticSchedule = copyMapValue(p.LastDiplomaticSchedule)
 	return &out
 }
-func (scan *diplomaticCursorScan) validatePolicyCandidates(row NativeDiplomaticParticipant) error {
+func (scan *participantValidationRead) validatePolicyCandidates(row NativeDiplomaticParticipant) error {
 	p := row.PolicyCandidates
 	if p == nil {
 		return nil

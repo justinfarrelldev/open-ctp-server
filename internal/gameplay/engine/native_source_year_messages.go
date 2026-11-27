@@ -60,6 +60,12 @@ func (s *nativeSourceResolutionSession) sendNativeSourceYearWarning(ref NativeSo
 // The once flag outlives presentation retention. Only old states that have
 // not executed a due warning may omit it; do not reconstruct one on reload.
 func validateNativeSourceYearWarning(state State, runtime *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeSourceYearWarning()
+}
+
+func (read *participantValidationRead) validateNativeSourceYearWarning() error {
+	state, runtime := *read.state, read.runtime
 	warning := state.NativeSourceTurn.YearWarning
 	if state.Pollution == nil || state.Pollution.Native == nil || state.Pollution.Native.SourceEnd == nil || runtime.NativeTurnConstants == nil || runtime.NativeTurnConstants.NewYear == nil {
 		if warning != nil {
@@ -86,7 +92,7 @@ func validateNativeSourceYearWarning(state State, runtime *rules.RuntimeRules) e
 	} else if warning.FrameGeneration >= end.FrameGeneration || warning.EventSerial >= end.EventSerial {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := validateNativeSourceYearHistory(state, *warning, runtime); err != nil {
+	if err := read.validateNativeSourceYearHistory(*warning); err != nil {
 		return err
 	}
 	warnYear, known := nativeYearAtSourceRound(runtime.Calendar, warning.PlayerRound)

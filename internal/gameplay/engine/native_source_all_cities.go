@@ -34,6 +34,12 @@ func (p *NativeAllCitiesState) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func validateNativeAllCitiesState(state State, nation Nation, r *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: r}
+	return read.validateNativeAllCitiesState(nation)
+}
+
+func (read *participantValidationRead) validateNativeAllCitiesState(nation Nation) error {
+	state, r := *read.state, read.runtime
 	if nation.NativeEconomy == nil || nation.NativeEconomy.AllCities == nil {
 		return nil
 	}
@@ -42,7 +48,7 @@ func validateNativeAllCitiesState(state State, nation Nation, r *rules.RuntimeRu
 	}
 	p := nation.NativeEconomy.AllCities
 	ref := p.Begin
-	cursor, err := nativeParticipantCursorFor(state, nation.NativeEconomy.OwnerID, r)
+	cursor, err := read.cursor(nation.NativeEconomy.OwnerID)
 	if err != nil || cursor == nil || cursor.SourceRound == nil {
 		return ErrNativeSourceFrameUnavailable
 	}

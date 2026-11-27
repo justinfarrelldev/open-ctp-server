@@ -184,10 +184,12 @@ func InitializeNativeEconomyPlayer(state *State, actor string) error {
 }
 
 func validateNativeNationEconomy(state State, nation Nation, runtime *rules.RuntimeRules) error {
-	return validateNativeNationEconomyPrepared(state, nation, runtime, nil)
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeNationEconomyPrepared(nation, nil)
 }
 
-func validateNativeNationEconomyPrepared(state State, nation Nation, runtime *rules.RuntimeRules, prepared *stateValidationRules) error {
+func (read *participantValidationRead) validateNativeNationEconomyPrepared(nation Nation, prepared *stateValidationRules) error {
+	state, runtime := *read.state, read.runtime
 	p := nation.NativeEconomy
 	if p == nil {
 		return nil
@@ -198,6 +200,7 @@ func validateNativeNationEconomyPrepared(state State, nation Nation, runtime *ru
 		if err != nil {
 			return err
 		}
+		read.runtime = runtime
 	}
 	if runtime == nil || runtime.NativeEconomy == nil || runtime.NativeEconomy.Version != rules.NativeEconomyVersionV2 || p.Version != rules.NativeEconomyVersionV2 || p.RulesHash != state.Rules.ContentHash || p.NationID != nation.ID || p.CreatedTurn < 0 || p.Turn < p.CreatedTurn || p.Turn > state.Phase.Turn {
 		return fmt.Errorf("invalid/unpinned native player cache")
@@ -206,7 +209,7 @@ func validateNativeNationEconomyPrepared(state State, nation Nation, runtime *ru
 	if !known || player.NationID != nation.ID {
 		return fmt.Errorf("native player cache owner mismatch")
 	}
-	if err := validateNativePlayerTurnFlags(state, p.OwnerID, p.TurnFlags, runtime); err != nil {
+	if err := read.validateNativePlayerTurnFlags(p.OwnerID, p.TurnFlags); err != nil {
 		return err
 	}
 	for _, value := range []float64{p.RawHomeDefeat, p.RawOverseasDefeat} {
@@ -235,10 +238,10 @@ func validateNativeNationEconomyPrepared(state State, nation Nation, runtime *ru
 	if err := validateNativeAdvanceKnowledge(nation, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeGoldStats(state, nation, runtime); err != nil {
+	if err := read.validateNativeGoldStats(nation); err != nil {
 		return err
 	}
-	if err := validateNativeReadinessState(state, nation, runtime); err != nil {
+	if err := read.validateNativeReadinessState(nation); err != nil {
 		return err
 	}
 	if p.Gaia != nil && !nativeGaiaProfileEnabled(runtime) {
@@ -247,10 +250,10 @@ func validateNativeNationEconomyPrepared(state State, nation Nation, runtime *ru
 	if err := validateNativeGaiaControllerState(p.Gaia); err != nil {
 		return err
 	}
-	if err := validateNativeAllCitiesState(state, nation, runtime); err != nil {
+	if err := read.validateNativeAllCitiesState(nation); err != nil {
 		return err
 	}
-	if err := validateNativeGovernmentTransitionPrepared(state, nation, prepared); err != nil {
+	if err := read.validateNativeGovernmentTransitionPrepared(nation, prepared); err != nil {
 		return err
 	}
 	if err := validateNativeLegacyAgreementsPrepared(state, nation, prepared); err != nil {
@@ -259,13 +262,13 @@ func validateNativeNationEconomyPrepared(state State, nation Nation, runtime *ru
 	if err := validateNativeTerrainWork(state, nation); err != nil {
 		return err
 	}
-	if err := validateNativeSourceRevolt(state, nation, runtime); err != nil {
+	if err := read.validateNativeSourceRevolt(nation); err != nil {
 		return err
 	}
-	if err := validateNativeSourceSupport(state, nation, runtime); err != nil {
+	if err := read.validateNativeSourceSupport(nation); err != nil {
 		return err
 	}
-	if err := validateNativeSourceProduction(state, nation, runtime); err != nil {
+	if err := read.validateNativeSourceProduction(nation); err != nil {
 		return err
 	}
 	if err := validateNativePlayerCapital(state, nation, runtime); err != nil {

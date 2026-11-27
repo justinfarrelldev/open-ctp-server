@@ -313,6 +313,12 @@ func validateNativeTradePoolState(state State, admitted ...*rules.RuntimeRules) 
 	if err != nil {
 		return err
 	}
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeTradePoolState()
+}
+
+func (read *participantValidationRead) validateNativeTradePoolState() error {
+	state, runtime := *read.state, read.runtime
 	if err := validateNativeTradePool(state, runtime); err != nil {
 		return err
 	}
@@ -322,5 +328,5 @@ func validateNativeTradePoolState(state State, admitted ...*rules.RuntimeRules) 
 	if err := validateNativeRouteLifecycle(state, runtime); err != nil {
 		return err
 	}
-	return validateNativeTradeEventOutcomes(state, runtime)
+	return read.validateNativeTradeEventOutcomes()
 }

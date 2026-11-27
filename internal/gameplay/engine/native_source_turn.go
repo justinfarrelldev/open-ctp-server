@@ -104,6 +104,12 @@ func nativeSourceTurnSelected(runtime *rules.RuntimeRules) bool {
 	return runtime != nil && runtime.NativeTurnLifecycleVersion == rules.NativeTurnLifecycleVersion
 }
 func validateNativeSourceTurn(state State, runtime *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeSourceTurn()
+}
+
+func (read *participantValidationRead) validateNativeSourceTurn() error {
+	state, runtime := *read.state, read.runtime
 	p := state.NativeSourceTurn
 	// UNKNOWN is valid during the genuine pre-unit constructor. Execution/getters
 	// still reject it; old saves cannot initialize a source frame from snapshots.
@@ -116,18 +122,25 @@ func validateNativeSourceTurn(state State, runtime *rules.RuntimeRules) error {
 		if err != nil {
 			return err
 		}
+		read.runtime = runtime
 	}
-	if err := validateNativeSourceTurnBeforeScheduler(state, runtime); err != nil {
+	if err := read.validateNativeSourceTurnBeforeScheduler(); err != nil {
 		return err
 	}
-	if err := validateNativeSourceSchedulerState(state, runtime); err != nil {
+	if err := read.validateNativeSourceSchedulerState(); err != nil {
 		return err
 	}
-	return validateNativeSourceTurnAfterScheduler(state, runtime)
+	return read.validateNativeSourceTurnAfterScheduler()
 }
 
 // Keep the original diagnostic order in full and private incremental checks.
 func validateNativeSourceTurnBeforeScheduler(state State, runtime *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeSourceTurnBeforeScheduler()
+}
+
+func (read *participantValidationRead) validateNativeSourceTurnBeforeScheduler() error {
+	state, runtime := *read.state, read.runtime
 	p := state.NativeSourceTurn
 	if !nativeSourceTurnSelected(runtime) || p.Version != rules.NativeTurnLifecycleVersion || p.RulesHash != state.Rules.ContentHash || p.Turn != state.Phase.Turn || p.Turn < 1 || p.Generation == 0 || p.EnteredRevision < 0 || p.EnteredRevision > state.Revision || p.EnteredSequence < 0 || p.EnteredSequence > state.EventSequence {
 		return fmt.Errorf("invalid native actual source frame header/frontier")
@@ -175,23 +188,29 @@ func validateNativeSourceTurnBeforeScheduler(state State, runtime *rules.Runtime
 	if err != nil || birth == nil || birth.BirthTurn > p.Turn || birth.BirthRevision > p.EnteredRevision || birth.BirthSequence > p.EnteredSequence {
 		return fmt.Errorf("native source frame lacks actual participant birth")
 	}
-	if err := validateNativeSourceDirector(state, runtime); err != nil {
+	if err := read.validateNativeSourceDirector(); err != nil {
 		return err
 	}
 	return nil
 }
 
 func validateNativeSourceTurnAfterScheduler(state State, runtime *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeSourceTurnAfterScheduler()
+}
+
+func (read *participantValidationRead) validateNativeSourceTurnAfterScheduler() error {
+	state, runtime := *read.state, read.runtime
 	if err := validateNativeSourceEmpireBounds(state, runtime); err != nil {
 		return err
 	}
 	if err := validateNativeSourceWormhole(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeSourceEvents(state, runtime); err != nil {
+	if err := read.validateNativeSourceEvents(); err != nil {
 		return err
 	}
-	return validateNativeSourceYearWarning(state, runtime)
+	return read.validateNativeSourceYearWarning()
 }
 func InitializeNativeSourceTurn(state *State) error {
 	return InitializeNativeSourceTurnWithOptions(context.Background(), state, NativeSourceTurnOptions{})

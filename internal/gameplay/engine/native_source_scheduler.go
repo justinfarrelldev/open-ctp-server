@@ -157,6 +157,12 @@ func (read schedulerInputRead) check(ctx context.Context, state State, r *rules.
 }
 
 func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &s, runtime: r}
+	return read.validateNativeSourceSchedulerState()
+}
+
+func (read *participantValidationRead) validateNativeSourceSchedulerState() error {
+	s, r := *read.state, read.runtime
 	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Scheduler == nil {
 		return nil
 	}
@@ -197,10 +203,21 @@ func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
 		return err
 	}
 	var cursors schedulerRowCursors
-	if err := scanNativeSourceSchedulerWork(s, r, &cursors); err != nil {
+	// Publish only indexed borrows to parallel readers; never share a writable actor map.
+	for _, player := range s.Players {
+		if i := player.NativeIndex; i != nil && *i >= 0 && *i < len(cursors) {
+			cursors[*i] = read.actors[player.ID]
+		}
+	}
+	if err := read.scanNativeSourceSchedulerWork(&cursors); err != nil {
 		return err
 	}
-	return validateNativeSchedulerGoalRows(s, r, &cursors)
+	for _, c := range cursors {
+		if c != nil {
+			read.remember(c)
+		}
+	}
+	return read.validateNativeSchedulerGoalRows(&cursors)
 }
 
 // A scheduler has bounded live goals, but its lifetime counter need not
@@ -230,8 +247,14 @@ func (s *sourceGoalSequenceSet) add(id uint64) bool {
 }
 
 func validateNativeSchedulerGoalRows(s State, r *rules.RuntimeRules, cursors *schedulerRowCursors) error {
+	read := participantValidationRead{state: &s, runtime: r}
+	return read.validateNativeSchedulerGoalRows(cursors)
+}
+
+func (read *participantValidationRead) validateNativeSchedulerGoalRows(cursors *schedulerRowCursors) error {
+	s := *read.state
 	p := s.NativeSourceTurn.Scheduler
-	program, err := r.NativeController.Program()
+	program, err := read.verifiedProgram()
 	if err != nil {
 		return err
 	}
@@ -332,7 +355,7 @@ func validateNativeSchedulerGoalRows(s State, r *rules.RuntimeRules, cursors *sc
 					return fmt.Errorf("native source goal assigned to another source slot")
 				}
 				if cursor == nil || cursor.PlayerID != ref.Actor {
-					cursor, err = validatedParticipantCursor(s, ref.Actor, r)
+					cursor, err = read.cursor(ref.Actor)
 					if err != nil {
 						return ErrNativeSourceFrameUnavailable
 					}

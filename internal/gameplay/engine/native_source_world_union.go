@@ -37,7 +37,7 @@ func cloneNativeDiplomaticWorldUnion(p *NativeDiplomaticWorldUnion) *NativeDiplo
 	out.LastCheck = copyMapValue(p.LastCheck)
 	return &out
 }
-func (scan *diplomaticCursorScan) validateWorldUnion(row NativeDiplomaticParticipant) error {
+func (scan *participantValidationRead) validateWorldUnion(row NativeDiplomaticParticipant) error {
 	runtime := scan.runtime
 	p := row.WorldUnion
 	if p == nil {

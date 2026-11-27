@@ -160,6 +160,12 @@ func extendBornNativeDiplomaticWars(s State, old *NativeDiplomaticWarHistory, ac
 	return next, nil
 }
 func validateNativeDiplomaticWars(s State, r *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &s, runtime: r}
+	return read.validateNativeDiplomaticWars()
+}
+
+func (read *participantValidationRead) validateNativeDiplomaticWars() error {
+	s, r := *read.state, read.runtime
 	if s.NativeDiplomacy == nil || s.NativeDiplomacy.Wars == nil {
 		return nil
 	}
@@ -175,7 +181,7 @@ func validateNativeDiplomaticWars(s State, r *rules.RuntimeRules) error {
 	if len(expected) != len(p.Pairs) {
 		return fmt.Errorf("incomplete source war pair cohort")
 	}
-	checkDate := func(d NativeSourceWarDate) error { return validateNativeSourceDiplomaticDate(s, r, d) }
+	checkDate := func(d NativeSourceWarDate) error { return read.validateNativeSourceDiplomaticDate(d) }
 	for n, row := range p.Pairs {
 		if row.A != expected[n].A || row.B != expected[n].B {
 			return fmt.Errorf("source war pair order rebound")

@@ -177,10 +177,12 @@ func (s *nativeSourceResolutionSession) runGovernmentBeginEvent() error {
 }
 
 func validateNativeGovernmentTransition(s State, n Nation) error {
-	return validateNativeGovernmentTransitionPrepared(s, n, nil)
+	read := participantValidationRead{state: &s}
+	return read.validateNativeGovernmentTransitionPrepared(n, nil)
 }
 
-func validateNativeGovernmentTransitionPrepared(s State, n Nation, prepared *stateValidationRules) error {
+func (read *participantValidationRead) validateNativeGovernmentTransitionPrepared(n Nation, prepared *stateValidationRules) error {
+	s := *read.state
 	if n.NativeEconomy == nil || n.NativeEconomy.GovernmentTransition == nil {
 		return nil
 	}
@@ -199,7 +201,7 @@ func validateNativeGovernmentTransitionPrepared(s State, n Nation, prepared *sta
 	// flag. Scheduling writers may update the target without changing it.
 	if p.LastBegin != nil {
 		ref := p.LastBegin
-		cursor, err := nativeParticipantCursorFor(s, p.OwnerID, r)
+		cursor, err := read.forRuntime(r).cursor(p.OwnerID)
 		if err != nil || cursor == nil || cursor.SourceRound == nil {
 			return ErrNativeSourceFrameUnavailable
 		}

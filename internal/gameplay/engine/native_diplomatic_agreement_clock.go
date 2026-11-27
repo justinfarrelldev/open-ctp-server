@@ -74,6 +74,12 @@ func closeNativeSourceAgreementClock(s State, p *NativeSourceAgreementClock) (*N
 	return next, nil
 }
 func validateNativeSourceDiplomaticDate(s State, r *rules.RuntimeRules, d NativeSourceWarDate) error {
+	read := participantValidationRead{state: &s, runtime: r}
+	return read.validateNativeSourceDiplomaticDate(d)
+}
+
+func (read *participantValidationRead) validateNativeSourceDiplomaticDate(d NativeSourceWarDate) error {
+	s, r := *read.state, read.runtime
 	p := s.NativeDiplomacy
 	if !nativeDiplomaticParticipantSelected(r) || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || p == nil || p.Version != rules.NativeDiplomaticParticipantVersion || p.RulesHash != s.Rules.ContentHash || s.DiplomaticProtocol == nil || p.GameID != s.DiplomaticProtocol.GameID || p.CatalogHash != s.DiplomaticProtocol.CatalogHash || s.NativeSourceTurn == nil || s.NativeSourceTurn.Events == nil {
 		return ErrNativeSourceFrameUnavailable
@@ -81,24 +87,29 @@ func validateNativeSourceDiplomaticDate(s State, r *rules.RuntimeRules, d Native
 	if d.Round < 1 || d.EventSerial == 0 || d.EventSerial >= s.NativeSourceTurn.Events.NextSerial || d.FrameGeneration == 0 || d.FrameGeneration > s.NativeSourceTurn.Generation || d.Revision < 0 || d.Revision > s.Revision || d.Sequence < 0 || d.Sequence > s.EventSequence {
 		return fmt.Errorf("source diplomatic date outside actual frontier")
 	}
-	cursor, err := nativeParticipantCursorFor(s, d.SelectedActor, r)
+	cursor, err := read.cursor(d.SelectedActor)
 	if err != nil || cursor == nil || cursor.SourceRound == nil || d.Round > *cursor.SourceRound {
 		return ErrNativeSourceFrameUnavailable
 	}
 	return nil
 }
 func validateNativeSourceAgreementClock(s State, r *rules.RuntimeRules, p *NativeSourceAgreementClock, ended bool) error {
+	read := participantValidationRead{state: &s, runtime: r}
+	return read.validateNativeSourceAgreementClock(p, ended)
+}
+
+func (read *participantValidationRead) validateNativeSourceAgreementClock(p *NativeSourceAgreementClock, ended bool) error {
 	if p == nil {
 		return nil
 	}
 	if p.Version != NativeDiplomaticAgreementClockVersion || ended != (p.End != nil) {
 		return fmt.Errorf("source agreement clock disagrees with actual ended state")
 	}
-	if err := validateNativeSourceDiplomaticDate(s, r, p.Start); err != nil {
+	if err := read.validateNativeSourceDiplomaticDate(p.Start); err != nil {
 		return err
 	}
 	if p.End != nil {
-		if err := validateNativeSourceDiplomaticDate(s, r, *p.End); err != nil {
+		if err := read.validateNativeSourceDiplomaticDate(*p.End); err != nil {
 			return err
 		}
 		if p.End.Round < p.Start.Round || p.End.Revision < p.Start.Revision || p.End.Sequence < p.Start.Sequence || p.End.FrameGeneration < p.Start.FrameGeneration {

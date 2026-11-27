@@ -93,21 +93,22 @@ func cloneNativeSourceDirector(p *NativeSourceDirectorState) *NativeSourceDirect
 	next.Held = copyMapValue(p.Held)
 	return &next
 }
-func validateNativeSourceNegotiations(state State, row NativeDiplomaticParticipant, runtime *rules.RuntimeRules) error {
+func (read *participantValidationRead) validateNativeSourceNegotiations(row NativeDiplomaticParticipant) error {
 	n := row.Negotiations
 	if n == nil {
 		return nil
 	}
 	if n.Traversal != nil {
-		return validateNativeNegotiationTraversal(state, row, runtime)
+		return read.validateNativeNegotiationTraversal(row)
 	}
 	if n.OutstandingProposals != 0 {
 		return fmt.Errorf("positive outstanding proposal writers unavailable")
 	}
-	return validateNativeNegotiationReference(state, n.Callback, row.PlayerID, runtime)
+	return read.validateNativeNegotiationReference(n.Callback, row.PlayerID)
 }
-func validateNativeNegotiationReference(state State, ref NativeSourceCallbackReference, actor string, runtime *rules.RuntimeRules) error {
-	cursor, err := nativeParticipantCursorFor(state, actor, runtime)
+func (read *participantValidationRead) validateNativeNegotiationReference(ref NativeSourceCallbackReference, actor string) error {
+	state, runtime := *read.state, read.runtime
+	cursor, err := read.cursor(actor)
 	if err != nil {
 		return err
 	}
@@ -130,6 +131,12 @@ func validateNativeNegotiationReference(state State, ref NativeSourceCallbackRef
 	return nil
 }
 func validateNativeSourceDirector(state State, runtime *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeSourceDirector()
+}
+
+func (read *participantValidationRead) validateNativeSourceDirector() error {
+	state, runtime := *read.state, read.runtime
 	if state.NativeSourceTurn == nil || state.NativeSourceTurn.Director == nil {
 		return nil
 	}
@@ -159,7 +166,7 @@ func validateNativeSourceDirector(state State, runtime *rules.RuntimeRules) erro
 			return fmt.Errorf("Director pending count lost actual army execution events")
 		}
 	}
-	if err := validateNativeSourceDirectorEnd(state, runtime); err != nil {
+	if err := read.validateNativeSourceDirectorEnd(); err != nil {
 		return err
 	}
 	for _, a := range d.Queue {
@@ -193,7 +200,7 @@ func validateNativeSourceDirector(state State, runtime *rules.RuntimeRules) erro
 	}
 	seen := map[uint64]bool{}
 	for _, a := range actions {
-		if err := validateNativeNegotiationReference(state, a.Cause, a.Actor, runtime); err != nil {
+		if err := read.validateNativeNegotiationReference(a.Cause, a.Actor); err != nil {
 			return err
 		}
 		if a.Actor != state.NativeSourceTurn.Events.SelectedActor || seen[a.Cause.EventSerial] {

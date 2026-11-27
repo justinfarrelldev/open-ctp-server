@@ -168,6 +168,12 @@ func validateNativeCityEconomyIdentity(state State, city City, runtime *rules.Ru
 	return nil
 }
 func validateNativeCityEconomy(state State, city City, runtime *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeCityEconomy(city)
+}
+
+func (read *participantValidationRead) validateNativeCityEconomy(city City) error {
+	state, runtime := *read.state, read.runtime
 	p := city.NativeEconomy
 	if p == nil {
 		return nil
@@ -219,13 +225,13 @@ func validateNativeCityEconomy(state State, city City, runtime *rules.RuntimeRul
 	if err := validateNativeCapitalCost(state, city); err != nil {
 		return err
 	}
-	if err := validateNativeCityPreProduction(state, city, runtime); err != nil {
+	if err := read.validateNativeCityPreProduction(city); err != nil {
 		return err
 	}
-	if err := validateNativeSourceCityCollection(state, city, runtime); err != nil {
+	if err := read.validateNativeSourceCityCollection(city); err != nil {
 		return err
 	}
-	if err := validateNativeCityTurnState(state, city, runtime); err != nil {
+	if err := read.validateNativeCityTurnState(city); err != nil {
 		return err
 	}
 	return validateNativeCityEcology(state, city)

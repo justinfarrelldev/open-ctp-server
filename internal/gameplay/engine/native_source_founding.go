@@ -82,6 +82,12 @@ func queueNativeSourceFounding(ctx context.Context, state *State, actor string, 
 }
 
 func validateNativeSourceFounding(state State, r *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: r}
+	return read.validateNativeSourceFounding()
+}
+
+func (read *participantValidationRead) validateNativeSourceFounding() error {
+	state, r := *read.state, read.runtime
 	h := state.NativeSourceTurn
 	if h == nil || h.Events == nil {
 		return nil
@@ -104,7 +110,7 @@ func validateNativeSourceFounding(state State, r *rules.RuntimeRules) error {
 	if name, err := normalizedCityName(p.Payload.Name); err != nil || name != p.Payload.Name {
 		return ErrNativeSourceFrameUnavailable
 	}
-	cursor, err := nativeParticipantCursorFor(state, p.Actor, r)
+	cursor, err := read.cursor(p.Actor)
 	if err != nil || cursor == nil || cursor.SourceRound == nil || p.PlayerRound > *cursor.SourceRound {
 		return ErrNativeSourceFrameUnavailable
 	}

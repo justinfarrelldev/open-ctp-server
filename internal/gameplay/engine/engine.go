@@ -1621,12 +1621,13 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	prepared := stateValidationRules{pin: state.Rules}
 	if runtime != nil {
 		prepared.runtime, prepared.loaded = *runtime, true
+		runtime = &prepared.runtime
 	}
 	if err := validateProductionBaselines(state, &prepared); err != nil {
 		return err
 	}
-	// Both roster validators inspect this same world without an intervening writer.
-	participants := diplomaticCursorScan{state: &state, runtime: runtime}
+	// Historical receipts share one synchronous read; each still checks its own binding.
+	participants := participantValidationRead{state: &state, runtime: runtime}
 	if err := participants.validateDiplomaticParticipants(); err != nil {
 		return err
 	}
@@ -1645,7 +1646,10 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	if err != nil {
 		return err
 	}
-	if err := validateNativeTradePoolState(state, runtime); err != nil {
+	if err := participants.loadRuntime(); err != nil {
+		return err
+	}
+	if err := participants.validateNativeTradePoolState(); err != nil {
 		return err
 	}
 	if err := validateNativeUnitMovementState(state, runtime); err != nil {
@@ -1654,7 +1658,7 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	if err := validateNativeUnitHealthState(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeSourceTurn(state, runtime); err != nil {
+	if err := participants.validateNativeSourceTurn(); err != nil {
 		return err
 	}
 	if d := state.Policy.Deadline; d != nil && d.PlanningTurn != 0 && (d.PlanningTurn != state.Phase.Turn || !nativePlanningStage(state) || !nativeMixedPlanning(state) || nextNativePlanningHuman(state) != d.PlayerID || state.Phase.ResolutionLocked) {
@@ -1675,7 +1679,7 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 		return err
 	}
 	for _, army := range state.Armies {
-		if err := validateNativeSourceEntrench(state, army, runtime); err != nil {
+		if err := participants.validateNativeSourceEntrench(army); err != nil {
 			return err
 		}
 	}
@@ -1799,7 +1803,7 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 			return errors.New("tile pollution must be nonnegative")
 		}
 	}
-	if err := validateNativeWorldEcologyCache(state, runtime); err != nil {
+	if err := participants.validateNativeWorldEcologyCache(); err != nil {
 		return err
 	}
 	if state.Pollution != nil {
@@ -1827,7 +1831,7 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 		}
 	}
 	for _, nation := range state.Nations {
-		if err := validateNativeNationEconomyPrepared(state, nation, runtime, &prepared); err != nil {
+		if err := participants.validateNativeNationEconomyPrepared(nation, &prepared); err != nil {
 			return err
 		}
 		if name, err := rules.NormalizeLeaderName(nation.LeaderName); err != nil || name != nation.LeaderName {
@@ -1869,7 +1873,7 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	if err := validateUnitState(state); err != nil {
 		return err
 	}
-	if err := validateCityStatePrepared(state, &prepared); err != nil {
+	if err := participants.validateCityStatePrepared(&prepared); err != nil {
 		return err
 	}
 	if err := validateCityTerritory(state); err != nil {
@@ -1899,7 +1903,7 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	if state.Terminal.Ended != (state.Terminal.Reason != "" && state.Terminal.WinningPlayerID != "") {
 		return errors.New("terminal state must have complete metadata exactly when ended")
 	}
-	if err := validateNativeSourceScoreState(state, runtime); err != nil {
+	if err := participants.validateNativeSourceScoreState(); err != nil {
 		return err
 	}
 	if err := validateNativeWorldUnionTerminal(state, runtime); err != nil {

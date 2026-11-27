@@ -61,6 +61,12 @@ func (p *NativeSourceCityCollection) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func validateNativeSourceCityCollection(state State, city City, r *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: r}
+	return read.validateNativeSourceCityCollection(city)
+}
+
+func (read *participantValidationRead) validateNativeSourceCityCollection(city City) error {
+	state, r := *read.state, read.runtime
 	if city.NativeEconomy == nil {
 		return nil
 	}
@@ -80,7 +86,7 @@ func validateNativeSourceCityCollection(state State, city City, r *rules.Runtime
 			return ErrNativeEconomyUnavailable
 		}
 	}
-	cursor, err := nativeParticipantCursorFor(state, ref.Actor, r)
+	cursor, err := read.cursor(ref.Actor)
 	if err != nil {
 		return err
 	}

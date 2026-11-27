@@ -117,7 +117,7 @@ func cloneNativeDiplomaticBeginCaches(p *NativeDiplomaticBeginCaches) *NativeDip
 	}
 	return &out
 }
-func (scan *diplomaticCursorScan) validateBeginCaches(row NativeDiplomaticParticipant) error {
+func (scan *participantValidationRead) validateBeginCaches(row NativeDiplomaticParticipant) error {
 	caches := row.BeginCaches
 	if caches == nil {
 		return nil

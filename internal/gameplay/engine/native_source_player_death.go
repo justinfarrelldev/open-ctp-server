@@ -304,7 +304,8 @@ func nativeSourceSoleSurvivor(state State) string {
 	return winner
 }
 
-func validateNativePlayerDeaths(state State, runtime *rules.RuntimeRules) error {
+func (read *participantValidationRead) validateNativePlayerDeaths() error {
+	state := *read.state
 	h := state.NativeSourceTurn
 	for _, p := range state.Players {
 		n := nationForID(&state, p.NationID)
@@ -344,19 +345,20 @@ func validateNativePlayerDeaths(state State, runtime *rules.RuntimeRules) error 
 			continue
 		}
 		ref := d.Removed
-		if p.Lifecycle != PlayerLeft || p.TakeoverPending || nationHasAssets(state, p) || slices.Contains(state.Phase.ActivePlayerOrder, p.ID) || ref.FrameTurn < d.Turn || ref.FrameGeneration <= d.Generation || !validNativeDeadPlayersReference(state, runtime, *ref) {
+		if p.Lifecycle != PlayerLeft || p.TakeoverPending || nationHasAssets(state, p) || slices.Contains(state.Phase.ActivePlayerOrder, p.ID) || ref.FrameTurn < d.Turn || ref.FrameGeneration <= d.Generation || !read.validNativeDeadPlayersReference(*ref) {
 			return ErrNativeSourceFrameUnavailable
 		}
 	}
 	return nil
 }
 
-func validNativeDeadPlayersReference(state State, r *rules.RuntimeRules, ref NativeSourceCallbackReference) bool {
+func (read *participantValidationRead) validNativeDeadPlayersReference(ref NativeSourceCallbackReference) bool {
+	state, r := *read.state, read.runtime
 	h := state.NativeSourceTurn
 	if h == nil || h.Events == nil || r == nil || r.NativeController == nil || ref.SubjectID != "" || ref.Actor != ref.EventActor || ref.Version != rules.NativeSourceEventsVersion || ref.RulesHash != state.Rules.ContentHash || ref.ProgramHash != r.NativeController.CatalogHash || ref.FrameStage != NativeSourceStageCallback || ref.EventKind != NativeSourceEventEndTurn || ref.Callback != NativeSourceCallbackRemoveDeadPlayers || ref.CallbackOrdinal != 1 || ref.MatchCycle != 0 || ref.FrameTurn < 1 || ref.FrameTurn > h.Turn || ref.FrameGeneration == 0 || ref.FrameGeneration >= h.Generation || ref.EventSerial == 0 || ref.EventSerial >= h.Events.NextSerial {
 		return false
 	}
-	cursor, err := nativeParticipantCursorFor(state, ref.Actor, r)
+	cursor, err := read.cursor(ref.Actor)
 	return err == nil && cursor != nil && cursor.SourceRound != nil && ref.NativeIdentityHash == cursor.NativeIdentityHash && ref.PlayerRound > 0 && ref.PlayerRound <= *cursor.SourceRound && ref.ParticipantInvocation > 0 && ref.ParticipantInvocation <= cursor.Invocation
 }
 

@@ -54,7 +54,7 @@ func cloneNativeDiplomaticPlayerRequests(p *NativeDiplomaticPlayerRequests) *Nat
 	return &next
 }
 
-func (scan *diplomaticCursorScan) validatePlayerRequests(row NativeDiplomaticParticipant) error {
+func (scan *participantValidationRead) validatePlayerRequests(row NativeDiplomaticParticipant) error {
 	s := scan.state
 	p := row.PlayerRequests
 	if p == nil {

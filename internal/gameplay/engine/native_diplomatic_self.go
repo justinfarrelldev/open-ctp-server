@@ -48,7 +48,7 @@ func cloneNativeDiplomaticSelf(p *NativeDiplomaticSelf) *NativeDiplomaticSelf {
 	out.LastInfluence = copyMapValue(p.LastInfluence)
 	return &out
 }
-func (scan *diplomaticCursorScan) validateSelf(row NativeDiplomaticParticipant) error {
+func (scan *participantValidationRead) validateSelf(row NativeDiplomaticParticipant) error {
 	p := row.Self
 	if p == nil {
 		return nil

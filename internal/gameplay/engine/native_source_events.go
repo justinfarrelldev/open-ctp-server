@@ -521,6 +521,12 @@ func nativeSourceCallbackOrdinal(event NativeSourceEventKind, callback NativeSou
 	return 0, false
 }
 func validateNativeSourceEvents(state State, runtime *rules.RuntimeRules) error {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.validateNativeSourceEvents()
+}
+
+func (read *participantValidationRead) validateNativeSourceEvents() error {
+	state, runtime := *read.state, read.runtime
 	if state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return nil
 	}
@@ -534,7 +540,7 @@ func validateNativeSourceEvents(state State, runtime *rules.RuntimeRules) error 
 	if err := validateNativeSourceCellCombat(state, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeSourceFounding(state, runtime); err != nil {
+	if err := read.validateNativeSourceFounding(); err != nil {
 		return err
 	}
 	switch p.Pause {
@@ -826,26 +832,33 @@ func currentSourceReferenceAndRules(state State, actor string, required NativeSo
 	if err != nil {
 		return zero, nil, err
 	}
-	if err := validateNativeSourceTurn(state, runtime); err != nil {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	if err := read.validateNativeSourceTurn(); err != nil {
 		return zero, nil, err
 	}
-	ref, err := callbackReferenceForValidatedTurn(state, actor, required, runtime)
+	ref, err := read.callbackReferenceForValidatedTurn(actor, required)
 	return ref, runtime, err
 }
 
 // Mechanical binding after complete turn validation, with no intervening writes.
 func callbackReferenceForValidatedTurn(state State, actor string, required NativeSourceCallbackKind, runtime *rules.RuntimeRules) (NativeSourceCallbackReference, error) {
+	read := participantValidationRead{state: &state, runtime: runtime}
+	return read.callbackReferenceForValidatedTurn(actor, required)
+}
+
+func (read *participantValidationRead) callbackReferenceForValidatedTurn(actor string, required NativeSourceCallbackKind) (NativeSourceCallbackReference, error) {
+	state, runtime := *read.state, read.runtime
 	var zero NativeSourceCallbackReference
 	p := state.NativeSourceTurn.Events
 	current := p.Current
 	if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || current == nil || required == "" || current.Callback != required || p.SelectedActor != actor || p.Pause == NativeSourcePauseAwaitOutcome || state.NativeSourceTurn.Stage != NativeSourceStageCallback || state.NativeSourceTurn.Actor != actor || state.NativeSourceTurn.Generation != current.CallbackFrameGeneration {
 		return zero, ErrNativeSourceFrameUnavailable
 	}
-	frontier, present, err := nativeParticipantFrontierFor(state, actor, runtime)
+	frontier, present, err := read.frontier(actor)
 	if err != nil || !present || !frontier.hasRound {
 		return zero, ErrNativeSourceFrameUnavailable
 	}
-	program, err := runtime.NativeController.Program()
+	program, err := read.verifiedProgram()
 	if err != nil {
 		return zero, err
 	}
