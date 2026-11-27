@@ -3007,7 +3007,7 @@
     },
     {
       "path": "internal/gameplay/engine/published_batch_snapshot.go",
-      "sha256": "91a9e9b261d1561d3d6a6438eda4843a801b78049882481d5287958b38b9a05d"
+      "sha256": "a79afd26a0a49404fd9ed6b4e170b2dc87d3789e0eba4a768deaf0ddef7462b1"
     },
     {
       "path": "internal/gameplay/engine/queue.go",
@@ -3887,7 +3887,7 @@
     },
     {
       "path": "internal/gameplay/stateparts/world.go",
-      "sha256": "3f59ae611b74e552e66e78ba95fdd6b31ca344928dd5e390852ef6152bb1ee6b"
+      "sha256": "cdc06f0631c9980cf49670fe71ebec36407107109260061d5f65c3bda82e6223"
     },
     {
       "path": "internal/gameplay/store/aggregate_context.go",

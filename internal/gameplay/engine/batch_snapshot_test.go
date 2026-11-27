@@ -185,6 +185,32 @@ func TestPublishedBatchSnapshotUsesStorageNormalization(t *testing.T) {
 	}
 }
 
+func TestPublishedBatchSnapshotRequiresDecodableDocumentDepth(t *testing.T) {
+	s := fixtureState()
+	// A legacy document that's independently valid in the pin exceeds the
+	// decoder's maximum nesting depth only inside the enclosing stored state.
+	d := append([]byte(`{"x":`), bytes.Repeat([]byte{'['}, 9998)...)
+	d = append(d, '0')
+	d = append(d, bytes.Repeat([]byte{']'}, 9998)...)
+	d = append(d, '}')
+	s.Rules.Definitions = d
+	s.Rules.ContentHash = hashBytes(d)
+	frontier, err := PrepareBatchStateSnapshot(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, typed, err := frontier.PublicationWorld()
+	if w == nil || err != nil {
+		t.Fatal(err)
+	}
+	if _, e := DecodeCanonicalStateJSON(w.Bytes()); e == nil {
+		t.Fatal("cold decoder accepted excessive nesting")
+	}
+	if typed != nil {
+		t.Fatal("typed read bypassed cold document nesting limit")
+	}
+}
+
 func TestPublishedBatchSnapshotRejectsNormalizedArmyMembership(t *testing.T) {
 	s := fixtureState()
 	s.Tiles = []Tile{{ID: "T", Terrain: TerrainPlains}}

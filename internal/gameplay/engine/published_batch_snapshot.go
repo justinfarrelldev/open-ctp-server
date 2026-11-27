@@ -56,7 +56,7 @@ func (s *BatchStateSnapshot) PublicationWorld() (*stateparts.World, *PublishedBa
 	}
 	// Repair can collapse two distinct identities into one. The encoder may
 	// still store those bytes; only the cold decoder can admit them.
-	if world.HasUTF8RepairEscape() {
+	if world.HasUTF8RepairEscape() || !world.ValidJSON() {
 		return world, nil, nil
 	}
 	// Restore validates the stored member order, not the producer's input order.
