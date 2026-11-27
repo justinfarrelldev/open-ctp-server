@@ -1199,7 +1199,7 @@
     },
     {
       "path": "internal/gameplay/engine/closed_matching_move.go",
-      "sha256": "61cbbcdb4c4d0cf07ba7422b026d51d277918f494070766013e821069e4cef43"
+      "sha256": "ed66228ed35f98ee53dba03d8ec95a0347c983e7735afbfc9db8afe9b7dbf3f4"
     },
     {
       "path": "internal/gameplay/engine/combat.go",

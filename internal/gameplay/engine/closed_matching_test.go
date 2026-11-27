@@ -175,6 +175,18 @@ func TestClosedMatchingLiveJoins(t *testing.T) {
 		defer func() { w.GoalRemovals = old; w.Sort.Checkpoint[0] ^= 1 }()
 		check(t, mover, true)
 	})
+	t.Run("unused Sort subject is not retained", func(t *testing.T) {
+		old := w.Sort.Callback.SubjectID
+		w.Sort.Callback.SubjectID = string(bytes.Repeat([]byte{'x'}, 2<<20))
+		defer func() { w.Sort.Callback.SubjectID = old }()
+		check(t, mover, true)
+		// Bound retention at the receipt builder itself, even when a later
+		// live join would reject this work (as on this captured frontier).
+		read := nativeMatchingWorkValidation{work: w, lastClosedMove: cell.Load().sort.predecessor}
+		if read.closedSortPredecessor() != nil {
+			t.Fatal("unbounded subject eligible for retention")
+		}
+	})
 	t.Run("sort binds predecessor", func(t *testing.T) {
 		old := w.Sort.PreviousDigest
 		w.Sort.PreviousDigest = "other"
