@@ -239,11 +239,7 @@ func (s *nativeSourceResolutionSession) runStrategicSelectionEvent(read callback
 	if err := s.checkStrategicSelection(read); err != nil {
 		return err
 	}
-	before, err := captureGuardedWorld(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	trial, err := s.cloneTileReadTrial()
+	trial, unchanged, err := s.localEventTrial(actorNations|actorDiplomacy, s.cloneTileReadTrial)
 	if err != nil {
 		return err
 	}
@@ -253,12 +249,10 @@ func (s *nativeSourceResolutionSession) runStrategicSelectionEvent(read callback
 	if err := s.check(); err != nil {
 		return err
 	}
-	same, err := before.matches(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	if !same {
-		return ErrNativeSourceFrameUnavailable
+	if unchanged != nil {
+		if err := unchanged(); err != nil {
+			return err
+		}
 	}
 	*s.state = *trial.state
 	return nil

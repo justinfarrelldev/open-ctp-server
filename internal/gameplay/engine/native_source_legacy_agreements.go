@@ -91,11 +91,7 @@ func (s *nativeSourceResolutionSession) runEmptyLegacyAgreementsEvent(read callb
 	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	before, err := captureGuardedWorld(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	trial, err := s.cloneActorTrial(0)
+	trial, unchanged, err := s.localEventTrial(0, func() (*nativeSourceResolutionSession, error) { return s.cloneActorTrial(0) })
 	if err != nil {
 		return err
 	}
@@ -117,12 +113,10 @@ func (s *nativeSourceResolutionSession) runEmptyLegacyAgreementsEvent(read callb
 	if err := s.check(); err != nil {
 		return err
 	}
-	same, err := before.matches(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	if !same {
-		return ErrNativeSourceFrameUnavailable
+	if unchanged != nil {
+		if err := unchanged(); err != nil {
+			return err
+		}
 	}
 	*s.state = *trial.state
 	return nil

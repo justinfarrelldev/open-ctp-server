@@ -207,11 +207,9 @@ func (s *nativeSourceResolutionSession) runSupportEvent(read callbackInputRead) 
 	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	baseline, err := captureGuardedWorld(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	trial, err := s.cloneActorRecordTrial(actorNations, s.nationRecordSet())
+	trial, unchanged, err := s.localEventTrial(actorNations, func() (*nativeSourceResolutionSession, error) {
+		return s.cloneActorRecordTrial(actorNations, s.nationRecordSet())
+	})
 	if err != nil {
 		return err
 	}
@@ -276,7 +274,13 @@ func (s *nativeSourceResolutionSession) runSupportEvent(read callbackInputRead) 
 			return err
 		}
 	}
-	if err := trial.finishCurrentSourceEvent(); err != nil {
+	finish := trial.finishCurrentSourceEvent
+	if grant && unchanged == nil {
+		// insert just produced an independent, manually normalized writer.
+		// A codec savepoint alone is not such a writer.
+		finish = trial.finishPrivateInsertedEvent
+	}
+	if err := finish(); err != nil {
 		return err
 	}
 	if err := validateNativeSourceSupport(*trial.state, *n, s.runtime); err != nil {
@@ -288,11 +292,12 @@ func (s *nativeSourceResolutionSession) runSupportEvent(read callbackInputRead) 
 	if err := s.checkRoots(); err != nil {
 		return err
 	}
-	same, err := baseline.matches(*s.state, s.runtime)
-	if err != nil {
-		return err
+	if unchanged != nil {
+		if err := unchanged(); err != nil {
+			return err
+		}
 	}
-	if !same || !reflect.DeepEqual(s.runtime, trial.runtime) {
+	if !reflect.DeepEqual(s.runtime, trial.runtime) {
 		return ErrNativeSourceFrameUnavailable
 	}
 	*s.state = *trial.state
