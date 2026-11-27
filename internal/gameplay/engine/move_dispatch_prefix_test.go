@@ -146,7 +146,7 @@ func TestCapturedOwnedMoveSuccessor(t *testing.T) {
 		world := origin
 		old.state = &world
 		want := old.runNativeSourceMovePrefix(true)
-		got := s.runOwnedMovePrefix(true)
+		got := s.runMovePrefixAfterTask(true, nil)
 		if (got == nil) != (!fail) || (want == nil) != (got == nil) || want != nil && want.Error() != got.Error() || !reflect.DeepEqual(s.state, old.state) || a.NativeBegin.ExecutedThisTurn != executed || &s.state.Tiles[0] != &origin.Tiles[0] {
 			t.Fatal("dirty move result or ownership differs", want, got)
 		}

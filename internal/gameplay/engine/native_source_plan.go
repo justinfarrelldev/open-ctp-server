@@ -374,7 +374,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 						return nil, err
 					}
 					if uninterrupted {
-						nextSchedulerHead = ownedSchedulerHead{state.NativeSourceTurn, NativeSourceEventBeginScheduler}
+						nextSchedulerHead = ownedSchedulerHead{turn: state.NativeSourceTurn, kind: NativeSourceEventBeginScheduler}
 					}
 					nextFIFOAdmitted = uninterrupted // Director published its fully validated trial.
 					continue
@@ -506,12 +506,17 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				return nil, err
 			}
 		case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackFinishMove, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders:
-			run := session.runNativeSourceMovePrefix
+			var err error
 			if ownedHead {
-				run = session.runOwnedMovePrefix
+				err = session.runMovePrefixAfterTask(uninterrupted, producer.moveCodec)
+			} else {
+				err = session.runNativeSourceMovePrefix(uninterrupted)
 			}
-			if err := run(uninterrupted); err != nil {
+			if err != nil {
 				return nil, err
+			}
+			if uninterrupted && session.matchedMove != nil && session.refuelMove.ref.Callback == "" && state.NativeSourceTurn.Events.Current == nil {
+				finishedPrivateWriter = state.NativeSourceTurn
 			}
 		case NativeSourceCallbackClearOrders, NativeSourceCallbackSettleOrder:
 			if current.Callback == NativeSourceCallbackClearOrders && session.pairedFounding != "" {
@@ -557,11 +562,15 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 					continue
 				}
 			case session.matchedMoveAt(current.Serial):
-				if err := session.runNativeSourceMatchedMoveTask(); err != nil {
+				var successor *ownedSchedulerHead
+				if uninterrupted {
+					successor = &nextSchedulerHead
+				}
+				if err := session.runNativeSourceMatchedMoveTask(successor); err != nil {
 					return nil, err
 				}
 				if uninterrupted {
-					nextSchedulerHead = ownedSchedulerHead{state.NativeSourceTurn, NativeSourceEventMoveOrder}
+					finishedPrivateWriter = state.NativeSourceTurn
 				}
 				continue
 			case session.matchedFoundingAt(current.Serial):

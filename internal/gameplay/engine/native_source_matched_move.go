@@ -110,7 +110,7 @@ func applyNativeSourceMatchedMove(state *State, command Command, r *rules.Runtim
 	}
 	return finishNativeSourceMatchedMoveBody(*state, sources.nativeParticipantProgress)
 }
-func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
+func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask(successor *ownedSchedulerHead) error {
 	if !s.processing || s.matchedMove == nil || s.command == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -126,7 +126,8 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
 		return err
 	}
 	player, _ := playerByIDValue(*trial.state, s.actor)
-	slot := trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+	codec := trial.state.NativeSourceTurn.Scheduler
+	slot := codec.Slots[*player.NativeIndex]
 	w := slot.Work
 	if w == nil || w.Matching == nil || w.Matching.Callback != ref || w.Matching.Move != nil {
 		return ErrNativeSourceFrameUnavailable
@@ -181,7 +182,12 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
 	if ref.MatchCycle+1 >= cycles {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if err = trial.insertPrivateEvent(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: ref.MatchCycle + 1}); err != nil {
+	// The preceding insertion already installed the scheduler writer image.
+	writer := privateEventWriterTurn
+	if successor != nil {
+		writer = clonePrivateWriterSuccessor
+	}
+	if err = trial.insertBatchWithClone(nativeSourceTail, []NativeSourceEvent{{Kind: NativeSourceEventProcessMatches, Actor: s.actor, MatchCycle: ref.MatchCycle + 1}}, writer); err != nil {
 		return err
 	}
 	if err = trial.finishPrivateInsertedEvent(); err != nil {
@@ -189,6 +195,9 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
 	}
 	if err = unchanged(); err != nil {
 		return err
+	}
+	if successor != nil {
+		*successor = ownedSchedulerHead{turn: trial.state.NativeSourceTurn, kind: NativeSourceEventMoveOrder, moveCodec: codec}
 	}
 	*s.state = *trial.state
 	return nil
@@ -255,6 +264,10 @@ func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
 // Work only on the owned trial. MoveOrder and MoveArmy write the move receipt
 // and enqueue the next event; the physical MoveUnits callback is separate.
 func (trial *nativeSourceResolutionSession) applyMatchedMoveEvent() error {
+	return trial.applyMatchedMoveEventWithWriter(privateEventWriterTurn)
+}
+
+func (trial *nativeSourceResolutionSession) applyMatchedMoveEventWithWriter(writer func(*NativeSourceTurnState) *NativeSourceTurnState) error {
 	if !trial.processing || trial.state.NativeSourceTurn.Events.Current == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -297,7 +310,7 @@ func (trial *nativeSourceResolutionSession) applyMatchedMoveEvent() error {
 		}
 		p.Steps = append(p.Steps, ref)
 		p.UnitsSerial = trial.state.NativeSourceTurn.Events.NextSerial
-		err = trial.insertPrivateEvent(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventMoveUnits, Actor: trial.actor, SubjectID: p.ArmyID})
+		err = trial.insertBatchWithClone(nativeSourceAfterCurrent, []NativeSourceEvent{{Kind: NativeSourceEventMoveUnits, Actor: trial.actor, SubjectID: p.ArmyID}}, writer)
 	case NativeSourceCallbackMoveUnits:
 		if len(p.Steps) != 2 {
 			return ErrNativeSourceFrameUnavailable
@@ -335,7 +348,7 @@ func (trial *nativeSourceResolutionSession) applyMatchedMoveEvent() error {
 	if event.Callback == NativeSourceCallbackMoveOrder || event.Callback == NativeSourceCallbackMoveArmy {
 		return trial.finishPrivateInsertedEvent()
 	}
-	return trial.finishCurrentSourceEvent()
+	return trial.finishOwnedEvent()
 }
 
 const maxMoveReplayCheckpointBytes = 256 << 10

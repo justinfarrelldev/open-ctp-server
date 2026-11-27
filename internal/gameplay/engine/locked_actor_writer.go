@@ -172,9 +172,15 @@ func (s *nativeSourceResolutionSession) cloneActorTrial(writes actorBranches) (*
 }
 func (s *nativeSourceResolutionSession) actorCallbackTrial(writes actorBranches) (*nativeSourceResolutionSession, func() error, error) {
 	return s.callbackTrialWithCopy(runtimeRulesForState, func(state State) (State, error) {
-		if next, ok := s.actorSavepoint(writes); ok {
+		return s.copyActorCallbackFields(state, writes)
+	})
+}
+
+func (s *nativeSourceResolutionSession) copyActorCallbackFields(state State, writes actorBranches) (State, error) {
+	if s.canUseActorSavepoint() {
+		if next, err := s.sources.actorWriter.savepoint(state, writes); err == nil {
 			return next, nil
 		}
-		return copyOwnedStateFields(state)
-	})
+	}
+	return copyOwnedStateFields(state)
 }

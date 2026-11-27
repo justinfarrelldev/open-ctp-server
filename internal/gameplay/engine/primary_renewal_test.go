@@ -36,7 +36,7 @@ func TestPrimaryRenewalCopiesSelectedSlot(t *testing.T) {
 				s.ctx = struct{ context.Context }{s.ctx}
 			}
 			want, werr := copyOwnedSourceTurnFields(next)
-			err := s.renewAfterSchedulerPrimary(prior.Scheduler, selected)
+			err := s.renewSelectedSchedulerSlot(prior.Scheduler, selected)
 			if mode == "invalid" || mode == "paired-invalid" {
 				if mode == "paired-invalid" && (werr == nil || !strings.Contains(werr.Error(), "NaN")) {
 					t.Fatal("missing first marshal error", werr)

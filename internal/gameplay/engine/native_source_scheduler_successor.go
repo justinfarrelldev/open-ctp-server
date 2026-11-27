@@ -20,6 +20,10 @@ const (
 )
 
 func (s *nativeSourceResolutionSession) forkSchedulerSuccessor(writes schedulerWrites) *nativeSourceResolutionSession {
+	return s.forkSchedulerSuccessorWithMoveCodec(writes, nil)
+}
+
+func (s *nativeSourceResolutionSession) forkSchedulerSuccessorWithMoveCodec(writes schedulerWrites, moveCodec *NativeSourceSchedulerState) *nativeSourceResolutionSession {
 	if s.checkRoots() != nil || s.ctx != context.Background() || !s.processing || s.state.NativePhysicalOrderError != nil || s.state.AIObservationTrace != nil {
 		return nil
 	}
@@ -71,11 +75,17 @@ func (s *nativeSourceResolutionSession) forkSchedulerSuccessor(writes schedulerW
 	}
 	// Scheduler slots can include writer-form empty slices and bounded custom
 	// codecs. Never transfer the turn as if it too were a normalized input.
-	turn, err := copyOwnedSourceTurnFields(next.NativeSourceTurn)
-	if err != nil {
+	if writes == moveOrderWrites && moveCodec != nil {
+		player, ok := playerByIDValue(next, s.actor)
+		if !ok || player.NativeIndex == nil {
+			return nil
+		}
+		if err := trial.renewSelectedSchedulerSlot(moveCodec, *player.NativeIndex); err != nil {
+			return nil
+		}
+	} else if err := trial.renewOwnedSourceTurn(); err != nil {
 		return nil
 	}
-	next.NativeSourceTurn = turn
 
 	// Director detached the state, not the runtime. Use exactly the compiled
 	// private graph the guarded callback would use, not a content-hash check.
@@ -123,8 +133,9 @@ func (s *nativeSourceResolutionSession) clearOwnedMatchingDecision() (bool, erro
 // One dispatcher iteration only. These two entry kinds validate the head and
 // replace the turn, but leave all other normalized producer branches alone.
 type ownedSchedulerHead struct {
-	turn *NativeSourceTurnState
-	kind NativeSourceEventKind
+	turn      *NativeSourceTurnState
+	kind      NativeSourceEventKind
+	moveCodec *NativeSourceSchedulerState // detached task trial; valid only for the immediate MoveOrder head
 }
 
 func (p ownedSchedulerHead) matches(turn *NativeSourceTurnState, uninterrupted bool) bool {

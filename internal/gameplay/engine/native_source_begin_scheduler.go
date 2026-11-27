@@ -117,18 +117,28 @@ func (trial *nativeSourceResolutionSession) renewAfterSchedulerPre() error {
 	return nil
 }
 
-// PRIMARY owns the selected slot and never edits another slot's children.
+// The detached task or scheduler PRIMARY wrote only its selected slot.
 // FIFO writers can nevertheless replace foreign slot values. Compare them
 // against the original private codec image, not against the selected row.
 // Normalize every other turn field, including NeededTransport, as usual.
-func (trial *nativeSourceResolutionSession) renewAfterSchedulerPrimary(before *NativeSourceSchedulerState, selected int) error {
-	turn := trial.state.NativeSourceTurn
-	if trial.ctx != context.Background() || before == nil || turn.Scheduler == nil || len(before.Slots) != len(turn.Scheduler.Slots) || selected < 0 || selected >= len(before.Slots) {
+func (trial *nativeSourceResolutionSession) renewSelectedSchedulerSlot(before *NativeSourceSchedulerState, selected int) error {
+	if trial.ctx != context.Background() {
 		return trial.renewOwnedSourceTurn()
+	}
+	next, err := copySelectedSchedulerSlot(trial.state.NativeSourceTurn, before, selected)
+	if err == nil {
+		trial.state.NativeSourceTurn = next
+	}
+	return err
+}
+
+func copySelectedSchedulerSlot(turn *NativeSourceTurnState, before *NativeSourceSchedulerState, selected int) (*NativeSourceTurnState, error) {
+	if before == nil || turn.Scheduler == nil || len(before.Slots) != len(turn.Scheduler.Slots) || selected < 0 || selected >= len(before.Slots) {
+		return copyOwnedSourceTurnFields(turn)
 	}
 	for i := range before.Slots {
 		if i != selected && !samePhysicalValue(reflect.ValueOf(&before.Slots[i]), reflect.ValueOf(&turn.Scheduler.Slots[i])) {
-			return trial.renewOwnedSourceTurn()
+			return copyOwnedSourceTurnFields(turn)
 		}
 	}
 	header, scheduler := *turn, *turn.Scheduler
@@ -136,14 +146,13 @@ func (trial *nativeSourceResolutionSession) renewAfterSchedulerPrimary(before *N
 	header.Scheduler = &scheduler
 	next, err := copyOwnedSourceTurnFields(&header)
 	if err != nil {
-		return trial.renewOwnedSourceTurn()
+		return copyOwnedSourceTurnFields(turn)
 	}
 	slots := make([]NativeSourceSchedulerSlot, len(before.Slots))
 	copy(slots, before.Slots)
 	slots[selected] = next.Scheduler.Slots[0]
 	next.Scheduler.Slots = slots
-	trial.state.NativeSourceTurn = next
-	return nil
+	return next, nil
 }
 
 func (trial *nativeSourceResolutionSession) runBeginSchedulerInTrial(ref NativeSourceCallbackReference) error {
@@ -198,7 +207,7 @@ func (trial *nativeSourceResolutionSession) runBeginSchedulerInTrial(ref NativeS
 		}
 		// Goal removal, squad changes, sort provenance, and insertion write the
 		// turn branch. POST must see precisely its normalized representation.
-		if err := trial.renewAfterSchedulerPrimary(before, selected); err != nil {
+		if err := trial.renewSelectedSchedulerSlot(before, selected); err != nil {
 			return err
 		}
 		fallthrough
