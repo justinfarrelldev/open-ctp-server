@@ -503,7 +503,7 @@ func applyNativeSourceBusyGarrisons(s *nativeSourceResolutionSession, ref Native
 }
 
 func (s *nativeSourceResolutionSession) runGovernorFinishEvent() error {
-	trial, checkOwned, err := s.ownedCallbackTrial()
+	trial, checkOwned, err := s.callbackTrialWithCopy(runtimeRulesForState, s.copyGovernorFields)
 	if err != nil {
 		return err
 	}

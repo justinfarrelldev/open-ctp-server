@@ -120,12 +120,16 @@ func copyActorSavepointFields(rest State, shared actorBranches) (State, error) {
 	return value.Interface().(State), nil
 }
 
-func (s *nativeSourceResolutionSession) actorSavepoint(writes actorBranches) (State, bool) {
+func (s *nativeSourceResolutionSession) canUseActorSavepoint() bool {
 	if s == nil || s.sources.actorWriter == nil || s.ctx != context.Background() || !s.processing || s.checkRoots() != nil || s.state.NativePhysicalOrderError != nil {
-		return State{}, false
+		return false
 	}
 	t := s.state.AIObservationTrace
-	if t != nil && (t.nuclearExecution != nil || t.nativeReplyDate != nil) {
+	return t == nil || t.nuclearExecution == nil && t.nativeReplyDate == nil
+}
+
+func (s *nativeSourceResolutionSession) actorSavepoint(writes actorBranches) (State, bool) {
+	if !s.canUseActorSavepoint() {
 		return State{}, false
 	}
 	next, err := s.sources.actorWriter.savepoint(*s.state, writes)
