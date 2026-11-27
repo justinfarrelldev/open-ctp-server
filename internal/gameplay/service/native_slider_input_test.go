@@ -79,10 +79,10 @@ func TestCapturedSliderFactoryInput(t *testing.T) {
 	})
 }
 
-func TestNativeSliderFactoryParity(t *testing.T) {
+func nativeSliderFixture(t testing.TB) engine.State {
+	t.Helper()
 	// Four-cell governorPublicWorksFixture at BeginSliders with one owned city,
-	// a pinned social-policy strategy and a production SliderElement. Apply the
-	// ordinary reset body to obtain the real search request and its old work.
+	// a pinned social-policy strategy and a production SliderElement.
 	f, err := os.Open("testdata/native-sliders.json.gz")
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +97,11 @@ func TestNativeSliderFactoryParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state := decodeSliderState(t, raw)
+	return decodeSliderState(t, raw)
+}
+
+func TestNativeSliderFactoryParity(t *testing.T) {
+	state := nativeSliderFixture(t)
 	visitSliderCallbacks(t, state, func(actual engine.State, req engine.NativeParticipantProgressRequest) {
 		t.Run(string(req.SourceCallback.Callback), func(t *testing.T) { assertSliderFactoryParity(t, actual, req) })
 	})

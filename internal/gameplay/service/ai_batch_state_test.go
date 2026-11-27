@@ -353,3 +353,32 @@ func TestCapturedLockedDecisionKeepsValidVerifierWrite(t *testing.T) {
 		t.Fatal("lost valid post-verifier input", err)
 	}
 }
+
+func TestLockedDecisionKeepsUnrestrictedVerifierWrite(t *testing.T) {
+	ctx := context.Background()
+	root := nativeSliderFixture(t)
+	root.AIControl.OrdinaryBodyHistoryVersion = engine.AIOrdinaryBodyObservationVersion
+	root.AIControl.EvidenceVerificationVersion = engine.AIEvidenceVerificationVersion
+	svc, _ := newMockService(t)
+	actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
+	var writer engine.LockedActorWriter
+	plan, err := writer.DecideLockedNativeCommand(ctx, batchowner.Locked(), nil, root, actor, svc.sources, projectedNativePolicy)
+	if err != nil || plan.Decision == nil || plan.Command == nil || plan.Command.Type != engine.CommandSetSocialPolicy {
+		t.Fatal("expected a planned slider order", err)
+	}
+	const changed = "Verifier rename"
+	calls := 0
+	sources := svc.sources
+	sources.VerifyAIEvidence = func(engine.AIEvidenceRequest) error {
+		calls++
+		root.Cities[0].Name = changed
+		return nil
+	}
+	next, _, result, err := plan.Decision.ApplyLocked(ctx, batchowner.Locked(), root.Fog, *plan.Command, root.Rules, sources, nil)
+	if err != nil || calls != 1 || result.CommandID != plan.Command.ID || next.Revision != root.Revision+1 {
+		t.Fatalf("slider submission: calls=%d result=%+v revision=%d err=%v", calls, result, next.Revision, err)
+	}
+	if got := next.Cities[0].Name; got != changed {
+		t.Fatalf("stale planning trial overwrote verifier rename: got %q", got)
+	}
+}
