@@ -32,10 +32,10 @@ func copyOwnedParticipantCursor(v reflect.Value) (reflect.Value, bool, error) {
 	}
 	// Larger legitimate histories retain the ordinary decoder, without retention.
 	var slot *atomic.Pointer[ownedCursorEntry]
-	if len(raw) <= 32<<10 {
+	if cursorShapeSupported && len(raw) <= 32<<10 {
 		slot = &ownedCursorSlots[maphash.Bytes(ownedCursorSeed, raw)%uint64(len(ownedCursorSlots))]
 		if hit := slot.Load(); hit != nil && bytes.Equal(hit.wire, raw) {
-			return reflect.ValueOf(cloneNativeParticipantCursor(hit.decoded)), true, nil
+			return ownedDecodedCursor(hit.decoded), true, nil
 		}
 	}
 	var decoded *NativeParticipantCursor
@@ -46,5 +46,5 @@ func copyOwnedParticipantCursor(v reflect.Value) (reflect.Value, bool, error) {
 		return reflect.ValueOf(decoded), true, nil
 	}
 	slot.Store(&ownedCursorEntry{wire: raw, decoded: decoded})
-	return reflect.ValueOf(cloneNativeParticipantCursor(decoded)), true, nil
+	return ownedDecodedCursor(decoded), true, nil
 }

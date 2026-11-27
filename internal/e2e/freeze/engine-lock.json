@@ -1218,6 +1218,10 @@
       "sha256": "4e57b9888589b8a3bb1d3d236dfebd79b12c8e7a9c0c887b5c50d094c7140685"
     },
     {
+      "path": "internal/gameplay/engine/decoded_cursor_copy.go",
+      "sha256": "016a56601b51db9aa29d885c042a903e4985a9adb9cca386f218e3e5d4dcd91b"
+    },
+    {
       "path": "internal/gameplay/engine/difficulty.go",
       "sha256": "7b7629b49e8c53d103b63d1a048ce738062d3e46bba7069943c0e9ad10dda5b6"
     },
@@ -1415,7 +1419,7 @@
     },
     {
       "path": "internal/gameplay/engine/inspection_controller_rules.go",
-      "sha256": "b26b7a942e405d236c82a96ddb378c92207ce91086a1befc779f20e788cc9028"
+      "sha256": "bd764cf2a1843761745afd37bc2a4d0de6df221845972892670f5f65105e5351"
     },
     {
       "path": "internal/gameplay/engine/inspection_planning_cells.go",
@@ -2942,12 +2946,16 @@
       "sha256": "c81cb733ec43aae15f2e294ff68f85c826a1262c999227ede2993e56e8359c48"
     },
     {
+      "path": "internal/gameplay/engine/owned_participant_cursor.go",
+      "sha256": "b5cb970e9f2b136b260ef6414df5e982938faa8e4706b696c444d6dd07ceb8b9"
+    },
+    {
       "path": "internal/gameplay/engine/owned_scheduler_graph.go",
       "sha256": "d9f9bf50c85c5756f9af46d5e0dd5ba55dc658c0ca369dfbf7a9aaf906e16546"
     },
     {
       "path": "internal/gameplay/engine/owned_state.go",
-      "sha256": "395a98c163d0d2eeb355b0278aa8d2a00f9dbd10ddfa71662c2a50401838a5f5"
+      "sha256": "10083c25ecd9efeeb4fc2d8fffc13fbd16b0300b6575bc4aefaf8c6df1af1e15"
     },
     {
       "path": "internal/gameplay/engine/owned_tile_batch.go",
@@ -3743,7 +3751,7 @@
     },
     {
       "path": "internal/gameplay/service/ai.go",
-      "sha256": "0a5c6e88e4d6e99216d4d0b05376f35db4d2c45e6e58df5745f776658286f4b3"
+      "sha256": "b7f9257e5b7e664906243956ba9d1f8e5069decf65c48ca173366e97dfa9f5f8"
     },
     {
       "path": "internal/gameplay/service/ai_actor_history.go",
@@ -3811,7 +3819,7 @@
     },
     {
       "path": "internal/gameplay/service/economic_forecast_source.go",
-      "sha256": "b18188aeacbaf62a7a1b2329f7a939b3c0d2022e53b9cd3b8df50ab03563dc0c"
+      "sha256": "ad408da3662b8e3b9be31845ad808dad4f3935f1a1a556b0d25ddb765e377fa5"
     },
     {
       "path": "internal/gameplay/service/evidence_gateway.go",
@@ -3827,11 +3835,15 @@
     },
     {
       "path": "internal/gameplay/service/native_participant_progress.go",
-      "sha256": "c80af1a17c194e0ab035cd9c65f51ea771dfd17160340cd7afa12ad59ba1edbf"
+      "sha256": "6aae7ca82310e72ed841e803e32c4b9ac74bea9c06b16547a661627bffd0080e"
     },
     {
       "path": "internal/gameplay/service/native_receipt.go",
       "sha256": "3a86114ff54bb124e0d2a895fd34e1c4e0b5177f32239e3045885a486e44721c"
+    },
+    {
+      "path": "internal/gameplay/service/native_slider_input.go",
+      "sha256": "0f52c75f65dbebfe4e58741267c60944947541d89632fba53842dc49bf9c5b95"
     },
     {
       "path": "internal/gameplay/service/rejections.go",
@@ -3963,7 +3975,7 @@
     },
     {
       "path": "internal/gameplay/visibility/metadata.go",
-      "sha256": "f540222c89158eba56ce3848fd18d812ad706fd03517a7a2c6e02b3fdc4d34c2"
+      "sha256": "81aefcc768854a73a139f8048940c4d34c56db7c3f1777705e09e3ab50e520db"
     },
     {
       "path": "internal/gameplay/visibility/movement.go",
@@ -4003,7 +4015,15 @@
     },
     {
       "path": "internal/gameplay/visibility/own_fiscal_policy.go",
-      "sha256": "01bf597538cf40aaf408e02917f134d9e70e04dfda00d62db9ccbc2dc2829570"
+      "sha256": "3293121815b33974cb8134f3f4637dd1bbff1ed41270e6d55611bfc737bd605a"
+    },
+    {
+      "path": "internal/gameplay/visibility/own_policy_inspection.go",
+      "sha256": "0ac5e6526981afb2e98df558f9186497219bf855f311a0f4968b9c873748832d"
+    },
+    {
+      "path": "internal/gameplay/visibility/own_slider_policy.go",
+      "sha256": "7e182a30bc7837fe8a75537a89fc923af7cc7902ffd164a99132a117a44e6a6b"
     },
     {
       "path": "internal/gameplay/visibility/physical_queue_advertisement.go",
@@ -4059,7 +4079,7 @@
     },
     {
       "path": "internal/gameplay/visibility/visibility.go",
-      "sha256": "efe9be731ea585435a4b4d32286632070e69c0deab62cd4c660480f925e839b0"
+      "sha256": "d616f22b58e6890e7e9deddddc550283412479cfcc0dcbdc8ab633a86419d83d"
     },
     {
       "path": "internal/gameplay/visibility/war_history.go",

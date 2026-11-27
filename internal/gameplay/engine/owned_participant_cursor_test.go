@@ -60,6 +60,41 @@ func TestOwnedParticipantCursor(t *testing.T) {
 	}
 }
 
+func TestOwnedParticipantCursorPreservesObservableCapacity(t *testing.T) {
+	p := ownedCursorFixture()
+	p.CurrentStrategy.Overlays = []string{"a", "b", "c", "d", "e"}
+	want, e := jsonCodecCopy(reflect.ValueOf(p))
+	if e != nil {
+		t.Fatal(e)
+	}
+	for i := 0; i < 2; i++ {
+		got := compareOwnedCursor(t, p)
+		if cap(got.CurrentStrategy.Overlays) != cap(want.Interface().(*NativeParticipantCursor).CurrentStrategy.Overlays) {
+			t.Fatalf("typed overlays capacity %d, cold decoder %d", cap(got.CurrentStrategy.Overlays), cap(want.Interface().(*NativeParticipantCursor).CurrentStrategy.Overlays))
+		}
+	}
+}
+
+func TestDecodedCursorCopiesSpareReachableElements(t *testing.T) {
+	p := ownedCursorFixture()
+	pop := int64(17)
+	p.MapAnalysis.PeerTotals = []NativeObservedActorTotals{{UnitCostLowerBound: &pop}}
+	p.MapAnalysis.PeerTotals = p.MapAnalysis.PeerTotals[:0]
+	q := ownedDecodedCursor(p).Interface().(*NativeParticipantCursor)
+	totals := q.MapAnalysis.PeerTotals
+	if len(totals) != 0 || cap(totals) != 1 {
+		t.Fatalf("unexpected shape %d/%d", len(totals), cap(totals))
+	}
+	value := totals[:1][0].UnitCostLowerBound
+	if value == nil || value == &pop || *value != pop {
+		t.Fatal("lost/aliased spare element")
+	}
+	type recursive struct{ Next *recursive }
+	if _, ok := cursorCopyPlan(reflect.TypeFor[recursive]()); ok {
+		t.Fatal("recursive shape admitted")
+	}
+}
+
 func TestOwnedParticipantCursorOutsideCache(t *testing.T) {
 	compareOwnedCursor(t, nil)
 	p := ownedCursorFixture()
@@ -141,7 +176,10 @@ func BenchmarkCapturedOwnedParticipantCursors(b *testing.B) {
 func TestParticipantCursorCloneOwnsAllMutableFields(t *testing.T) {
 	var p NativeParticipantCursor
 	populateCursorReferences(t, reflect.ValueOf(&p).Elem())
-	q := cloneNativeParticipantCursor(&p)
+	if !cursorShapeSupported {
+		t.Fatal("cursor no longer uses owned decoder copies")
+	}
+	q := ownedDecodedCursor(&p).Interface().(*NativeParticipantCursor)
 	if !reflect.DeepEqual(&p, q) {
 		t.Fatal("clone changed populated cursor")
 	}
