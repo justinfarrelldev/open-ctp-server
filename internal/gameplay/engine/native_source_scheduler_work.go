@@ -18,8 +18,6 @@ import (
 // is joined, but constructor strength0 is NOT positive-force matching or plan
 // execution authority; those consumers require their actual source writers.
 type NativeSourceSchedulerWork struct {
-	// HistoryWire is private codec evidence, never persisted or used for game admission.
-	HistoryWire       schedulerHistoryWire           `json:"-"`
 	Coastal           *NativeSourceCoastalMission    `json:"coastal,omitempty"`
 	HumanSortHistory  []*NativeSourceHumanSort       `json:"human_sort_history,omitempty"`
 	HumanSort         *NativeSourceHumanSort         `json:"human_sort,omitempty"`
@@ -83,7 +81,6 @@ func (p *NativeSourceSchedulerWork) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 func (w *NativeSourceSchedulerWork) admitWire() error {
-	w.measureHistoryWire()
 	fits, err := schedulerWorkFitsWireBound(w, maxNativeSchedulerWorkBytes)
 	if err != nil {
 		return err

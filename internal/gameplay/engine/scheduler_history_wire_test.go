@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -20,17 +21,7 @@ func TestSchedulerHistoryWireSizes(t *testing.T) {
 	if err = json.Unmarshal(raw, &got); err != nil {
 		t.Fatal(err)
 	}
-	if len(got.HistoryWire.matching) == 0 {
-		t.Fatal("ingress did not measure history")
-	}
-	snap := got.HistoryWire.matching[0]
-	if !snap.matches(got.MatchingHistory[0]) {
-		t.Fatal("missing exact match")
-	}
 	got.MatchingHistory[0].Move.Steps[0].Actor = "\xff<&>"
-	if snap.matches(got.MatchingHistory[0]) {
-		t.Fatal("accepted mutated alias")
-	}
 	raw, err = json.Marshal(&got)
 	if err != nil {
 		t.Fatal(err)
@@ -60,10 +51,34 @@ func TestSchedulerWorkIngressEscapedLimit(t *testing.T) {
 func TestMeasuredPassSeparatesSignedZero(t *testing.T) {
 	type row struct{ Value float64 }
 	v := row{}
-	p := measureWire(&v, measuredWire[row]{})
-	v.Value = math.Copysign(0, -1)
-	if p.matches(&v) {
-		t.Fatal("+0 and -0 have different JSON sizes")
+	var memo wireSizeMemo[row]
+	for _, f := range []float64{0, math.Copysign(0, -1)} {
+		v.Value = f
+		got, err := memo.size("same", &v)
+		raw, _ := json.Marshal(v)
+		if err != nil || got != len(raw) {
+			t.Fatal(f, got, err)
+		}
+	}
+}
+
+func TestSchedulerWireMemoStorageBounds(t *testing.T) {
+	type row struct{ Text string }
+	var memo wireSizeMemo[row]
+	for _, width := range []int{10, maxWireMemoBytes / 2} {
+		v := row{strings.Repeat("a", width)}
+		for i := range maxWireMemoEntries + 1 {
+			key := strconv.Itoa(i)
+			if _, err := memo.size(key, &v); err != nil {
+				t.Fatal(err)
+			}
+			if len(memo.entries) > maxWireMemoEntries || memo.bytes > maxWireMemoBytes {
+				t.Fatalf("retained %d entries / %d wire bytes", len(memo.entries), memo.bytes)
+			}
+			if width > 10 && i >= 3 {
+				break
+			}
+		}
 	}
 }
 
@@ -72,41 +87,36 @@ func TestSchedulerHistoryWirePG97(t *testing.T) {
 	if s.Revision != 97 {
 		t.Fatalf("expected rev97, got %d", s.Revision)
 	}
-	var rows, removed, beforeBytes, afterBytes, beforeCalls, afterCalls int
+	var rows int
 	for _, slot := range s.NativeSourceTurn.Scheduler.Slots {
 		w := slot.Work
 		if w == nil {
 			continue
 		}
-		cold := *w
-		cold.HistoryWire = schedulerHistoryWire{}
-		previous, _ := cold.wireRemainder(maxNativeSchedulerWorkBytes)
-		priorWire, err := json.Marshal(&previous)
-		if err != nil {
-			t.Fatal(err)
-		}
-		beforeBytes += len(priorWire)
-		beforeCalls++
-		remaining, _ := w.wireRemainder(maxNativeSchedulerWorkBytes)
-		if !w.HistoryWire.remainder.matches(&remaining) {
-			live, err := json.Marshal(&remaining)
-			if err != nil {
-				t.Fatal(err)
-			}
-			afterBytes += len(live)
-			afterCalls++
-		}
-		rest, n := w.withoutMeasuredHistory()
-		removed += n
-		for i, p := range w.MatchingHistory {
-			if p != nil && rest.MatchingHistory[i] == nil {
+		rest, remaining := w.wireRemainder(maxNativeSchedulerWorkBytes)
+		for _, p := range rest.MatchingHistory {
+			if p != nil {
+				if !matchingWireSizes.candidate(p.Digest).matches(p) {
+					t.Fatal("missing private matching size")
+				}
 				rows++
 			}
 		}
-		for i, p := range w.HumanSortHistory {
-			if p != nil && rest.HumanSortHistory[i] == nil {
+		for _, p := range rest.HumanSortHistory {
+			if p != nil {
+				if !humanWireSizes.candidate(p.Digest).matches(p) {
+					t.Fatal("missing private sort size")
+				}
 				rows++
 			}
+		}
+		omitSizedReceipts(&rest, remaining)
+		key := ""
+		if rest.LastGoalChanges != nil {
+			key = rest.LastGoalChanges.Actor
+		}
+		if !remainderWireSizes.candidate(key).matches((*plainSchedulerWire)(&rest)) {
+			t.Fatal("missing private remainder size")
 		}
 		raw, e := json.Marshal(w)
 		if e != nil {
@@ -119,24 +129,8 @@ func TestSchedulerHistoryWirePG97(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("PG97 omitted %d historical rows and accounted %d bytes (including current receipts)", rows, removed)
-	t.Logf("PG97 residual marshals per slot sweep %d → %d, actual marshaled JSON bytes %d → %d (old path already stripped base64 and geometry)", beforeCalls, afterCalls, beforeBytes, afterBytes)
-	if rows != 50 || removed == 0 || afterCalls != 0 {
-		t.Fatal("no history removed")
-	}
-}
-
-func TestSchedulerHistoryWireStableWork(t *testing.T) {
-	w := newNativeSourceSchedulerWork()
-	w.measureHistoryWire()
-	rest, n := w.withoutMeasuredHistory()
-	if !w.HistoryWire.remainder.matches(&rest) || n != 0 {
-		t.Fatal("unchanged work remainder still needs encoding")
-	}
-	w.ExecCounts["<&"] = 7
-	rest, _ = w.withoutMeasuredHistory()
-	if w.HistoryWire.remainder.matches(&rest) {
-		t.Fatal("admitted changed map")
+	if rows != 50 {
+		t.Fatalf("matched %d archived receipts", rows)
 	}
 }
 
@@ -171,7 +165,6 @@ func TestSchedulerHistoryWireMalformedOrder(t *testing.T) {
 func TestSchedulerHistoryWireEightMiBBoundary(t *testing.T) {
 	w := newNativeSourceSchedulerWork()
 	w.Matching = &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte{0xff, 0xfe}), Digest: "<&\u2028"}
-	w.measureHistoryWire()
 	w.ExecCounts[""] = 1
 	base, err := json.Marshal(w)
 	if err != nil {
@@ -200,7 +193,6 @@ func TestSchedulerHistoryWireEightMiBBoundary(t *testing.T) {
 func TestSchedulerHistoryWireMutationErrorBeforeBound(t *testing.T) {
 	w := newNativeSourceSchedulerWork()
 	w.MatchingHistory = []*NativeSourceMatchingPass{{Checkpoint: freezePassCheckpoint([]byte("a"))}}
-	w.measureHistoryWire()
 	w.HumanSort = &NativeSourceHumanSort{Provenance: &NativeSourceHumanSortProvenance{Goals: []NativeSourceGoal{{SettlementValue: new(float64)}}}}
 	*w.HumanSort.Provenance.Goals[0].SettlementValue = math.Inf(1)
 	w.HumanSortHistory = []*NativeSourceHumanSort{w.HumanSort}
@@ -223,9 +215,6 @@ func TestSchedulerHistoryWireConstructor(t *testing.T) {
 		t.Fatal(err)
 	}
 	first, second := s.Slots[0].Work, s.Slots[1].Work
-	if first.HistoryWire.remainder.owned == nil {
-		t.Fatal("missing constructor size")
-	}
 	first.ExecCounts["<&>"] = 7
 	if second.ExecCounts["<&>"] != 0 {
 		t.Fatal("shared mutable counts")
@@ -248,22 +237,13 @@ func TestSchedulerHistoryWireAppendAndReorder(t *testing.T) {
 	}
 	w.MatchingHistory = []*NativeSourceMatchingPass{pass("former"), nil}
 	w.Matching = pass("current<&>")
-	w.measureHistoryWire()
-	current := w.HistoryWire.currentMatching
+	if err := w.admitWire(); err != nil {
+		t.Fatal(err)
+	}
 	w.MatchingHistory = append(w.MatchingHistory, w.Matching)
 	w.Matching = pass("new")
-	w.measureHistoryWire()
-	if w.HistoryWire.matching[2] != current {
-		t.Fatal("remeasured an unchanged current pass on append")
-	}
 	w.MatchingHistory[0], w.MatchingHistory[2] = w.MatchingHistory[2], w.MatchingHistory[0]
 	w.MatchingHistory[1] = pass("in place of null")
-	projected, _ := w.withoutMeasuredHistory()
-	for i, old := range w.MatchingHistory {
-		if projected.MatchingHistory[i] != old {
-			t.Fatal("admitted a displaced history entry", i)
-		}
-	}
 	raw, err := json.Marshal(w)
 	if err != nil {
 		t.Fatal(err)

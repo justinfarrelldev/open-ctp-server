@@ -2,7 +2,6 @@ package engine
 
 import (
 	"encoding/base64"
-	"encoding/json"
 	"maps"
 	"reflect"
 	"unicode/utf8"
@@ -98,11 +97,6 @@ func copyOwnedSchedulerWork(v reflect.Value) (reflect.Value, bool, error) {
 		return reflect.Value{}, false, nil
 	}
 	out, err := ownedSchedulerWorkCopier.CopyReflect(v)
-	if err == nil {
-		next := out.Interface().(*NativeSourceSchedulerWork)
-		next.HistoryWire = w.HistoryWire
-		next.measureHistoryWire()
-	}
 	return out, true, err
 }
 
@@ -110,12 +104,15 @@ func copyOwnedSchedulerWork(v reflect.Value) (reflect.Value, bool, error) {
 // the quotes, null markers, ordering and all other escaped fields stay intact.
 func schedulerWorkFitsWireBound(w *NativeSourceSchedulerWork, limit int) (bool, error) {
 	rest, remaining := w.wireRemainder(limit)
-	if w.HistoryWire.remainder.matches(&rest) {
-		return w.HistoryWire.remainder.size <= remaining, nil
+	remaining = omitSizedReceipts(&rest, remaining)
+	key := ""
+	if rest.LastGoalChanges != nil {
+		key = rest.LastGoalChanges.Actor
 	}
-	// Even over budget, report the first encoding error in ordinary field order.
-	raw, err := json.Marshal(&rest)
-	return err == nil && len(raw) <= remaining, err
+	// Use the plain envelope: decoding a private snapshot must not call the
+	// scheduler's ingress size check recursively.
+	size, err := remainderWireSizes.size(key, (*plainSchedulerWire)(&rest))
+	return err == nil && size <= remaining, err
 }
 
 func (w *NativeSourceSchedulerWork) wireRemainder(limit int) (NativeSourceSchedulerWork, int) {
@@ -126,13 +123,7 @@ func (w *NativeSourceSchedulerWork) wireRemainder(limit int) (NativeSourceSchedu
 		}
 		limit -= base64.StdEncoding.EncodedLen(n)
 	}
-	live, measured := w.withoutMeasuredHistory()
-	if measured > limit {
-		limit = -1
-	} else {
-		limit -= measured
-	}
-	rest := withoutWorkCheckpoints(&live, func(b []byte) { account(len(b)) }, func(p passCheckpoint) { account(len(p.raw)) })
+	rest := withoutWorkCheckpoints(w, func(b []byte) { account(len(b)) }, func(p passCheckpoint) { account(len(p.raw)) })
 	// withoutWorkCheckpoints detached the current and archived pass envelopes.
 	// Geometry is sealed at capture/decode. Account for its exact encoded
 	// length in place of [], without walking an unrelated map on each trial.

@@ -197,7 +197,6 @@ func (s *nativeSourceResolutionSession) renewProcessedSquads() error {
 		return s.renewMatchingWrites()
 	}
 	w.Classes = classes.Interface().(*NativeSourceSquadClassPass)
-	w.measureHistoryWire()
 	h.Events = events.Interface().(*NativeSourceEventFrontier)
 	return nil
 }

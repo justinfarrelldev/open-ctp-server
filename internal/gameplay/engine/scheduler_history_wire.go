@@ -5,7 +5,8 @@ import (
 	"encoding/json"
 	"math"
 	"reflect"
-	"slices"
+	"strings"
+	"sync"
 )
 
 // A pass receipt remains publicly mutable. Compare it to an independently
@@ -80,107 +81,103 @@ func equalPassWireValue(a, b reflect.Value) bool {
 	}
 }
 
-func measureWire[T any](row *T, prior measuredWire[T]) measuredWire[T] {
-	if row == nil {
-		return measuredWire[T]{}
-	}
-	if prior.matches(row) {
-		return prior
+// Size entries own a decode of compact JSON, never a child of the caller's
+// work. Only stripped values reach this cache (no bulk checkpoints or map
+// geometry). Keys select candidates; complete value equality authorizes hits.
+type wireSizeMemo[T any] struct {
+	mu      sync.RWMutex
+	entries map[string]measuredWire[T]
+	bytes   int
+}
+
+const (
+	maxWireMemoEntries = 128
+	maxWireMemoBytes   = 4 << 20 // compact wire bytes represented by all entries in one memo
+)
+
+func (m *wireSizeMemo[T]) candidate(key string) measuredWire[T] {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.entries[key]
+}
+
+func (m *wireSizeMemo[T]) size(key string, row *T) (int, error) {
+	if prior := m.candidate(key); prior.matches(row) {
+		return prior.size, nil
 	}
 	raw, err := json.Marshal(row)
-	if err != nil || len(raw) > maxNativeSchedulerWorkBytes {
-		return measuredWire[T]{}
-	}
-	detached, err := ownedSchedulerWorkCopier.CopyReflect(reflect.ValueOf(row))
 	if err != nil {
-		return measuredWire[T]{}
+		return 0, err
 	}
-	p := measuredWire[T]{detached.Interface().(*T), len(raw)}
-	if !p.matches(row) {
-		return measuredWire[T]{}
+	if len(key) > 128 || len(raw) > maxWireMemoBytes {
+		return len(raw), nil
 	}
-	return p
+	var owned T
+	next := measuredWire[T]{&owned, len(raw)}
+	if json.Unmarshal(raw, &owned) != nil || !next.matches(row) {
+		return len(raw), nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.bytes -= m.entries[key].size
+	if m.entries == nil || len(m.entries) >= maxWireMemoEntries || m.bytes+len(raw) > maxWireMemoBytes {
+		m.entries = make(map[string]measuredWire[T])
+		m.bytes = 0
+	}
+	m.entries[strings.Clone(key)] = next
+	m.bytes += len(raw)
+	return len(raw), nil
 }
 
-type schedulerHistoryWire struct {
-	remainder       measuredWire[NativeSourceSchedulerWork]
-	matching        []measuredWire[NativeSourceMatchingPass]
-	human           []measuredWire[NativeSourceHumanSort]
-	currentMatching measuredWire[NativeSourceMatchingPass]
-	currentHuman    measuredWire[NativeSourceHumanSort]
-}
+type plainSchedulerWire NativeSourceSchedulerWork
 
-func measurePassHistory[T any](rows []*T, old []measuredWire[T], current measuredWire[T]) []measuredWire[T] {
-	if len(rows) == 0 {
-		return nil
-	}
-	var out []measuredWire[T]
-	if len(rows) != len(old) {
-		out = make([]measuredWire[T], len(rows))
-		copy(out, old)
-	}
-	for i, row := range rows {
-		prior := current
-		if i < len(old) {
-			prior = old[i]
+var matchingWireSizes wireSizeMemo[NativeSourceMatchingPass]
+var humanWireSizes wireSizeMemo[NativeSourceHumanSort]
+var remainderWireSizes wireSizeMemo[plainSchedulerWire]
+
+// Replace successfully measured receipts only. On an encoding failure leave
+// the offending value in place so the enclosing encoder orders its errors.
+// The caller owns the projected envelope and both history slices.
+func omitSizedReceipts(w *NativeSourceSchedulerWork, limit int) int {
+	take := func(size, overhead int, err error) bool {
+		if err != nil {
+			return false
 		}
-		next := measureWire(row, prior)
-		if out != nil {
-			out[i] = next
-		} else if prior != next {
-			out = slices.Clone(old)
-			out[i] = next
+		delta := size + overhead
+		if delta > limit {
+			limit = -1
+		} else {
+			limit -= delta
 		}
+		return true
 	}
-	if out != nil {
-		return out
-	}
-	return old
-}
-func (w *NativeSourceSchedulerWork) measureHistoryWire() {
-	h := &w.HistoryWire
-	h.matching = measurePassHistory(w.MatchingHistory, h.matching, h.currentMatching)
-	h.human = measurePassHistory(w.HumanSortHistory, h.human, h.currentHuman)
-	h.currentMatching = measureWire(w.Matching, h.currentMatching)
-	h.currentHuman = measureWire(w.HumanSort, h.currentHuman)
-	remainder, _ := w.wireRemainder(maxNativeSchedulerWorkBytes)
-	h.remainder = measureWire(&remainder, h.remainder)
-}
-
-func omitMeasuredPasses[T any](rows []*T, sizes []measuredWire[T]) ([]*T, int) {
-	var out []*T
-	n := 0
-	for i := 0; i < min(len(rows), len(sizes)); i++ {
-		if sizes[i].matches(rows[i]) {
-			if out == nil {
-				out = slices.Clone(rows)
+	for i, p := range w.MatchingHistory {
+		if p != nil {
+			n, err := matchingWireSizes.size(p.Digest, p)
+			if take(n, -len("null"), err) {
+				w.MatchingHistory[i] = nil
 			}
-			out[i] = nil
-			n += sizes[i].size - len("null")
 		}
 	}
-	if out == nil {
-		return rows, 0
+	for i, p := range w.HumanSortHistory {
+		if p != nil {
+			n, err := humanWireSizes.size(p.Digest, p)
+			if take(n, -len("null"), err) {
+				w.HumanSortHistory[i] = nil
+			}
+		}
 	}
-	return out, n
-}
-func (w *NativeSourceSchedulerWork) withoutMeasuredHistory() (NativeSourceSchedulerWork, int) {
-	out := *w
-	out.HistoryWire = schedulerHistoryWire{}
-	h := w.HistoryWire
-	var m, s int
-	out.MatchingHistory, m = omitMeasuredPasses(w.MatchingHistory, h.matching)
-	out.HumanSortHistory, s = omitMeasuredPasses(w.HumanSortHistory, h.human)
-	n := m + s
-	// Work always has required fields after the optional receipt. Omitting a
-	// current receipt thus removes its quoted field name, colon and one comma.
-	if h.currentMatching.matches(w.Matching) {
-		out.Matching = nil
-		n += len(`"matching":,`) + h.currentMatching.size
+	if p := w.Matching; p != nil {
+		n, err := matchingWireSizes.size(p.Digest, p)
+		if take(n, len(`"matching":,`), err) {
+			w.Matching = nil
+		}
 	}
-	if h.currentHuman.matches(w.HumanSort) {
-		out.HumanSort = nil
-		n += len(`"human_sort":,`) + h.currentHuman.size
+	if p := w.HumanSort; p != nil {
+		n, err := humanWireSizes.size(p.Digest, p)
+		if take(n, len(`"human_sort":,`), err) {
+			w.HumanSort = nil
+		}
 	}
-	return out, n
+	return limit
 }
