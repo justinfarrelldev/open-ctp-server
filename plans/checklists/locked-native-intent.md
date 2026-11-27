@@ -9,7 +9,7 @@
 
 ## Complete real PostgreSQL replay
 
-Evidence: `$GIT_COMMON_DIR/verification/huge-seven/historical-slot-1795752184/closed-dispatch-pair/locked-native-intent/` (`baseline/` on `3b14038d`, `final-reviewed/`, `policy-inventory/`, `run.sh`, `count.py`, `closed_counts.py`, `intent_counts.py`). All counters are verification overlays inside `SCAN_START`…`SCAN_END` of the real Drive.
+Evidence: `$GIT_COMMON_DIR/verification/huge-seven/historical-slot-1795752184/closed-dispatch-pair/locked-native-intent/` (`baseline/` on `3b14038d`, `committed/` on `1775a283`, `run.sh`, `count.py`, `closed_counts.py`, `intent_counts.py`). All counters are verification overlays inside `SCAN_START`…`SCAN_END` of the real Drive.
 
 | Metric | Baseline | Detached intent |
 |---|---:|---:|
@@ -23,6 +23,6 @@ Evidence: `$GIT_COMMON_DIR/verification/huge-seven/historical-slot-1795752184/cl
 
 Of the 23 removed sweeps, 15 were below the policy request (28→13, including 11→5 controller projection sweeps and 15→7 post-factory sweeps; groups overlap the whole-state total), 4 were immediate country advancement, 2 repeated accepted-body scope checks, and 2 repeated the positive matching offer's reference check. Actual detached choices: four planning known-none callbacks (Government, PublicWorks, Science, Research), plus planning Move and PASS; Move and PASS each consumed an exact EXECUTE offer. Seven actual legacy factory calls remained: one Map, one Readiness, two Slider resets, and three Slider searches. The first command's Map State escape also invalidates readiness and reset on that trial, including its submit continuation. No readiness or slider coverage credited to this PG run.
 
-Both PG16 runs restored the PG97 capture and submitted `set-social-policy`, `set-social-policy`, `move-unit`, `pass`. Both reached revision 101 with SHA-256 `41d0d85a3cf9269386b05953ada2398315b6e6baa63f139a891304b7541bf0e7`. Sorted SQL receipts (101), events (102), outbox (102), and exploration (14) compare byte-for-byte. Instrumented Drive: 11.574 s vs 10.471 s under a shared host; no causal latency/whole-round claim.
+Both PG16 runs restored the PG97 capture and submitted `set-social-policy`, `set-social-policy`, `move-unit`, `pass`. Both reached revision 101 with SHA-256 `41d0d85a3cf9269386b05953ada2398315b6e6baa63f139a891304b7541bf0e7`. Sorted SQL receipts (101), events (102), outbox (102), and exploration (14) compare byte-for-byte. Instrumented Drive: 11.574 s on baseline, 10.471 s on the pre-commit comparison, 11.881 s on the committed replay, all under shared-host workloads. No causal latency or whole-round claim.
 
-- [x] Focused differential tests and vet. The initial installed run caught the engine's direct legacy journal fixture constructing a decision without an intent-use token; that legacy construction is now accepted as before and its test passes. No integrated freeze-manifest refresh or whole-round latency gate in this lane.
+- [x] Focused differential tests and vet. The initial installed run caught the engine's direct legacy journal fixture constructing a decision without an intent-use token; that legacy construction is now accepted as before and its test passes. The final installed engine, AI, service, and visibility suites passed (`suite-final.log`), as did focused engine/service race tests (`race-final.log`). No integrated freeze-manifest refresh or whole-round latency gate in this lane.
