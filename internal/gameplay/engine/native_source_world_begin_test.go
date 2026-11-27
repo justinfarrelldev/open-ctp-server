@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -30,6 +31,9 @@ func TestWorldBeginOwnedEcologyWriter(t *testing.T) {
 	}
 	// Field copying alone does not sort tiles. The nested canonical trial must.
 	state.Tiles = append(state.Tiles, Tile{ID: "a", X: 1, Terrain: "TERRAIN_PLAINS"})
+	shared := &Ruin{Profile: VillageRuinProfile, TypeRoll: 3}
+	state.Tiles[0].Ruin, state.Tiles[1].Ruin = shared, shared
+	state.Tiles = append(state.Tiles, Tile{ID: "spare"})[:2]
 	run := func(ctx context.Context) (State, float64) {
 		var next State
 		count := testing.AllocsPerRun(3, func() {
@@ -48,6 +52,15 @@ func TestWorldBeginOwnedEcologyWriter(t *testing.T) {
 	warm, w := run(context.Background())
 	if !sameCodecWorld(cold, warm) || warm.Tiles[0].ID != "a" || state.Tiles[0].ID != "tile" || warm.Pollution.Native.EventTriggerNextRound != -3 || state.Pollution.Native.EventTriggerNextRound != -2 {
 		t.Fatal("world begin result or isolation changed")
+	}
+	if cap(warm.Tiles) != cap(cold.Tiles) || !reflect.DeepEqual(warm.Tiles[len(warm.Tiles):cap(warm.Tiles)], cold.Tiles[len(cold.Tiles):cap(cold.Tiles)]) {
+		t.Fatal("world begin published different spare tile storage")
+	}
+	for _, result := range []State{warm, cold} {
+		result.Tiles[0].Ruin.TypeRoll++
+		if result.Tiles[1].Ruin.TypeRoll != 3 || shared.TypeRoll != 3 {
+			t.Fatal("WorldBegin retained input or sibling ruin alias")
+		}
 	}
 	t.Logf("allocations per WorldBegin: warm %.0f, cold %.0f", w, c)
 	if w >= c*.85 {
