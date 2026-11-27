@@ -9,6 +9,12 @@ plan=internal/gameplay/engine/native_source_plan.go
 sed -e '/} else if purpose == nativeParticipantExecute && prefix.resume(ctx, state, command, runtime) {/a\
         fmt.Printf("prefix-hit %d matching=%t\\n", state.Revision, prefix.positiveMatchingPolicy)' -e '/^		current := state.NativeSourceTurn.Events.Current$/a\        fmt.Printf("prefix-count %d %d %s\\n",state.Revision,purpose,current.Callback)' "$plan" >"$out/plan.go"
 jq -n --arg src "$PWD/main.go" --arg probe "$(realpath "$fixture/probe.go")" --arg plan "$PWD/$plan" --arg traced "$out/plan.go" '{Replace:{($src):$probe,($plan):$traced}}' >"$out/overlay.json"
+# Contiguous economy successors enter inside the callback run, not through
+# the outer dispatch switch. Count those successful FIFO entries separately.
+economy=internal/gameplay/engine/native_source_economy_writer.go
+sed '/^\s*kind = s.state.NativeSourceTurn.Events.Current.Callback$/a\
+        println("economy-entry", s.state.Revision, int(s.purpose), string(kind))' "$economy" >"$out/economy.go"
+jq --arg k "$PWD/$economy" --arg v "$out/economy.go" '.Replace[$k]=$v' "$out/overlay.json" >"$out/economy-overlay.json"; mv "$out/economy-overlay.json" "$out/overlay.json"
 if [[ $mode = cold ]]; then
  # Disable the owned decide/submit path, not just its final resume.
  batch=internal/gameplay/service/ai_command_batch.go
@@ -74,7 +80,11 @@ if [[ $mode = prefix ]]; then
  [[ $(grep '^prefix-hit ' "$out/dispatcher.log") = "$hits" ]]
 fi
 if [[ $suffix = accept ]]; then
- expected=57; [[ $mode = cold ]] || expected=12
+ expected=12
+ if [[ $mode = cold ]]; then
+  expected=55
+  [[ $(grep '^economy-entry [0-9]* 0 ' "$out/dispatcher.log") = $'economy-entry 99 0 city-pre-production\neconomy-entry 99 0 begin-production' ]]
+ fi
  [[ $(grep -c '^prefix-count [0-9]* 0 ' "$out/dispatcher.log") = "$expected" ]]
 fi
 
