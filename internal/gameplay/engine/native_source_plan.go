@@ -75,6 +75,11 @@ func policyAdmissionForOrigin(origin *nativeParticipantProgressOrigin, dispositi
 	if scope.ref != *request.SourceCallback {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
+	return policyAdmissionAtScope(origin, scope, disposition, body)
+}
+
+func policyAdmissionAtScope(origin *nativeParticipantProgressOrigin, scope nativeSourceCallbackScope, disposition NativeParticipantPolicyDisposition, body *NativeParticipantPolicyBody) (*NativeParticipantProgressAdmission, error) {
+	request := origin.scope
 	if disposition == NativeParticipantPolicyUnavailable {
 		if body != nil {
 			return nil, fmt.Errorf("unavailable source result has body")
@@ -204,7 +209,11 @@ func prepareNativeParticipantSource(ctx context.Context, state State, actor stri
 	if prefix != nil && prefix.owned {
 		// Keep the read tuple, never its origin/world or admission.
 		scope := admitted.origin.scope
-		prefix.offerScope = &scope
+		if admitted.lockedIntent {
+			prefix.intentOffer = &lockedNativeIntentOffer{scope: scope, command: cloneNativeProgressCommand(*command)}
+		} else {
+			prefix.offerScope = &scope
+		}
 	}
 	return next, command, nil
 }
@@ -259,7 +268,7 @@ func (session *nativeSourceResolutionSession) runInlineAtPrefix(prefix *NativeCo
 		session.processing = false
 		session.dispatchAdmission = nil
 	}()
-	ctx, state, actor, command, runtime, sources, purpose := session.ctx, session.state, session.actor, session.command, session.runtime, session.sources, session.purpose
+	ctx, state, actor, command, runtime, sources, purpose := session.ctx, session.state, session.actor, session.command, session.runtime, policySourcesAtContext(session.sources, dispatchContext), session.purpose
 	// Keep the original dispatcher inputs even if a borrowed poll replaces
 	// a session field. Execution always requests a fresh locked admission.
 	requestPositiveMatchingPolicy := func() (*NativeParticipantProgressAdmission, error) {
@@ -1060,7 +1069,7 @@ func (s *nativeSourceResolutionSession) bindPositiveMatchingPolicy(state *State,
 		return admitted, nil
 	}
 	if admitted.proposal != nil && admitted.proposal.Type == CommandMoveUnit {
-		if err := s.checkNativeSourceMatchedMoveOffer(admitted.proposal); err != nil {
+		if err := s.checkNativeSourceMatchedMoveOffer(admitted); err != nil {
 			return nil, err
 		}
 	}
@@ -1068,7 +1077,7 @@ func (s *nativeSourceResolutionSession) bindPositiveMatchingPolicy(state *State,
 }
 
 func (s *nativeSourceResolutionSession) requestSourceProposalBody(task *NativeSourceProposalTask) (*NativeParticipantProgressAdmission, error) {
-	proposal, err := requestNativeSourcePolicy(*s.state, s.actor, s.command, s.runtime, s.sources, s.purpose)
+	proposal, err := requestNativeSourcePolicy(*s.state, s.actor, s.command, s.runtime, policySourcesAtContext(s.sources, s.ctx), s.purpose)
 	if err != nil {
 		return nil, err
 	}
@@ -1105,7 +1114,7 @@ func (s *nativeSourceResolutionSession) requestEconomicPolicy(ref NativeSourceCa
 	if !s.sources.hasNativePolicyFactory() || s.state.AIControl == nil {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	return (nativeSourceCallbackScope{state: s.state, ref: ref}).requestPolicy(s.command, s.runtime, s.sources, s.purpose)
+	return (nativeSourceCallbackScope{state: s.state, ref: ref}).requestPolicy(s.command, s.runtime, policySourcesAtContext(s.sources, s.ctx), s.purpose)
 }
 
 func (scope nativeSourceCallbackScope) requestPolicy(command *Command, runtime *rules.RuntimeRules, sources Sources, purpose nativeParticipantProgressPurpose) (*NativeParticipantProgressAdmission, error) {
@@ -1114,10 +1123,14 @@ func (scope nativeSourceCallbackScope) requestPolicy(command *Command, runtime *
 	if err != nil || cursor == nil {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	return requestNativeParticipantBody(state, *cursor, &ref, command, sources, purpose)
+	return requestNativeParticipantBodyAtScope(state, *cursor, &ref, command, sources, purpose, &scope, runtime)
 }
 
 func requestNativeParticipantBody(state State, cursor NativeParticipantCursor, ref *NativeSourceCallbackReference, command *Command, sources Sources, purpose nativeParticipantProgressPurpose) (*NativeParticipantProgressAdmission, error) {
+	return requestNativeParticipantBodyAtScope(state, cursor, ref, command, sources, purpose, nil, nil)
+}
+
+func requestNativeParticipantBodyAtScope(state State, cursor NativeParticipantCursor, ref *NativeSourceCallbackReference, command *Command, sources Sources, purpose nativeParticipantProgressPurpose, scope *nativeSourceCallbackScope, runtime *rules.RuntimeRules) (*NativeParticipantProgressAdmission, error) {
 	if !sources.hasNativePolicyFactory() || state.AIControl == nil {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
@@ -1133,6 +1146,12 @@ func requestNativeParticipantBody(state State, cursor NativeParticipantCursor, r
 	}
 	request = cloneNativeProgressRequest(request)
 	origin := &nativeParticipantProgressOrigin{scope: cloneNativeProgressRequest(request), state: state, purpose: purpose}
+	if scope != nil {
+		if a, handled, err := sources.lockedNativeIntent.choose(*scope, runtime, origin); handled || err != nil {
+			return a, err
+		}
+	}
+	sources.lockedNativeIntent.beforeUnrestrictedFactory()
 	request.origin = origin
 	var result *NativePolicyFactoryResult
 	var err error
@@ -1152,7 +1171,13 @@ func advanceNativeSourceCountry(state *State, admitted *NativeParticipantProgres
 	if scope.SourceCallback == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := ValidateNativeSourceCallbackReference(*state, *scope.SourceCallback, scope.SourceCallback.Callback, scope.Cursor.PlayerID); err != nil {
+	// The value-only intent returned to the synchronous engine-owned scope;
+	// no code with access to this world ran since the reference admission.
+	if admitted.lockedIntent {
+		if err := admitted.verifyIntentCallback(*state); err != nil {
+			return err
+		}
+	} else if err := ValidateNativeSourceCallbackReference(*state, *scope.SourceCallback, scope.SourceCallback.Callback, scope.Cursor.PlayerID); err != nil {
 		return err
 	}
 	index := nativeCountryPhaseIndex(scope.Cursor.Phase)

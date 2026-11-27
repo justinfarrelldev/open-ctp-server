@@ -1,0 +1,191 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"testing"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/service/internal/batchowner"
+)
+
+func TestLockedNativeIntentFallsBackAtActualCallback(t *testing.T) {
+	ctx := context.Background()
+	root := nativeSliderFixture(t)
+	actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
+	svc, _ := newMockService(t)
+	basePolicy := projectedNativePolicy(ctx, root)
+	wantErr := errors.New("slider fallback rejected")
+	for _, tc := range []struct {
+		name   string
+		reject bool
+	}{{"successful fallback", false}, {"rejected fallback", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			var scoped, cold engine.LockedActorWriter
+			calls := 0
+			choose := func(in engine.LockedNativeDecisionInput) (engine.LockedNativeIntent, bool, error) {
+				if in.Callback.Callback != engine.NativeSourceCallbackBeginSliders {
+					t.Fatalf("wrong detached callback: %+v", in.Callback)
+				}
+				calls++
+				return engine.LockedNativeIntent{}, false, nil
+			}
+			run := func(locked bool) (engine.LockedNativePlan, error, []engine.NativeSourceCallbackReference) {
+				var seen []engine.NativeSourceCallbackReference
+				fallback := func(context.Context, engine.State) engine.ProjectedNativePolicy {
+					return func(actual engine.State, req engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+						seen = append(seen, *req.SourceCallback)
+						if tc.reject {
+							return nil, wantErr
+						}
+						return basePolicy(actual, req)
+					}
+				}
+				if locked {
+					p, e := scoped.DecideLockedNativeIntent(ctx, batchowner.Locked(), nil, root, actor, svc.sources, choose, fallback)
+					return p, e, seen
+				}
+				p, e := cold.DecideLockedNativeCommand(ctx, batchowner.Locked(), nil, root, actor, svc.sources, fallback)
+				return p, e, seen
+			}
+			a, e, seen := run(true)
+			b, f, expected := run(false)
+			if tc.reject {
+				if !errors.Is(e, wantErr) || !errors.Is(f, wantErr) {
+					t.Fatalf("got %v, cold %v", e, f)
+				}
+			} else if e != nil || f != nil || a.Command == nil || !reflect.DeepEqual(a.Command, b.Command) {
+				t.Fatalf("got %v/%v, cold %v/%v", a.Command, e, b.Command, f)
+			}
+			if calls != 1 || len(seen) != 1 || !reflect.DeepEqual(seen, expected) {
+				t.Fatalf("restarted or moved fallback: chooser %d, got %+v, cold %+v", calls, seen, expected)
+			}
+		})
+	}
+}
+
+func TestLockedNativeIntentConsumesCopiedDecisionOnlyOnce(t *testing.T) {
+	ctx := context.Background()
+	root := nativeSliderFixture(t)
+	actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
+	svc, _ := newMockService(t)
+	var writer engine.LockedActorWriter
+	p, err := writer.DecideLockedNativeIntent(ctx, batchowner.Locked(), nil, root, actor, svc.sources, ai.ChooseLockedNativeIntent, projectedNativePolicy)
+	if err != nil || p.Decision == nil || p.Command == nil {
+		t.Fatalf("plan: %v", err)
+	}
+	copy := *p.Decision
+	cmd := *p.Command
+	cmd.AI = nil // reject without publishing, but consume even the copied handle
+	if _, _, _, err := p.Decision.ApplyLocked(ctx, batchowner.Locked(), root.Fog, cmd, root.Rules, svc.sources, nil); err == nil {
+		t.Fatal("admitted missing work")
+	}
+	if _, err := copy.PreCommandRoot(batchowner.Locked()); !errors.Is(err, engine.ErrNativeSourceFrameUnavailable) {
+		t.Fatalf("copied root after reject: %v", err)
+	}
+	if _, _, _, err := copy.ApplyLocked(ctx, batchowner.Locked(), root.Fog, *p.Command, root.Rules, svc.sources, nil); !errors.Is(err, engine.ErrNativeSourceFrameUnavailable) {
+		t.Fatalf("copied intent after reject: %v", err)
+	}
+}
+
+func TestLockedNativeIntentDoesNotReopenAfterKnownNoneFallback(t *testing.T) {
+	ctx := context.Background()
+	root := countryPG97(t)
+	actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
+	var scoped, cold engine.LockedActorWriter
+	calls := 0
+	choose := func(in engine.LockedNativeDecisionInput) (engine.LockedNativeIntent, bool, error) {
+		calls++
+		if in.Callback.Callback != engine.NativeSourceCallbackGovernment {
+			t.Fatalf("reopened detached path after State fallback: %+v", in.Callback)
+		}
+		return engine.LockedNativeIntent{}, false, nil
+	}
+	type observation struct {
+		Ref                  engine.NativeSourceCallbackReference
+		Consumed, NextSerial uint64
+		RNG                  any
+	}
+	run := func(useIntent bool) (engine.LockedNativePlan, []observation, error) {
+		var trace []observation
+		fallback := func(ctx context.Context, state engine.State) engine.ProjectedNativePolicy {
+			policy := projectedNativePolicy(ctx, state)
+			return func(actual engine.State, req engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+				e := actual.NativeSourceTurn.Events
+				trace = append(trace, observation{*req.SourceCallback, e.Consumed, e.NextSerial, *actual.RetailRNG})
+				return policy(actual, req)
+			}
+		}
+		if useIntent {
+			p, e := scoped.DecideLockedNativeIntent(ctx, batchowner.Locked(), nil, root, actor, engine.Sources{}, choose, fallback)
+			return p, trace, e
+		}
+		p, e := cold.DecideLockedNativeCommand(ctx, batchowner.Locked(), nil, root, actor, engine.Sources{}, fallback)
+		return p, trace, e
+	}
+	a, observed, got := run(true)
+	b, expected, want := run(false)
+	if got != nil || want != nil || a.Command == nil || !reflect.DeepEqual(a.Command, b.Command) || calls != 1 || len(observed) < 2 || !reflect.DeepEqual(observed, expected) {
+		t.Fatalf("known-none continuation changed: chooser %d, fallback lengths %d/%d, errors %v/%v", calls, len(observed), len(expected), got, want)
+	}
+}
+
+func TestLockedNativeIntentSupportedPlanDoesNotLendRoot(t *testing.T) {
+	ctx := context.Background()
+	root := nativeSliderFixture(t)
+	actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
+	var w engine.LockedActorWriter
+	fallback := func(context.Context, engine.State) engine.ProjectedNativePolicy {
+		t.Fatal("supported slider lent its canonical root")
+		return nil
+	}
+	p, e := w.DecideLockedNativeIntent(ctx, batchowner.Locked(), nil, root, actor, engine.Sources{}, ai.ChooseLockedNativeIntent, fallback)
+	if e != nil || p.Command == nil || p.Command.ID == "" {
+		t.Fatalf("plan %v, %v", p.Command, e)
+	}
+}
+
+func TestLockedNativeIntentDropsOfferAfterFogChangeOrUnrestrictedVerifier(t *testing.T) {
+	ctx := context.Background()
+	for _, hook := range []bool{false, true} {
+		root := nativeSliderFixture(t)
+		if hook {
+			root.AIControl.OrdinaryBodyHistoryVersion = engine.AIOrdinaryBodyObservationVersion
+			root.AIControl.EvidenceVerificationVersion = engine.AIEvidenceVerificationVersion
+		}
+		actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
+		svc, _ := newMockService(t)
+		var w engine.LockedActorWriter
+		calls, cold := 0, 0
+		fallback := func(ctx context.Context, state engine.State) engine.ProjectedNativePolicy {
+			next := projectedNativePolicy(ctx, state)
+			return func(actual engine.State, req engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+				if req.SourceCallback.Callback == engine.NativeSourceCallbackBeginSliders {
+					cold++
+				}
+				return next(actual, req)
+			}
+		}
+		p, err := w.DecideLockedNativeIntent(ctx, batchowner.Locked(), nil, root, actor, svc.sources, func(in engine.LockedNativeDecisionInput) (engine.LockedNativeIntent, bool, error) {
+			calls++
+			return ai.ChooseLockedNativeIntent(in)
+		}, fallback)
+		if err != nil || p.Command == nil || calls != 1 {
+			t.Fatalf("detached plan %v / calls %d", err, calls)
+		}
+		sources := svc.sources
+		fog := root.Fog
+		seenVerifier := false
+		if hook {
+			sources.VerifyAIEvidence = func(engine.AIEvidenceRequest) error { seenVerifier = true; root.Tiles[0].ID = ""; return nil }
+		} else {
+			fog = []engine.FogObservation{{MapOverlays: &engine.NativeMapOverlaySnapshot{}}}
+		}
+		_, _, _, err = p.Decision.ApplyLocked(ctx, batchowner.Locked(), fog, *p.Command, root.Rules, sources, nil)
+		if calls != 1 || seenVerifier != hook || err == nil || !hook && (err.Error() != "invalid source map overlay snapshot" || cold != 0) {
+			t.Fatalf("retained intent after gap: error %v, chooser %d, cold %d, verifier %v", err, calls, cold, seenVerifier)
+		}
+	}
+}

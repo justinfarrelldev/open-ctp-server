@@ -310,7 +310,7 @@ func (b *aiCommandBatch) decideAndSubmit(ctx context.Context, g *AIGateway, game
 	}
 	read := &batchFrontierRead{frontier: b.frontier, state: root}
 	if root.NativeSourceTurn != nil && root.Phase.Mode == "sequential" && root.AIControl != nil && root.NativeSourceTurn.Events != nil && engine.NativeSourceAIProposalRecipient(root) != actor && root.AIObservationTrace == nil && root.NativePhysicalOrderError == nil && !root.NativeSourcePreflight {
-		plan, err := b.actorWriter.DecideLockedNativeCommand(ctx, batchowner.Locked(), b.frontier, root, actor, g.service.sources, projectedNativePolicy)
+		plan, err := b.actorWriter.DecideLockedNativeIntent(ctx, batchowner.Locked(), b.frontier, root, actor, g.service.sources, ai.ChooseLockedNativeIntent, projectedNativePolicy)
 		if err != nil {
 			return ai.Result{}, false, err
 		}

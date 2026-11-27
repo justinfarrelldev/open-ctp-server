@@ -216,6 +216,7 @@ type Sources struct {
 	// Installed/overridden by the same locked command gateway, after old-work CAS.
 	PrepareNativeParticipantProgress func(State, NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error)
 	PrepareNativePolicyResult        func(State, NativeParticipantProgressRequest) (*NativePolicyFactoryResult, error)
+	lockedNativeIntent               *lockedNativeIntentRoute
 	nativeParticipantProgress        *NativeParticipantProgressAdmission
 	context                          context.Context
 	nativeSourceSession              *nativeSourceResolutionSession
@@ -1655,6 +1656,10 @@ func ValidateState(state State) error {
 // runtime belongs to this synchronous read and was compiled from state.Rules.
 // Any new invariant that reads live Fog must also run in ViewerAfterFog.
 func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
+	return validateStateAfterSourceTurn(state, runtime, false)
+}
+
+func validateStateAfterSourceTurn(state State, runtime *rules.RuntimeRules, turnAdmitted bool) error {
 	if err := validatePaidRushPurchases(state, runtime); err != nil {
 		return err
 	}
@@ -1698,8 +1703,10 @@ func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	if err := validateNativeUnitHealthState(state, runtime); err != nil {
 		return err
 	}
-	if err := participants.validateNativeSourceTurn(); err != nil {
-		return err
+	if !turnAdmitted {
+		if err := participants.validateNativeSourceTurn(); err != nil {
+			return err
+		}
 	}
 	if d := state.Policy.Deadline; d != nil && d.PlanningTurn != 0 && (d.PlanningTurn != state.Phase.Turn || !nativePlanningStage(state) || !nativeMixedPlanning(state) || nextNativePlanningHuman(state) != d.PlayerID || state.Phase.ResolutionLocked) {
 		return errors.New("invalid native planning deadline")

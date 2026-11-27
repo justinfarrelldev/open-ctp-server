@@ -15,6 +15,9 @@ type NativeCommandPrefix struct {
 	directEntry            bool // planning cloned and entered this private sequential root
 	owned                  bool // minted only inside LockedNativeDecision; never exported as a hint
 	offerScope             *NativeParticipantProgressRequest
+	intentOffer            *lockedNativeIntentOffer
+	intentResumeBlocked    bool // the planned trial crossed a State-taking fallback
+	resumed                bool
 	before                 State
 	wireBefore             guardedWorld
 	after                  *State
@@ -137,6 +140,7 @@ func (p *NativeCommandPrefix) resume(ctx context.Context, actual *State, cmd *Co
 		}
 		*actual = *p.after
 		p.after = nil
+		p.resumed = true
 		return true
 	}
 	if p == nil || p.after == nil || ctx != context.Background() || cmd == nil || !reflect.DeepEqual(p.expected, *cmd) || !rules.EqualRuntimeRules(p.runtime, r) || !reflect.DeepEqual(p.before, *actual) {

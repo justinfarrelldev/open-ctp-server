@@ -86,6 +86,7 @@ type NativeParticipantProgressAdmission struct {
 	completed            []NativeParticipantPhase
 	bodyPhase            NativeParticipantPhase
 	callbackBody         bool
+	lockedIntent         bool
 	batchTask            *NativeSourceMatchingTask
 	batchFrom            string
 	matchedSupport       bool
@@ -268,7 +269,18 @@ func applyNativeParticipantPureProgress(state *State, admitted *NativeParticipan
 	}
 	scope := admitted.origin.scope
 	if admitted.callbackBody {
-		if err := validateNativeParticipantCallbackScope(*state, scope); err != nil {
+		if admitted.lockedIntent {
+			admitted.lockedIntent = false
+			// Dispatcher return is synchronous: its actual callback was
+			// just admitted and did not leave the engine. Keep the live
+			// command/work CAS before the first ordinary mutation.
+			if err := validateNativeParticipantCallbackWork(*state, scope); err != nil {
+				return err
+			}
+			if err := admitted.verifyIntentCallback(*state); err != nil {
+				return err
+			}
+		} else if err := validateNativeParticipantCallbackScope(*state, scope); err != nil {
 			return err
 		}
 	}

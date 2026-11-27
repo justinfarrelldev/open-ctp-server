@@ -8,10 +8,19 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 )
 
-func (s *nativeSourceResolutionSession) checkNativeSourceMatchedMoveOffer(proposal *Command) error {
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackMatchResources)
-	if err != nil {
-		return err
+func (s *nativeSourceResolutionSession) checkNativeSourceMatchedMoveOffer(admitted *NativeParticipantProgressAdmission) error {
+	var ref NativeSourceCallbackReference
+	if admitted.lockedIntent && s.ctx == context.Background() {
+		if err := admitted.verifyIntentCallback(*s.state); err != nil {
+			return err
+		}
+		ref = *admitted.origin.scope.SourceCallback
+	} else {
+		var err error
+		ref, err = CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackMatchResources)
+		if err != nil {
+			return err
+		}
 	}
 	cycles, err := nativeSourceMatchingCycles(s.runtime)
 	if err != nil {
@@ -30,7 +39,7 @@ func (s *nativeSourceResolutionSession) checkNativeSourceMatchedMoveOffer(propos
 		return err
 	}
 	var move moveUnitPayload
-	if err := decodePayload(proposal.Payload, &move); err != nil {
+	if err := decodePayload(admitted.proposal.Payload, &move); err != nil {
 		return err
 	}
 	if len(move.Path) != 1 || move.TargetX != nil || move.TargetY != nil {

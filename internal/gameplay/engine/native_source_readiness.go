@@ -100,6 +100,10 @@ func (session *nativeSourceResolutionSession) readinessPolicy() (*NativeParticip
 	}
 	switch admitted.disposition {
 	case NativeParticipantPolicyKnownNone:
+		if admitted.lockedIntent {
+			err := session.completeAdmittedEconomicCallback(NativeSourceCallbackBeginSliders)
+			return nil, err == nil, err
+		}
 		err := session.completeReadiness()
 		return nil, err == nil, err
 	case NativeParticipantPolicyProposeBody:
