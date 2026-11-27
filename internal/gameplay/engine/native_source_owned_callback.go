@@ -32,7 +32,7 @@ func (s *nativeSourceResolutionSession) callbackTrialWithRules(load func(State) 
 	traceBefore := State{}
 	copyAIObservationTrace(&traceBefore, *s.state)
 	actor := s.actor
-	owned, actual, err := s.copyCallbackInputs(load)
+	owned, actual, err := s.copyCallbackInputs(load, nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -60,8 +60,8 @@ func (s *nativeSourceResolutionSession) callbackTrialWithRules(load func(State) 
 	return &trial, check, nil
 }
 
-func (s *nativeSourceResolutionSession) copyCallbackInputs(load func(State) (*rules.RuntimeRules, error)) (*State, *rules.RuntimeRules, error) {
-	owned, err := copyOwnedStateFields(*s.state)
+func (s *nativeSourceResolutionSession) copyCallbackInputs(load func(State) (*rules.RuntimeRules, error), fork *phasePolicyFork) (*State, *rules.RuntimeRules, error) {
+	owned, err := fork.copyFields(*s.state)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -90,6 +90,10 @@ const (
 )
 
 func (s *nativeSourceResolutionSession) runPrivateFIFO(body privateFIFOBody, read callbackInputRead) error {
+	return s.runPrivateFIFOWith(body, read, nil)
+}
+
+func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody, read callbackInputRead, fork *phasePolicyFork) error {
 	if err := s.checkRoots(); err != nil {
 		return err
 	}
@@ -100,6 +104,8 @@ func (s *nativeSourceResolutionSession) runPrivateFIFO(body privateFIFOBody, rea
 		// Bind the raw reference before normalization or a borrowed Err call.
 		phaseRef, phaseErr = s.enteredPhaseTailReference(read)
 		load = readOnlyRuntimeForState
+	} else {
+		fork = nil
 	}
 	var trial *nativeSourceResolutionSession
 	var unchanged func() error
@@ -110,7 +116,7 @@ func (s *nativeSourceResolutionSession) runPrivateFIFO(body privateFIFOBody, rea
 		// A successful codec copy implies the typed world encodes. The effective
 		// runtime must equal the graph compiled from its normalized pin. On any
 		// failure repeat guarded ingress: snapshot marshal errors come first there.
-		owned, actual, err := s.copyCallbackInputs(load)
+		owned, actual, err := s.copyCallbackInputs(load, fork)
 		if err == nil && reflect.DeepEqual(owned.AIObservationTrace, s.state.AIObservationTrace) {
 			// Construct a session without borrowed sources or private execution roots.
 			// The original is consulted only for raw city callback reference admission.

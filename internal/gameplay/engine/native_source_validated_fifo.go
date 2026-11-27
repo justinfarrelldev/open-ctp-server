@@ -68,14 +68,14 @@ func publishesPrivateSchedulerWriter(kind NativeSourceCallbackKind) bool {
 // borrowed function (except context polls). The dispatcher keeps the input
 // read for one background iteration only. Do not add a handler that publishes
 // selected fields, renews a codec after completion, or can yield a policy.
-func (s *nativeSourceResolutionSession) runValidatedFIFOHandler(kind NativeSourceCallbackKind, read callbackInputRead, uninterrupted bool, entered *NativeSourceTurnState) (bool, error) {
+func (s *nativeSourceResolutionSession) runValidatedFIFOHandler(kind NativeSourceCallbackKind, read callbackInputRead, uninterrupted bool, entered *NativeSourceTurnState, fork *phasePolicyFork) (bool, error) {
 	switch kind {
 	case NativeSourceCallbackPeaceMovement:
 		return true, s.runPeaceMovementEvent(read)
 	case NativeSourceCallbackWormholeTurn, NativeSourceCallbackPlayerPatience:
 		return true, s.runEarlyPlayerEvent(read, entered)
 	case NativeSourceCallbackFinishBegin, NativeSourceCallbackFinishBuildPhase, NativeSourceCallbackStartMovePhase:
-		return true, s.runPhaseTailCallbacks(read)
+		return true, s.runPrivateFIFOWith(privatePhaseTails, read, fork)
 	case NativeSourceCallbackBeginGovernment:
 		return true, s.runGovernmentBeginEvent()
 	case NativeSourceCallbackAttemptRevolt:
@@ -107,7 +107,7 @@ func (s *nativeSourceResolutionSession) runValidatedFIFOHandler(kind NativeSourc
 	case NativeSourceCallbackKillTile, NativeSourceCallbackResetMovement:
 		return true, s.runPhysicalEvent()
 	case NativeSourceCallbackMotivationFearPollution:
-		return true, s.runMotivationsWithStrategy(uninterrupted, read)
+		return true, s.runMotivationTrial(uninterrupted, read, fork)
 	case NativeSourceCallbackStrategicDefense:
 		return true, s.runStrategicSelectionEvent(read)
 	default:

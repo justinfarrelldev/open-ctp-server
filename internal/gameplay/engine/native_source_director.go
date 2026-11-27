@@ -464,7 +464,7 @@ func (s *nativeSourceResolutionSession) dispatchSourceDirector() error {
 	return s.publishDirectorTrial(before, trial.state)
 }
 
-func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent(read callbackInputRead) error {
+func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent(read callbackInputRead, fork *phasePolicyFork) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -482,7 +482,7 @@ func (s *nativeSourceResolutionSession) runClosedNegotiationsEvent(read callback
 	if err != nil {
 		return err
 	}
-	trial, err := s.cloneTrial()
+	trial, err := s.cloneTrialWith(fork)
 	if err != nil {
 		return err
 	}

@@ -198,13 +198,17 @@ func (s *nativeSourceResolutionSession) insertBatchWithClone(where nativeSourceE
 // and the source's globally queued MakePop. The JSON-field ownership contract is
 // shared with normal execution, and every independent trace/deny guard survives.
 func (s *nativeSourceResolutionSession) cloneTrial() (*nativeSourceResolutionSession, error) {
+	return s.cloneTrialWith(nil)
+}
+
+func (s *nativeSourceResolutionSession) cloneTrialWith(fork *phasePolicyFork) (*nativeSourceResolutionSession, error) {
 	if err := s.check(); err != nil {
 		return nil, err
 	}
 	if s.state.NativePhysicalOrderError != nil {
 		return nil, s.state.NativePhysicalOrderError
 	}
-	next, err := copyOwnedStateFields(*s.state)
+	next, err := fork.copyFields(*s.state)
 	if err != nil {
 		return nil, err
 	}

@@ -68,6 +68,10 @@ func validateNativeMotivationEvaluation(state State, row NativeDiplomaticPartici
 // to PRIMARY. Unknown authorized intelligence is retained as unknown, never
 // converted into global foreign census/ranks or permission to propose.
 func (s *nativeSourceResolutionSession) runMotivationsWithStrategy(uninterrupted bool, read callbackInputRead) error {
+	return s.runMotivationTrial(uninterrupted, read, nil)
+}
+
+func (s *nativeSourceResolutionSession) runMotivationTrial(uninterrupted bool, read callbackInputRead, fork *phasePolicyFork) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -81,7 +85,7 @@ func (s *nativeSourceResolutionSession) runMotivationsWithStrategy(uninterrupted
 	if err != nil {
 		return err
 	}
-	trial, err := s.cloneTrial()
+	trial, err := s.cloneTrialWith(fork)
 	if err != nil {
 		return err
 	}

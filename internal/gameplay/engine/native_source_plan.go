@@ -247,6 +247,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 	nextFIFOAdmitted := true
 	var finishedPrivateWriter *NativeSourceTurnState
 	var nextSchedulerHead ownedSchedulerHead
+	var previousPolicyTurn *NativeSourceTurnState
 	var recording *NativeCommandPrefix
 	if prefix != nil && ctx == context.Background() {
 		if purpose == nativeParticipantReadPlan && nativeCommandPrefixStep(*state) {
@@ -266,6 +267,8 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			}
 			recording = nil
 		}
+		policyTurn := previousPolicyTurn
+		previousPolicyTurn = nil
 		producer := nextSchedulerHead
 		nextSchedulerHead = ownedSchedulerHead{}
 		priorWriter := finishedPrivateWriter
@@ -282,6 +285,13 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 		frontier := state.NativeSourceTurn.Events
 		if frontier.SelectedActor != actor || frontier.Pause == NativeSourcePauseAwaitOutcome || NativeSourceProposalWaiting(*state, actor) {
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		var phasePolicy phasePolicyFork
+		var fork *phasePolicyFork
+		trace := state.AIObservationTrace
+		if uninterrupted && session.state == state && (trace == nil || trace.nuclearExecution == nil && trace.physicalRecorder == nil && trace.nativeReplyDate == nil) {
+			phasePolicy.fixed = policyTurn != nil && policyTurn == state.NativeSourceTurn && frontier.Current == nil
+			fork = &phasePolicy
 		}
 		ownedHead := producer.matches(state.NativeSourceTurn, uninterrupted)
 		var entered *NativeSourceTurnState
@@ -383,11 +393,14 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			}
 			continue
 		}
-		if handled, err := session.runValidatedFIFOHandler(current.Callback, read, uninterrupted, entered); handled {
+		if handled, err := session.runValidatedFIFOHandler(current.Callback, read, uninterrupted, entered, fork); handled {
 			if err != nil {
 				return nil, err
 			}
 			nextFIFOAdmitted = session.finishedFIFORead(uninterrupted)
+			if nextFIFOAdmitted && phasePolicy.publishedCopy {
+				previousPolicyTurn = state.NativeSourceTurn
+			}
 			if nextFIFOAdmitted && publishesPrivateSchedulerWriter(current.Callback) {
 				finishedPrivateWriter = state.NativeSourceTurn
 			}
@@ -594,7 +607,10 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			if traverse {
 				err = session.runPositiveNegotiationsEvent()
 			} else {
-				err = session.runClosedNegotiationsEvent(read)
+				err = session.runClosedNegotiationsEvent(read, fork)
+				if err == nil && phasePolicy.publishedCopy {
+					previousPolicyTurn = state.NativeSourceTurn
+				}
 				nextFIFOAdmitted = uninterrupted
 			}
 			if err != nil {
