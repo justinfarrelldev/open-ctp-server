@@ -12,15 +12,16 @@ import (
 // reusable prefix, it accepts no replacement world or execution policy. Its
 // owner transfers a private, unmodified root; no trial escapes to the driver.
 type LockedNativeDecision struct {
-	writer      *LockedActorWriter
-	frontier    *BatchStateSnapshot
-	root        State
-	policy      func(context.Context, State) ProjectedNativePolicy
-	boundPolicy LockedNativePolicyAdapter
-	actor       string
-	prefix      *NativeCommandPrefix
-	intent      LockedNativeIntentChooser
-	used        *atomic.Bool // shared even if the decision value was copied
+	executionEscaped bool // retained on the consumed decision for its synchronous publication
+	writer           *LockedActorWriter
+	frontier         *BatchStateSnapshot
+	root             State
+	policy           func(context.Context, State) ProjectedNativePolicy
+	boundPolicy      LockedNativePolicyAdapter
+	actor            string
+	prefix           *NativeCommandPrefix
+	intent           LockedNativeIntentChooser
+	used             *atomic.Bool // shared even if the decision value was copied
 }
 
 // LockedNativePlan contains either an ordinary order with its execution root,
@@ -98,6 +99,15 @@ func (w *LockedActorWriter) decideLockedNativeCommand(ctx context.Context, owner
 		p.expected = cloneNativeProgressCommand(*cmd)
 	} else {
 		p = nil
+	}
+	if fork != nil {
+		// fork.root can borrow entire records from the immutable frontier. The
+		// execution protocol (including legacy progress) can lend its raw root
+		// as well as its trial. Neither may carry those predecessor aliases.
+		root, err = fork.executionRoot(frontier)
+		if err != nil {
+			return LockedNativePlan{}, err
+		}
 	}
 	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{frontier: frontier, root: root, actor: actor, boundPolicy: boundPolicy, prefix: p, writer: w, intent: chooser, used: new(atomic.Bool)}}, nil
 }
@@ -235,7 +245,12 @@ func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner
 	if ctx == context.Background() {
 		sources.actorWriter = writer
 	}
-	chooser := boundNativePolicy(ctx, root, actor, boundPolicy)
+	chooser := boundNativePolicy(ctx, root, actor, func(ctx context.Context, binding LockedNativePolicyBinding) ProjectedNativePolicy {
+		// This adapter is lazy: constructing the unrestricted policy marks an
+		// actual execution fallback, not merely a discarded planning offer.
+		d.executionEscaped = true
+		return boundPolicy(ctx, binding)
+	})
 	if p != nil {
 		chooser = p.checkedOfferOrPolicy(chooser)
 	}

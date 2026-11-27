@@ -44,7 +44,7 @@ func (p *LockedParticipantPublication) recordApply(ctx context.Context, decision
 	next, events, result, err := execute()
 	if err == nil {
 		p.accepted = &next
-		if eligible && next.RetailRNG != nil {
+		if eligible && !decision.executionEscaped && next.RetailRNG != nil {
 			p.writes = &participantPublication{base: base, retailDrawn: next.RetailRNG.Calls != calls}
 		}
 	}

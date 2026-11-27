@@ -4,8 +4,8 @@ import "reflect"
 
 // A locked actor transfers its exclusive ReadOwned result to this turn. The
 // snapshot remains immutable. For a field at a codec fixed point we already
-// have both images: the snapshot for apply and its detached read for writing.
-// Journal only the other fields: apply needs their raw read values, and the
+// have both images: the snapshot for validation and its detached read for writing.
+// Journal only the other fields: execution needs their raw read values, and the
 // writer must pass them through the ordinary State field codecs before use.
 type lockedPlanningFork struct {
 	root, writer State
@@ -57,4 +57,19 @@ func (f *lockedPlanningFork) trial() (State, error) {
 		return State{}, err
 	}
 	return next, nil
+}
+
+// Reproduce the transferred raw read, not its normalized trial. Non-fixed
+// fields in root already belong to this decision; only the fixed fields were
+// replaced by predecessor storage when the planning writer took the read.
+func (f *lockedPlanningFork) executionRoot(frontier *BatchStateSnapshot) (State, error) {
+	detached, err := frontier.ReadOwned()
+	if err != nil {
+		return State{}, err
+	}
+	src, dst := reflect.ValueOf(f.root), reflect.ValueOf(&detached).Elem()
+	for _, i := range f.delta {
+		dst.Field(i).Set(src.Field(i))
+	}
+	return detached, nil
 }

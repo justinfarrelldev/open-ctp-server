@@ -1,11 +1,17 @@
 package service
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
+	"reflect"
+	"testing"
+
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/service/internal/batchowner"
-	"testing"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 )
 
 func TestFrontierSliderConsumesPlannedIntentWithoutRechoosing(t *testing.T) {
@@ -50,5 +56,181 @@ func TestFrontierSliderConsumesPlannedIntentWithoutRechoosing(t *testing.T) {
 	next, _, _, err := p.Decision.ApplyLocked(ctx, owner, fog, *p.Command, pin, svc.sources, func(engine.AIEvidenceRequest) error { return nil })
 	if err != nil || calls != 1 || next.Revision != root.Revision+1 {
 		t.Fatalf("calls %d revision %d err %v", calls, next.Revision, err)
+	}
+}
+
+func TestSliderExecutionPublication(t *testing.T) {
+	ctx, owner := context.Background(), batchowner.Locked()
+	root := nativeSliderFixture(t)
+	root.Generation = &engine.GenerationMetadata{GeneratorVersion: "predecessor"}
+	root.AIControl.OrdinaryBodyHistoryVersion = engine.AIOrdinaryBodyObservationVersion
+	root.AIControl.EvidenceVerificationVersion = engine.AIEvidenceVerificationVersion
+	frontier, err := engine.PrepareBatchStateSnapshot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, _ := newMockService(t)
+	var writer engine.LockedActorWriter
+	var sequence engine.BatchSnapshotSequence
+	// Exact BeginSliders publishes the section-bearing predecessor. Changed
+	// fog then forces the real SliderSearch submission through its factory.
+	for _, changed := range []bool{false, true} {
+		read, err := frontier.ReadOwned()
+		if err != nil {
+			t.Fatal(err)
+		}
+		prior, err := frontier.StorageWorld()
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := prior.Bytes()
+		actor := read.Phase.ActivePlayerOrder[read.Phase.ActivePlayerIndex]
+		fog, pin := read.Fog, read.Rules
+		var retained *engine.State
+		plan, err := writer.DecideLockedNativeIntentWithBinding(ctx, owner, frontier, read, actor, svc.sources, ai.ChooseLockedNativeIntent, func(ctx context.Context, b engine.LockedNativePolicyBinding) engine.ProjectedNativePolicy {
+			policy := projectedNativePolicyForBinding(ctx, b)
+			return func(actual engine.State, req engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+				if !changed || req.IsNativeSourceReadPlan() || req.SourceCallback.Callback != engine.NativeSourceCallbackSliderSearch {
+					t.Fatalf("unexpected factory: changed=%v callback=%v", changed, req.SourceCallback)
+				}
+				retained = &actual
+				if actual.Cities[1].OwnerID == actor {
+					t.Fatal("fixture needs a foreign city")
+				}
+				actual.Generation.GeneratorVersion = "accepted"
+				actual.Cities[1].Name = "foreign city"
+				return policy(actual, req)
+			}
+		})
+		if err != nil || plan.Command == nil || plan.Command.Type != engine.CommandSetSocialPolicy {
+			t.Fatalf("plan changed=%v: %v", changed, err)
+		}
+		if changed {
+			fog = nil
+		}
+		var pub engine.LockedParticipantPublication
+		next, _, _, err := pub.ApplyLocked(ctx, owner, plan.Decision, fog, *plan.Command, pin, svc.sources, func(engine.AIEvidenceRequest) error { return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if changed && (retained == nil || next.Generation.GeneratorVersion != "accepted" || next.Cities[1].Name != "foreign city") {
+			t.Fatal("execution factory writes missing")
+		}
+		want, err := engine.CanonicalStateJSON(next)
+		if err != nil {
+			t.Fatal(err)
+		}
+		snap, err := pub.PrepareObserved(&sequence, next.Fog)
+		if err != nil {
+			t.Fatal(err)
+		}
+		world, published, err := snap.PublicationWorldFrom(frontier)
+		if err != nil || published == nil {
+			t.Fatal("no publication", err)
+		}
+		// Section identities are engine-private. Check the journal directly:
+		// otherwise making both submissions cold could mask this regression.
+		sections := reflect.ValueOf(published.Frontier()).Elem().FieldByName("sections")
+		if changed {
+			old := reflect.ValueOf(frontier).Elem().FieldByName("sections").MapRange()
+			for old.Next() {
+				if next := sections.MapIndex(old.Key()); next.IsValid() && next.Pointer() == old.Value().Pointer() {
+					t.Fatalf("escaped execution inherited %s", old.Key().String())
+				}
+			}
+		} else {
+			for _, name := range []string{"generation", "rules", "retail_rng", "topology", "native_good_values", "cities", "nations"} {
+				if !sections.MapIndex(reflect.ValueOf(name)).IsValid() {
+					t.Fatalf("exact slider publication did not seed %s", name)
+				}
+			}
+		}
+		if retained != nil {
+			retained.Generation.GeneratorVersion = "retained"
+			retained.Cities[1].Name = "retained"
+			*retained.Nations[0].Workday++
+			retained.Tiles[0].ID = "retained"
+			retained.Rules.Definitions[0] = '!'
+			retained.NativeGoodValues.Values[0].Value++
+			retained.RetailRNG.Calls++
+			retained.Topology.Width++
+		}
+		for _, c := range []struct {
+			name     string
+			snapshot *engine.BatchStateSnapshot
+			raw      []byte
+		}{{"predecessor", frontier, before}, {"successor", published.Frontier(), want}} {
+			actual, e := c.snapshot.ReadOwned()
+			if e != nil {
+				t.Fatal(e)
+			}
+			expected, e := engine.DecodeCanonicalStateJSON(c.raw)
+			if e != nil || !reflect.DeepEqual(actual, expected) {
+				t.Fatalf("changed=%v typed %s differs from cold: %v", changed, c.name, e)
+			}
+		}
+		if !bytes.Equal(world.Bytes(), want) || !bytes.Equal(prior.Bytes(), before) {
+			t.Fatalf("changed=%v published bytes differ", changed)
+		}
+		patch, err := prior.PatchJSON(world)
+		if err != nil {
+			t.Fatal(err)
+		}
+		oldRows, err := stateparts.Split(before)
+		if err != nil {
+			t.Fatal(err)
+		}
+		newRows, err := stateparts.Split(want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		coldPatch, err := json.Marshal(stateparts.Diff(oldRows, newRows))
+		if err != nil || !bytes.Equal(patch, coldPatch) {
+			t.Fatalf("changed=%v SQL patch differs: %v", changed, err)
+		}
+		frontier = published.Frontier()
+	}
+}
+
+// A substitute noop with work takes the legacy raw-state progress route. Even
+// a factory that rejects the request can retain the arguments indefinitely.
+func TestRejectedSliderExecutionCannotExposePredecessor(t *testing.T) {
+	ctx, owner := context.Background(), batchowner.Locked()
+	root := nativeSliderFixture(t)
+	root.Generation = &engine.GenerationMetadata{GeneratorVersion: "setup"}
+	frontier, err := engine.PrepareBatchStateSnapshot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := frontier.ReadOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fog, pin := read.Fog, read.Rules
+	svc, _ := newMockService(t)
+	var writer engine.LockedActorWriter
+	var retained *engine.State
+	rejected := errors.New("factory rejected substitute")
+	plan, err := writer.DecideLockedNativeIntentWithBinding(ctx, owner, frontier, read, read.Phase.ActivePlayerOrder[read.Phase.ActivePlayerIndex], svc.sources, ai.ChooseLockedNativeIntent, func(context.Context, engine.LockedNativePolicyBinding) engine.ProjectedNativePolicy {
+		return func(actual engine.State, req engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+			retained = &actual
+			return nil, rejected
+		}
+	})
+	if err != nil || plan.Command == nil {
+		t.Fatal(err)
+	}
+	cmd := *plan.Command
+	cmd.Type = engine.CommandNoop
+	cmd.Payload = []byte(`{}`)
+	_, _, _, err = plan.Decision.ApplyLocked(ctx, owner, fog, cmd, pin, svc.sources, nil)
+	if retained == nil || !errors.Is(err, rejected) {
+		t.Fatalf("factory not reached: %v", err)
+	}
+	retained.Generation.GeneratorVersion = "retained"
+	retained.Cities[1].Name = "retained"
+	actual, err := frontier.ReadOwned()
+	if err != nil || actual.Generation.GeneratorVersion != "setup" || actual.Cities[1].Name == "retained" {
+		t.Fatal("execution exposed raw predecessor", err)
 	}
 }
