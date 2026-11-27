@@ -262,8 +262,10 @@ func TestClosedSchedulerPartialGoalBranches(t *testing.T) {
 			slots := h.Scheduler.Slots
 			slots[0], slots[1] = seed, seed
 			var w LockedActorWriter
-			if _, ok := w.closedSchedulerTurn(h, 1); !ok || w.slotImages[0] == nil {
-				t.Fatal("no prior private image")
+			// Warm both slots while idle. The second fork promotes slot 1
+			// to a writer despite the presence of its own matching image.
+			if _, ok := w.closedSchedulerTurn(h, -1); !ok || w.slotImages[0] == nil || w.slotImages[1] == nil {
+				t.Fatal("missing prior private image for idle or newly selected slot")
 			}
 			prior := w.slotImages[0]
 			switch change {
