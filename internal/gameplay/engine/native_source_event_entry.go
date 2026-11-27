@@ -20,10 +20,20 @@ func beginNativeSourceEvent(state *State, execution ...*nativeSourceResolutionSe
 // one drain iteration, not stored on the session: yields, Director actions and
 // factories cannot preserve it. Do not inherit admission; both checks still run.
 func (s *nativeSourceResolutionSession) beginAfterPrivateWriter(state *State, dispatcherContext context.Context, prior *NativeSourceTurnState) error {
-	if prior != nil && state == s.state && prior == state.NativeSourceTurn && dispatcherContext == context.Background() && s.ctx == context.Background() {
-		return s.beginPrivateWriterSuccessor()
+	clone := cloneNativeSourceTurn
+	if s != nil && state != nil && state == s.state && dispatcherContext == context.Background() && s.ctx == context.Background() {
+		if prior != nil && prior == state.NativeSourceTurn {
+			clone = clonePrivateWriterSuccessor
+		}
+		// No preceding complete-world admission is assumed. Reopen the actual
+		// raw input, but read unchanged slot work through this writer's own
+		// established certificates. Never inherit a producer's input proof.
+		a := s.callbackDispatchAdmission()
+		if a != nil && a.session == s && a.producer == nil && a.ownsSlotRead() && a.slots.world != nil {
+			return beginSourceEventWithReader(state, clone, a, s)
+		}
 	}
-	return beginNativeSourceEvent(state, s)
+	return beginSourceEventWithClone(state, clone, s)
 }
 
 // The preceding event completed on this private branch and applied the
@@ -40,6 +50,10 @@ func clonePrivateWriterSuccessor(h *NativeSourceTurnState) *NativeSourceTurnStat
 }
 
 func beginSourceEventWithClone(state *State, clone func(*NativeSourceTurnState) *NativeSourceTurnState, execution ...*nativeSourceResolutionSession) error {
+	return beginSourceEventWithReader(state, clone, nil, execution...)
+}
+
+func beginSourceEventWithReader(state *State, clone func(*NativeSourceTurnState) *NativeSourceTurnState, reader *closedDispatchAdmission, execution ...*nativeSourceResolutionSession) error {
 	if state == nil || state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -50,10 +64,17 @@ func beginSourceEventWithClone(state *State, clone func(*NativeSourceTurnState) 
 	if runtime.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := validateNativeSourceTurn(*state, runtime); err != nil {
+	read := participantValidationRead{state: state, runtime: runtime}
+	if err := reader.validateRead(&read); err != nil {
 		return err
 	}
-	return beginValidatedNativeSourceEvent(state, runtime, clone, nil, execution...)
+	var publish fifoHeaderPublisher
+	if reader != nil {
+		// Only the two internal FIFO clones above can follow this read. The
+		// candidate still checks the actual changed queue, clock and rows.
+		publish = reader.publishFIFOEntry
+	}
+	return beginValidatedNativeSourceEvent(state, runtime, clone, publish, execution...)
 }
 
 // Used only between private FIFO consumption and entry. The consumption
