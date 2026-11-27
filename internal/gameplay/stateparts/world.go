@@ -35,7 +35,8 @@ type World struct {
 	body          []byte
 	sections      map[string]rawSection
 	schedulerRows Document
-	tiles         *tileRows
+	tiles         *tileRows // eligible canonical writer windows
+	postgresTiles *tileRows // read-only comparison windows, never emitted by EncodeTileSectionFrom
 }
 
 // EncodeWorld joins admitted fields without decoding or re-encoding their values.
@@ -197,11 +198,18 @@ func (w *World) PatchJSON(next *World) ([]byte, error) {
 	if len(w.sortShells) != 0 && len(next.sortShells) != 0 {
 		sameEnvelope = func(k Key) bool { return w.sameSortShell(next, k) }
 	}
-	p, err := diffSectionsExcept(w.sections, next.sections, w.schedulerRows, next.schedulerRows, w.tiles, next.tiles, func(name string) bool { return w.sameFrozenSection(next, name) }, sameEnvelope)
+	p, err := diffSectionsExcept(w.sections, next.sections, w.schedulerRows, next.schedulerRows, w.comparisonTiles(), next.comparisonTiles(), func(name string) bool { return w.sameFrozenSection(next, name) }, sameEnvelope)
 	if err != nil {
 		return nil, err
 	}
 	return json.Marshal(p)
+}
+
+func (w *World) comparisonTiles() *tileRows {
+	if w.tiles != nil {
+		return w.tiles
+	}
+	return w.postgresTiles
 }
 
 func (w *World) sameFrozenSection(next *World, name string) bool {

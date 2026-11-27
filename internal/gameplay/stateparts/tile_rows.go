@@ -12,8 +12,9 @@ import (
 // On reorder, insertion, deletion or ambiguous identity, normal Split decides
 // both the manifest and member keys.
 type tileRows struct {
-	ids  []string
-	ends []int
+	separatorSpace int // 0 for canonical compact JSON, 1 for PostgreSQL row joins
+	ids            []string
+	ends           []int
 }
 type encodedTiles struct {
 	index *tileRows
@@ -92,7 +93,7 @@ func (t *encodedTiles) appendField(w *World) {
 func (t *tileRows) row(raw rawSection, i int) rawSection {
 	start := 1
 	if i > 0 {
-		start = t.ends[i-1] + 1
+		start = t.ends[i-1] + 1 + t.separatorSpace
 	}
 	return raw[start:t.ends[i]]
 }

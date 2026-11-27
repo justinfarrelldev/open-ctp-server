@@ -101,7 +101,7 @@ func entityID(item []byte, field string) (string, error) {
 	if field == "" || len(item) == 0 || item[0] != '{' {
 		return "", nil
 	}
-	var obj map[string]json.RawMessage
+	var obj map[string]rawSection
 	if err := json.Unmarshal(item, &obj); err != nil {
 		return "", err
 	}

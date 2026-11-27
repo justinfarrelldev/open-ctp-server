@@ -18,7 +18,44 @@ func ReadPostgresWorld(rows Document) (*World, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &World{body: raw, sections: m, schedulerRows: indexPostgresScheduler(rows)}, nil
+	return &World{body: raw, sections: m, schedulerRows: indexPostgresScheduler(rows), postgresTiles: indexPostgresTiles(rows, m["tiles"])}, nil
+}
+
+// The manifest was already joined in order with PostgreSQL's comma-space
+// separator. Only id:<actual id> members can use the writer's unique-ID
+// alignment; legacy positional/duplicate keys retain the logical splitter.
+func indexPostgresTiles(rows Document, section rawSection) *tileRows {
+	manifest := rows[Key{"tiles", ""}]
+	if !manifest.Manifest {
+		return nil
+	}
+	var ids []string
+	if json.Unmarshal(manifest.JSON, &ids) != nil || len(ids) == 0 {
+		return nil
+	}
+	index := &tileRows{ids: ids, ends: make([]int, len(ids)), separatorSpace: 1}
+	pos := 1
+	for i, key := range ids {
+		id, ok := strings.CutPrefix(key, "id:")
+		if !ok || id == "" {
+			return nil
+		}
+		row := rows[Key{"tiles", key}].JSON
+		actual, err := entityID(row, "id")
+		if err != nil || actual != id {
+			return nil
+		}
+		if i != 0 {
+			pos += 2
+		}
+		pos += len(row)
+		index.ends[i] = pos
+		ids[i] = id
+	}
+	if pos+1 != len(section) {
+		return nil
+	}
+	return index
 }
 
 // Called only after joinRows has checked all group positions, counts, names,
