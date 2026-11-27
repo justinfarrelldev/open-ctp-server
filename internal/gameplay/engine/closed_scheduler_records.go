@@ -40,10 +40,7 @@ func (s *nativeSourceResolutionSession) closedSlotIndex(writes closedSlotWrites)
 // Codec outputs that compare equal only because their archived row *values*
 // match are insufficient here. Keep projection/size metadata and private
 // sort geometry storage bound to the actual sealed record as well.
-func sameClosedSlot(live, image *NativeSourceSchedulerSlot) bool {
-	if image == nil {
-		return false
-	}
+func sameClosedSlotRemainder(live, image *NativeSourceSchedulerSlot) bool {
 	if a, b := live.Work, image.Work; a != nil && b != nil {
 		if len(a.MatchingHistory) != len(b.MatchingHistory) {
 			return false
@@ -59,9 +56,6 @@ func sameClosedSlot(live, image *NativeSourceSchedulerSlot) bool {
 		}
 	}
 	a, b := *live, *image
-	if !sameClosedGoals(a.Goals, b.Goals) || !sameClosedGoals(a.NewGoals, b.NewGoals) {
-		return false
-	}
 	a.Goals, a.NewGoals, b.Goals, b.NewGoals = nil, nil, nil, nil
 	return sameActorStorage(reflect.ValueOf(&a), reflect.ValueOf(&b))
 }
@@ -88,6 +82,28 @@ func sameClosedGoals(a, b []NativeSourceGoal) bool {
 	return true
 }
 
+type closedSlotLoan struct {
+	goals, newGoals, whole bool
+}
+
+// The copier saw only misses. Hits were already compared in full, including
+// spare elements, against a private fixed point. Test the remainder first: a
+// normalized archive cannot seed an image, regardless of the goal rows.
+func (loan closedSlotLoan) matchesCopy(live, copied *NativeSourceSchedulerSlot) bool {
+	return sameClosedSlotRemainder(live, copied) &&
+		(loan.goals || sameClosedGoals(live.Goals, copied.Goals)) &&
+		(loan.newGoals || sameClosedGoals(live.NewGoals, copied.NewGoals))
+}
+
+func (loan closedSlotLoan) restoreGoals(dst, src *NativeSourceSchedulerSlot) {
+	if loan.goals {
+		dst.Goals = src.Goals
+	}
+	if loan.newGoals {
+		dst.NewGoals = src.NewGoals
+	}
+}
+
 // Lend only live read records. A fixed point is proved against a detached
 // successful codec output, never a previous live header; misses and the
 // selected slot go through the real turn copier at their normal nesting.
@@ -100,13 +116,26 @@ func (w *LockedActorWriter) closedSchedulerTurn(h *NativeSourceTurnState, select
 	input.Scheduler = &scheduler
 	slots := scheduler.Slots
 	scheduler.Slots = make([]NativeSourceSchedulerSlot, 0, len(slots))
-	var shared [rules.OriginalMaxPlayers]bool
-	for i := range slots {
-		if i != selected && sameClosedSlot(&slots[i], w.slotImages[i]) {
-			shared[i] = true
-			continue
+	var loans [rules.OriginalMaxPlayers]closedSlotLoan
+	for i, slot := range slots {
+		if image := w.slotImages[i]; i != selected && image != nil {
+			loan := &loans[i]
+			loan.goals = sameClosedGoals(slot.Goals, image.Goals)
+			loan.newGoals = sameClosedGoals(slot.NewGoals, image.NewGoals)
+			if loan.goals && loan.newGoals && sameClosedSlotRemainder(&slot, image) {
+				loan.whole = true
+				continue
+			}
+			// Both fields are required. Leave empty, non-null lists for the
+			// real turn copier; the skipped lists already matched codec output.
+			if loan.goals {
+				slot.Goals = []NativeSourceGoal{}
+			}
+			if loan.newGoals {
+				slot.NewGoals = []NativeSourceGoal{}
+			}
 		}
-		scheduler.Slots = append(scheduler.Slots, slots[i])
+		scheduler.Slots = append(scheduler.Slots, slot)
 	}
 	out, ok, err := copyOwnedSchedulerTurn(reflect.ValueOf(&input))
 	if !ok || err != nil {
@@ -116,16 +145,20 @@ func (w *LockedActorWriter) closedSchedulerTurn(h *NativeSourceTurnState, select
 	copied := next.Scheduler.Slots
 	next.Scheduler.Slots = make([]NativeSourceSchedulerSlot, len(slots))
 	for i := range slots {
-		if shared[i] {
+		loan := loans[i]
+		if loan.whole {
 			next.Scheduler.Slots[i] = slots[i]
 			continue
 		}
 		record := copied[0]
 		copied = copied[1:]
-		if i != selected && sameClosedSlot(&slots[i], &record) {
+		if i != selected && loan.matchesCopy(&slots[i], &record) {
+			// Renew only with detached storage; publish the live row instead.
+			loan.restoreGoals(&record, w.slotImages[i])
 			w.slotImages[i] = &record
 			next.Scheduler.Slots[i] = slots[i]
 		} else {
+			loan.restoreGoals(&record, &slots[i])
 			next.Scheduler.Slots[i] = record
 		}
 	}
