@@ -417,6 +417,9 @@ func enterNativeSourceFrameContext(ctx context.Context, state *State, stage Nati
 // No borrowed calls or writes since validateNativeSourceTurn on this input.
 // The new frame still needs its normal candidate admission.
 func enterValidatedNativeSourceFrame(ctx context.Context, state *State, stage NativeSourceStage, actor string, runtime *rules.RuntimeRules) error {
+	return enterFrameValidatingCandidate(ctx, state, stage, actor, runtime, validateNativeSourceTurn)
+}
+func enterFrameValidatingCandidate(ctx context.Context, state *State, stage NativeSourceStage, actor string, runtime *rules.RuntimeRules, check func(State, *rules.RuntimeRules) error) error {
 	if state.NativeSourceTurn.Generation == math.MaxUint64 {
 		return fmt.Errorf("native source frame generation exhausted")
 	}
@@ -435,7 +438,7 @@ func enterValidatedNativeSourceFrame(ctx context.Context, state *State, stage Na
 			err = validateNativeSourceTurnAfterScheduler(candidate, runtime)
 		}
 	} else {
-		err = validateNativeSourceTurn(candidate, runtime)
+		err = check(candidate, runtime)
 	}
 	if err != nil {
 		return err

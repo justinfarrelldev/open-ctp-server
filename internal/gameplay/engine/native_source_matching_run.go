@@ -15,11 +15,14 @@ type nativeMatchingDispatch struct {
 }
 
 func (s *nativeSourceResolutionSession) matchingDispatch(positive bool) (*nativeMatchingDispatch, error) {
+	return s.matchingDecisionWithAdmission(positive, nil)
+}
+func (s *nativeSourceResolutionSession) matchingDecisionWithAdmission(positive bool, b *matchingPrefixAdmission) (*nativeMatchingDispatch, error) {
 	d := &nativeMatchingDispatch{positive: positive}
 	if positive {
 		return d, nil
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackMatchResources)
+	ref, err := b.reference(s, NativeSourceCallbackMatchResources)
 	if err != nil {
 		return nil, err
 	}
@@ -63,8 +66,9 @@ func (s *nativeSourceResolutionSession) runMatchingPrefix() (*nativeMatchingDisp
 func (trial *nativeSourceResolutionSession) runMatchingPrefixInTrial() (*nativeMatchingDispatch, error) {
 	var decision *nativeMatchingDispatch
 	var branches *matchingCycleBranches
+	b := newMatchingPrefixAdmission(trial)
 	for {
-		if err := trial.runUnrankedSquadChangesInTrial(); err != nil {
+		if err := trial.processMatchingSquads(b); err != nil {
 			return nil, err
 		}
 		if err := trial.check(); err != nil {
@@ -78,11 +82,11 @@ func (trial *nativeSourceResolutionSession) runMatchingPrefixInTrial() (*nativeM
 			return nil, err
 		}
 		var retainedPass bool
-		positive, err := trial.prepareNativeSourceMatchingPassInTrial(&retainedPass)
+		positive, err := trial.prepareNativeSourceMatchingPassInTrial(&retainedPass, b)
 		if err != nil {
 			return nil, err
 		}
-		next, err := trial.matchingDispatch(positive)
+		next, err := trial.matchingDecisionWithAdmission(positive, b)
 		if err != nil {
 			return nil, err
 		}
@@ -105,7 +109,7 @@ func (trial *nativeSourceResolutionSession) runMatchingPrefixInTrial() (*nativeM
 				branches = &matchingCycleBranches{selected: *player.NativeIndex}
 			}
 		}
-		offer, err := trial.runMatchingCycleWithBranches(branches)
+		offer, err := trial.runMatchingCycleWithBranches(branches, b)
 		if err != nil {
 			return nil, err
 		}

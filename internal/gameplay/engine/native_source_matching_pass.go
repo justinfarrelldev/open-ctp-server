@@ -285,7 +285,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPass() (bool,
 	if err != nil {
 		return false, err
 	}
-	positive, err := trial.prepareNativeSourceMatchingPassInTrial(nil)
+	positive, err := trial.prepareNativeSourceMatchingPassInTrial(nil, nil)
 	if err != nil {
 		return false, err
 	}
@@ -297,7 +297,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPass() (bool,
 	return positive, nil
 }
 
-func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial(retained *bool) (bool, error) {
+func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial(retained *bool, b *matchingPrefixAdmission) (bool, error) {
 	if retained != nil {
 		*retained = false
 	}
@@ -338,7 +338,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial(r
 	if (!ranked && !pendingHumanSort) || (nativeSourceMatchingFounded(*s.state, s.actor, slot.Work) && slot.Work.TotalAgents == 0 && slot.Work.CommittedAgents == 0 && len(slot.Work.Squads) == 0 && len(slot.Work.NewSquads) == 0 && len(slot.Work.Matches) == 0) {
 		return noWrite()
 	}
-	ref, err := s.admitMatchCallback(NativeSourceCallbackMatchResources)
+	ref, err := s.matchCallbackWithAdmission(NativeSourceCallbackMatchResources, b)
 	if err != nil {
 		return false, err
 	}
@@ -348,13 +348,13 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial(r
 	if pendingHumanSort {
 		// The last prior plan can disappear during Get_Invalid. The Sort is
 		// still consumed by the exact cycle-zero Match, not skipped as empty.
-		return s.prepareNativeSourceHumanSortedMatch(ref)
+		return s.prepareNativeSourceHumanSortedMatch(ref, b)
 	}
 	if nativeSourceHumanMatchingCycles(*s.state, s.actor, slot.Work, ref) {
 		return noWrite()
 	}
 	if nativeSourceSortedWaiting(*s.state, s.actor, slot.Work, ref) {
-		return s.prepareNativeSourceSortedMatch(ref)
+		return s.prepareNativeSourceSortedMatch(ref, b)
 	}
 	if nativeSourceRuinPendingAt(slot.Work, ref) || nativeSourcePairedPendingAt(slot.Work, ref) {
 		return true, nil

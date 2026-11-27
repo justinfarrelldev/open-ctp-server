@@ -318,11 +318,11 @@ func nativeSourceSortedWaiting(state State, actor string, w *NativeSourceSchedul
 	return ref.EventKind == NativeSourceEventProcessMatches && ref.MatchCycle == 0 && ref.Actor == actor && ref.EventActor == actor && ref.PlayerRound == base.PlayerRound && ref.ParticipantInvocation == base.ParticipantInvocation && ref.FrameGeneration > base.FrameGeneration && ref.RulesHash == base.RulesHash && ref.ProgramHash == base.ProgramHash && ref.NativeIdentityHash == base.NativeIdentityHash
 }
 
-func (s *nativeSourceResolutionSession) prepareNativeSourceSortedMatch(ref NativeSourceCallbackReference) (bool, error) {
+func (s *nativeSourceResolutionSession) prepareNativeSourceSortedMatch(ref NativeSourceCallbackReference, b *matchingPrefixAdmission) (bool, error) {
 	if !s.processing {
 		return false, ErrNativeSourceFrameUnavailable
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackMatchResources, s.actor); err != nil {
+	if err := b.checkMatchResources(s, ref); err != nil {
 		return false, err
 	}
 	player, _ := playerByIDValue(*s.state, s.actor)

@@ -44,11 +44,11 @@ func checkAdmittedMatchGoal(state State, actor string, runtime *rules.RuntimeRul
 	return nil
 }
 
-func nativeSourceUnrankedMatchInputs(state State, actor string, runtime *rules.RuntimeRules) error {
-	if err := nativeSourceMatchParticipantInputs(state, actor, runtime); err != nil {
+func matchingInputsWithAdmission(state State, actor string, runtime *rules.RuntimeRules, b *matchingPrefixAdmission) error {
+	if err := b.participantInputs(state, actor, runtime); err != nil {
 		return err
 	}
-	if err := validateNativeSourceSchedulerState(state, runtime); err != nil {
+	if err := b.scheduler(state, runtime); err != nil {
 		return err
 	}
 	return admittedMatchRosterInputs(state, actor, runtime)
@@ -139,14 +139,14 @@ func admittedMatchRosterInputs(state State, actor string, runtime *rules.Runtime
 	_, err = nativeSourceMatchingCycles(runtime)
 	return err
 }
-func (s *nativeSourceResolutionSession) runUnrankedSquadChangesInTrial() error {
+func (s *nativeSourceResolutionSession) processMatchingSquads(b *matchingPrefixAdmission) error {
 	if err := s.check(); err != nil {
 		return err
 	}
 	if !s.processing {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := s.admitMatchCallback(NativeSourceCallbackProcessSquadChanges)
+	ref, err := s.matchCallbackWithAdmission(NativeSourceCallbackProcessSquadChanges, b)
 	if err != nil {
 		return err
 	}
@@ -154,7 +154,7 @@ func (s *nativeSourceResolutionSession) runUnrankedSquadChangesInTrial() error {
 	if err := s.processSquadsAtCurrentCallback(ref); err != nil {
 		return err
 	}
-	if err := enterNativeSourceCallback(s.state, NativeSourceCallbackMatchResources); err != nil {
+	if err := b.enterMatchResources(s.state); err != nil {
 		return err
 	}
 	return s.check()
@@ -224,16 +224,16 @@ func (s *nativeSourceResolutionSession) requestGuardedMatchingOffer(unchanged fu
 }
 
 func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool, error) {
-	return s.runMatchingCycleWithBranches(nil)
+	return s.runMatchingCycleWithBranches(nil, nil)
 }
-func (s *nativeSourceResolutionSession) runMatchingCycleWithBranches(branches *matchingCycleBranches) (bool, error) {
+func (s *nativeSourceResolutionSession) runMatchingCycleWithBranches(branches *matchingCycleBranches, b *matchingPrefixAdmission) (bool, error) {
 	if err := s.check(); err != nil {
 		return false, err
 	}
 	if !s.processing {
 		return false, ErrNativeSourceFrameUnavailable
 	}
-	ref, err := s.admitMatchCallback(NativeSourceCallbackMatchResources)
+	ref, err := s.matchCallbackWithAdmission(NativeSourceCallbackMatchResources, b)
 	if err != nil {
 		return false, err
 	}
@@ -308,7 +308,11 @@ func (s *nativeSourceResolutionSession) runMatchingCycleWithBranches(branches *m
 		if err := s.insertBatchWithClone(nativeSourceTail, []NativeSourceEvent{next}, branches.writerTurn); err != nil {
 			return false, err
 		}
-		if err := s.finishPrivateInsertedEvent(); err != nil {
+		var publish fifoHeaderPublisher
+		if b != nil {
+			publish = b.publish
+		}
+		if err := s.finishSourceEventCandidate(s.state.Phase.Turn, clonePrivateEventFrontier, publish); err != nil {
 			return false, err
 		}
 		return false, s.check()
@@ -365,8 +369,8 @@ func (s *nativeSourceResolutionSession) runMatchingCycleWithBranches(branches *m
 
 // Check the session's matching inputs as well as the persisted frame. Session
 // rules are a separate borrowed root; do not substitute a content hash check.
-func (s *nativeSourceResolutionSession) admitMatchCallback(kind NativeSourceCallbackKind) (NativeSourceCallbackReference, error) {
-	if err := nativeSourceUnrankedMatchInputs(*s.state, s.actor, s.runtime); err != nil {
+func (s *nativeSourceResolutionSession) matchCallbackWithAdmission(kind NativeSourceCallbackKind, b *matchingPrefixAdmission) (NativeSourceCallbackReference, error) {
+	if err := matchingInputsWithAdmission(*s.state, s.actor, s.runtime, b); err != nil {
 		return NativeSourceCallbackReference{}, err
 	}
 	state := *s.state

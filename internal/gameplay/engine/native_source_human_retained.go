@@ -464,11 +464,11 @@ func (refs *nativeSchedulerReferenceValidator) humanSortTransition(ctx context.C
 	return read, nil
 }
 
-func (s *nativeSourceResolutionSession) prepareNativeSourceHumanSortedMatch(ref NativeSourceCallbackReference) (bool, error) {
+func (s *nativeSourceResolutionSession) prepareNativeSourceHumanSortedMatch(ref NativeSourceCallbackReference, b *matchingPrefixAdmission) (bool, error) {
 	if !s.processing {
 		return false, ErrNativeSourceFrameUnavailable
 	}
-	if err := ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackMatchResources, s.actor); err != nil {
+	if err := b.checkMatchResources(s, ref); err != nil {
 		return false, err
 	}
 	player, _ := playerByIDValue(*s.state, s.actor)

@@ -1061,6 +1061,29 @@ func enterSourceCallbackAfterBeginWrites(state *State, kind NativeSourceCallback
 }
 
 func enterSourceCallback(state *State, kind NativeSourceCallbackKind, admission callbackFrameAdmission, beginWrites *NativeSourceCallbackReference) error {
+	return advanceCallbackOrdinal(state, kind, func(actor string, runtime *rules.RuntimeRules) error {
+		switch admission {
+		case frameAfterPolicyOrdinal:
+			// Ordinal resolution still precedes input admission. Current changed, but
+			// only the FIFO-dependent matching proofs can see that policy write.
+			if err := validateFIFOOnlyCandidate(*state, runtime); err != nil {
+				return err
+			}
+			fallthrough
+		case frameAlreadyAdmitted:
+			if beginWrites != nil {
+				if err := validateBeginParticipantWrites(*state, runtime, *beginWrites); err != nil {
+					return err
+				}
+			}
+			return enterValidatedNativeSourceFrame(context.Background(), state, NativeSourceStageCallback, actor, runtime)
+		default:
+			return enterNativeSourceFrame(state, NativeSourceStageCallback, actor, runtime)
+		}
+	})
+}
+
+func advanceCallbackOrdinal(state *State, kind NativeSourceCallbackKind, enter func(string, *rules.RuntimeRules) error) error {
 	if state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil || state.NativeSourceTurn.Events.Current == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -1074,24 +1097,7 @@ func enterSourceCallback(state *State, kind NativeSourceCallbackKind, admission 
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	actor := state.NativeSourceTurn.Events.SelectedActor
-	switch admission {
-	case frameAfterPolicyOrdinal:
-		// Ordinal resolution still precedes input admission. Current changed, but
-		// only the FIFO-dependent matching proofs can see that policy write.
-		if err := validateFIFOOnlyCandidate(*state, runtime); err != nil {
-			return err
-		}
-		fallthrough
-	case frameAlreadyAdmitted:
-		if beginWrites != nil {
-			if err := validateBeginParticipantWrites(*state, runtime, *beginWrites); err != nil {
-				return err
-			}
-		}
-		err = enterValidatedNativeSourceFrame(context.Background(), state, NativeSourceStageCallback, actor, runtime)
-	default:
-		err = enterNativeSourceFrame(state, NativeSourceStageCallback, actor, runtime)
-	}
+	err = enter(actor, runtime)
 	if err != nil {
 		return err
 	}
