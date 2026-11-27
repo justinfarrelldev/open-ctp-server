@@ -1098,6 +1098,10 @@
       "sha256": "659aefe0af47f88c74748dc0adf5118ef65208926b3c363201435e69eb30bb87"
     },
     {
+      "path": "internal/gameplay/engine/batch_decoded_read.go",
+      "sha256": "c295614a74b4ad47506c6d83c041a608fc642ed07fb5931c0a21148e516c6472"
+    },
+    {
       "path": "internal/gameplay/engine/batch_goal_images.go",
       "sha256": "160cefc43bb2c67976f415b84b06e115c892dce6ff0e467214a275d34e7cb39d"
     },
@@ -1123,7 +1127,7 @@
     },
     {
       "path": "internal/gameplay/engine/batch_snapshot.go",
-      "sha256": "7d8f87f52cb741e1cabe4780de5f0031e79ca94062d08d483b0504486cc1a4ac"
+      "sha256": "70aadb4d83430a21ae10db4b5f5d7c97763d809d5a19fcb1a116f574043e25b9"
     },
     {
       "path": "internal/gameplay/engine/batch_sort_wire.go",
@@ -1419,7 +1423,7 @@
     },
     {
       "path": "internal/gameplay/engine/fifo_slot_admission.go",
-      "sha256": "d9185d1aacd81d95e304097422175883d87c3ff636dce0cddcb66d440b91f64c"
+      "sha256": "e3d633255093a5392f28258f5ee48af7f19086ae235f88668114ccf306588069"
     },
     {
       "path": "internal/gameplay/engine/fiscal_rates.go",
@@ -1791,11 +1795,11 @@
     },
     {
       "path": "internal/gameplay/engine/native_economy.go",
-      "sha256": "9515f63637a8926fe5c8919d9ca1f5a646590e77731a2ca4249432c91efd1131"
+      "sha256": "2b795dbdd9c66af94ddbaca5705349d55013e807f508f445bd74ec10cd167483"
     },
     {
       "path": "internal/gameplay/engine/native_economy_annual.go",
-      "sha256": "652fc15edc5e552bb1c871968d59de74051d4f72de4e390cb8698d598a913824"
+      "sha256": "252be9a4474831c68f8d51ee79dde641313cbad1e58fe30f1bcd6feae1851b32"
     },
     {
       "path": "internal/gameplay/engine/native_economy_cells.go",
@@ -2347,7 +2351,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_event_entry.go",
-      "sha256": "f60258f6f316b151c38ea2e8410bfda8e9c820aaae50283ce37d75c5c169a68b"
+      "sha256": "cb80cc740d4cc0ac893265545ca2f266b9d9330282bc84cbf457fceb7244dffa"
     },
     {
       "path": "internal/gameplay/engine/native_source_events.go",
@@ -2847,7 +2851,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_squad_changes.go",
-      "sha256": "18e698d1dea6fa6739ef955ef82a51c2d8f41919983167de51153ab2904b036a"
+      "sha256": "b8dfe658988771163eb8eccf719cba384b3c56e40334298e960878535d4bcb90"
     },
     {
       "path": "internal/gameplay/engine/native_source_squad_entry.go",
@@ -3164,6 +3168,10 @@
     {
       "path": "internal/gameplay/engine/private_event_turn.go",
       "sha256": "7561f6d087eb9ec60fb6da9a4c731cdb82e543b395f938ed119d77d33cbf522b"
+    },
+    {
+      "path": "internal/gameplay/engine/processed_squad_wire.go",
+      "sha256": "9116e5ea4a082d55b4be20f60db52d7bba4199a3a320cfc482b6d33938db513c"
     },
     {
       "path": "internal/gameplay/engine/production_candidate_forecast.go",
