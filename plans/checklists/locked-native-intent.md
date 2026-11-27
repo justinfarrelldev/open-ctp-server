@@ -40,4 +40,4 @@ Both PG16 runs restored the PG97 capture and submitted `set-social-policy`, `set
 
 - [x] Reproduce overlapping slices, interior pointers, and a monotonic timestamp in a compatibility constructor. All three failed on ef228807; the timestamp prevented invocation.
 - [x] Keep compatibility planning/submission cold and the bound frontier private; verify escaped factories and observation delivery. The compatibility constructor can retain or mutate the original owned read, so its decisions carry neither a prefix nor finalized-observation authority. The bound route still transfers supported offers and drops escaped trials. Focused PG97 and local tests compare finalized vs ordinary visibility, accepted and changed fog, and configured verifier/factory counts.
-- [ ] Remove the unreachable resume flag and verify transfer controls.
+- [x] Remove the unreachable resume flag and its synthetic test row. The service regression exercises a real escaped bound factory; the supported frontier still consumes the BeginSliders offer exactly once. Focused engine/service tests (including installed PG97 and SliderSearch), race controls, and package vet passed. No full gate run.

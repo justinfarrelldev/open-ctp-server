@@ -28,7 +28,6 @@ func TestLockedExecutionTransferRequiresAdmittedRouteAndExactOrder(t *testing.T)
 		{"legacy projected chooser", func(a *attempt) { a.p.intentOffer = nil }},
 		{"unadmitted route", func(a *attempt) { a.p.directEntry = false }},
 		{"public prefix", func(a *attempt) { a.p.owned = false }},
-		{"State-taking fallback", func(a *attempt) { a.p.intentResumeBlocked = true }},
 		{"borrowed poll", func(a *attempt) { a.ctx = struct{ context.Context }{a.ctx} }},
 		{"mismatched runtime", func(a *attempt) { r := *a.runtime; r.ContentHash = "other"; a.runtime = &r }},
 		{"diplomatic response", func(a *attempt) { a.cmd.Type = CommandRespondAgreement; a.p.expected = a.cmd }},

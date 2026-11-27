@@ -312,7 +312,7 @@ func validLockedSaleQuote(quote *NativeBuildingSaleQuote, state State, actor, ci
 // reference admission. The chooser receives no alias capable of changing it.
 // A decline reaches the original unrestricted factory exactly once.
 func (route *lockedNativeIntentRoute) choose(scope nativeSourceCallbackScope, r *rules.RuntimeRules, origin *nativeParticipantProgressOrigin) (*NativeParticipantProgressAdmission, bool, error) {
-	if route == nil || route.escaped || route.chooser == nil || route.prefix != nil && route.prefix.resumed && route.prefix.intentResumeBlocked {
+	if route == nil || route.escaped || route.chooser == nil {
 		return nil, false, nil
 	}
 	state, request := origin.state, origin.scope

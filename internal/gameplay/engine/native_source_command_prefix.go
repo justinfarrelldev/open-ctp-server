@@ -16,7 +16,6 @@ type NativeCommandPrefix struct {
 	owned                  bool // minted only inside LockedNativeDecision; never exported as a hint
 	offerScope             *NativeParticipantProgressRequest
 	intentOffer            *lockedNativeIntentOffer
-	intentResumeBlocked    bool // the planned trial crossed a State-taking fallback
 	resumed                bool
 	before                 State
 	wireBefore             guardedWorld
@@ -113,7 +112,7 @@ func exactPrefixCopy(s State) *State {
 // immediately discard the copy in resume. No mutable field is ever lent from
 // the unnormalized root. All other command routing stays on executionClone.
 func (p *NativeCommandPrefix) directExecution(ctx context.Context, root commandRootAdmission, cmd Command, r *rules.RuntimeRules) *State {
-	if p == nil || !p.owned || !p.directEntry || p.intentOffer == nil || p.intentResumeBlocked || root != unchangedLockedRoot || ctx != context.Background() || p.after == nil || cmd.AI == nil || !ordinaryPrefixEntry(*p.after) || r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
+	if p == nil || !p.owned || !p.directEntry || p.intentOffer == nil || root != unchangedLockedRoot || ctx != context.Background() || p.after == nil || cmd.AI == nil || !ordinaryPrefixEntry(*p.after) || r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 		return nil
 	}
 	switch cmd.Type {
