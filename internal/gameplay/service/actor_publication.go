@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"sync"
 	"sync/atomic"
 
 	"github.com/jmoiron/sqlx"
@@ -14,8 +15,9 @@ import (
 // must confirm the same publication under the database locks; an intervening
 // write, a concurrent publication or a different game can only cause a miss.
 type actorPublication struct {
-	world store.PublishedWorld
-	last  atomic.Pointer[committedActorSnapshot]
+	publishMu sync.Mutex
+	world     store.PublishedWorld
+	last      atomic.Pointer[committedActorSnapshot]
 }
 
 type committedActorSnapshot struct {
@@ -25,6 +27,9 @@ type committedActorSnapshot struct {
 }
 
 func (p *actorPublication) publish(token string, a store.Aggregate, world *stateparts.World, snapshot *engine.PublishedBatchSnapshot) {
+	// Publish the bounded world and its matching graph as one writer operation.
+	p.publishMu.Lock()
+	defer p.publishMu.Unlock()
 	handle := p.world.PublishBatch(token, a, world)
 	if !handle.Retained() || snapshot == nil {
 		p.last.Store(nil)

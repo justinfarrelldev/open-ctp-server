@@ -3,7 +3,9 @@ package service
 import (
 	"bytes"
 	"context"
+	"regexp"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
@@ -81,6 +83,94 @@ func TestActorPublicationSharedWithHumanPass(t *testing.T) {
 		if err := tx.Rollback(); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := m.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestActorPublicationSerializesGameWriters(t *testing.T) {
+	svc, m := newMockService(t)
+	s := testState()
+	snap, err := engine.PrepareBatchStateSnapshot(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	world, typed, err := snap.PublicationWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Revision = 1
+	second, err := engine.PrepareBatchStateSnapshot(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextWorld, nextTyped, err := second.PublicationWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Hold the post-commit writer gate. Neither half of the next window may
+	// be visible until both the handle and the typed candidate can be replaced.
+	p := svc.published
+	p.publish("old", store.Aggregate{GameID: 44, StateSchemaVersion: 1}, world, typed)
+	p.publishMu.Lock()
+	started, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		close(started)
+		p.publish("new", store.Aggregate{GameID: 42, StateSchemaVersion: 1, Revision: 1}, nextWorld, nextTyped)
+		close(done)
+	}()
+	<-started
+	select {
+	case <-done:
+		p.publishMu.Unlock()
+		t.Fatal("writer bypassed publication gate")
+	case <-time.After(20 * time.Millisecond):
+	}
+	check := func(id int64, token string, revision int64) {
+		t.Helper()
+		m.ExpectBegin()
+		tx, err := svc.store.BeginCommand()
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.ExpectQuery("SELECT token::text FROM gameplay_world_tokens").WithArgs(id).WillReturnRows(sqlmock.NewRows([]string{"token"}).AddRow(token))
+		m.ExpectQuery("SELECT h.state_schema_version").WithArgs(id).WillReturnRows(sqlmock.NewRows([]string{"schema", "revision", "sequence", "rules", "hash", "version"}).AddRow(1, revision, 0, `{}`, s.Rules.ContentHash, s.Rules.Version))
+		_, hit, err := p.loadBatchForUpdate(context.Background(), tx, id)
+		if err != nil || hit == nil {
+			t.Fatal("writer left mismatched publication", err)
+		}
+		owned, err := hit.ReadOwned()
+		if err != nil || owned.Revision != revision {
+			t.Fatal("typed hit belongs to other writer", err)
+		}
+		m.ExpectRollback()
+		if err := tx.Rollback(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	func() {
+		defer p.publishMu.Unlock()
+		check(44, "old", 0)
+	}()
+	<-done
+	check(42, "new", 1)
+
+	// The superseded game cannot retain either half of its window. A cold
+	// pass does not even consult the publication token for an unrelated game.
+	m.ExpectBegin()
+	tx, err := svc.store.BeginCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.ExpectQuery(regexp.QuoteMeta(aggregateForUpdateQuery)).WithArgs(int64(44)).WillReturnRows(aggregateRows(t, testState()))
+	a, hit, err := p.loadPassForUpdate(context.Background(), tx, 44)
+	if err != nil || hit != nil || len(a.CanonicalStateJSON) == 0 {
+		t.Fatal("expected displaced game to load cold", err)
+	}
+	m.ExpectRollback()
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
 	}
 	if err := m.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)

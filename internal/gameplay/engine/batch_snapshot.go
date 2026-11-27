@@ -13,12 +13,13 @@ import (
 // BatchStateSnapshot owns both representations. A read normalizes fields
 // (including invalid UTF-8) and must not be used to recreate storage bytes.
 type BatchStateSnapshot struct {
-	published *stateparts.World
-	state     State
-	locked    []byte
-	fields    []stateparts.Section
-	tiles     []Tile
-	tileIndex int
+	publicationState *State
+	published        *stateparts.World
+	state            State
+	locked           []byte
+	fields           []stateparts.Section
+	tiles            []Tile
+	tileIndex        int
 }
 
 func DecodeBatchStateSnapshot(raw []byte) (*BatchStateSnapshot, error) {
@@ -102,6 +103,9 @@ func PrepareBatchStateSnapshot(state State) (*BatchStateSnapshot, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Local reads reproduce CloneCanonicalState(input); publication reads must
+	// instead reproduce a decode of the normalized storage representation.
+	s.publicationState = batchPublicationState(state, normalized, s.state)
 	return s, nil
 }
 

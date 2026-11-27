@@ -1,13 +1,47 @@
 package engine
 
-import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
+import (
+	"reflect"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
+)
 
 // PublishedBatchSnapshot pairs a private normalized graph with the exact world
-// encoded for Flush. It retains neither deferred encoders nor tile scratch.
+// encoded for Flush. It does not retain the producer or its deferred encoders.
 // A database publication check, not this value, admits cross-transaction reuse.
 type PublishedBatchSnapshot struct {
 	state State
 	world stateparts.World
+}
+
+// Equal inputs to the owned copier have identical private reads. Reuse those
+// fields (especially scheduler histories); only copy fields actually changed
+// by storage preparation. Normalization is field-local; passing the changes
+// through the State copier (not copying individual slices) preserves JSON tags.
+func batchPublicationState(input, normalized, local State) *State {
+	var changed State
+	before, after, delta := reflect.ValueOf(input), reflect.ValueOf(normalized), reflect.ValueOf(&changed).Elem()
+	var indices []int
+	for _, f := range batchFields {
+		// Tiles already have private packed storage and are copied on every read.
+		if f.name == "tiles" || reflect.DeepEqual(before.Field(f.index).Interface(), after.Field(f.index).Interface()) {
+			continue
+		}
+		delta.Field(f.index).Set(after.Field(f.index))
+		indices = append(indices, f.index)
+	}
+	local.Tiles = normalized.Tiles
+	if len(indices) != 0 {
+		owned, err := copyAndNormalizeState(changed)
+		if err != nil { // The bytes are storable, but cannot supply a typed read.
+			return nil
+		}
+		target, source := reflect.ValueOf(&local).Elem(), reflect.ValueOf(owned)
+		for _, i := range indices {
+			target.Field(i).Set(source.Field(i))
+		}
+	}
+	return &local
 }
 
 func (s *BatchStateSnapshot) PublicationWorld() (*stateparts.World, *PublishedBatchSnapshot, error) {
@@ -17,7 +51,7 @@ func (s *BatchStateSnapshot) PublicationWorld() (*stateparts.World, *PublishedBa
 	}
 	// Only the final producer may mint a typed publication, never a reader
 	// of an arbitrary (even decodable) document.
-	if s.fields == nil {
+	if s.publicationState == nil {
 		return world, nil, nil
 	}
 	// Repair can collapse two distinct identities into one. The encoder may
@@ -25,7 +59,7 @@ func (s *BatchStateSnapshot) PublicationWorld() (*stateparts.World, *PublishedBa
 	if world.HasUTF8RepairEscape() {
 		return world, nil, nil
 	}
-	return world, &PublishedBatchSnapshot{s.state, *world}, nil
+	return world, &PublishedBatchSnapshot{*s.publicationState, *world}, nil
 }
 
 func (p *PublishedBatchSnapshot) Frontier() *BatchStateSnapshot {

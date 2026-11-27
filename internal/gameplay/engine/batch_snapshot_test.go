@@ -148,6 +148,58 @@ func BenchmarkCapturedBatchFrontierRead(b *testing.B) {
 	}
 }
 
+func TestPublishedBatchSnapshotUsesStorageNormalization(t *testing.T) {
+	s := richState()
+	s.Deadlines = []Deadline{}
+	s.Overlays = []TileOverlay{}
+	population := 8
+	s.Fog[0].CityPopulation = &population
+	local, err := CloneCanonicalState(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := PrepareBatchStateSnapshot(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	population++
+	s.Units[0].Effects[0].ID = "mutated"
+	got, err := p.ReadOwned()
+	if err != nil || !reflect.DeepEqual(local, got) {
+		t.Fatal("transaction-local clone changed", err)
+	}
+	world, published, err := p.PublicationWorld()
+	if err != nil || published == nil {
+		t.Fatal("expected typed publication", err)
+	}
+	cold, err := DecodeCanonicalStateJSON(world.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cold.Deadlines != nil || cold.Overlays != nil || local.Deadlines == nil || local.Overlays == nil {
+		t.Fatal("fixture must exercise different storage and local normalization")
+	}
+	got, err = published.Frontier().ReadOwned()
+	if err != nil || !reflect.DeepEqual(got, cold) {
+		t.Fatal("publication differs from exact cold decode", err)
+	}
+}
+
+func BenchmarkCapturedBatchPublicationProduction(b *testing.B) {
+	s := capturedBatchState(b)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		p, err := PrepareBatchStateSnapshot(s)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if _, h, err := p.PublicationWorld(); err != nil || h == nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 func TestPublishedBatchSnapshotOwnsBothRepresentations(t *testing.T) {
 	s := richState()
 	s.Cities[0].Name = "replacement: �"
