@@ -121,9 +121,12 @@ func TestEconomyCallbackRunRetriesOverBudgetProduction(t *testing.T) {
 		name        string
 		publicWorks int
 		wantError   string
+		firstLocked bool
 	}{
-		{"paid", 10, ""},
-		{"payment-overflow", math.MaxInt32, "source federal materials overflow"},
+		{"paid", 10, "", false},
+		{"payment-overflow", math.MaxInt32, "source federal materials overflow", false},
+		{"locked-first-payment", 10, "", true},
+		{"locked-first-overflow", math.MaxInt32, "source federal materials overflow", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := queuedEconomyWriterFixture(t)
@@ -151,8 +154,20 @@ func TestEconomyCallbackRunRetriesOverBudgetProduction(t *testing.T) {
 			if err := beginNativeSourceEvent(&want); err != nil {
 				t.Fatal(err)
 			}
+			// Start the locked variant at the already-entered production event,
+			// without a preceding economy writer proof. A real unit departure
+			// must retry from here, never from partially paid ledgers.
+			if tc.firstLocked {
+				*s = cloneStateForNormalization(want)
+				h.sources.actorWriter = new(LockedActorWriter)
+			}
 			coldErr := cold.runEconomyCallback(NativeSourceCallbackBeginProduction, callbackNeedsAdmission, nil)
-			got := h.runEconomyCallbacks(NativeSourceCallbackCityPreProduction, callbackNeedsAdmission)
+			var got error
+			if tc.firstLocked {
+				got = h.runEconomyCallback(NativeSourceCallbackBeginProduction, callbackNeedsAdmission, &economyCallbackWriter{})
+			} else {
+				got = h.runEconomyCallbacks(NativeSourceCallbackCityPreProduction, callbackNeedsAdmission)
+			}
 			if reflect.TypeOf(got) != reflect.TypeOf(coldErr) || got != nil && got.Error() != coldErr.Error() {
 				t.Fatalf("first error: hot=%v cold=%v", got, coldErr)
 			}

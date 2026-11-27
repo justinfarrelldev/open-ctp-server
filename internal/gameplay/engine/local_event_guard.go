@@ -51,6 +51,12 @@ func (s *nativeSourceResolutionSession) tryLocalEventSavepoint(writes actorBranc
 		}
 		records = s.nationRecordSet()
 	}
+	return s.localRecordTrial(writes, records)
+}
+
+// Caller has excluded escaped/borrowed writers and external hooks. A nil
+// record set owns every row of the declared writable branches.
+func (s *nativeSourceResolutionSession) localRecordTrial(writes actorBranches, records actorRecordSet) *nativeSourceResolutionSession {
 	next, ok := s.closedRecordSavepoint(writes, records, readSchedulerSlots)
 	if !ok {
 		return nil

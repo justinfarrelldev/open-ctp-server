@@ -92,6 +92,16 @@ func (s *nativeSourceResolutionSession) runEconomyCallback(kind NativeSourceCall
 			scoped = false
 		}
 	}
+	// These entries need no preceding economy fixed-point proof. Own city
+	// capital distances, country counters, and all potential franchise payees.
+	// The production scope escalates before a physical readiness departure.
+	var entry *nativeSourceResolutionSession
+	if !scoped && writer != nil && s.ctx == context.Background() && (kind == NativeSourceCallbackBeginProduction || kind == NativeSourceCallbackBeginAllCities) && s.canUseActorSavepoint() && !s.sources.actorWriter.tiles.escaped {
+		entry = s.localRecordTrial(actorCities|actorNations, nil)
+		if entry != nil {
+			owned, scoped = *entry.state, true
+		}
+	}
 	if !scoped {
 		baseline, err = captureGuardedWorld(*s.state, s.runtime)
 		if err != nil {
@@ -119,6 +129,9 @@ func (s *nativeSourceResolutionSession) runEconomyCallback(kind NativeSourceCall
 		return ErrNativeSourceFrameUnavailable
 	}
 	trial := *s
+	if entry != nil {
+		trial = *entry // the record writer receives no external hooks
+	}
 	trial.state, trial.runtime = &owned, actual
 	if err := s.check(); err != nil {
 		return err
@@ -131,7 +144,7 @@ func (s *nativeSourceResolutionSession) runEconomyCallback(kind NativeSourceCall
 	}
 	// The first full trial detaches ingress. Test its read-only complement
 	// against the actual codec, once, before any handler changes its output.
-	fixed := scoped || private && kind != NativeSourceCallbackBeginProduction && fixedEconomyRemainder(*s.state, owned)
+	fixed := scoped && entry == nil || private && kind != NativeSourceCallbackBeginProduction && fixedEconomyRemainder(*s.state, owned)
 	switch kind {
 	case NativeSourceCallbackBeginAllCities:
 		err = s.allCitiesInTrial(&trial, read)
