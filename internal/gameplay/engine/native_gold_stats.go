@@ -178,13 +178,17 @@ func SetNativeEconomyPlayerGoldSavings(ctx context.Context, state *State, ref Na
 // city-year callback is not a substitute. An exact repeated current invocation
 // is idempotent, including after restart; an old reference is never permission.
 func ClearNativeEconomyPlayerGoldStats(ctx context.Context, state *State, ref NativeSourceCallbackReference) error {
+	return clearNativeEconomyPlayerGoldStats(ctx, state, ref, coldPlayerBeginReference)
+}
+
+func clearNativeEconomyPlayerGoldStats(ctx context.Context, state *State, ref NativeSourceCallbackReference, check playerBeginReferenceCheck) error {
 	if ctx == nil || state == nil {
 		return fmt.Errorf("native Gold clear requires context/state")
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*state, ref, NativeSourceCallbackPlayerBegin, ref.Actor); err != nil {
+	if err := check(*state, ref); err != nil {
 		return err
 	}
 	runtime, err := runtimeRulesForState(*state)

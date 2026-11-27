@@ -302,13 +302,17 @@ func BeginNativeMapUnitVision(ctx context.Context, s *State, frame NativeSourceE
 // actual Player::BeginTurn -> UnitData::BeginTurnVision callsite. It expires
 // only this viewer's grants and does NOT complete PlayerBegin or advance events.
 func BeginNativeMapUnitVisionAtCallback(ctx context.Context, s *State, ref NativeSourceCallbackReference) error {
+	return beginNativeMapUnitVisionAtCallback(ctx, s, ref, coldPlayerBeginReference)
+}
+
+func beginNativeMapUnitVisionAtCallback(ctx context.Context, s *State, ref NativeSourceCallbackReference, check playerBeginReferenceCheck) error {
 	if ctx == nil || s == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*s, ref, NativeSourceCallbackPlayerBegin, ref.Actor); err != nil {
+	if err := check(*s, ref); err != nil {
 		return err
 	}
 	r, err := readOnlyRuntimeForState(*s)

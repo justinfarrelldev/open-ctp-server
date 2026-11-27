@@ -1021,7 +1021,7 @@ func advanceNativeSourceCountry(state *State, admitted *NativeParticipantProgres
 	}
 	nation.NativeParticipant = cloneNativeParticipantCursor(nation.NativeParticipant)
 	nation.NativeParticipant.Phase = nativeCountryPhases[index+1]
-	return enterNativeSourceCallback(state, callbacks[nation.NativeParticipant.Phase])
+	return enterSourceCallbackAfterBeginWrites(state, callbacks[nation.NativeParticipant.Phase], *scope.SourceCallback)
 }
 
 func enterNativeSourceCallback(state *State, kind NativeSourceCallbackKind) error {
@@ -1037,6 +1037,14 @@ const (
 )
 
 func enterSourceCallbackWithAdmission(state *State, kind NativeSourceCallbackKind, admission callbackFrameAdmission) error {
+	return enterSourceCallback(state, kind, admission, nil)
+}
+
+func enterSourceCallbackAfterBeginWrites(state *State, kind NativeSourceCallbackKind, prior NativeSourceCallbackReference) error {
+	return enterSourceCallback(state, kind, frameAlreadyAdmitted, &prior)
+}
+
+func enterSourceCallback(state *State, kind NativeSourceCallbackKind, admission callbackFrameAdmission, beginWrites *NativeSourceCallbackReference) error {
 	if state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil || state.NativeSourceTurn.Events.Current == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -1059,6 +1067,11 @@ func enterSourceCallbackWithAdmission(state *State, kind NativeSourceCallbackKin
 		}
 		fallthrough
 	case frameAlreadyAdmitted:
+		if beginWrites != nil {
+			if err := validateBeginParticipantWrites(*state, runtime, *beginWrites); err != nil {
+				return err
+			}
+		}
 		err = enterValidatedNativeSourceFrame(context.Background(), state, NativeSourceStageCallback, actor, runtime)
 	default:
 		err = enterNativeSourceFrame(state, NativeSourceStageCallback, actor, runtime)

@@ -227,14 +227,14 @@ func (s *nativeSourceResolutionSession) runArmyBeginEvent(read callbackInputRead
 }
 
 // Shared source Player Begin reset, used only by the actual PlayerBegin body.
-func resetNativeSourceArmyBegin(ctx context.Context, state *State, ref NativeSourceCallbackReference, runtime *rules.RuntimeRules) error {
+func resetNativeSourceArmyBegin(ctx context.Context, state *State, ref NativeSourceCallbackReference, check playerBeginReferenceCheck) error {
 	if ctx == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*state, ref, NativeSourceCallbackPlayerBegin, ref.Actor); err != nil {
+	if err := check(*state, ref); err != nil {
 		return err
 	}
 	n := nationForID(state, nationForPlayer(*state, ref.Actor))

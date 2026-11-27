@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"sort"
@@ -115,16 +116,23 @@ func runNativeSourcePlayerBegin(session *nativeSourceResolutionSession, read cal
 	if err := beginNativePlayerTurnFlags(&next, ref); err != nil {
 		return err
 	}
-	if err := BeginNativeMapUnitVisionAtCallback(ctx, &next, ref); err != nil {
+	// Flags fully admitted this detached writer, including its normalized
+	// diplomacy and scheduler. Only the four private Begin resets follow.
+	check := playerBeginReferenceCheck(coldPlayerBeginReference)
+	private := ctx == context.Background() && session.processing
+	if private {
+		check = checkPlayerBeginResetReference
+	}
+	if err := beginNativeMapUnitVisionAtCallback(ctx, &next, ref, check); err != nil {
 		return err
 	}
-	if err := ResetNativeDiplomaticPlayerRequests(ctx, &next, ref); err != nil {
+	if err := resetNativeDiplomaticPlayerRequests(ctx, &next, ref, check); err != nil {
 		return err
 	}
-	if err := ClearNativeEconomyPlayerGoldStats(ctx, &next, ref); err != nil {
+	if err := clearNativeEconomyPlayerGoldStats(ctx, &next, ref, check); err != nil {
 		return err
 	}
-	if err := resetNativeSourceArmyBegin(ctx, &next, ref, runtime); err != nil {
+	if err := resetNativeSourceArmyBegin(ctx, &next, ref, check); err != nil {
 		return err
 	}
 	queueSession := *session
@@ -132,16 +140,32 @@ func runNativeSourcePlayerBegin(session *nativeSourceResolutionSession, read cal
 	// The same handler is processing throughout: one batch has identical
 	// GLOBAL TAIL call order, without cloning the full frontier/scheduler once
 	// per city/unit/army event. No intermediate serial or effects escape.
-	if err := queueSession.insertBatch(nativeSourceTail, tail); err != nil {
+	clone := cloneNativeSourceTurn
+	if private {
+		// The first clone above already detached and writer-normalized every slot.
+		clone = clonePrivateWriterSuccessor
+	}
+	if err := queueSession.insertBatchWithClone(nativeSourceTail, tail, clone); err != nil {
 		return err
 	}
 
 	// Strengths::Calculate is still inline Player.BeginTurn, BEFORE CtpAi. This
 	// entry cannot be treated as completion of that actual producer.
-	if err := enterNativeSourceCallback(&next, NativeSourceCallbackPlayerStrengths); err != nil {
+	if private {
+		err = enterSourceCallbackAfterBeginWrites(&next, NativeSourceCallbackPlayerStrengths, ref)
+	} else {
+		err = enterNativeSourceCallback(&next, NativeSourceCallbackPlayerStrengths)
+	}
+	if err != nil {
 		return err
 	}
-	if err := validateNativeSourceTurn(next, runtime); err != nil {
+	pinned, e := readOnlyRuntimeForState(next)
+	if private && e == nil && rules.EqualRuntimeRules(runtime, pinned) {
+		err = validateBeginParticipantWrites(next, runtime, ref)
+	} else {
+		err = validateNativeSourceTurn(next, runtime)
+	}
+	if err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {

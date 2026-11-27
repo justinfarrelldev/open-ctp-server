@@ -84,13 +84,17 @@ func (scan *diplomaticCursorScan) validatePlayerRequests(row NativeDiplomaticPar
 // reset, before CtpAi. It neither completes the callback nor runs robot choices.
 // An already applied reference is rejected, never replay-cleared after a send.
 func ResetNativeDiplomaticPlayerRequests(ctx context.Context, s *State, ref NativeSourceCallbackReference) error {
+	return resetNativeDiplomaticPlayerRequests(ctx, s, ref, coldPlayerBeginReference)
+}
+
+func resetNativeDiplomaticPlayerRequests(ctx context.Context, s *State, ref NativeSourceCallbackReference, check playerBeginReferenceCheck) error {
 	if ctx == nil || s == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := ValidateNativeSourceCallbackReference(*s, ref, NativeSourceCallbackPlayerBegin, ref.Actor); err != nil {
+	if err := check(*s, ref); err != nil {
 		return err
 	}
 	if err := validateNativeDiplomaticParticipants(*s); err != nil {

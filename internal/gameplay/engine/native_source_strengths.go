@@ -287,5 +287,8 @@ func runNativeSourcePlayerStrengths(ctx context.Context, state *State, runtime *
 		nextCallback = NativeSourceCallbackMapAnalysis
 	}
 	nation.NativeParticipant = cursor
+	if ctx == context.Background() {
+		return enterSourceCallbackAfterBeginWrites(state, nextCallback, ref)
+	}
 	return enterNativeSourceCallback(state, nextCallback)
 }

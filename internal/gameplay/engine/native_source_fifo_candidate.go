@@ -103,8 +103,15 @@ func validateFIFOOnlyCandidate(next State, r *rules.RuntimeRules) error {
 	if err := validateNativeSourceTurnBeforeScheduler(next, r); err != nil {
 		return err
 	}
+	if err := validateParticipantAndFIFOSlots(next, r, -1); err != nil {
+		return err
+	}
+	return validateNativeSourceTurnAfterScheduler(next, r)
+}
+
+func validateParticipantAndFIFOSlots(next State, r *rules.RuntimeRules, participantSlot int) error {
 	for index, slot := range next.NativeSourceTurn.Scheduler.Slots {
-		if !schedulerMatchingNeedsFIFO(slot.Work) {
+		if index != participantSlot && !schedulerMatchingNeedsFIFO(slot.Work) {
 			continue
 		}
 		program, err := r.NativeController.Program()
@@ -117,7 +124,7 @@ func validateFIFOOnlyCandidate(next State, r *rules.RuntimeRules) error {
 			return err
 		}
 	}
-	return validateNativeSourceTurnAfterScheduler(next, r)
+	return nil
 }
 
 // PlayerEvent.cpp's three headless phase tails have one mandatory AddEvent
