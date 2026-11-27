@@ -230,12 +230,27 @@ func physicalOrderHeader(state State) error {
 // ordering is a speed hint, never a requirement on an untrusted caller.
 type physicalTileMembership struct {
 	tiles    []Tile
+	dense    bool
+	cursor   int
 	fallback map[string]bool
+}
+
+func physicalRosterTiles(tiles []Tile, cells int) physicalTileMembership {
+	// For a dense ordered roster, merge the two lists in one forward pass.
+	return physicalTileMembership{tiles: tiles, dense: cells > len(tiles)/8}
 }
 
 func (m *physicalTileMembership) has(id string) bool {
 	if m.fallback == nil {
-		i := sort.Search(len(m.tiles), func(i int) bool { return m.tiles[i].ID >= id })
+		var i int
+		if m.dense {
+			for m.cursor < len(m.tiles) && m.tiles[m.cursor].ID < id {
+				m.cursor++
+			}
+			i = m.cursor
+		} else {
+			i = sort.Search(len(m.tiles), func(i int) bool { return m.tiles[i].ID >= id })
+		}
 		if i < len(m.tiles) && m.tiles[i].ID == id {
 			return true
 		}
@@ -277,7 +292,7 @@ func validateNativePhysicalOrder(state State, admitted ...*rules.RuntimeRules) e
 		return fmt.Errorf("physical roster bounds/required arrays invalid")
 	}
 	units := make(map[string]Unit, len(state.Units))
-	tiles := physicalTileMembership{tiles: state.Tiles}
+	tiles := physicalRosterTiles(state.Tiles, len(p.Cells))
 	for _, u := range state.Units {
 		if _, dup := units[u.ID]; dup {
 			return fmt.Errorf("duplicate actual physical unit")

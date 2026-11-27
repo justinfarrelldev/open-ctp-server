@@ -17,6 +17,9 @@ func TestPhysicalRosterSparseTileCost(t *testing.T) {
 	}
 	slices.SortFunc(huge.Tiles, func(a, b Tile) int { return cmp.Compare(a.ID, b.ID) })
 	measure := func(s State) int64 {
+		if err := validateNativePhysicalOrder(s); err != nil {
+			t.Fatal(err)
+		}
 		return testing.Benchmark(func(b *testing.B) {
 			for i := 0; i < b.N; i++ {
 				if err := validateNativePhysicalOrder(s); err != nil {
