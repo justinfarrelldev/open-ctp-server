@@ -37,16 +37,16 @@ func loadLockedWorld(ctx context.Context, tx *sqlx.Tx, gameID int64) (Aggregate,
 	if !eligible {
 		return fallback()
 	}
-	a.CanonicalStateJSON, err = stateparts.JoinPostgresRows(d)
+	a.published, err = stateparts.ReadPostgresWorld(d)
 	if err != nil {
 		return fallback()
 	}
+	a.CanonicalStateJSON = a.published.Bytes()
 	if err = ValidateAggregate(a); err != nil {
 		return Aggregate{}, err
 	}
 	a.coldRows = true
-	a.published, err = stateparts.ReadWorld(a.CanonicalStateJSON)
-	return a, err
+	return a, nil
 }
 func readPhysicalRows(ctx context.Context, tx *sqlx.Tx, id int64) (stateparts.Document, bool, error) {
 	r, err := tx.QueryxContext(ctx, selectPhysicalRows, id)
