@@ -65,6 +65,12 @@ func (g *AIGateway) ProjectionModel(ctx context.Context, gameID int64, playerID 
 // ControllerInput reads projection and actor-scoped work from one revision.
 // Canonical state remains exclusively inside this authority adapter.
 func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID string) (ai.ControllerInput, error) {
+	// readAIState consumes initialRead and validates its original game frontier.
+	// Retain only the optional projection companion, in this synchronous call.
+	var quiescent *engine.State
+	if g != nil && g.service != nil {
+		quiescent = g.service.batch.quiescentFor(ctx, gameID, playerID)
+	}
 	state, err := g.readAIState(ctx, gameID, playerID)
 	if err != nil {
 		return ai.ControllerInput{}, err
@@ -90,13 +96,17 @@ func (g *AIGateway) ControllerInput(ctx context.Context, gameID int64, playerID 
 			batch := g.service.batch
 			var original *batchFrontierRead
 			var planned engine.State
-			sources := nativeParticipantSources(ctx, state, g.service.sources)
 			if batch != nil {
 				original = &batchFrontierRead{frontier: batch.frontier, state: state}
 			}
-			planned, _, err = engine.PrepareNativeParticipantSource(ctx, state, playerID, sources)
-			if err != nil {
-				return ai.ControllerInput{}, err
+			if quiescent != nil {
+				planned = *quiescent
+			} else {
+				sources := nativeParticipantSources(ctx, state, g.service.sources)
+				planned, _, err = engine.PrepareNativeParticipantSource(ctx, state, playerID, sources)
+				if err != nil {
+					return ai.ControllerInput{}, err
+				}
 			}
 			input, err := controllerInputFromSnapshot(ctx, planned, gameID, playerID)
 			if err == nil && batch != nil {

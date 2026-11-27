@@ -40,9 +40,11 @@ func (b *aiCommandBatch) publicationEncoder(s *engine.BatchStateSnapshot) func()
 // Each slot transfers an owned, pre-dispatch read of this exact private
 // frontier. Only the synchronous built-in transaction can carry a decision.
 type batchFrontierRead struct {
-	decision *engine.LockedNativeDecision
-	frontier *engine.BatchStateSnapshot
-	state    engine.State
+	quiescent *engine.State // projection only, never transferred to submission
+	actor     string        // owner of quiescent
+	decision  *engine.LockedNativeDecision
+	frontier  *engine.BatchStateSnapshot
+	state     engine.State
 }
 
 func (b *aiCommandBatch) takeSubmissionRead(gameID int64) (engine.State, *engine.LockedNativeDecision, error) {
@@ -53,6 +55,17 @@ func (b *aiCommandBatch) takeSubmissionRead(gameID int64) (engine.State, *engine
 		return state, nil, err
 	}
 	return state, read.decision, nil
+}
+
+func (b *aiCommandBatch) quiescentFor(ctx context.Context, gameID int64, actor string) *engine.State {
+	if b == nil || ctx != context.Background() || b.aggregate.GameID != gameID || b.frontier == nil {
+		return nil
+	}
+	read := b.initialRead
+	if read == nil || read.actor != actor || read.frontier != b.frontier {
+		return nil
+	}
+	return read.quiescent
 }
 
 func (b *aiCommandBatch) readOwned(gameID int64) (engine.State, error) {
@@ -253,12 +266,13 @@ func (b *aiCommandBatch) decideAndSubmit(ctx context.Context, g *AIGateway, game
 	}
 	read := &batchFrontierRead{frontier: b.frontier, state: root}
 	if root.NativeSourceTurn != nil && root.Phase.Mode == "sequential" && root.AIControl != nil && root.NativeSourceTurn.Events != nil && engine.NativeSourceAIProposalRecipient(root) != actor && root.AIObservationTrace == nil && root.NativePhysicalOrderError == nil && !root.NativeSourcePreflight {
-		cmd, decision, err := engine.DecideLockedNativeCommand(ctx, batchowner.Locked(), root, actor, g.service.sources, projectedNativePolicy)
+		plan, err := engine.DecideLockedNativeCommand(ctx, batchowner.Locked(), root, actor, g.service.sources, projectedNativePolicy)
 		if err != nil {
 			return ai.Result{}, false, err
 		}
-		if cmd != nil {
-			read.decision = decision
+		read.actor, read.quiescent = actor, plan.Quiescent
+		if cmd := plan.Command; cmd != nil {
+			read.decision = plan.Decision
 			b.submissionRead = read
 			defer func() { b.submissionRead = nil }()
 			sub := ai.Submission{GameID: gameID, ExpectedRevision: root.Revision, ActorPlayerID: actor, CommandID: cmd.ID, IdempotencyKey: cmd.IdempotencyKey, Type: cmd.Type, Payload: cmd.Payload, AI: cmd.AI}

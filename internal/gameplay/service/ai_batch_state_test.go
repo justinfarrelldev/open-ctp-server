@@ -242,10 +242,11 @@ func TestCapturedLockedDecisionRejectsStaleWork(t *testing.T) {
 	actor := s.Phase.ActivePlayerOrder[s.Phase.ActivePlayerIndex]
 	ctx := context.Background()
 	svc, _ := newMockService(t)
-	if _, d, err := engine.DecideLockedNativeCommand(ctx, batchowner.Owner{}, s, actor, svc.sources, projectedNativePolicy); d != nil || !errors.Is(err, engine.ErrNativeSourceFrameUnavailable) {
+	if p, err := engine.DecideLockedNativeCommand(ctx, batchowner.Owner{}, s, actor, svc.sources, projectedNativePolicy); p.Decision != nil || p.Quiescent != nil || !errors.Is(err, engine.ErrNativeSourceFrameUnavailable) {
 		t.Fatal("minted decision without service ownership", err)
 	}
-	cmd, d, err := engine.DecideLockedNativeCommand(ctx, batchowner.Locked(), s, actor, svc.sources, projectedNativePolicy)
+	p, err := engine.DecideLockedNativeCommand(ctx, batchowner.Locked(), s, actor, svc.sources, projectedNativePolicy)
+	cmd, d := p.Command, p.Decision
 	if err != nil || cmd == nil || d == nil {
 		t.Fatal("no owned decision", err)
 	}
@@ -277,7 +278,8 @@ func TestCapturedLockedDecisionChecksSliderWithoutReplanning(t *testing.T) {
 			return builtin(actual, r)
 		}
 	}
-	cmd, d, err := engine.DecideLockedNativeCommand(ctx, batchowner.Locked(), root, actor, svc.sources, counted)
+	p, err := engine.DecideLockedNativeCommand(ctx, batchowner.Locked(), root, actor, svc.sources, counted)
+	cmd, d := p.Command, p.Decision
 	if err != nil || cmd == nil || cmd.Type != engine.CommandSetSocialPolicy {
 		t.Fatal("missing real slider decision", err)
 	}

@@ -19,12 +19,12 @@ These are implementation TODOs. The narrower wins recorded below do not complete
 - [x] Account for actual escaped work size on ingestion/construction and reuse measured receipt sizes after exact graph checks. PG97 sweep: 32 residual marshals / 2,201,459 bytes → zero. See `scheduler-history-wire-bound.md`; broader item remains open pending review of mutable-graph comparison costs and equivalence.
 - [x] Narrow country/diplomacy/End ordinal successors without admitting changed or borrowed frontiers: full sweeps 337→310 and slot checks 10,827→9,963 with the same 157 ordered callback reads on PG97. See `private-country-end-ordinals.md`.
 - [x] Prove failed HumanSort generation preserves the prior fragment and does not publish a new fragment encoded before the late error. Year-76→97 and default regressions fail on premature publication and pass with commit-on-success.
-- [ ] Cover full versus narrow plain matching factory input and absent unrelated units/tiles in a default-suite fixture.
+- [x] Cover full versus narrow plain matching factory input and absent unrelated units/tiles in a default-suite fixture (`aa1613eb`, passing integrated race).
 - [x] Avoid re-encoding the exact same normalized large rules pin at each batch frontier; match detached definitions and both metadata fields before reusing canonical field bytes. PG97 isolated field encode 4.06 ms/1.06 MB → 0.026 ms/zero allocations, not elapsed handoff time.
 - [ ] Remove measured scheduler history evidence from the observable State graph; test constructor/cold two-slot factory equality, reflective mutation of returned data and races, and time the complete owned copy (P0/P1/P2).
-- [ ] Avoid replanning the already-prepared quiescent read in the locked actor driver; preserve a separate submission root.
+- [x] Forward only the quiescent trial to the next controller projection of the same actor/frontier, preserving the original submission root. On the default fixture, coverage counts two dispatcher preparations on forced miss and one with transfer; stale-work/slider/matching/quiet race controls passed.
 - [x] Independently review locked decide/apply, wire measurement, economy savepoints and ordinal writes on the combined build. Physical rollback block closed; locked decision/ordinal/economy reviews found no execution defect. Wire evidence is blocked as above.
-- [ ] Prove the production caller retries over-budget physical departure under full ownership, comparing cold rollback, payment and unit departure.
+- [x] Prove the production caller retries over-budget physical departure under full ownership, comparing cold rollback, payment and unit departure.
 
 `b6e44cf6`: logical traces, SQL, fresh/sparse/race/suite/vet passed. `fad3b649` ordinary Huge handoffs: **69.663 / 59.492 / 60.547 s** with the expected hashes. This predates the decision, wire, savepoint and ordinal changes; none of its three rounds passed latency.
 

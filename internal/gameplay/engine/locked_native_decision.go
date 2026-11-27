@@ -16,16 +16,28 @@ type LockedNativeDecision struct {
 	prefix *NativeCommandPrefix
 }
 
+// LockedNativePlan contains either an ordinary order with its execution root,
+// or a detached, quiescent trial for projection only. A quiescent trial cannot
+// authorize command execution and must never replace the submission root.
+type LockedNativePlan struct {
+	Command   *Command
+	Decision  *LockedNativeDecision
+	Quiescent *State
+}
+
 // DecideLockedNativeCommand is the built-in gateway's private-root protocol.
 // policy must be its actor-projected, nonmutating chooser, not a Sources hook.
-func DecideLockedNativeCommand(ctx context.Context, owner actorbatch.Owner, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy) (*Command, *LockedNativeDecision, error) {
+func DecideLockedNativeCommand(ctx context.Context, owner actorbatch.Owner, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy) (LockedNativePlan, error) {
 	if !owner.IsLocked() || ctx != context.Background() || policy == nil || sources.hasNativePolicyFactory() || sources.VerifyAIEvidence != nil || root.NativeSourcePreflight || root.NativePhysicalOrderError != nil || root.AIObservationTrace != nil || root.Phase.Mode != "sequential" || root.NativeSourceTurn == nil || root.NativeSourceTurn.Events == nil {
-		return nil, nil, ErrNativeSourceFrameUnavailable
+		return LockedNativePlan{}, ErrNativeSourceFrameUnavailable
 	}
 	p := &NativeCommandPrefix{owned: true}
 	next, cmd, err := prepareNativeParticipantSource(ctx, root, actor, policy(ctx, root).Sources(sources), p)
-	if err != nil || cmd == nil {
-		return nil, nil, err
+	if err != nil {
+		return LockedNativePlan{}, err
+	}
+	if cmd == nil {
+		return LockedNativePlan{Quiescent: &next}, nil
 	}
 	// The matching transfer was marked by the dispatcher before its chooser.
 	if p.positiveMatchingPolicy || sameDecisionEvent(root, next, cmd.Type) {
@@ -34,7 +46,7 @@ func DecideLockedNativeCommand(ctx context.Context, owner actorbatch.Owner, root
 	} else {
 		p = nil
 	}
-	return cmd, &LockedNativeDecision{root, policy, p}, nil
+	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{root, policy, p}}, nil
 }
 
 // No change of FIFO event or command-sensitive BeginSales drain is allowed.
