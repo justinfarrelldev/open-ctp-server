@@ -9,7 +9,7 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
-func nativeWorldEcologyTrial(ctx context.Context, state *State) (State, *rules.RuntimeRules, error) {
+func nativeWorldEcologyTrial(ctx context.Context, state *State, prepareTrial func(State) (State, error)) (State, *rules.RuntimeRules, error) {
 	if ctx == nil || state == nil {
 		return State{}, nil, fmt.Errorf("native world callback requires context/state")
 	}
@@ -26,7 +26,7 @@ func nativeWorldEcologyTrial(ctx context.Context, state *State) (State, *rules.R
 	if err := validateNativeWorldEcologyCache(*state, runtime); err != nil {
 		return State{}, nil, err
 	}
-	next, err := canonicalClone(*state)
+	next, err := prepareTrial(*state)
 	if err != nil {
 		return State{}, nil, err
 	}
@@ -112,15 +112,15 @@ func BeginNativeEconomyWorldEcology(ctx context.Context, state *State, actor str
 	if state == nil {
 		return fmt.Errorf("native world callback requires context/state")
 	}
-	return beginNativeWorldEcology(ctx, state, actor, state.Phase.Turn, false)
+	return beginNativeWorldEcology(ctx, state, actor, state.Phase.Turn, false, canonicalClone)
 }
 
 // The source event driver may select neutral0 AFTER EndRound at the same server
 // phase, or queue the first normal player's next phase before finalizing End.
 // Only its private current-callback handler supplies that clock/window. Public
 // phase callbacks retain their original strict no-after-End/no-repeat contract.
-func beginNativeWorldEcology(ctx context.Context, state *State, actor string, turn int, afterAnnualEnd bool) error {
-	next, runtime, err := nativeWorldEcologyTrial(ctx, state)
+func beginNativeWorldEcology(ctx context.Context, state *State, actor string, turn int, afterAnnualEnd bool, prepareTrial func(State) (State, error)) error {
+	next, runtime, err := nativeWorldEcologyTrial(ctx, state, prepareTrial)
 	if err != nil {
 		return err
 	}
@@ -209,7 +209,7 @@ func beginNativeWorldEcology(ctx context.Context, state *State, actor string, tu
 // EndNativeEconomyWorldEcology is actual Pollution::EndRound. Player end-turn
 // histories must already reflect their actual source callbacks; no tile proxy.
 func EndNativeEconomyWorldEcology(ctx context.Context, state *State) error {
-	next, _, err := nativeWorldEcologyTrial(ctx, state)
+	next, _, err := nativeWorldEcologyTrial(ctx, state, canonicalClone)
 	if err != nil {
 		return err
 	}

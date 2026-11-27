@@ -1,5 +1,7 @@
 package engine
 
+import "context"
+
 // Run the actual NewTurnCount::EndTurn230 global Pollution::BeginTurn, AFTER
 // enqueueing next Begin and AFTER StartNewYear's EndRound when neutral0 was
 // selected. Source rounds and server phase epochs meet here; neither an old
@@ -57,7 +59,15 @@ func (s *nativeSourceResolutionSession) runSourceWorldBegin(ref NativeSourceCall
 	} else {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err = beginNativeWorldEcology(trial.ctx, trial.state, trial.actor, turn, afterAnnual); err != nil {
+	// ownedCallbackTrial just ran the field codec on the complete graph. If
+	// its input and output agree exactly, a second copy cannot change any
+	// representation. The checks above are reads. Only this private trial is
+	// disposable on failure; a public ecology call still needs its own fork.
+	prepareTrial := canonicalClone
+	if s.ctx == context.Background() && s.state.AIObservationTrace == nil && sameCodecWorld(*s.state, *trial.state) {
+		prepareTrial = normalizeOwnedWorldBegin
+	}
+	if err = beginNativeWorldEcology(trial.ctx, trial.state, trial.actor, turn, afterAnnual, prepareTrial); err != nil {
 		return err
 	}
 	if err = unchanged(); err != nil {
@@ -65,4 +75,14 @@ func (s *nativeSourceResolutionSession) runSourceWorldBegin(ref NativeSourceCall
 	}
 	*s.state = *trial.state
 	return nil
+}
+
+func normalizeOwnedWorldBegin(state State) (State, error) {
+	if err := ValidateState(state); err != nil {
+		return State{}, err
+	}
+	if err := normalizeState(&state); err != nil {
+		return State{}, err
+	}
+	return state, nil
 }
