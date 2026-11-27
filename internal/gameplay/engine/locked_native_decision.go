@@ -12,6 +12,7 @@ import (
 // reusable prefix, it accepts no replacement world or execution policy. Its
 // owner transfers a private, unmodified root; no trial escapes to the driver.
 type LockedNativeDecision struct {
+	mapIntent        lockedMapIntent
 	executionEscaped bool // retained on the consumed decision for its synchronous publication
 	writer           *LockedActorWriter
 	frontier         *BatchStateSnapshot
@@ -79,6 +80,7 @@ func (w *LockedActorWriter) decideLockedNativeCommand(ctx context.Context, owner
 		root = fork.root
 	}
 	route := newLockedNativeIntentRoute(root, actor, chooser, nil)
+	route.mapIntent = sources.mapIntent
 	sources.lockedNativeIntent = route
 	next, cmd, err := prepareNativeParticipantSource(ctx, root, actor, boundNativePolicy(ctx, root, actor, boundPolicy).Sources(sources), p, fork)
 	if err != nil {
@@ -109,7 +111,7 @@ func (w *LockedActorWriter) decideLockedNativeCommand(ctx context.Context, owner
 			return LockedNativePlan{}, err
 		}
 	}
-	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{frontier: frontier, root: root, actor: actor, boundPolicy: boundPolicy, prefix: p, writer: w, intent: chooser, used: new(atomic.Bool)}}, nil
+	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{frontier: frontier, root: root, actor: actor, mapIntent: route.mapIntent, boundPolicy: boundPolicy, prefix: p, writer: w, intent: chooser, used: new(atomic.Bool)}}, nil
 }
 
 func decideCompatibilityNativeCommand(ctx context.Context, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy, chooser LockedNativeIntentChooser) (LockedNativePlan, error) {
@@ -222,6 +224,7 @@ func (d *LockedNativeDecision) take() bool {
 }
 
 func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner, fog []FogObservation, cmd Command, pin RulesPin, sources Sources, observation *finalizedCommandObservation) (State, []Event, Result, error) {
+	mapIntent := d.mapIntent
 	root, policy, boundPolicy, actor, p, writer, intent := d.root, d.policy, d.boundPolicy, d.actor, d.prefix, d.writer, d.intent
 	*d = LockedNativeDecision{}
 	if policy == nil && boundPolicy == nil {
@@ -258,6 +261,7 @@ func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner
 		intent = nil
 	}
 	sources.lockedNativeIntent = newLockedNativeIntentRoute(root, cmd.ActorPlayerID, intent, p)
+	sources.lockedNativeIntent.mapIntent = mapIntent
 	if owner.IsLocked() && ctx == context.Background() {
 		admission := unchangedLockedRoot
 		if !sameFog {

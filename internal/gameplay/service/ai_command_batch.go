@@ -11,6 +11,7 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/service/internal/batchowner"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/store"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
 // The normal submission path still authorizes, applies, projects and records
@@ -310,7 +311,8 @@ func (b *aiCommandBatch) decideAndSubmit(ctx context.Context, g *AIGateway, game
 	}
 	read := &batchFrontierRead{frontier: b.frontier, state: root}
 	if root.NativeSourceTurn != nil && root.Phase.Mode == "sequential" && root.AIControl != nil && root.NativeSourceTurn.Events != nil && engine.NativeSourceAIProposalRecipient(root) != actor && root.AIObservationTrace == nil && root.NativePhysicalOrderError == nil && !root.NativeSourcePreflight {
-		plan, err := b.actorWriter.DecideLockedNativeIntentWithBinding(ctx, batchowner.Locked(), b.frontier, root, actor, g.service.sources, ai.ChooseLockedNativeIntent, projectedNativePolicyForBinding)
+		sources := engine.WithLockedMapProjector(g.service.sources, visibility.LockedMapProjector(), ai.ChooseLockedMap)
+		plan, err := b.actorWriter.DecideLockedNativeIntentWithBinding(ctx, batchowner.Locked(), b.frontier, root, actor, sources, ai.ChooseLockedNativeIntent, projectedNativePolicyForBinding)
 		if err != nil {
 			return ai.Result{}, false, err
 		}

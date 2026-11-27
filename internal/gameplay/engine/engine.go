@@ -217,6 +217,7 @@ type Sources struct {
 	PrepareNativeParticipantProgress func(State, NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error)
 	PrepareNativePolicyResult        func(State, NativeParticipantProgressRequest) (*NativePolicyFactoryResult, error)
 	lockedNativeIntent               *lockedNativeIntentRoute
+	mapIntent                        lockedMapIntent
 	nativeParticipantProgress        *NativeParticipantProgressAdmission
 	context                          context.Context
 	nativeSourceSession              *nativeSourceResolutionSession

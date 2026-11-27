@@ -68,10 +68,11 @@ func (p *NativeCommandPrefix) consumeIntentOffer(request NativeParticipantProgre
 }
 
 type lockedNativeIntentRoute struct {
-	chooser LockedNativeIntentChooser
-	prefix  *NativeCommandPrefix
-	root    lockedNativeIntentRoot
-	escaped bool // an unrestricted factory has received the live world
+	mapIntent lockedMapIntent
+	chooser   LockedNativeIntentChooser
+	prefix    *NativeCommandPrefix
+	root      lockedNativeIntentRoot
+	escaped   bool // an unrestricted factory has received the live world
 }
 
 type lockedNativeIntentRoot struct {
@@ -327,6 +328,9 @@ func (route *lockedNativeIntentRoute) choose(scope nativeSourceCallbackScope, r 
 	}
 	if body := route.prefix.consumeIntentOffer(request, origin.purpose); body != nil {
 		return bindLockedNativeIntent(origin, scope, LockedNativeIntent{Disposition: NativeParticipantPolicyProposeBody, Body: body})
+	}
+	if request.SourceCallback.Callback == NativeSourceCallbackMapAnalysis && route.mapIntent != nil {
+		return route.chooseMap(origin)
 	}
 	input, ok := lockedNativeDecisionInput(state, pinned, request)
 	if !ok {

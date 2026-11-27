@@ -7,6 +7,7 @@ import (
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/visibility"
 )
 
 // SAME immutable Map model: no foreign arsenal census, second private map or
@@ -160,4 +161,11 @@ func observedOwnCityRanks(ctx context.Context, frame StrategicFrame, model *reta
 		return nil, nil
 	}
 	return rows, nil
+}
+
+// ChooseLockedMap returns observer data only. Scope binding and all writes
+// belong to the engine after this call returns.
+func ChooseLockedMap(view visibility.LockedMapView, h engine.LockedNativeDecisionInput) (engine.NativeParticipantMapAnalysis, error) {
+	in := ControllerInput{Projection: view.Projection, NativeProgram: &view.Program, SourceCallback: &h.Callback, GameID: h.GameID, EventSequence: h.Sequence, Version: h.ControllerVersion, RulesHash: h.Callback.RulesHash, CatalogHash: h.Callback.ProgramHash, Work: h.OldWork}
+	return produceNativeSourceMap(context.Background(), in, h.Callback)
 }
