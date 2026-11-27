@@ -9,3 +9,9 @@
 - [x] `GOMAXPROCS=2 go test ./internal/gameplay/service -run '^$' -bench '^BenchmarkCapturedSliderInput$' -benchtime=20x` on the same capture: reset preparation 92.7 → 67.7 ms and search preparation 89.1 → 74.2 ms on a contended host; each 14.50 → 11.02 MB/op and about 62.5k → 51.2k allocations. Separate complete factory measurements (10x): reset 40.1 → 39.3 ms, 14.65 → 11.17 MB/op; search 56.0 → 49.2 ms, 18.58 → 12.50 MB/op. These are per-invocation figures, not whole-turn predictions.
 
 Logs, counter overlay, profiles, and ordered rows: `.git/verification/huge-seven/participant-slider/` in the main checkout. The scheduler and storage publication paths are unchanged.
+
+## Reviewer P2: default factory differential
+
+- [x] Keep the large capture optional; reject an explicitly supplied non-97 revision. Verified the prior false green (`SKIP` on `native-fiscal-science.json`) now fails with the actual revision, and the established PG97 differential passes.
+- [x] Exercise reset and search in the ordinary suite. The one-cell fiscal fixture has no slider strategy or social-policy pin. Instead, `testdata/native-sliders.json.gz` is a four-cell `governorPublicWorksFixture(12, 1, 1, false)` snapshot with `NativeSocialPolicyVersion` and strategy fields `MinimumHappiness 70 DeficitSpending 0.1 MaximumWagePercent 0.5 SliderElement { Delta 1 Production }`. The owner's map-phase cursor is positioned at BeginSliders via the Gaia and readiness frames; reset execution supplies the search frontier and work, not a second manufactured request.
+- [x] Require both prepared social-policy commands and nonempty next work; compare full and narrow decisions, form, old work detachment, borrowed-context polls and malformed-visible-cell fallback. With the search forecast reader disabled, the default search differential failed while reset passed. Restoring the reader passed both, and `go test ./internal/gameplay/service -count=1` passed. No production behavior changed.
