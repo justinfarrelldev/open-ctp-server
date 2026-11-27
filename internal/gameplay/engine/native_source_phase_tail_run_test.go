@@ -134,6 +134,33 @@ func TestPhaseTailRenewalUsesFullCodecOnMiss(t *testing.T) {
 	}
 }
 
+func TestPhaseTailRenewalRejectsInvalidHeaderWithEqualScheduler(t *testing.T) {
+	s := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
+	trial, err := s.cloneTrial()
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := trial.state.NativeSourceTurn.Scheduler
+	old := privateEventWriterTurn(trial.state.NativeSourceTurn)
+	writer := old.Scheduler
+	if before == nil || writer == before || !samePhysicalValue(reflect.ValueOf(before), reflect.ValueOf(writer)) {
+		t.Fatal("expected a distinct but equal writer scheduler")
+	}
+	old.Events.LegacyTriggerLinkVersion = "unknown"
+	trial.state.NativeSourceTurn = old
+	_, want := copyOwnedSourceTurnFields(old)
+	if want == nil || want.Error() != "unknown native legacy SLIC link" {
+		t.Fatalf("expected event link codec error, got %v", want)
+	}
+	got := trial.renewPhaseTailHeader(before)
+	if got == nil || got.Error() != want.Error() {
+		t.Fatalf("renewal error = %v; full codec error = %v", got, want)
+	}
+	if trial.state.NativeSourceTurn != old || old.Scheduler != writer || old.Events.LegacyTriggerLinkVersion != "unknown" {
+		t.Fatal("failed header renewal changed the old turn")
+	}
+}
+
 func BenchmarkPhaseTailRenewal(b *testing.B) {
 	s := capturedBatchState(b)
 	before := s.NativeSourceTurn.Scheduler
