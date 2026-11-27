@@ -157,7 +157,9 @@ func assertPublishedSliceStorage(t *testing.T, path string, a, b reflect.Value) 
 		}
 		if a.Len() < a.Cap() && !reflect.DeepEqual(a.Slice(a.Len(), a.Cap()).Interface(), b.Slice(b.Len(), b.Cap()).Interface()) {
 			t.Errorf("%s: different spare elements", path)
+			return
 		}
+		a, b = a.Slice(0, a.Cap()), b.Slice(0, b.Cap())
 		fallthrough
 	case reflect.Array:
 		switch a.Type().Elem().Kind() {
