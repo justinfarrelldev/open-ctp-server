@@ -157,3 +157,80 @@ func TestPlayerBeginFlagWriterLosesInvocationWitness(t *testing.T) {
 		t.Fatalf("cold=%v scoped=%v", want, got)
 	}
 }
+
+func TestPlayerBeginLegacyBatchSlotVisit(t *testing.T) {
+	state := nativeReadinessSourceEventState(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
+	rt := mustNativeBirthRuntime(t, state)
+	// A deliberately unreadable checkpoint is a tripwire for entering the slot
+	// validator. This tests selection after admission, not public ingress.
+	const foreign = 31
+	batch := &NativeSourceMoveBatch{}
+	state.NativeSourceTurn.Scheduler.Slots[foreign].Work.Matching = &NativeSourceMatchingPass{Batch: batch, Checkpoint: freezePassCheckpoint([]byte("unreadable"))}
+	for _, tc := range []struct {
+		name     string
+		selected int
+		work     *NativeSourceBatchWork
+		visit    bool
+	}{
+		{"foreign legacy", 1, nil, false},
+		{"selected legacy", foreign, nil, true},
+		{"FIFO only", -1, nil, true},
+		{"foreign work head", 1, &NativeSourceBatchWork{}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			batch.WorkBase = tc.work
+			err := validateParticipantAndFIFOSlots(state, rt, tc.selected)
+			if (err != nil) != tc.visit {
+				t.Fatalf("expected foreign slot visit=%v, got error %v", tc.visit, err)
+			}
+		})
+	}
+}
+
+func TestPlayerBeginSuccessfulPublicationMatchesCold(t *testing.T) {
+	state := nativeReadinessSourceEventState(t, func(r *rules.RuntimeRules) {
+		r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion
+		r.NativeEconomy.GoldStatsVersion = rules.NativeGoldStatsVersion
+		configureGovernorDiplomacyCatalog(t, r)
+		r.NativeEconomy.PipelineVersion = rules.NativeEconomicPipelineV1
+		for _, g := range r.NativeEconomy.Governments {
+			r.NativeEconomy.PipelineGovernments = append(r.NativeEconomy.PipelineGovernments, rules.NativeEconomicPipelineGovernment{ID: g.ID, PollutionCoefficient: 1})
+		}
+		r.NativeEconomy.PipelineConstants = &rules.NativeEconomicPipelineConstants{AveragePollutionTurns: 5}
+		r.DiplomaticCommandsVersion = rules.OriginalDiplomaticCommandsVersion
+		r.NativeDiplomaticParticipantVersion = rules.NativeDiplomaticParticipantVersion
+		r.NativeArmyRosterVersion = rules.NativeArmyRosterVersion
+	})
+	r := mustNativeBirthRuntime(t, state)
+	program, err := r.NativeController.Program()
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err = InitializeDiplomaticProtocol(state, program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := InitializeNativeDiplomaticParticipants(context.Background(), &state, program); err != nil {
+		t.Fatal(err)
+	}
+	if err := InitializeNativeArmyRoster(&state); err != nil {
+		t.Fatal(err)
+	}
+	if err := beginNativeSourceEvent(&state); err != nil {
+		t.Fatal(err)
+	}
+	run := func(ctx context.Context) State {
+		candidate := cloneStateForNormalization(state)
+		s := nativeSourceResolutionSession{ctx: ctx, state: &candidate, actor: "human", runtime: r, processing: true, purpose: nativeParticipantReadPlan}
+		if err := runNativeSourcePlayerBegin(&s, callbackNeedsAdmission); err != nil {
+			t.Fatal(err)
+		}
+		return candidate
+	}
+	coldCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	hot, cold := run(context.Background()), run(coldCtx)
+	if hot.NativeSourceTurn.Events.Current.Callback != NativeSourceCallbackPlayerStrengths || !reflect.DeepEqual(hot, cold) {
+		t.Fatal("different PlayerStrengths frontier")
+	}
+}

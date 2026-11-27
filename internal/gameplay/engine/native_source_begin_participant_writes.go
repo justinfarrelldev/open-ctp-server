@@ -66,3 +66,11 @@ func validateBeginParticipantWrites(s State, r *rules.RuntimeRules, ref NativeSo
 	}
 	return validateNativeSourceTurnAfterScheduler(s, r)
 }
+
+// An admitted legacy exploration batch replays from the checkpoint, offers,
+// retained deaths, army membership and tile adjacency. Without a work head
+// validateNativeSourceBatchWork never joins the live generation or unit position.
+// Begin changes none of those replay inputs in a foreign slot.
+func beginIndependentMoveBatch(p *NativeSourceMatchingPass) bool {
+	return !p.Human && p.Batch != nil && p.Batch.WorkBase == nil && p.Checkpoint.present && p.Paired == nil && p.RuinFollowup == nil
+}

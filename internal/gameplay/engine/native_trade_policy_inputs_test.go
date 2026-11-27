@@ -14,6 +14,26 @@ const (
 	tradeGood     = "TERRAIN_A"
 )
 
+func configureGovernorDiplomacyCatalog(t *testing.T, r *rules.RuntimeRules) {
+	t.Helper()
+	files := map[string][]byte{}
+	for _, name := range rules.OriginalAIFilenames() {
+		files[name] = []byte(`R {}`)
+	}
+	files["personalities.txt"] = []byte(`MALE { Discovery:Scientist } FEMALE { Discovery:Diplomatic }`)
+	files["strategies.txt"] = []byte(`STRATEGY_BARBARIAN { SciencePercent 40 } STRATEGY_DIPLOMATIC_DEFAULT { SciencePercent 60 }`)
+	files["diplomacy.txt"] = []byte(`DIPLOMACY_DEFAULT {} DIPLOMACY_MAKE_FRIEND {} DIPLOMACY_PROVOKE_WAR {}`)
+	catalog, err := rules.CompileOriginalAI(rules.OriginalAIInput{Files: files})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, hash, err := rules.CanonicalOriginalAI(catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.NativeController.Catalog, r.NativeController.CatalogHash, r.NativePersonalities.CatalogHash = raw, hash, hash
+}
+
 func observedGovernorTradeFixture(t *testing.T) (State, *rules.RuntimeRules) {
 	t.Helper()
 	s, r := nativeSourceTradeCitiesFixture(t, func(r *rules.RuntimeRules) {
@@ -26,22 +46,7 @@ func observedGovernorTradeFixture(t *testing.T) (State, *rules.RuntimeRules) {
 				r.Units[i].OriginalClass = &rules.RuntimeUnitClass{Version: rules.OriginalUnitClassVersion, VisionStandard: true}
 			}
 		}
-		files := map[string][]byte{}
-		for _, name := range rules.OriginalAIFilenames() {
-			files[name] = []byte(`R {}`)
-		}
-		files["personalities.txt"] = []byte(`MALE { Discovery:Scientist } FEMALE { Discovery:Diplomatic }`)
-		files["strategies.txt"] = []byte(`STRATEGY_BARBARIAN { SciencePercent 40 } STRATEGY_DIPLOMATIC_DEFAULT { SciencePercent 60 }`)
-		files["diplomacy.txt"] = []byte(`DIPLOMACY_DEFAULT {} DIPLOMACY_MAKE_FRIEND {} DIPLOMACY_PROVOKE_WAR {}`)
-		catalog, err := rules.CompileOriginalAI(rules.OriginalAIInput{Files: files})
-		if err != nil {
-			t.Fatal(err)
-		}
-		raw, hash, err := rules.CanonicalOriginalAI(catalog)
-		if err != nil {
-			t.Fatal(err)
-		}
-		r.NativeController.Catalog, r.NativeController.CatalogHash, r.NativePersonalities.CatalogHash = raw, hash, hash
+		configureGovernorDiplomacyCatalog(t, r)
 	})
 	actorBit, receiverBit := uint32(1<<1), uint32(1<<2)
 	nationForID(&s, nationForPlayer(s, tradeActor)).NativeParticipant.ContactedPlayers = &receiverBit

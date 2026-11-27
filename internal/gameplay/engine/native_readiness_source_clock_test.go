@@ -27,6 +27,7 @@ func nativeReadinessSourceEventState(t *testing.T, configure ...func(*rules.Runt
 		t.Fatal(err)
 	}
 	state.Rules.Definitions, state.Rules.ContentHash, state.AIControl.RulesHash = raw, hash, hash
+	state.AIControl.CatalogHash = rt.NativeController.CatalogHash
 	state, err = ConstructNativeParticipant(context.Background(), state, NativeParticipantSetup{PlayerID: "human", NationID: "nation-human", CivilizationID: "CIV", NativeIndex: 1, Controller: ControllerHuman})
 	if err != nil {
 		t.Fatal(err)

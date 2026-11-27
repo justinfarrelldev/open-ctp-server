@@ -159,8 +159,12 @@ func runNativeSourcePlayerBegin(session *nativeSourceResolutionSession, read cal
 	if err != nil {
 		return err
 	}
-	pinned, e := readOnlyRuntimeForState(next)
-	if private && e == nil && rules.EqualRuntimeRules(runtime, pinned) {
+	pinnedPrivateRuntime := false
+	if private {
+		pinned, e := readOnlyRuntimeForState(next)
+		pinnedPrivateRuntime = e == nil && rules.EqualRuntimeRules(runtime, pinned)
+	}
+	if pinnedPrivateRuntime {
 		err = validateBeginParticipantWrites(next, runtime, ref)
 	} else {
 		err = validateNativeSourceTurn(next, runtime)

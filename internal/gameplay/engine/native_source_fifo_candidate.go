@@ -111,8 +111,13 @@ func validateFIFOOnlyCandidate(next State, r *rules.RuntimeRules) error {
 
 func validateParticipantAndFIFOSlots(next State, r *rules.RuntimeRules, participantSlot int) error {
 	for index, slot := range next.NativeSourceTurn.Scheduler.Slots {
-		if index != participantSlot && !schedulerMatchingNeedsFIFO(slot.Work) {
-			continue
+		if index != participantSlot {
+			if !schedulerMatchingNeedsFIFO(slot.Work) {
+				continue
+			}
+			if participantSlot >= 0 && beginIndependentMoveBatch(slot.Work.Matching) {
+				continue
+			}
 		}
 		program, err := r.NativeController.Program()
 		if err != nil {
