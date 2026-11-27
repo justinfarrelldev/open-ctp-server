@@ -59,6 +59,12 @@ func (s *BatchStateSnapshot) PublicationWorld() (*stateparts.World, *PublishedBa
 	if world.HasUTF8RepairEscape() {
 		return world, nil, nil
 	}
+	// Restore validates the stored member order, not the producer's input order.
+	// Admit the private storage graph only at publication; local reads keep
+	// their existing input-clone semantics even if restore would fail.
+	if err := ValidateState(*s.publicationState); err != nil {
+		return world, nil, nil
+	}
 	return world, &PublishedBatchSnapshot{*s.publicationState, *world}, nil
 }
 

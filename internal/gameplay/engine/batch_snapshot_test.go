@@ -185,6 +185,40 @@ func TestPublishedBatchSnapshotUsesStorageNormalization(t *testing.T) {
 	}
 }
 
+func TestPublishedBatchSnapshotRejectsNormalizedArmyMembership(t *testing.T) {
+	s := fixtureState()
+	s.Tiles = []Tile{{ID: "T", Terrain: TerrainPlains}}
+	s.Armies = []Army{{ID: "G", OwnerID: "player-a", UnitIDs: []string{"z", "a"}}}
+	// The first empty tile leaves the legacy membership check unset. In
+	// storage order, the tiled unit comes first and that same check fails.
+	s.Units = []Unit{
+		{ID: "z", OwnerID: "player-a", ArmyID: "G"},
+		{ID: "a", OwnerID: "player-a", ArmyID: "G", TileID: "T"},
+	}
+	want, err := CloneCanonicalState(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := PrepareBatchStateSnapshot(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := p.ReadOwned()
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatal("transaction-local clone changed", err)
+	}
+	world, published, err := p.PublicationWorld()
+	if err != nil || world == nil {
+		t.Fatal("expected storable world", err)
+	}
+	if _, err := DecodeCanonicalStateJSON(world.Bytes()); err == nil || err.Error() != "army membership is invalid" {
+		t.Fatalf("expected cold rejection after sorting army members, got %v", err)
+	}
+	if published != nil {
+		t.Fatal("typed publication admitted cold-rejected army membership")
+	}
+}
+
 func BenchmarkCapturedBatchPublicationProduction(b *testing.B) {
 	s := capturedBatchState(b)
 	b.ReportAllocs()
