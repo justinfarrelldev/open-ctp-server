@@ -212,6 +212,9 @@ func copyOwnedWorkLeaf(v reflect.Value) (reflect.Value, bool, error) {
 	return copyOwnedWorkValue(v)
 }
 func copyOwnedWorkValue(v reflect.Value) (reflect.Value, bool, error) {
+	if v.Type() == reflect.TypeFor[*NativeSourceMatchingNoActionTail]() {
+		return copyOwnedNoActionTail(v)
+	}
 	if v.Type() == reflect.TypeFor[[]*ArchivedHumanSort]() {
 		return reflect.ValueOf(cloneArchivedSorts(v.Interface().([]*ArchivedHumanSort))), true, nil
 	}
