@@ -131,10 +131,15 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
 	if w == nil || w.Matching == nil || w.Matching.Callback != ref || w.Matching.Move != nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	schedule, err := nativeSourceMatchingSchedule(trial.ctx, *trial.state, s.actor, w.Matching, trial.runtime)
+	id, err := newNativeSchedulerReferenceValidator(*trial.state, s.actor, trial.runtime).matchingScheduleIdentity(w.Matching)
 	if err != nil {
 		return err
 	}
+	before, err := openMatchingResult(trial.ctx, w.Matching.Checkpoint, w.Matching.Digest, id)
+	if err != nil {
+		return err
+	}
+	schedule := before.schedule
 	task := schedule.Checkpoint().Pending
 	if task == nil || task.ID != s.matchedMove.taskID || !nativeSourceTaskCanAct(task) || len(task.AgentIDs) != 1 {
 		return ErrNativeSourceFrameUnavailable
@@ -148,11 +153,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}
-	beforeRaw, beforeDigest, err := retail.EncodeSchedule(schedule)
-	if err != nil {
-		return err
-	}
-	w.Matching.Move = &NativeSourceMatchedMove{BeforeCheckpoint: freezePassCheckpoint(beforeRaw), BeforeDigest: beforeDigest, TaskID: task.ID, CommandID: s.command.ID, ArmyID: unit.ArmyID, UnitID: unit.ID, FromTileID: unit.TileID, ToTileID: s.matchedMove.toTileID, OrderSerial: trial.state.NativeSourceTurn.Events.NextSerial, Steps: []NativeSourceCallbackReference{}}
+	w.Matching.Move = &NativeSourceMatchedMove{BeforeCheckpoint: before.checkpoint, BeforeDigest: before.digest, TaskID: task.ID, CommandID: s.command.ID, ArmyID: unit.ArmyID, UnitID: unit.ID, FromTileID: unit.TileID, ToTileID: s.matchedMove.toTileID, OrderSerial: trial.state.NativeSourceTurn.Events.NextSerial, Steps: []NativeSourceCallbackReference{}}
 	// CTPAgent::Follow_Path queues the real MoveOrder at GLOBAL TAIL, marks
 	// the agent nonexecutable, and returns IN_PROGRESS before any move executes.
 	beforeResolve := schedule.Checkpoint()

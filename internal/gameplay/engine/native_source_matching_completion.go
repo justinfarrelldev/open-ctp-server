@@ -286,12 +286,12 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceRetainedFounding(ref 
 		return false, err
 	}
 	w.MatchingHistory = append(w.MatchingHistory, cloneNativeSourceMatchingPass(previous))
-	raw, digest, err := retail.EncodeSchedule(next)
-	if err != nil {
+	result := matchingResultWire{schedule: next}
+	if err := result.encode(); err != nil {
 		return false, err
 	}
-	w.Matching = &NativeSourceMatchingPass{Callback: ref, Checkpoint: freezePassCheckpoint(raw), Digest: digest, Completion: &NativeSourceMatchingCompletion{PreviousDigest: previous.Digest, RemovedSquadIDs: removed, FoundingDigest: founding.Digest, GoalID: goalID, RemoveWhenComplete: remove, TaskIDs: tasks}}
-	if err := installNativeSourceMatchingNoActionResult(w, start, next, nil); err != nil {
+	w.Matching = &NativeSourceMatchingPass{Callback: ref, Checkpoint: result.checkpoint, Digest: result.digest, Completion: &NativeSourceMatchingCompletion{PreviousDigest: previous.Digest, RemovedSquadIDs: removed, FoundingDigest: founding.Digest, GoalID: goalID, RemoveWhenComplete: remove, TaskIDs: tasks}}
+	if err := result.installNoActionResult(w, start, nil); err != nil {
 		return false, err
 	}
 	return false, nil

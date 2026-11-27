@@ -343,15 +343,15 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceSortedMatch(ref Nativ
 		return false, err
 	}
 	if task == nil && nativeSourceNoMatchResult(schedule.Checkpoint()) {
-		raw, digest, err := retail.EncodeSchedule(schedule)
-		if err != nil {
+		result := matchingResultWire{schedule: schedule}
+		if err := result.encode(); err != nil {
 			return false, err
 		}
 		// Sort already published its pruned counts and its (empty) plan list.
-		if err := installNativeSourceSortedPass(w, &NativeSourceMatchingPass{NoMatch: true, Callback: ref, Checkpoint: freezePassCheckpoint(raw), Digest: digest}); err != nil {
+		if err := installNativeSourceSortedPass(w, &NativeSourceMatchingPass{NoMatch: true, Callback: ref, Checkpoint: result.checkpoint, Digest: result.digest}); err != nil {
 			return false, err
 		}
-		return false, installNativeSourceMatchingNoActionResult(w, before, schedule, nil)
+		return false, result.installNoActionResult(w, before, nil)
 	}
 	if task == nil || !task.CanExecute || len(task.AgentIDs) != 1 {
 		return false, ErrNativeSourceTurnCallbacksUnavailable

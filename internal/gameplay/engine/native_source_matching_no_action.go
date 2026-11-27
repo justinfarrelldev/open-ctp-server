@@ -194,7 +194,12 @@ func replayNativeSourceMatchingNoActionTailFromPending(ctx context.Context, p *N
 // already applied when the first task was yielded. Cleanup may release an
 // undercommitted goal even though every remaining task returned AlreadyMoved.
 func installNativeSourceMatchingNoActionResult(work *NativeSourceSchedulerWork, before retail.ScheduleCheckpoint, after *retail.Schedule, witness *NativeSourceMatchingNoActionTail) error {
-	cp := after.Checkpoint()
+	r := matchingResultWire{schedule: after}
+	return r.installNoActionResult(work, before, witness)
+}
+
+func (r *matchingResultWire) installNoActionResult(work *NativeSourceSchedulerWork, before retail.ScheduleCheckpoint, witness *NativeSourceMatchingNoActionTail) error {
+	cp := r.schedule.Checkpoint()
 	old := len(before.Allocation.StrengthWrites)
 	if work == nil || work.Matching == nil || old > len(cp.Allocation.StrengthWrites) || !slices.Equal(before.Allocation.StrengthWrites, cp.Allocation.StrengthWrites[:old]) {
 		return ErrNativeSourceFrameUnavailable
@@ -217,11 +222,10 @@ func installNativeSourceMatchingNoActionResult(work *NativeSourceSchedulerWork, 
 			return ErrNativeSourceFrameUnavailable
 		}
 	}
-	raw, digest, err := retail.EncodeSchedule(after)
-	if err != nil {
+	if err := r.encode(); err != nil {
 		return err
 	}
-	work.Matching.Checkpoint, work.Matching.Digest = freezePassCheckpoint(raw), digest
+	work.Matching.Checkpoint, work.Matching.Digest = r.checkpoint, r.digest
 	work.Matching.NoActionTail = witness
 	if work.Matching.Batch != nil {
 		priority := int64(cp.Allocation.HighestUndercommitted)
