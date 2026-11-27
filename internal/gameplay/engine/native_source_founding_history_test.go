@@ -10,7 +10,7 @@ func TestCompletedPassFindsOriginalFounderDeathAfterAnotherActorFounds(t *testin
 	death := ref
 	death.Callback, death.SubjectID, death.FrameGeneration = NativeSourceCallbackKillFounder, "unit", 20
 	w := &NativeSourceSchedulerWork{MatchingHistory: fixtureMatchingHistory(pass), AgentDeaths: []NativeSourceAgentDeath{{ArmyID: "army", UnitID: "unit", Callback: death}}}
-	if got := historicalFoundingPass(w, end, pass.Digest); got != pass {
+	if got := historicalFoundingPass(w, end, pass.Digest); got != w.MatchingHistory[0].borrow() {
 		t.Fatal("validated historical founder death ignored")
 	}
 	completion := &NativeSourceMatchingPass{Callback: end, Completion: &NativeSourceMatchingCompletion{FoundingDigest: pass.Digest}}
@@ -19,7 +19,8 @@ func TestCompletedPassFindsOriginalFounderDeathAfterAnotherActorFounds(t *testin
 	}
 	pass.Paired = &NativeSourcePairedMatch{}
 	pass.Move = &NativeSourceMatchedMove{Complete: true}
-	if completedArmyWriter(w, completion) != pass {
+	w.MatchingHistory[0] = archiveMatchingWriter(pass)
+	if completedArmyWriter(w, completion) != w.MatchingHistory[0].borrow() {
 		t.Fatal("the later completion lost its physical mover")
 	}
 	w.AgentDeaths[0].Callback.Actor = "b"

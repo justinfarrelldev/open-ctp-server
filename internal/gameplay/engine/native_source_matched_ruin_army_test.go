@@ -37,11 +37,11 @@ func TestValidatedRuinSquadBirthArchiveRequiresExactCompletedMove(t *testing.T) 
 	if !nativeSourceRuinSquadBirthHasMove(work, birth) {
 		t.Fatal("archived physical move did not join the retained birth")
 	}
-	pass.Move.Complete = false
+	undo := editMatchingFixture(t, work.MatchingHistory[0], func(p *NativeSourceMatchingPass) { p.Move.Complete = false })
 	if nativeSourceRuinSquadBirthHasMove(work, birth) {
 		t.Fatal("incomplete physical move justified a retained birth")
 	}
-	pass.Move.Complete = true
+	undo()
 	move.EventSerial++
 	if nativeSourceRuinSquadBirthHasMove(work, birth) {
 		t.Fatal("unrelated physical move justified a retained birth")
