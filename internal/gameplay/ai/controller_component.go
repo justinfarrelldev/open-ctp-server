@@ -25,24 +25,26 @@ type controllerComponentEnvelope struct {
 // fields and exact number lexemes remain raw; component bytes are owned base64.
 // Preparing this CAS does not persist anything without an ordinary command.
 func controllerWorkRoot(ctx context.Context, input ControllerInput) (map[string]json.RawMessage, error) {
+	return controllerActorWorkRoot(ctx, input.Identity(), input.Version, input.Work, input.Projection.Turn)
+}
+func controllerActorWorkRoot(ctx context.Context, identity ControllerIdentity, version string, work *engine.AIPlayerWork, turn int) (map[string]json.RawMessage, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("controller checkpoint requires context")
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if err := validateControllerIdentity(input.Identity()); err != nil {
+	if err := validateControllerIdentity(identity); err != nil {
 		return nil, err
 	}
-	if input.Version != engine.AIControllerVersion {
+	if version != engine.AIControllerVersion {
 		return nil, fmt.Errorf("unsupported controller checkpoint version")
 	}
-	if input.Work == nil {
+	if work == nil {
 		schema, _ := json.Marshal(engine.AIControllerVersion)
 		return map[string]json.RawMessage{"schema": schema}, nil
 	}
-	work := input.Work
-	if work.PlayerID != input.Projection.ViewerPlayerID || work.Turn > input.Projection.Turn {
+	if work.PlayerID != identity.PlayerID || work.Turn > turn {
 		return nil, fmt.Errorf("foreign/future controller checkpoint work")
 	}
 	if err := engine.ValidateAIPlayerWork(*work); err != nil {

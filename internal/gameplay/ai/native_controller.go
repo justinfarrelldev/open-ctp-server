@@ -67,8 +67,28 @@ func nativeParticipantPolicy(ctx context.Context, in ControllerInput, program *r
 	if err := validateEarlyCadenceInput(ctx, in, program); err != nil {
 		return zero, err
 	}
-	cursor, identity := in.Projection.OwnNativeParticipant, in.Projection.OwnNativeIdentity
-	if cursor == nil || identity == nil || cursor.Version != rules.NativeParticipantLifecycleVersion || identity.PlayerID != in.Projection.ViewerPlayerID || identity.GameID != in.GameID || identity.RulesHash != in.RulesHash || identity.CatalogHash != in.CatalogHash || cursor.PlayerID != identity.PlayerID || cursor.Genesis.Turn != identity.CreatedTurn || cursor.Genesis.Turn < 1 || cursor.Genesis.Turn > in.Projection.Turn || cursor.Genesis.Revision < 0 || cursor.Genesis.Revision > in.Projection.Revision || cursor.Genesis.Sequence < 0 || cursor.Genesis.Sequence > in.EventSequence || !nativeControllerInvocationMatches(in) {
+	return nativePolicyAfterCadenceValidation(ctx, nativePolicyOwner{
+		ControllerIdentity: in.Identity(), Version: in.Version, Work: in.Work, Turn: in.Projection.Turn, Revision: in.Projection.Revision, EventSequence: in.EventSequence,
+		Cursor: in.Projection.OwnNativeParticipant, Birth: in.Projection.OwnNativeIdentity, DiplomaticParticipant: in.Projection.OwnNativeDiplomaticParticipant,
+		NativeSourceEventsVersion: in.NativeSourceEventsVersion, SourceCallback: in.SourceCallback}, program)
+}
+
+type nativePolicyOwner struct {
+	ControllerIdentity
+	Version, NativeSourceEventsVersion string
+	Work                               *engine.AIPlayerWork
+	Turn                               int
+	Revision, EventSequence            int64
+	Cursor                             *engine.NativeParticipantCursor
+	Birth                              *engine.NativePlayerIdentity
+	DiplomaticParticipant              *engine.NativeDiplomaticParticipant
+	SourceCallback                     *engine.NativeSourceCallbackReference
+}
+
+func nativePolicyAfterCadenceValidation(ctx context.Context, in nativePolicyOwner, program *rules.OriginalAIProgram) (earlyCadencePolicy, error) {
+	var zero earlyCadencePolicy
+	cursor, identity := in.Cursor, in.Birth
+	if cursor == nil || identity == nil || cursor.Version != rules.NativeParticipantLifecycleVersion || identity.PlayerID != in.PlayerID || identity.GameID != in.GameID || identity.RulesHash != in.RulesHash || identity.CatalogHash != in.AIHash || cursor.PlayerID != identity.PlayerID || cursor.Genesis.Turn != identity.CreatedTurn || cursor.Genesis.Turn < 1 || cursor.Genesis.Turn > in.Turn || cursor.Genesis.Revision < 0 || cursor.Genesis.Revision > in.Revision || cursor.Genesis.Sequence < 0 || cursor.Genesis.Sequence > in.EventSequence || !nativeControllerInvocationMatches(in) {
 		return zero, fmt.Errorf("native controller requires actual owned source birth/cursor")
 	}
 	hash, err := engine.NativePlayerIdentityHash(*identity)
@@ -85,7 +105,7 @@ func nativeParticipantPolicy(ctx context.Context, in ControllerInput, program *r
 	if err := validateOwnedNativeRetainedPolicy(in, program, initial); err != nil {
 		return zero, err
 	}
-	root, err := controllerWorkRoot(ctx, in)
+	root, err := controllerActorWorkRoot(ctx, in.ControllerIdentity, in.Version, in.Work, in.Turn)
 	if err != nil {
 		return zero, err
 	}
@@ -367,7 +387,7 @@ func planNativeCountryCallback(ctx context.Context, in ControllerInput, program 
 	}
 	if cursor.Phase != engine.NativeParticipantPhaseMap {
 		ref := in.SourceCallback
-		if ref.Version != rules.NativeSourceEventsVersion || ref.Actor != cursor.PlayerID || ref.EventActor != ref.Actor || ref.EventKind != engine.NativeSourceEventBeginTurn || ref.FrameStage != engine.NativeSourceStageCallback || ref.FrameTurn != cursor.Turn || ref.FrameTurn != in.Projection.Turn || cursor.SourceRound == nil || *cursor.SourceRound < 1 || ref.PlayerRound != *cursor.SourceRound || ref.ParticipantInvocation != cursor.Invocation || ref.RulesHash != in.RulesHash || ref.ProgramHash != in.CatalogHash || ref.NativeIdentityHash != cursor.NativeIdentityHash || ref.EventSerial == 0 || ref.FrameGeneration == 0 || ref.SubjectID != "" || ref.MatchCycle != 0 {
+		if !currentEarlyCountryCallback(ref, cursor, in.Projection.Turn, in.RulesHash, in.CatalogHash) {
 			return step, fmt.Errorf("early country callback is not the actor's current Begin")
 		}
 	}
@@ -442,4 +462,13 @@ func planNativeCountryCallback(ctx context.Context, in ControllerInput, program 
 	step.CommandID = fmt.Sprintf("native-country:%s:%d:%d:%d:%d:%s:source:%d:%d", cursor.NativeIdentityHash, cursor.Invocation, cursor.Turn, in.Projection.Revision, in.EventSequence, cursor.Phase, in.SourceCallback.EventSerial, in.SourceCallback.FrameGeneration)
 	step.SourceDisposition = engine.NativeParticipantPolicyProposeBody
 	return step, nil
+}
+
+func currentEarlyCountryCallback(ref *engine.NativeSourceCallbackReference, cursor *engine.NativeParticipantCursor, turn int, rulesHash, catalogHash string) bool {
+	return ref.Version == rules.NativeSourceEventsVersion && ref.Actor == cursor.PlayerID && ref.EventActor == ref.Actor &&
+		ref.EventKind == engine.NativeSourceEventBeginTurn && ref.FrameStage == engine.NativeSourceStageCallback &&
+		ref.FrameTurn == cursor.Turn && ref.FrameTurn == turn && cursor.SourceRound != nil && *cursor.SourceRound >= 1 &&
+		ref.PlayerRound == *cursor.SourceRound && ref.ParticipantInvocation == cursor.Invocation && ref.RulesHash == rulesHash &&
+		ref.ProgramHash == catalogHash && ref.NativeIdentityHash == cursor.NativeIdentityHash && ref.EventSerial != 0 &&
+		ref.FrameGeneration != 0 && ref.SubjectID == "" && ref.MatchCycle == 0
 }

@@ -317,3 +317,23 @@ func (g *AIGateway) ExplorationHistory(ctx context.Context, gameID int64, player
 	}
 	return history, nil
 }
+
+// Only called after the factory's locked frontier/old-work checks. In
+// particular, never shorten a borrowed context's observable poll sequence.
+func settledNativeFiscalPolicy(ctx context.Context, state engine.State, work *engine.AIPlayerWork, request engine.NativeParticipantProgressRequest) bool {
+	ref := request.SourceCallback
+	if ctx != context.Background() || ref == nil || ref.Callback != engine.NativeSourceCallbackPublicWorks && ref.Callback != engine.NativeSourceCallbackScience || state.AIControl == nil || state.Terminal.Ended {
+		return false
+	}
+	actor := request.Cursor.PlayerID
+	player, known := statePlayer(state, actor)
+	if !known || player.Controller != engine.ControllerAI || player.Lifecycle != engine.PlayerActive {
+		return false
+	}
+	view, ok := visibility.ReadOwnFiscalPolicy(state, actor)
+	if !ok || engine.NativeSourceAIProposalRecipient(state) == actor {
+		return false
+	}
+	identity := ai.ControllerIdentity{GameID: state.AIControl.GameID, PlayerID: actor, RulesHash: state.Rules.ContentHash, AIHash: state.AIControl.CatalogHash}
+	return ai.SettledNativeFiscalPolicy(view, identity, state.AIControl.Version, work, request)
+}

@@ -453,38 +453,8 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 	if playerID == "" {
 		return Projection{}, errors.New("viewer player is required")
 	}
-	if frontier != nil {
-		read, err := engine.ValidateAndReadControllerFrontier(state, playerID)
-		if err != nil {
-			return Projection{}, err
-		}
-		*frontier = read
-	} else if err := engine.ValidateState(state); err != nil {
-		return Projection{}, err
-	}
-	state, err := engine.WithQueueIdentities(state)
+	inspector, memory, visible, rows, err := prepareViewerInspection(ctx, &state, playerID, controllerInspector != nil, frontier)
 	if err != nil {
-		return Projection{}, err
-	}
-	var inspector *engine.Inspector
-	if controllerInspector != nil {
-		inspector, err = engine.NewInspectorContextWithControllerRules(ctx, state)
-	} else {
-		inspector, err = engine.NewInspectorContext(ctx, state)
-	}
-	if err != nil {
-		return Projection{}, err
-	}
-	// A viewer projection needs only that empire's sight. Fog maintenance still
-	// updates all empires, but a read must not rebuild every other empire's view.
-	// Preserve the old roster gate for inconsistent legacy owner identities.
-	memory := viewerFogIndices(state.Fog, playerID)
-	visible, rows := engine.ObserverTileRows(state, playerID, memory)
-	inspectionIDs := make([]string, 0, len(visible))
-	for id := range visible {
-		inspectionIDs = append(inspectionIDs, id)
-	}
-	if err := inspector.PrepareTileInspections(ctx, inspectionIDs); err != nil {
 		return Projection{}, err
 	}
 	var preparedRules projectionRules
@@ -493,48 +463,7 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 		return Projection{}, err
 	}
 	result := Projection{sourceCombat: state.NativeSourceTurn != nil && state.NativeSourceTurn.Events != nil, Revision: state.Revision, Turn: state.Phase.Turn, PlanningStatus: planningStatus(state, playerID), Rules: rulesProjection(state, &preparedRules), World: worldProjection(state), Calendar: inspector.Calendar()}
-	result.GlobalPollution, err = inspector.GlobalPollution(ctx)
-	if err != nil {
-		return Projection{}, err
-	}
-	result.ViewerPlayerID = playerID
-	if state.NativePhysicalOrder != nil {
-		result.NativePhysicalOrder, err = inspector.OwnNativePhysicalOrder(playerID)
-		if err != nil {
-			return Projection{}, err
-		}
-	}
-	result.NativeLifecycle, err = inspector.OwnNativeLifecycleCursor(playerID)
-	if err != nil {
-		return Projection{}, err
-	}
-	result.OwnCommandQueue, err = inspector.OwnCommandQueue(ctx, playerID)
-	if err != nil {
-		return Projection{}, err
-	}
-	if controllerInspector != nil {
-		result.OwnNativeDiplomaticParticipant, err = inspector.OwnNativeDiplomaticParticipant(playerID)
-		if err != nil {
-			return Projection{}, err
-		}
-	}
-	result.OwnNativeIdentity, err = inspector.OwnNativePlayerIdentity(playerID)
-	if err != nil {
-		return Projection{}, err
-	}
-	result.OwnNativeParticipant, err = inspector.OwnNativeParticipantCursor(playerID)
-	if err != nil {
-		return Projection{}, err
-	}
-	if controllerInspector == nil {
-		result.OwnNativeParticipant = publicParticipantCursor(result.OwnNativeParticipant)
-	}
-	result.OwnDiplomaticGenesis, err = inspector.OwnNativeDiplomaticGenesis(playerID)
-	if err != nil {
-		return Projection{}, err
-	}
-	result.NativeStrategicCityMetrics, err = projectNativeStrategicCityMetrics(ctx, inspector, playerID)
-	if err != nil {
+	if err := readViewerOwnerHeaders(ctx, state, playerID, inspector, controllerInspector != nil, &result); err != nil {
 		return Projection{}, err
 	}
 	result.UnitBuildability = inspector.PlayerUnitBuildability(playerID)
@@ -2781,22 +2710,14 @@ func planningTiles(state engine.State, playerID string, visible map[string]bool,
 		if !visible[tile.ID] {
 			continue
 		}
-		terrain, ok := runtime.Movement.Terrain(inspector.EffectiveTerrain(tile.ID))
-		if !ok {
-			return nil, errors.New("visible tile terrain is unavailable to the runtime movement model")
-		}
-		cost := inspector.MovementCost(tile.ID)
-		if cost == nil {
-			return nil, errors.New("visible movement cost is unavailable")
-		}
-		sourceMovement, err := sourceCells.Cell(tile)
+		domains, cost, sourceMovement, err := inspector.VisiblePlanningMovement(&runtime.Movement, sourceCells, tile)
 		if err != nil {
 			return nil, err
 		}
 		result[tile.ID] = &TilePlanning{
 			SourceMovement: sourceMovement,
-			Cost:           *cost,
-			Domains:        append([]string(nil), terrain.Domains...),
+			Cost:           cost,
+			Domains:        append([]string(nil), domains...),
 			Accessible:     engine.CanAccessMovementTerrain(state, runtime, playerID, tile),
 		}
 	}
@@ -3016,4 +2937,91 @@ func cloneMapOverlays(v *engine.NativeMapOverlaySnapshot) *engine.NativeMapOverl
 	copy := *v
 	copy.Overlays = append([]engine.NativeMapOverlay{}, v.Overlays...)
 	return &copy
+}
+
+func prepareViewerInspection(ctx context.Context, state *engine.State, playerID string, controller bool, frontier *engine.ControllerFrontierRead) (*engine.Inspector, map[string]int, map[string]bool, []int, error) {
+	if frontier != nil {
+		read, err := engine.ValidateAndReadControllerFrontier(*state, playerID)
+		if err != nil {
+			return nil, nil, nil, nil, err
+		}
+		*frontier = read
+	} else if err := engine.ValidateState(*state); err != nil {
+		return nil, nil, nil, nil, err
+	}
+	queued, err := engine.WithQueueIdentities(*state)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	*state = queued
+	var inspector *engine.Inspector
+	if controller {
+		inspector, err = engine.NewInspectorContextWithControllerRules(ctx, *state)
+	} else {
+		inspector, err = engine.NewInspectorContext(ctx, *state)
+	}
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	// A viewer projection needs only that empire's sight. Fog maintenance still
+	// updates all empires, but a read must not rebuild every other empire's view.
+	// Preserve the old roster gate for inconsistent legacy owner identities.
+	memory := viewerFogIndices(state.Fog, playerID)
+	visible, rows := engine.ObserverTileRows(*state, playerID, memory)
+	inspectionIDs := make([]string, 0, len(visible))
+	for id := range visible {
+		inspectionIDs = append(inspectionIDs, id)
+	}
+	if err := inspector.PrepareTileInspections(ctx, inspectionIDs); err != nil {
+		return nil, nil, nil, nil, err
+	}
+	return inspector, memory, visible, rows, nil
+}
+func readViewerOwnerHeaders(ctx context.Context, state engine.State, playerID string, inspector *engine.Inspector, controller bool, result *Projection) error {
+	var err error
+	result.GlobalPollution, err = inspector.GlobalPollution(ctx)
+	if err != nil {
+		return err
+	}
+	result.ViewerPlayerID = playerID
+	if state.NativePhysicalOrder != nil {
+		result.NativePhysicalOrder, err = inspector.OwnNativePhysicalOrder(playerID)
+		if err != nil {
+			return err
+		}
+	}
+	result.NativeLifecycle, err = inspector.OwnNativeLifecycleCursor(playerID)
+	if err != nil {
+		return err
+	}
+	result.OwnCommandQueue, err = inspector.OwnCommandQueue(ctx, playerID)
+	if err != nil {
+		return err
+	}
+	if controller {
+		result.OwnNativeDiplomaticParticipant, err = inspector.OwnNativeDiplomaticParticipant(playerID)
+		if err != nil {
+			return err
+		}
+	}
+	result.OwnNativeIdentity, err = inspector.OwnNativePlayerIdentity(playerID)
+	if err != nil {
+		return err
+	}
+	result.OwnNativeParticipant, err = inspector.OwnNativeParticipantCursor(playerID)
+	if err != nil {
+		return err
+	}
+	if !controller {
+		result.OwnNativeParticipant = publicParticipantCursor(result.OwnNativeParticipant)
+	}
+	result.OwnDiplomaticGenesis, err = inspector.OwnNativeDiplomaticGenesis(playerID)
+	if err != nil {
+		return err
+	}
+	result.NativeStrategicCityMetrics, err = projectNativeStrategicCityMetrics(ctx, inspector, playerID)
+	if err != nil {
+		return err
+	}
+	return nil
 }

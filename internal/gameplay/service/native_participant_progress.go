@@ -41,8 +41,12 @@ func projectedNativePolicy(ctx context.Context, state engine.State) engine.Proje
 			}
 			return nil
 		}
-		if !reflect.DeepEqual(workFor(actual), workFor(state)) || !reflect.DeepEqual(request.OldWork, workFor(state)) {
+		actualWork, originalWork := workFor(actual), workFor(state)
+		if !reflect.DeepEqual(actualWork, originalWork) || !reflect.DeepEqual(request.OldWork, originalWork) {
 			return nil, fmt.Errorf("native source gateway changed the original work CAS root")
+		}
+		if settledNativeFiscalPolicy(ctx, actual, actualWork, request) {
+			return engine.NewNativePolicyDecision(request, engine.NativeParticipantPolicyKnownNone, nil)
 		}
 		input, err := nativeSourceInputFromSnapshot(ctx, actual, state.AIControl.GameID, actor, request.SourceCallback)
 		if err != nil {

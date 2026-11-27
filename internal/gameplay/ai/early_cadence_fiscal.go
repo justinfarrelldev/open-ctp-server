@@ -22,47 +22,11 @@ func planEarlyCadenceFiscal(ctx context.Context, input ControllerInput, phase Ea
 		return false, nil, nil
 	}
 	quote := p.Diplomacy.FiscalRates
-	if quote.Version != engine.OwnFiscalRatesVersion || quote.PlayerID != p.ViewerPlayerID || quote.Revision != p.Revision || quote.Turn != p.Turn {
-		return false, nil, fmt.Errorf("unbound/stale owner fiscal quote")
+	decision, err := earlyFiscalTarget(quote, p.ViewerPlayerID, p.Revision, p.Turn, phase, policy)
+	if err != nil || decision.desired == nil {
+		return decision.settled, nil, err
 	}
-	var desired, current *int
-	command, field := "", ""
-	switch phase {
-	case EarlyCadencePublicWorks:
-		desired = policy.PublicWorks
-		current = quote.PublicWorksPercent
-		command = engine.CommandSetPublicWorksRate
-		field = "public_works_percent"
-	case EarlyCadenceScience:
-		desired = policy.Science
-		current = quote.SciencePercent
-		command = engine.CommandSetScienceRate
-		field = "science_percent"
-	default:
-		return false, nil, fmt.Errorf("not an early fiscal callback")
-	}
-	if desired == nil || current == nil {
-		return false, nil, nil
-	}
-	if *desired < 0 || *desired > 100 || *current < 0 || *current > 100 {
-		return false, nil, fmt.Errorf("invalid source/current fiscal percent")
-	}
-	effective := *desired
-	if phase == EarlyCadenceScience {
-		if quote.MaxSciencePercent == nil {
-			// Every legal cap admits zero, independent of its exact value.
-			if effective != 0 {
-				return false, nil, nil
-			}
-		} else if *quote.MaxSciencePercent < 0 || *quote.MaxSciencePercent > 100 {
-			return false, nil, fmt.Errorf("invalid native/ordinary science cap")
-		} else {
-			effective = min(effective, *quote.MaxSciencePercent)
-		}
-	}
-	if *current == effective {
-		return true, nil, nil
-	}
+	desired, command, field := decision.desired, decision.command, decision.field
 	target := strconv.Itoa(*desired)
 	for _, action := range p.LegalActions {
 		if err := ctx.Err(); err != nil {
@@ -82,4 +46,55 @@ func planEarlyCadenceFiscal(ctx context.Context, input ControllerInput, phase Ea
 		return true, &Candidate{Type: command, EntityID: action.EntityID, TargetID: action.TargetID, Payload: append(json.RawMessage(nil), action.Payload...)}, nil
 	}
 	return false, nil, nil
+}
+
+type fiscalTarget struct {
+	settled        bool
+	desired        *int
+	command, field string
+}
+
+func earlyFiscalTarget(quote *engine.OwnFiscalRatesProjection, actor string, revision int64, turn int, phase EarlyCadencePhase, policy earlyCadencePolicy) (fiscalTarget, error) {
+	if quote.Version != engine.OwnFiscalRatesVersion || quote.PlayerID != actor || quote.Revision != revision || quote.Turn != turn {
+		return fiscalTarget{}, fmt.Errorf("unbound/stale owner fiscal quote")
+	}
+	var desired, current *int
+	command, field := "", ""
+	switch phase {
+	case EarlyCadencePublicWorks:
+		desired = policy.PublicWorks
+		current = quote.PublicWorksPercent
+		command = engine.CommandSetPublicWorksRate
+		field = "public_works_percent"
+	case EarlyCadenceScience:
+		desired = policy.Science
+		current = quote.SciencePercent
+		command = engine.CommandSetScienceRate
+		field = "science_percent"
+	default:
+		return fiscalTarget{}, fmt.Errorf("not an early fiscal callback")
+	}
+	if desired == nil || current == nil {
+		return fiscalTarget{}, nil
+	}
+	if *desired < 0 || *desired > 100 || *current < 0 || *current > 100 {
+		return fiscalTarget{}, fmt.Errorf("invalid source/current fiscal percent")
+	}
+	effective := *desired
+	if phase == EarlyCadenceScience {
+		if quote.MaxSciencePercent == nil {
+			// Every legal cap admits zero, independent of its exact value.
+			if effective != 0 {
+				return fiscalTarget{}, nil
+			}
+		} else if *quote.MaxSciencePercent < 0 || *quote.MaxSciencePercent > 100 {
+			return fiscalTarget{}, fmt.Errorf("invalid native/ordinary science cap")
+		} else {
+			effective = min(effective, *quote.MaxSciencePercent)
+		}
+	}
+	if *current == effective {
+		return fiscalTarget{settled: true}, nil
+	}
+	return fiscalTarget{desired: desired, command: command, field: field}, nil
 }

@@ -11,12 +11,12 @@ import (
 // Recompute from the ONE owned canonical candidate/selection history. Later
 // source callbacks must not be permanently pinned to the constructor strategy;
 // neither private strategic memory nor a supplied composition is authority.
-func validateOwnedNativeRetainedPolicy(in ControllerInput, program *rules.OriginalAIProgram, initial rules.OriginalAIRetainedStrategy) error {
-	cursor := in.Projection.OwnNativeParticipant
+func validateOwnedNativeRetainedPolicy(in nativePolicyOwner, program *rules.OriginalAIProgram, initial rules.OriginalAIRetainedStrategy) error {
+	cursor := in.Cursor
 	if cursor.RetainedStrategySelection == nil && reflect.DeepEqual(cursor.CurrentStrategy, initial) {
 		return nil
 	}
-	row := in.Projection.OwnNativeDiplomaticParticipant
+	row := in.DiplomaticParticipant
 	current := in.SourceCallback
 	if in.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || row == nil || row.PlayerID != cursor.PlayerID || row.NativeIdentityHash != cursor.NativeIdentityHash || row.PolicyCandidates == nil || current == nil || cursor.SourceRound == nil {
 		return fmt.Errorf("native retained policy lacks owned source selection")
@@ -33,11 +33,11 @@ func validateOwnedNativeRetainedPolicy(in ControllerInput, program *rules.Origin
 		return fmt.Errorf("native retained policy selection missing")
 	}
 	for _, ref := range []*engine.NativeSourceCallbackReference{selected, reset} {
-		clockMatches := ref.PlayerRound == *cursor.SourceRound && ref.ParticipantInvocation == cursor.Invocation && ref.FrameTurn == in.Projection.Turn
+		clockMatches := ref.PlayerRound == *cursor.SourceRound && ref.ParticipantInvocation == cursor.Invocation && ref.FrameTurn == in.Turn
 		if retained {
-			clockMatches = ref.PlayerRound >= 1 && ref.PlayerRound <= *cursor.SourceRound && ref.ParticipantInvocation >= 1 && ref.ParticipantInvocation <= cursor.Invocation && ref.FrameTurn >= cursor.Genesis.Turn && ref.FrameTurn <= in.Projection.Turn && ref.ParticipantInvocation == uint64(ref.FrameTurn-cursor.Genesis.Turn)+1
+			clockMatches = ref.PlayerRound >= 1 && ref.PlayerRound <= *cursor.SourceRound && ref.ParticipantInvocation >= 1 && ref.ParticipantInvocation <= cursor.Invocation && ref.FrameTurn >= cursor.Genesis.Turn && ref.FrameTurn <= in.Turn && ref.ParticipantInvocation == uint64(ref.FrameTurn-cursor.Genesis.Turn)+1
 		}
-		if ref.Version != rules.NativeSourceEventsVersion || ref.Actor != cursor.PlayerID || ref.EventActor != cursor.PlayerID || ref.RulesHash != in.RulesHash || ref.ProgramHash != in.CatalogHash || ref.NativeIdentityHash != cursor.NativeIdentityHash || ref.FrameStage != engine.NativeSourceStageCallback || !clockMatches || ref.MatchCycle != 0 || ref.SubjectID != "" || ref.EventSerial == 0 || ref.EventSerial >= current.EventSerial || ref.FrameGeneration == 0 || ref.FrameGeneration >= current.FrameGeneration {
+		if ref.Version != rules.NativeSourceEventsVersion || ref.Actor != cursor.PlayerID || ref.EventActor != cursor.PlayerID || ref.RulesHash != in.RulesHash || ref.ProgramHash != in.AIHash || ref.NativeIdentityHash != cursor.NativeIdentityHash || ref.FrameStage != engine.NativeSourceStageCallback || !clockMatches || ref.MatchCycle != 0 || ref.SubjectID != "" || ref.EventSerial == 0 || ref.EventSerial >= current.EventSerial || ref.FrameGeneration == 0 || ref.FrameGeneration >= current.FrameGeneration {
 			return fmt.Errorf("native retained policy selection clock/pins changed")
 		}
 	}
