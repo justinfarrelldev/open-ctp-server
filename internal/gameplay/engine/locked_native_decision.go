@@ -11,10 +11,11 @@ import (
 // reusable prefix, it accepts no replacement world or execution policy. Its
 // owner transfers a private, unmodified root; no trial escapes to the driver.
 type LockedNativeDecision struct {
-	writer *LockedActorWriter
-	root   State
-	policy func(context.Context, State) ProjectedNativePolicy
-	prefix *NativeCommandPrefix
+	writer   *LockedActorWriter
+	frontier *BatchStateSnapshot
+	root     State
+	policy   func(context.Context, State) ProjectedNativePolicy
+	prefix   *NativeCommandPrefix
 }
 
 // LockedNativePlan contains either an ordinary order with its execution root,
@@ -27,8 +28,9 @@ type LockedNativePlan struct {
 }
 
 // DecideLockedNativeCommand is the built-in gateway's private-root protocol.
-// policy must be its actor-projected, nonmutating chooser, not a Sources hook.
-func (w *LockedActorWriter) DecideLockedNativeCommand(ctx context.Context, owner actorbatch.Owner, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy) (LockedNativePlan, error) {
+// root must be the unmodified ReadOwned result of frontier; pass nil when it
+// has no writer lineage. policy is the actor-projected, nonmutating chooser.
+func (w *LockedActorWriter) DecideLockedNativeCommand(ctx context.Context, owner actorbatch.Owner, frontier *BatchStateSnapshot, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy) (LockedNativePlan, error) {
 	if w == nil || !owner.IsLocked() || ctx != context.Background() || policy == nil || sources.hasNativePolicyFactory() || sources.VerifyAIEvidence != nil || root.NativeSourcePreflight || root.NativePhysicalOrderError != nil || root.AIObservationTrace != nil || root.Phase.Mode != "sequential" || root.NativeSourceTurn == nil || root.NativeSourceTurn.Events == nil {
 		return LockedNativePlan{}, ErrNativeSourceFrameUnavailable
 	}
@@ -48,7 +50,7 @@ func (w *LockedActorWriter) DecideLockedNativeCommand(ctx context.Context, owner
 	} else {
 		p = nil
 	}
-	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{root: root, policy: policy, prefix: p, writer: w}}, nil
+	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{frontier: frontier, root: root, policy: policy, prefix: p, writer: w}}, nil
 }
 
 // No change of FIFO event or command-sensitive BeginSales drain is allowed.

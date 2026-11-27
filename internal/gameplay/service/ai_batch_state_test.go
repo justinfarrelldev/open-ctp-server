@@ -244,10 +244,10 @@ func TestCapturedLockedDecisionRejectsStaleWork(t *testing.T) {
 	ctx := context.Background()
 	svc, _ := newMockService(t)
 	var writer engine.LockedActorWriter
-	if p, err := writer.DecideLockedNativeCommand(ctx, batchowner.Owner{}, s, actor, svc.sources, projectedNativePolicy); p.Decision != nil || p.Quiescent != nil || !errors.Is(err, engine.ErrNativeSourceFrameUnavailable) {
+	if p, err := writer.DecideLockedNativeCommand(ctx, batchowner.Owner{}, nil, s, actor, svc.sources, projectedNativePolicy); p.Decision != nil || p.Quiescent != nil || !errors.Is(err, engine.ErrNativeSourceFrameUnavailable) {
 		t.Fatal("minted decision without service ownership", err)
 	}
-	p, err := writer.DecideLockedNativeCommand(ctx, batchowner.Locked(), s, actor, svc.sources, projectedNativePolicy)
+	p, err := writer.DecideLockedNativeCommand(ctx, batchowner.Locked(), nil, s, actor, svc.sources, projectedNativePolicy)
 	cmd, d := p.Command, p.Decision
 	if err != nil || cmd == nil || d == nil {
 		t.Fatal("no owned decision", err)
@@ -281,7 +281,7 @@ func TestCapturedLockedDecisionChecksSliderWithoutReplanning(t *testing.T) {
 		}
 	}
 	var writer engine.LockedActorWriter
-	p, err := writer.DecideLockedNativeCommand(ctx, batchowner.Locked(), root, actor, svc.sources, counted)
+	p, err := writer.DecideLockedNativeCommand(ctx, batchowner.Locked(), nil, root, actor, svc.sources, counted)
 	cmd, d := p.Command, p.Decision
 	if err != nil || cmd == nil || cmd.Type != engine.CommandSetSocialPolicy {
 		t.Fatal("missing real slider decision", err)
@@ -301,7 +301,7 @@ func capturedRootAndDecision(t *testing.T) (engine.State, engine.Sources, engine
 	svc, _ := newMockService(t)
 	actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
 	var writer engine.LockedActorWriter
-	plan, err := writer.DecideLockedNativeCommand(ctx, batchowner.Locked(), root, actor, svc.sources, projectedNativePolicy)
+	plan, err := writer.DecideLockedNativeCommand(ctx, batchowner.Locked(), nil, root, actor, svc.sources, projectedNativePolicy)
 	if err != nil || plan.Decision == nil {
 		t.Fatal("missing decision", err)
 	}

@@ -13,6 +13,7 @@ import (
 // BatchStateSnapshot owns both representations. A read normalizes fields
 // (including invalid UTF-8) and must not be used to recreate storage bytes.
 type BatchStateSnapshot struct {
+	sections         map[string]*stateparts.Section
 	publicationState *State
 	published        *stateparts.World
 	state            State
@@ -67,14 +68,37 @@ func PrepareBatchStateSnapshot(state State) (*BatchStateSnapshot, error) {
 }
 
 func prepareBatchStateSnapshot(state State, journal *batchPassWireJournal) (*BatchStateSnapshot, error) {
-	normalized, err := prepareCanonicalState(state)
+	if err := validateCanonicalInput(state); err != nil {
+		return nil, err
+	}
+	var publication *participantPublication
+	if journal != nil {
+		publication = journal.publication
+	}
+	input, inherited := publication.withoutInherited(state)
+	normalized, err := normalizedStorageCopy(input)
 	if err != nil {
 		return nil, err
 	}
+	publication.restoreInherited(&normalized, inherited)
 	actor := NativeDiplomaticReplyActor(normalized)
 	s := &BatchStateSnapshot{tiles: normalized.Tiles}
+	if publication != nil {
+		s.sections = make(map[string]*stateparts.Section)
+	}
 	v := reflect.ValueOf(normalized)
 	for _, f := range batchFields {
+		if sec, err := publication.field(f, v); err != nil {
+			return nil, err
+		} else if sec != nil {
+			if sec.Name != "" {
+				s.fields = append(s.fields, *sec)
+				if sec.Field == nil {
+					s.sections[f.name] = sec
+				}
+			}
+			continue
+		}
 		if f.name == "native_source_turn" {
 			if sec, ok, err := batchSchedulerSection(normalized.NativeSourceTurn, journal); err != nil {
 				return nil, err
@@ -112,7 +136,7 @@ func prepareBatchStateSnapshot(state State, journal *batchPassWireJournal) (*Bat
 	// When the local copier would use the same packed clone, both private
 	// snapshot representations can share it. ReadOwned still detaches it.
 	// Keep the codec path for repaired text and the original empty/nil forms.
-	localInput := state
+	localInput := input
 	shareTiles := len(state.Tiles) != 0 && canCloneTileBatch(state.Tiles)
 	if shareTiles {
 		localInput.Tiles = nil
@@ -121,12 +145,13 @@ func prepareBatchStateSnapshot(state State, journal *batchPassWireJournal) (*Bat
 	if err != nil {
 		return nil, err
 	}
+	publication.restoreInherited(&s.state, inherited)
 	if shareTiles {
 		s.state.Tiles = normalized.Tiles
 	}
 	// Local reads reproduce CloneCanonicalState(input); publication reads must
 	// instead reproduce a decode of the normalized storage representation.
-	s.publicationState = batchPublicationState(state, normalized, s.state)
+	s.publicationState = batchPublicationState(state, normalized, s.state, publication, s.sections)
 	return s, nil
 }
 

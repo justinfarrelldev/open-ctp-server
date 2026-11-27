@@ -295,8 +295,9 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	var next engine.State
 	var engineEvents []engine.Event
 	var applied engine.Result
+	var publication engine.LockedParticipantPublication
 	if decision != nil {
-		next, engineEvents, applied, err = decision.ApplyLocked(ctx, batchowner.Locked(), state.Fog, command, rulesPin(aggregate.Ruleset), s.sources, sources.VerifyAIEvidence)
+		next, engineEvents, applied, err = publication.ApplyLocked(ctx, batchowner.Locked(), decision, state.Fog, command, rulesPin(aggregate.Ruleset), s.sources, sources.VerifyAIEvidence)
 	} else {
 		next, engineEvents, applied, err = engine.ApplyProjectedNativeCommand(ctx, state, command, rulesPin(aggregate.Ruleset), sources, nil, projectedNativePolicy(ctx, state))
 	}
@@ -316,6 +317,8 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	var publishedSnapshot *engine.PublishedBatchSnapshot
 	if s.batch == nil && !publishedPass {
 		nextJSON, err = engine.CanonicalStateJSON(next)
+	} else if decision != nil {
+		frontier, err = publication.PrepareObserved(&s.batch.snapshots, next.Fog)
 	} else if s.batch != nil {
 		frontier, err = s.batch.snapshots.Prepare(next)
 	} else {

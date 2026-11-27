@@ -10,19 +10,30 @@ import (
 // encoded for Flush. It does not retain the producer or its deferred encoders.
 // A database publication check, not this value, admits cross-transaction reuse.
 type PublishedBatchSnapshot struct {
-	state State
-	world stateparts.World
+	state    State
+	world    stateparts.World
+	sections map[string]*stateparts.Section
 }
 
 // Equal inputs to the owned copier have identical private reads. Reuse those
 // fields (especially scheduler histories); only copy fields actually changed
 // by storage preparation. Normalization is field-local; passing the changes
 // through the State copier (not copying individual slices) preserves JSON tags.
-func batchPublicationState(input, normalized, local State) *State {
+func batchPublicationState(input, normalized, local State, p *participantPublication, sections map[string]*stateparts.Section) *State {
 	var changed State
 	before, after, delta := reflect.ValueOf(input), reflect.ValueOf(normalized), reflect.ValueOf(&changed).Elem()
 	var indices []int
 	for _, f := range batchFields {
+		if sec := sections[f.name]; sec != nil {
+			if sec == p.inherited(f.name) {
+				continue
+			}
+			// A freshly encoded field may have a different local JSON clone (for
+			// example, a nil raw message). Do not carry its identity across that copy.
+			if !reflect.DeepEqual(reflect.ValueOf(local).Field(f.index).Interface(), after.Field(f.index).Interface()) {
+				delete(sections, f.name)
+			}
+		}
 		// Tiles already have private packed storage and are copied on every read.
 		if f.name == "tiles" || reflect.DeepEqual(before.Field(f.index).Interface(), after.Field(f.index).Interface()) {
 			continue
@@ -71,12 +82,12 @@ func (s *BatchStateSnapshot) PublicationWorldFrom(base *BatchStateSnapshot) (*st
 	if err := ValidateState(*s.publicationState); err != nil {
 		return world, nil, nil
 	}
-	return world, &PublishedBatchSnapshot{*s.publicationState, *world}, nil
+	return world, &PublishedBatchSnapshot{*s.publicationState, *world, s.sections}, nil
 }
 
 func (p *PublishedBatchSnapshot) Frontier() *BatchStateSnapshot {
 	if p == nil || p.world.Size() == 0 {
 		return nil
 	}
-	return &BatchStateSnapshot{state: p.state, published: &p.world}
+	return &BatchStateSnapshot{state: p.state, published: &p.world, sections: p.sections}
 }

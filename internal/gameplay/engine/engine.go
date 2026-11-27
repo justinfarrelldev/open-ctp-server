@@ -2019,12 +2019,18 @@ func CanonicalStateJSON(state State) ([]byte, error) {
 }
 
 func prepareCanonicalState(state State) (State, error) {
-	if state.NativeSourcePreflight {
-		return State{}, ErrNativeSourceFrameUnavailable
-	}
-	if err := ValidateState(state); err != nil {
+	if err := validateCanonicalInput(state); err != nil {
 		return State{}, err
 	}
+	return normalizedStorageCopy(state)
+}
+func validateCanonicalInput(state State) error {
+	if state.NativeSourcePreflight {
+		return ErrNativeSourceFrameUnavailable
+	}
+	return ValidateState(state)
+}
+func normalizedStorageCopy(state State) (State, error) {
 	state = cloneStateForNormalization(state)
 	if err := normalizeState(&state); err != nil {
 		return State{}, err

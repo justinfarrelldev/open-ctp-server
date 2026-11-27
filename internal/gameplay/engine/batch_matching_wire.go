@@ -16,7 +16,12 @@ type BatchSnapshotSequence struct {
 }
 
 func (s *BatchSnapshotSequence) Prepare(state State) (*BatchStateSnapshot, error) {
+	return s.prepare(state, nil)
+}
+
+func (s *BatchSnapshotSequence) prepare(state State, writes *participantPublication) (*BatchStateSnapshot, error) {
 	j := newBatchPassWireJournal(s.matching)
+	j.publication = writes
 	j.previousHumanSort = s.humanSort
 	j.rules = s.rules
 	snapshot, err := prepareBatchStateSnapshot(state, j)
@@ -33,6 +38,7 @@ type matchingWireRow struct {
 	remainder, wire    []byte
 }
 type batchPassWireJournal struct {
+	publication                  *participantPublication
 	rules                        *batchRulesWire
 	previous, next               map[string]matchingWireRow
 	previousHumanSort, humanSort map[passCheckpoint][]byte
