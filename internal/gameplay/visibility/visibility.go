@@ -663,14 +663,7 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 	// Locked replay stays closed to public planning. Only the controller-only
 	// projection at the selected AI's actual callback needs ordinary body advice
 	// to compute its source policy result; advice is not command admission.
-	sourceReplayAdvice := false
-	if controllerInspector != nil && state.Policy.Stage == turns.StageSourceReplay {
-		actor, _ := engine.NativePlanningAIWorkerActor(state)
-		if actor == playerID {
-			frontier := state.NativeSourceTurn.Events
-			sourceReplayAdvice = frontier.Current != nil && frontier.Pause != engine.NativeSourcePauseAwaitOutcome
-		}
-	}
+	sourceReplayAdvice := controllerInspector != nil && controllerReplayAdvice(state, playerID)
 	result.LegalActions, err = legalActions(ctx, state, result, playerID, inspector, sourceReplayAdvice)
 	if err != nil {
 		return Projection{}, err
@@ -1010,6 +1003,18 @@ func projectionAdvanceAvailable(nation engine.Nation, runtime rules.RuntimeRules
 	return engine.CanResearchAdvance(nation, runtime, advanceID)
 }
 
+func controllerReplayAdvice(state engine.State, playerID string) bool {
+	sourceReplayAdvice := false
+	if state.Policy.Stage == turns.StageSourceReplay {
+		actor, _ := engine.NativePlanningAIWorkerActor(state)
+		if actor == playerID {
+			frontier := state.NativeSourceTurn.Events
+			sourceReplayAdvice = frontier.Current != nil && frontier.Pause != engine.NativeSourcePauseAwaitOutcome
+		}
+	}
+	return sourceReplayAdvice
+}
+
 func legalActions(ctx context.Context, state engine.State, projection Projection, playerID string, inspector *engine.Inspector, sourceReplayAdvice bool) ([]ActionProjection, error) {
 	if !sourceReplayAdvice && !viewerCanAct(state, projection, playerID) {
 		return nil, nil
@@ -1347,6 +1352,23 @@ func researchActions(projection Projection, playerID string) []ActionProjection 
 	return actions
 }
 
+func socialPolicyAction(projection Projection, playerID string) ActionProjection {
+	workday, wages, rations := 0, 0, 0
+	if projection.Diplomacy.Workday != nil {
+		workday = *projection.Diplomacy.Workday
+	}
+	if projection.Diplomacy.Wages != nil {
+		wages = *projection.Diplomacy.Wages
+	}
+	if projection.Diplomacy.Rations != nil {
+		rations = *projection.Diplomacy.Rations
+	}
+	if strategyWorkday, strategyWages, strategyRations, ok := projectedAIStrategySocialPolicy(projection, playerID); ok {
+		workday, wages, rations = strategyWorkday, strategyWages, strategyRations
+	}
+	return action(engine.CommandSetSocialPolicy, "set-social-policy", playerID, "social-policy", map[string]int{"workday": workday, "wages": wages, "rations": rations}, []string{"workday", "wages", "rations"})
+}
+
 func governmentActions(projection Projection, playerID string) []ActionProjection {
 	if projection.Rules == nil || projection.Diplomacy == nil {
 		return nil
@@ -1392,20 +1414,7 @@ func governmentActions(projection Projection, playerID string) []ActionProjectio
 	} else if strategyPublicWorks, ok := projectedAIStrategyPublicWorksPercent(projection); ok && currentPublicWorksPercent != strategyPublicWorks {
 		actions = append(actions, action(engine.CommandSetPublicWorksRate, "set-public-works-rate", playerID, strconv.Itoa(strategyPublicWorks), map[string]int{"public_works_percent": strategyPublicWorks}, []string{"public_works_percent"}))
 	}
-	workday, wages, rations := 0, 0, 0
-	if projection.Diplomacy.Workday != nil {
-		workday = *projection.Diplomacy.Workday
-	}
-	if projection.Diplomacy.Wages != nil {
-		wages = *projection.Diplomacy.Wages
-	}
-	if projection.Diplomacy.Rations != nil {
-		rations = *projection.Diplomacy.Rations
-	}
-	if strategyWorkday, strategyWages, strategyRations, ok := projectedAIStrategySocialPolicy(projection, playerID); ok {
-		workday, wages, rations = strategyWorkday, strategyWages, strategyRations
-	}
-	actions = append(actions, action(engine.CommandSetSocialPolicy, "set-social-policy", playerID, "social-policy", map[string]int{"workday": workday, "wages": wages, "rations": rations}, []string{"workday", "wages", "rations"}))
+	actions = append(actions, socialPolicyAction(projection, playerID))
 	currentReadiness := projection.Diplomacy.Readiness
 	if currentReadiness == "" {
 		currentReadiness = "war"

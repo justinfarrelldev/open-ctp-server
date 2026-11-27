@@ -191,18 +191,7 @@ func participantInputFromSnapshot(ctx context.Context, state engine.State, gameI
 			return ai.ControllerInput{}, err
 		}
 	}
-	if state.AIControl != nil {
-		input.Version = state.AIControl.Version
-		input.CatalogHash = state.AIControl.CatalogHash
-		for _, work := range state.AIControl.Players {
-			if work.PlayerID == playerID {
-				copy := work
-				copy.Data = append([]byte(nil), work.Data...)
-				input.Work = &copy
-				break
-			}
-		}
-	}
+	readControllerWork(&input, state, playerID)
 	if input.SourceCallback != nil && input.SourceCallback.Callback == engine.NativeSourceCallbackMatchResources {
 		var options engine.NativeSourceMatchOptions
 		if read != nil {
@@ -241,7 +230,7 @@ func participantInputFromSnapshot(ctx context.Context, state engine.State, gameI
 		if err != nil {
 			return ai.ControllerInput{}, err
 		}
-		input.NativeEconomicSource = &preparedEconomicForecastSource{identity: input.Identity(), revision: state.Revision, turn: state.Phase.Turn, inspector: inspector}
+		input.NativeEconomicSource = &preparedEconomicForecastSource{identity: input.Identity(), revision: state.Revision, turn: state.Phase.Turn, reader: inspector}
 	}
 	return input, nil
 }
@@ -336,4 +325,19 @@ func settledNativeFiscalPolicy(ctx context.Context, state engine.State, work *en
 	}
 	identity := ai.ControllerIdentity{GameID: state.AIControl.GameID, PlayerID: actor, RulesHash: state.Rules.ContentHash, AIHash: state.AIControl.CatalogHash}
 	return ai.SettledNativeFiscalPolicy(view, identity, state.AIControl.Version, work, request)
+}
+
+func readControllerWork(input *ai.ControllerInput, state engine.State, playerID string) {
+	if state.AIControl != nil {
+		input.Version = state.AIControl.Version
+		input.CatalogHash = state.AIControl.CatalogHash
+		for _, work := range state.AIControl.Players {
+			if work.PlayerID == playerID {
+				copy := work
+				copy.Data = append([]byte(nil), work.Data...)
+				input.Work = &copy
+				break
+			}
+		}
+	}
 }

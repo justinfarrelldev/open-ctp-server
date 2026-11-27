@@ -16,6 +16,8 @@ type ContractProjection struct {
 	Features map[string]bool `json:"features"`
 }
 
+const viewerContractVersion = 2
+
 func contractProjection(projection Projection) *ContractProjection {
 	movement := projection.Rules != nil && projection.Rules.Movement != nil && projection.Rules.Movement.Configured
 	routePreview := false
@@ -25,7 +27,7 @@ func contractProjection(projection Projection) *ContractProjection {
 		}
 	}
 	governor := projection.Rules != nil && len(projection.Rules.GovernorPriorities) > 0
-	return &ContractProjection{Version: 2, Features: map[string]bool{
+	return &ContractProjection{Version: viewerContractVersion, Features: map[string]bool{
 		"snapshot_stream":              true,
 		"global_pollution_observation": projection.GlobalPollution != nil,
 		"fog_metadata":                 true, "tile_inspection": true, "atomic_production_queue": true,

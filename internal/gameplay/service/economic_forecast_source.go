@@ -7,15 +7,19 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
 )
 
+type ownEconomicForecastReader interface {
+	OwnEconomicForecast(context.Context, engine.OwnEconomicForecastRequest) (*engine.OwnEconomicForecast, error)
+}
+
 // preparedEconomicForecastSource stays INSIDE the canonical authority adapter.
 // The controller receives only its quote interface, never Inspector/State. All
 // probes share one authenticated immutable revision; submission still requires
 // ordinary current revision/work CAS, so a stale quote grants no permission.
 type preparedEconomicForecastSource struct {
-	identity  ai.ControllerIdentity
-	revision  int64
-	turn      int
-	inspector *engine.Inspector
+	identity ai.ControllerIdentity
+	revision int64
+	turn     int
+	reader   ownEconomicForecastReader
 }
 
 func (g *AIGateway) PrepareEconomicForecastSource(ctx context.Context, identity ai.ControllerIdentity, revision int64, turn int) (ai.EconomicForecastSource, error) {
@@ -44,7 +48,7 @@ func (g *AIGateway) PrepareEconomicForecastSource(ctx context.Context, identity 
 	if err != nil {
 		return nil, err
 	}
-	return &preparedEconomicForecastSource{identity: expected, revision: revision, turn: turn, inspector: inspector}, nil
+	return &preparedEconomicForecastSource{identity: expected, revision: revision, turn: turn, reader: inspector}, nil
 }
 
 func (s *preparedEconomicForecastSource) EconomicForecast(ctx context.Context, identity ai.ControllerIdentity, request engine.OwnEconomicForecastRequest) (*engine.OwnEconomicForecast, error) {
@@ -54,7 +58,7 @@ func (s *preparedEconomicForecastSource) EconomicForecast(ctx context.Context, i
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if s == nil || s.inspector == nil || identity != s.identity {
+	if s == nil || s.reader == nil || identity != s.identity {
 		return nil, commandError(403, "economic source identity mismatch")
 	}
 	if request.PlayerID != identity.PlayerID || request.RulesHash != identity.RulesHash || request.Revision != s.revision || request.Turn != s.turn {
@@ -65,7 +69,7 @@ func (s *preparedEconomicForecastSource) EconomicForecast(ctx context.Context, i
 	if len(request.Specialists) > 6 {
 		return nil, commandError(422, "economic assignment exceeds supported bound")
 	}
-	return s.inspector.OwnEconomicForecast(ctx, request)
+	return s.reader.OwnEconomicForecast(ctx, request)
 }
 
 var _ ai.EconomicForecastSourceFactory = (*AIGateway)(nil)

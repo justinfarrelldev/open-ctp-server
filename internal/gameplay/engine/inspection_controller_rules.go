@@ -46,3 +46,23 @@ func (i *Inspector) ControllerRules() (ControllerRulesView, error) {
 	}
 	return ControllerRulesView{sourceVersion: runtime.NativeSourceEventsVersion, native: runtime.NativeController}, nil
 }
+
+// SliderActionRules reads only the government expectations and slider elements
+// used by the ordinary social-policy form, without lending the pinned graph.
+func (i *Inspector) SliderActionRules(governmentID string) ([]rules.RuntimeGovernmentDefinition, *rules.RuntimeAI) {
+	if i == nil || i.runtime == nil {
+		return nil, nil
+	}
+	var governments []rules.RuntimeGovernmentDefinition
+	if g, ok := i.runtime.Government(governmentID); ok {
+		governments = []rules.RuntimeGovernmentDefinition{{ID: g.ID, WorkdayExpectation: g.WorkdayExpectation, WagesExpectation: g.WagesExpectation, RationsExpectation: g.RationsExpectation}}
+	}
+	if i.runtime.AI == nil {
+		return governments, nil
+	}
+	ai := &rules.RuntimeAI{}
+	for _, s := range i.runtime.AI.Strategies {
+		ai.Strategies = append(ai.Strategies, rules.RuntimeAIStrategy{ID: s.ID, SliderElements: append([]rules.RuntimeAISliderElement(nil), s.SliderElements...)})
+	}
+	return governments, ai
+}
