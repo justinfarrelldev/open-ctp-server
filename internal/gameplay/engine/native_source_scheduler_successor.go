@@ -99,6 +99,11 @@ func (s *nativeSourceResolutionSession) finishOwnedMatchingDecision() (*NativePa
 			*s.state = *trial.state
 			return nil, nil
 		}
+		_, unchanged, err := s.ownedCallbackTrial()
+		if err != nil {
+			return nil, err
+		}
+		return s.requestGuardedMatchingOffer(unchanged)
 	}
 	return s.runUnrankedMatchingCycle()
 }

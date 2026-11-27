@@ -168,49 +168,59 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycle() (*NativeParti
 	if err != nil {
 		return nil, err
 	}
+	if offer {
+		return s.requestGuardedMatchingOffer(unchanged)
+	}
 	if err = unchanged(); err != nil {
 		return nil, err
 	}
-	if offer {
-		admitted, err := requestNativeSourcePolicy(*s.state, s.actor, s.command, s.runtime, s.sources, s.purpose)
-		if err != nil {
-			return nil, err
-		}
-		if admitted == nil || admitted.disposition != NativeParticipantPolicyProposeBody || admitted.proposal == nil || admitted.origin == nil || admitted.origin.scope.SourceCallback == nil {
-			return nil, ErrNativeSourceTurnCallbacksUnavailable
-		}
-		if err = unchanged(); err != nil {
-			return nil, err
-		}
-		ref := *admitted.origin.scope.SourceCallback
-		if isStrategicOpportunitySubmission(admitted.proposal) {
-			o, e := strategicOpportunityAtCallback(*s.state, ref, s.runtime)
-			if e != nil {
-				return nil, e
-			}
-			if o == nil || o.Kind != admitted.proposal.Type || !bytes.Equal(o.Payload(), admitted.proposal.Payload) || admitted.proposal.ID != NativeStrategicOpportunityCommandID(ref) {
-				return nil, ErrNativeSourceFrameUnavailable
-			}
-			admitted.strategicOpportunity = o
-			return admitted, nil
-		}
-		switch admitted.proposal.Type {
-		case CommandBombard:
-			admitted.bombardOffer, err = nativeSourceBombardProposal(*s.state, *admitted.proposal, ref, s.runtime)
-		case CommandMoveUnit:
-			admitted.refuelOffer, err = nativeSourceRefuelProposal(*s.state, *admitted.proposal, ref, s.runtime)
-		default:
-			return nil, ErrNativeSourceTurnCallbacksUnavailable
-		}
-		if err != nil {
-			return nil, err
-		}
-		return admitted, nil
-	}
+
 	*s.state = *trial.state
 	s.refuelMove = trial.refuelMove
 	s.bombardOrder = trial.bombardOrder
 	return nil, nil
+}
+
+// A probe is not a proposal: bind the factory to the actual callback root,
+// then recheck that root and the proposed body's legality after it returns.
+func (s *nativeSourceResolutionSession) requestGuardedMatchingOffer(unchanged func() error) (*NativeParticipantProgressAdmission, error) {
+	if err := unchanged(); err != nil {
+		return nil, err
+	}
+	admitted, err := requestNativeSourcePolicy(*s.state, s.actor, s.command, s.runtime, s.sources, s.purpose)
+	if err != nil {
+		return nil, err
+	}
+	if admitted == nil || admitted.disposition != NativeParticipantPolicyProposeBody || admitted.proposal == nil || admitted.origin == nil || admitted.origin.scope.SourceCallback == nil {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if err = unchanged(); err != nil {
+		return nil, err
+	}
+	ref := *admitted.origin.scope.SourceCallback
+	if isStrategicOpportunitySubmission(admitted.proposal) {
+		o, e := strategicOpportunityAtCallback(*s.state, ref, s.runtime)
+		if e != nil {
+			return nil, e
+		}
+		if o == nil || o.Kind != admitted.proposal.Type || !bytes.Equal(o.Payload(), admitted.proposal.Payload) || admitted.proposal.ID != NativeStrategicOpportunityCommandID(ref) {
+			return nil, ErrNativeSourceFrameUnavailable
+		}
+		admitted.strategicOpportunity = o
+		return admitted, nil
+	}
+	switch admitted.proposal.Type {
+	case CommandBombard:
+		admitted.bombardOffer, err = nativeSourceBombardProposal(*s.state, *admitted.proposal, ref, s.runtime)
+	case CommandMoveUnit:
+		admitted.refuelOffer, err = nativeSourceRefuelProposal(*s.state, *admitted.proposal, ref, s.runtime)
+	default:
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	if err != nil {
+		return nil, err
+	}
+	return admitted, nil
 }
 
 func (s *nativeSourceResolutionSession) runUnrankedMatchingCycleInTrial() (bool, error) {

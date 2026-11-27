@@ -17,3 +17,15 @@ The cold state and runtime setup for each successor is outside the timer.
 The six-cycle row retains a full detached ingress. Its before allocation figure
 uses the matching loop *before* squad-region renewal. Durations varied under
 concurrent load; no claim about whole-turn speed or policy-body cost.
+
+- [x] Reproduce the positive final matching decision, then remove the repeated
+  pre-factory probe while preserving guarded proposal revalidation.
+
+`TestOwnedMatchingStrategicOffer` uses the `CTP_NATIVE_GOODY_HUT_STATE`
+BeginScheduler capture with an adjacent escort target. A test-only Go overlay
+counts `runUnrankedMatchingCycleInTrial` entries between the final decision
+and the factory: **2 → 1** for the owned successor, **1 → 1** for the full
+trial. Factory calls remain **1 → 1**; this does not remove the independent
+post-factory proposal legality check. The differential also compares published
+state on factory failure, cancellation, mutation and a wrong proposal. Overlay
+and logs: `.git/verification/huge-seven/final-matching-offer` in the primary tree.
