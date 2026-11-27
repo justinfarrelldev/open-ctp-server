@@ -1078,12 +1078,16 @@
       "sha256": "8e30732d1a722edda24d83e0a7cebc700dfba9a78199a7b096ac5bae242099e3"
     },
     {
+      "path": "internal/gameplay/engine/batch_matching_wire.go",
+      "sha256": "92366181279e8f615557a90ba085fcabcfe26c7256e047a067a76b8b6b3089fb"
+    },
+    {
       "path": "internal/gameplay/engine/batch_slot_wire.go",
-      "sha256": "b42ddc0f7fdaaff965ef4de82b287c7be27691e1d3754c13271b765b72afbe74"
+      "sha256": "cda5696870aa96213f5fdae6b8b7591a76bec2fb198a753187582aef3da70b97"
     },
     {
       "path": "internal/gameplay/engine/batch_snapshot.go",
-      "sha256": "90d1b63e99bbd758d68c24792fb023e4335fe0d0648fd5a1384286b798986676"
+      "sha256": "62e882666ab129a502933fe322d08049ce23a15345c8703507e39840fcb91ec2"
     },
     {
       "path": "internal/gameplay/engine/boarding.go",
@@ -2155,7 +2159,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_command_prefix.go",
-      "sha256": "9f9a60136e2844352696c40041d677c6e0584fc48bdb62d8349d0beaede8a0b7"
+      "sha256": "4036097983e89e9efd96af8e3fceeed332c2d0d4a465b9bb912b5efbc4c17fc9"
     },
     {
       "path": "internal/gameplay/engine/native_source_completion_messages.go",
@@ -2527,7 +2531,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_plan.go",
-      "sha256": "958ab1267fd564ea751e5976eedb531e62b09c01fa4e21a2f5b287c2f770699a"
+      "sha256": "2023ce58b039413718e2e3c4c00fbdbc8d4d6983787acfa403c5e2308a97b2cc"
     },
     {
       "path": "internal/gameplay/engine/native_source_planning.go",
@@ -3763,7 +3767,7 @@
     },
     {
       "path": "internal/gameplay/service/ai_command_batch.go",
-      "sha256": "6742def897d2b43bad6453c083f294748f5828bbe0fedeecffb9873a72fb206e"
+      "sha256": "b385b33a2d896ce6d502d8f56c052d2974b94e4e6f8992b230aeecb3fe7462f8"
     },
     {
       "path": "internal/gameplay/service/ai_history.go",
@@ -3859,7 +3863,7 @@
     },
     {
       "path": "internal/gameplay/service/service.go",
-      "sha256": "f76308e25eb0dfd7d4aedc9f13db8e72c5067049802f6fd34ca1539c6215d488"
+      "sha256": "957abf197e5a38fef22173833428050a1b52c74ade95a4ee2f06d51638cd3371"
     },
     {
       "path": "internal/gameplay/service/takeover.go",
