@@ -133,7 +133,7 @@ func nativeSourceGovernmentInputs(s State, actor string, r *rules.RuntimeRules, 
 	return nil
 }
 func (s *nativeSourceResolutionSession) runGovernmentBeginEvent() error {
-	trial, checkOwned, err := s.actorCallbackTrial(actorNations)
+	trial, checkOwned, err := s.closedActorCallbackTrial(actorNations)
 	if err != nil {
 		return err
 	}

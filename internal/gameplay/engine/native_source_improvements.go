@@ -124,7 +124,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceImprovements() error {
 	return s.runImprovementsBeforeVision(nil)
 }
 func (s *nativeSourceResolutionSession) runImprovementsBeforeVision(f *physicalEventFork) error {
-	trial, unchanged, err := s.actorCallbackTrial(actorOverlays | actorNations)
+	trial, unchanged, err := s.closedActorCallbackTrial(actorOverlays | actorNations)
 	if err != nil {
 		return err
 	}
