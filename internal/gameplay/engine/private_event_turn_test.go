@@ -12,7 +12,7 @@ import (
 func TestPrivateEventTurnWriter(t *testing.T) {
 	h := &NativeSourceTurnState{Scheduler: newNativeSourceScheduler(), Events: &NativeSourceEventFrontier{}}
 	w := h.Scheduler.Slots[1].Work
-	w.Sort = &NativeSourceMatchSort{Checkpoint: []byte{}}
+	w.Sort = &NativeSourceMatchSort{Checkpoint: freezeSortCheckpoint([]byte{})}
 	w.Matching = &NativeSourceMatchingPass{Move: &NativeSourceMatchedMove{BeforeCheckpoint: freezePassCheckpoint([]byte{})}}
 	h.Scheduler.Slots[2].Goals = []NativeSourceGoal{{Evaluation: &NativeSourceGoalEvaluation{Explore: &NativeSourceExploreDecision{}}}}
 	h.Scheduler.Slots[3].Work.HumanSort = &NativeSourceHumanSort{Provenance: &NativeSourceHumanSortProvenance{}}
@@ -23,7 +23,7 @@ func TestPrivateEventTurnWriter(t *testing.T) {
 	if got.Events == h.Events || got.Scheduler.Slots[31].Work != h.Scheduler.Slots[31].Work {
 		t.Fatal("private writer must detach FIFO but transfer idle work")
 	}
-	if w.Sort.Checkpoint == nil || w.Matching.Move.Steps != nil || h.Scheduler.Slots[2].Goals[0].Evaluation.Explore.Strategy.Overlays != nil {
+	if w.Sort.Checkpoint.sealed == nil || w.Matching.Move.Steps != nil || h.Scheduler.Slots[2].Goals[0].Evaluation.Explore.Strategy.Overlays != nil {
 		t.Fatal("writer normalized input in place")
 	}
 }

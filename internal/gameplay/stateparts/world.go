@@ -26,6 +26,7 @@ type frozenField struct{ wire string }
 // World owns the exact canonical document. Section windows are private and
 // immutable, including while the same committed world is used by two readers.
 type World struct {
+	sortShells    map[Key]sortShellSpan
 	frozen        map[string]*frozenField
 	body          []byte
 	sections      map[string]rawSection
@@ -99,7 +100,11 @@ func (w *World) HasUTF8RepairEscape() bool { return bytes.Contains(w.body, []byt
 func (w *World) ValidJSON() bool { return json.Valid(w.body) }
 func (w *World) Size() int       { return len(w.body) }
 func (w *World) PatchJSON(next *World) ([]byte, error) {
-	p, err := diffSectionsExcept(w.sections, next.sections, w.schedulerRows, next.schedulerRows, w.tiles, next.tiles, func(name string) bool { return w.sameFrozenSection(next, name) })
+	var sameEnvelope func(Key) bool
+	if len(w.sortShells) != 0 && len(next.sortShells) != 0 {
+		sameEnvelope = func(k Key) bool { return w.sameSortShell(next, k) }
+	}
+	p, err := diffSectionsExcept(w.sections, next.sections, w.schedulerRows, next.schedulerRows, w.tiles, next.tiles, func(name string) bool { return w.sameFrozenSection(next, name) }, sameEnvelope)
 	if err != nil {
 		return nil, err
 	}
@@ -109,4 +114,20 @@ func (w *World) PatchJSON(next *World) ([]byte, error) {
 func (w *World) sameFrozenSection(next *World, name string) bool {
 	f := w.frozen[name]
 	return f != nil && f == next.frozen[name]
+}
+
+// A writer-proven field covers only one window in the indexed envelope.
+// Counts, flags, goals and every other field must still compare exactly.
+type sortShellSpan struct {
+	id         *sortIdentity
+	start, end int
+}
+
+func (w *World) sameSortShell(next *World, k Key) bool {
+	a, b := w.sortShells[k], next.sortShells[k]
+	if a.id == nil || a.id != b.id || a.start != b.start {
+		return false
+	}
+	left, right := w.schedulerRows[k].JSON, next.schedulerRows[k].JSON
+	return bytes.Equal(left[:a.start], right[:b.start]) && bytes.Equal(left[a.end:], right[b.end:])
 }

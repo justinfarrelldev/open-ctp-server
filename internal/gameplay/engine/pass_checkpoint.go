@@ -39,3 +39,24 @@ func (p *passCheckpoint) UnmarshalJSON(raw []byte) error {
 	*p = freezePassCheckpoint(b)
 	return nil
 }
+
+var emptySortCheckpoint = freezeSortCheckpoint([]byte{})
+
+// Sort's checkpoint is replaced as a unit. Its private seal survives owned
+// copies; re-reading even identical SQL bytes starts a new writer lineage.
+type sortCheckpoint struct{ sealed *passCheckpoint }
+
+func freezeSortCheckpoint(b []byte) sortCheckpoint {
+	if b == nil {
+		return sortCheckpoint{}
+	}
+	p := freezePassCheckpoint(b)
+	return sortCheckpoint{&p}
+}
+func (p sortCheckpoint) value() passCheckpoint {
+	if p.sealed == nil {
+		return passCheckpoint{}
+	}
+	return *p.sealed
+}
+func (p sortCheckpoint) MarshalJSON() ([]byte, error) { return p.value().MarshalJSON() }

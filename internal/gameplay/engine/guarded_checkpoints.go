@@ -85,7 +85,12 @@ func withoutWorkCheckpoints(original *NativeSourceSchedulerWork, visit func([]by
 	}
 	if w.Sort != nil {
 		sort := *w.Sort
-		take(&sort.Checkpoint)
+		cp := sort.Checkpoint.value()
+		visitSealed(cp)
+		sort.Checkpoint = sortCheckpoint{}
+		if cp.present {
+			sort.Checkpoint = emptySortCheckpoint
+		}
 		w.Sort = &sort
 	}
 	w.Matching = match(w.Matching)

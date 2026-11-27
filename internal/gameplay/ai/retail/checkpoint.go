@@ -58,12 +58,12 @@ var decodedSchedules = replaycache.NewTiered[ScheduleCheckpoint](40, 256<<10)
 // ReadSchedulePass reads an ordinal, not a validated identity. Sort must
 // check its live event bounds and call DecodeSchedule with its own expected
 // identity. Reuse only a scalar from an exact, previously decoded input.
-func ReadSchedulePass(raw []byte, hash string) (uint64, error) {
-	if cp, ok := decodedSchedules.Get(raw, hash); ok {
+func ReadSchedulePass[B ~[]byte | ~string](raw B, hash string) (uint64, error) {
+	if cp, ok := replaycache.LookupTiered(decodedSchedules, raw, hash); ok {
 		return cp.Identity.Pass, nil
 	}
 	var cp ScheduleCheckpoint
-	if err := json.Unmarshal(raw, &cp); err != nil {
+	if err := json.Unmarshal([]byte(raw), &cp); err != nil {
 		return 0, err
 	}
 	return cp.Identity.Pass, nil

@@ -97,7 +97,7 @@ func (v *nativeMatchingWorkValidation) closedSortPredecessor() *closedMoveReceip
 	prior := v.lastClosedMove
 	// BeginScheduler sorts have no subject. Don't retain unrestricted
 	// callback text even if a cold reader can validate another spelling.
-	if prior == nil || p == nil || p.Callback.SubjectID != "" || len(v.work.GoalRemovals) > maxNativeSourceGoals || len(p.Checkpoint) > 1<<20 || p.PreviousDigest != prior.pass.Digest || v.work.Matching.Digest == p.PreviousDigest || v.work.Matching.Callback.FrameGeneration <= p.Callback.FrameGeneration {
+	if prior == nil || p == nil || p.Callback.SubjectID != "" || len(v.work.GoalRemovals) > maxNativeSourceGoals || len(p.Checkpoint.value().raw) > 1<<20 || p.PreviousDigest != prior.pass.Digest || v.work.Matching.Digest == p.PreviousDigest || v.work.Matching.Callback.FrameGeneration <= p.Callback.FrameGeneration {
 		return nil
 	}
 	count := 0

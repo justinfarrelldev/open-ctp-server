@@ -42,7 +42,7 @@ func TestSchedulerCheckpointWireBound(t *testing.T) {
 	for n := 0; n < 8; n++ {
 		blob := bytes.Repeat([]byte{255}, n)
 		w := newNativeSourceSchedulerWork()
-		w.Sort = &NativeSourceMatchSort{Checkpoint: blob}
+		w.Sort = &NativeSourceMatchSort{Checkpoint: freezeSortCheckpoint(blob)}
 		w.Matching = &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint(blob), Move: &NativeSourceMatchedMove{BeforeCheckpoint: freezePassCheckpoint(blob)}}
 		w.MatchingHistory = []*NativeSourceMatchingPass{nil, w.Matching}
 		w.Coastal = &NativeSourceCoastalMission{Checkpoint: blob}

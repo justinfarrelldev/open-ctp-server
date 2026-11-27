@@ -43,13 +43,15 @@ func DiffRaw(before, after []byte) (Patch, error) {
 }
 
 func diffSections(old, next map[string]rawSection, oldSlots, newSlots Document, oldTiles, newTiles *tileRows) (Patch, error) {
-	return diffSectionsExcept(old, next, oldSlots, newSlots, oldTiles, newTiles, nil)
+	return diffSectionsExcept(old, next, oldSlots, newSlots, oldTiles, newTiles, nil, nil)
 }
-func diffSectionsExcept(old, next map[string]rawSection, oldSlots, newSlots Document, oldTiles, newTiles *tileRows, unchanged func(string) bool) (Patch, error) {
+func diffSectionsExcept(old, next map[string]rawSection, oldSlots, newSlots Document, oldTiles, newTiles *tileRows, unchanged func(string) bool, sameEnvelope func(Key) bool) (Patch, error) {
 	a, b := Document{}, Document{}
 
 	for name, raw := range old {
-		if unchanged != nil && unchanged(name) || bytes.Equal(raw, next[name]) {
+		// Indexed scheduler shells compare around their shared Sort fields below.
+		indexed := name == sourceTurnSection && sameEnvelope != nil && oldSlots != nil && newSlots != nil
+		if unchanged != nil && unchanged(name) || !indexed && bytes.Equal(raw, next[name]) {
 			continue
 		}
 		if name == "tiles" && indexedTileChanges(a, b, raw, next[name], oldTiles, newTiles) {
@@ -81,6 +83,11 @@ func diffSectionsExcept(old, next map[string]rawSection, oldSlots, newSlots Docu
 		// only the local comparison value; Diff must still emit the whole row.
 		for k, v := range b {
 			if k.Section == sourceTurnSection && strings.HasPrefix(k.Member, "archive-slot:") {
+				if sameEnvelope != nil && sameEnvelope(k) {
+					delete(a, k)
+					delete(b, k)
+					continue
+				}
 				if prior, ok := a[k]; ok && !bytes.Equal(archiveCountSuffix(prior.JSON), archiveCountSuffix(v.JSON)) {
 					delete(a, k)
 				}

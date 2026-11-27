@@ -171,8 +171,11 @@ func TestClosedMatchingLiveJoins(t *testing.T) {
 	t.Run("earlier removal before sort", func(t *testing.T) {
 		old := w.GoalRemovals
 		w.GoalRemovals = append(w.GoalRemovals, NativeSourceGoalRemoval{})
-		w.Sort.Checkpoint[0] ^= 1
-		defer func() { w.GoalRemovals = old; w.Sort.Checkpoint[0] ^= 1 }()
+		before := w.Sort.Checkpoint
+		b := before.value().bytes()
+		b[0] ^= 1
+		w.Sort.Checkpoint = freezeSortCheckpoint(b)
+		defer func() { w.GoalRemovals = old; w.Sort.Checkpoint = before }()
 		check(t, mover, true)
 	})
 	t.Run("unused Sort subject is not retained", func(t *testing.T) {

@@ -38,6 +38,8 @@ type matchingWireRow struct {
 	remainder, wire    []byte
 }
 type batchPassWireJournal struct {
+	sorts                        sortFields
+	sortBytes                    int
 	publication                  *participantPublication
 	rules                        *batchRulesWire
 	previous, next               map[string]matchingWireRow

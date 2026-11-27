@@ -50,6 +50,16 @@ func batchArchiveWork(w *NativeSourceSchedulerWork, journal *batchPassWireJourna
 	for _, f := range batchWorkFields {
 		var records []stateparts.RecordWire
 		field := v.Field(f.index)
+		if f.name == "sort" {
+			v, err := journal.sortField(w.Sort)
+			if err != nil {
+				return nil, err
+			}
+			if v != nil {
+				fields = append(fields, stateparts.SlotWorkField{Sort: v})
+				continue
+			}
+		}
 		switch f.name {
 		case "matching", "human_sort":
 			if field.IsNil() {

@@ -10,6 +10,7 @@ import (
 // encoded for Flush. It does not retain the producer or its deferred encoders.
 // A database publication check, not this value, admits cross-transaction reuse.
 type PublishedBatchSnapshot struct {
+	sorts    sortFields
 	state    State
 	world    stateparts.World
 	sections map[string]*stateparts.Section
@@ -82,12 +83,12 @@ func (s *BatchStateSnapshot) PublicationWorldFrom(base *BatchStateSnapshot) (*st
 	if err := ValidateState(*s.publicationState); err != nil {
 		return world, nil, nil
 	}
-	return world, &PublishedBatchSnapshot{*s.publicationState, *world, s.sections}, nil
+	return world, &PublishedBatchSnapshot{state: *s.publicationState, world: *world, sections: s.sections, sorts: s.sorts}, nil
 }
 
 func (p *PublishedBatchSnapshot) Frontier() *BatchStateSnapshot {
 	if p == nil || p.world.Size() == 0 {
 		return nil
 	}
-	return &BatchStateSnapshot{state: p.state, published: &p.world, sections: p.sections}
+	return &BatchStateSnapshot{state: p.state, published: &p.world, sections: p.sections, sorts: p.sorts}
 }

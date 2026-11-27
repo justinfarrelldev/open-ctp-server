@@ -51,8 +51,8 @@ func (w *NativeSourceSchedulerWork) pruningSummary() (nativePruningSummary, erro
 			return readNativePruningSummary(w.Matching.Checkpoint.raw, w.Matching.Digest)
 		}
 	case w.Sort != nil && w.LastGoalChanges != nil && w.Sort.Callback == *w.LastGoalChanges:
-		if w.Sort.Checkpoint != nil {
-			return readNativePruningSummary(w.Sort.Checkpoint, w.Sort.Digest)
+		if w.Sort.Checkpoint.sealed != nil {
+			return readNativePruningSummary(w.Sort.Checkpoint.value().raw, w.Sort.Digest)
 		}
 	case w.HumanSort != nil && w.LastGoalChanges != nil && w.HumanSort.Callback == *w.LastGoalChanges:
 		if w.HumanSort.Checkpoint.present {

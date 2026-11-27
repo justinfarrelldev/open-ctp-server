@@ -5,6 +5,7 @@ import "encoding/json"
 // SlotWire holds already-encoded immutable field fragments until the final
 // world join. A pass is marshaled once, not parsed out of the joined slot.
 type SlotWire struct {
+	sortShell       sortShellSpan
 	wire, shell     [][]byte
 	size, shellSize int
 	rows            [len(passFamilies)][]wireSpan // offsets in wire, not in caller-owned State
@@ -13,10 +14,31 @@ type SlotWire struct {
 
 func PlainSlot(raw []byte) SlotWire { return SlotWire{wire: [][]byte{raw}, size: len(raw)} }
 
+type sortIdentity struct{ _ byte }
+
+// SlotSort owns the complete canonical field, including its small header.
+// Its encoder never exposes the allocation to a caller that could edit it.
+type SlotSort struct {
+	id    *sortIdentity
+	field []byte
+}
+
+func EncodeSlotSort[T any](s T) (*SlotSort, error) {
+	raw, err := json.Marshal(struct {
+		Sort T `json:"sort"`
+	}{s})
+	if err != nil {
+		return nil, err
+	}
+	return &SlotSort{new(sortIdentity), raw[1 : len(raw)-1]}, nil
+}
+func (s *SlotSort) Size() int { return len(s.field) }
+
 // Each ordinary Field includes its key and colon, without a comma. For the
 // four detached fields Name is the canonical key and Records are encoded
 // values in order (including literal null history entries).
 type SlotWorkField struct {
+	Sort    *SlotSort
 	Field   []byte
 	Name    string
 	Records []RecordWire
@@ -62,7 +84,12 @@ func ArchivedSlot(before [][]byte, work []SlotWorkField, after [][]byte) SlotWir
 				s.write(comma, false, true)
 			}
 			hasShellField = true
-			both(f.Field)
+			if f.Sort != nil {
+				s.sortShell = sortShellSpan{id: f.Sort.id, start: 1 + s.shellSize, end: 1 + s.shellSize + len(f.Sort.field)} // envelope starts with [
+				both(f.Sort.field)
+			} else {
+				both(f.Field)
+			}
 			continue
 		}
 		family, history := archiveField(f.Name)
@@ -144,6 +171,12 @@ func (s SlotWire) appendRows(w *World, rows Document, i int, keys []string) []st
 	envelope[0] = '['
 	for _, p := range s.shell {
 		envelope = append(envelope, p...)
+	}
+	if s.sortShell.id != nil {
+		if w.sortShells == nil {
+			w.sortShells = make(map[Key]sortShellSpan)
+		}
+		w.sortShells[Key{sourceTurnSection, archiveSlotKey(i)}] = s.sortShell
 	}
 	return a.appendEnvelopeRows(envelope, rows, i, keys)
 }

@@ -74,7 +74,7 @@ func copyOwnedSchedulerWork(v reflect.Value) (reflect.Value, bool, error) {
 	if w.Squads == nil || w.NewSquads == nil || w.Matches == nil || w.ExecCounts == nil || w.PrunedCounts == nil {
 		return reflect.Value{}, false, nil
 	}
-	if (w.Sort != nil && w.Sort.Checkpoint == nil) ||
+	if (w.Sort != nil && w.Sort.Checkpoint.sealed == nil) ||
 		(w.Matching != nil && !w.Matching.Checkpoint.present) ||
 		(w.HumanSort != nil && !w.HumanSort.Checkpoint.present) {
 		return reflect.Value{}, false, nil
@@ -172,7 +172,7 @@ func copyOwnedPassCheckpoint(v reflect.Value) (reflect.Value, bool, error) {
 }
 
 func copyOwnedWorkLeaf(v reflect.Value) (reflect.Value, bool, error) {
-	if v.Type() == reflect.TypeFor[passCheckpoint]() {
+	if v.Type() == reflect.TypeFor[passCheckpoint]() || v.Type() == reflect.TypeFor[sortCheckpoint]() {
 		return v, true, nil
 	}
 	if v.Type() == reflect.TypeFor[*NativeSourceMatchedMove]() {

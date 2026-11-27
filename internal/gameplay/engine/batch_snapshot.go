@@ -13,6 +13,7 @@ import (
 // BatchStateSnapshot owns both representations. A read normalizes fields
 // (including invalid UTF-8) and must not be used to recreate storage bytes.
 type BatchStateSnapshot struct {
+	sorts            sortFields
 	sections         map[string]*stateparts.Section
 	publicationState *State
 	published        *stateparts.World
@@ -131,6 +132,9 @@ func prepareBatchStateSnapshot(state State, journal *batchPassWireJournal) (*Bat
 			return nil, err
 		}
 		s.fields = append(s.fields, stateparts.Section{Name: "diplomatic_reply_actor", Field: append([]byte(`"diplomatic_reply_actor":`), raw...)})
+	}
+	if journal != nil {
+		s.sorts = journal.sorts
 	}
 	// Storage preparation already cloned and sorted the complete tile field.
 	// When the local copier would use the same packed clone, both private

@@ -16,16 +16,22 @@ import (
 type NativeSourceMatchSort struct {
 	Callback       NativeSourceCallbackReference `json:"callback"`
 	PreviousDigest string                        `json:"previous_digest"`
-	Checkpoint     []byte                        `json:"checkpoint"`
+	Checkpoint     sortCheckpoint                `json:"checkpoint"`
 	Digest         string                        `json:"digest"`
 }
 
 func (p *NativeSourceMatchSort) UnmarshalJSON(raw []byte) error {
-	type plain NativeSourceMatchSort
-	var next plain
-	if err := decodeNativeGenesisObject(raw, &next); err != nil {
+	type fields NativeSourceMatchSort
+	var next fields
+	type plain struct {
+		*fields
+		Checkpoint []byte `json:"checkpoint"`
+	}
+	wire := plain{fields: &next}
+	if err := decodeNativeGenesisShape(raw, &wire, nativeGenesisShapeFor(reflect.TypeFor[fields]())); err != nil {
 		return err
 	}
+	next.Checkpoint = freezeSortCheckpoint(wire.Checkpoint)
 	*p = NativeSourceMatchSort(next)
 	return nil
 }
@@ -34,7 +40,11 @@ func cloneNativeSourceMatchSort(p *NativeSourceMatchSort) *NativeSourceMatchSort
 		return nil
 	}
 	next := *p
-	next.Checkpoint = append([]byte(nil), p.Checkpoint...)
+	// The storage writer historically materializes empty []byte as null;
+	// the separate owned JSON copy retains a present empty checkpoint.
+	if len(p.Checkpoint.value().raw) == 0 {
+		next.Checkpoint = sortCheckpoint{}
+	}
 	return &next
 }
 
@@ -201,7 +211,7 @@ func (s *nativeSourceResolutionSession) sortNativeSourceRetainedCity(ref NativeS
 	if err != nil {
 		return err
 	}
-	w.Sort = &NativeSourceMatchSort{Callback: ref, PreviousDigest: w.Matching.Digest, Checkpoint: raw, Digest: digest}
+	w.Sort = &NativeSourceMatchSort{Callback: ref, PreviousDigest: w.Matching.Digest, Checkpoint: freezeSortCheckpoint(raw), Digest: digest}
 	w.Matches = nativeSourceKnownPlans(cp.Allocation.Plans)
 	w.CommittedAgents = 0 // actual Sort_Matches rollback, not constructor0
 	for id := range w.PrunedCounts {
@@ -234,7 +244,7 @@ func (v *nativeMatchingWorkValidation) sortSchedule(ctx context.Context) (*retai
 	if err := v.validate(p.Callback); err != nil {
 		return nil, err
 	}
-	pass, err := retail.ReadSchedulePass(p.Checkpoint, p.Digest)
+	pass, err := retail.ReadSchedulePass(p.Checkpoint.value().raw, p.Digest)
 	if err != nil {
 		return nil, err
 	}
@@ -243,7 +253,7 @@ func (v *nativeMatchingWorkValidation) sortSchedule(ctx context.Context) (*retai
 	if identity.Pass <= p.Callback.EventSerial || identity.Pass >= state.NativeSourceTurn.Events.NextSerial {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	schedule, err := retail.OpenSchedule(ctx, p.Checkpoint, p.Digest, identity)
+	schedule, err := retail.OpenSchedule(ctx, p.Checkpoint.value().raw, p.Digest, identity)
 	if err != nil {
 		return nil, err
 	}
