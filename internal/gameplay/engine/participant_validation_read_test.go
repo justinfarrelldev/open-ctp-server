@@ -26,21 +26,49 @@ func TestParticipantValidationReadAcrossCityHistory(t *testing.T) {
 		}); n != 0 {
 			t.Fatal("reopened admitted city history", n)
 		}
-		economy := *city.NativeEconomy
-		history := *economy.SourcePreProduction
-		city.NativeEconomy, economy.SourcePreProduction = &economy, &history
-		history.Callback.EventSerial = s.NativeSourceTurn.Events.NextSerial
-		if err := read.validateNativeCityPreProduction(city); err == nil {
-			t.Fatal("cached receipt frontier")
-		}
-		history.Callback.EventSerial--
-		history.Callback.NativeIdentityHash = "foreign"
-		if err := read.validateNativeCityPreProduction(city); err == nil {
-			t.Fatal("cached receipt namespace")
-		}
 		return
 	}
 	t.Fatal("missing city history")
+}
+
+func TestParticipantValidationReadChecksWarmCityHistory(t *testing.T) {
+	s := nativeReadinessSourceEventState(t)
+	if err := beginNativeSourceEvent(&s); err != nil {
+		t.Fatal(err)
+	}
+	r := mustNativeBirthRuntime(t, s)
+	ref, err := CurrentNativeSourceCallbackReference(s, "human", NativeSourceCallbackPlayerBegin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Model a city history entry in this actor's admitted round and namespace.
+	ref.EventKind, ref.Callback, ref.CallbackOrdinal = NativeSourceEventCityPreProduction, NativeSourceCallbackCityPreProduction, 0
+	read := participantValidationRead{state: &s, runtime: r}
+	validateReceipt := func(receipt NativeSourceCallbackReference) error {
+		history := NativeCityPreProductionState{Version: NativeCityPreProductionVersion, CityID: "home", OwnerID: ref.Actor, Callback: receipt}
+		city := City{ID: history.CityID, OwnerID: history.OwnerID, NativeEconomy: &NativeCityEconomyState{SourcePreProduction: &history}}
+		return read.validateNativeCityPreProduction(city)
+	}
+	if err := validateReceipt(ref); err != nil {
+		t.Fatal(err)
+	}
+	if read.actors[ref.Actor] == nil {
+		t.Fatal("valid receipt did not warm actor admission")
+	}
+	t.Run("frontier", func(t *testing.T) {
+		future := ref
+		future.EventSerial = s.NativeSourceTurn.Events.NextSerial
+		if err := validateReceipt(future); err == nil {
+			t.Fatal("warm read accepted receipt at next serial")
+		}
+	})
+	t.Run("identity", func(t *testing.T) {
+		foreign := ref
+		foreign.NativeIdentityHash = "foreign"
+		if err := validateReceipt(foreign); err == nil {
+			t.Fatal("warm read accepted foreign identity")
+		}
+	})
 }
 
 func TestParticipantValidationReadJoinsSchedulerLanes(t *testing.T) {
@@ -59,21 +87,17 @@ func TestParticipantValidationReadJoinsSchedulerLanes(t *testing.T) {
 }
 
 func TestStandaloneSchedulerSweepDoesNotImportPriorRead(t *testing.T) {
-	s := capturedBatchState(t)
-	r, err := runtimeRulesForState(s)
-	if err != nil {
-		t.Fatal(err)
-	}
+	session := unrankedMatchingFixture(t)
+	s, r := *session.state, session.runtime
 	var output schedulerRowCursors
 	if err := scanNativeSourceSchedulerWork(s, r, &output); err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range output {
-		if c != nil {
-			c.Version = "invalid"
-			break
-		}
+	cursor := nationForID(&s, "nation-normal").NativeParticipant
+	if output[1] != cursor || cursor == nil {
+		t.Fatal("missing scheduler admission for normal slot")
 	}
+	cursor.Version = "invalid"
 	if err := scanNativeSourceSchedulerWork(s, r, &output); err == nil {
 		t.Fatal("standalone scheduler imported an invalid actor from its output")
 	}
