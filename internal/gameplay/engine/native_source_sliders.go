@@ -6,32 +6,37 @@ import (
 )
 
 func validateNativeSourceSliders(s State, actor string, kind NativeSourceCallbackKind) (NativeSourceCallbackReference, error) {
-	ref, err := CurrentNativeSourceCallbackReference(s, actor, kind)
+	scope, err := openNativeSourceCallbackScope(&s, actor, kind)
 	if err != nil {
-		return ref, err
+		return scope.ref, err
 	}
+	return scope.ref, scope.validateSliders()
+}
+
+func (scope nativeSourceCallbackScope) validateSliders() error {
+	s, ref := *scope.state, scope.ref
 	if err := validateNativeDiplomaticParticipants(s); err != nil {
-		return ref, err
+		return err
 	}
 	distance := uint64(4)
-	if kind == NativeSourceCallbackSliderSearch {
+	if ref.Callback == NativeSourceCallbackSliderSearch {
 		distance = 5
-	} else if kind != NativeSourceCallbackBeginSliders {
-		return ref, ErrNativeSourceFrameUnavailable
+	} else if ref.Callback != NativeSourceCallbackBeginSliders {
+		return ErrNativeSourceFrameUnavailable
 	}
-	row := nativeDiplomaticParticipantFor(&s, actor)
+	row := nativeDiplomaticParticipantFor(&s, ref.Actor)
 	if row == nil || row.WorldUnion == nil || row.WorldUnion.LastCheck == nil {
-		return ref, ErrNativeSourceTurnCallbacksUnavailable
+		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	prior := row.WorldUnion.LastCheck
 	if prior.FrameTurn != ref.FrameTurn || prior.Actor != ref.Actor || prior.EventActor != ref.EventActor || prior.EventSerial != ref.EventSerial || prior.PlayerRound != ref.PlayerRound || prior.ParticipantInvocation != ref.ParticipantInvocation || prior.FrameGeneration > math.MaxUint64-distance || prior.FrameGeneration+distance != ref.FrameGeneration {
-		return ref, ErrNativeSourceTurnCallbacksUnavailable
+		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	nation := nationForID(&s, nationForPlayer(s, actor))
+	nation := nationForID(&s, nationForPlayer(s, ref.Actor))
 	if nation == nil || nation.NativeParticipant == nil || nation.NativeParticipant.Phase != NativeParticipantPhaseMap || nation.NativeParticipant.Pending != nil {
-		return ref, ErrNativeSourceFrameUnavailable
+		return ErrNativeSourceFrameUnavailable
 	}
-	return ref, nil
+	return nil
 }
 func advanceNativeSourceSliders(s *State, actor string, kind NativeSourceCallbackKind) error {
 	if _, err := validateNativeSourceSliders(*s, actor, kind); err != nil {
@@ -62,14 +67,17 @@ func (session *nativeSourceResolutionSession) completeSliders(kind NativeSourceC
 	return nil
 }
 
-func (session *nativeSourceResolutionSession) sliderPolicy() (*NativeParticipantProgressAdmission, bool, error) {
+func (session *nativeSourceResolutionSession) sliderPolicy(input *closedDispatchAdmission) (*NativeParticipantProgressAdmission, bool, error) {
 	if err := session.check(); err != nil {
 		return nil, false, err
 	}
 	s := session.state
 	kind := s.NativeSourceTurn.Events.Current.Callback
-	ref, err := validateNativeSourceSliders(*s, session.actor, kind)
+	scope, err := input.economicPolicyScope(session, kind)
 	if err != nil {
+		return nil, false, err
+	}
+	if err := scope.validateSliders(); err != nil {
 		return nil, false, err
 	}
 	player, _ := playerByIDValue(*s, session.actor)
@@ -103,7 +111,7 @@ func (session *nativeSourceResolutionSession) sliderPolicy() (*NativeParticipant
 			return nil, err == nil, err
 		}
 	}
-	admitted, err := session.requestEconomicPolicy(ref)
+	admitted, err := session.requestEconomicPolicy(scope.ref)
 	if err != nil {
 		return nil, false, err
 	}
@@ -211,7 +219,7 @@ func (session *nativeSourceResolutionSession) tryCompleteSliders() (bool, error)
 		if kind != NativeSourceCallbackBeginSliders && kind != NativeSourceCallbackSliderSearch {
 			return true, nil
 		}
-		_, complete, err := probe.sliderPolicy()
+		_, complete, err := probe.sliderPolicy(nil)
 		if err != nil || !complete {
 			return false, err
 		}

@@ -9,30 +9,35 @@ import (
 // The source event frontier, not an extension of the legacy pre-Map phase
 // array, owns this context. The retained cursor remains at its actual Map.
 func validateNativeSourceReadiness(s State, actor string) (NativeSourceCallbackReference, error) {
-	ref, err := CurrentNativeSourceCallbackReference(s, actor, NativeSourceCallbackBeginReadiness)
+	scope, err := openNativeSourceCallbackScope(&s, actor, NativeSourceCallbackBeginReadiness)
 	if err != nil {
-		return ref, err
+		return scope.ref, err
 	}
+	return scope.ref, scope.validateReadiness()
+}
+
+func (scope nativeSourceCallbackScope) validateReadiness() error {
+	s, ref := *scope.state, scope.ref
 	if err := validateNativeDiplomaticParticipants(s); err != nil {
-		return ref, err
+		return err
 	}
-	row := nativeDiplomaticParticipantFor(&s, actor)
+	row := nativeDiplomaticParticipantFor(&s, ref.Actor)
 	if row == nil || row.WorldUnion == nil || row.WorldUnion.LastCheck == nil {
-		return ref, ErrNativeSourceTurnCallbacksUnavailable
+		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	prior := row.WorldUnion.LastCheck
 	if prior.FrameTurn != ref.FrameTurn || prior.Actor != ref.Actor || prior.EventActor != ref.EventActor || prior.EventSerial != ref.EventSerial || prior.PlayerRound != ref.PlayerRound || prior.ParticipantInvocation != ref.ParticipantInvocation || prior.FrameGeneration > math.MaxUint64-3 || prior.FrameGeneration+3 != ref.FrameGeneration {
-		return ref, ErrNativeSourceTurnCallbacksUnavailable
+		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	player, ok := playerByIDValue(s, actor)
+	player, ok := playerByIDValue(s, ref.Actor)
 	if !ok {
-		return ref, ErrNativeSourceFrameUnavailable
+		return ErrNativeSourceFrameUnavailable
 	}
 	nation := nationForID(&s, player.NationID)
 	if nation == nil || nation.NativeParticipant == nil || nation.NativeParticipant.Phase != NativeParticipantPhaseMap || nation.NativeParticipant.Pending != nil {
-		return ref, ErrNativeSourceFrameUnavailable
+		return ErrNativeSourceFrameUnavailable
 	}
-	return ref, nil
+	return nil
 }
 
 func advanceNativeSourceReadiness(s *State, actor string) error {
@@ -68,13 +73,16 @@ func (session *nativeSourceResolutionSession) completeReadiness() error {
 	return nil
 }
 
-func (session *nativeSourceResolutionSession) readinessPolicy() (*NativeParticipantProgressAdmission, bool, error) {
+func (session *nativeSourceResolutionSession) readinessPolicy(input *closedDispatchAdmission) (*NativeParticipantProgressAdmission, bool, error) {
 	if err := session.check(); err != nil {
 		return nil, false, err
 	}
 	s := session.state
-	ref, err := validateNativeSourceReadiness(*s, session.actor)
+	scope, err := input.economicPolicyScope(session, NativeSourceCallbackBeginReadiness)
 	if err != nil {
+		return nil, false, err
+	}
+	if err := scope.validateReadiness(); err != nil {
 		return nil, false, err
 	}
 	player, _ := playerByIDValue(*s, session.actor)
@@ -91,7 +99,7 @@ func (session *nativeSourceResolutionSession) readinessPolicy() (*NativeParticip
 	if session.runtime.NativeReadiness == nil || nation.NativeEconomy == nil || nation.NativeEconomy.Readiness == nil {
 		return nil, false, nil
 	}
-	admitted, err := session.requestEconomicPolicy(ref)
+	admitted, err := session.requestEconomicPolicy(scope.ref)
 	if err != nil {
 		return nil, false, err
 	}
@@ -130,6 +138,6 @@ func (session *nativeSourceResolutionSession) tryCompleteReadiness() (bool, erro
 	probe := *session
 	probe.command = nil
 	probe.purpose = nativeParticipantReadPlan
-	_, complete, err := probe.readinessPolicy()
+	_, complete, err := probe.readinessPolicy(nil)
 	return complete, err
 }

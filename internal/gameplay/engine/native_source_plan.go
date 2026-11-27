@@ -872,7 +872,7 @@ func (session *nativeSourceResolutionSession) runInlineAtPrefix(prefix *NativeCo
 				return nil, ErrNativeSourceTurnCallbacksUnavailable
 			}
 		case NativeSourceCallbackBeginSliders, NativeSourceCallbackSliderSearch:
-			admitted, complete, err := session.sliderPolicy()
+			admitted, complete, err := session.sliderPolicy(dispatch)
 			if err != nil {
 				return nil, err
 			}
@@ -883,7 +883,7 @@ func (session *nativeSourceResolutionSession) runInlineAtPrefix(prefix *NativeCo
 				return nil, ErrNativeSourceTurnCallbacksUnavailable
 			}
 		case NativeSourceCallbackBeginReadiness:
-			admitted, complete, err := session.readinessPolicy()
+			admitted, complete, err := session.readinessPolicy(dispatch)
 			if err != nil {
 				return nil, err
 			}

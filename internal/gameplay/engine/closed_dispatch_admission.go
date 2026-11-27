@@ -84,6 +84,17 @@ func (a *closedDispatchAdmission) inputReference(s *nativeSourceResolutionSessio
 	return a.reference(*s.state, s.actor, kind)
 }
 
+// Economic handlers can call unrestricted factories. Consume only the opening
+// read here; never install the dispatcher on the policy session or continuation.
+func (a *closedDispatchAdmission) economicPolicyScope(s *nativeSourceResolutionSession, kind NativeSourceCallbackKind) (nativeSourceCallbackScope, error) {
+	if a == nil || a.session != s || !a.ownsSlotRead() {
+		a.invalidateInput()
+		return openNativeSourceCallbackScope(s.state, s.actor, kind)
+	}
+	ref, _, err := a.inputReference(s, kind)
+	return nativeSourceCallbackScope{state: s.state, ref: ref}, err
+}
+
 // Do not infer independence from the selected actor. Existing foreign slots
 // can read changed city, unit, matching, fog and participant facts. A slot
 // without Work or an evaluated goal makes no such read in slot-work admission.

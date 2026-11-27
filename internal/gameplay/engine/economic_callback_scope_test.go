@@ -11,20 +11,9 @@ import (
 )
 
 func TestCapturedEconomicCallbackUsesCurrentAdmission(t *testing.T) {
-	dir := os.Getenv("CTP_ECONOMIC_FRAME_CAPTURES")
-	if dir == "" {
-		t.Skip("requires captured economic policy callbacks")
-	}
 	for _, kind := range []NativeSourceCallbackKind{NativeSourceCallbackBeginReadiness, NativeSourceCallbackBeginSliders, NativeSourceCallbackSliderSearch} {
 		t.Run(string(kind), func(t *testing.T) {
-			raw, e := os.ReadFile(filepath.Join(dir, string(kind)+".json"))
-			if e != nil {
-				t.Fatal(e)
-			}
-			var state State
-			if e = json.Unmarshal(raw, &state); e != nil {
-				t.Fatal(e)
-			}
+			state := capturedEconomicPolicyState(t, kind)
 			r, e := runtimeRulesForState(state)
 			if e != nil {
 				t.Fatal(e)
@@ -43,10 +32,10 @@ func TestCapturedEconomicCallbackUsesCurrentAdmission(t *testing.T) {
 			}}}
 			policy := func() error {
 				if kind == NativeSourceCallbackBeginReadiness {
-					_, _, e := s.readinessPolicy()
+					_, _, e := s.readinessPolicy(nil)
 					return e
 				}
-				_, _, e := s.sliderPolicy()
+				_, _, e := s.sliderPolicy(nil)
 				return e
 			}
 			old := func() {
@@ -82,18 +71,7 @@ func TestCapturedEconomicCallbackUsesCurrentAdmission(t *testing.T) {
 }
 
 func TestCapturedReadinessAdvanceSharesIngress(t *testing.T) {
-	dir := os.Getenv("CTP_ECONOMIC_FRAME_CAPTURES")
-	if dir == "" {
-		t.Skip("requires captured economic callback")
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, "begin-readiness.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var s State
-	if err := json.Unmarshal(raw, &s); err != nil {
-		t.Fatal(err)
-	}
+	s := capturedEconomicPolicyState(t, NativeSourceCallbackBeginReadiness)
 	actor := s.NativeSourceTurn.Actor
 	measure := func(advance func(*State, string) error) (float64, *NativeSourceTurnState) {
 		var result State
@@ -116,4 +94,95 @@ func TestCapturedReadinessAdvanceSharesIngress(t *testing.T) {
 		t.Fatal("readiness transition parity/allocations", got, old)
 	}
 	t.Logf("transition %.0f allocations vs %.0f", got, old)
+}
+
+func capturedEconomicPolicyState(t *testing.T, kind NativeSourceCallbackKind) State {
+	t.Helper()
+	dir := os.Getenv("CTP_ECONOMIC_FRAME_CAPTURES")
+	if dir == "" {
+		t.Skip("requires captured economic policy callbacks")
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, string(kind)+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state State
+	if err := json.Unmarshal(raw, &state); err != nil {
+		t.Fatal(err)
+	}
+	return state
+}
+
+func TestCapturedEconomicPolicyConsumesOnlyOwnedInput(t *testing.T) {
+	for _, kind := range []NativeSourceCallbackKind{NativeSourceCallbackBeginReadiness, NativeSourceCallbackBeginSliders, NativeSourceCallbackSliderSearch} {
+		t.Run(string(kind), func(t *testing.T) {
+			state := capturedEconomicPolicyState(t, kind)
+			r, err := readOnlyRuntimeForState(state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			actor := state.NativeSourceTurn.Actor
+			want, err := CurrentNativeSourceCallbackReference(state, actor, kind)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := &nativeSourceResolutionSession{state: &state, actor: actor, runtime: r, ctx: context.Background(), processing: true, purpose: nativeParticipantReadPlan, sources: Sources{actorWriter: new(LockedActorWriter)}}
+			a := openClosedDispatchAdmission(s.ctx, s)
+			a.bindInput(true)
+			policy := func() error {
+				if kind == NativeSourceCallbackBeginReadiness {
+					_, _, err := s.readinessPolicy(a)
+					return err
+				}
+				_, _, err := s.sliderPolicy(a)
+				return err
+			}
+			reached := errors.New("reached factory")
+			s.sources.PrepareNativeParticipantProgress = func(_ State, p NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
+				if a.admitted != nil || s.dispatchAdmission != nil {
+					t.Error("dispatcher input survived into factory")
+				}
+				if p.SourceCallback == nil || *p.SourceCallback != want {
+					t.Errorf("callback differs from cold: %+v", p.SourceCallback)
+				}
+				return nil, reached
+			}
+			if got := policy(); got != reached {
+				t.Fatal(got)
+			}
+			// The factory saw the live graph. Its first admission cannot authorize
+			// another open after foreign Work changes in place.
+			work := state.NativeSourceTurn.Scheduler.Slots[31].Work
+			work.Squads = nil
+			_, cold := CurrentNativeSourceCallbackReference(state, actor, kind)
+			if got := policy(); cold == nil || got == nil || got.Error() != cold.Error() {
+				t.Fatalf("after factory: %v; cold: %v", got, cold)
+			}
+		})
+	}
+}
+
+func TestCapturedEconomicPolicyRefusesBorrowedPoll(t *testing.T) {
+	kind := NativeSourceCallbackBeginSliders
+	state := capturedEconomicPolicyState(t, kind)
+	r, err := readOnlyRuntimeForState(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &nativeSourceResolutionSession{state: &state, actor: state.NativeSourceTurn.Actor, runtime: r, ctx: context.Background(), processing: true, purpose: nativeParticipantReadPlan, sources: Sources{actorWriter: new(LockedActorWriter)}}
+	if _, err := CurrentNativeSourceCallbackReference(state, s.actor, kind); err != nil {
+		t.Fatal(err)
+	}
+	a := openClosedDispatchAdmission(s.ctx, s)
+	a.bindInput(true)
+	s.ctx = directorPublicationPoll{context.Background(), func() error {
+		state.NativeSourceTurn.Scheduler.Slots[31].Work.Squads = nil
+		s.ctx = context.Background()
+		return nil
+	}}
+	_, _, got := s.sliderPolicy(a)
+	_, cold := CurrentNativeSourceCallbackReference(state, s.actor, kind)
+	if cold == nil || got == nil || got.Error() != cold.Error() || a.admitted != nil {
+		t.Fatalf("after borrowed poll: %v; cold: %v", got, cold)
+	}
 }
