@@ -224,6 +224,29 @@ func physicalOrderHeader(state State) error {
 	}
 	return nil
 }
+
+// Sparse physical rosters name only occupied cells. A matching ID proves
+// membership even on unsorted input. On a miss, index the actual tiles once:
+// ordering is a speed hint, never a requirement on an untrusted caller.
+type physicalTileMembership struct {
+	tiles    []Tile
+	fallback map[string]bool
+}
+
+func (m *physicalTileMembership) has(id string) bool {
+	if m.fallback == nil {
+		i := sort.Search(len(m.tiles), func(i int) bool { return m.tiles[i].ID >= id })
+		if i < len(m.tiles) && m.tiles[i].ID == id {
+			return true
+		}
+		m.fallback = make(map[string]bool, len(m.tiles))
+		for i := range m.tiles {
+			m.fallback[m.tiles[i].ID] = true
+		}
+	}
+	return m.fallback[id]
+}
+
 func validateNativePhysicalOrder(state State, admitted ...*rules.RuntimeRules) error {
 	if state.NativePhysicalOrderError != nil {
 		return state.NativePhysicalOrderError
@@ -254,15 +277,12 @@ func validateNativePhysicalOrder(state State, admitted ...*rules.RuntimeRules) e
 		return fmt.Errorf("physical roster bounds/required arrays invalid")
 	}
 	units := make(map[string]Unit, len(state.Units))
-	tiles := make(map[string]bool, len(state.Tiles))
+	tiles := physicalTileMembership{tiles: state.Tiles}
 	for _, u := range state.Units {
 		if _, dup := units[u.ID]; dup {
 			return fmt.Errorf("duplicate actual physical unit")
 		}
 		units[u.ID] = u
-	}
-	for _, tile := range state.Tiles {
-		tiles[tile.ID] = true
 	}
 	actors := map[string]bool{}
 	owned := map[string]bool{}
@@ -290,7 +310,7 @@ func validateNativePhysicalOrder(state State, admitted ...*rules.RuntimeRules) e
 	}
 	last = ""
 	for _, row := range p.Cells {
-		if !tiles[row.TileID] || row.TileID <= last || row.UnitIDs == nil || len(row.UnitIDs) > maxArmySize {
+		if !tiles.has(row.TileID) || row.TileID <= last || row.UnitIDs == nil || len(row.UnitIDs) > maxArmySize {
 			return fmt.Errorf("invalid physical cell roster key/array/capacity")
 		}
 		last = row.TileID
