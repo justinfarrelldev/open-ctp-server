@@ -170,6 +170,9 @@ func prepareNativeParticipantSource(ctx context.Context, state State, actor stri
 	if err != nil {
 		return State{}, nil, err
 	}
+	if prefix != nil && prefix.owned && fork != nil {
+		prefix.directEntry = ordinaryPrefixEntry(next)
+	}
 	admitted, err := runNativeParticipantSource(ctx, &next, actor, nil, runtime, sources, nativeParticipantReadPlan, prefix)
 	if err != nil {
 		return State{}, nil, err
@@ -207,6 +210,9 @@ func prepareNativeParticipantSource(ctx context.Context, state State, actor stri
 }
 
 func runNativeParticipantSource(ctx context.Context, state *State, actor string, command *Command, runtime *rules.RuntimeRules, sources Sources, purpose nativeParticipantProgressPurpose, prefix *NativeCommandPrefix) (*NativeParticipantProgressAdmission, error) {
+	return runNativeParticipantSourceAt(ctx, state, actor, command, runtime, sources, purpose, prefix, false)
+}
+func runNativeParticipantSourceAt(ctx context.Context, state *State, actor string, command *Command, runtime *rules.RuntimeRules, sources Sources, purpose nativeParticipantProgressPurpose, prefix *NativeCommandPrefix, transferred bool) (*NativeParticipantProgressAdmission, error) {
 	session := &nativeSourceResolutionSession{ctx: ctx, state: state, actor: actor, command: command, runtime: runtime, sources: sources, purpose: purpose}
 	if sources.nativeSourceSession != nil {
 		if purpose != nativeParticipantExecute || sources.nativeSourceSession.purpose != nativeParticipantExecute {
@@ -215,7 +221,7 @@ func runNativeParticipantSource(ctx context.Context, state *State, actor string,
 		*session = *sources.nativeSourceSession
 		session.state = state
 	}
-	admitted, err := session.runInlineWithPrefix(prefix)
+	admitted, err := session.runInlineAtPrefix(prefix, transferred)
 	if err != nil {
 		return nil, err
 	}
@@ -235,6 +241,9 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 }
 
 func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *NativeCommandPrefix) (*NativeParticipantProgressAdmission, error) {
+	return session.runInlineAtPrefix(prefix, false)
+}
+func (session *nativeSourceResolutionSession) runInlineAtPrefix(prefix *NativeCommandPrefix, transferred bool) (*NativeParticipantProgressAdmission, error) {
 	var dispatchContext context.Context
 	if session != nil {
 		dispatchContext = session.ctx
@@ -265,8 +274,10 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 	if state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	if err := validateNativeSourceTurn(*state, runtime); err != nil {
-		return nil, err
+	if !transferred {
+		if err := validateNativeSourceTurn(*state, runtime); err != nil {
+			return nil, err
+		}
 	}
 	// Consume the admission on exactly one iteration. An unclassified handler,
 	// or a borrowed context starts a new read epoch.
@@ -287,7 +298,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			if prefix.captureInput(*state, runtime) {
 				recording = prefix
 			}
-		} else if purpose == nativeParticipantExecute && prefix.resume(ctx, state, command, runtime) {
+		} else if purpose == nativeParticipantExecute && (transferred || prefix.resume(ctx, state, command, runtime)) {
 			if prefix.positiveMatchingPolicy {
 				return requestPositiveMatchingPolicy()
 			}

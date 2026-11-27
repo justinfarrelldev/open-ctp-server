@@ -125,7 +125,7 @@ func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner
 	if policy == nil {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
-	sameFog := reflect.DeepEqual(root.Fog, fog)
+	sameFog := sameActorStorage(reflect.ValueOf(root.Fog), reflect.ValueOf(fog))
 	if !sameFog {
 		p = nil
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine/turns"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
@@ -11,6 +12,7 @@ import (
 // admission. Only the outer batch prepare/apply pair sees it. Nested source
 // sessions, post-body drains and mechanical probes cannot resume it.
 type NativeCommandPrefix struct {
+	directEntry            bool // planning cloned and entered this private sequential root
 	owned                  bool // minted only inside LockedNativeDecision; never exported as a hint
 	offerScope             *NativeParticipantProgressRequest
 	before                 State
@@ -100,6 +102,32 @@ func exactPrefixCopy(s State) *State {
 		return nil
 	}
 	return &owned
+}
+
+// directExecution consumes the closed writer only AFTER the real gateway has
+// checked the raw root, work CAS, command, evidence and rules. On this route
+// Apply would clone the same original, admit the same dispatcher input, and
+// immediately discard the copy in resume. No mutable field is ever lent from
+// the unnormalized root. All other command routing stays on executionClone.
+func (p *NativeCommandPrefix) directExecution(ctx context.Context, root commandRootAdmission, cmd Command, r *rules.RuntimeRules) *State {
+	if p == nil || !p.owned || !p.directEntry || root != unchangedLockedRoot || ctx != context.Background() || p.after == nil || cmd.AI == nil || !ordinaryPrefixEntry(*p.after) || r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
+		return nil
+	}
+	switch cmd.Type {
+	case CommandPass, CommandMoveUnit, CommandFoundCity, CommandSetSocialPolicy: // none can be a diplomatic proposal response
+	default:
+		return nil
+	}
+	if !reflect.DeepEqual(p.expected, cmd) || !rules.EqualRuntimeRules(p.runtime, r) {
+		return nil
+	}
+	next := p.after
+	p.after = nil
+	return next
+}
+
+func ordinaryPrefixEntry(state State) bool {
+	return state.Phase.Mode == turns.ModeSequential && state.Policy.Stage != turns.StageSourceReplay && !state.NativeSourcePreflight && state.NativeSourceTurn != nil && state.NativeSourceTurn.Events != nil
 }
 
 func (p *NativeCommandPrefix) resume(ctx context.Context, actual *State, cmd *Command, r *rules.RuntimeRules) bool {

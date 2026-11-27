@@ -805,9 +805,15 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 	if err := ctx.Err(); err != nil {
 		return State{}, nil, Result{}, err
 	}
-	next, err := root.executionClone(state)
-	if err != nil {
-		return State{}, nil, Result{}, err
+	var next State
+	entry := prefix.directExecution(ctx, root, command, runtime)
+	if entry != nil {
+		next = *entry
+	} else {
+		next, err = root.executionClone(state)
+		if err != nil {
+			return State{}, nil, Result{}, err
+		}
 	}
 	if AllowsNativeSourceProposalResponse(next, command.ActorPlayerID, command.Type, command.Payload) {
 		return applyNativeSourceProposalResponse(ctx, next, command, runtime, sources)
@@ -841,7 +847,7 @@ func applyCommandContext(ctx context.Context, state State, command Command, pin 
 	if runtime != nil && runtime.NativeSourceEventsVersion == rules.NativeSourceEventsVersion && command.Type != CommandNoop {
 		if !deferSource && !nativeUnselectedEarlyEnd(next, command) {
 			sources.nativeSourceSession = &nativeSourceResolutionSession{ctx: ctx, state: &next, runtime: runtime, sources: sources, purpose: nativeParticipantExecute, actor: command.ActorPlayerID, command: &command}
-			admitted, err = runNativeParticipantSource(ctx, &next, command.ActorPlayerID, &command, runtime, sources, nativeParticipantExecute, prefix)
+			admitted, err = runNativeParticipantSourceAt(ctx, &next, command.ActorPlayerID, &command, runtime, sources, nativeParticipantExecute, prefix, entry != nil)
 		}
 	} else {
 		admitted, err = prepareNativeParticipantProgress(state, command, runtime, sources)
