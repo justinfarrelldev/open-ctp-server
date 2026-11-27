@@ -13,6 +13,17 @@ These are implementation TODOs. The narrower wins recorded below do not complete
 - [ ] **5. Use decision-specific AI reads and write-driven persistence.** Give each policy only the actor-visible facts it needs instead of constructing a full display view. Track changed sections from the authoritative writer; derive required receipts, events, outbox entries and durable patches from the accepted result rather than rediscovering changes through full snapshots or diffs. Preserve promised receipt contents, visibility, publication order and restart behavior.
 - [ ] **Verify the trust boundary and the clock.** Reject hidden-information reads, wrong actors, illegal ownership/targets, insufficient movement or resources, and stale or duplicate writes. Preserve RNG and FIFO order, rollback and CAS. Compare cold and owned execution, including rejections, then time complete uninstrumented Huge/seven-AI HTTP handoffs; no component count substitutes for <500 ms on every turn.
 
+## Integrated execution-model changes
+
+- [x] Share one private world across adjacent AllCities, CityPreProduction and BeginProduction with per-callback rollback. PG97: 52→50 whole forks, 26→24 guarded captures; scope and remaining fallbacks in `economy-callback-writer.md`.
+- [x] Account for actual escaped work size on ingestion/construction and reuse measured receipt sizes after exact graph checks. PG97 sweep: 32 residual marshals / 2,201,459 bytes → zero. See `scheduler-history-wire-bound.md`; broader item remains open pending review of mutable-graph comparison costs and equivalence.
+- [x] Narrow country/diplomacy/End ordinal successors without admitting changed or borrowed frontiers: full sweeps 337→310 and slot checks 10,827→9,963 with the same 157 ordered callback reads on PG97. See `private-country-end-ordinals.md`.
+- [x] Prove failed HumanSort generation preserves the prior fragment and does not publish a new fragment encoded before the late error. Year-76→97 and default regressions fail on premature publication and pass with commit-on-success.
+- [ ] Cover full versus narrow plain matching factory input and absent unrelated units/tiles in a default-suite fixture.
+- [ ] Independently review locked decide/apply, wire measurement, economy savepoints and ordinal writes on the combined build, including cold-path and borrowed factory behavior.
+
+`b6e44cf6`: logical traces, SQL, fresh/sparse/race/suite/vet passed. `fad3b649` ordinary Huge handoffs: **69.663 / 59.492 / 60.547 s** with the expected hashes. This predates the decision, wire, savepoint and ordinal changes; none of its three rounds passed latency.
+
 ## Remove work, retaining its required checks
 
 - [x] Identify baseline and the dominant paths. `b1340453`: ordinary 58.586 / 85.403 / 103.470 s, all three correct handoff hashes. Established round sampled 35.28 CPU-s in ownership/trial paths and 28.06 in scheduler validation; independent wall spans show 27.821 s preparing native input and 43.594 s in submitted AI engine applications. Evidence: `.git/verification/huge-seven/{feasibility-final-rounds,final-phase-breakdown}`.
@@ -56,7 +67,7 @@ These are implementation TODOs. The narrower wins recorded below do not complete
 - [x] Reuse the writer-issued immutable HumanSort checkpoint fragment in snapshot preparation: eight encodes→two on PG97; exact commit/rollback parity, 1,199,705 peak journal payload bytes. Not a general dirty-section journal. See `human-sort-checkpoint-writer.md`.
 - [x] Scope private vision/entrench/empty-army fork writes (`physical-event-write-sets.md`); PG97 four targeted whole-world copies → one, all copies 52→49. No demonstrated speedup; broad writer work remains open.
 - [x] Independently review the physical write-set fork for aliasing, first-error ordering, interrupted/borrowed reads and rollback. Review blocked on a codec error-order test and requested a production handoff control.
-- [ ] Prove hot/cold codec first-error parity with two invalid dirty fields and no write leakage; exercise the actual improvements→vision receipt handoff and ineligible successor fallback.
+- [x] Prove hot/cold codec first-error parity with two invalid dirty fields and no write leakage; exercise the actual improvements→vision receipt handoff and ineligible successor fallback.
 - [x] Project only the owning participant and chosen unit identity for the sealed plain matching task. Higher-priority offers, borrowed contexts and failed admission stay on the full projection. Rev99 accepting locked move gives identical full vs narrow decision, ordered events, result and state. PG97 four-command replay: full factory projections 12→10, same four SQL tables and rev101 hash; 30.14/30.30 s, no elapsed gain.
 
 `c3fb1b2d` logical trace: 1,854 physical callback entries + 510 carried at verified resumes = 2,364; all 2,575 records, three handoffs and four SQL tables identical. Fresh/race/suite/sparse/vet passed. Next frozen `b6e44cf6` ordinary: 43.582 / 51.080 / 59.618 s, same three handoff hashes. None <500 ms.
