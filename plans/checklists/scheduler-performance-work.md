@@ -24,10 +24,14 @@ These are implementation TODOs. The narrower wins recorded below do not complete
 - [x] Remove measured scheduler history evidence from the observable State graph (`ec256ea4`); constructor/cold two-slot factory equality and reflective mutation tests passed under race. PG97 complete owned-copy allocations 112,129→99,789, timings overlap. Actual accepting matching-resume coverage passed again; independent fix review pending.
 - [x] Apply lazy branch savepoints to audited actor callbacks in the built-in locked transaction. Locked PG97 whole forks 44→31; 14 affected boundaries 880→686 ms in the paired probe; first publication survives a subsequent MoveArmy failure. See `locked-actor-callback-writer.md`.
 - [x] Reuse exact rows from a privately owned aligned tile publication. PG97→105 warm actor: 9,800 comparisons, zero tile encodes, 48.48→41.45 MB final-world allocations. Not a writer-emitted dirty set; see `exact-tile-publication.md`.
-- [ ] Review integrated actor callback write sets, wire side storage, aligned tile publication, normalized pin reuse and quiescent read transfer.
+- [x] Review integrated actor callback write sets, wire side storage, aligned tile publication, normalized pin reuse and quiescent read transfer. No production defect reported; two regression-test notes below.
+- [ ] Make the quiescent dispatcher preparation count reproducible from the checked-in verification tools; make the PG97 wire-size memo residency test independent of previous tests.
+- [x] Renew only the header between private phase tails when the insertion writer produced the same scheduler values as the private codec image. Replaced values, borrowed contexts and late codec errors retain full renewal. PG97 header benchmark (10 ops): 16.89→1.84 ms, 7.53 MB→40 KB. Captured and default race controls passed.
 - [x] Forward only the quiescent trial to the next controller projection of the same actor/frontier, preserving the original submission root. On the default fixture, coverage counts two dispatcher preparations on forced miss and one with transfer; stale-work/slider/matching/quiet race controls passed.
 - [x] Independently review locked decide/apply, wire measurement, economy savepoints and ordinal writes on the combined build. Physical rollback block closed; locked decision/ordinal/economy reviews found no execution defect. Original wire evidence implementation was blocked; repair recorded above.
 - [x] Prove the production caller retries over-budget physical departure under full ownership, comparing cold rollback, payment and unit departure.
+
+`aaf76ffd` ordinary Huge handoffs: **35.876 / 39.517 / 41.381 s**, correct human frontier and hashes, none below 500 ms. This predates phase-tail header reuse.
 
 `e53cd593` locked-writer gate: **36.141 / 43.872 / 52.197 s**, all above budget. Logical trace (1,598 entered + 766 carried), three handoffs and four SQL histories identical; fresh, sparse, race and vet passed. The suite failed the matching-prefix control, since repaired. `0ab893f2` cuts archived pass iterations 3,758→1,952 in PG97, not a subsequent round measurement.
 

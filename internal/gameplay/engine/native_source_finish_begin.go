@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"reflect"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
@@ -40,6 +41,27 @@ func (trial *nativeSourceResolutionSession) appendPrivateTailAndFinish(next Nati
 
 func (trial *nativeSourceResolutionSession) finishPrivateInsertedEvent() error {
 	return trial.finishSourceEventCandidate(trial.state.Phase.Turn, clonePrivateEventFrontier, nil)
+}
+
+// Each phase tail starts with a private codec copy. Its insertion writer may
+// replace historical work (including nil/empty changes); it never edits work
+// in place. Consumption and entry write only the event header. Reuse the
+// previous codec output only for identical writer values, never its replacement
+// (a value-equivalent writer copy need not have codec-normalized storage).
+func (trial *nativeSourceResolutionSession) renewPhaseTailHeader(before *NativeSourceSchedulerState) error {
+	turn := trial.state.NativeSourceTurn
+	if trial.ctx != context.Background() || before == nil || !samePhysicalValue(reflect.ValueOf(before), reflect.ValueOf(turn.Scheduler)) {
+		return trial.renewOwnedSourceTurn()
+	}
+	header := *turn
+	header.Scheduler = nil
+	next, err := copyOwnedSourceTurnFields(&header)
+	if err != nil {
+		return trial.renewOwnedSourceTurn()
+	}
+	next.Scheduler = before
+	trial.state.NativeSourceTurn = next
+	return nil
 }
 
 func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef NativeSourceCallbackReference, sourceErr error) error {
@@ -86,6 +108,7 @@ func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef Nativ
 				return publishFIFOHeader(world, h, r, phaseTailDelta(admitted, h))
 			}
 		}
+		before := trial.state.NativeSourceTurn.Scheduler
 		if err := trial.appendPrivateTailAndFinish(NativeSourceEvent{Kind: next, Actor: trial.actor}, publish); err != nil {
 			return err
 		}
@@ -102,9 +125,7 @@ func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef Nativ
 			return err
 		}
 		sourceRef, sourceErr = trial.enteredPhaseTailReference(trial.callbackReaderAfterTurnAdmission(true))
-		// Insertion, consumption and entry wrote only the private turn. Reapply
-		// its codec at the old cloneTrial boundary, not the unchanged world codecs.
-		if err := trial.renewOwnedSourceTurn(); err != nil {
+		if err := trial.renewPhaseTailHeader(before); err != nil {
 			return err
 		}
 	}

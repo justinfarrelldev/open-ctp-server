@@ -40,6 +40,124 @@ func TestPrivatePhaseTailConsumptionTransfersScheduler(t *testing.T) {
 		t.Fatal("private consumption copied scheduler or modified input events")
 	}
 }
+func TestOwnedPhaseTailRunRetainsNormalizedIdleWork(t *testing.T) {
+	s := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
+	trial, err := s.cloneTrial()
+	if err != nil {
+		t.Fatal(err)
+	}
+	owned := trial.state.NativeSourceTurn.Scheduler
+	if owned == nil || owned == s.state.NativeSourceTurn.Scheduler {
+		t.Fatal("fixture did not start with a detached scheduler")
+	}
+	ref, refErr := trial.enteredPhaseTailReference(callbackNeedsAdmission)
+	if err := trial.runPhaseTailsInTrial(ref, refErr); err != nil {
+		t.Fatal(err)
+	}
+	h := trial.state.NativeSourceTurn
+	if len(h.Events.Queue) != 1 || h.Events.Queue[0].Kind != NativeSourceEventAIFinishBegin {
+		t.Fatal("phase chain did not run")
+	}
+	if owned.Slots[31].Work == nil || h.Scheduler.Slots[31].Work != owned.Slots[31].Work {
+		t.Fatal("renewed untouched slot work between private phase tails")
+	}
+}
+
+func TestPhaseTailRenewalCapturedHistory(t *testing.T) {
+	s := capturedBatchState(t)
+	before := s.NativeSourceTurn.Scheduler
+	s.NativeSourceTurn = privateEventWriterTurn(s.NativeSourceTurn)
+	want, err := copyOwnedSourceTurnFields(s.NativeSourceTurn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trial := nativeSourceResolutionSession{ctx: context.Background(), state: &s}
+	if err := trial.renewPhaseTailHeader(before); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(want, s.NativeSourceTurn) {
+		t.Fatal("writer/codec representation changed")
+	}
+	var retained, replaced, archived int
+	for i, slot := range before.Slots {
+		if slot.Work != nil {
+			if s.NativeSourceTurn.Scheduler.Slots[i].Work == slot.Work {
+				retained++
+				if len(slot.Work.MatchingHistory) > 0 {
+					archived++
+				}
+			} else {
+				replaced++
+			}
+		}
+	}
+	if s.NativeSourceTurn.Scheduler != before {
+		t.Fatal("recopied an equivalent normalized registry")
+	}
+	if archived == 0 {
+		t.Fatal("did not transfer any identical private archive", retained, replaced)
+	}
+	t.Logf("retained %d, renewed %d", retained, replaced)
+}
+
+func TestPhaseTailRenewalUsesFullCodecOnMiss(t *testing.T) {
+	for _, mode := range []string{"changed", "borrowed", "invalid"} {
+		t.Run(mode, func(t *testing.T) {
+			s := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
+			trial, err := s.cloneTrial()
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := trial.state.NativeSourceTurn.Scheduler
+			h := privateEventWriterTurn(trial.state.NativeSourceTurn)
+			trial.state.NativeSourceTurn = h
+			switch mode {
+			case "changed":
+				h.Scheduler.NextGoalSequence++
+			case "borrowed":
+				trial.ctx = struct{ context.Context }{context.Background()}
+			case "invalid":
+				h.Scheduler.Slots[1].Goals = nil
+			}
+			want, werr := copyOwnedSourceTurnFields(h)
+			got := trial.renewPhaseTailHeader(before)
+			if mode == "invalid" {
+				if werr == nil || got == nil || werr.Error() != got.Error() || h != trial.state.NativeSourceTurn {
+					t.Fatal("wrong codec error or partial publication", got, werr)
+				}
+				return
+			}
+			if werr != nil || got != nil || !reflect.DeepEqual(want, trial.state.NativeSourceTurn) || trial.state.NativeSourceTurn.Scheduler == before {
+				t.Fatal("did not take full renewal", got, werr)
+			}
+		})
+	}
+}
+
+func BenchmarkPhaseTailRenewal(b *testing.B) {
+	s := capturedBatchState(b)
+	before := s.NativeSourceTurn.Scheduler
+	header := privateEventWriterTurn(s.NativeSourceTurn)
+	for _, mode := range []string{"full", "phase"} {
+		b.Run(mode, func(b *testing.B) {
+			trial := nativeSourceResolutionSession{ctx: context.Background(), state: &s}
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				s.NativeSourceTurn = header
+				var err error
+				if mode == "full" {
+					err = trial.renewOwnedSourceTurn()
+				} else {
+					err = trial.renewPhaseTailHeader(before)
+				}
+				if err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 func TestPhaseTailRunMatchesSeparateCallbacks(t *testing.T) {
 	s := phaseTailSession(t)
 	ref := *s
