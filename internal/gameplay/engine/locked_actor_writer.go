@@ -4,6 +4,8 @@ import (
 	"context"
 	"reflect"
 	"slices"
+
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 // LockedActorWriter belongs to one synchronous built-in actor transaction.
@@ -12,10 +14,11 @@ import (
 // No State passed to a callback contains an ownership marker. In particular
 // the writer does not trust the current revision, event or last publication.
 type LockedActorWriter struct {
-	base  State
-	fixed actorBranches
-	tiles actorTileJournal
-	slots schedulerSlotCertificates
+	base       State
+	fixed      actorBranches
+	tiles      actorTileJournal
+	slots      schedulerSlotCertificates
+	slotImages [rules.OriginalMaxPlayers]*NativeSourceSchedulerSlot
 }
 type actorBranches uint16
 

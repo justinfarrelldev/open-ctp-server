@@ -1,0 +1,6 @@
+- [x] Recover the closed-handler scheduler writer and tests from run `5dd5668e`; keep open callbacks on their existing copy path.
+- [x] Verify handler write sets against the selected-player scheduler (`ctpai.cpp`): matching and created-army handlers write the actor's slot, not the registry.
+- [x] Test cold, warm, aliased, non-fixed and invalid slots. Keep witnesses detached; check nil versus empty, lengths, capacities, spare goals and overlays, and signed zero.
+- [x] Exercise a real factory retaining Work across sessions and a captured Process_Squad_Changes that writes Classes before Match_Resources entry exhausts the generation. Removing the escape check or misdeclaring matching read-only makes the respective regression test fail.
+- [x] Compare PG16 controls from revision 97: accepted actors reach 101 and 105 with all eight submission hashes, both canonical hashes and all five table digests unchanged. A late refusal at revision 99 retains only the first command (revision 98); its canonical state and the same table digests also match.
+- [x] Measure the captured scheduler copy with the final storage checks: 5.32 MB / 36.9k allocations cold versus 1.19 MB / 13.0k allocations with 31 fixed Work records. Full accepted actor runs showed only small byte savings and did not establish a latency improvement.

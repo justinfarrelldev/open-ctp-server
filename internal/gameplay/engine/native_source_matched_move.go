@@ -121,7 +121,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask(successor
 	if ref != s.matchedMove.ref {
 		return ErrNativeSourceFrameUnavailable
 	}
-	trial, unchanged, err := s.closedRecordHandlerTrial(0, nil)
+	trial, unchanged, err := s.closedRecordHandlerTrial(0, nil, writeActorSlot)
 	if err != nil {
 		return err
 	}
@@ -246,7 +246,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMoveEvent() error {
 	fork := s.ownedCallbackTrial
 	if s.state != nil && s.state.NativeSourceTurn != nil && s.state.NativeSourceTurn.Events != nil && s.state.NativeSourceTurn.Events.Current != nil && s.state.NativeSourceTurn.Events.Current.Callback == NativeSourceCallbackCheckMoveOrders {
 		fork = func() (*nativeSourceResolutionSession, func() error, error) {
-			return s.closedRecordHandlerTrial(actorArmies, nil)
+			return s.closedRecordHandlerTrial(actorArmies, nil, writeActorSlot)
 		}
 	}
 	trial, unchanged, err := fork()

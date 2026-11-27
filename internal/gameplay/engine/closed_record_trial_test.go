@@ -23,7 +23,7 @@ func TestClosedRecordHandlerTrial(t *testing.T) {
 	if err = check(); err != nil {
 		t.Fatal(err)
 	}
-	next, check, err := s.closedRecordHandlerTrial(actorNations, records)
+	next, check, err := s.closedRecordHandlerTrial(actorNations, records, readSchedulerSlots)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestClosedRecordHandlerTrial(t *testing.T) {
 		t.Fatal("trace alias or unexpected refusal", err)
 	}
 	s.ctx = struct{ context.Context }{context.Background()}
-	_, check, err = s.closedRecordHandlerTrial(actorNations, records)
+	_, check, err = s.closedRecordHandlerTrial(actorNations, records, readSchedulerSlots)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestClosedRecordHandlerTrial(t *testing.T) {
 func TestClosedRecordHandlerRejectsNilRoot(t *testing.T) {
 	s := phaseTailSession(t)
 	s.state = nil
-	if _, _, err := s.closedRecordHandlerTrial(0, nil); err != ErrNativeSourceFrameUnavailable {
+	if _, _, err := s.closedRecordHandlerTrial(0, nil, readSchedulerSlots); err != ErrNativeSourceFrameUnavailable {
 		t.Fatal(err)
 	}
 	if err := s.runOpenInitialCityInterfaceEvent(); err != ErrNativeSourceFrameUnavailable {
@@ -64,7 +64,7 @@ func TestClosedRecordHandlerDoesNotInheritTileLease(t *testing.T) {
 	s := phaseTailSession(t)
 	s.state.Tiles = scopeTiles()
 	warmScopeTiles(t, s)
-	trial, _, err := s.closedRecordHandlerTrial(0, nil)
+	trial, _, err := s.closedRecordHandlerTrial(0, nil, readSchedulerSlots)
 	if err != nil {
 		t.Fatal(err)
 	}

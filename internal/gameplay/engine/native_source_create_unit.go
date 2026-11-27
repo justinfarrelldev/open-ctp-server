@@ -142,7 +142,7 @@ func nativeSourceZeroProductionInputs(state State, e NativeSourceEvent) error {
 	return ErrNativeSourceFrameUnavailable
 }
 func (s *nativeSourceResolutionSession) runNativeSourceZeroProduction() error {
-	trial, check, err := s.closedRecordHandlerTrial(actorCities, s.cityRecordSet())
+	trial, check, err := s.closedRecordHandlerTrial(actorCities, s.cityRecordSet(), readSchedulerSlots)
 	if err != nil {
 		return err
 	}
