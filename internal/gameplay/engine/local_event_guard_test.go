@@ -218,8 +218,10 @@ func (tc localEventGuardCase) runCapture(t *testing.T, raw []byte, mode string, 
 	if mode == "borrowed mutation" && (err != ErrNativeSourceFrameUnavailable || st.Generation.GeneratorVersion != "lent" || st.NativeSourceTurn != prior.NativeSourceTurn) {
 		t.Fatalf("lost mutation or published rejected trial: %v", err)
 	}
+	// The codec may populate a slot even when a later check declines the
+	// savepoint. The standalone selector's guard count is tested by overlay.
 	if (w.slotImages[0] != nil) != (locked && mode != "borrowed mutation") {
-		t.Fatalf("locked=%v: wrong scheduler codec route (%v)", locked, err)
+		t.Fatalf("locked=%v: unexpected scheduler image population (%v)", locked, err)
 	}
 	if err == nil {
 		if st.Generation.GeneratorVersion != "�" {
