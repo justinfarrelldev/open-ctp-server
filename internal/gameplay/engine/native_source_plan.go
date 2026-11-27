@@ -234,6 +234,15 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 	session.processing = true
 	defer func() { session.processing = false }()
 	ctx, state, actor, command, runtime, sources, purpose := session.ctx, session.state, session.actor, session.command, session.runtime, session.sources, session.purpose
+	// Keep the original dispatcher inputs even if a borrowed poll replaces
+	// a session field. Execution always requests a fresh locked admission.
+	requestPositiveMatchingPolicy := func() (*NativeParticipantProgressAdmission, error) {
+		admitted, err := requestNativeSourcePolicy(*state, actor, command, runtime, sources, purpose)
+		if err != nil {
+			return nil, err
+		}
+		return session.bindPositiveMatchingPolicy(state, actor, admitted)
+	}
 	var pairedPhysical nativeSourcePairedPhysical
 
 	if state.NativeSourcePreflight || state.NativeSourceTurn == nil || state.NativeSourceTurn.Events == nil {
@@ -255,13 +264,16 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				recording = prefix
 			}
 		} else if purpose == nativeParticipantExecute && prefix.resume(ctx, state, command, runtime) {
+			if prefix.positiveMatchingPolicy {
+				return requestPositiveMatchingPolicy()
+			}
 			nextFIFOAdmitted = prefix.nextFIFOAdmitted
 		}
 	}
 	for {
 		if recording != nil && !nativeCommandPrefixStep(*state) {
 			// Do not transport the private writer pointer across a factory.
-			if finishedPrivateWriter == nil && nextSchedulerHead.turn == nil {
+			if finishedPrivateWriter == nil && nextSchedulerHead.turn == nil && previousPolicyTurn == nil {
 				recording.after = exactPrefixCopy(*state)
 				recording.nextFIFOAdmitted = nextFIFOAdmitted
 			}
@@ -478,6 +490,10 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				return nil, err
 			}
 		case NativeSourceCallbackConsiderNuclearWar, NativeSourceCallbackBeginScheduler, NativeSourceCallbackDirectorReleaseScheduler, NativeSourceCallbackProcessSquadChanges, NativeSourceCallbackMatchResources:
+			// The scheduler's private run ends at its decision. Even if a
+			// non-offering cycle continues, never carry recording across it.
+			schedulerPrefix := recording
+			recording = nil
 			var decision *nativeMatchingDispatch
 			var err error
 			switch {
@@ -555,36 +571,11 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				if handled {
 					continue
 				}
-				admitted, err := requestNativeSourcePolicy(*state, actor, command, runtime, sources, purpose)
-				if err != nil {
-					return nil, err
+				if schedulerPrefix != nil && current.Kind == NativeSourceEventBeginScheduler {
+					schedulerPrefix.after = exactPrefixCopy(*state)
+					schedulerPrefix.positiveMatchingPolicy = schedulerPrefix.after != nil
 				}
-				if admitted == nil || admitted.disposition != NativeParticipantPolicyProposeBody {
-					return nil, ErrNativeSourceTurnCallbacksUnavailable
-				}
-				player, _ := playerByIDValue(*state, actor)
-				slot := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
-				if slot.Work.Matching.Batch != nil {
-					task, err := OwnNativeSourceMatchingTask(*state, actor)
-					if err != nil {
-						return nil, err
-					}
-					if admitted.origin == nil || !nativeSourceBatchProposalMatches(admitted.proposal, task, admitted.origin.scope.SourceCallback) {
-						return nil, ErrNativeSourceFrameUnavailable
-					}
-					u, ok := unitByID(*state, task.UnitID)
-					if !ok {
-						return nil, ErrNativeSourceFrameUnavailable
-					}
-					admitted.batchTask, admitted.batchFrom = task, u.TileID
-					return admitted, nil
-				}
-				if admitted.proposal != nil && admitted.proposal.Type == CommandMoveUnit {
-					if err := session.checkNativeSourceMatchedMoveOffer(admitted.proposal); err != nil {
-						return nil, err
-					}
-				}
-				return admitted, nil
+				return requestPositiveMatchingPolicy()
 			}
 			finish := session.runUnrankedMatchingCycle
 			if uninterrupted {
@@ -605,6 +596,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				return nil, err
 			}
 			if traverse {
+				recording = nil // Only the closed negotiation route belongs to this continuation.
 				err = session.runPositiveNegotiationsEvent()
 			} else {
 				err = session.runClosedNegotiationsEvent(read, fork)
@@ -940,6 +932,35 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}
+}
+
+func (s *nativeSourceResolutionSession) bindPositiveMatchingPolicy(state *State, actor string, admitted *NativeParticipantProgressAdmission) (*NativeParticipantProgressAdmission, error) {
+	if admitted == nil || admitted.disposition != NativeParticipantPolicyProposeBody {
+		return nil, ErrNativeSourceTurnCallbacksUnavailable
+	}
+	player, _ := playerByIDValue(*state, actor)
+	slot := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
+	if slot.Work.Matching.Batch != nil {
+		task, err := OwnNativeSourceMatchingTask(*state, actor)
+		if err != nil {
+			return nil, err
+		}
+		if admitted.origin == nil || !nativeSourceBatchProposalMatches(admitted.proposal, task, admitted.origin.scope.SourceCallback) {
+			return nil, ErrNativeSourceFrameUnavailable
+		}
+		u, ok := unitByID(*state, task.UnitID)
+		if !ok {
+			return nil, ErrNativeSourceFrameUnavailable
+		}
+		admitted.batchTask, admitted.batchFrom = task, u.TileID
+		return admitted, nil
+	}
+	if admitted.proposal != nil && admitted.proposal.Type == CommandMoveUnit {
+		if err := s.checkNativeSourceMatchedMoveOffer(admitted.proposal); err != nil {
+			return nil, err
+		}
+	}
+	return admitted, nil
 }
 
 func (s *nativeSourceResolutionSession) requestSourceProposalBody(task *NativeSourceProposalTask) (*NativeParticipantProgressAdmission, error) {

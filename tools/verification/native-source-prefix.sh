@@ -6,7 +6,8 @@ mode=${2:-prefix}; [[ $mode = prefix || $mode = cold ]]
 suffix=${3:-accept}; [[ $suffix = accept || $suffix = reject ]]
 out=${1:?output directory}; mkdir -p "$out"; out=$(realpath "$out")
 plan=internal/gameplay/engine/native_source_plan.go
-sed '/^		current := state.NativeSourceTurn.Events.Current$/a\        fmt.Printf("prefix-count %d %d %s\\n",state.Revision,purpose,current.Callback)' "$plan" >"$out/plan.go"
+sed -e '/} else if purpose == nativeParticipantExecute && prefix.resume(ctx, state, command, runtime) {/a\
+        fmt.Printf("prefix-hit %d matching=%t\\n", state.Revision, prefix.positiveMatchingPolicy)' -e '/^		current := state.NativeSourceTurn.Events.Current$/a\        fmt.Printf("prefix-count %d %d %s\\n",state.Revision,purpose,current.Callback)' "$plan" >"$out/plan.go"
 jq -n --arg src "$PWD/main.go" --arg probe "$(realpath "$fixture/probe.go")" --arg plan "$PWD/$plan" --arg traced "$out/plan.go" '{Replace:{($src):$probe,($plan):$traced}}' >"$out/overlay.json"
 if [[ $mode = cold ]]; then
  # Disable recording, not just the hit, for the old-path control.
@@ -42,12 +43,20 @@ done
 # Count only the batch being tested, not those later recovery submissions.
 sed '/^rejected locked suffix$/q' "$out/log" > "$out/dispatcher.log"
 grep -q '^prefix-count 99 1 begin-all-cities$' "$out/dispatcher.log"
-for step in '97 player-begin' '99 begin-all-cities' '99 begin-government'; do
+for step in '97 player-begin' '99 begin-all-cities' '99 begin-government' '99 finish-begin' '99 ai-finish-begin-turn' '99 consider-nuclear-war'; do
  read -r rev handler <<<"$step"; grep -q "^prefix-count $rev 1 $handler$" "$out/dispatcher.log"
  if grep -q "^prefix-count $rev 0 $handler$" "$out/dispatcher.log"; then [[ $mode = cold ]]; else [[ $mode = prefix ]]; fi
 done
 # The rejecting arm must also demonstrate a hit on the rejected command.
-steps=('97 country-government' '99 consider-nuclear-war'); if [[ $suffix = accept ]]; then steps+=('100 player-end'); fi
+steps=('97 country-government'); if [[ $suffix = accept ]]; then steps+=('100 player-end'); fi
 for step in "${steps[@]}"; do
  read -r rev handler <<<"$step"; grep -q "^prefix-count $rev 0 $handler$" "$out/dispatcher.log"
 done
+
+if [[ $mode = prefix ]]; then
+ [[ $(grep '^prefix-hit ' "$out/dispatcher.log") = $'prefix-hit 97 matching=false\nprefix-hit 99 matching=true' ]]
+fi
+if [[ $suffix = accept ]]; then
+ expected=57; [[ $mode = cold ]] || expected=29
+ [[ $(grep -c '^prefix-count [0-9]* 0 ' "$out/dispatcher.log") = "$expected" ]]
+fi

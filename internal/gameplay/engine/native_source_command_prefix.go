@@ -11,12 +11,13 @@ import (
 // admission. Only the outer batch prepare/apply pair sees it. Nested source
 // sessions, post-body drains and mechanical probes cannot resume it.
 type NativeCommandPrefix struct {
-	before           State
-	wireBefore       guardedWorld
-	after            *State
-	runtime          *rules.RuntimeRules
-	expected         Command
-	nextFIFOAdmitted bool
+	before                 State
+	wireBefore             guardedWorld
+	after                  *State
+	runtime                *rules.RuntimeRules
+	expected               Command
+	nextFIFOAdmitted       bool
+	positiveMatchingPolicy bool
 }
 
 // PrepareBatchNativeParticipantSource optionally retains the consecutive
@@ -31,10 +32,10 @@ func PrepareBatchNativeParticipantSource(ctx context.Context, state State, actor
 	return next, p, nil
 }
 
-// Only handlers that use their pinned world and rules and cannot invoke an
-// injected source, external installation or policy chooser belong here. The
-// science roll in BeginSupport, for example, consumes the *world's* RetailRNG.
-// Stop before running unknown entry logic (not just its eventual callback).
+// The FIFO entry and private part of these handlers read only the pinned
+// world and rules (including its RetailRNG). The dispatcher separately ends
+// recording at the negotiation route and matching decision, before a callout.
+// Stop before unknown event entry, not just its eventual callback.
 func nativeCommandPrefixStep(s State) bool {
 	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Events == nil {
 		return false
@@ -44,7 +45,9 @@ func nativeCommandPrefixStep(s State) bool {
 		return f.Current.Kind == NativeSourceEventBeginTurn && (f.Current.Callback == NativeSourceCallbackPlayerBegin || f.Current.Callback == NativeSourceCallbackPlayerStrengths)
 	}
 	if len(f.Queue) == 0 {
-		return false
+		// Only the scheduler dispatch, never a deferred EndTurn body.
+		d := s.NativeSourceTurn.Director
+		return s.NativeSourceTurn.Stage == NativeSourceStageDispatch && d != nil && d.End == nil && d.Held == nil && len(d.Queue) != 0
 	}
 	switch f.Queue[0].Kind {
 	case NativeSourceEventBeginTurn,
@@ -52,7 +55,10 @@ func nativeCommandPrefixStep(s State) bool {
 		NativeSourceEventBeginAllCities, NativeSourceEventCityPreProduction, NativeSourceEventBeginProduction, NativeSourceEventCityBegin, NativeSourceEventBuildFront,
 		NativeSourceEventBeginSupport, NativeSourceEventBeginImprovements, NativeSourceEventUnitVision, NativeSourceEventCityVision,
 		NativeSourceEventBeginAgreements, NativeSourceEventResetMovement, NativeSourceEventAttemptRevolt, NativeSourceEventBeginEndGame,
-		NativeSourceEventBeginUnit, NativeSourceEventBeginArmy, NativeSourceEventBeginGovernment:
+		NativeSourceEventBeginUnit, NativeSourceEventBeginArmy, NativeSourceEventBeginGovernment,
+		NativeSourceEventFinishBegin, NativeSourceEventComputeMotivations, NativeSourceEventFinishBuildPhase,
+		NativeSourceEventStartNegotiations, NativeSourceEventStartMovePhase, NativeSourceEventAIFinishBegin,
+		NativeSourceEventBeginScheduler:
 		return true
 	}
 	return false

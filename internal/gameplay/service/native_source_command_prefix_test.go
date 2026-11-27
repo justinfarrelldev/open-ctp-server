@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
@@ -106,6 +107,113 @@ func TestCapturedCommandPrefixUsesActualPolicyAfterCAS(t *testing.T) {
 					firstErr = err.Error()
 				} else if firstErr != err.Error() {
 					t.Fatal("different first error", firstErr, err)
+				}
+			}
+		})
+	}
+}
+
+// Start at the retained rev97 game, not a manufactured MatchResources frame.
+// The first two ordinary policy bodies establish the input to the long run.
+func TestCapturedCommandPrefixMatchingChooser(t *testing.T) {
+	path := os.Getenv("CTP_NATIVE_BATCH_CAPTURE")
+	if path == "" {
+		t.Skip("requires rev97 established-ai capture")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := engine.DecodeCanonicalStateJSON(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.Revision != 97 {
+		t.Skip("requires rev97 established-ai capture")
+	}
+	ctx := context.Background()
+	svc, _ := newMockService(t)
+	actor := state.Phase.ActivePlayerOrder[state.Phase.ActivePlayerIndex]
+	sources := svc.sources
+	sources.VerifyAIEvidence = func(engine.AIEvidenceRequest) error { return nil }
+	for revision := 97; revision < 99; revision++ {
+		_, cmd, err := engine.PrepareNativeParticipantSource(ctx, state, actor, nativeParticipantSources(ctx, state, sources))
+		if err != nil || cmd == nil || cmd.Type != engine.CommandSetSocialPolicy {
+			t.Fatal("missing opening economic policy", err)
+		}
+		state, err = visibility.Update(state)
+		if err != nil {
+			t.Fatal(err)
+		}
+		next, _, _, err := engine.ApplyProjectedNativeCommand(ctx, state, *cmd, state.Rules, sources, nil, projectedNativePolicy(ctx, state))
+		if err != nil {
+			t.Fatal(err)
+		}
+		state, err = visibility.UpdateAfterCommand(state, next, cmd.Type)
+		if err != nil || state.Revision != int64(revision+1) {
+			t.Fatal("opening policy revision", state.Revision, err)
+		}
+	}
+	planning := nativeParticipantSources(ctx, state, sources)
+	_, cmd, err := engine.PrepareNativeParticipantSource(ctx, state, actor, planning)
+	if err != nil || cmd == nil || cmd.Type != engine.CommandMoveUnit {
+		t.Fatal("expected matching move", err)
+	}
+	_, prefix, err := engine.PrepareBatchNativeParticipantSource(ctx, state, actor, planning)
+	if err != nil || prefix == nil {
+		t.Fatal("missing matching prefix", err)
+	}
+	for _, mode := range []string{"exact", "changed-fog", "borrowed", "canceled"} {
+		t.Run(mode, func(t *testing.T) {
+			root := state
+			var poll context.Context = ctx
+			switch mode {
+			case "changed-fog":
+				root.Fog = nil
+				root, err = visibility.Update(root)
+				if err != nil || reflect.DeepEqual(root.Fog, state.Fog) {
+					t.Fatal("expected different fog", err)
+				}
+			case "borrowed":
+				var cancel context.CancelFunc
+				poll, cancel = context.WithCancel(ctx)
+				defer cancel()
+			case "canceled":
+				var cancel context.CancelFunc
+				poll, cancel = context.WithCancel(ctx)
+				cancel()
+			}
+			var first engine.State
+			for _, hint := range []*engine.NativeCommandPrefix{nil, prefix, prefix} {
+				calls := 0
+				chooser := func(actual engine.State, req engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+					calls++
+					if req.SourceCallback.Callback != engine.NativeSourceCallbackMatchResources || req.IsNativeSourceReadPlan() {
+						t.Fatal("wrong matching boundary")
+					}
+					if hint == nil {
+						first, err = engine.CloneCanonicalState(actual)
+						if err != nil {
+							t.Fatal(err)
+						}
+					} else if !reflect.DeepEqual(first, actual) {
+						t.Fatal("locked matching world differs from cold")
+					}
+					// A rejecting chooser may write the projected graph. The next
+					// attempt with the same hint must see the original tile.
+					actual.Tiles[0].Pollution++
+					// A different policy wins under lock. The planner cannot authorize its move.
+					return engine.NewNativePolicyDecision(req, engine.NativeParticipantPolicyProposeBody, &engine.NativeParticipantPolicyBody{Type: cmd.Type, Payload: cmd.Payload, CommandID: "different-locked-body", Work: cmd.AI})
+				}
+				_, _, _, err := engine.ApplyProjectedNativeCommand(poll, root, *cmd, root.Rules, sources, hint, chooser)
+				if mode == "canceled" {
+					if calls != 0 || !errors.Is(err, context.Canceled) {
+						t.Fatal(calls, err)
+					}
+					continue
+				}
+				if calls != 1 || err == nil || !strings.Contains(err.Error(), "actual source body differs from original submission") {
+					t.Fatal(calls, err)
 				}
 			}
 		})
