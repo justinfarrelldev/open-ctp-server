@@ -57,6 +57,10 @@ func (b *nativeExploreBids) route(order MovementOrder) (*preparedMovementRoute, 
 	return &target, true
 }
 func (b *nativeExploreBids) step(goal NativeSourceGoal, armyID string) (Tile, bool, error) {
+	return b.explore(goal, armyID, false)
+}
+
+func (b *nativeExploreBids) explore(goal NativeSourceGoal, armyID string, reachabilityOnly bool) (Tile, bool, error) {
 	state := *b.state
 	ctx, actor, r := b.ctx, b.actor, b.runtime
 	if err := ctx.Err(); err != nil {
@@ -79,7 +83,9 @@ func (b *nativeExploreBids) step(goal NativeSourceGoal, armyID string) (Tile, bo
 	if !known {
 		return Tile{}, false, nil
 	}
-	return nativeSourceExplorePreparedStep(ctx, route)
+	// A bid scores distance to the goal, not the preferred first leg. Never
+	// use the shortcut for another owner's unit or ambiguous input geometry.
+	return nativeSourceExplorePrepared(ctx, route, reachabilityOnly && unit.OwnerID == actor && route.exploreGeometry(ctx) != nil)
 }
 
 // Pure search over one owned prepared observation; neither routes nor retained
@@ -113,10 +119,10 @@ func nativeSourceExplorePrepared(ctx context.Context, route *preparedMovementRou
 	if !present {
 		return Tile{}, false, ErrNativeSourceFrameUnavailable
 	}
-	// A historical bid needs only a yes/no. Once one valid prefix exists,
+	// A bid needs only a yes/no. Once one valid prefix exists,
 	// preference cannot change that result: every replacement is subject to
 	// the same ownership and movement checks. This shortcut never chooses a
-	// physical move and only executes within an immutable background replay.
+	// physical move and only executes within an uninterrupted observation.
 	if reachabilityOnly && ctx == context.Background() {
 		if admitted, err := route.exploreStepAllowed(ctx, *unit, step); err == nil && admitted {
 			return step, true, nil
@@ -304,7 +310,7 @@ func (b *nativeExploreBids) bid(goal NativeSourceGoal, squad retail.AllocationSq
 	if goal.Evaluation == nil || goal.Evaluation.Explore == nil || len(squad.Agents) != 1 || squad.Agents[0].Dead || !squad.Agents[0].Executable || squad.Agents[0].Class&definition.RequiredClass == 0 {
 		return bid, fresh, nil
 	}
-	_, known, err := b.step(goal, squad.ID)
+	_, known, err := b.explore(goal, squad.ID, true)
 	if err != nil || !known {
 		return bid, fresh, err
 	}

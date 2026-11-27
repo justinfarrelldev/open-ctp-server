@@ -40,10 +40,8 @@ func hugeExploreBids(t testing.TB, ctx context.Context) nativeExploreBids {
 	return nativeExploreBids{ctx: ctx, state: &s, actor: "own", runtime: r}
 }
 
-func BenchmarkHugeCancellableExploreBids(b *testing.B) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	template := hugeExploreBids(b, ctx)
+func exploreBidStrategy(b testing.TB) *rules.OriginalAIEffectiveRecord {
+	b.Helper()
 	files := map[string][]byte{}
 	for _, name := range rules.OriginalAIFilenames() {
 		files[name] = []byte("ROOT {}")
@@ -61,6 +59,39 @@ func BenchmarkHugeCancellableExploreBids(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
+	return strategy
+}
+
+func TestLiveExploreBidReachability(t *testing.T) {
+	var wantBid retail.AllocationBid
+	var wantStrength retail.AllocationStrength
+	for _, mode := range []string{"borrowed", "owned"} {
+		t.Run(mode, func(t *testing.T) {
+			var ctx context.Context = context.Background()
+			if mode == "borrowed" {
+				ctx = struct{ context.Context }{ctx}
+			}
+			bids := hugeExploreBids(t, ctx)
+			squad := retail.AllocationSquad{ID: "army", Agents: []retail.AllocationAgent{{ID: "army", Class: retail.ClassExplore, Executable: true}}}
+			goal := NativeSourceGoal{X: 6, TypeID: "GOAL_EXPLORE", Evaluation: &NativeSourceGoalEvaluation{Explore: &NativeSourceExploreDecision{Priority: 100}}}
+			bid, strength, err := bids.bid(goal, squad, goalpolicy.OriginalGoalPolicy{RequiredClass: retail.ClassExplore}, exploreBidStrategy(t))
+			if err != nil || bid.Value == retail.BadUtility || strength.Strength.Agents != 1 {
+				t.Fatal(bid, strength, err)
+			}
+			if mode == "borrowed" {
+				wantBid, wantStrength = bid, strength
+			} else if wantBid.AgentID != "" && (bid != wantBid || strength != wantStrength) {
+				t.Fatal("different bid from full movement preference", bid, strength, wantBid, wantStrength)
+			}
+		})
+	}
+}
+
+func BenchmarkHugeCancellableExploreBids(b *testing.B) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	template := hugeExploreBids(b, ctx)
+	strategy := exploreBidStrategy(b)
 	squad := retail.AllocationSquad{ID: "army", Agents: []retail.AllocationAgent{{ID: "army", Class: retail.ClassExplore, Executable: true}}}
 	policy := goalpolicy.OriginalGoalPolicy{RequiredClass: retail.ClassExplore}
 	goal := NativeSourceGoal{TypeID: "GOAL_EXPLORE", Evaluation: &NativeSourceGoalEvaluation{Explore: &NativeSourceExploreDecision{Priority: 100}}}
