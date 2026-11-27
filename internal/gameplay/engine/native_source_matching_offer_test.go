@@ -59,7 +59,7 @@ func TestOwnedMatchingStrategicOffer(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var reference *NativeParticipantProgressAdmission
 			var referenceState *State
-			for _, owned := range []bool{false, true} {
+			for _, path := range []string{"guarded", "owned successor", "locked probe"} {
 				s := *base
 				world, err := copyOwnedStateFields(*base.state)
 				if err != nil {
@@ -92,12 +92,15 @@ func TestOwnedMatchingStrategicOffer(t *testing.T) {
 					return &NativeParticipantProgressAdmission{origin: r.origin, disposition: NativeParticipantPolicyProposeBody, proposal: &cmd}, nil
 				}
 				finish := s.runUnrankedMatchingCycle
-				if owned {
+				switch path {
+				case "owned successor":
 					finish = s.finishOwnedMatchingDecision
+				case "locked probe":
+					s.sources.actorWriter = new(LockedActorWriter)
 				}
 				got, err := finish()
 				if !errors.Is(err, tc.wantErr) || calls != 1 || world.NativeSourceTurn != old {
-					t.Fatalf("owned=%t calls=%d err=%v turn changed=%t", owned, calls, err, world.NativeSourceTurn != old)
+					t.Fatalf("%s: calls=%d err=%v turn changed=%t", path, calls, err, world.NativeSourceTurn != old)
 				}
 				if tc.wantErr == nil {
 					if got == nil || got.strategicOpportunity == nil {
@@ -106,7 +109,7 @@ func TestOwnedMatchingStrategicOffer(t *testing.T) {
 				} else if got != nil {
 					t.Fatal("unexpected admission on error")
 				}
-				if !owned {
+				if path == "guarded" {
 					reference, referenceState = got, &world
 				} else if !reflect.DeepEqual(got, reference) || !reflect.DeepEqual(world, *referenceState) {
 					t.Fatal("admission or published state differs from guarded callback")

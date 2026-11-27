@@ -164,8 +164,12 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycle() (*NativeParti
 	// The ordinary final cycle updates idle armies, domestic rush/Gaia, and the
 	// scheduler. Combat, bombard and refuel continuations have wider writes.
 	if s.combat == nil && !s.strategicComplete && s.refuelMove.ref.Callback == "" && s.bombardOrder.ref.Callback == "" {
+		const writes = actorArmies | actorCities | actorNations
+		if trial := s.closedFinalMatchingProbe(writes); trial != nil {
+			return s.finishMatchingProbe(trial)
+		}
 		fork = func() (*nativeSourceResolutionSession, func() error, error) {
-			return s.actorCallbackTrial(actorArmies | actorCities | actorNations)
+			return s.actorCallbackTrial(writes)
 		}
 	}
 	trial, unchanged, err := fork()
@@ -187,6 +191,21 @@ func (s *nativeSourceResolutionSession) runUnrankedMatchingCycle() (*NativeParti
 	s.refuelMove = trial.refuelMove
 	s.bombardOrder = trial.bombardOrder
 	return nil, nil
+}
+
+// The ordinary last cycle may discover an offer, but only queues events while
+// processing. Probe without caller sources; an offer still reopens the real
+// root before the factory runs. Non-final cycles keep their original trial.
+func (s *nativeSourceResolutionSession) closedFinalMatchingProbe(writes actorBranches) *nativeSourceResolutionSession {
+	if !s.canUseActorSavepoint() || s.sources.actorWriter.tiles.escaped {
+		return nil
+	}
+	cur := s.state.NativeSourceTurn.Events.Current
+	cycles, err := nativeSourceMatchingCycles(s.runtime)
+	if err != nil || cur == nil || cur.Kind != NativeSourceEventProcessMatches || cur.Callback != NativeSourceCallbackMatchResources || cur.Actor != s.actor || cur.MatchCycle != cycles-1 {
+		return nil
+	}
+	return s.localRecordTrial(writes, nil)
 }
 
 // A probe is not a proposal: bind the factory to the actual callback root,

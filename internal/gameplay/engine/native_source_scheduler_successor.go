@@ -101,21 +101,25 @@ func (s *nativeSourceResolutionSession) forkSchedulerSuccessorWithMoveCodec(writ
 // enter the original whole-world guard BEFORE invoking that factory.
 func (s *nativeSourceResolutionSession) finishOwnedMatchingDecision() (*NativeParticipantProgressAdmission, error) {
 	if trial := s.forkSchedulerSuccessor(finalMatchingWrites); trial != nil {
-		offer, err := trial.runUnrankedMatchingCycleInTrial()
-		if err != nil {
-			return nil, err
-		}
-		if !offer {
-			*s.state = *trial.state
-			return nil, nil
-		}
-		_, unchanged, err := s.ownedCallbackTrial()
-		if err != nil {
-			return nil, err
-		}
-		return s.requestGuardedMatchingOffer(unchanged)
+		return s.finishMatchingProbe(trial)
 	}
 	return s.runUnrankedMatchingCycle()
+}
+
+func (s *nativeSourceResolutionSession) finishMatchingProbe(trial *nativeSourceResolutionSession) (*NativeParticipantProgressAdmission, error) {
+	offer, err := trial.runUnrankedMatchingCycleInTrial()
+	if err != nil {
+		return nil, err
+	}
+	if !offer {
+		*s.state = *trial.state
+		return nil, nil
+	}
+	_, unchanged, err := s.ownedCallbackTrial()
+	if err != nil {
+		return nil, err
+	}
+	return s.requestGuardedMatchingOffer(unchanged)
 }
 
 func (s *nativeSourceResolutionSession) clearOwnedMatchingDecision() (bool, error) {

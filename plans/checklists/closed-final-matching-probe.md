@@ -1,0 +1,7 @@
+# Final matching probe on a locked writer
+
+- [x] Locate the actual guarded probes: PG97→105 reaches the final (sixth) MatchResources cycle twice with a private writer, an observation trace and an unescaped tile journal.
+- [x] Capture-backed red: the locked rev99 probe failed to use private slot records. Green: the probe publishes the same state as the ordinary one without changing its predecessor. Escaped and borrowed sessions stay guarded.
+- [x] Run the closed final computation without caller sources on a detached army/city/nation and event savepoint. Discard an offering trial and guard the original root. The positive escort factory runs once; the locked mutant that only rechecked roots accepted an unrelated tile mutation. Acceptance, wrong proposal, factory error and cancellation match guarded behavior.
+- [x] The accepted pair selected both closed final probes (rev99/103, cycle 5) and neither yielded. All eight command hashes, rev101/105, SQL 31/30 and four ordered histories matched. This measurement preceded narrowing the guard to the final cycle only. Refusing the completed rev99 probe on the final code and control gave the same single rev98 policy, 32 SQL calls and all four row sets. Focused race passed; no whole-turn timing claimed.
+- [x] Review `ba643457` found no correctness issue; the new default fixture proves the last cycle qualifies but the penultimate does not. Removing only the cycle predicate fails the test. See `.git/verification/huge-seven/closed-unranked-final/`.
