@@ -82,10 +82,16 @@ func (s *BatchStateSnapshot) PublicationWorldFrom(base *BatchStateSnapshot) (*st
 	// Restore validates the stored member order, not the producer's input order.
 	// Admit the private storage graph only at publication; local reads keep
 	// their existing input-clone semantics even if restore would fail.
-	if err := ValidateState(*s.publicationState); err != nil {
-		return world, nil, nil
+	if !s.publicationAlreadyAdmitted() {
+		if err := ValidateState(*s.publicationState); err != nil {
+			return world, nil, nil
+		}
 	}
 	return world, &PublishedBatchSnapshot{slotRecords: s.publishedSlotRecords(world), state: *s.publicationState, world: *world, sections: s.sections, sorts: s.sorts}, nil
+}
+
+func (s *BatchStateSnapshot) publicationAlreadyAdmitted() bool {
+	return s.validated != nil && s.publicationState != nil && sameValidationWorld(*s.validated, *s.publicationState)
 }
 
 // Keep only the independent storage records from the published World, never
@@ -118,5 +124,9 @@ func (p *PublishedBatchSnapshot) Frontier() *BatchStateSnapshot {
 	if p == nil || p.world.Size() == 0 {
 		return nil
 	}
-	return &BatchStateSnapshot{slotRecords: p.slotRecords, state: p.state, published: &p.world, sections: p.sections, sorts: p.sorts}
+	// PublicationWorldFrom validated this immutable storage representation,
+	// not the producer's potentially different local codec image.
+	frontier := &BatchStateSnapshot{slotRecords: p.slotRecords, state: p.state, published: &p.world, sections: p.sections, sorts: p.sorts}
+	frontier.validated = &p.state
+	return frontier
 }

@@ -13,6 +13,9 @@ import (
 // BatchStateSnapshot owns both representations. A read normalizes fields
 // (including invalid UTF-8) and must not be used to recreate storage bytes.
 type BatchStateSnapshot struct {
+	// Only the exact privately owned image that passed pure state validation.
+	// A byte stream, slot index or successful decode alone is not this proof.
+	validated        *State
 	slotRecords      []*stateparts.SlotWire
 	sorts            sortFields
 	sections         map[string]*stateparts.Section
@@ -167,6 +170,13 @@ func prepareBatchStateSnapshot(state State, journal *batchPassWireJournal) (*Bat
 	// Local reads reproduce CloneCanonicalState(input); publication reads must
 	// instead reproduce a decode of the normalized storage representation.
 	s.publicationState = batchPublicationState(state, normalized, s.state, publication, s.sections)
+	// validateCanonicalInput admitted the caller's world before either copy.
+	// Validation reads slice elements, not backing capacity. Unlike a codec
+	// or writer receipt this may survive a change in capacity, but never a
+	// reordered member, repaired string, omission or signed zero.
+	if publication != nil && sameValidationWorld(state, s.state) {
+		s.validated = &s.state
+	}
 	return s, nil
 }
 

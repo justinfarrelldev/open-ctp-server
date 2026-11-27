@@ -9,11 +9,12 @@ import "reflect"
 // writer must pass them through the ordinary State field codecs before use.
 type lockedPlanningFork struct {
 	root, writer State
+	validated    *State
 	delta        []int
 }
 
 func (s *BatchStateSnapshot) planningFork(read State) *lockedPlanningFork {
-	f := &lockedPlanningFork{root: read, writer: read}
+	f := &lockedPlanningFork{root: read, writer: read, validated: s.validated}
 	root, snapshot := reflect.ValueOf(&f.root).Elem(), reflect.ValueOf(s.state)
 	for _, field := range batchFields {
 		i := field.index
@@ -32,9 +33,18 @@ func (s *BatchStateSnapshot) planningFork(read State) *lockedPlanningFork {
 	return f
 }
 
+// The locked fork rebound every fixed field to the immutable snapshot. A
+// changed field, including a raw capacity mismatch, keeps the original cold
+// validation. Never transfer admission across normalization or to a command.
+func (f *lockedPlanningFork) hasAdmittedInput() bool {
+	return f.validated != nil && len(f.delta) == 0 && sameValidationWorld(f.root, *f.validated)
+}
+
 func (f *lockedPlanningFork) trial() (State, error) {
-	if err := ValidateState(f.root); err != nil {
-		return State{}, err
+	if !f.hasAdmittedInput() {
+		if err := ValidateState(f.root); err != nil {
+			return State{}, err
+		}
 	}
 	next := f.writer
 	if len(f.delta) != 0 {
