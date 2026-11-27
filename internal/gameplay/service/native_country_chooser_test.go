@@ -41,7 +41,7 @@ func countryPG97(t testing.TB) engine.State {
 	if e != nil {
 		t.Fatal(e)
 	}
-	s := decodeSliderState(t, raw)
+	s := decodeNativeFixtureState(t, raw)
 	if s.Revision != 97 {
 		t.Fatal("expected PG97")
 	}
@@ -235,7 +235,7 @@ func TestCountryChooserInputs(t *testing.T) {
 	}
 	for _, kind := range []engine.NativeSourceCallbackKind{engine.NativeSourceCallbackGovernment, engine.NativeSourceCallbackResearch} {
 		t.Run(string(kind), func(t *testing.T) {
-			s := decodeSliderState(t, raw)
+			s := decodeNativeFixtureState(t, raw)
 			h := s.NativeSourceTurn.Events.Current
 			h.Callback = kind
 			phase := engine.NativeParticipantPhaseResearch
