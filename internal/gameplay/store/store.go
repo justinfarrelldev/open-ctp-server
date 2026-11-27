@@ -154,6 +154,7 @@ type RulesetPin struct {
 
 // Aggregate is the one mutable gameplay authority per game.
 type Aggregate struct {
+	coldRows           bool // cold normalized restore; never authorizes a typed frontier
 	published          *stateparts.World
 	GameID             int64
 	StateSchemaVersion int

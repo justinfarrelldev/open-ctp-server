@@ -313,6 +313,11 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	var nextJSON []byte
 	var frontier *engine.BatchStateSnapshot
 	publishedPass := s.batch == nil && controller == engine.ControllerHuman && request.Type == engine.CommandPass && aggregate.HasPublishedWorld()
+	// On a cold pass, start publishing only for the native sequential actor
+	// loop. Other games keep their existing admission and storage contract.
+	if aggregate.ColdRowRestore() && (next.NativeSourceTurn == nil || next.Phase.Mode != "sequential" || next.AIControl == nil) {
+		publishedPass = false
+	}
 	var publishedBody *stateparts.World
 	var publishedSnapshot *engine.PublishedBatchSnapshot
 	if s.batch == nil && !publishedPass {
@@ -323,6 +328,10 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		frontier, err = s.batch.snapshots.Prepare(next)
 	} else {
 		frontier, err = engine.PrepareBatchStateSnapshot(next)
+		if err != nil && aggregate.ColdRowRestore() { // Only the original canonical encoder is required on a cold pass.
+			publishedPass = false
+			nextJSON, err = engine.CanonicalStateJSON(next)
+		}
 	}
 	if err != nil {
 		return Result{}, fmt.Errorf("encoding gameplay state: %w", err)

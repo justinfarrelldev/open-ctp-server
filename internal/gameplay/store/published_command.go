@@ -9,7 +9,10 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/stateparts"
 )
 
-// HasPublishedWorld reports a token-verified indexed world on a locked read.
+// ColdRowRestore reports a fresh normalized read, as opposed to a token hit.
+func (a Aggregate) ColdRowRestore() bool { return a.coldRows }
+
+// HasPublishedWorld reports an indexed world bound to the locked base.
 func (a Aggregate) HasPublishedWorld() bool { return a.published != nil }
 
 // PersistPublishedCommand writes a single admitted successor from the same

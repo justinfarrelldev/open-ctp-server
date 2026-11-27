@@ -7,7 +7,11 @@ import (
 
 // Join reconstructs a complete canonical document and rejects missing,
 // duplicate or unreferenced entities. A known-empty array stays [] not null.
-func Join(d Document) ([]byte, error) {
+func Join(d Document) ([]byte, error) { return joinRows(d, json.Marshal) }
+
+type encodeContainer func(any) ([]byte, error)
+
+func joinRows(d Document, encode encodeContainer) ([]byte, error) {
 	root := map[string]json.RawMessage{}
 	used := map[Key]bool{}
 	for k, v := range d {
@@ -36,9 +40,9 @@ func Join(d Document) ([]byte, error) {
 		var value json.RawMessage
 		var err error
 		if k.Section == sourceTurnSection {
-			value, err = joinSchedulerSlots(keys, items)
+			value, err = joinSchedulerSlots(keys, items, encode)
 		} else {
-			value, err = json.Marshal(items)
+			value, err = encode(items)
 		}
 		if err != nil {
 			return nil, err
@@ -48,5 +52,5 @@ func Join(d Document) ([]byte, error) {
 	if len(used) != len(d) {
 		return nil, fmt.Errorf("unreferenced state member")
 	}
-	return json.Marshal(root)
+	return encode(root)
 }

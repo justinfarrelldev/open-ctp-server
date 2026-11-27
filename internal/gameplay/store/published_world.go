@@ -38,7 +38,7 @@ func (w *PublishedWorld) LoadPassForUpdate(ctx context.Context, tx *sqlx.Tx, gam
 	w.mu.Lock()
 	candidate := w.canonical != nil && w.gameID == gameID
 	w.mu.Unlock()
-	if !candidate {
+	if tx == nil || gameID <= 0 || !candidate && tx.DriverName() != "postgres" {
 		return LoadAggregateForUpdate(tx, gameID)
 	}
 	return w.LoadForUpdate(ctx, tx, gameID)
@@ -76,7 +76,7 @@ func (w *PublishedWorld) LoadBatchForUpdate(ctx context.Context, tx *sqlx.Tx, ga
 	}
 	w.mu.Unlock()
 	if canonical == nil {
-		a, err := loadAggregate(contextualAggregateGetter{ctx: ctx, db: tx}, selectAggregateForUpdateQuery, gameID)
+		a, err := loadLockedWorld(ctx, tx, gameID)
 		return a, false, err
 	}
 	a := Aggregate{GameID: gameID, published: canonical}

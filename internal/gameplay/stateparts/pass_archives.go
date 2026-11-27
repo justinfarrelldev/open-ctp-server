@@ -113,6 +113,9 @@ var errPassArchive = errors.New("invalid scheduler pass archive")
 // Consume one slot group from an ordered manifest. Check lengths against
 // the remaining rows before negation, indexing, slicing or allocation.
 func joinPassArchives(slot int, keys []string, values []json.RawMessage) (json.RawMessage, int, error) {
+	return joinPassArchivesWith(slot, keys, values, json.Marshal)
+}
+func joinPassArchivesWith(slot int, keys []string, values []json.RawMessage, encode encodeContainer) (json.RawMessage, int, error) {
 	if len(keys) == 0 || len(values) != len(keys) || keys[0] != archiveSlotKey(slot) {
 		return nil, 0, errPassArchive
 	}
@@ -159,7 +162,7 @@ func joinPassArchives(slot int, keys []string, values []json.RawMessage) (json.R
 			if _, exists := work[f.history]; exists {
 				return nil, 0, errPassArchive
 			}
-			work[f.history], err = json.Marshal(rows)
+			work[f.history], err = encode(rows)
 			if err != nil {
 				return nil, 0, err
 			}
@@ -169,10 +172,10 @@ func joinPassArchives(slot int, keys []string, values []json.RawMessage) (json.R
 		return nil, 0, errPassArchive
 	}
 	var err error
-	body["work"], err = json.Marshal(work)
+	body["work"], err = encode(work)
 	if err != nil {
 		return nil, 0, err
 	}
-	out, err := json.Marshal(body)
+	out, err := encode(body)
 	return out, pos, err
 }

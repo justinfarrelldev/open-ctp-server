@@ -60,15 +60,18 @@ func splitSchedulerSlots(d Document, value json.RawMessage) (bool, error) {
 }
 
 func marshalTurnWithScheduler(turn, scheduler map[string]json.RawMessage) (json.RawMessage, error) {
-	s, err := json.Marshal(scheduler)
+	return encodeTurnWithScheduler(turn, scheduler, json.Marshal)
+}
+func encodeTurnWithScheduler(turn, scheduler map[string]json.RawMessage, encode encodeContainer) (json.RawMessage, error) {
+	s, err := encode(scheduler)
 	if err != nil {
 		return nil, err
 	}
 	turn["scheduler"] = s
-	return json.Marshal(turn)
+	return encode(turn)
 }
 
-func joinSchedulerSlots(keys []string, items []json.RawMessage) (json.RawMessage, error) {
+func joinSchedulerSlots(keys []string, items []json.RawMessage, encode encodeContainer) (json.RawMessage, error) {
 	if len(items) == 0 || len(keys) != len(items) || keys[0] != "header" {
 		return nil, fmt.Errorf("missing scheduler header")
 	}
@@ -90,7 +93,7 @@ func joinSchedulerSlots(keys []string, items []json.RawMessage) (json.RawMessage
 			rows = append(rows, items[pos])
 			pos++
 		case archiveSlotKey(i):
-			row, n, err := joinPassArchives(i, keys[pos:], items[pos:])
+			row, n, err := joinPassArchivesWith(i, keys[pos:], items[pos:], encode)
 			if err != nil {
 				return nil, err
 			}
@@ -100,12 +103,12 @@ func joinSchedulerSlots(keys []string, items []json.RawMessage) (json.RawMessage
 			return nil, fmt.Errorf("invalid scheduler slot %d", i)
 		}
 	}
-	slots, err := json.Marshal(rows)
+	slots, err := encode(rows)
 	if err != nil {
 		return nil, err
 	}
 	scheduler["slots"] = slots
-	return marshalTurnWithScheduler(turn, scheduler)
+	return encodeTurnWithScheduler(turn, scheduler, encode)
 }
 
 // SchedulerSection takes the actual encoded slots and a small encoded turn in
