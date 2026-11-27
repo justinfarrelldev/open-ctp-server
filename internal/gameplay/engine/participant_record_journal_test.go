@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"encoding/json"
 	"math"
 	"testing"
 
@@ -123,15 +124,63 @@ func TestParticipantStorageSlotRequiresExactOwnedRecords(t *testing.T) {
 	base.sealSlotRecords([]*stateparts.SlotWire{record}, src)
 	p := participantPublication{base: &base}
 	incoming := &src.Scheduler.Slots[0]
-	if p.previousSlot(0, incoming) != record {
+	if p.priorSlot(0).complete(incoming) != record {
 		t.Fatal("detached record missed")
 	}
 	*incoming.Goals[0].SettlementValue = math.Copysign(0, -1)
-	if p.previousSlot(0, incoming) != nil {
+	if p.priorSlot(0).complete(incoming) != nil {
 		t.Fatal("lost sign of zero")
 	}
 	base.sealSlotRecords([]*stateparts.SlotWire{record}, src)
 	if base.slotRecords[0] != nil {
 		t.Fatal("sealed a record different from the local read")
+	}
+}
+
+func TestParticipantCarriesOnlySameArchivedStorage(t *testing.T) {
+	row := archiveMatchingWriter(&NativeSourceMatchingPass{Digest: "same", Checkpoint: freezePassCheckpoint([]byte("row"))})
+	human := mustArchiveSort(t, &NativeSourceHumanSort{Checkpoint: freezePassCheckpoint([]byte("kernel")), Provenance: bidInputsFixture(nil, nil).provenance})
+	work := &NativeSourceSchedulerWork{MatchingHistory: matchingHistory{row, nil}, HumanSortHistory: []*ArchivedHumanSort{human, nil}}
+	slot := NativeSourceSchedulerSlot{Work: work}
+	base := &BatchStateSnapshot{state: State{NativeSourceTurn: &NativeSourceTurnState{Scheduler: &NativeSourceSchedulerState{Slots: []NativeSourceSchedulerSlot{slot}}}}}
+	encode := func(base *BatchStateSnapshot, in NativeSourceSchedulerSlot) *stateparts.SlotWire {
+		j := newBatchPassWireJournal(nil)
+		j.publication = &participantPublication{base: base}
+		j.slotRecords = make([]*stateparts.SlotWire, 1)
+		if _, err := j.encodeStorageSlot(0, &in); err != nil {
+			t.Fatal(err)
+		}
+		return j.slotRecords[0]
+	}
+	first := encode(nil, slot)
+	base.slotRecords = []*stateparts.SlotWire{first}
+	old := first.HistoryPass("matching_history", 0)
+	if old == (stateparts.SlotPass{}) {
+		t.Fatal("missing storage pass")
+	}
+	next := *work
+	next.MatchingHistory = matchingHistory{&ArchivedMatchingPass{record: row.record}, nil}
+	next.HumanSortHistory = cloneArchivedSorts(work.HumanSortHistory)
+	slot.Work = &next
+	slot.Goals = []NativeSourceGoal{}
+	same := encode(base, slot)
+	if same == first || same.HistoryPass("matching_history", 0) != old || same.HistoryPass("human_sort_history", 0) != first.HistoryPass("human_sort_history", 0) {
+		t.Fatal("changed shell lost immutable pass")
+	}
+	next.MatchingHistory[0] = archiveMatchingWriter(&NativeSourceMatchingPass{Digest: "same", Checkpoint: freezePassCheckpoint([]byte("different"))})
+	if encode(base, slot).HistoryPass("matching_history", 0) == old {
+		t.Fatal("digest is not storage identity")
+	}
+	// An unrelated late codec failure still aborts the candidate, with the
+	// ordinary writer's first error, even after retained rows and null entries.
+	n := math.NaN()
+	slot.Goals = []NativeSourceGoal{{SettlementValue: &n}}
+	j := newBatchPassWireJournal(nil)
+	j.publication = &participantPublication{base: base}
+	j.slotRecords = make([]*stateparts.SlotWire, 1)
+	_, got := j.encodeStorageSlot(0, &slot)
+	_, want := json.Marshal(&slot)
+	if got == nil || want == nil || got.Error() != want.Error() || j.slotRecords[0] != nil {
+		t.Fatalf("late failure: got %v, want %v", got, want)
 	}
 }

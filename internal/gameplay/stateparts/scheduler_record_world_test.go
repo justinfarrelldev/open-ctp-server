@@ -40,7 +40,7 @@ func TestPublishedSlotRecordOwnsDurableRows(t *testing.T) {
 	row[2] = 'X'
 	b := build(saved, "2")
 	key := Key{sourceTurnSection, "pass:0:m:0"}
-	if &a.schedulerRows[key].JSON[0] != &b.schedulerRows[key].JSON[0] {
+	if &a.schedulerDocument()[key].JSON[0] != &b.schedulerDocument()[key].JSON[0] {
 		t.Fatal("copied retained pass")
 	}
 	if !bytes.Contains(b.Bytes(), []byte(`"old":1`)) || !b.ValidJSON() || b.Size() != len(b.Bytes()) {

@@ -27,10 +27,10 @@ func TestArchivedWireRetainsIndependentFragments(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if p := Diff(d, w.schedulerRows); len(p.Set)+len(p.Delete) != 0 {
+	if p := Diff(d, w.schedulerDocument()); len(p.Set)+len(p.Delete) != 0 {
 		t.Fatal("archive aliased input or reordered rows", p)
 	}
-	v := w.schedulerRows[Key{sourceTurnSection, "pass:0:m:1"}]
+	v := w.schedulerDocument()[Key{sourceTurnSection, "pass:0:m:1"}]
 	if !json.Valid(v.JSON) || !bytes.Equal(v.JSON, []byte(`{"id":2}`)) {
 		t.Fatal(string(v.JSON))
 	}
@@ -50,13 +50,12 @@ func TestSortShellSkipsOnlyWriterOwnedField(t *testing.T) {
 		return EncodeWorld([]Section{f})
 	}
 	a := world(`"p":1`, `"s":1`, sort)
-	k := Key{sourceTurnSection, archiveSlotKey(0)}
 	for _, tc := range []struct {
 		p, s string
 		want bool
 	}{{`"p":1`, `"s":1`, true}, {`"p":2`, `"s":1`, false}, {`"p":1`, `"s":2`, false}} {
 		b := world(tc.p, tc.s, sort)
-		if got := a.sameSortShell(b, k); got != tc.want {
+		if got := a.scheduler.slots[0].sameSortShell(b.scheduler.slots[0]); got != tc.want {
 			t.Fatal(tc, got)
 		}
 		hot, e := a.PatchJSON(b)
@@ -67,19 +66,21 @@ func TestSortShellSkipsOnlyWriterOwnedField(t *testing.T) {
 		}
 	}
 	other, _ := EncodeSlotSort("abc")
-	if a.sameSortShell(world(`"p":1`, `"s":1`, other), k) {
+	if a.scheduler.slots[0].sameSortShell(world(`"p":1`, `"s":1`, other).scheduler.slots[0]) {
 		t.Fatal("independent writer seal")
 	}
 }
 
+// A shared slot needs no archive candidates even if the scheduler header
+// changes. More importantly, neither side needs a full row document first.
 func TestIndexedIdenticalSchedulerSkipsEnvelopeComparison(t *testing.T) {
-	key := Key{sourceTurnSection, archiveSlotKey(0)}
-	doc := Document{key: Value{JSON: []byte(`[{},0,0]`)}}
-	m := map[string]rawSection{sourceTurnSection: []byte(`{}`)}
-	visits := 0
-	patch, err := diffSectionsExcept(m, m, doc, doc, nil, nil, nil, func(k Key) bool { visits++; return k == key })
-	if err != nil || visits != 0 || len(patch.Set)+len(patch.Delete) != 0 {
-		t.Fatal(visits, patch, err)
+	slot := ArchivedSlot(nil, []SlotWorkField{{Name: "matching", Records: []RecordWire{{[]byte(`{}`)}}}}, nil).seal(0)
+	a := storedScheduler{header: []byte(`{"rev":1}`), slots: []*storedSlot{slot}}
+	b := a
+	b.header = []byte(`{"rev":2}`)
+	old, next := a.changedRows(&b)
+	if len(old) != 1 || len(next) != 1 || string(next[Key{sourceTurnSection, "header"}].JSON) != `{"rev":2}` {
+		t.Fatal(old, next)
 	}
 }
 

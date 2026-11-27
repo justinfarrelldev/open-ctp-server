@@ -56,7 +56,8 @@ func (j *batchPassWireJournal) encodeStorageSlot(i int, slot *NativeSourceSchedu
 	if j == nil || j.slotRecords == nil {
 		return batchSlotWire(slot, j)
 	}
-	if record := j.publication.previousSlot(i, slot); record != nil {
+	prior := j.publication.priorSlot(i)
+	if record := prior.complete(slot); record != nil {
 		// Keep the current Sort writer's independent publication budget/identity.
 		if slot.Work != nil && slot.Work.Sort != nil {
 			if _, err := j.sortField(slot.Work.Sort); err != nil {
@@ -66,29 +67,39 @@ func (j *batchPassWireJournal) encodeStorageSlot(i int, slot *NativeSourceSchedu
 		j.slotRecords[i] = record
 		return *record, nil
 	}
-	record, err := batchSlotWire(slot, j)
+	record, err := batchSlotWireFrom(slot, j, prior)
 	if err == nil {
 		j.slotRecords[i] = &record
 	}
 	return record, err
 }
 
-// A slot's durable rows include its shell, archive manifest and history wires.
-// Reuse all of them together, never from slot position or a digest alone.
-// The only witness is the predecessor's detached read, checked against the
-// actual storage input when the record was sealed. No validation is elided.
-func (p *participantPublication) previousSlot(i int, slot *NativeSourceSchedulerSlot) *stateparts.SlotWire {
+// The storage record was paired with this exact detached read at preparation
+// or publication. Nothing here authorizes a database write or validation skip.
+type priorSlotStorage struct {
+	slot *NativeSourceSchedulerSlot
+	wire *stateparts.SlotWire
+}
+
+func (p *participantPublication) priorSlot(i int) priorSlotStorage {
 	if p == nil || p.base == nil || i >= len(p.base.slotRecords) || p.base.slotRecords[i] == nil {
+		return priorSlotStorage{}
+	}
+	return priorSlotStorage{&p.base.state.NativeSourceTurn.Scheduler.Slots[i], p.base.slotRecords[i]}
+}
+
+func (s priorSlotStorage) complete(slot *NativeSourceSchedulerSlot) *stateparts.SlotWire {
+	old := s.slot
+	if old == nil {
 		return nil
 	}
-	old := &p.base.state.NativeSourceTurn.Scheduler.Slots[i]
 	if slot.Work != nil && slot.Work.Sort != nil && (old.Work == nil || old.Work.Sort == nil || *old.Work.Sort != *slot.Work.Sort) {
 		return nil
 	}
 	if !samePhysicalValue(reflect.ValueOf(slot), reflect.ValueOf(old)) {
 		return nil
 	}
-	return p.base.slotRecords[i]
+	return s.wire
 }
 
 func (s *BatchStateSnapshot) sealSlotRecords(records []*stateparts.SlotWire, stored *NativeSourceTurnState) {

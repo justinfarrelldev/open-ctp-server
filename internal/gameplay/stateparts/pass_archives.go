@@ -94,18 +94,32 @@ func finishArchiveEnvelope(envelope []byte, rows [len(passFamilies)][]json.RawMe
 }
 
 func indexArchiveRows(d Document, slot int, keys []string, envelope []byte, families [len(passFamilies)][]json.RawMessage) []string {
-	k := archiveSlotKey(slot)
-	keys = append(keys, k)
-	d[Key{sourceTurnSection, k}] = Value{JSON: envelope}
+	first := len(keys)
+	keys = appendArchiveKeys(keys, slot, families)
+	indexArchiveMembers(d, keys[first:], envelope, families)
+	return keys
+}
+
+func appendArchiveKeys(keys []string, slot int, families [len(passFamilies)][]json.RawMessage) []string {
+	keys = append(keys, archiveSlotKey(slot))
 	for f, rows := range families {
 		prefix := archivePassPrefix(slot, f)
-		for n, value := range rows {
-			k := prefix + strconv.Itoa(n)
-			keys = append(keys, k)
-			d[Key{sourceTurnSection, k}] = Value{JSON: value}
+		for n := range len(rows) {
+			keys = append(keys, prefix+strconv.Itoa(n))
 		}
 	}
 	return keys
+}
+
+func indexArchiveMembers(d Document, keys []string, envelope []byte, families [len(passFamilies)][]json.RawMessage) {
+	d[Key{sourceTurnSection, keys[0]}] = Value{JSON: envelope}
+	n := 1
+	for _, rows := range families {
+		for _, row := range rows {
+			d[Key{sourceTurnSection, keys[n]}] = Value{JSON: row}
+			n++
+		}
+	}
 }
 
 var errPassArchive = errors.New("invalid scheduler pass archive")

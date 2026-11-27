@@ -43,14 +43,14 @@ func DiffRaw(before, after []byte) (Patch, error) {
 }
 
 func diffSections(old, next map[string]rawSection, oldSlots, newSlots Document, oldTiles, newTiles *tileRows) (Patch, error) {
-	return diffSectionsExcept(old, next, oldSlots, newSlots, oldTiles, newTiles, nil, nil)
+	return diffSectionsExcept(old, next, oldSlots, newSlots, oldTiles, newTiles, nil)
 }
-func diffSectionsExcept(old, next map[string]rawSection, oldSlots, newSlots Document, oldTiles, newTiles *tileRows, unchanged func(string) bool, sameEnvelope func(Key) bool) (Patch, error) {
+func diffSectionsExcept(old, next map[string]rawSection, oldSlots, newSlots Document, oldTiles, newTiles *tileRows, unchanged func(string) bool) (Patch, error) {
 	a, b := Document{}, Document{}
 
 	for name, raw := range old {
 		// A segmented scheduler has row indexes, not a contiguous section.
-		// Its independent equality check ran above the raw comparison.
+		// Its writer already omitted shared storage from the comparison indexes.
 		if unchanged != nil && unchanged(name) || raw != nil && bytes.Equal(raw, next[name]) {
 			continue
 		}
@@ -83,11 +83,6 @@ func diffSectionsExcept(old, next map[string]rawSection, oldSlots, newSlots Docu
 		// only the local comparison value; Diff must still emit the whole row.
 		for k, v := range b {
 			if k.Section == sourceTurnSection && strings.HasPrefix(k.Member, "archive-slot:") {
-				if sameEnvelope != nil && sameEnvelope(k) {
-					delete(a, k)
-					delete(b, k)
-					continue
-				}
 				if prior, ok := a[k]; ok && !bytes.Equal(archiveCountSuffix(prior.JSON), archiveCountSuffix(v.JSON)) {
 					delete(a, k)
 				}

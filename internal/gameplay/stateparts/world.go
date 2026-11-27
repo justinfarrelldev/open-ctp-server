@@ -30,7 +30,6 @@ type World struct {
 	fields        []worldField // ordered immutable sections; cold reads instead own body
 	fieldIndex    map[string]int
 	size          int
-	sortShells    map[Key]sortShellSpan
 	frozen        map[string]*frozenField
 	body          []byte
 	sections      map[string]rawSection
@@ -59,7 +58,7 @@ func EncodeWorldFrom(fields []Section, base *World) *World {
 	w := &World{fields: make([]worldField, 0, len(fields)), fieldIndex: make(map[string]int, len(fields)), sections: make(map[string]rawSection, len(fields)), size: 2}
 	for i, f := range fields {
 		if f.scheduler != nil {
-			s := f.scheduler.store(w, f.Field)
+			s := f.scheduler.store(f.Field)
 			w.scheduler = s
 			w.fields = append(w.fields, worldField{scheduler: s, valid: s.valid, repair: s.repair})
 			w.sections[f.Name] = nil
@@ -194,11 +193,13 @@ func (w *World) Size() int {
 	return len(w.body)
 }
 func (w *World) PatchJSON(next *World) ([]byte, error) {
-	var sameEnvelope func(Key) bool
-	if len(w.sortShells) != 0 && len(next.sortShells) != 0 {
-		sameEnvelope = func(k Key) bool { return w.sameSortShell(next, k) }
+	var oldSlots, newSlots Document
+	if w.scheduler != nil && next.scheduler != nil {
+		oldSlots, newSlots = w.scheduler.changedRows(next.scheduler)
+	} else {
+		oldSlots, newSlots = w.schedulerDocument(), next.schedulerDocument()
 	}
-	p, err := diffSectionsExcept(w.sections, next.sections, w.schedulerRows, next.schedulerRows, w.comparisonTiles(), next.comparisonTiles(), func(name string) bool { return w.sameFrozenSection(next, name) }, sameEnvelope)
+	p, err := diffSectionsExcept(w.sections, next.sections, oldSlots, newSlots, w.comparisonTiles(), next.comparisonTiles(), func(name string) bool { return w.sameFrozenSection(next, name) })
 	if err != nil {
 		return nil, err
 	}
@@ -213,9 +214,6 @@ func (w *World) comparisonTiles() *tileRows {
 }
 
 func (w *World) sameFrozenSection(next *World, name string) bool {
-	if name == sourceTurnSection && w.scheduler != nil && next.scheduler != nil {
-		return w.scheduler.equal(next.scheduler)
-	}
 	f := w.frozen[name]
 	return f != nil && f == next.frozen[name]
 }
@@ -225,13 +223,4 @@ func (w *World) sameFrozenSection(next *World, name string) bool {
 type sortShellSpan struct {
 	id         *sortIdentity
 	start, end int
-}
-
-func (w *World) sameSortShell(next *World, k Key) bool {
-	a, b := w.sortShells[k], next.sortShells[k]
-	if a.id == nil || a.id != b.id || a.start != b.start {
-		return false
-	}
-	left, right := w.schedulerRows[k].JSON, next.schedulerRows[k].JSON
-	return bytes.Equal(left[:a.start], right[:b.start]) && bytes.Equal(left[a.end:], right[b.end:])
 }

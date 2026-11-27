@@ -50,7 +50,7 @@ func TestAdmittedSchedulerSectionsOwnTheirSlotRows(t *testing.T) {
 	old := EncodeWorld([]Section{section})
 	raw[10] = '2'
 	next := EncodeWorld([]Section{section})
-	if len(old.schedulerRows) != 4 || len(next.schedulerRows) != 4 {
+	if len(old.schedulerDocument()) != 4 || len(next.schedulerDocument()) != 4 {
 		t.Fatal("missing exact admitted slot windows")
 	}
 	got, e := old.PatchJSON(next)

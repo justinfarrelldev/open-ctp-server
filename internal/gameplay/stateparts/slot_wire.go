@@ -9,6 +9,8 @@ type SlotWire struct {
 	sortShell       sortShellSpan
 	wire, shell     [][]byte
 	size, shellSize int
+	history         [len(passFamilies)][]SlotPass
+	inserts         []passInsert                  // fragment indices until sealed, then byte offsets
 	rows            [len(passFamilies)][]wireSpan // offsets in wire, not in caller-owned State
 	current         [len(passFamilies)]bool
 }
@@ -43,6 +45,8 @@ type SlotWorkField struct {
 	Field   []byte
 	Name    string
 	Records []RecordWire
+	// History supplies independent frozen values instead of Records for a retired pass family.
+	History []SlotPass
 }
 
 // RecordWire is a single encoded JSON value in contiguous wire order.
@@ -99,6 +103,21 @@ func ArchivedSlot(before [][]byte, work []SlotWorkField, after [][]byte) SlotWir
 			s.write([]byte("["), true, false)
 		} else {
 			s.current[family] = true
+		}
+		if f.History != nil {
+			if !history || f.Records != nil {
+				panic("invalid frozen history field")
+			}
+			s.history[family] = append([]SlotPass(nil), f.History...)
+			for j, pass := range f.History {
+				if j > 0 {
+					s.write(comma, true, false)
+				}
+				pos := len(s.wire)
+				s.rows[family] = append(s.rows[family], wireSpan{pos, pos + 1})
+				s.inserts = append(s.inserts, passInsert{pos, pass})
+				s.write(pass.data.probe, true, false)
+			}
 		}
 		for j, row := range f.Records {
 			if j > 0 {

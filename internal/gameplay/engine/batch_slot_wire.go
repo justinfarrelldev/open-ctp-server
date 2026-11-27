@@ -15,6 +15,10 @@ var batchWorkFields = batchFieldsFor(reflect.TypeFor[NativeSourceSchedulerWork](
 // normal nested codecs. Only the containing object/array separators change
 // between the canonical document and its sparse storage projection.
 func batchSlotWire(slot *NativeSourceSchedulerSlot, journal *batchPassWireJournal) (stateparts.SlotWire, error) {
+	return batchSlotWireFrom(slot, journal, priorSlotStorage{})
+}
+
+func batchSlotWireFrom(slot *NativeSourceSchedulerSlot, journal *batchPassWireJournal, prior priorSlotStorage) (stateparts.SlotWire, error) {
 	w := slot.Work
 	if w == nil || w.Matching == nil && len(w.MatchingHistory) == 0 && w.HumanSort == nil && len(w.HumanSortHistory) == 0 {
 		raw, err := json.Marshal(slot)
@@ -27,7 +31,7 @@ func batchSlotWire(slot *NativeSourceSchedulerSlot, journal *batchPassWireJourna
 	for _, f := range batchSlotFields {
 		if f.name == "work" {
 			var err error
-			work, err = batchArchiveWork(w, journal)
+			work, err = batchArchiveWork(w, journal, prior)
 			if err != nil {
 				return stateparts.SlotWire{}, err
 			}
@@ -44,7 +48,7 @@ func batchSlotWire(slot *NativeSourceSchedulerSlot, journal *batchPassWireJourna
 	}
 	return stateparts.ArchivedSlot(before, work, after), nil
 }
-func batchArchiveWork(w *NativeSourceSchedulerWork, journal *batchPassWireJournal) ([]stateparts.SlotWorkField, error) {
+func batchArchiveWork(w *NativeSourceSchedulerWork, journal *batchPassWireJournal, prior priorSlotStorage) ([]stateparts.SlotWorkField, error) {
 	var fields []stateparts.SlotWorkField
 	v := reflect.ValueOf(w).Elem()
 	for _, f := range batchWorkFields {
@@ -72,6 +76,14 @@ func batchArchiveWork(w *NativeSourceSchedulerWork, journal *batchPassWireJourna
 			records = []stateparts.RecordWire{row}
 		case "matching_history", "human_sort_history":
 			if field.Len() == 0 {
+				continue
+			}
+			if journal != nil && journal.publication != nil {
+				history, err := prior.encodeHistory(f.name, field)
+				if err != nil {
+					return nil, err
+				}
+				fields = append(fields, stateparts.SlotWorkField{Name: f.name, History: history})
 				continue
 			}
 			records = make([]stateparts.RecordWire, field.Len())
@@ -111,4 +123,48 @@ func marshalBatchPass(field reflect.Value, journal *batchPassWireJournal) (state
 		raw, err = marshalMatchingArchiveEnvelope(field.Interface())
 	}
 	return stateparts.RecordWire{raw}, err
+}
+
+// The encoder sees the actual storage projection (including any first-writer
+// transformation), not the potentially different typed copy used for reads.
+func (prior priorSlotStorage) encodeHistory(name string, field reflect.Value) ([]stateparts.SlotPass, error) {
+	history := make([]stateparts.SlotPass, field.Len())
+	for i := range history {
+		row := field.Index(i).Interface()
+		if prior.slot != nil && prior.slot.Work != nil && sameArchivedRecord(row, prior.slot.Work, i) {
+			if pass := prior.wire.HistoryPass(name, i); pass != (stateparts.SlotPass{}) {
+				history[i] = pass
+				continue
+			}
+		}
+		if a, ok := row.(*ArchivedMatchingPass); ok && a.wireSize() >= 0 {
+			row = a.borrow()
+		}
+		pass, err := stateparts.EncodeSlotPass(row)
+		if err != nil {
+			return nil, matchingArchiveWireError(err)
+		}
+		history[i] = pass
+	}
+	return history, nil
+}
+
+// These handles may be replaced by a writer, but the underlying retired
+// records cannot be edited. A digest, generation or equal length isn't proof.
+func sameArchivedRecord(row any, prior *NativeSourceSchedulerWork, i int) bool {
+	switch a := row.(type) {
+	case *ArchivedMatchingPass:
+		if a == nil || a.record == nil || i >= len(prior.MatchingHistory) {
+			return false
+		}
+		b := prior.MatchingHistory[i]
+		return b != nil && a.record == b.record
+	case *ArchivedHumanSort:
+		if a == nil || a.wire == nil || i >= len(prior.HumanSortHistory) {
+			return false
+		}
+		b := prior.HumanSortHistory[i]
+		return b != nil && a.wire == b.wire
+	}
+	return false
 }
