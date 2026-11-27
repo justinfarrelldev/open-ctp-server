@@ -25,7 +25,11 @@ func prepareOwnPolicyInspection(state engine.State, actor string) (*ownPolicyIns
 	}
 	ctx := context.Background()
 	var frontier engine.ControllerFrontierRead
-	inspector, memory, visible, rows, err := prepareViewerInspection(ctx, &state, actor, true, &frontier)
+	inspector, err := prepareViewerInspector(ctx, &state, actor, true, &frontier)
+	if err != nil {
+		return nil, false
+	}
+	memory, visible, rows, err := prepareViewerTiles(ctx, state, actor, inspector)
 	if err != nil || frontier.ReferenceError != nil || !inspector.UsesNativeCellConnectivity() {
 		return nil, false
 	}

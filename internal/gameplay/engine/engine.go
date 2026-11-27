@@ -1614,6 +1614,7 @@ func ValidateState(state State) error {
 }
 
 // runtime belongs to this synchronous read and was compiled from state.Rules.
+// Any new invariant that reads live Fog must also run in ViewerAfterFog.
 func validateStateWithRuntime(state State, runtime *rules.RuntimeRules) error {
 	if err := validatePaidRushPurchases(state, runtime); err != nil {
 		return err

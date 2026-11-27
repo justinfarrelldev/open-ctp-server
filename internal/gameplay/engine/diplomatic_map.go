@@ -55,8 +55,8 @@ func mapOverlaySnapshot(m FogObservation) *NativeMapOverlaySnapshot {
 	}
 	return v
 }
-func validateMapOverlaySnapshots(s State, r *rules.RuntimeRules) error {
-	for _, m := range s.Fog {
+func validateMapOverlaySnapshots(fog []FogObservation, r *rules.RuntimeRules) error {
+	for _, m := range fog {
 		v := m.MapOverlays
 		if v == nil {
 			continue
@@ -241,7 +241,7 @@ func validateNativeMapIntelligencePrepared(s State, prepared *stateValidationRul
 	if err != nil {
 		return err
 	}
-	if err := validateMapOverlaySnapshots(s, r); err != nil {
+	if err := validateMapOverlaySnapshots(s.Fog, r); err != nil {
 		return err
 	}
 	if p == nil {

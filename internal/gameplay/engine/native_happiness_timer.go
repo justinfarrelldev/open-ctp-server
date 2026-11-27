@@ -58,17 +58,6 @@ func validateNativeHappinessTimerScopes(state State, runtime *rules.RuntimeRules
 }
 func validateNativeHappinessTimerScopesContext(ctx context.Context, state State, runtime *rules.RuntimeRules) error {
 	present := false
-	reject := func(effects []Effect) error {
-		for _, effect := range effects {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			if effect.NativeTimer != nil {
-				return fmt.Errorf("native happiness timer outside city timed changes")
-			}
-		}
-		return nil
-	}
 	for _, city := range state.Cities {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -82,22 +71,22 @@ func validateNativeHappinessTimerScopesContext(ctx context.Context, state State,
 			}
 		}
 		for _, building := range city.Buildings {
-			if err := reject(building.Effects); err != nil {
+			if err := rejectNonCityTimers(ctx, building.Effects); err != nil {
 				return err
 			}
 		}
 		for _, item := range city.Queue {
-			if err := reject(item.Effects); err != nil {
+			if err := rejectNonCityTimers(ctx, item.Effects); err != nil {
 				return err
 			}
 		}
 	}
 	for _, nation := range state.Nations {
-		if err := reject(nation.Effects); err != nil {
+		if err := rejectNonCityTimers(ctx, nation.Effects); err != nil {
 			return err
 		}
 		for _, report := range nation.CityReports {
-			if err := reject(report.Effects); err != nil {
+			if err := rejectNonCityTimers(ctx, report.Effects); err != nil {
 				return err
 			}
 		}
@@ -106,22 +95,17 @@ func validateNativeHappinessTimerScopesContext(ctx context.Context, state State,
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := reject(unit.Effects); err != nil {
+		if err := rejectNonCityTimers(ctx, unit.Effects); err != nil {
 			return err
 		}
 	}
 	for _, wonder := range state.Wonders {
-		if err := reject(wonder.Effects); err != nil {
+		if err := rejectNonCityTimers(ctx, wonder.Effects); err != nil {
 			return err
 		}
 	}
-	for _, fog := range state.Fog {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if err := reject(fog.CityEffects); err != nil {
-			return err
-		}
+	if err := validateFogTimers(ctx, state.Fog); err != nil {
+		return err
 	}
 	if present {
 		if runtime == nil {
@@ -163,4 +147,28 @@ func consumeNativeHappinessTimers(city *City) {
 		effects = append(effects, effect)
 	}
 	city.Effects = effects
+}
+
+func rejectNonCityTimers(ctx context.Context, effects []Effect) error {
+	for _, effect := range effects {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if effect.NativeTimer != nil {
+			return fmt.Errorf("native happiness timer outside city timed changes")
+		}
+	}
+	return nil
+}
+
+func validateFogTimers(ctx context.Context, rows []FogObservation) error {
+	for _, fog := range rows {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := rejectNonCityTimers(ctx, fog.CityEffects); err != nil {
+			return err
+		}
+	}
+	return nil
 }

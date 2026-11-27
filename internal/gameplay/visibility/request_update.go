@@ -19,16 +19,27 @@ import (
 // additionally patches visible names. Projection is never reused. This is derived
 // work reuse, never command authorization or a validation waiver.
 func UpdateAfterCommand(before, after engine.State, kind string) (engine.State, error) {
+	if err := engine.ValidateState(after); err != nil {
+		return engine.State{}, err
+	}
+	return updateCommandFog(before, after, kind, nil)
+}
+
+func updateCommandFog(before, after engine.State, kind string, inspector *engine.Inspector) (engine.State, error) {
 	if unchangedLocalObservationInputs(before, after, kind) {
-		if err := engine.ValidateState(after); err != nil {
-			return engine.State{}, err
-		}
 		// Geometry itself is unchanged. Patch current river revision stamps
 		// and (for rename) city names with copy-on-write. A same-turn/revision
 		// hidden row is never evidence of current visibility.
 		return refreshLocalFogMetadata(after, kind == engine.CommandRenameCity), nil
 	}
-	return Update(after)
+	if inspector == nil {
+		var err error
+		inspector, err = engine.NewInspector(after)
+		if err != nil {
+			return engine.State{}, err
+		}
+	}
+	return updateFog(after, inspector)
 }
 func unchangedLocalObservationInputs(before, after engine.State, kind string) bool {
 	// Cheap rejection only, never a permission to reuse: physical movement and

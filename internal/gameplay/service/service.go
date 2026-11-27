@@ -292,13 +292,9 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		return Result{}, engineRejection(err)
 	}
 	meter.step(&meter.metric.Visibility)
-	next, err = visibility.UpdateAfterCommand(state, next, request.Type)
+	next, projection, err := visibility.CommandObservation(state, next, request.Type, actorID)
 	if err != nil {
-		return Result{}, fmt.Errorf("updating gameplay visibility: %w", err)
-	}
-	projection, err := visibility.AIInput(next, actorID)
-	if err != nil {
-		return Result{}, fmt.Errorf("projecting gameplay result: %w", err)
+		return Result{}, err
 	}
 	meter.step(&meter.metric.Persistence)
 	var nextJSON []byte

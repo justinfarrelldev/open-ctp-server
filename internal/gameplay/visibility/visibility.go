@@ -332,6 +332,10 @@ func Update(state engine.State) (engine.State, error) {
 	if err != nil {
 		return engine.State{}, err
 	}
+	return updateFog(state, inspector)
+}
+
+func updateFog(state engine.State, inspector *engine.Inspector) (engine.State, error) {
 	visible := visibleTiles(state)
 	wanted := map[string]bool{}
 	for _, tiles := range visible {
@@ -453,7 +457,15 @@ func projectContextPrepared(ctx context.Context, state engine.State, playerID st
 	if playerID == "" {
 		return Projection{}, errors.New("viewer player is required")
 	}
-	inspector, memory, visible, rows, err := prepareViewerInspection(ctx, &state, playerID, controllerInspector != nil, frontier)
+	inspector, err := prepareViewerInspector(ctx, &state, playerID, controllerInspector != nil, frontier)
+	if err != nil {
+		return Projection{}, err
+	}
+	return projectInspectedViewer(ctx, state, playerID, controllerInspector, inspector)
+}
+
+func projectInspectedViewer(ctx context.Context, state engine.State, playerID string, controllerInspector **engine.Inspector, inspector *engine.Inspector) (Projection, error) {
+	memory, visible, rows, err := prepareViewerTiles(ctx, state, playerID, inspector)
 	if err != nil {
 		return Projection{}, err
 	}
@@ -2948,43 +2960,41 @@ func cloneMapOverlays(v *engine.NativeMapOverlaySnapshot) *engine.NativeMapOverl
 	return &copy
 }
 
-func prepareViewerInspection(ctx context.Context, state *engine.State, playerID string, controller bool, frontier *engine.ControllerFrontierRead) (*engine.Inspector, map[string]int, map[string]bool, []int, error) {
+func prepareViewerInspector(ctx context.Context, state *engine.State, playerID string, controller bool, frontier *engine.ControllerFrontierRead) (*engine.Inspector, error) {
 	if frontier != nil {
 		read, err := engine.ValidateAndReadControllerFrontier(*state, playerID)
 		if err != nil {
-			return nil, nil, nil, nil, err
+			return nil, err
 		}
 		*frontier = read
 	} else if err := engine.ValidateState(*state); err != nil {
-		return nil, nil, nil, nil, err
+		return nil, err
 	}
 	queued, err := engine.WithQueueIdentities(*state)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, err
 	}
 	*state = queued
-	var inspector *engine.Inspector
 	if controller {
-		inspector, err = engine.NewInspectorContextWithControllerRules(ctx, *state)
-	} else {
-		inspector, err = engine.NewInspectorContext(ctx, *state)
+		return engine.NewInspectorContextWithControllerRules(ctx, queued)
 	}
-	if err != nil {
-		return nil, nil, nil, nil, err
-	}
+	return engine.NewInspectorContext(ctx, queued)
+}
+
+func prepareViewerTiles(ctx context.Context, state engine.State, playerID string, inspector *engine.Inspector) (map[string]int, map[string]bool, []int, error) {
 	// A viewer projection needs only that empire's sight. Fog maintenance still
 	// updates all empires, but a read must not rebuild every other empire's view.
 	// Preserve the old roster gate for inconsistent legacy owner identities.
 	memory := viewerFogIndices(state.Fog, playerID)
-	visible, rows := engine.ObserverTileRows(*state, playerID, memory)
+	visible, rows := engine.ObserverTileRows(state, playerID, memory)
 	inspectionIDs := make([]string, 0, len(visible))
 	for id := range visible {
 		inspectionIDs = append(inspectionIDs, id)
 	}
 	if err := inspector.PrepareTileInspections(ctx, inspectionIDs); err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, nil, err
 	}
-	return inspector, memory, visible, rows, nil
+	return memory, visible, rows, nil
 }
 func readViewerOwnerHeaders(ctx context.Context, state engine.State, playerID string, inspector *engine.Inspector, controller bool, result *Projection) error {
 	var err error

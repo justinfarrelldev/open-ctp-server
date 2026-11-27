@@ -82,6 +82,10 @@ func newInspectorContext(ctx context.Context, state State, captureControllerPin 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	return inspectorWithRuntime(ctx, state, runtime, controllerPin)
+}
+
+func inspectorWithRuntime(ctx context.Context, state State, runtime *rules.RuntimeRules, controllerPin *RulesPin) (*Inspector, error) {
 	cities := make(map[string]int, len(state.Cities))
 	for index, city := range state.Cities {
 		if index%256 == 0 {
