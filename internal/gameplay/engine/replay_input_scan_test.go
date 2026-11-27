@@ -73,14 +73,18 @@ func TestCapturedMatchingPreparesRuleInputs(t *testing.T) {
 			if len(w.HumanSortHistory) == 0 {
 				t.Fatal("expected archived Sort")
 			}
-			p := w.HumanSortHistory[0].Provenance
-			old := p.Strategy.Base
-			p.Strategy.Base = "alien-strategy"
+			old := w.HumanSortHistory[0]
+			h, err := old.Read()
+			if err != nil {
+				t.Fatal(err)
+			}
+			h.Provenance.Strategy.Base = "alien-strategy"
+			w.HumanSortHistory[0] = mustArchiveSort(t, h)
 			// The preparation contains the last good composition. Its program is
 			// unchanged, but it must not stand in for this altered archived key.
 			warm := run()
 			cold := validateNativeSourceMatchingWork(s, w.Matching.Callback.Actor, w, r)
-			p.Strategy.Base = old
+			w.HumanSortHistory[0] = old
 			if warm == nil || cold == nil || warm.Error() != cold.Error() {
 				t.Fatalf("changed historical strategy: prepared %v, standalone %v", warm, cold)
 			}

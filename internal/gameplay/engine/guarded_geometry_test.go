@@ -2,7 +2,7 @@ package engine
 
 import (
 	"bytes"
-	"slices"
+
 	"testing"
 )
 
@@ -12,9 +12,11 @@ func TestGuardSeparatesHumanSortGeometry(t *testing.T) {
 		geo[i] = nativeHumanSortPoint{"\xffpoint", i, 4}
 	}
 	mk := func(p []nativeHumanSortPoint) *NativeSourceHumanSort {
-		return &NativeSourceHumanSort{Provenance: &NativeSourceHumanSortProvenance{Geometry: sealSortGeometry(p)}}
+		provenance := bidInputsFixture(nil, nil).provenance
+		provenance.Geometry = sealSortGeometry(p)
+		return &NativeSourceHumanSort{Checkpoint: freezePassCheckpoint([]byte{}), Provenance: provenance}
 	}
-	w := &NativeSourceSchedulerWork{HumanSort: mk(geo), HumanSortHistory: []*NativeSourceHumanSort{mk(slices.Clone(geo)), mk(nil)}}
+	w := &NativeSourceSchedulerWork{HumanSort: mk(geo), HumanSortHistory: []*ArchivedHumanSort{mustArchiveSort(t, mk(geo)), nil}}
 	s := State{NativeSourceTurn: &NativeSourceTurnState{Scheduler: &NativeSourceSchedulerState{Slots: []NativeSourceSchedulerSlot{{Work: w}}}}}
 	g, err := captureGuardedWorld(s, nil)
 	if err != nil {

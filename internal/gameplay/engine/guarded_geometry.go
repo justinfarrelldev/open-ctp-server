@@ -1,9 +1,8 @@
 package engine
 
 // separateGuardCheckpoints already copied the work/pass envelopes. Guard the
-// position and exact encoded geometry separately, without marshaling 9,800
-// scalar rows again. The immutable JSON string preserves wire equivalence for
-// invalid UTF-8, unlike comparing the original coordinate strings.
+// live geometry and retired Sort records by position and immutable wire
+// content. Neither the live map nor a historical record needs re-encoding.
 type guardedGeometry struct {
 	slot, pass int
 	wire       string
@@ -24,7 +23,10 @@ func separateGuardGeometry(s State) (out []guardedGeometry) {
 		}
 		take(-1, slot.Work.HumanSort)
 		for j, h := range slot.Work.HumanSortHistory {
-			take(j, h)
+			if h != nil && h.wire != nil {
+				out = append(out, guardedGeometry{i, j, h.wire.json})
+				slot.Work.HumanSortHistory[j] = nil
+			}
 		}
 	}
 	return out

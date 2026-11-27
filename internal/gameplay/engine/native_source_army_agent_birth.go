@@ -375,7 +375,8 @@ func nativeSourceMatchingInheritedStrength(w *NativeSourceSchedulerWork) bool {
 	}
 	sorted := w.HumanSort
 	if sorted != nil && sorted.Callback.FrameGeneration > w.Matching.Callback.FrameGeneration && len(w.HumanSortHistory) > 0 {
-		sorted = w.HumanSortHistory[len(w.HumanSortHistory)-1]
+		last := w.HumanSortHistory[len(w.HumanSortHistory)-1]
+		return last != nil && last.wire != nil && last.wire.generation < w.Matching.Callback.FrameGeneration
 	}
 	return sorted != nil && sorted.Callback.FrameGeneration < w.Matching.Callback.FrameGeneration
 }

@@ -182,6 +182,7 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 // invented predecessor. Each following allocation has one actual Sort, with
 // at most one current waiting tail. Mixed human/AI histories are unsupported.
 type nativeSourceHumanSortHistoryLink struct {
+	wire           *archivedHumanSortWire
 	sorted         *NativeSourceHumanSort
 	previous, next *NativeSourceMatchingPass
 }
@@ -207,22 +208,35 @@ func nativeSourceHumanSortHistoryLinks(work *NativeSourceSchedulerWork) ([]nativ
 			return nil, ErrNativeSourceFrameUnavailable
 		}
 	}
-	sorts := append(append([]*NativeSourceHumanSort{}, work.HumanSortHistory...), work.HumanSort)
+	count := len(work.HumanSortHistory) + 1
 	waiting := work.Matching != nil && work.HumanSort.PreviousDigest == work.Matching.Digest
 	expected := len(passes) - 1
 	if waiting {
 		expected++
 	}
-	if len(sorts) != expected {
+	if count != expected {
 		return nil, ErrNativeSourceFrameUnavailable
 	}
-	links := make([]nativeSourceHumanSortHistoryLink, len(sorts))
-	for i, sorted := range sorts {
+	links := make([]nativeSourceHumanSortHistoryLink, count)
+	for i := 0; i < count; i++ {
+		sorted := work.HumanSort
+		var wire *archivedHumanSortWire
+		if i < len(work.HumanSortHistory) {
+			a := work.HumanSortHistory[i]
+			var err error
+			sorted, err = a.readForValidation()
+			if err != nil {
+				return nil, err
+			}
+			if a != nil {
+				wire = a.wire
+			}
+		}
 		previous := passes[i]
 		if sorted == nil || sorted.PreviousDigest != previous.Digest || sorted.Callback.FrameGeneration <= previous.Callback.FrameGeneration {
 			return nil, ErrNativeSourceFrameUnavailable
 		}
-		link := nativeSourceHumanSortHistoryLink{sorted: sorted, previous: previous}
+		link := nativeSourceHumanSortHistoryLink{wire: wire, sorted: sorted, previous: previous}
 		if i+1 < len(passes) {
 			link.next = passes[i+1]
 			if sorted.Callback.FrameGeneration >= link.next.Callback.FrameGeneration {

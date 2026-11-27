@@ -80,9 +80,7 @@ func withoutWorkCheckpoints(original *NativeSourceSchedulerWork, visit func([]by
 	}
 	w.HumanSort = humanSort(w.HumanSort)
 	w.HumanSortHistory = slices.Clone(w.HumanSortHistory)
-	for i, s := range w.HumanSortHistory {
-		w.HumanSortHistory[i] = humanSort(s)
-	}
+
 	if w.Sort != nil {
 		sort := *w.Sort
 		cp := sort.Checkpoint.value()

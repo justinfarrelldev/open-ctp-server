@@ -19,7 +19,7 @@ import (
 // execution authority; those consumers require their actual source writers.
 type NativeSourceSchedulerWork struct {
 	Coastal           *NativeSourceCoastalMission    `json:"coastal,omitempty"`
-	HumanSortHistory  []*NativeSourceHumanSort       `json:"human_sort_history,omitempty"`
+	HumanSortHistory  []*ArchivedHumanSort           `json:"human_sort_history,omitempty"`
 	HumanSort         *NativeSourceHumanSort         `json:"human_sort,omitempty"`
 	GoalRemovals      []NativeSourceGoalRemoval      `json:"goal_removals,omitempty"`
 	Sort              *NativeSourceMatchSort         `json:"sort,omitempty"`
@@ -158,10 +158,10 @@ func copySchedulerWriterHistory(next, p *NativeSourceSchedulerWork) {
 	next.Matching = cloneNativeSourceMatchingPass(p.Matching)
 	next.Sort = cloneNativeSourceMatchSort(p.Sort)
 	next.HumanSort = cloneNativeSourceHumanSort(p.HumanSort)
-	if p.HumanSortHistory != nil {
-		next.HumanSortHistory = make([]*NativeSourceHumanSort, len(p.HumanSortHistory))
-		for i, sorted := range p.HumanSortHistory {
-			next.HumanSortHistory[i] = cloneNativeSourceHumanSort(sorted)
+	next.HumanSortHistory = cloneArchivedSorts(p.HumanSortHistory)
+	for _, h := range next.HumanSortHistory {
+		if h != nil && h.wire != nil && h.wire.writer != nil {
+			h.wire = h.wire.writer
 		}
 	}
 	if p.MatchingHistory != nil {

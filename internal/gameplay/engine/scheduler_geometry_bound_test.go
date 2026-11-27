@@ -17,8 +17,10 @@ func TestSchedulerWireBoundDoesNotSerializeFrozenMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := newNativeSourceSchedulerWork()
-	w.HumanSort = &NativeSourceHumanSort{Provenance: &NativeSourceHumanSortProvenance{Geometry: g}, PreviousDigest: strings.Repeat("&", 64)}
-	w.HumanSortHistory = []*NativeSourceHumanSort{w.HumanSort, nil}
+	provenance := bidInputsFixture(nil, nil).provenance
+	provenance.Geometry = g
+	w.HumanSort = &NativeSourceHumanSort{Checkpoint: freezePassCheckpoint([]byte{}), Provenance: provenance, PreviousDigest: strings.Repeat("&", 64)}
+	w.HumanSortHistory = []*ArchivedHumanSort{mustArchiveSort(t, w.HumanSort), nil}
 	raw, err := json.Marshal(w)
 	if err != nil {
 		t.Fatal(err)

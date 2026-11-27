@@ -47,14 +47,14 @@ func TestSchedulerCheckpointWireBound(t *testing.T) {
 		w.MatchingHistory = []*NativeSourceMatchingPass{nil, w.Matching}
 		w.Coastal = &NativeSourceCoastalMission{Checkpoint: blob}
 		w.HumanSort = &NativeSourceHumanSort{Checkpoint: freezePassCheckpoint(blob)}
-		w.HumanSortHistory = []*NativeSourceHumanSort{w.HumanSort, nil}
+		w.HumanSortHistory = []*ArchivedHumanSort{mustArchiveSort(t, w.HumanSort), nil}
 		w.Matching.NoActionTail = &NativeSourceMatchingNoActionTail{BeforeCheckpoint: blob, PhysicalCheckpoint: blob}
 		w.Matching.Paired = &NativeSourcePairedMatch{FirstCheckpoint: blob}
 		w.Matching.ClearOnly = &NativeSourceMatchedClear{BeforeCheckpoint: blob}
 		bytesTaken := 0
 		rest := withoutWorkCheckpoints(w, func(p []byte) { bytesTaken += len(p) }, func(p passCheckpoint) { bytesTaken += len(p.raw) })
-		if bytesTaken != 16*n {
-			t.Fatalf("separated %d bytes, want %d", bytesTaken, 16*n)
+		if bytesTaken != 15*n {
+			t.Fatalf("separated %d bytes, want %d", bytesTaken, 15*n)
 		}
 		if n != 0 && (len(rest.HumanSort.Checkpoint.raw) != 0 || len(w.Matching.NoActionTail.BeforeCheckpoint) != n) {
 			t.Fatal("did not isolate checkpoint paths")

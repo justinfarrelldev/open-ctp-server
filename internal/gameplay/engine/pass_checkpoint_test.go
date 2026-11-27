@@ -71,7 +71,7 @@ func TestArchivedPassMutationRestoreWireOracle(t *testing.T) {
 	w := s.NativeSourceTurn.Scheduler.Slots[0].Work
 	blob := freezePassCheckpoint([]byte{255, 0, 1})
 	w.MatchingHistory = []*NativeSourceMatchingPass{{Checkpoint: blob, Move: &NativeSourceMatchedMove{BeforeCheckpoint: blob, Steps: []NativeSourceCallbackReference{}}}}
-	w.HumanSortHistory = []*NativeSourceHumanSort{{Checkpoint: blob}}
+	w.HumanSortHistory = []*ArchivedHumanSort{mustArchiveSort(t, &NativeSourceHumanSort{Checkpoint: blob})}
 	g, err := captureGuardedWorld(s, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +92,7 @@ func TestArchivedPassMutationRestoreWireOracle(t *testing.T) {
 		t.Fatal("copy changed canonical bytes")
 	}
 	cw := clone.NativeSourceTurn.Scheduler.Slots[0].Work
-	for _, p := range []*passCheckpoint{&cw.MatchingHistory[0].Checkpoint, &cw.MatchingHistory[0].Move.BeforeCheckpoint, &cw.HumanSortHistory[0].Checkpoint} {
+	for _, p := range []*passCheckpoint{&cw.MatchingHistory[0].Checkpoint, &cw.MatchingHistory[0].Move.BeforeCheckpoint} {
 		restore := flipPassByte(p, 0)
 		for _, edited := range []bool{true, false} {
 			if !edited {
@@ -153,7 +153,14 @@ func TestEstablishedPassCheckpointSharing(t *testing.T) {
 		}
 		for j, p := range w.HumanSortHistory {
 			sorts++
-			share(p.Checkpoint, cw.HumanSortHistory[j].Checkpoint)
+			if p == cw.HumanSortHistory[j] || p.wire != cw.HumanSortHistory[j].wire {
+				t.Fatal("archive not transferred")
+			}
+			h, err := p.Read()
+			if err != nil {
+				t.Fatal(err)
+			}
+			size += len(h.Checkpoint.raw)
 		}
 	}
 	if passes != 49 || sorts != 1 || moves != 6 || size != 3041059 {

@@ -20,11 +20,11 @@ func TestOwnedSchedulerGraph(t *testing.T) {
 			s.Work.PrunedCounts["max"] = math.MaxInt32
 		}},
 		{"checkpoint histories", func(s *NativeSourceSchedulerSlot) {
-			s.Work.HumanSortHistory = []*NativeSourceHumanSort{nil, {Checkpoint: freezePassCheckpoint([]byte{})}}
+			s.Work.HumanSortHistory = []*ArchivedHumanSort{nil, mustArchiveSort(t, &NativeSourceHumanSort{Checkpoint: freezePassCheckpoint([]byte{})})}
 			s.Work.MatchingHistory = []*NativeSourceMatchingPass{{Checkpoint: freezePassCheckpoint([]byte{1, 2, 3})}, nil}
 			s.FieldObjective = &s.Goals[0]
 		}},
-		{"missing human checkpoint", func(s *NativeSourceSchedulerSlot) { s.Work.HumanSortHistory = []*NativeSourceHumanSort{{}} }},
+		{"missing human checkpoint", func(s *NativeSourceSchedulerSlot) { s.Work.HumanSortHistory = []*ArchivedHumanSort{{}} }},
 		{"missing matching checkpoint", func(s *NativeSourceSchedulerSlot) { s.Work.Matching = &NativeSourceMatchingPass{} }},
 		{"missing sort checkpoint", func(s *NativeSourceSchedulerSlot) { s.Work.Sort = &NativeSourceMatchSort{} }},
 		{"repairable count key", func(s *NativeSourceSchedulerSlot) { s.Work.ExecCounts["\xff"] = 2 }},

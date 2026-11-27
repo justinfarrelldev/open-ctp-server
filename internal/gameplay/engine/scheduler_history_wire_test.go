@@ -119,7 +119,7 @@ func TestSchedulerHistoryWirePG97(t *testing.T) {
 		}
 		for _, p := range rest.HumanSortHistory {
 			if p != nil {
-				if !humanWireSizes.candidate(p.Digest).matches(p) {
+				if p.wire == nil {
 					t.Fatal("missing private sort size")
 				}
 				rows++
@@ -210,7 +210,10 @@ func TestSchedulerHistoryWireMutationErrorBeforeBound(t *testing.T) {
 	w.MatchingHistory = []*NativeSourceMatchingPass{{Checkpoint: freezePassCheckpoint([]byte("a"))}}
 	w.HumanSort = &NativeSourceHumanSort{Provenance: &NativeSourceHumanSortProvenance{Goals: []NativeSourceGoal{{SettlementValue: new(float64)}}}}
 	*w.HumanSort.Provenance.Goals[0].SettlementValue = math.Inf(1)
-	w.HumanSortHistory = []*NativeSourceHumanSort{w.HumanSort}
+	if _, err := ArchiveNativeSourceHumanSort(w.HumanSort); err == nil {
+		t.Fatal("retired infinite goal value")
+	}
+	w.HumanSortHistory = []*ArchivedHumanSort{nil}
 	w.HumanSort = cloneNativeSourceHumanSort(w.HumanSort)
 	*w.HumanSort.Provenance.Goals[0].SettlementValue = math.NaN()
 	_, want := json.Marshal(w)

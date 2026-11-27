@@ -44,7 +44,7 @@ func TestNativeNoMatchKeepsNoncontributingOffer(t *testing.T) {
 }
 
 func TestNativeMatchingCacheSurvivesNextHumanSort(t *testing.T) {
-	w := &NativeSourceSchedulerWork{Matching: &NativeSourceMatchingPass{Human: true, Callback: NativeSourceCallbackReference{FrameGeneration: 11}}, HumanSort: &NativeSourceHumanSort{Callback: NativeSourceCallbackReference{FrameGeneration: 20}}, HumanSortHistory: []*NativeSourceHumanSort{{Callback: NativeSourceCallbackReference{FrameGeneration: 10}}}}
+	w := &NativeSourceSchedulerWork{Matching: &NativeSourceMatchingPass{Human: true, Callback: NativeSourceCallbackReference{FrameGeneration: 11}}, HumanSort: &NativeSourceHumanSort{Callback: NativeSourceCallbackReference{FrameGeneration: 20}}, HumanSortHistory: []*ArchivedHumanSort{mustArchiveSort(t, &NativeSourceHumanSort{Callback: NativeSourceCallbackReference{FrameGeneration: 10}, Checkpoint: freezePassCheckpoint([]byte{})})}}
 	if !nativeSourceMatchingInheritedStrength(w) {
 		t.Fatal("new Begin sort hid the earlier match's cache source")
 	}

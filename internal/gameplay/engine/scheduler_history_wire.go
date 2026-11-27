@@ -161,8 +161,7 @@ func omitSizedReceipts(w *NativeSourceSchedulerWork, limit int) int {
 	}
 	for i, p := range w.HumanSortHistory {
 		if p != nil {
-			n, err := humanWireSizes.size(p.Digest, p)
-			if take(n, -len("null"), err) {
+			if p.wire != nil && take(p.wire.escapedSize, -len("null"), nil) {
 				w.HumanSortHistory[i] = nil
 			}
 		}

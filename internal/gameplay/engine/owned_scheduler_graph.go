@@ -85,7 +85,7 @@ func copyOwnedSchedulerWork(v reflect.Value) (reflect.Value, bool, error) {
 		}
 	}
 	for _, p := range w.HumanSortHistory {
-		if p != nil && !p.Checkpoint.present {
+		if p != nil && (p.wire == nil || p.wire.source != "") {
 			return reflect.Value{}, false, nil
 		}
 	}
@@ -135,9 +135,7 @@ func (w *NativeSourceSchedulerWork) wireRemainder(limit int) (NativeSourceSchedu
 		limit = g.remainingWireLimit(limit)
 	}
 	strip(rest.HumanSort)
-	for _, h := range rest.HumanSortHistory {
-		strip(h)
-	}
+
 	return rest, limit
 }
 
@@ -172,6 +170,9 @@ func copyOwnedPassCheckpoint(v reflect.Value) (reflect.Value, bool, error) {
 }
 
 func copyOwnedWorkLeaf(v reflect.Value) (reflect.Value, bool, error) {
+	if v.Type() == reflect.TypeFor[[]*ArchivedHumanSort]() {
+		return reflect.ValueOf(cloneArchivedSorts(v.Interface().([]*ArchivedHumanSort))), true, nil
+	}
 	if v.Type() == reflect.TypeFor[passCheckpoint]() || v.Type() == reflect.TypeFor[sortCheckpoint]() {
 		return v, true, nil
 	}

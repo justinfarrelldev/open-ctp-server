@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 // One completed BeginScheduler transition. Never used to read the current
@@ -14,6 +15,7 @@ import (
 // geometry, goals and observation. Three exact checkpoints bind both ends
 // and all allocation input rows, not merely their advertised digests.
 type archivedHumanSort struct {
+	wire           *archivedHumanSortWire
 	inputs         humanSortBidInputs
 	identity       retail.ScheduleIdentity
 	previous, next *NativeSourceMatchingPass
@@ -34,13 +36,13 @@ func (c *archivedHumanSortCache) validate(refs *nativeSchedulerReferenceValidato
 		return nil
 	}
 	read, err := refs.humanSortTransition(ctx, w, h, link.previous, link.next)
-	if err != nil || c == nil || !archiveWithoutGoalRemoval(w, h) || !plainArchivedHumanPass(link.previous) || !plainArchivedHumanPass(link.next) || len(h.Checkpoint.raw) > 1<<20 {
+	if err != nil || c == nil || link.wire != nil && !link.wire.cacheable() || !archiveWithoutGoalRemoval(w, h) || !plainArchivedHumanPass(link.previous) || !plainArchivedHumanPass(link.next) || len(h.Checkpoint.raw) > 1<<20 {
 		return err
 	}
 	k := humanSortBidInputs{actor: refs.actor, pin: refs.state.Rules, players: refs.state.Players, provenance: h.Provenance, runtime: refs.runtime, squads: read.replay.Input.Squads}
 	if exact := k.lookup(); exact != nil {
 		c.recent.Store(&archivedHumanSort{
-			inputs: exact.inputs, identity: nativeSourceMatchingIdentity(refs.state, refs.actor, h.Callback),
+			wire: link.wire, inputs: exact.inputs, identity: nativeSourceMatchingIdentity(refs.state, refs.actor, h.Callback),
 			previous: cloneNativeSourceMatchingPass(link.previous), next: cloneNativeSourceMatchingPass(link.next),
 			checkpoint: h.Checkpoint, digest: h.Digest,
 		})
@@ -79,7 +81,16 @@ func (e *archivedHumanSort) matches(refs *nativeSchedulerReferenceValidator, w *
 	// Squads are inside the exact Sort checkpoint. Rebind every other input
 	// against this read, even when revision, digest and pointers match.
 	k := humanSortBidInputs{actor: refs.actor, pin: s.Rules, players: s.Players, provenance: h.Provenance, runtime: refs.runtime, squads: e.inputs.squads}
-	if !e.inputs.equal(k) {
+	if link.wire != nil {
+		if link.wire != e.wire {
+			return false
+		}
+		// The archived observation and checkpoint are sealed together. Compare only
+		// the live part of the historical bid inputs, not their historical graphs.
+		if !rules.EqualRuntimeRules(k.runtime, e.inputs.runtime) || k.actor != e.inputs.actor || !reflect.DeepEqual(k.pin, e.inputs.pin) || !reflect.DeepEqual(k.players, e.inputs.players) {
+			return false
+		}
+	} else if !e.inputs.equal(k) {
 		return false
 	}
 	// All ranked producer rows used this Sort callback. The matched successor

@@ -18,7 +18,11 @@ func TestArchivedHumanSortHistoryReplay(t *testing.T) {
 		if w == nil || len(w.HumanSortHistory) == 0 {
 			continue
 		}
-		h := w.HumanSortHistory[0]
+		oldArchive := w.HumanSortHistory[0]
+		h, err := oldArchive.Read()
+		if err != nil {
+			t.Fatal(err)
+		}
 		a := h.Callback.Actor
 		validate := func(cache *archivedHumanSortCache) error {
 			v := nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(s, a, r), work: w}
@@ -60,12 +64,18 @@ func TestArchivedHumanSortHistoryReplay(t *testing.T) {
 			{"sort bytes and invalid strategy", func() func() {
 				flipPassByte(&h.Checkpoint, 0)
 				h.Provenance.Strategy.Base += "x"
+				w.HumanSortHistory[0] = mustArchiveSort(t, h)
 				return func() {
 					flipPassByte(&h.Checkpoint, 0)
 					h.Provenance.Strategy.Base = h.Provenance.Strategy.Base[:len(h.Provenance.Strategy.Base)-1]
+					w.HumanSortHistory[0] = oldArchive
 				}
 			}},
-			{"changed retained goal", func() func() { h.Provenance.Goals[0].Sequence++; return func() { h.Provenance.Goals[0].Sequence-- } }},
+			{"changed retained goal", func() func() {
+				h.Provenance.Goals[0].Sequence++
+				w.HumanSortHistory[0] = mustArchiveSort(t, h)
+				return func() { h.Provenance.Goals[0].Sequence--; w.HumanSortHistory[0] = oldArchive }
+			}},
 			{"changed successor", func() func() { return flipPassByte(&w.MatchingHistory[1].Checkpoint, 0) }},
 			{"new removal", func() func() {
 				old := w.GoalRemovals
@@ -155,7 +165,13 @@ func TestArchivedHumanSortWindowReplacement(t *testing.T) {
 			link := links[0]
 			a := link.sorted.Callback.Actor
 			if k != 0 {
+				link.sorted, err = w.HumanSortHistory[0].Read()
+				if err != nil {
+					t.Fatal(err)
+				}
 				reissueArchivedHumanSortLink(t, s.AIControl.GameID, link)
+				w.HumanSortHistory[0] = mustArchiveSort(t, link.sorted)
+				link.wire = w.HumanSortHistory[0].wire
 			}
 			games[k] = game{func(c *archivedHumanSortCache) error {
 				return c.validate(newNativeSchedulerReferenceValidator(s, a, r), w, link)

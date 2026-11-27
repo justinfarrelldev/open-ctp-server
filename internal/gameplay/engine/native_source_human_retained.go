@@ -265,7 +265,11 @@ func (s *nativeSourceResolutionSession) sortNativeSourceRetainedHuman(ref Native
 		if len(w.HumanSortHistory) >= maxNativeSourceGoals {
 			return ErrNativeSourceFrameUnavailable
 		}
-		w.HumanSortHistory = append(w.HumanSortHistory, cloneNativeSourceHumanSort(w.HumanSort))
+		archived, err := ArchiveNativeSourceHumanSort(cloneNativeSourceHumanSort(w.HumanSort))
+		if err != nil {
+			return err
+		}
+		w.HumanSortHistory = append(w.HumanSortHistory, archived)
 	}
 	w.HumanSort = sorted
 	w.Matches = nativeSourceKnownPlans(cp.Allocation.Plans)
