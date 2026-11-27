@@ -14,7 +14,7 @@ var batchWorkFields = batchFieldsFor(reflect.TypeFor[NativeSourceSchedulerWork](
 // their full struct tags (including omission), and pass records retain their
 // normal nested codecs. Only the containing object/array separators change
 // between the canonical document and its sparse storage projection.
-func batchSlotWire(slot *NativeSourceSchedulerSlot) (stateparts.SlotWire, error) {
+func batchSlotWire(slot *NativeSourceSchedulerSlot, journal *matchingWireJournal) (stateparts.SlotWire, error) {
 	w := slot.Work
 	if w == nil || w.Matching == nil && len(w.MatchingHistory) == 0 && w.HumanSort == nil && len(w.HumanSortHistory) == 0 {
 		raw, err := json.Marshal(slot)
@@ -27,7 +27,7 @@ func batchSlotWire(slot *NativeSourceSchedulerSlot) (stateparts.SlotWire, error)
 	for _, f := range batchSlotFields {
 		if f.name == "work" {
 			var err error
-			work, err = batchArchiveWork(w)
+			work, err = batchArchiveWork(w, journal)
 			if err != nil {
 				return stateparts.SlotWire{}, err
 			}
@@ -44,7 +44,7 @@ func batchSlotWire(slot *NativeSourceSchedulerSlot) (stateparts.SlotWire, error)
 	}
 	return stateparts.ArchivedSlot(before, work, after), nil
 }
-func batchArchiveWork(w *NativeSourceSchedulerWork) ([]stateparts.SlotWorkField, error) {
+func batchArchiveWork(w *NativeSourceSchedulerWork, journal *matchingWireJournal) ([]stateparts.SlotWorkField, error) {
 	var fields []stateparts.SlotWorkField
 	v := reflect.ValueOf(w).Elem()
 	for _, f := range batchWorkFields {
@@ -55,7 +55,7 @@ func batchArchiveWork(w *NativeSourceSchedulerWork) ([]stateparts.SlotWorkField,
 			if field.IsNil() {
 				continue
 			}
-			row, err := json.Marshal(field.Interface())
+			row, err := marshalBatchPass(field, journal)
 			if err != nil {
 				return nil, err
 			}
@@ -67,7 +67,7 @@ func batchArchiveWork(w *NativeSourceSchedulerWork) ([]stateparts.SlotWorkField,
 			records = make([][]byte, field.Len())
 			for i := range records {
 				var err error
-				records[i], err = json.Marshal(field.Index(i).Interface())
+				records[i], err = marshalBatchPass(field.Index(i), journal)
 				if err != nil {
 					return nil, err
 				}
@@ -85,4 +85,11 @@ func batchArchiveWork(w *NativeSourceSchedulerWork) ([]stateparts.SlotWorkField,
 		fields = append(fields, stateparts.SlotWorkField{Name: f.name, Records: records})
 	}
 	return fields, nil
+}
+
+func marshalBatchPass(field reflect.Value, journal *matchingWireJournal) ([]byte, error) {
+	if pass, ok := field.Interface().(*NativeSourceMatchingPass); ok {
+		return journal.encode(pass)
+	}
+	return json.Marshal(field.Interface())
 }

@@ -308,6 +308,8 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 	var publishedSnapshot *engine.PublishedBatchSnapshot
 	if s.batch == nil && !publishedPass {
 		nextJSON, err = engine.CanonicalStateJSON(next)
+	} else if s.batch != nil {
+		frontier, err = s.batch.snapshots.Prepare(next)
 	} else {
 		frontier, err = engine.PrepareBatchStateSnapshot(next)
 	}

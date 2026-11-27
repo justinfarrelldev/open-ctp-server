@@ -1,0 +1,63 @@
+package engine
+
+import (
+	"bytes"
+	"encoding/json"
+)
+
+// BatchSnapshotSequence retains prepared matching rows for one actor transaction.
+// It carries no validation result and never retains a caller's mutable graph.
+// Its zero value is ready for use by one synchronous command writer.
+type BatchSnapshotSequence struct{ matching map[string]matchingWireRow }
+
+func (s *BatchSnapshotSequence) Prepare(state State) (*BatchStateSnapshot, error) {
+	j := newMatchingWireJournal(s.matching)
+	snapshot, err := prepareBatchStateSnapshot(state, j)
+	if err == nil {
+		s.matching = j.next
+	}
+	return snapshot, err
+}
+
+type matchingWireRow struct {
+	checkpoint, before passCheckpoint
+	remainder, wire    []byte
+}
+type matchingWireJournal struct{ previous, next map[string]matchingWireRow }
+
+func newMatchingWireJournal(previous map[string]matchingWireRow) *matchingWireJournal {
+	return &matchingWireJournal{previous: previous, next: make(map[string]matchingWireRow)}
+}
+
+// The digest only locates a candidate. Compare the exact immutable binary
+// checkpoints and encode *all* remaining fields with their normal codecs.
+// The two checkpoint keys are non-omitted and their base64 codec cannot fail;
+// substituting null there cannot hide any other field's encoding failure.
+func (j *matchingWireJournal) encode(p *NativeSourceMatchingPass) ([]byte, error) {
+	if j == nil || p == nil {
+		return json.Marshal(p)
+	}
+	shadow := *p
+	row := matchingWireRow{checkpoint: p.Checkpoint}
+	shadow.Checkpoint = passCheckpoint{}
+	if p.Move != nil {
+		move := *p.Move
+		row.before = move.BeforeCheckpoint
+		move.BeforeCheckpoint = passCheckpoint{}
+		shadow.Move = &move
+	}
+	var err error
+	row.remainder, err = json.Marshal(&shadow)
+	if err != nil {
+		return nil, err
+	}
+	if old, ok := j.previous[p.Digest]; ok && row.checkpoint == old.checkpoint && row.before == old.before && bytes.Equal(row.remainder, old.remainder) {
+		j.next[p.Digest] = old
+		return old.wire, nil
+	}
+	row.wire, err = json.Marshal(p)
+	if err == nil {
+		j.next[p.Digest] = row
+	}
+	return row.wire, err
+}

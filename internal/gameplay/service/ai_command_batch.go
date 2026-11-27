@@ -16,6 +16,7 @@ import (
 // each command. Only the transaction, locked aggregate and final write are
 // shared. Never lend this service copy to asynchronous or human callers.
 type aiCommandBatch struct {
+	snapshots      engine.BatchSnapshotSequence
 	tx             *sqlx.Tx
 	aggregate      store.Aggregate
 	frontier       *engine.BatchStateSnapshot

@@ -63,6 +63,10 @@ func batchFieldsFor(typ reflect.Type) []batchField {
 }
 
 func PrepareBatchStateSnapshot(state State) (*BatchStateSnapshot, error) {
+	return prepareBatchStateSnapshot(state, nil)
+}
+
+func prepareBatchStateSnapshot(state State, journal *matchingWireJournal) (*BatchStateSnapshot, error) {
 	normalized, err := prepareCanonicalState(state)
 	if err != nil {
 		return nil, err
@@ -72,7 +76,7 @@ func PrepareBatchStateSnapshot(state State) (*BatchStateSnapshot, error) {
 	v := reflect.ValueOf(normalized)
 	for _, f := range batchFields {
 		if f.name == "native_source_turn" {
-			if sec, ok, err := batchSchedulerSection(normalized.NativeSourceTurn); err != nil {
+			if sec, ok, err := batchSchedulerSection(normalized.NativeSourceTurn, journal); err != nil {
 				return nil, err
 			} else if ok {
 				s.fields = append(s.fields, sec)
@@ -157,7 +161,7 @@ func (s *BatchStateSnapshot) CanonicalJSON() ([]byte, error) {
 	return w.Bytes(), nil
 }
 
-func batchSchedulerSection(turn *NativeSourceTurnState) (stateparts.Section, bool, error) {
+func batchSchedulerSection(turn *NativeSourceTurnState, journal *matchingWireJournal) (stateparts.Section, bool, error) {
 	if turn == nil || turn.Scheduler == nil || turn.Scheduler.Slots == nil {
 		return stateparts.Section{}, false, nil
 	}
@@ -172,7 +176,7 @@ func batchSchedulerSection(turn *NativeSourceTurnState) (stateparts.Section, boo
 	}
 	slots := make([]stateparts.SlotWire, len(turn.Scheduler.Slots))
 	for i := range slots {
-		slots[i], err = batchSlotWire(&turn.Scheduler.Slots[i])
+		slots[i], err = batchSlotWire(&turn.Scheduler.Slots[i], journal)
 		if err != nil {
 			return stateparts.Section{}, false, err
 		}

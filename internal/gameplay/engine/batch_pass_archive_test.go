@@ -24,7 +24,7 @@ func TestBatchArchiveWriterWireContract(t *testing.T) {
 	}
 	slot := NativeSourceSchedulerSlot{Work: &NativeSourceSchedulerWork{MatchingHistory: []*NativeSourceMatchingPass{nil, {Digest: "invalid\xff"}}, HumanSort: &NativeSourceHumanSort{Digest: "<&>"}}, NewGoals: []NativeSourceGoal{}}
 	turn := NativeSourceTurnState{Scheduler: &NativeSourceSchedulerState{Slots: []NativeSourceSchedulerSlot{slot}}}
-	section, ok, err := batchSchedulerSection(&turn)
+	section, ok, err := batchSchedulerSection(&turn, nil)
 	if err != nil || !ok {
 		t.Fatal(ok, err)
 	}
@@ -37,7 +37,7 @@ func TestBatchArchiveWriterWireContract(t *testing.T) {
 	n := math.NaN()
 	slot.Goals = []NativeSourceGoal{{SettlementValue: &n}}
 	_, want := json.Marshal(&slot)
-	_, got := batchSlotWire(&slot)
+	_, got := batchSlotWire(&slot, nil)
 	if want == nil || got == nil || want.Error() != got.Error() {
 		t.Fatal("marshal errors differ", want, got)
 	}
@@ -48,7 +48,7 @@ func TestBatchSchedulerArchivesMatchColdRows(t *testing.T) {
 	turn := s.NativeSourceTurn
 	// Exercise the actual storage writer on input with a nested human Sort
 	// and historical/current robot passes, then compare to the cold splitter.
-	sec, ok, err := batchSchedulerSection(turn)
+	sec, ok, err := batchSchedulerSection(turn, nil)
 	if err != nil || !ok {
 		t.Fatal(ok, err)
 	}
