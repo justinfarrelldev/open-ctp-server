@@ -131,10 +131,17 @@ func (read *participantValidationRead) validateNativeSourceTurnForClosedDispatch
 	if err := read.validateNativeSourceTurnBeforeScheduler(); err != nil {
 		return err
 	}
-	if err := read.validateSchedulerSlots(closed, nil); err != nil {
+	captureGoalRows, err := read.validateSchedulerSlots(closed, nil)
+	if err != nil {
 		return err
 	}
-	return read.validateNativeSourceTurnAfterScheduler()
+	if err := read.validateNativeSourceTurnAfterScheduler(); err != nil {
+		return err
+	}
+	if captureGoalRows {
+		read.slotCertificates.goalRows = captureSchedulerGoalRowProof(read)
+	}
+	return nil
 }
 
 // Keep the original diagnostic order in full and private incremental checks.

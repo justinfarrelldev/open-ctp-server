@@ -66,9 +66,10 @@ func (s *nativeSourceResolutionSession) fifoTrialReference(kind NativeSourceCall
 // Frozen validator inputs, never supplied to a writer, a policy, or a State
 // read. The codec may change some slots: those slots get no certificate.
 type schedulerSlotCertificates struct {
-	world   *State
-	runtime *rules.RuntimeRules
-	missing uint32
+	goalRows *schedulerGoalRowProof
+	world    *State
+	runtime  *rules.RuntimeRules
+	missing  uint32
 }
 
 func comparedSlotWork(old, next *NativeSourceSchedulerState, equalRows uint32) (uint32, bool) {
@@ -94,22 +95,30 @@ func comparedSlotWork(old, next *NativeSourceSchedulerState, equalRows uint32) (
 	}
 	return changed, true
 }
-func (c *schedulerSlotCertificates) scan(read *participantValidationRead, cursors *schedulerRowCursors) error {
+
+// The bool is an exact comparison of the complete ordered goal registry to
+// the frozen slots, not evidence that goal validation ever succeeded.
+func (c *schedulerSlotCertificates) scan(read *participantValidationRead, cursors *schedulerRowCursors) (bool, error) {
 	state := *read.state
 	if !slotCertificateEligible(state) {
-		return read.scanClosedDispatchSlots(cursors)
+		return false, read.scanClosedDispatchSlots(cursors)
 	}
 	state = slotValidationInputs(state)
 	if c.world != nil && rules.EqualRuntimeRules(c.runtime, read.runtime) {
 		if dirty, ok := fifoTrialSlotWrites(*c.world, state, c.missing); ok {
-			return validateSchedulerWriterSlots(*read.state, read.runtime, dirty)
+			if err := validateSchedulerWriterSlots(*read.state, read.runtime, dirty); err != nil {
+				return false, err
+			}
+			return matchDirtySlotGoals(*c.world, state, dirty), nil
 		}
 	}
 	if err := read.scanClosedDispatchSlots(cursors); err != nil {
-		return err
+		return false, err
 	}
-	c.refresh(state, read.runtime)
-	return nil
+	if !c.refresh(state, read.runtime) {
+		return false, nil
+	}
+	return matchDirtySlotGoals(*c.world, state, c.missing), nil
 }
 
 func slotValidationInputs(state State) State {
@@ -300,10 +309,10 @@ func sameSlotGoals(a, b []NativeSourceGoal) bool {
 
 // Preserve independently frozen unchanged fields on a live-input miss. Never
 // install the current writer in the certificate, even when it compares equal.
-func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) {
+func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) bool {
 	pinned, err := readOnlyRuntimeForState(state)
 	if err != nil || !rules.EqualRuntimeRules(pinned, r) {
-		return
+		return false
 	}
 	input := state
 	h := *input.NativeSourceTurn
@@ -339,7 +348,7 @@ func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) 
 	}
 	frozen, err := copyOwnedStateFields(input)
 	if err != nil {
-		return
+		return false
 	}
 	nations.restore(&frozen.Nations)
 	cities.restore(&frozen.Cities)
@@ -360,7 +369,7 @@ func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) 
 		}
 		image, unchanged, err := freezeSlotForValidation(row, prev)
 		if err != nil {
-			return
+			return false
 		}
 		registry.Slots[i] = image
 		if unchanged {
@@ -369,7 +378,10 @@ func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) 
 	}
 	if missing, ok := compareFIFOTrialSlots(state, frozen, 0, equalRows); ok {
 		c.world, c.runtime, c.missing = &frozen, pinned, missing
+		c.goalRows = nil
+		return true
 	}
+	return false
 }
 
 // Reuse only independently owned validator inputs. A change to active Work

@@ -187,49 +187,50 @@ func (read *participantValidationRead) validateNativeSourceSchedulerState() erro
 // writes and live dependencies; lifetime/uniqueness joins still run for all
 // goal rows in source order.
 func (read *participantValidationRead) validateSchedulerAfterSlotWrites(changed *uint32) error {
-	return read.validateSchedulerSlots(false, changed)
+	_, err := read.validateSchedulerSlots(false, changed)
+	return err
 }
 
-func (read *participantValidationRead) validateSchedulerSlots(closed bool, changed *uint32) error {
+func (read *participantValidationRead) validateSchedulerSlots(closed bool, changed *uint32) (captureGoalRows bool, err error) {
 	s, r := *read.state, read.runtime
 	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Scheduler == nil {
-		return nil
+		return false, nil
 	}
 	p := s.NativeSourceTurn.Scheduler
 	if r == nil || r.NativeSourceSchedulerVersion != rules.NativeSourceSchedulerVersion || r.NativeController == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion || p.Version != rules.NativeSourceSchedulerVersion || p.NextGoalSequence == 0 || len(p.Slots) != rules.OriginalMaxPlayers {
-		return fmt.Errorf("invalid native source scheduler header")
+		return false, fmt.Errorf("invalid native source scheduler header")
 	}
 	if s.NativeSourceTurn.Events == nil && p.NextGoalSequence != 1 {
-		return ErrNativeSourceFrameUnavailable
+		return false, ErrNativeSourceFrameUnavailable
 	}
 	if s.AIControl != nil {
 		for _, work := range s.AIControl.Players {
 			var root map[string]json.RawMessage
 			if err := json.Unmarshal(work.Data, &root); err != nil {
-				return err
+				return false, err
 			}
 			for key := range root {
 				if strings.EqualFold(key, "scheduler_runtime") {
-					return fmt.Errorf("native source scheduler cannot import observer scheduler authority")
+					return false, fmt.Errorf("native source scheduler cannot import observer scheduler authority")
 				}
 			}
 		}
 	}
 	if p.NeededTransport != nil {
 		if len(p.NeededTransport) != rules.OriginalMaxPlayers {
-			return fmt.Errorf("source needed-transport cache requires32 slots")
+			return false, fmt.Errorf("source needed-transport cache requires32 slots")
 		}
 		for _, n := range p.NeededTransport {
 			if n != 0 {
 				// Only actual Squad_Strength construction is joined so far.
 				// Match_Resources needed-strength writers must be ported before
 				// positive historical cache values become admissible.
-				return fmt.Errorf("positive source needed-transport writer unavailable")
+				return false, fmt.Errorf("positive source needed-transport writer unavailable")
 			}
 		}
 	}
 	if err := validateNativeSourceInitialSquadBirths(s, r); err != nil {
-		return err
+		return false, err
 	}
 	var cursors schedulerRowCursors
 	// Publish only indexed borrows to parallel readers; never share a writable actor map.
@@ -238,10 +239,10 @@ func (read *participantValidationRead) validateSchedulerSlots(closed bool, chang
 			cursors[*i] = read.actors[player.ID]
 		}
 	}
-	var err error
+	var matchedGoals bool
 	switch {
 	case closed && read.slotCertificates != nil:
-		err = read.slotCertificates.scan(read, &cursors)
+		matchedGoals, err = read.slotCertificates.scan(read, &cursors)
 	case closed:
 		err = read.scanClosedDispatchSlots(&cursors)
 	case changed != nil:
@@ -250,14 +251,20 @@ func (read *participantValidationRead) validateSchedulerSlots(closed bool, chang
 		err = read.scanNativeSourceSchedulerWork(&cursors)
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	for _, c := range cursors {
 		if c != nil {
 			read.remember(c)
 		}
 	}
-	return read.validateNativeSchedulerGoalRows(&cursors)
+	if matchedGoals && read.slotCertificates.goalRows.matchesLiveInputs(read) {
+		return false, nil
+	}
+	if err := read.validateNativeSchedulerGoalRows(&cursors); err != nil {
+		return false, err
+	}
+	return matchedGoals, nil
 }
 
 // A scheduler has bounded live goals, but its lifetime counter need not
