@@ -1,0 +1,6 @@
+# Locked Unit.EndTurn scheduler reads
+
+- [x] Capture the actor handoff just before the Unit.EndTurn clone (Huge PG97 start, rev100 and rev104). Both opens had an unescaped writer. Red: the non-fuel cohort copied every Work record.
+- [x] Continue to validate before copying and normalize afterward. Only a detached, locked, untraced handoff with no crash effect on any raw or decoded unit may share exact fixed scheduler rows. Keep the codec for altered inputs, writable units and all positive/unknown death paths. `UnitData.cpp:3351–3415` and `endNativeSourceUnit` retain actual healing, fuel, and death chronology.
+- [x] Captured PG97→105: 32 of 32 Work records retained at both unit ends, same eight command hashes, two canonical states, SQL calls (31/30) and four ordered row sets. The raw-fuel early rejection was added after this instrumented comparison; final installed focused race passed including positive fuel, borrowed/rebound context, escape and late cohort rollback.
+- [x] Independent review c22f72df. Omitting the fuel gate lent 32 records to the death path. Strengthened the fixture after review: retaining only one healthy row failed `retained 1 of 32`, full-sharing/fuel/escape controls passed. No round latency claim. Evidence: `.git/verification/huge-seven/end-unit-scheduler-read/`.

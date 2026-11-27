@@ -2,13 +2,14 @@ package engine
 
 import (
 	"context"
+
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
 // ownedEndUnitClone is only selected by Player.EndTurn on the private world
 // already detached by runNativeSourceEndHandoff. Units may mutate and die, so
-// all non-tile roots still take the ordinary codec and normalization. The map
-// is read-only to Unit.EndTurn; cold callers keep the standalone atomic clone.
+// the map is read-only but a fuel death can reach other actors' scheduler
+// records. Cold callers keep the standalone atomic clone.
 func (s *nativeSourceResolutionSession) ownedEndUnitClone(state State) (State, error) {
 	if s == nil || !s.ownsEndHandoff || s.ctx != context.Background() || !s.canUseActorSavepoint() {
 		s.revokeTileReadLease()
@@ -24,7 +25,7 @@ func (s *nativeSourceResolutionSession) ownedEndUnitClone(state State) (State, e
 	if err := ValidateState(state); err != nil {
 		return State{}, err
 	}
-	next, err := s.copyTileReadFields(state)
+	next, err := s.copyTileFields(state, nil, s.copyEndUnitFields)
 	if err != nil {
 		return State{}, err
 	}
@@ -41,6 +42,37 @@ func (s *nativeSourceResolutionSession) ownedEndUnitClone(state State) (State, e
 		return State{}, err
 	}
 	return next, nil
+}
+
+// Only the non-fuel cohort is a read-only scheduler consumer. Check the
+// actual decoder output: do not infer which units survive from the actor's
+// raw roster. Normalization sorts effects but does not create effects or
+// edit scheduler records. Unit health (and all other fields) remain detached.
+func (s *nativeSourceResolutionSession) copyEndUnitFields(state State) (State, error) {
+	w := s.sources.actorWriter
+	if w.tiles.escaped || state.AIObservationTrace != nil || state.NativeSourceTurn == nil || endUnitsCanCrash(state.Units) {
+		return copyOwnedStateFields(state)
+	}
+	rest := state
+	rest.NativeSourceTurn = nil
+	next, err := copyOwnedStateFields(rest)
+	if err == nil && !endUnitsCanCrash(next.Units) {
+		if turn, ok := w.closedSchedulerTurn(state.NativeSourceTurn, -1); ok {
+			next.NativeSourceTurn = turn
+			return next, nil
+		}
+	}
+	// A sparse copy cannot report the original marshal/decode error order.
+	return copyOwnedStateFields(state)
+}
+
+func endUnitsCanCrash(units []Unit) bool {
+	for i := range units {
+		if hasEffect(units[i].Effects, EffectNoFuelThenCrash) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *nativeSourceResolutionSession) endHandoffUnits(ctx context.Context, state *State, actor string, runtime *rules.RuntimeRules) error {
