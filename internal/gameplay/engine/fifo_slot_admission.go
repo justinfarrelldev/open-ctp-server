@@ -12,6 +12,12 @@ import (
 // current proposal, FIFO, physical and participant checks for any unclassified
 // difference; a normalized Work is dirty even at the same revision.
 func fifoTrialSlotWrites(before, next State, missing uint32) (uint32, bool) {
+	return compareFIFOTrialSlots(before, next, missing, 0)
+}
+
+// equalRows is nonzero only while freezing a certificate, for rows just
+// compared in full and carried from the preceding private validation image.
+func compareFIFOTrialSlots(before, next State, missing, equalRows uint32) (uint32, bool) {
 	old, h := before.NativeSourceTurn, next.NativeSourceTurn
 	if old == nil || h == nil || old.Scheduler == nil || h.Scheduler == nil || len(old.Scheduler.Slots) != rules.OriginalMaxPlayers || len(h.Scheduler.Slots) != rules.OriginalMaxPlayers || before.NativeSourcePreflight || next.NativeSourcePreflight || before.NativePhysicalOrderError != nil || next.NativePhysicalOrderError != nil {
 		return 0, false
@@ -39,7 +45,7 @@ func fifoTrialSlotWrites(before, next State, missing uint32) (uint32, bool) {
 	if !sameCodecWorld(before, next) {
 		return 0, false
 	}
-	dirty, ok := comparedSlotWork(old.Scheduler, h.Scheduler)
+	dirty, ok := comparedSlotWork(old.Scheduler, h.Scheduler, equalRows)
 	if !ok {
 		return 0, false
 	}
@@ -62,7 +68,7 @@ type schedulerSlotCertificates struct {
 	missing uint32
 }
 
-func comparedSlotWork(old, next *NativeSourceSchedulerState) (uint32, bool) {
+func comparedSlotWork(old, next *NativeSourceSchedulerState, equalRows uint32) (uint32, bool) {
 	a, b := *old, *next
 	a.Slots, b.Slots = nil, nil
 	if !samePhysicalValue(reflect.ValueOf(&a), reflect.ValueOf(&b)) {
@@ -70,6 +76,9 @@ func comparedSlotWork(old, next *NativeSourceSchedulerState) (uint32, bool) {
 	}
 	var changed uint32
 	for i, x := range old.Slots {
+		if equalRows&(1<<i) != 0 {
+			continue
+		}
 		y := next.Slots[i]
 		if !sameSlotValue(x.Work, y.Work) || !sameSlotGoals(x.Goals, y.Goals) || !sameSlotGoals(x.NewGoals, y.NewGoals) {
 			changed |= 1 << i
@@ -294,27 +303,68 @@ func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) 
 	registry.NeededTransport = slices.Clone(registry.NeededTransport)
 	registry.Slots = make([]NativeSourceSchedulerSlot, len(registry.Slots))
 	frozen.NativeSourceTurn.Scheduler = &registry
+	var equalRows uint32
 	for i, row := range state.NativeSourceTurn.Scheduler.Slots {
+		var prev *NativeSourceSchedulerSlot
 		if c.world != nil {
-			prev := c.world.NativeSourceTurn.Scheduler.Slots[i]
-			if sameSlotGoals(row.Goals, prev.Goals) && sameSlotGoals(row.NewGoals, prev.NewGoals) {
-				a, b := row, prev
-				a.Goals, a.NewGoals, b.Goals, b.NewGoals = nil, nil, nil, nil
-				if sameSlotValue(&a, &b) {
-					registry.Slots[i] = prev
-					continue
-				}
-			}
+			prev = &c.world.NativeSourceTurn.Scheduler.Slots[i]
 		}
-		v, err := ownedSourceTurnCopier.CopyReflect(reflect.ValueOf(row))
+		image, unchanged, err := freezeSlotForValidation(row, prev)
 		if err != nil {
 			return
 		}
-		registry.Slots[i] = v.Interface().(NativeSourceSchedulerSlot)
+		registry.Slots[i] = image
+		if unchanged {
+			equalRows |= 1 << i
+		}
 	}
-	if missing, ok := fifoTrialSlotWrites(state, frozen, 0); ok {
+	if missing, ok := compareFIFOTrialSlots(state, frozen, 0, equalRows); ok {
 		c.world, c.runtime, c.missing = &frozen, pinned, missing
 	}
+}
+
+// Reuse only independently owned validator inputs. A change to active Work
+// does not require encoding the retained goals (or vice versa). Nothing in
+// this image may be published to a writer: spare capacity is not compared.
+func freezeSlotForValidation(row NativeSourceSchedulerSlot, prev *NativeSourceSchedulerSlot) (NativeSourceSchedulerSlot, bool, error) {
+	var goals, queued, work bool
+	if prev != nil {
+		goals = sameSlotGoals(row.Goals, prev.Goals)
+		queued = sameSlotGoals(row.NewGoals, prev.NewGoals)
+		work = sameSlotValue(row.Work, prev.Work)
+		if goals && queued && work {
+			a, b := row, *prev
+			a.Goals, a.NewGoals, a.Work = nil, nil, nil
+			b.Goals, b.NewGoals, b.Work = nil, nil, nil
+			if sameSlotValue(&a, &b) {
+				return *prev, true, nil
+			}
+		}
+		if goals {
+			row.Goals = []NativeSourceGoal{}
+		}
+		if queued {
+			row.NewGoals = []NativeSourceGoal{}
+		}
+		if work {
+			row.Work = nil
+		}
+	}
+	v, err := ownedSourceTurnCopier.CopyReflect(reflect.ValueOf(row))
+	if err != nil {
+		return NativeSourceSchedulerSlot{}, false, err
+	}
+	out := v.Interface().(NativeSourceSchedulerSlot)
+	if goals {
+		out.Goals = prev.Goals
+	}
+	if queued {
+		out.NewGoals = prev.NewGoals
+	}
+	if work {
+		out.Work = prev.Work
+	}
+	return out, false, nil
 }
 
 func markNationSlots(players []Player, nation string, changed *uint32) {
