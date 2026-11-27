@@ -514,6 +514,10 @@ func newNativeEconomicInspector(state State, runtime *rules.RuntimeRules, coordi
 	return newNativeEconomicInspectorContext(context.Background(), state, runtime, coordinates)
 }
 func newNativeEconomicInspectorContext(ctx context.Context, state State, runtime *rules.RuntimeRules, coordinates map[[2]int]Tile) (*NativeEconomicInspector, error) {
+	return prepareNativeEconomicInspector(ctx, state, runtime, coordinates, nil)
+}
+
+func prepareNativeEconomicInspector(ctx context.Context, state State, runtime *rules.RuntimeRules, coordinates map[[2]int]Tile, annual *nativeAnnualContext) (*NativeEconomicInspector, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("native inspector requires context")
 	}
@@ -529,7 +533,17 @@ func newNativeEconomicInspectorContext(ctx context.Context, state State, runtime
 	if err := validateNativeHappinessTimerScopesContext(ctx, state, runtime); err != nil {
 		return nil, err
 	}
-	if coordinates == nil {
+	if annual != nil {
+		// The annual reader uses its live offsets for both reads and writes;
+		// an independent coordinate -> Tile snapshot would never be read.
+		annual.initTileIndex(len(state.Tiles))
+		for n, tile := range state.Tiles {
+			if _, duplicate := annual.tileIndices[[2]int{tile.X, tile.Y}]; duplicate {
+				return nil, fmt.Errorf("duplicate native economic cell")
+			}
+			annual.indexTile(n, tile)
+		}
+	} else if coordinates == nil {
 		coordinates = map[[2]int]Tile{}
 		for _, tile := range state.Tiles {
 			if err := ctx.Err(); err != nil {

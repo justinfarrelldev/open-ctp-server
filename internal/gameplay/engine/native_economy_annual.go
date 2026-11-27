@@ -31,21 +31,30 @@ func newNativeAnnualContext(ctx context.Context, state *State, runtime *rules.Ru
 	if !nativePipeline(runtime) {
 		return nil, nil
 	}
-	inspector, err := newNativeEconomicInspectorContext(ctx, *state, runtime, nil)
+	out := &nativeAnnualContext{state: state, ctx: ctx}
+	// A borrowed poll may change coordinates between duplicate validation
+	// and the live writer's index pass. Only combine those scans when no
+	// callback can intervene. Standalone inspectors retain their tile values.
+	var indexed *nativeAnnualContext
+	if ctx == context.Background() {
+		indexed = out
+	}
+	inspector, err := prepareNativeEconomicInspector(ctx, *state, runtime, nil, indexed)
 	if err != nil {
 		return nil, err
 	}
-	out := &nativeAnnualContext{state: state, inspector: inspector, ctx: ctx, tileIndices: map[[2]int]int{}, tilesByID: map[string]int{}}
+	out.inspector = inspector
 	if len(actors) > 0 {
 		out.actor = actors[0]
 	}
-	for n, tile := range state.Tiles {
-		if err := ctx.Err(); err != nil {
-			return nil, err
+	if indexed == nil {
+		out.initTileIndex(len(state.Tiles))
+		for n, tile := range state.Tiles {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			out.indexTile(n, tile)
 		}
-		out.tileIndices[[2]int{tile.X, tile.Y}] = n
-		out.tilesByID[tile.ID] = n
-		out.indexedTiles++
 	}
 	inspector.live = out
 	out.cityTiles = map[string]bool{}
@@ -61,6 +70,17 @@ func newNativeAnnualContext(ctx context.Context, state *State, runtime *rules.Ru
 	}
 	return out, nil
 }
+func (c *nativeAnnualContext) initTileIndex(count int) {
+	c.tileIndices = make(map[[2]int]int, count)
+	c.tilesByID = make(map[string]int, count)
+}
+
+func (c *nativeAnnualContext) indexTile(n int, tile Tile) {
+	c.tileIndices[[2]int{tile.X, tile.Y}] = n
+	c.tilesByID[tile.ID] = n
+	c.indexedTiles++
+}
+
 func (c *nativeAnnualContext) rebuildUnits() {
 	c.unitsByTile = map[string][]int{}
 	c.unitCount = 0
