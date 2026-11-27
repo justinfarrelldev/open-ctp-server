@@ -170,7 +170,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 			s.AfterCommit(request.GameID)
 		}
 	}()
-	game, err := lockGame(tx, request.GameID)
+	game, err := s.batch.commandGame(tx, request.GameID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Result{}, commandError(404, "game not found")
@@ -386,7 +386,10 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		if _, err := tx.Exec(endGameQuery, winnerID, next.Terminal.Reason, request.GameID); err != nil {
 			return Result{}, fmt.Errorf("persisting terminal gameplay status: %w", err)
 		}
-	} else if _, err := tx.Exec(updateGameStatusQuery, "started", request.GameID); err != nil {
+		if s.batch != nil {
+			s.batch.game.Status = "ended"
+		}
+	} else if err := s.batch.recordStarted(tx, request.GameID); err != nil {
 		return Result{}, fmt.Errorf("persisting gameplay status: %w", err)
 	}
 	if s.batch != nil {

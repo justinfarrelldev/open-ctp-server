@@ -17,6 +17,8 @@ import (
 // each command. Only the transaction, locked aggregate and final write are
 // shared. Never lend this service copy to asynchronous or human callers.
 type aiCommandBatch struct {
+	game            lockedGame
+	startedRecorded bool
 	actorWriter     engine.LockedActorWriter
 	snapshots       engine.BatchSnapshotSequence
 	tx              *sqlx.Tx
@@ -28,6 +30,45 @@ type aiCommandBatch struct {
 	due             []dueAIPlayer
 	writes          *store.CommandBatch
 	publication     *engine.PublishedBatchSnapshot
+}
+
+// Drive holds the game's FOR UPDATE lock for this transaction. Only terminal
+// closeout can change its status here. Player/controller checks and receipt
+// lookup remain per command, including on replay.
+func (b *aiCommandBatch) commandGame(tx *sqlx.Tx, id int64) (lockedGame, error) {
+	if b == nil {
+		return lockGame(tx, id)
+	}
+	if b.tx != tx || b.aggregate.GameID != id {
+		return lockedGame{}, commandError(403, "invalid AI batch scope")
+	}
+	if b.game.ID == id {
+		return b.game, nil
+	}
+	game, err := lockGame(tx, id)
+	if err == nil {
+		b.game = game
+	}
+	return game, err
+}
+
+// NOW() is the transaction timestamp in PostgreSQL: all nonterminal commands
+// set exactly the same two columns. Perform the first write at its original
+// boundary, and never remember a failed write or share it across actors.
+func (b *aiCommandBatch) recordStarted(tx *sqlx.Tx, id int64) error {
+	if b != nil {
+		if b.tx != tx || b.aggregate.GameID != id {
+			return commandError(403, "invalid AI batch scope")
+		}
+		if b.startedRecorded {
+			return nil
+		}
+	}
+	_, err := tx.Exec(updateGameStatusQuery, "started", id)
+	if err == nil && b != nil {
+		b.startedRecorded = true
+	}
+	return err
 }
 
 // The deferred encoder is called only on the last accepted command, by Flush.
@@ -161,7 +202,7 @@ func (d *BatchedAIDriver) Drive(ctx context.Context, gameID int64, actor string,
 		}
 		return d.single.Drive(ctx, gameID, actor, revision)
 	}
-	batch := &aiCommandBatch{publicationBase: publicationBase, tx: tx, aggregate: aggregate, frontier: frontier, due: dueAIPlayersForState(gameID, state), writes: store.NewCommandBatch(tx, aggregate)}
+	batch := &aiCommandBatch{game: game, publicationBase: publicationBase, tx: tx, aggregate: aggregate, frontier: frontier, due: dueAIPlayersForState(gameID, state), writes: store.NewCommandBatch(tx, aggregate)}
 	// Mode selection and dueAIPlayersForState only inspect the owned read.
 	// Give it to the first controller read rather than copying the world again.
 	batch.initialRead = &batchFrontierRead{frontier: frontier, state: state}
