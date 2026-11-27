@@ -11,7 +11,19 @@ import (
 
 func nativeSourceVisionQueue(t *testing.T) *nativeSourceResolutionSession {
 	t.Helper()
+	s := queuedSourceVisionSession(t, nil)
+	if err := beginNativeSourceEvent(s.state, s); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func queuedSourceVisionSession(t *testing.T, configure func(*rules.RuntimeRules)) *nativeSourceResolutionSession {
+	t.Helper()
 	state, r := nativeSourceYearFixture(t, sourceYearWarningScript, func(r *rules.RuntimeRules) {
+		if configure != nil {
+			configure(r)
+		}
 		r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion
 		r.Units[0].OriginalClass = &rules.RuntimeUnitClass{Version: rules.OriginalUnitClassVersion}
 	})
@@ -34,11 +46,7 @@ func nativeSourceVisionQueue(t *testing.T) *nativeSourceResolutionSession {
 	}
 	h.Events.Queue = append(h.Events.Queue, NativeSourceEvent{Serial: 3, Turn: 1, PlayerRound: 1, Actor: "normal", Kind: NativeSourceEventBeginAgreements})
 	h.Events.NextSerial = 4
-	s := &nativeSourceResolutionSession{state: &state, runtime: r, ctx: context.Background(), actor: "normal", processing: true}
-	if err := beginNativeSourceEvent(s.state, s); err != nil {
-		t.Fatal(err)
-	}
-	return s
+	return &nativeSourceResolutionSession{state: &state, runtime: r, ctx: context.Background(), actor: "normal", processing: true}
 }
 func TestOwnedVisionRunConsumesOnlyContiguousVision(t *testing.T) {
 	s := nativeSourceVisionQueue(t)
