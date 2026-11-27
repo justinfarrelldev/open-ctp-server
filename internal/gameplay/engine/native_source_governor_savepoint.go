@@ -6,7 +6,8 @@ import (
 )
 
 // Governor's ordinary queue, garrison and population loops write only the
-// actor's city records, its nation cursor, and FIFO completion. MakeRoom can
+// actor's city records, its nation cursor, FIFO completion and (for a human)
+// production notifications. Notifications use the normal detached codec. MakeRoom can
 // invoke physical movement at a full stack: take the ordinary world there.
 func (s *nativeSourceResolutionSession) copyGovernorFields(state State) (State, error) {
 	if !s.canUseActorSavepoint() {
@@ -39,7 +40,7 @@ func (s *nativeSourceResolutionSession) copyGovernorFields(state State) (State, 
 			return copyOwnedStateFields(state)
 		}
 		seen[city.ID] = true
-		if len(next.Units) >= maxArmySize && city.OwnerID == s.actor && stackCount(next, city.TileID) >= maxArmySize {
+		if player.Controller == ControllerAI && len(next.Units) >= maxArmySize && city.OwnerID == s.actor && nativeSourceUnitWaitsForStack(next, city, s.runtime) {
 			return copyOwnedStateFields(state)
 		}
 	}
@@ -61,7 +62,7 @@ func governorRecords[T any](w *LockedActorWriter, bit actorBranches, live []T, b
 		*base = v.Interface().([]T)
 		w.fixed |= bit
 	}
-	next := slices.Clone(live)
+	next := slices.Clip(slices.Clone(live)) // the field codec allocates len elements, with no spare capacity
 	for i, item := range live {
 		if !writes(item) && i < len(*base) && samePhysicalValue(reflect.ValueOf(item), reflect.ValueOf((*base)[i])) {
 			continue

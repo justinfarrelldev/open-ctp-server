@@ -46,9 +46,41 @@ func TestGovernorRecordSavepoint(t *testing.T) {
 		s.state.Units[i].TileID = "land"
 	}
 	s.state.Cities[0].TileID = "land"
-	got, err = s.copyGovernorFields(*s.state)
-	if err != nil || &got.Tiles[0] == &s.state.Tiles[0] {
-		t.Fatal("crowded make-room retained shared world", err)
+	for _, tc := range []struct {
+		controller, kind string
+		shared           bool
+	}{{ControllerAI, "", true}, {ControllerHuman, ProductionUnit, true}, {ControllerAI, ProductionUnit, false}} {
+		for i := range s.state.Players {
+			if s.state.Players[i].ID == s.actor {
+				s.state.Players[i].Controller = tc.controller
+			}
+		}
+		s.state.Cities[0].Queue = nil
+		if tc.kind != "" {
+			if len(s.runtime.Units) == 0 {
+				t.Fatal("missing test unit")
+			}
+			s.state.Cities[0].Queue = []ProductionItem{{Kind: tc.kind, ID: s.runtime.Units[0].ID}}
+		}
+		got, err = s.copyGovernorFields(*s.state)
+		if err != nil || (&got.Tiles[0] == &s.state.Tiles[0]) != tc.shared {
+			t.Fatal("crowded Governor fork", tc, err)
+		}
+	}
+}
+
+func TestGovernorRecordCapacityMatchesColdCopy(t *testing.T) {
+	for n := 1; n <= 16; n++ {
+		cities := make([]City, n, n+2)
+		var w LockedActorWriter
+		got, err := governorRecords(&w, actorCities, cities, &w.base.Cities, func(City) bool { return false })
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := copyJSONValue(reflect.ValueOf(cities))
+		if err != nil || cap(got) != want.Cap() {
+			t.Fatalf("len %d: warm cap %d, codec cap %d (%v)", n, cap(got), want.Cap(), err)
+		}
 	}
 }
 
