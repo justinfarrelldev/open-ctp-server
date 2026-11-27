@@ -121,7 +121,7 @@ func (v *nativeSchedulerReferenceValidator) validateSquadClassReference(ref Nati
 	return nil
 }
 
-func validateSquadChangeGoals(state State, actor string, r *rules.RuntimeRules, goals []NativeSourceGoal, work *NativeSourceSchedulerWork) error {
+func (read schedulerInputRead) validateSquadChangeGoals(state State, actor string, r *rules.RuntimeRules, goals []NativeSourceGoal, work *NativeSourceSchedulerWork) error {
 	// No callbacks or writes during this actor's ordered goal scan.
 	refs := newNativeSchedulerReferenceValidator(state, actor, r)
 	prep := &nativeExploreStaticPreparation{runtime: r, rulesHash: state.Rules.ContentHash}
@@ -130,7 +130,12 @@ func validateSquadChangeGoals(state State, actor string, r *rules.RuntimeRules, 
 			var err error
 			switch e := goal.Evaluation; {
 			case e != nil && e.Explore != nil:
-				err = validateNativeSourceExploreDecisionWithRefs(goal, prep, refs)
+				// The slot reader checked this same Explore row, unless a
+				// higher-priority Hut branch consumed it instead. A borrowed
+				// poll can change either the row or its live callback.
+				if read == schedulerNeedsCheck || e.Hut != nil {
+					err = validateNativeSourceExploreDecisionWithRefs(goal, prep, refs)
+				}
 			case e != nil && e.Hut != nil:
 				err = validateNativeSourceHutDecision(goal, prep, refs)
 			case e != nil && e.City != nil:
@@ -193,7 +198,11 @@ func (s *nativeSourceResolutionSession) processSquadsAtCurrentCallback(ref Nativ
 			return fmt.Errorf("retained squads actor=%s round=%d invocation=%d callback=%s: %w", s.actor, ref.PlayerRound, ref.ParticipantInvocation, ref.Callback, err)
 		}
 	}
-	if err := validateSquadChangeGoals(*s.state, s.actor, s.runtime, slot.Goals, work); err != nil {
+	read := schedulerNeedsCheck
+	if !borrowed {
+		read = schedulerAlreadyChecked
+	}
+	if err := read.validateSquadChangeGoals(*s.state, s.actor, s.runtime, slot.Goals, work); err != nil {
 		return err
 	}
 	deaths, err := validateNativeSourceAgentDeaths(*s.state, s.actor, work, s.runtime)

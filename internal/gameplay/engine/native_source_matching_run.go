@@ -107,6 +107,9 @@ func (trial *nativeSourceResolutionSession) runMatchingPrefixInTrial() (*nativeM
 			player, ok := playerByIDValue(*trial.state, trial.actor)
 			if ok && player.NativeIndex != nil {
 				branches = &matchingCycleBranches{selected: *player.NativeIndex}
+				if b != nil {
+					b.branches = branches
+				}
 			}
 		}
 		offer, err := trial.runMatchingCycleWithBranches(branches, b)

@@ -15,6 +15,7 @@ import (
 // inherit this read.
 // It is never attached to State or a resolution session.
 type matchingPrefixAdmission struct {
+	branches               *matchingCycleBranches
 	actor                  string
 	selected               int
 	runtime                *rules.RuntimeRules
@@ -28,6 +29,7 @@ type matchingPrefixAdmission struct {
 }
 
 type matchingSlotImage struct {
+	idle     *NativeSourceSchedulerSlot
 	registry *NativeSourceSchedulerState
 	row      NativeSourceSchedulerSlot // non-work fields of the admitted selected image
 }
@@ -117,17 +119,17 @@ func (b *matchingPrefixAdmission) scheduler(s State, r *rules.RuntimeRules) erro
 	// mutates Work and goal evaluations, never the goal origins, sequence set,
 	// archive identities or transport ledger. Different representations must
 	// each pass cold admission before they can be transferred.
-	image := matchingSlotImage{registry: h.Scheduler, row: row}
+	image := matchingSlotImage{registry: h.Scheduler, row: row, idle: b.branches.idleImage(h.Scheduler)}
 	found := false
 	for i := range b.images {
-		if b.images[i].registry == image.registry && reflect.DeepEqual(&b.images[i].row, &row) {
+		if b.images[i].registry == image.registry && sameMatchingGoalRows(b.images[i].row, row) {
 			found = true
 			break
 		}
 	}
 	if !found {
 		for _, prior := range b.images {
-			if prior.matches(image, b.selected) {
+			if prior.matches(image) {
 				found = true
 				break
 			}
@@ -176,24 +178,23 @@ func (b *matchingPrefixAdmission) reference(s *nativeSourceResolutionSession, ki
 	return callbackReferenceForValidatedTurn(*s.state, s.actor, kind, r)
 }
 
-func (a matchingSlotImage) matches(b matchingSlotImage, selected int) bool {
-	x, y := a.registry, b.registry
-	if x == nil || x == y || len(x.Slots) != len(y.Slots) {
+// The selected writer can replace evaluations independently of its idle
+// container. Keep the exact goal comparison even for a known registry.
+func sameMatchingGoalRows(a, b NativeSourceSchedulerSlot) bool {
+	if !equalHistoricalGoals(a.Goals, b.Goals) || !equalHistoricalGoals(a.NewGoals, b.NewGoals) {
 		return false
 	}
-	if !reflect.DeepEqual(&a.row, &b.row) {
+	a.Goals, b.Goals, a.NewGoals, b.NewGoals = nil, nil, nil, nil
+	return reflect.DeepEqual(a, b)
+}
+
+func (a matchingSlotImage) matches(b matchingSlotImage) bool {
+	if a.idle == nil || a.idle != b.idle || !sameMatchingGoalRows(a.row, b.row) {
 		return false
 	}
-	// A cycle writer/codec reinstalls its previously detached idle rows.
-	// Do not compare the contents of independently copied work archives.
-	for i := range x.Slots {
-		if i != selected && x.Slots[i].Work != y.Slots[i].Work {
-			return false
-		}
-	}
-	u, v := *x, *y
-	u.Slots, v.Slots = nil, nil
-	return reflect.DeepEqual(&u, &v) && reflect.DeepEqual(x.Slots[:selected], y.Slots[:selected]) && reflect.DeepEqual(x.Slots[selected+1:], y.Slots[selected+1:])
+	x, y := *a.registry, *b.registry
+	x.Slots, y.Slots = nil, nil
+	return reflect.DeepEqual(x, y)
 }
 
 func (b *matchingPrefixAdmission) publish(world *State, h *NativeSourceTurnState, r *rules.RuntimeRules) error {

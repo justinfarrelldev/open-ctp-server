@@ -13,6 +13,22 @@ type matchingCycleBranches struct {
 	selected              int
 	before, writer, codec []NativeSourceSchedulerSlot
 	ready, disabled       bool
+	issuedRegistry        *NativeSourceSchedulerState
+	issuedIdle            *NativeSourceSchedulerSlot
+}
+
+// Only the installing writer knows that these foreign rows came from one
+// of its two detached containers. A registry from any other copier is cold.
+func (b *matchingCycleBranches) idleImage(registry *NativeSourceSchedulerState) *NativeSourceSchedulerSlot {
+	if b == nil || b.disabled || registry != b.issuedRegistry {
+		return nil
+	}
+	return b.issuedIdle
+}
+
+func (b *matchingCycleBranches) issued(h *NativeSourceTurnState, idle []NativeSourceSchedulerSlot) *NativeSourceTurnState {
+	b.issuedRegistry, b.issuedIdle = h.Scheduler, &idle[0]
+	return h
 }
 
 func (b *matchingCycleBranches) canSplit(h *NativeSourceTurnState) bool {
@@ -50,7 +66,7 @@ func (b *matchingCycleBranches) install(h *NativeSourceTurnState, idle []NativeS
 	slots := slices.Clone(idle)
 	slots[b.selected] = h.Scheduler.Slots[0]
 	h.Scheduler.Slots = slots
-	return h
+	return b.issued(h, idle)
 }
 
 func (b *matchingCycleBranches) writerTurn(h *NativeSourceTurnState) *NativeSourceTurnState {
@@ -63,7 +79,7 @@ func (b *matchingCycleBranches) writerTurn(h *NativeSourceTurnState) *NativeSour
 	b.before = b.idle(h.Scheduler.Slots)
 	w := privateEventWriterSelecting(h, b.selected)
 	b.writer = b.idle(w.Scheduler.Slots)
-	return w
+	return b.issued(w, b.writer)
 }
 
 func (b *matchingCycleBranches) renewTurn(h *NativeSourceTurnState) (*NativeSourceTurnState, error) {
@@ -94,5 +110,5 @@ func (b *matchingCycleBranches) renewTurn(h *NativeSourceTurnState) (*NativeSour
 	b.codec = b.idle(c.Scheduler.Slots)
 	b.before = nil
 	b.ready = true
-	return c, nil
+	return b.issued(c, b.codec), nil
 }

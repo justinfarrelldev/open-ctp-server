@@ -110,6 +110,7 @@ func validateFIFOOnlyCandidate(next State, r *rules.RuntimeRules) error {
 }
 
 func validateParticipantAndFIFOSlots(next State, r *rules.RuntimeRules, participantSlot int) error {
+	var producers *exploreSweepProducers
 	for index, slot := range next.NativeSourceTurn.Scheduler.Slots {
 		if index != participantSlot {
 			if !schedulerMatchingNeedsFIFO(slot.Work) {
@@ -124,7 +125,10 @@ func validateParticipantAndFIFOSlots(next State, r *rules.RuntimeRules, particip
 			return err
 		}
 		catalog := newSchedulerCatalogScan(program)
-		prep := nativeExploreStaticPreparation{runtime: r, rulesHash: next.Rules.ContentHash, scanProgram: program}
+		if producers == nil {
+			producers = new(exploreSweepProducers)
+		}
+		prep := nativeExploreStaticPreparation{producers: producers, runtime: r, rulesHash: next.Rules.ContentHash, scanProgram: program}
 		if err := validateSchedulerSlotWork(next, index, slot, r, program.RecordIDs("Goal"), &catalog, &prep, nil); err != nil {
 			return err
 		}

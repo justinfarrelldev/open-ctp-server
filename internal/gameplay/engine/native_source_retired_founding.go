@@ -15,20 +15,29 @@ import (
 // this prefix are in the exact pass records. The live joins are checked below.
 func retiredFoundingPrefix(history []*NativeSourceMatchingPass) []*NativeSourceMatchingPass {
 	for i, p := range history {
-		if p == nil || p.Human || p.Batch != nil || p.Paired != nil || p.Move != nil || p.ClearOnly != nil || p.RuinFollowup != nil || p.NoMatch || p.SelectionBounds != nil {
+		if p == nil || p.Human || p.Batch != nil || p.ClearOnly != nil || p.RuinFollowup != nil || p.NoMatch || p.SelectionBounds != nil {
 			return history[:i]
 		}
 		if i == 0 {
-			if p.Founding == nil || p.Completion != nil {
+			if p.Founding == nil || p.Completion != nil || !closedFoundingMove(p) {
 				return history[:i]
 			}
 			continue
 		}
-		if i == 8 || p.Completion == nil || p.Completion.FoundingDigest != history[0].Digest || p.Founding != nil || p.NoActionTail != nil {
+		if i == 8 || p.Paired != nil || p.Move != nil || p.Completion == nil || p.Completion.FoundingDigest != history[0].Digest || p.Founding != nil || p.NoActionTail != nil {
 			return history[:i]
 		}
 	}
 	return history
+}
+
+// The paired writer may retire only after both physical orders and all four
+// move callbacks. In particular the queued two-command frontier is not history.
+func closedFoundingMove(p *NativeSourceMatchingPass) bool {
+	if p.Paired == nil {
+		return p.Move == nil
+	}
+	return p.Move != nil && p.Move.Complete && len(p.Move.Steps) == 4 && p.Founding.ClearConsumed && p.Founding.OrderConsumed && p.NoActionTail == nil
 }
 
 type retiredFoundingReplay struct {
@@ -60,6 +69,9 @@ func (c *retiredFoundingCache) remember(v *nativeMatchingWorkValidation, prefix 
 		if !replaycache.Eligible(p.Checkpoint.bytes(), p.Digest) {
 			return
 		}
+	}
+	if paired := first.Paired; paired != nil && (!replaycache.Eligible(paired.FirstCheckpoint, paired.FirstDigest) || !replaycache.Eligible(first.Move.BeforeCheckpoint.bytes(), first.Move.BeforeDigest)) {
+		return
 	}
 	if tail := first.NoActionTail; tail != nil && (!replaycache.Eligible(tail.BeforeCheckpoint, tail.BeforeDigest) || !replaycache.Eligible(tail.PhysicalCheckpoint, tail.PhysicalDigest)) {
 		return
@@ -110,6 +122,11 @@ func (c *retiredFoundingCache) validatedPrefix(v *nativeMatchingWorkValidation, 
 	// The last ref bounds all clocks; the first may carry an AI-only tail.
 	s := v.state
 	if v.validateMatchingReference(first) != nil || v.validateMatchingReference(last) != nil || validateNativeSourceMatchedFoundingOrders(s, v.actor, first) != nil {
+		return 0
+	}
+	// Exact terminal steps bind the increasing serial/generation sequence. The
+	// two accepted command clocks are independent of MatchResources chronology.
+	if paired := first.Paired; paired != nil && (paired.Revision > s.Revision || paired.Sequence > s.EventSequence || first.Move.UnitsSerial >= s.NativeSourceTurn.Events.NextSerial || first.Move.Steps[3].FrameGeneration > s.NativeSourceTurn.Generation) {
 		return 0
 	}
 	if p := v.work.Matching; p != nil && p.Callback.FrameGeneration <= last.Callback.FrameGeneration {
