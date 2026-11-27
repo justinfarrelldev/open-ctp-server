@@ -186,3 +186,24 @@ func TestSlotClockRefusesUnclassifiedEvent(t *testing.T) {
 		t.Fatal("unclassified event inherited FIFO clock")
 	}
 }
+
+func TestSlotClockClassifiesQueuedPhaseTails(t *testing.T) {
+	for _, k := range []NativeSourceEventKind{NativeSourceEventNextStrategicState, NativeSourceEventNextDiplomaticState, NativeSourceEventBeginScheduler, NativeSourceEventWormholeTurn, NativeSourceEventPlayerPatience, NativeSourceEventPeaceMovement, NativeSourceEventPollutionTurn, NativeSourceEventComputeMotivations} {
+		if !slotClockEvent(NativeSourceEvent{Kind: k}) {
+			t.Errorf("no slot clock for %s", k)
+		}
+	}
+	for _, k := range []NativeSourceEventKind{NativeSourceEventProcessMatches, NativeSourceEventCreatedArmy, NativeSourceEventCreateUnit, NativeSourceEventBeginTurn} {
+		if slotClockEvent(NativeSourceEvent{Kind: k}) {
+			t.Errorf("unsafe slot clock for %s", k)
+		}
+	}
+}
+
+func TestSlotCertificateRefusesAmbiguousActor(t *testing.T) {
+	i := 2
+	s := State{Players: []Player{{ID: "owner", NativeIndex: &i}, {ID: "owner"}}}
+	if slotCertificateEligible(s) {
+		t.Fatal("ambiguous participant owns certificate")
+	}
+}

@@ -35,7 +35,6 @@ func fifoTrialSlotWrites(before, next State) (uint32, bool) {
 	}
 	before.Nations, before.Cities = next.Nations, next.Cities
 	before.NativeDiplomacy = next.NativeDiplomacy
-	before.RetailRNG = next.RetailRNG
 	before.NativeSourceTurn, next.NativeSourceTurn = nil, nil
 	if !sameCodecWorld(before, next) {
 		return 0, false
@@ -139,7 +138,9 @@ func slotClockEvent(e NativeSourceEvent) bool {
 		return false
 	}
 	switch e.Kind {
-	case NativeSourceEventBeginAllCities, NativeSourceEventCityPreProduction, NativeSourceEventBeginProduction,
+	case NativeSourceEventNextStrategicState, NativeSourceEventNextDiplomaticState, NativeSourceEventBeginScheduler,
+		NativeSourceEventWormholeTurn, NativeSourceEventPlayerPatience, NativeSourceEventPeaceMovement, NativeSourceEventPollutionTurn, NativeSourceEventComputeMotivations,
+		NativeSourceEventBeginAllCities, NativeSourceEventCityPreProduction, NativeSourceEventBeginProduction,
 		NativeSourceEventCityBegin, NativeSourceEventBuildFront, NativeSourceEventBeginSupport,
 		NativeSourceEventBeginImprovements, NativeSourceEventUnitVision, NativeSourceEventCityVision,
 		NativeSourceEventBeginAgreements, NativeSourceEventResetMovement, NativeSourceEventAttemptRevolt,
@@ -208,17 +209,17 @@ func slotCertificateEligible(s State) bool {
 	}
 	var used uint32
 	for i, p := range s.Players {
+		for _, q := range s.Players[:i] {
+			if p.ID == q.ID {
+				return false
+			}
+		}
 		if p.NativeIndex == nil {
 			continue
 		}
 		n := *p.NativeIndex
 		if n < 0 || n >= rules.OriginalMaxPlayers || used&(1<<n) != 0 {
 			return false
-		}
-		for _, q := range s.Players[:i] {
-			if p.ID == q.ID {
-				return false
-			}
 		}
 		used |= 1 << n
 	}
