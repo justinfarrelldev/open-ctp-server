@@ -256,6 +256,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 	nextFIFOAdmitted := true
 	var finishedPrivateWriter *NativeSourceTurnState
 	var nextSchedulerHead ownedSchedulerHead
+	var physicalFork physicalEventFork
 	var previousPolicyTurn *NativeSourceTurnState
 	var recording *NativeCommandPrefix
 	if prefix != nil && ctx == context.Background() {
@@ -273,7 +274,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 	for {
 		if recording != nil && !nativeCommandPrefixStep(*state) {
 			// Do not transport the private writer pointer across a factory.
-			if finishedPrivateWriter == nil && nextSchedulerHead.turn == nil && previousPolicyTurn == nil {
+			if finishedPrivateWriter == nil && nextSchedulerHead.turn == nil && previousPolicyTurn == nil && physicalFork.turn == nil {
 				recording.after = exactPrefixCopy(*state)
 				recording.nextFIFOAdmitted = nextFIFOAdmitted
 			}
@@ -297,6 +298,19 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 		frontier := state.NativeSourceTurn.Events
 		if frontier.SelectedActor != actor || frontier.Pause == NativeSourcePauseAwaitOutcome || NativeSourceProposalWaiting(*state, actor) {
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		var physical *physicalEventFork
+		var physicalSuccessor bool
+		if uninterrupted && session.state == state && state.NativePhysicalOrderError == nil && (state.AIObservationTrace == nil || state.AIObservationTrace.nuclearExecution == nil) {
+			physicalSuccessor = physicalFork.follows(state.NativeSourceTurn)
+			if physicalSuccessor {
+				priorWriter = physicalFork.turn
+			} else {
+				physicalFork = physicalEventFork{}
+			}
+			physical = &physicalFork
+		} else {
+			physicalFork = physicalEventFork{}
 		}
 		var phasePolicy phasePolicyFork
 		var fork *phasePolicyFork
@@ -364,6 +378,10 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			}
 			if uninterrupted {
 				entered = state.NativeSourceTurn
+			}
+			if physicalSuccessor {
+				// Rebind only after this exact FIFO entry succeeds.
+				physicalFork.turn = entered
 			}
 			inputAdmitted = uninterrupted // Entry admitted the new current candidate.
 		}
@@ -616,15 +634,26 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			if admitted != nil {
 				return admitted, nil
 			}
+		case NativeSourceCallbackBeginImprovements:
+			if err := session.runImprovementsBeforeVision(physical); err != nil {
+				return nil, err
+			}
+			nextFIFOAdmitted = session.finishedFIFORead(uninterrupted)
+		case NativeSourceCallbackEntrenchOrder, NativeSourceCallbackEntrenchUnit:
+			if err := session.runNativeSourceEntrench(physical); err != nil {
+				return nil, err
+			}
+			nextFIFOAdmitted = session.finishedFIFORead(uninterrupted)
 		case NativeSourceCallbackBeginTurnExecute:
-			if err := session.runEmptyArmyExecution(); err != nil {
+			if err := session.runEmptyArmyExecution(physical); err != nil {
 				return nil, err
 			}
 			finishedPrivateWriter = state.NativeSourceTurn
 		case NativeSourceCallbackUnitVision:
-			if err := session.runUnitVisionEvents(); err != nil {
+			if err := session.runVisionAfterImprovements(physical); err != nil {
 				return nil, err
 			}
+			physicalFork = physicalEventFork{}
 		case NativeSourceCallbackCreateImprovement:
 			if err := session.runNativeSourceCreateImprovement(); err != nil {
 				return nil, err

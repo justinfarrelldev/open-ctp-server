@@ -2,6 +2,7 @@ package engine
 
 import (
 	"math"
+
 	"slices"
 	"strconv"
 
@@ -180,11 +181,24 @@ func nativeSourceEntrenchBinding(state State, e NativeSourceEvent) (*Army, *Nati
 	}
 	return nil, nil, 0, ErrNativeSourceFrameUnavailable
 }
-func (s *nativeSourceResolutionSession) runNativeSourceEntrench() error {
-	trial, check, err := s.ownedCallbackTrial()
-	if err != nil {
-		return err
+func (s *nativeSourceResolutionSession) runNativeSourceEntrench(f *physicalEventFork) error {
+	trial := f.callbackTrial(s)
+	check := s.check
+	var err error
+	var seed physicalForkSeed
+	if trial == nil {
+		if f != nil {
+			*f = physicalEventFork{}
+		}
+		trial, check, err = s.ownedCallbackTrial()
+		if err != nil {
+			return err
+		}
+		if f != nil && trial.state.NativeSourceTurn.Events.Current != nil && trial.state.NativeSourceTurn.Events.Current.Kind == NativeSourceEventEntrenchOrder {
+			seed = seedPhysicalFork(armyEventWrites, *s.state, *trial.state)
+		}
 	}
+
 	if !s.processing || trial.state.NativeSourceTurn.Events.Current == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -218,7 +232,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceEntrench() error {
 			p.Units = append(p.Units, NativeSourceEntrenchUnit{ID: id, Serial: serial})
 			events = append(events, NativeSourceEvent{Kind: NativeSourceEventEntrenchUnit, Actor: s.actor, SubjectID: id})
 		}
-		if err = trial.insertBatch(nativeSourceAfterCurrent, events); err != nil {
+		if err = trial.insertBatchWithClone(nativeSourceAfterCurrent, events, f.writerTurn); err != nil {
 			return err
 		}
 	} else {
@@ -238,13 +252,25 @@ func (s *nativeSourceResolutionSession) runNativeSourceEntrench() error {
 		}
 		p.Units[index].Consumed = true
 	}
-	if err = trial.finishCurrentSourceEvent(); err != nil {
+	firstWriter := trial.state.NativeSourceTurn.Scheduler
+	if err = trial.finishSourceEventCandidate(trial.state.Phase.Turn, f.writerTurn, nil); err != nil {
 		return err
 	}
 	if err = check(); err != nil {
 		return err
 	}
 	*s.state = *trial.state
+	if f != nil {
+		if f.turn != nil {
+			f.turn = s.state.NativeSourceTurn
+		} else if seed.input != nil {
+			// Verify both actual writers (insertion and consumption), not just the
+			// final image. W(codec)==writer and W(writer)==writer on this scheduler.
+			if seed.matchesWriter(firstWriter) {
+				*f = seed.afterWriter(s.state.NativeSourceTurn)
+			}
+		}
+	}
 	return nil
 }
 

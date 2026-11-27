@@ -121,6 +121,9 @@ func startNativeSourceImprovements(n *Nation, pending []*TileOverlay) {
 }
 
 func (s *nativeSourceResolutionSession) runNativeSourceImprovements() error {
+	return s.runImprovementsBeforeVision(nil)
+}
+func (s *nativeSourceResolutionSession) runImprovementsBeforeVision(f *physicalEventFork) error {
 	trial, unchanged, err := s.ownedCallbackTrial()
 	if err != nil {
 		return err
@@ -151,7 +154,24 @@ func (s *nativeSourceResolutionSession) runNativeSourceImprovements() error {
 	if err = trial.insertBatch(nativeSourceTail, events); err != nil {
 		return err
 	}
-	return s.publishNativeSourceImprovementTrial(trial, unchanged)
+	// Only the empty pool ran no world writer. Never transfer a proof over
+	// charges, construction, or its later callback.
+	var seed physicalForkSeed
+	if f != nil && len(pending) == 0 && len(queue.Queue) > 0 && isVisionEvent(queue.Queue[0].Kind) {
+		seed = seedPhysicalFork(visionEventWrites, *s.state, *trial.state)
+	}
+	if err := s.publishNativeSourceImprovementTrial(trial, unchanged); err != nil {
+		return err
+	}
+	if f != nil {
+		*f = seed.afterWriter(s.state.NativeSourceTurn)
+		// Empty improvements only emitted one writer. Verify reapplying it on
+		// FIFO entry preserves that exact image before transferring the scheduler.
+		if f.turn != nil && !seed.matchesWriter(privateEventWriterTurn(f.turn).Scheduler) {
+			*f = physicalEventFork{}
+		}
+	}
+	return nil
 }
 
 func sourceImprovementForEvent(state *State, event NativeSourceEvent, r *rules.RuntimeRules) (*TileOverlay, error) {

@@ -64,6 +64,21 @@ func nativeSourceUnitVisionInputs(state State, event NativeSourceEvent, r *rules
 func (s *nativeSourceResolutionSession) runUnitVisionEvents() error {
 	return s.runPrivateFIFO(privateVision, callbackNeedsAdmission)
 }
+func (s *nativeSourceResolutionSession) runVisionAfterImprovements(f *physicalEventFork) error {
+	if f != nil && f.writes == visionEventWrites {
+		trace := s.state.AIObservationTrace
+		if trace == nil || trace.physicalRecorder == nil && trace.nativeReplyDate == nil {
+			if trial := f.callbackTrial(s); trial != nil {
+				if err := trial.runVisionInTrial(); err != nil {
+					return err
+				}
+				*s.state = *trial.state
+				return nil
+			}
+		}
+	}
+	return s.runUnitVisionEvents()
+}
 func (trial *nativeSourceResolutionSession) runVisionInTrial() error {
 	// Player::BeginTurnEnemyUnits enqueues a contiguous FIFO run. No vision
 	// handler yields a policy body or exposes the trial to the caller. Own the

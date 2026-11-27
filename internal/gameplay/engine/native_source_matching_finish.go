@@ -165,7 +165,7 @@ func nativeSourceEmptyArmyExecutionInputs(state State, event NativeSourceEvent, 
 	return nil
 }
 
-func (s *nativeSourceResolutionSession) runEmptyArmyExecution() error {
+func (s *nativeSourceResolutionSession) runEmptyArmyExecution(f *physicalEventFork) error {
 	if err := s.check(); err != nil {
 		return err
 	}
@@ -179,9 +179,18 @@ func (s *nativeSourceResolutionSession) runEmptyArmyExecution() error {
 	if _, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackBeginTurnExecute); err != nil {
 		return err
 	}
-	trial, err := s.cloneTrial()
-	if err != nil {
-		return err
+	var trial *nativeSourceResolutionSession
+	if next, ok := f.copyFields(*s.state); ok {
+		t := *s
+		t.state = &next
+		trial = &t
+	} else {
+		f = nil
+		var err error
+		trial, err = s.cloneTrial()
+		if err != nil {
+			return err
+		}
 	}
 	// ArmyBeginTurnExecute decrements BEFORE its army validity test. Empty
 	// orders also make CheckAddEventOrder and ExecuteOrders no-ops; Executed
@@ -195,12 +204,19 @@ func (s *nativeSourceResolutionSession) runEmptyArmyExecution() error {
 		// cause only after the last real army event decrements, before lookup.
 		trial.state.NativeSourceTurn.Director.GameActions.EndTurnRequested = false
 	}
-	if err := trial.finishOwnedEvent(); err != nil {
+	writer := privateEventWriterTurn
+	if f != nil {
+		writer = f.writerTurn
+	}
+	if err := trial.finishSourceEventCandidate(trial.state.Phase.Turn, writer, nil); err != nil {
 		return err
 	}
 	if err := s.check(); err != nil {
 		return err
 	}
 	*s.state = *trial.state
+	if f != nil {
+		f.turn = s.state.NativeSourceTurn
+	}
 	return nil
 }

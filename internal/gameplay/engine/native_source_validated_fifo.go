@@ -88,10 +88,6 @@ func (s *nativeSourceResolutionSession) runValidatedFIFOHandler(kind NativeSourc
 		return true, s.runLiteralBeginEndGameEvent(read, entered)
 	case NativeSourceCallbackBeginAgreements:
 		return true, s.runEmptyLegacyAgreementsEvent(read)
-	case NativeSourceCallbackBeginImprovements:
-		return true, s.runNativeSourceImprovements()
-	case NativeSourceCallbackEntrenchOrder, NativeSourceCallbackEntrenchUnit:
-		return true, s.runNativeSourceEntrench()
 	case NativeSourceCallbackBeginSupport:
 		return true, s.runSupportEvent(read)
 	case NativeSourceCallbackCityBegin:
