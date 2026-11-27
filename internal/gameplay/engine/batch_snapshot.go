@@ -87,7 +87,7 @@ func prepareBatchStateSnapshot(state State, journal *batchPassWireJournal) (*Bat
 	if tiles != nil {
 		input.Tiles = nil
 	}
-	normalized, err := normalizedStorageCopy(input)
+	normalized, err := batchStorageCopy(input)
 	if err != nil {
 		return nil, err
 	}
