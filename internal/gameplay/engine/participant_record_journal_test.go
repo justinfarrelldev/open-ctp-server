@@ -84,6 +84,27 @@ func TestParticipantRecordJournalCapturedStorageSlots(t *testing.T) {
 	if reused == 0 {
 		t.Fatal("rematerialized every scheduler storage record")
 	}
+	_, pub, err := b.PublicationWorld()
+	if err != nil || pub == nil {
+		t.Fatal("missing publication", err)
+	}
+	frontier := pub.Frontier()
+	next, err := frontier.ReadOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := seq.prepare(next, &participantPublication{base: frontier})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(frontier.slotRecords) == 0 || c.slotRecords[0] == nil || c.slotRecords[0] != frontier.slotRecords[0] {
+		t.Fatal("next actor rebuilt unchanged slot record")
+	}
+	actual, err := c.CanonicalJSON()
+	expected, e := CanonicalStateJSON(next)
+	if err != nil || e != nil || !bytes.Equal(actual, expected) {
+		t.Fatal("published slot wires differ", err, e)
+	}
 	raw, err := b.CanonicalJSON()
 	want, we := CanonicalStateJSON(input)
 	if err != nil || we != nil || !bytes.Equal(raw, want) {

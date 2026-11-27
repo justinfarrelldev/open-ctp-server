@@ -26,6 +26,7 @@ type frozenField struct{ wire string }
 // World owns the exact canonical document. Section windows are private and
 // immutable, including while the same committed world is used by two readers.
 type World struct {
+	scheduler     *storedScheduler
 	fields        []worldField // ordered immutable sections; cold reads instead own body
 	fieldIndex    map[string]int
 	size          int
@@ -46,6 +47,7 @@ func EncodeWorld(fields []Section) *World {
 // Each field owns an independent allocation. Keeping a large unchanged section
 // across transactions must not retain old unrelated sections or whole worlds.
 type worldField struct {
+	scheduler     *storedScheduler
 	raw           []byte
 	valid, repair bool
 }
@@ -55,6 +57,17 @@ type worldField struct {
 func EncodeWorldFrom(fields []Section, base *World) *World {
 	w := &World{fields: make([]worldField, 0, len(fields)), fieldIndex: make(map[string]int, len(fields)), sections: make(map[string]rawSection, len(fields)), size: 2}
 	for i, f := range fields {
+		if f.scheduler != nil {
+			s := f.scheduler.store(w, f.Field)
+			w.scheduler = s
+			w.fields = append(w.fields, worldField{scheduler: s, valid: s.valid, repair: s.repair})
+			w.sections[f.Name] = nil
+			w.size += s.size
+			if i > 0 {
+				w.size++
+			}
+			continue
+		}
 		var field worldField
 		if base != nil {
 			field = base.priorField(f)
@@ -103,11 +116,6 @@ func (w *World) encodeField(f Section) worldField {
 	if f.frozen != nil {
 		n += len(f.frozen.wire)
 	}
-	if f.scheduler != nil {
-		for _, s := range f.scheduler.slots {
-			n += s.size + 1
-		}
-	}
 	// Validate at the actual nesting depth, including the outer object.
 	b := World{body: make([]byte, 1, n)}
 	b.body[0] = '{'
@@ -116,9 +124,6 @@ func (w *World) encodeField(f Section) worldField {
 		f.tiles.appendField(&b)
 	case f.frozen != nil:
 		b.body = append(b.body, f.frozen.wire...)
-	case f.scheduler != nil:
-		f.scheduler.appendField(&b, f.Field)
-		w.schedulerRows, w.sortShells = b.schedulerRows, b.sortShells
 	default:
 		b.body = append(b.body, f.Field...)
 	}
@@ -147,7 +152,11 @@ func (w *World) Bytes() []byte {
 		if i > 0 {
 			b = append(b, ',')
 		}
-		b = append(b, f.raw...)
+		if f.scheduler != nil {
+			b = f.scheduler.appendTo(b)
+		} else {
+			b = append(b, f.raw...)
+		}
 	}
 	return append(b, '}')
 }
@@ -196,6 +205,9 @@ func (w *World) PatchJSON(next *World) ([]byte, error) {
 }
 
 func (w *World) sameFrozenSection(next *World, name string) bool {
+	if name == sourceTurnSection && w.scheduler != nil && next.scheduler != nil {
+		return w.scheduler.equal(next.scheduler)
+	}
 	f := w.frozen[name]
 	return f != nil && f == next.frozen[name]
 }

@@ -77,19 +77,27 @@ func (a *passArchives) appendRows(d Document, slot int, keys []string) []string 
 	return a.appendEnvelopeRows(envelope, d, slot, keys)
 }
 func (a *passArchives) appendEnvelopeRows(envelope []byte, d Document, slot int, keys []string) []string {
-	for i, rows := range a.rows {
-		n := len(rows)
-		if a.current[i] {
+	envelope = finishArchiveEnvelope(envelope, a.rows, a.current)
+	return indexArchiveRows(d, slot, keys, envelope, a.rows)
+}
+
+func finishArchiveEnvelope(envelope []byte, rows [len(passFamilies)][]json.RawMessage, current [len(passFamilies)]bool) []byte {
+	for i, family := range rows {
+		n := len(family)
+		if current[i] {
 			n = -n
 		}
 		envelope = append(envelope, ',')
 		envelope = strconv.AppendInt(envelope, int64(n), 10)
 	}
-	envelope = append(envelope, ']')
+	return append(envelope, ']')
+}
+
+func indexArchiveRows(d Document, slot int, keys []string, envelope []byte, families [len(passFamilies)][]json.RawMessage) []string {
 	k := archiveSlotKey(slot)
 	keys = append(keys, k)
 	d[Key{sourceTurnSection, k}] = Value{JSON: envelope}
-	for f, rows := range a.rows {
+	for f, rows := range families {
 		prefix := archivePassPrefix(slot, f)
 		for n, value := range rows {
 			k := prefix + strconv.Itoa(n)

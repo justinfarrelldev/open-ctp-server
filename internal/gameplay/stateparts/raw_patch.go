@@ -49,7 +49,9 @@ func diffSectionsExcept(old, next map[string]rawSection, oldSlots, newSlots Docu
 	a, b := Document{}, Document{}
 
 	for name, raw := range old {
-		if unchanged != nil && unchanged(name) || bytes.Equal(raw, next[name]) {
+		// A segmented scheduler has row indexes, not a contiguous section.
+		// Its independent equality check ran above the raw comparison.
+		if unchanged != nil && unchanged(name) || raw != nil && bytes.Equal(raw, next[name]) {
 			continue
 		}
 		if name == "tiles" && indexedTileChanges(a, b, raw, next[name], oldTiles, newTiles) {

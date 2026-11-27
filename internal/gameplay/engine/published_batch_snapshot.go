@@ -10,10 +10,11 @@ import (
 // encoded for Flush. It does not retain the producer or its deferred encoders.
 // A database publication check, not this value, admits cross-transaction reuse.
 type PublishedBatchSnapshot struct {
-	sorts    sortFields
-	state    State
-	world    stateparts.World
-	sections map[string]*stateparts.Section
+	slotRecords []*stateparts.SlotWire
+	sorts       sortFields
+	state       State
+	world       stateparts.World
+	sections    map[string]*stateparts.Section
 }
 
 // Equal inputs to the owned copier have identical private reads. Reuse those
@@ -84,12 +85,38 @@ func (s *BatchStateSnapshot) PublicationWorldFrom(base *BatchStateSnapshot) (*st
 	if err := ValidateState(*s.publicationState); err != nil {
 		return world, nil, nil
 	}
-	return world, &PublishedBatchSnapshot{state: *s.publicationState, world: *world, sections: s.sections, sorts: s.sorts}, nil
+	return world, &PublishedBatchSnapshot{slotRecords: s.publishedSlotRecords(world), state: *s.publicationState, world: *world, sections: s.sections, sorts: s.sorts}, nil
+}
+
+// Keep only the independent storage records from the published World, never
+// the transient producer, a validation receipt, or its fragment buffers.
+func (s *BatchStateSnapshot) publishedSlotRecords(world *stateparts.World) []*stateparts.SlotWire {
+	if len(s.slotRecords) == 0 {
+		return nil
+	}
+	h := s.publicationState.NativeSourceTurn
+	if h == nil || h.Scheduler == nil || len(h.Scheduler.Slots) != len(s.slotRecords) {
+		return nil
+	}
+	prior := s.state.NativeSourceTurn.Scheduler.Slots
+	records := make([]*stateparts.SlotWire, len(prior))
+	for i, r := range s.slotRecords {
+		if r == nil {
+			continue
+		}
+		if &prior[i] != &h.Scheduler.Slots[i] && !samePhysicalValue(reflect.ValueOf(prior[i]), reflect.ValueOf(h.Scheduler.Slots[i])) {
+			continue
+		}
+		if stored, ok := world.StorageSlot(i); ok {
+			records[i] = &stored
+		}
+	}
+	return records
 }
 
 func (p *PublishedBatchSnapshot) Frontier() *BatchStateSnapshot {
 	if p == nil || p.world.Size() == 0 {
 		return nil
 	}
-	return &BatchStateSnapshot{state: p.state, published: &p.world, sections: p.sections, sorts: p.sorts}
+	return &BatchStateSnapshot{slotRecords: p.slotRecords, state: p.state, published: &p.world, sections: p.sections, sorts: p.sorts}
 }

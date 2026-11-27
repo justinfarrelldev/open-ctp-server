@@ -5,6 +5,7 @@ import "encoding/json"
 // SlotWire holds already-encoded immutable field fragments until the final
 // world join. A pass is marshaled once, not parsed out of the joined slot.
 type SlotWire struct {
+	stored          *storedSlot
 	sortShell       sortShellSpan
 	wire, shell     [][]byte
 	size, shellSize int
@@ -140,43 +141,4 @@ func archiveField(name string) (family int, history bool) {
 		}
 	}
 	panic("unknown typed archive field: " + name)
-}
-
-func (s SlotWire) appendRows(w *World, rows Document, i int, keys []string) []string {
-	start := len(w.body)
-	if s.shell == nil {
-		for _, p := range s.wire {
-			w.body = append(w.body, p...)
-		}
-		key := slotMember(i)
-		rows[Key{sourceTurnSection, key}] = Value{JSON: w.body[start:]}
-		return append(keys, key)
-	}
-	// Record windows into the World's buffer: after EncodeWorld even a caller
-	// that overwrites the original fragments cannot change any stored row.
-	offsets := make([]int, len(s.wire)+1)
-	for j, p := range s.wire {
-		offsets[j] = len(w.body)
-		w.body = append(w.body, p...)
-	}
-	offsets[len(s.wire)] = len(w.body)
-	a := passArchives{current: s.current}
-	for f, indexes := range s.rows {
-		a.rows[f] = make([]json.RawMessage, len(indexes))
-		for j, k := range indexes {
-			a.rows[f][j] = w.body[offsets[k.first]:offsets[k.end]]
-		}
-	}
-	envelope := make([]byte, 1, s.shellSize+32)
-	envelope[0] = '['
-	for _, p := range s.shell {
-		envelope = append(envelope, p...)
-	}
-	if s.sortShell.id != nil {
-		if w.sortShells == nil {
-			w.sortShells = make(map[Key]sortShellSpan)
-		}
-		w.sortShells[Key{sourceTurnSection, archiveSlotKey(i)}] = s.sortShell
-	}
-	return a.appendEnvelopeRows(envelope, rows, i, keys)
 }

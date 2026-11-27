@@ -143,24 +143,6 @@ type slotEncoding struct {
 	slots  []SlotWire
 }
 
-func (s *slotEncoding) appendField(w *World, field []byte) {
-	w.body = append(w.body, field[:s.offset]...)
-	w.body = append(w.body, '[')
-	rows := Document{}
-	rows[Key{sourceTurnSection, "header"}] = Value{JSON: json.RawMessage(s.header)}
-	keys := []string{"header"}
-	for i, slot := range s.slots {
-		if i > 0 {
-			w.body = append(w.body, ',')
-		}
-		keys = slot.appendRows(w, rows, i, keys)
-	}
-	w.body = append(w.body, ']')
-	w.body = append(w.body, field[s.offset+len("null"):]...)
-	rows[Key{sourceTurnSection, ""}] = slotManifest(keys)
-	w.schedulerRows = rows
-}
-
 func slotMember(i int) string { return "slot:" + strconv.Itoa(i) }
 
 func slotManifest(keys []string) Value {
