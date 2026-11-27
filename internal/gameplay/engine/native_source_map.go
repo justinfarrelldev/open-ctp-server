@@ -363,37 +363,37 @@ func finishNativeSourceCountryContinuation(state *State, sources Sources) error 
 	if err := bound.runMapAnalysis(); err != nil {
 		return err
 	}
-	complete, err := tryCompleteNativeSourceAttributes(bound.ctx, state)
+	complete, err := tryCompleteNativeSourceAttributes(bound.ctx, state, nil)
 	if err != nil || !complete {
 		return err
 	}
-	complete, err = bound.tryCompletePiracy()
+	complete, err = bound.tryCompletePiracy(nil)
 	if err != nil || !complete {
 		return err
 	}
-	complete, err = bound.tryCompleteRegard()
+	complete, err = bound.tryCompleteRegard(nil)
 	if err != nil || !complete {
 		return err
 	}
-	if err := bound.prepareDiplomaticPolicies(); err != nil {
+	if err := bound.prepareDiplomaticPolicies(nil); err != nil {
 		return err
 	}
-	if err := bound.nextStrategicPolicy(); err != nil {
+	if err := bound.nextStrategicPolicy(nil); err != nil {
 		return err
 	}
-	complete, err = bound.nextDiplomaticPolicies()
+	complete, err = bound.nextDiplomaticPolicies(nil)
 	if err != nil || !complete {
 		return err
 	}
-	complete, err = bound.computeIncursionPermissions()
+	complete, err = bound.computeIncursionPermissions(nil)
 	if err != nil || !complete {
 		return err
 	}
-	complete, err = bound.checkPersistentAgreements()
+	complete, err = bound.checkPersistentAgreements(nil)
 	if err != nil || !complete {
 		return err
 	}
-	complete, err = bound.checkWorldUnion()
+	complete, err = bound.checkWorldUnion(nil)
 	if err != nil || !complete || state.Terminal.Ended {
 		return err
 	}

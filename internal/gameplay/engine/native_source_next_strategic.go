@@ -8,12 +8,12 @@ import (
 
 // NextStrategicState3643 is scheduling, not the later policy-selection event.
 // Only source personality ORDINAL0 directly SetStrategy(STRATEGY_BARBARIAN).
-func (session *nativeSourceResolutionSession) nextStrategicPolicy() error {
+func (session *nativeSourceResolutionSession) nextStrategicPolicy(step *privateOrdinalStep) error {
 	if err := session.check(); err != nil {
 		return err
 	}
 	state := session.state
-	ref, err := CurrentNativeSourceCallbackReference(*state, session.actor, NativeSourceCallbackNextStrategic)
+	ref, err := step.reference(state, session.actor, NativeSourceCallbackNextStrategic)
 	if err != nil {
 		return err
 	}
@@ -74,7 +74,7 @@ func (session *nativeSourceResolutionSession) nextStrategicPolicy() error {
 			return err
 		}
 	}
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackNextDiplomatic); err != nil {
+	if err := step.enter(&candidate, NativeSourceCallbackNextDiplomatic); err != nil {
 		return err
 	}
 	if err := validateNativeDiplomaticParticipants(candidate); err != nil {

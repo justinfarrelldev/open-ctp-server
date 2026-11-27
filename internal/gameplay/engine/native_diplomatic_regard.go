@@ -14,12 +14,12 @@ import (
 // tryCompleteRegard atomically joins the owned pinned-wonder mechanical result,
 // attributed peer influences, and own old-policy/base/decay writer. Missing
 // relevant source data leaves this callback unavailable without partial writes.
-func (session *nativeSourceResolutionSession) tryCompleteRegard() (bool, error) {
+func (session *nativeSourceResolutionSession) tryCompleteRegard(step *privateOrdinalStep) (bool, error) {
 	if err := session.check(); err != nil {
 		return false, err
 	}
 	state, ctx, actor := session.state, session.ctx, session.actor
-	ref, err := CurrentNativeSourceCallbackReference(*state, actor, NativeSourceCallbackDiplomatRegard)
+	ref, err := step.reference(state, actor, NativeSourceCallbackDiplomatRegard)
 	if err != nil {
 		return false, err
 	}
@@ -97,7 +97,7 @@ func (session *nativeSourceResolutionSession) tryCompleteRegard() (bool, error) 
 			}
 		}
 	}
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackDiplomatPreparePolicies); err != nil {
+	if err := step.enter(&candidate, NativeSourceCallbackDiplomatPreparePolicies); err != nil {
 		return false, err
 	}
 	if err := ctx.Err(); err != nil {

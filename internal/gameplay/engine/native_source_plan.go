@@ -258,6 +258,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 	var nextSchedulerHead ownedSchedulerHead
 	var physicalFork physicalEventFork
 	var previousPolicyTurn *NativeSourceTurnState
+	var previousOrdinal *privateOrdinalWriter
 	var recording *NativeCommandPrefix
 	if prefix != nil && ctx == context.Background() {
 		if purpose == nativeParticipantReadPlan && nativeCommandPrefixStep(*state) {
@@ -287,6 +288,11 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 		priorWriter := finishedPrivateWriter
 		finishedPrivateWriter = nil
 		uninterrupted := ctx == context.Background() && session.ctx == context.Background()
+		var ordinalStep *privateOrdinalStep
+		if uninterrupted && session.state == state {
+			ordinalStep = &privateOrdinalStep{prior: previousOrdinal}
+		}
+		previousOrdinal = nil
 		inputAdmitted := nextFIFOAdmitted && uninterrupted
 		nextFIFOAdmitted = false
 		if err := ctx.Err(); err != nil {
@@ -838,7 +844,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			trial := *state
 			bound := *session
 			bound.state = &trial
-			complete, err := bound.checkWorldUnion()
+			complete, err := bound.checkWorldUnion(ordinalStep)
 			if err != nil {
 				return nil, err
 			}
@@ -871,7 +877,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			}
 			*state = trial
 		case NativeSourceCallbackDiplomatAgreements:
-			complete, err := session.checkPersistentAgreements()
+			complete, err := session.checkPersistentAgreements(ordinalStep)
 			if err != nil {
 				return nil, err
 			}
@@ -879,7 +885,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				return nil, ErrNativeSourceTurnCallbacksUnavailable
 			}
 		case NativeSourceCallbackDiplomatIncursion:
-			complete, err := session.computeIncursionPermissions()
+			complete, err := session.computeIncursionPermissions(ordinalStep)
 			if err != nil {
 				return nil, err
 			}
@@ -887,7 +893,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				return nil, ErrNativeSourceTurnCallbacksUnavailable
 			}
 		case NativeSourceCallbackNextDiplomatic:
-			complete, err := session.nextDiplomaticPolicies()
+			complete, err := session.nextDiplomaticPolicies(ordinalStep)
 			if err != nil {
 				return nil, err
 			}
@@ -895,15 +901,15 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				return nil, ErrNativeSourceTurnCallbacksUnavailable
 			}
 		case NativeSourceCallbackNextStrategic:
-			if err := session.nextStrategicPolicy(); err != nil {
+			if err := session.nextStrategicPolicy(ordinalStep); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackDiplomatPreparePolicies:
-			if err := session.prepareDiplomaticPolicies(); err != nil {
+			if err := session.prepareDiplomaticPolicies(ordinalStep); err != nil {
 				return nil, err
 			}
 		case NativeSourceCallbackDiplomatRegard:
-			complete, err := session.tryCompleteRegard()
+			complete, err := session.tryCompleteRegard(ordinalStep)
 			if err != nil {
 				return nil, err
 			}
@@ -911,7 +917,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				return nil, ErrNativeSourceTurnCallbacksUnavailable
 			}
 		case NativeSourceCallbackDiplomatPiracy:
-			complete, err := session.tryCompletePiracy()
+			complete, err := session.tryCompletePiracy(ordinalStep)
 			if err != nil {
 				return nil, err
 			}
@@ -919,12 +925,12 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				return nil, ErrNativeSourceTurnCallbacksUnavailable
 			}
 		case NativeSourceCallbackDiplomatAttributes:
-			complete, err := tryCompleteNativeSourceAttributes(ctx, state)
+			complete, err := tryCompleteNativeSourceAttributes(ctx, state, ordinalStep)
 			if err != nil {
 				return nil, err
 			}
 			if complete {
-				continue
+				break
 			}
 			// Unknown affected results cannot complete Attributes. Preserve the
 			// existing speculative numeric producer for the missing-source read;
@@ -943,7 +949,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			// ordinary command cannot certify missing numeric/route/history work.
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
 		case NativeSourceCallbackGovernment, NativeSourceCallbackPublicWorks, NativeSourceCallbackScience, NativeSourceCallbackResearch:
-			admitted, err := requestNativeSourcePolicy(*state, actor, command, runtime, sources, purpose)
+			admitted, err := requestPolicyAfterPrivateOrdinal(*state, actor, command, runtime, sources, purpose, ordinalStep)
 			if err != nil {
 				return nil, err
 			}
@@ -951,14 +957,21 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			case NativeParticipantPolicyProposeBody:
 				return admitted, nil
 			case NativeParticipantPolicyKnownNone:
+				before := state.NativeSourceTurn.Events
 				if err := advanceNativeSourceCountry(state, admitted); err != nil {
 					return nil, err
+				}
+				if ordinalStep != nil {
+					ordinalStep.written = &privateOrdinalWriter{before, state.NativeSourceTurn}
 				}
 			default:
 				return nil, ErrNativeSourceTurnCallbacksUnavailable
 			}
 		default:
 			return nil, ErrNativeSourceTurnCallbacksUnavailable
+		}
+		if ordinalStep != nil {
+			previousOrdinal = ordinalStep.written
 		}
 	}
 }
@@ -1005,10 +1018,14 @@ func (s *nativeSourceResolutionSession) requestSourceProposalBody(task *NativeSo
 }
 
 func requestNativeSourcePolicy(state State, actor string, command *Command, runtime *rules.RuntimeRules, sources Sources, purpose nativeParticipantProgressPurpose) (*NativeParticipantProgressAdmission, error) {
+	return requestPolicyAfterPrivateOrdinal(state, actor, command, runtime, sources, purpose, nil)
+}
+
+func requestPolicyAfterPrivateOrdinal(state State, actor string, command *Command, runtime *rules.RuntimeRules, sources Sources, purpose nativeParticipantProgressPurpose, step *privateOrdinalStep) (*NativeParticipantProgressAdmission, error) {
 	if !sources.hasNativePolicyFactory() || state.AIControl == nil {
 		return nil, ErrNativeSourceTurnCallbacksUnavailable
 	}
-	scope, err := openNativeSourceCallbackScope(&state, actor, state.NativeSourceTurn.Events.Current.Callback)
+	scope, err := step.scope(&state, actor, state.NativeSourceTurn.Events.Current.Callback)
 	if err != nil {
 		return nil, err
 	}

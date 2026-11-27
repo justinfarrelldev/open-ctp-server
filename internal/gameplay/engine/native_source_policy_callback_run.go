@@ -38,6 +38,10 @@ func policyOrdinalOnly(before, after *NativeSourceEventFrontier) bool {
 	default:
 		return false
 	}
+	return callbackOrdinalOnly(before, after)
+}
+
+func callbackOrdinalOnly(before, after *NativeSourceEventFrontier) bool {
 	want := *before
 	e := *want.Current
 	e.Callback, e.CallbackOrdinal, e.CallbackFrameGeneration = after.Current.Callback, after.Current.CallbackOrdinal, after.Current.CallbackFrameGeneration

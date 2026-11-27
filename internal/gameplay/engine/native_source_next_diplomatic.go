@@ -10,12 +10,12 @@ import (
 // Diplomat::BeginTurn745–763/NextDiplomaticState3796: normal foreign source
 // slots, mutual HasContactWith, reset best state and append GLOBAL TAIL work.
 // This never runs the deferred selector or changes a per-peer diplomacy policy.
-func (session *nativeSourceResolutionSession) nextDiplomaticPolicies() (bool, error) {
+func (session *nativeSourceResolutionSession) nextDiplomaticPolicies(step *privateOrdinalStep) (bool, error) {
 	if err := session.check(); err != nil {
 		return false, err
 	}
 	state := session.state
-	ref, err := CurrentNativeSourceCallbackReference(*state, session.actor, NativeSourceCallbackNextDiplomatic)
+	ref, err := step.reference(state, session.actor, NativeSourceCallbackNextDiplomatic)
 	if err != nil {
 		return false, err
 	}
@@ -84,7 +84,7 @@ func (session *nativeSourceResolutionSession) nextDiplomaticPolicies() (bool, er
 	if err := handler.insertBatch(nativeSourceTail, events); err != nil {
 		return false, err
 	}
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackDiplomatIncursion); err != nil {
+	if err := step.enter(&candidate, NativeSourceCallbackDiplomatIncursion); err != nil {
 		return false, err
 	}
 	if err := validateNativeDiplomaticParticipants(candidate); err != nil {

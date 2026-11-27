@@ -158,11 +158,15 @@ func runNativeSourceEndHandoff(ctx context.Context, state *State, actor, nextAct
 		}
 	}
 	callbacks := []NativeSourceCallbackKind{NativeSourceCallbackPlayerEnd, NativeSourceCallbackRemoveDeadPlayers, NativeSourceCallbackChooseNextPlayer, NativeSourceCallbackStartNewYear, NativeSourceCallbackEnqueueBegin, NativeSourceCallbackWorldBegin}
+	var ordinalStep *privateOrdinalStep
+	if ctx == context.Background() {
+		ordinalStep = &privateOrdinalStep{}
+	}
 	for i, callback := range callbacks {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		scope, err := openNativeSourceCallbackScope(&trial, trial.NativeSourceTurn.Events.SelectedActor, callback)
+		scope, err := ordinalStep.scope(&trial, trial.NativeSourceTurn.Events.SelectedActor, callback)
 		if err != nil {
 			return fmt.Errorf("source End %s reference: %w", callback, err)
 		}
@@ -293,8 +297,11 @@ func runNativeSourceEndHandoff(ctx context.Context, state *State, actor, nextAct
 			}
 		}
 		if callback != NativeSourceCallbackWorldBegin {
-			if err := enterNativeSourceCallback(&trial, callbacks[i+1]); err != nil {
+			if err := ordinalStep.enter(&trial, callbacks[i+1]); err != nil {
 				return fmt.Errorf("source End entering %s: %w", callbacks[i+1], err)
+			}
+			if ordinalStep != nil {
+				ordinalStep.prior, ordinalStep.written = ordinalStep.written, nil
 			}
 		}
 	}

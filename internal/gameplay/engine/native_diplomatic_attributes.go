@@ -198,7 +198,7 @@ func updateNativeDiplomaticWarDesires(ctx context.Context, state State, row *Nat
 // Preparation owns only the diplomatic cache and source header. In particular,
 // the research-body continuation may publish Map without publishing ANY partial
 // Attributes writes. There is no serialized "complete" flag or caller proof.
-func tryCompleteNativeSourceAttributes(ctx context.Context, state *State) (bool, error) {
+func tryCompleteNativeSourceAttributes(ctx context.Context, state *State, step *privateOrdinalStep) (bool, error) {
 	if ctx == nil || state == nil {
 		return false, ErrNativeSourceFrameUnavailable
 	}
@@ -293,7 +293,7 @@ func tryCompleteNativeSourceAttributes(ctx context.Context, state *State) (bool,
 			// Retain the actual evaluated UNKNOWN, never substitute false/zero.
 		}
 	}
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackDiplomatPiracy); err != nil {
+	if err := step.enter(&candidate, NativeSourceCallbackDiplomatPiracy); err != nil {
 		return false, err
 	}
 	if err := ctx.Err(); err != nil {

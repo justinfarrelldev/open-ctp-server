@@ -172,11 +172,11 @@ func (scan *participantValidationRead) validateBeginCaches(row NativeDiplomaticP
 // Resumes an actual BeginTurn callback after ordinary research, or runs inline
 // within the same owning session. Queue insertion is handler-owned: it cannot
 // synchronously drain the unfinished parent, select a policy or grant a body.
-func (session *nativeSourceResolutionSession) prepareDiplomaticPolicies() error {
+func (session *nativeSourceResolutionSession) prepareDiplomaticPolicies(step *privateOrdinalStep) error {
 	if err := session.check(); err != nil {
 		return err
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*session.state, session.actor, NativeSourceCallbackDiplomatPreparePolicies)
+	ref, err := step.reference(session.state, session.actor, NativeSourceCallbackDiplomatPreparePolicies)
 	if err != nil {
 		return err
 	}
@@ -203,7 +203,7 @@ func (session *nativeSourceResolutionSession) prepareDiplomaticPolicies() error 
 	if err := handler.insert(nativeSourceTail, NativeSourceEvent{Kind: NativeSourceEventComputeMotivations, Actor: session.actor}); err != nil {
 		return err
 	}
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackNextStrategic); err != nil {
+	if err := step.enter(&candidate, NativeSourceCallbackNextStrategic); err != nil {
 		return err
 	}
 	if err := validateNativeDiplomaticParticipants(candidate); err != nil {

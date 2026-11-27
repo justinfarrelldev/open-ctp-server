@@ -167,7 +167,7 @@ func nativeWorldUnionCoverage(ctx context.Context, s State, actor string, popula
 	return leader, float64(total) / float64(world), nil
 }
 
-func (session *nativeSourceResolutionSession) checkWorldUnion() (bool, error) {
+func (session *nativeSourceResolutionSession) checkWorldUnion(step *privateOrdinalStep) (bool, error) {
 	if err := session.check(); err != nil {
 		return false, err
 	}
@@ -176,7 +176,7 @@ func (session *nativeSourceResolutionSession) checkWorldUnion() (bool, error) {
 	if row == nil || row.WorldUnion == nil || session.runtime.NativeWorldUnion == nil {
 		return false, nil
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*s, session.actor, NativeSourceCallbackDiplomatWorldUnion)
+	ref, err := step.reference(s, session.actor, NativeSourceCallbackDiplomatWorldUnion)
 	if err != nil {
 		return false, err
 	}

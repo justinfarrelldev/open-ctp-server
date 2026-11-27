@@ -126,12 +126,12 @@ func validateBeginCheckWithCursor(s State, row NativeDiplomaticParticipant, ref 
 	return nil
 }
 
-func (session *nativeSourceResolutionSession) checkPersistentAgreements() (bool, error) {
+func (session *nativeSourceResolutionSession) checkPersistentAgreements(step *privateOrdinalStep) (bool, error) {
 	if err := session.check(); err != nil {
 		return false, err
 	}
 	s := session.state
-	ref, err := CurrentNativeSourceCallbackReference(*s, session.actor, NativeSourceCallbackDiplomatAgreements)
+	ref, err := step.reference(s, session.actor, NativeSourceCallbackDiplomatAgreements)
 	if err != nil {
 		return false, err
 	}
@@ -156,7 +156,7 @@ func (session *nativeSourceResolutionSession) checkPersistentAgreements() (bool,
 	candidate := *s
 	candidate.NativeDiplomacy = cloneNativeDiplomacyState(s.NativeDiplomacy)
 	nativeDiplomaticParticipantFor(&candidate, session.actor).LastAgreementCheck = copyMapValue(&ref)
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackDiplomatWorldUnion); err != nil {
+	if err := step.enter(&candidate, NativeSourceCallbackDiplomatWorldUnion); err != nil {
 		return false, err
 	}
 	if err := validateNativeDiplomaticParticipants(candidate); err != nil {

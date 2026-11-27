@@ -129,12 +129,12 @@ func observedNativePirateOwner(ctx context.Context, state State, actor, armyID s
 // route order, one GOLD event per pirated route, tuple counters and push_front.
 // Missing relevant history/attribution/strategy is UNAVAILABLE. No callback prefix
 // is published; even earlier known routes/pruning stay private on late unknown.
-func (session *nativeSourceResolutionSession) tryCompletePiracy() (bool, error) {
+func (session *nativeSourceResolutionSession) tryCompletePiracy(step *privateOrdinalStep) (bool, error) {
 	if err := session.check(); err != nil {
 		return false, err
 	}
 	state, runtime, ctx, actor := session.state, session.runtime, session.ctx, session.actor
-	ref, err := CurrentNativeSourceCallbackReference(*state, actor, NativeSourceCallbackDiplomatPiracy)
+	ref, err := step.reference(state, actor, NativeSourceCallbackDiplomatPiracy)
 	if err != nil {
 		return false, err
 	}
@@ -207,7 +207,7 @@ func (session *nativeSourceResolutionSession) tryCompletePiracy() (bool, error) 
 	if err := validateNativeDiplomaticParticipants(candidate); err != nil {
 		return false, err
 	}
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackDiplomatRegard); err != nil {
+	if err := step.enter(&candidate, NativeSourceCallbackDiplomatRegard); err != nil {
 		return false, err
 	}
 	if err := ctx.Err(); err != nil {

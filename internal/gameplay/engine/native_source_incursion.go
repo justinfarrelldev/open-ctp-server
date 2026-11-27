@@ -177,12 +177,12 @@ func computeNativeSourceIncursionMask(ctx context.Context, s State, actor string
 	return mask, true, nil
 }
 
-func (session *nativeSourceResolutionSession) computeIncursionPermissions() (bool, error) {
+func (session *nativeSourceResolutionSession) computeIncursionPermissions(step *privateOrdinalStep) (bool, error) {
 	if err := session.check(); err != nil {
 		return false, err
 	}
 	s := session.state
-	ref, err := CurrentNativeSourceCallbackReference(*s, session.actor, NativeSourceCallbackDiplomatIncursion)
+	ref, err := step.reference(s, session.actor, NativeSourceCallbackDiplomatIncursion)
 	if err != nil {
 		return false, err
 	}
@@ -217,7 +217,7 @@ func (session *nativeSourceResolutionSession) computeIncursionPermissions() (boo
 		}
 	}
 	nativeDiplomaticParticipantFor(&candidate, session.actor).Incursion = &NativeDiplomaticIncursion{Version: nativeDiplomaticIncursionVersion, Mask: mask, Slots: count, Callback: ref}
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackDiplomatAgreements); err != nil {
+	if err := step.enter(&candidate, NativeSourceCallbackDiplomatAgreements); err != nil {
 		return false, err
 	}
 	if err := validateNativeDiplomaticParticipants(candidate); err != nil {
