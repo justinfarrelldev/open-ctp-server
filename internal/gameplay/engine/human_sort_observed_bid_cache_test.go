@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"math"
 	"os"
 	"reflect"
 	"testing"
@@ -351,4 +353,65 @@ func TestHistoricalExploreOwnershipMixedRuns(t *testing.T) {
 	if k.lookup() != nil {
 		t.Fatal("matched changed second producer")
 	}
+}
+
+func TestSortProvenanceWireBound(t *testing.T) {
+	for _, points := range [][]nativeHumanSortPoint{nil, {}, {{ID: "\xff<>&\u2028"}}} {
+		g, err := ownSortGeometry(points)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := &NativeSourceHumanSortProvenance{Geometry: g, CityIDs: []string{"<&>"}}
+		raw, err := json.Marshal(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rest := *p
+		rest.Geometry = emptySortGeometry
+		want, err := json.Marshal(&rest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range []int{-1, 0, 1} {
+			got := marshalBoundedSortProvenanceRemainder(p, len(raw)+d)
+			if (got != nil) != (d >= 0) || (d >= 0 && !bytes.Equal(got, want)) {
+				t.Fatal(len(raw), d)
+			}
+		}
+		p.Goals = []NativeSourceGoal{{SettlementValue: new(float64)}}
+		*p.Goals[0].SettlementValue = math.Inf(1)
+		if marshalBoundedSortProvenanceRemainder(p, 8<<20) != nil {
+			t.Fatal("accepted malformed residual")
+		}
+	}
+}
+
+func BenchmarkPG97SortProvenanceWireBound(b *testing.B) {
+	s := capturedBatchState(b)
+	if s.Revision != 97 {
+		b.Fatal(s.Revision)
+	}
+	for _, slot := range s.NativeSourceTurn.Scheduler.Slots {
+		if slot.Work == nil || slot.Work.HumanSort == nil || slot.Work.HumanSort.Provenance == nil {
+			continue
+		}
+		p := slot.Work.HumanSort.Provenance
+		for _, mode := range []string{"cold", "owned"} {
+			b.Run(mode, func(b *testing.B) {
+				b.ReportAllocs()
+				for i := 0; i < b.N; i++ {
+					if mode == "cold" {
+						raw, err := json.Marshal(p)
+						if err != nil || len(raw) > 8<<20 {
+							b.Fatal(err)
+						}
+					} else if marshalBoundedSortProvenanceRemainder(p, 8<<20) == nil {
+						b.Fatal("rejected provenance")
+					}
+				}
+			})
+		}
+		return
+	}
+	b.Fatal("missing retained sort")
 }

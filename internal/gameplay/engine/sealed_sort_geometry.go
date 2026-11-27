@@ -120,3 +120,15 @@ func (g frozenSortGeometry) equal(other frozenSortGeometry) bool {
 	}
 	return slices.Equal(g.data.points, other.data.points)
 }
+
+// Budget for the remainder encoded with [] in place of these coordinates.
+func (g *sortGeometryData) remainingWireLimit(limit int) int {
+	n, html := len("null")-len("[]"), 0
+	if g != nil {
+		n, html = len(g.json)-len("[]"), g.htmlBytes
+	}
+	if n > limit || html > (limit-n)/5 {
+		return -1
+	}
+	return limit - n - 5*html
+}

@@ -132,12 +132,7 @@ func (w *NativeSourceSchedulerWork) wireRemainder(limit int) (NativeSourceSchedu
 		if g == nil {
 			return
 		}
-		n := len(g.json) - len(emptySortGeometry.wire())
-		if n > limit || g.htmlBytes > (limit-n)/5 {
-			limit = -1
-		} else {
-			limit -= n + 5*g.htmlBytes
-		}
+		limit = g.remainingWireLimit(limit)
 	}
 	strip(rest.HumanSort)
 	for _, h := range rest.HumanSortHistory {

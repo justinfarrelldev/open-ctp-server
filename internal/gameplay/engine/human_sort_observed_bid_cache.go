@@ -122,24 +122,45 @@ func projectedExploreRun(rows []NativeSourceGoal, output []retail.AllocationGoal
 	return historicalExploreProjection{}
 }
 
+// Only geometry has sealed compact bytes. Everything else, including mutable
+// historical goals and their nested observations, is measured from this call.
+func marshalBoundedSortProvenanceRemainder(p *NativeSourceHumanSortProvenance, limit int) []byte {
+	limit = p.Geometry.data.remainingWireLimit(limit)
+	if limit < 0 {
+		return nil
+	}
+	rest := *p
+	rest.Geometry = emptySortGeometry
+	raw, err := json.Marshal(&rest)
+	if err != nil || len(raw) > limit {
+		return nil
+	}
+	return raw
+}
+
 func (k humanSortBidInputs) remember(bids []retail.AllocationBid, strengths []retail.AllocationStrength, goals []retail.AllocationGoal) {
 	// Provenance includes nested historical sight pointers. The writer's
 	// normalization clone is neither an exact copy nor an ownership oracle.
 	// Admit a detached codec copy only when it is lossless for this Go value.
-	raw, err := json.Marshal(k.provenance)
-	if err != nil || len(raw) > 8<<20 {
+	raw := marshalBoundedSortProvenanceRemainder(k.provenance, 8<<20)
+	if raw == nil {
 		return
 	}
 	// Geometry contains only public scalar coordinates and immutable strings.
 	// Keep the size bound above on the full key, but don't parse each point
 	// through its strict external-input decoder to own this in-memory value.
-	rest := *k.provenance
-	rest.Geometry = emptySortGeometry
-	packed, indices := packHistoricalExploreRows(rest.Goals)
-	rest.Goals = packed
-	raw, err = json.Marshal(&rest)
+	packed, indices := packHistoricalExploreRows(k.provenance.Goals)
+	if indices != nil {
+		rest := *k.provenance
+		rest.Geometry, rest.Goals = emptySortGeometry, packed
+		var err error
+		raw, err = json.Marshal(&rest)
+		if err != nil {
+			return
+		}
+	}
 	var p NativeSourceHumanSortProvenance
-	if err != nil || json.Unmarshal(raw, &p) != nil {
+	if json.Unmarshal(raw, &p) != nil {
 		return
 	}
 	p.Geometry = k.provenance.Geometry
