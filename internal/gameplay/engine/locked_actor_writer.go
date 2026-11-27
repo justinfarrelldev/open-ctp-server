@@ -14,11 +14,12 @@ import (
 // No State passed to a callback contains an ownership marker. In particular
 // the writer does not trust the current revision, event or last publication.
 type LockedActorWriter struct {
-	base       State
-	fixed      actorBranches
-	tiles      actorTileJournal
-	slots      schedulerSlotCertificates
-	slotImages [rules.OriginalMaxPlayers]*NativeSourceSchedulerSlot
+	decisionFrontier *BatchStateSnapshot
+	base             State
+	fixed            actorBranches
+	tiles            actorTileJournal
+	slots            schedulerSlotCertificates
+	slotImages       [rules.OriginalMaxPlayers]*NativeSourceSchedulerSlot
 }
 type actorBranches uint16
 

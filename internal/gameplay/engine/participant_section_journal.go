@@ -19,6 +19,7 @@ type LockedParticipantPublication struct {
 }
 
 type participantPublication struct {
+	writer      *LockedActorWriter
 	base        *BatchStateSnapshot
 	retailDrawn bool
 	recordHits  map[string]*stateparts.Section
@@ -35,8 +36,8 @@ func (p *LockedParticipantPublication) ApplyLocked(ctx context.Context, owner ac
 
 func (p *LockedParticipantPublication) recordApply(ctx context.Context, decision *LockedNativeDecision, sources Sources, execute func() (State, []Event, Result, error)) (State, []Event, Result, error) {
 	*p = LockedParticipantPublication{}
-	base := decision.frontier
-	eligible := base != nil && ctx == context.Background() && decision.writer != nil && !sources.hasNativePolicyFactory() && sources.VerifyAIEvidence == nil && decision.root.RetailRNG != nil
+	base, writer := decision.frontier, decision.writer
+	eligible := base != nil && ctx == context.Background() && writer != nil && !sources.hasNativePolicyFactory() && sources.VerifyAIEvidence == nil && decision.root.RetailRNG != nil
 	var calls uint64
 	if eligible {
 		calls = decision.root.RetailRNG.Calls
@@ -45,7 +46,7 @@ func (p *LockedParticipantPublication) recordApply(ctx context.Context, decision
 	if err == nil {
 		p.accepted = &next
 		if eligible && !decision.executionEscaped && next.RetailRNG != nil {
-			p.writes = &participantPublication{base: base, retailDrawn: next.RetailRNG.Calls != calls}
+			p.writes = &participantPublication{writer: writer, base: base, retailDrawn: next.RetailRNG.Calls != calls}
 		}
 	}
 	return next, events, result, err
@@ -57,7 +58,11 @@ func (p *LockedParticipantPublication) PrepareObserved(sequence *BatchSnapshotSe
 		return nil, errors.New("missing accepted participant publication")
 	}
 	state.Fog = fog
-	return sequence.prepare(*state, writes)
+	frontier, err := sequence.prepare(*state, writes)
+	if err == nil && writes != nil && writes.writer != nil {
+		writes.writer.decisionFrontier = frontier
+	}
+	return frontier, err
 }
 
 // Construction owns the setup fields. The command clone and source lifecycle

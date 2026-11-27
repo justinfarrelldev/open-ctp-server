@@ -6,15 +6,21 @@ import (
 	"slices"
 )
 
-// actorTileJournal holds one detached immutable codec base and sparse immutable
-// record images. Neither is installed into a State. State retains its public
-// contiguous []Tile API: writes require an O(N) shallow root copy, but only
-// declared records acquire a new deep graph. Unknown/map-wide writes materialize.
+// actorTileJournal holds an immutable codec baseline and sparse record images.
+// Neither is lent for writing. The contiguous []Tile API requires a shallow
+// root copy on writes; only declared records acquire a new deep graph.
+// Unknown or map-wide writes materialize the whole collection.
 type actorTileJournal struct {
-	base        []Tile
-	changed     map[int]Tile
-	initialized bool
-	escaped     bool
+	base    *actorTileBaseline
+	changed map[int]Tile
+	escaped bool
+}
+
+// A detached baseline can change owners once. Keep the handoff on the shared
+// handle: even a copy of the journal must not retain a writable slab as proof.
+type actorTileBaseline struct {
+	rows          []Tile
+	frontierOwned bool
 }
 
 // A lease is passed only along the private synchronous session that declared
@@ -89,12 +95,12 @@ func copyActorTiles(tiles []Tile) ([]Tile, error) {
 func (j *actorTileJournal) sparseSavepoint(live []Tile, writes []int) ([]Tile, error) {
 	// Mixed generic/packed batches have different observable nested capacities.
 	// Only batches admitted by the exact packed codec can split into records.
-	if !j.initialized || len(j.base) != len(live) {
+	if j.base == nil || len(j.base.rows) != len(live) {
 		base, err := copyActorTiles(live)
 		if err != nil {
 			return nil, err
 		}
-		j.base, j.changed, j.initialized = base, nil, true
+		j.base, j.changed = &actorTileBaseline{rows: base}, nil
 	}
 	if live == nil {
 		return nil, nil
@@ -102,7 +108,7 @@ func (j *actorTileJournal) sparseSavepoint(live []Tile, writes []int) ([]Tile, e
 	next := live[:len(live):len(live)]
 	copiedRoot := false
 	for i, item := range live {
-		image := j.base[i]
+		image := j.base.rows[i]
 		if changed, ok := j.changed[i]; ok {
 			image = changed
 		}

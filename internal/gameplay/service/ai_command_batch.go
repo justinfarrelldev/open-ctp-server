@@ -104,7 +104,7 @@ func (b *aiCommandBatch) takeSubmissionRead(gameID int64) (*batchFrontierRead, e
 		}
 		return read, nil
 	}
-	state, err := b.readFrontier(gameID, read)
+	state, err := b.readFrontier(gameID, read, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -128,10 +128,10 @@ func (b *aiCommandBatch) quiescentFor(ctx context.Context, gameID int64, actor s
 func (b *aiCommandBatch) readOwned(gameID int64) (engine.State, error) {
 	read := b.initialRead
 	b.initialRead = nil
-	return b.readFrontier(gameID, read)
+	return b.readFrontier(gameID, read, nil)
 }
 
-func (b *aiCommandBatch) readFrontier(gameID int64, original *batchFrontierRead) (engine.State, error) {
+func (b *aiCommandBatch) readFrontier(gameID int64, original *batchFrontierRead, writer *engine.LockedActorWriter) (engine.State, error) {
 	if gameID != b.aggregate.GameID {
 		return engine.State{}, commandError(403, "invalid AI batch scope")
 	}
@@ -140,7 +140,11 @@ func (b *aiCommandBatch) readFrontier(gameID int64, original *batchFrontierRead)
 		state = original.state
 	} else {
 		var err error
-		state, err = b.frontier.ReadOwned()
+		if writer != nil {
+			state, err = writer.ReadDecisionOwned(batchowner.Locked(), b.frontier)
+		} else {
+			state, err = b.frontier.ReadOwned()
+		}
 		if err != nil {
 			return engine.State{}, err
 		}
@@ -321,7 +325,13 @@ func canDecideNative(ctx context.Context, s engine.Sources) bool {
 // projects each request for the actor; the outer driver need not rebuild the
 // final projection and make exactly the same choice again.
 func (b *aiCommandBatch) decideAndSubmit(ctx context.Context, g *AIGateway, gameID int64, actor string, observe func(ai.Submission)) (ai.Result, bool, error) {
-	root, err := b.readOwned(gameID)
+	initial := b.initialRead
+	b.initialRead = nil
+	var writer *engine.LockedActorWriter
+	if g.service.now == nil && canDecideNative(ctx, g.service.sources) {
+		writer = &b.actorWriter
+	}
+	root, err := b.readFrontier(gameID, initial, writer)
 	if err != nil {
 		return ai.Result{}, false, err
 	}
