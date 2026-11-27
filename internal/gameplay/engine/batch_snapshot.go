@@ -13,8 +13,9 @@ import (
 // BatchStateSnapshot owns both representations. A read normalizes fields
 // (including invalid UTF-8) and must not be used to recreate storage bytes.
 type BatchStateSnapshot struct {
-	workImages []*batchWorkImage
-	goalImages []*batchGoalImage
+	decodedFields batchDecodedFields // local producer only, not a validation or publication receipt
+	workImages    []*batchWorkImage
+	goalImages    []*batchGoalImage
 	// Only the exact privately owned image that passed pure state validation.
 	// A byte stream, slot index or successful decode alone is not this proof.
 	validated        *State
@@ -178,6 +179,7 @@ func prepareBatchStateSnapshot(state State, journal *batchPassWireJournal) (*Bat
 	// reordered member, repaired string, omission or signed zero.
 	if publication != nil && sameValidationWorld(state, s.state) {
 		s.validated = &s.state
+		s.decodedFields = localBatchDecodedFields
 	}
 	return s, nil
 }
@@ -186,7 +188,7 @@ func (s *BatchStateSnapshot) ReadOwned() (State, error) {
 	if s == nil || s.locked == nil && s.fields == nil && s.published == nil {
 		return State{}, errors.New("missing canonical batch snapshot")
 	}
-	return copyOwnedStateFields(s.state)
+	return s.decodedFields.read(s.state)
 }
 func (s *BatchStateSnapshot) StorageWorld() (*stateparts.World, error) {
 	return s.storageWorld(nil)
