@@ -1,6 +1,6 @@
 # Matching archive review repairs
 
-- [x] Preserve sparse and canonical matching-history marshal failures.
-- [x] Preserve typed Work versus cold decoder capacity and error order.
-- [x] Replace matching handles and resolve fresh links in validation tests.
-- [ ] Compare final PG97 acceptance and refusal with direct SQL readback.
+- [x] Sparse and canonical storage preserve the pre-archive NaN error type and message. Direct `encoding/json` adds its standard `MarshalerError` around the handle; a non-nil empty handle fails rather than encoding `null`.
+- [x] Match the fields-only Work copier's exact-length history (including nested move steps) and keep the ordinary JSON decoder's growth capacity. A non-fixed sibling no longer forces fixed rows through the decoder. Test an early decode failure followed by a marshal failure.
+- [x] Replace matching handles and resolve fresh links in completion and archived Sort validation tests; check serialized evidence against the row. No P0 changes.
+- [x] PG16 rev97 acceptance and late rev99 refusal: accepted ordered commands reach rev101; the refused batch rolls back, and recovery publishes only rev98. Direct SQL ordered row digests match the pre-archive `actor-tile-scope-fix/after` control for receipts, events, outbox and exploration history (319 accepted-arm rows, 309 refusal-arm rows). Probe overlays, exit codes and raw comparisons are under `.git/verification/huge-seven/matching-archive-repairs/<tested HEAD>`. This is a focused correctness lane, not a broad performance gate.
