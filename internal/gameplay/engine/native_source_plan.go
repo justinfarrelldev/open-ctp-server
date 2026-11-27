@@ -292,6 +292,7 @@ func (session *nativeSourceResolutionSession) runInlineAtPrefix(prefix *NativeCo
 	// or a borrowed context starts a new read epoch.
 	nextFIFOAdmitted := true
 	var finishedPrivateWriter *NativeSourceTurnState
+	var completion lockedFIFOCompletion
 	var nextSchedulerHead ownedSchedulerHead
 	var physicalFork physicalEventFork
 	var previousPolicyTurn *NativeSourceTurnState
@@ -338,6 +339,7 @@ func (session *nativeSourceResolutionSession) runInlineAtPrefix(prefix *NativeCo
 			ordinalStep = &privateOrdinalStep{prior: previousOrdinal, dispatch: dispatch}
 		}
 		previousOrdinal = nil
+		completedInput := completion.take(dispatch, state)
 		inputAdmitted := nextFIFOAdmitted && uninterrupted
 		nextFIFOAdmitted = false
 		if err := ctx.Err(); err != nil {
@@ -416,7 +418,7 @@ func (session *nativeSourceResolutionSession) runInlineAtPrefix(prefix *NativeCo
 			}
 			var err error
 			session.dispatchAdmission = dispatch
-			if inputAdmitted {
+			if inputAdmitted || completedInput {
 				clone := cloneNativeSourceTurn
 				if priorWriter != nil && priorWriter == state.NativeSourceTurn && session.state == state {
 					clone = clonePrivateWriterSuccessor
@@ -542,6 +544,7 @@ func (session *nativeSourceResolutionSession) runInlineAtPrefix(prefix *NativeCo
 				return nil, err
 			}
 		case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackFinishMove, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders:
+			moveCallback := current.Callback
 			if session.matchedMove != nil && session.refuelMove.ref.Callback == "" {
 				session.dispatchAdmission = dispatch
 			}
@@ -556,6 +559,15 @@ func (session *nativeSourceResolutionSession) runInlineAtPrefix(prefix *NativeCo
 			}
 			if uninterrupted && session.matchedMove != nil && session.refuelMove.ref.Callback == "" && state.NativeSourceTurn.Events.Current == nil {
 				finishedPrivateWriter = state.NativeSourceTurn
+				// MoveOrder/Army finish the private insertion; CheckOrders finishes
+				// the move receipt. Each publishes the entire validated trial. The
+				// physical MoveUnits body, in contrast, may only advance an ordinal.
+				switch moveCallback {
+				case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy:
+					completion = dispatch.afterPublishedFIFO(NativeSourceEventMoveUnits)
+				case NativeSourceCallbackCheckMoveOrders:
+					completion = dispatch.afterPublishedFIFO(NativeSourceEventProcessMatches)
+				}
 			}
 		case NativeSourceCallbackClearOrders, NativeSourceCallbackSettleOrder:
 			if current.Callback == NativeSourceCallbackClearOrders && session.pairedFounding != "" {
@@ -613,6 +625,9 @@ func (session *nativeSourceResolutionSession) runInlineAtPrefix(prefix *NativeCo
 				}
 				if uninterrupted {
 					finishedPrivateWriter = state.NativeSourceTurn
+					// The task's last write was finishPrivateInsertedEvent, after
+					// both real tail insertions. Older queue heads remain cold.
+					completion = dispatch.afterPublishedFIFO(NativeSourceEventMoveOrder)
 				}
 				continue
 			case session.matchedFoundingAt(current.Serial):
@@ -730,6 +745,9 @@ func (session *nativeSourceResolutionSession) runInlineAtPrefix(prefix *NativeCo
 			if err := session.runVisionAfterImprovements(physical); err != nil {
 				return nil, err
 			}
+			// The last vision bit write preceded the final publishAdvance (or
+			// full completion check). Both trial paths publish that entire world.
+			completion = dispatch.afterPublishedFIFO(NativeSourceEventBeginAgreements)
 			physicalFork = physicalEventFork{}
 		case NativeSourceCallbackCreateImprovement:
 			if err := session.runNativeSourceCreateImprovement(); err != nil {
