@@ -17,6 +17,9 @@ func (s *nativeSourceResolutionSession) closedActorCallbackTrial(writes actorBra
 // dispatch a nested body. Strip the trial's source capabilities so an ordinary
 // policy hook, verifier, clock or RNG cannot run under the closed guard.
 func (s *nativeSourceResolutionSession) closedRecordHandlerTrial(writes actorBranches, records actorRecordSet) (*nativeSourceResolutionSession, func() error, error) {
+	if err := s.checkRoots(); err != nil {
+		return nil, nil, err
+	}
 	trace := s.state.AIObservationTrace
 	// The physical recorder's scope is immutable command lineage; the mutable
 	// fact and both membership maps are detached by copyAIObservationTrace.
@@ -28,6 +31,7 @@ func (s *nativeSourceResolutionSession) closedRecordHandlerTrial(writes actorBra
 				trial := *s
 				trial.state, trial.runtime = &next, actual
 				trial.sources = Sources{}
+				trial.revokeTileReadLease()
 				return &trial, s.check, nil
 			}
 		}

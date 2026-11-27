@@ -49,3 +49,26 @@ func TestClosedRecordHandlerTrial(t *testing.T) {
 		t.Fatal("borrowed guard", err)
 	}
 }
+
+func TestClosedRecordHandlerRejectsNilRoot(t *testing.T) {
+	s := phaseTailSession(t)
+	s.state = nil
+	if _, _, err := s.closedRecordHandlerTrial(0, nil); err != ErrNativeSourceFrameUnavailable {
+		t.Fatal(err)
+	}
+	if err := s.runOpenInitialCityInterfaceEvent(); err != ErrNativeSourceFrameUnavailable {
+		t.Fatal(err)
+	}
+}
+func TestClosedRecordHandlerDoesNotInheritTileLease(t *testing.T) {
+	s := phaseTailSession(t)
+	s.state.Tiles = scopeTiles()
+	warmScopeTiles(t, s)
+	trial, _, err := s.closedRecordHandlerTrial(0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if trial.tileReadLease != nil || trial.tileReadRoot != nil {
+		t.Fatal("closed handler inherited caller tile proof")
+	}
+}
