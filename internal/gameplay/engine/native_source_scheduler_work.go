@@ -320,7 +320,7 @@ func (read *participantValidationRead) scanSchedulerSlots(cursors *schedulerRowC
 		return err
 	}
 	definitions := program.RecordIDs("Goal")
-	live := ^uint32(0)
+	var live uint32
 	if closed {
 		live = closedDispatchLiveSlots(state, definitions)
 	}
@@ -332,7 +332,7 @@ func (read *participantValidationRead) scanSchedulerSlots(cursors *schedulerRowC
 		catalog := newSchedulerCatalogScan(program)
 		preparation := nativeExploreStaticPreparation{producers: &producers, runtime: runtime, rulesHash: state.Rules.ContentHash, scanProgram: program}
 		return func(index int) error {
-			if live&(1<<index) == 0 {
+			if closed && live&(1<<index) == 0 {
 				return nil
 			}
 			return validateSchedulerSlotWork(state, index, slots[index], runtime, definitions, &catalog, &preparation, cursors)
