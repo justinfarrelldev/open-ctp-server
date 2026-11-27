@@ -53,6 +53,7 @@ func TestClosedActorTrialRetainsGuardErrorPriority(t *testing.T) {
 func TestClosedActorTrialFallsBackAtBorrowedBoundary(t *testing.T) {
 	s := phaseTailSession(t)
 	s.sources.actorWriter = &LockedActorWriter{}
+	s.state.AIObservationTrace = nil // The context alone must force a guarded trial.
 	s.ctx = struct{ context.Context }{context.Background()}
 	_, check, err := s.closedActorCallbackTrial(actorNations)
 	if err != nil {
