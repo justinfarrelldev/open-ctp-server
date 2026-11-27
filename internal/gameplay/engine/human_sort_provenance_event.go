@@ -37,7 +37,7 @@ func (s *nativeSourceResolutionSession) bindNativeSourceHumanSortEvent(ref Nativ
 	if err := s.ctx.Err(); err != nil {
 		return err
 	}
-	w.HumanSort.Checkpoint, w.HumanSort.Digest = raw, hex.EncodeToString(sum[:])
+	w.HumanSort.Checkpoint, w.HumanSort.Digest = freezePassCheckpoint(raw), hex.EncodeToString(sum[:])
 	// Full callback/world validation must see the finalized durable identity,
 	// not the private pre-insertion bytes. Failure discards the whole trial.
 	return ValidateNativeSourceCallbackReference(*s.state, ref, NativeSourceCallbackBeginScheduler, s.actor)

@@ -9,7 +9,7 @@ func TestRetiredPrefixSearchAvoidsShorterExactChecks(t *testing.T) {
 	var entries, one [32]*retiredFoundingReplay
 	prefix := make([]*NativeSourceMatchingPass, 8)
 	for i := range prefix {
-		prefix[i] = &NativeSourceMatchingPass{Checkpoint: []byte("wire"), Digest: "digest", Completion: &NativeSourceMatchingCompletion{RemovedSquadIDs: []string{"retired"}}}
+		prefix[i] = &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte("wire")), Digest: "digest", Completion: &NativeSourceMatchingCompletion{RemovedSquadIDs: []string{"retired"}}}
 		if i > 0 {
 			p := make([]*NativeSourceMatchingPass, i+1)
 			for j := range p {

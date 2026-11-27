@@ -51,7 +51,7 @@ func TestNativeMoveBatchKeepsNextIndependentTask(t *testing.T) {
 	body := NativeSourceMoveOffer{TaskID: t1.ID, ArmyID: t1.AgentIDs[0], UnitID: "one", From: "origin", To: "step", CommandID: NativeSourceMatchingCommandID(t1.ID, ref)}
 	failed := NativeSourceMoveOffer{TaskID: t2.ID, ArmyID: t2.AgentIDs[0], UnitID: "two", From: "origin"}
 	raw, last, _ := retail.EncodeSchedule(done)
-	p := NativeSourceMatchingPass{Callback: ref, Checkpoint: raw, Digest: last, Batch: &NativeSourceMoveBatch{First: first, Digest: digest, Offers: []NativeSourceMoveOffer{body, failed}}}
+	p := NativeSourceMatchingPass{Callback: ref, Checkpoint: freezePassCheckpoint(raw), Digest: last, Batch: &NativeSourceMoveBatch{First: first, Digest: digest, Offers: []NativeSourceMoveOffer{body, failed}}}
 	state := State{Tiles: []Tile{{ID: "origin"}, {ID: "step", X: 1}}, Armies: []Army{{ID: body.ArmyID, OwnerID: "player", UnitIDs: []string{"one"}}, {ID: failed.ArmyID, OwnerID: "player", UnitIDs: []string{"two"}}}}
 	if err := validateNativeSourceMoveBatch(state, &NativeSourceSchedulerWork{}, &p, done.Checkpoint()); err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestNativeMoveBatchKeepsNextIndependentTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pending, err := retail.DecodeSchedule(ctx, next.Checkpoint, next.Digest, retail.ScheduleIdentity{GameID: id.GameID, PlayerID: id.PlayerID, RulesVersion: id.RulesVersion, Turn: id.Turn, RulesHash: id.RulesHash, AIHash: id.AIHash, Pass: later.EventSerial})
+	pending, err := retail.DecodeSchedule(ctx, next.Checkpoint.raw, next.Digest, retail.ScheduleIdentity{GameID: id.GameID, PlayerID: id.PlayerID, RulesVersion: id.RulesVersion, Turn: id.Turn, RulesHash: id.RulesHash, AIHash: id.AIHash, Pass: later.EventSerial})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,8 @@ func TestNativeMoveBatchReplaysMixedSquadsAfterFailure(t *testing.T) {
 			t.Fatal(err)
 		}
 		p.Batch.Offers = append(p.Batch.Offers, o)
-		p.Checkpoint, p.Digest, err = retail.EncodeSchedule(s)
+		encoded, digest, err := retail.EncodeSchedule(s)
+		p.Checkpoint, p.Digest = freezePassCheckpoint(encoded), digest
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -391,7 +392,7 @@ func TestNativeMoveBatchHiddenOccupantReleasesSelectedStep(t *testing.T) {
 		if validateAIWorkTransition(state, cmd) == nil {
 			t.Fatal("stale attempt remained admissible")
 		}
-		sch, err = retail.DecodeSchedule(ctx, p.Checkpoint, p.Digest, id)
+		sch, err = retail.DecodeSchedule(ctx, p.Checkpoint.raw, p.Digest, id)
 		if err != nil {
 			t.Fatal(err)
 		}

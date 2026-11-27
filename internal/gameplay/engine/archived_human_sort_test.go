@@ -56,17 +56,17 @@ func TestArchivedHumanSortHistoryReplay(t *testing.T) {
 			name   string
 			change func() func()
 		}{
-			{"predecessor bytes", func() func() { b := w.MatchingHistory[0].Checkpoint; b[0] ^= 1; return func() { b[0] ^= 1 } }},
+			{"predecessor bytes", func() func() { return flipPassByte(&w.MatchingHistory[0].Checkpoint, 0) }},
 			{"sort bytes and invalid strategy", func() func() {
-				h.Checkpoint[0] ^= 1
+				flipPassByte(&h.Checkpoint, 0)
 				h.Provenance.Strategy.Base += "x"
 				return func() {
-					h.Checkpoint[0] ^= 1
+					flipPassByte(&h.Checkpoint, 0)
 					h.Provenance.Strategy.Base = h.Provenance.Strategy.Base[:len(h.Provenance.Strategy.Base)-1]
 				}
 			}},
 			{"changed retained goal", func() func() { h.Provenance.Goals[0].Sequence++; return func() { h.Provenance.Goals[0].Sequence-- } }},
-			{"changed successor", func() func() { b := w.MatchingHistory[1].Checkpoint; b[0] ^= 1; return func() { b[0] ^= 1 } }},
+			{"changed successor", func() func() { return flipPassByte(&w.MatchingHistory[1].Checkpoint, 0) }},
 			{"new removal", func() func() {
 				old := w.GoalRemovals
 				w.GoalRemovals = append(w.GoalRemovals, NativeSourceGoalRemoval{PreviousDigest: h.PreviousDigest})
@@ -106,8 +106,8 @@ func TestArchivedHumanSortHistoryReplay(t *testing.T) {
 			})
 		}
 		t.Run("current Sort is not archive evidence", func(t *testing.T) {
-			w.HumanSort.Checkpoint[0] ^= 1
-			defer func() { w.HumanSort.Checkpoint[0] ^= 1 }()
+			flipPassByte(&w.HumanSort.Checkpoint, 0)
+			defer func() { flipPassByte(&w.HumanSort.Checkpoint, 0) }()
 			if err := validate(&cache); err != nil {
 				t.Fatalf("archive depended on current Sort body: %v", err)
 			}
@@ -183,9 +183,9 @@ func TestArchivedHumanSortWindowReplacement(t *testing.T) {
 				if err := g.scan(&window); err != nil {
 					t.Fatal(err)
 				}
-				g.next.Checkpoint[0] ^= 1
+				flipPassByte(&g.next.Checkpoint, 0)
 				want, got := g.scan(nil), g.scan(&window)
-				g.next.Checkpoint[0] ^= 1
+				flipPassByte(&g.next.Checkpoint, 0)
 				if want == nil || got == nil || got.Error() != want.Error() {
 					t.Fatalf("cached=%v uncached=%v", got, want)
 				}
@@ -205,7 +205,7 @@ func reissueArchivedHumanSortLink(t *testing.T, gameID int64, link nativeSourceH
 		return cp
 	}
 	for _, p := range []*NativeSourceMatchingPass{link.previous, link.next} {
-		cp := read(p.Checkpoint)
+		cp := read(p.Checkpoint.bytes())
 		reissued, err := newNativeSourceHumanMatching(context.Background(), cp.Identity, cp.Input, p.Callback)
 		if err != nil {
 			t.Fatal(err)
@@ -213,7 +213,7 @@ func reissueArchivedHumanSortLink(t *testing.T, gameID int64, link nativeSourceH
 		p.Checkpoint, p.Digest = reissued.Checkpoint, reissued.Digest
 	}
 	h := link.sorted
-	cp := read(h.Checkpoint)
+	cp := read(h.Checkpoint.bytes())
 	sort, err := newNativeSourceHumanSort(context.Background(), cp.Identity, cp.Input, h.Callback, link.previous.Digest)
 	if err != nil {
 		t.Fatal(err)

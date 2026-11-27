@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"reflect"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -32,16 +31,24 @@ type NativeSourceMatchingPass struct {
 	Callback        NativeSourceCallbackReference     `json:"callback"`
 	// Exact component bytes, encoded as base64 so PostgreSQL JSONB cannot
 	// reorder their keys and invalidate the scheduler's canonical digest.
-	Checkpoint []byte `json:"checkpoint"`
-	Digest     string `json:"digest"`
+	Checkpoint passCheckpoint `json:"checkpoint"`
+	Digest     string         `json:"digest"`
 }
 
 func (p *NativeSourceMatchingPass) UnmarshalJSON(raw []byte) error {
-	type plain NativeSourceMatchingPass
-	var next plain
-	if err := decodeNativeGenesisObject(raw, &next); err != nil {
+	// Decode with the native []byte field: encoding/json may defer a type
+	// error there and still report a later nested decoder's error first.
+	type fields NativeSourceMatchingPass
+	type plain struct {
+		*fields
+		Checkpoint []byte `json:"checkpoint"`
+	}
+	var next fields
+	wire := plain{fields: &next}
+	if err := decodeNativeGenesisShape(raw, &wire, nativeGenesisShapeFor(reflect.TypeFor[fields]())); err != nil {
 		return err
 	}
+	next.Checkpoint = freezePassCheckpoint(wire.Checkpoint)
 	*p = NativeSourceMatchingPass(next)
 	return nil
 }
@@ -67,7 +74,6 @@ func cloneNativeSourceMatchingPass(p *NativeSourceMatchingPass) *NativeSourceMat
 		next.Founding.ClearCallback = copyMapValue(p.Founding.ClearCallback)
 		next.Founding.OrderCallback = copyMapValue(p.Founding.OrderCallback)
 	}
-	next.Checkpoint = slices.Clone(p.Checkpoint)
 	return &next
 }
 func nativeSourceMatchingIdentity(state State, actor string, ref NativeSourceCallbackReference) retail.ScheduleIdentity {
@@ -108,7 +114,7 @@ func (v *nativeSchedulerReferenceValidator) matchingSchedule(ctx context.Context
 	if err != nil {
 		return nil, err
 	}
-	return retail.OpenSchedule(ctx, p.Checkpoint, p.Digest, id)
+	return retail.OpenSchedule(ctx, p.Checkpoint.raw, p.Digest, id)
 }
 
 func (v *nativeSchedulerReferenceValidator) matchingScheduleIdentity(p *NativeSourceMatchingPass) (retail.ScheduleIdentity, error) {
@@ -126,7 +132,7 @@ func (v *nativeSchedulerReferenceValidator) matchingCheckpoint(ctx context.Conte
 	if err != nil {
 		return retail.ScheduleCheckpoint{}, err
 	}
-	return retail.DecodeScheduleCheckpoint(ctx, p.Checkpoint, p.Digest, id)
+	return retail.DecodeScheduleCheckpoint(ctx, p.Checkpoint.raw, p.Digest, id)
 }
 func nativeSourceGoalAllocationID(goal NativeSourceGoal) string {
 	return "native-goal-" + strconv.FormatUint(goal.Sequence, 10)
@@ -530,7 +536,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial(r
 		if err != nil {
 			return false, err
 		}
-		slot.Work.Matching = &NativeSourceMatchingPass{NoMatch: true, Callback: ref, Checkpoint: raw, Digest: digest}
+		slot.Work.Matching = &NativeSourceMatchingPass{NoMatch: true, Callback: ref, Checkpoint: freezePassCheckpoint(raw), Digest: digest}
 		return false, publishNativeSourceAllocation(slot.Work, input, schedule.Checkpoint().Allocation)
 	}
 	if task == nil || !task.CanExecute || len(task.AgentIDs) != 1 {
@@ -568,7 +574,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceMatchingPassInTrial(r
 		return false, err
 	}
 	work := trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
-	work.Matching = &NativeSourceMatchingPass{SelectionBounds: selectionBounds, Callback: ref, Checkpoint: raw, Digest: digest}
+	work.Matching = &NativeSourceMatchingPass{SelectionBounds: selectionBounds, Callback: ref, Checkpoint: freezePassCheckpoint(raw), Digest: digest}
 	if err := publishNativeSourceAllocation(work, input, cp.Allocation); err != nil {
 		return false, err
 	}

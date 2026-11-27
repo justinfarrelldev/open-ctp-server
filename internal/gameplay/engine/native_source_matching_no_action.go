@@ -221,7 +221,7 @@ func installNativeSourceMatchingNoActionResult(work *NativeSourceSchedulerWork, 
 	if err != nil {
 		return err
 	}
-	work.Matching.Checkpoint, work.Matching.Digest = raw, digest
+	work.Matching.Checkpoint, work.Matching.Digest = freezePassCheckpoint(raw), digest
 	work.Matching.NoActionTail = witness
 	if work.Matching.Batch != nil {
 		priority := int64(cp.Allocation.HighestUndercommitted)

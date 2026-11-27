@@ -381,27 +381,12 @@ func validateSchedulerSlotWork(state State, index int, slot NativeSourceSchedule
 		return err
 	}
 	expectedUndercommitted := int64(retail.BadUtility)
-	var summary nativePruningSummary
-	var prunedRaw []byte
-	var digest string
-	if w.HumanSort != nil && w.LastGoalChanges != nil && w.HumanSort.Callback == *w.LastGoalChanges {
-		prunedRaw, digest = w.HumanSort.Checkpoint, w.HumanSort.Digest
+	summary, err := w.pruningSummary()
+	if err != nil {
+		return err
 	}
-	if w.Sort != nil && w.LastGoalChanges != nil && w.Sort.Callback == *w.LastGoalChanges {
-		prunedRaw, digest = w.Sort.Checkpoint, w.Sort.Digest
-	}
-	if w.Matching != nil && (w.LastGoalChanges == nil || w.LastGoalChanges.FrameGeneration <= w.Matching.Callback.FrameGeneration) {
-		prunedRaw, digest = w.Matching.Checkpoint, w.Matching.Digest
-	}
-	if prunedRaw != nil {
-		var err error
-		summary, err = readNativePruningSummary(prunedRaw, digest)
-		if err != nil {
-			return err
-		}
-		if w.Matching != nil && w.Matching.Batch != nil && w.LastGoalChanges != nil && w.LastGoalChanges.FrameGeneration <= w.Matching.Callback.FrameGeneration {
-			expectedUndercommitted = summary.highest
-		}
+	if w.Matching != nil && w.Matching.Checkpoint.present && w.Matching.Batch != nil && w.LastGoalChanges != nil && w.LastGoalChanges.FrameGeneration <= w.Matching.Callback.FrameGeneration {
+		expectedUndercommitted = summary.highest
 	}
 	for _, id := range definitions {
 		a, known := w.ExecCounts[id]

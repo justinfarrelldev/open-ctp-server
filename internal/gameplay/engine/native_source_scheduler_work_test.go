@@ -108,7 +108,7 @@ func TestNativeSourceHumanSortProvenanceReplayErrors(t *testing.T) {
 	sorted := slot.Work.HumanSort
 	p := sorted.Provenance
 	var cp nativeSourceHumanAllocation
-	if err := decodeNativeGenesisObject(sorted.Checkpoint, &cp); err != nil {
+	if err := decodeNativeGenesisObject(sorted.Checkpoint.bytes(), &cp); err != nil {
 		t.Fatal(err)
 	}
 	check := func(t *testing.T, want string) {

@@ -245,7 +245,7 @@ func validateNativeSourceRuinFollowup(state State, actor string, w *NativeSource
 		return err
 	}
 	if p.Move != nil {
-		if !bytes.Equal(raw, p.Move.BeforeCheckpoint) || digest != p.Move.BeforeDigest {
+		if !bytes.Equal(raw, p.Move.BeforeCheckpoint.bytes()) || digest != p.Move.BeforeDigest {
 			return ErrNativeSourceFrameUnavailable
 		}
 		return nil
@@ -254,7 +254,7 @@ func validateNativeSourceRuinFollowup(state State, actor string, w *NativeSource
 	// callback. After the body, the Move's before bytes prove this same cursor.
 	h := state.NativeSourceTurn
 	e := h.Events.Current
-	if p != w.Matching || p.NoActionTail != nil || !bytes.Equal(raw, p.Checkpoint) || digest != p.Digest ||
+	if p != w.Matching || p.NoActionTail != nil || !bytes.Equal(raw, p.Checkpoint.bytes()) || digest != p.Digest ||
 		w.Classes == nil || w.Classes.Callback != proof.ClassCallback || len(w.Classes.Armies) != 2 || !reflect.DeepEqual(w.Classes.Armies[1], proof.ClassInput) ||
 		e == nil || h.Stage != NativeSourceStageCallback || h.Generation != p.Callback.FrameGeneration || e.CallbackFrameGeneration != h.Generation ||
 		e.Serial != p.Callback.EventSerial || e.Callback != p.Callback.Callback || e.Actor != actor || e.MatchCycle != p.Callback.MatchCycle {

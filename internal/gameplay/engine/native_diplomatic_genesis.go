@@ -102,7 +102,10 @@ func (p *nativeGenesisPresence) UnmarshalJSON(raw []byte) error {
 }
 
 func decodeNativeGenesisObject(raw []byte, target any) error {
-	shape := nativeGenesisShapeFor(reflect.TypeOf(target).Elem())
+	return decodeNativeGenesisShape(raw, target, nativeGenesisShapeFor(reflect.TypeOf(target).Elem()))
+}
+
+func decodeNativeGenesisShape(raw []byte, target any, shape *nativeGenesisShape) error {
 	if matchesNativeJSONShape(raw, shape) {
 		return json.Unmarshal(raw, target)
 	}

@@ -70,7 +70,10 @@ func TestNativeMatchingCompletionHistoryRejectsMutableInputs(t *testing.T) {
 			cursor.Genesis.Sequence = state.EventSequence + 1
 			return func() { cursor.Genesis.Sequence = old }
 		}},
-		{"founding checkpoint", func() func() { founding.Checkpoint[0] ^= 1; return func() { founding.Checkpoint[0] ^= 1 } }},
+		{"founding checkpoint", func() func() {
+			flipPassByte(&founding.Checkpoint, 0)
+			return func() { flipPassByte(&founding.Checkpoint, 0) }
+		}},
 		{"physical death", func() func() {
 			death := &work.AgentDeaths[0]
 			old := death.UnitID
@@ -129,7 +132,7 @@ func TestRetiredFoundingReplayMatchesColdHistory(t *testing.T) {
 		name   string
 		change func() func()
 	}{
-		{"terminal bytes", func() func() { last.Checkpoint[0] ^= 1; return func() { last.Checkpoint[0] ^= 1 } }},
+		{"terminal bytes", func() func() { flipPassByte(&last.Checkpoint, 0); return func() { flipPassByte(&last.Checkpoint, 0) } }},
 		{"intermediate callback", func() func() { prefix[1].Callback.EventSerial++; return func() { prefix[1].Callback.EventSerial-- } }},
 		{"physical receipt", func() func() {
 			first.Founding.ArmyID += "x"
@@ -199,7 +202,7 @@ func TestRetiredFoundingReplayExtendsValidatedPrefix(t *testing.T) {
 	if got := cache.validatedPrefix(validator(), retiredFoundingPrefix(all)); got != 2 {
 		t.Fatal("replayed unchanged prefix on append")
 	}
-	all[2].Checkpoint[0] ^= 1
+	flipPassByte(&all[2].Checkpoint, 0)
 	if err := validator().validateHistoryWithCache(&cache, nil); err == nil {
 		t.Fatal("accepted malformed appended pass")
 	}
@@ -223,7 +226,7 @@ func TestSchedulerWorkRechecksRetiredForeignSlot(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := w.MatchingHistory[len(w.MatchingHistory)-1]
-	last.Checkpoint[len(last.Checkpoint)-1] ^= 1 // same pointer, digest, generation and revision
+	flipPassByte(&last.Checkpoint, len(last.Checkpoint.raw)-1) // same pointer, digest, generation and revision
 	v := nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: newNativeSchedulerReferenceValidator(state, actor, r), work: w}
 	cold := v.validateHistoryWithCache(nil, nil)
 	hot := validateNativeSourceSchedulerWork(state, r)
@@ -262,9 +265,9 @@ func TestRetiredFoundingPrefixAfterMixedRestore(t *testing.T) {
 		passes += receipts.validatedPrefix(validator(), prefix)
 		chains++
 		last := w.MatchingHistory[len(prefix)]
-		last.Checkpoint[0] ^= 1
+		flipPassByte(&last.Checkpoint, 0)
 		hot, cold := validator().validateHistoryWithCache(&receipts, nil), validator().validateHistoryWithCache(nil, nil)
-		last.Checkpoint[0] ^= 1
+		flipPassByte(&last.Checkpoint, 0)
 		if cold == nil || hot == nil || cold.Error() != hot.Error() {
 			t.Fatalf("suffix: warm=%v cold=%v", hot, cold)
 		}

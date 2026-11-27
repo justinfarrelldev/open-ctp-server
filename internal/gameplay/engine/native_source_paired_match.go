@@ -168,9 +168,9 @@ func validateNativeSourcePairedMatch(state State, actor string, work *NativeSour
 	if err := validateNativeSourceMatchedFoundingOrders(state, actor, pass); err != nil {
 		return err
 	}
-	terminal, digest := pass.Checkpoint, pass.Digest
+	terminal, digest := pass.Checkpoint.bytes(), pass.Digest
 	if pass.Move != nil {
-		terminal, digest = pass.Move.BeforeCheckpoint, pass.Move.BeforeDigest
+		terminal, digest = pass.Move.BeforeCheckpoint.bytes(), pass.Move.BeforeDigest
 	}
 	binding := pairedReplayBinding{cp.Identity, founding.TaskID, founding.ArmyID}
 	if err := binding.check(p.FirstCheckpoint, p.FirstDigest, terminal, digest); err != nil {

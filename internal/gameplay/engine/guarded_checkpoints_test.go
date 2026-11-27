@@ -26,7 +26,7 @@ func BenchmarkCapturedGuardedCheckpoints(b *testing.B) {
 
 func TestGuardSeparatesCheckpointBytes(t *testing.T) {
 	payload := bytes.Repeat([]byte("scheduler"), 65536)
-	w := &NativeSourceSchedulerWork{Matching: &NativeSourceMatchingPass{Checkpoint: payload, Move: &NativeSourceMatchedMove{BeforeCheckpoint: []byte{}}}, Sort: &NativeSourceMatchSort{Checkpoint: []byte{1}}}
+	w := &NativeSourceSchedulerWork{Matching: &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint(payload), Move: &NativeSourceMatchedMove{BeforeCheckpoint: freezePassCheckpoint([]byte{})}}, Sort: &NativeSourceMatchSort{Checkpoint: []byte{1}}}
 	s := State{NativeSourceTurn: &NativeSourceTurnState{Scheduler: &NativeSourceSchedulerState{Slots: []NativeSourceSchedulerSlot{{Work: w}}}}}
 	g, e := captureGuardedWorld(s, nil)
 	if e != nil {
@@ -43,13 +43,13 @@ func TestGuardSeparatesCheckpointBytes(t *testing.T) {
 		}
 	}
 	check(true)
-	payload[0]++
+	flipPassByte(&w.Matching.Checkpoint, 0)
 	check(false)
-	payload[0]--
+	flipPassByte(&w.Matching.Checkpoint, 0)
 	check(true)
-	w.Matching.Move.BeforeCheckpoint = nil
+	w.Matching.Move.BeforeCheckpoint = freezePassCheckpoint(nil)
 	check(false)
-	w.Matching.Move.BeforeCheckpoint = []byte{}
-	w.Matching.Checkpoint, w.Sort.Checkpoint = w.Sort.Checkpoint, w.Matching.Checkpoint
+	w.Matching.Move.BeforeCheckpoint = freezePassCheckpoint([]byte{})
+	w.Matching.Checkpoint, w.Sort.Checkpoint = freezePassCheckpoint(w.Sort.Checkpoint), w.Matching.Checkpoint.bytes()
 	check(false)
 }

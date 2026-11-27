@@ -35,7 +35,7 @@ func validateNativeSourceMoveBatch(state State, w *NativeSourceSchedulerWork, p 
 		}
 		id := first.Identity
 		id.Pass = prior.Callback.EventSerial
-		last, err := retail.DecodeSchedule(ctx, prior.Checkpoint, prior.Digest, id)
+		last, err := retail.DecodeSchedule(ctx, prior.Checkpoint.raw, prior.Digest, id)
 		if err != nil {
 			return err
 		}
@@ -113,7 +113,7 @@ func validateNativeSourceMoveBatch(state State, w *NativeSourceSchedulerWork, p 
 		}
 	}
 	raw, digest, err := retail.EncodeSchedule(s)
-	if err != nil || digest != p.Digest || !bytes.Equal(raw, p.Checkpoint) {
+	if err != nil || digest != p.Digest || !bytes.Equal(raw, p.Checkpoint.bytes()) {
 		return ErrNativeSourceFrameUnavailable
 	}
 	return nil

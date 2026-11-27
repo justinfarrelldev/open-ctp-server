@@ -117,7 +117,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceClearOnlyTaskInTrial() (b
 	// The outer handler already owns world/rules and checks original roots.
 	trial := s
 	w = trial.state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex].Work
-	w.Matching.ClearOnly = &NativeSourceMatchedClear{BeforeCheckpoint: append([]byte(nil), w.Matching.Checkpoint...), BeforeDigest: w.Matching.Digest, TaskID: task.ID, GoalID: task.GoalID, ArmyID: army.ID, CityID: city.ID, ClearSerial: trial.state.NativeSourceTurn.Events.NextSerial}
+	w.Matching.ClearOnly = &NativeSourceMatchedClear{BeforeCheckpoint: w.Matching.Checkpoint.bytes(), BeforeDigest: w.Matching.Digest, TaskID: task.ID, GoalID: task.GoalID, ArmyID: army.ID, CityID: city.ID, ClearSerial: trial.state.NativeSourceTurn.Events.NextSerial}
 	trial.clearOnlyTask = task.ID
 	if err = trial.insert(nativeSourceAfterCurrent, NativeSourceEvent{Kind: NativeSourceEventClearOrders, Actor: s.actor, SubjectID: army.ID}); err != nil {
 		return false, err

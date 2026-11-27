@@ -31,7 +31,7 @@ func newNativeSourceHumanMatching(ctx context.Context, identity retail.ScheduleI
 		return nil, err
 	}
 	sum := sha256.Sum256(raw)
-	return &NativeSourceMatchingPass{Human: true, Callback: ref, Checkpoint: raw, Digest: hex.EncodeToString(sum[:])}, nil
+	return &NativeSourceMatchingPass{Human: true, Callback: ref, Checkpoint: freezePassCheckpoint(raw), Digest: hex.EncodeToString(sum[:])}, nil
 }
 
 func decodeNativeSourceHumanMatching(ctx context.Context, p *NativeSourceMatchingPass, identity retail.ScheduleIdentity) (nativeSourceHumanAllocation, error) {
@@ -67,9 +67,9 @@ func readHumanMatching(ctx context.Context, p *NativeSourceMatchingPass, identit
 	}
 	// Only non-cancellable validation replays may reuse a result. Live
 	// contexts still observe every kernel cancellation checkpoint.
-	cacheable := ctx == context.Background() && replaycache.EligibleTiered(p.Checkpoint, p.Digest)
+	cacheable := ctx == context.Background() && replaycache.EligibleTiered(p.Checkpoint.bytes(), p.Digest)
 	if cacheable {
-		if cached, ok := humanAllocationReplays.Get(p.Checkpoint, p.Digest); ok && cached.Identity == identity {
+		if cached, ok := replaycache.LookupTiered(&humanAllocationReplays, p.Checkpoint.raw, p.Digest); ok && cached.Identity == identity {
 			return humanAllocationRead{replay: cached, cached: true}, nil
 		}
 	}
@@ -79,7 +79,7 @@ func readHumanMatching(ctx context.Context, p *NativeSourceMatchingPass, identit
 
 func decodeHumanMatchingMiss(ctx context.Context, p *NativeSourceMatchingPass, identity retail.ScheduleIdentity, cacheable bool) (nativeSourceHumanAllocation, error) {
 	var cp nativeSourceHumanAllocation
-	if err := decodeNativeGenesisObject(p.Checkpoint, &cp); err != nil {
+	if err := decodeNativeGenesisObject(p.Checkpoint.bytes(), &cp); err != nil {
 		return cp, err
 	}
 	canonical, err := json.Marshal(cp)
@@ -87,7 +87,7 @@ func decodeHumanMatchingMiss(ctx context.Context, p *NativeSourceMatchingPass, i
 		return cp, err
 	}
 	sum := sha256.Sum256(canonical)
-	if cp.Identity != identity || !bytes.Equal(canonical, p.Checkpoint) || hex.EncodeToString(sum[:]) != p.Digest {
+	if cp.Identity != identity || !bytes.Equal(canonical, p.Checkpoint.bytes()) || hex.EncodeToString(sum[:]) != p.Digest {
 		return cp, ErrNativeSourceFrameUnavailable
 	}
 	allocation, err := retail.Allocate(ctx, cp.Input)

@@ -193,9 +193,9 @@ func checkNativeSingletonMoveReplay(t *testing.T, pending, terminal *retail.Sche
 		NativeSourceTurn: &NativeSourceTurnState{Events: &NativeSourceEventFrontier{NextSerial: 20}},
 	}
 	pass := NativeSourceMatchingPass{
-		Callback: ref, Checkpoint: after, Digest: ah,
+		Callback: ref, Checkpoint: freezePassCheckpoint(after), Digest: ah,
 		Move: &NativeSourceMatchedMove{
-			BeforeCheckpoint: before, BeforeDigest: bh, TaskID: taskID, ArmyID: "mover",
+			BeforeCheckpoint: freezePassCheckpoint(before), BeforeDigest: bh, TaskID: taskID, ArmyID: "mover",
 			CommandID: "cmd", UnitID: "unit", FromTileID: "from", ToTileID: "to", OrderSerial: 11,
 		},
 	}
@@ -212,12 +212,12 @@ func checkNativeSingletonMoveReplay(t *testing.T, pending, terminal *retail.Sche
 	}); n > 3 {
 		t.Errorf("singleton warm replay: %.0f allocations", n)
 	}
-	for _, raw := range [][]byte{before, after} {
-		raw[0] ^= 1
+	for _, p := range []*passCheckpoint{&pass.Move.BeforeCheckpoint, &pass.Checkpoint} {
+		restore := flipPassByte(p, 0)
 		if validate() == nil {
 			t.Fatal("changed bytes accepted with same digest")
 		}
-		raw[0] ^= 1
+		restore()
 	}
 	pass.Move.TaskID += "-other"
 	if validate() == nil {

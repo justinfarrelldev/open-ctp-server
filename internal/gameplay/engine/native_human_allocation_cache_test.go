@@ -55,7 +55,7 @@ func TestHumanSortCheckpointExactOwned(t *testing.T) {
 	if _, e := decodeNativeSourceHumanSort(cancelled, s, id); e != context.Canceled {
 		t.Fatal("ignored cancellation", e)
 	}
-	s.Checkpoint[len(s.Checkpoint)-1] = '!'
+	setPassByte(&s.Checkpoint, len(s.Checkpoint.raw)-1, '!')
 	if _, e := decodeNativeSourceHumanSort(ctx, s, id); e == nil {
 		t.Fatal("accepted modified bytes")
 	}
@@ -75,7 +75,7 @@ func TestRepeatedHugeHumanAllocationReplayWork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Checkpoint) <= 64<<10 {
+	if len(p.Checkpoint.raw) <= 64<<10 {
 		t.Fatal("test requires large checkpoint")
 	}
 	run := func() {
@@ -88,7 +88,7 @@ func TestRepeatedHugeHumanAllocationReplayWork(t *testing.T) {
 	if n := testing.AllocsPerRun(5, run); n > 20 {
 		t.Fatalf("large warm checkpoint: %.0f allocations", n)
 	}
-	p.Checkpoint[len(p.Checkpoint)-1] = '!'
+	setPassByte(&p.Checkpoint, len(p.Checkpoint.raw)-1, '!')
 	if _, err := decodeNativeSourceHumanMatching(ctx, p, id); err == nil {
 		t.Fatal("accepted edited large checkpoint")
 	}
@@ -112,12 +112,12 @@ func TestRepeatedHumanAllocationReplayWork(t *testing.T) {
 	if n := testing.AllocsPerRun(10, run); n > 10 {
 		t.Fatalf("unchanged allocation replay allocated %.0f times", n)
 	}
-	original := p.Checkpoint
-	p.Checkpoint = append(append([]byte(nil), original...), ' ')
+	original := p.Checkpoint.bytes()
+	p.Checkpoint = freezePassCheckpoint(append(append([]byte(nil), original...), ' '))
 	if _, e := decodeNativeSourceHumanMatching(ctx, p, id); e == nil {
 		t.Fatal("trusted digest without matching bytes")
 	}
-	p.Checkpoint = original
+	p.Checkpoint = freezePassCheckpoint(original)
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 	if _, e := decodeNativeSourceHumanMatching(cancelled, p, id); e != context.Canceled {

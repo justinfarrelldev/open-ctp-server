@@ -159,7 +159,7 @@ func TestCapturedHumanSortObservedBidReuse(t *testing.T) {
 	h := slot.Work.HumanSort
 	p := h.Provenance
 	var cp nativeSourceHumanAllocation
-	if err = json.Unmarshal(h.Checkpoint, &cp); err != nil {
+	if err = json.Unmarshal(h.Checkpoint.bytes(), &cp); err != nil {
 		t.Fatal(err)
 	}
 	validate := func(ctx context.Context) error {

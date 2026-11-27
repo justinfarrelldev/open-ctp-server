@@ -9,9 +9,9 @@ import (
 // marker and the complete surrounding JSON structure, but compare the contents
 // in traversal order instead of paying to base64-encode them twice. Only the
 // paths to these leaves are copied; neither graph is ever modified in place.
-func separateGuardCheckpoints(s *State, own bool) (blobs [][]byte) {
+func separateGuardCheckpoints(s *State, own bool) (blobs [][]byte, sealed []passCheckpoint) {
 	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Scheduler == nil {
-		return nil
+		return nil, nil
 	}
 	turn := *s.NativeSourceTurn
 	sched := *turn.Scheduler
@@ -27,26 +27,27 @@ func separateGuardCheckpoints(s *State, own bool) (blobs [][]byte) {
 	for i := range sched.Slots {
 		slot := &sched.Slots[i]
 		if slot.Work != nil {
-			w := withoutWorkCheckpoints(slot.Work, take)
+			w := withoutWorkCheckpoints(slot.Work, take, func(p passCheckpoint) { sealed = append(sealed, p) })
 			slot.Work = &w
 		}
 	}
-	return blobs
+	return blobs, sealed
 }
 
 // Visit and then empty each base64 field on a shallow copy of its enclosing
 // records. Both wire size accounting and guard comparison use the same shape.
-func withoutWorkCheckpoints(original *NativeSourceSchedulerWork, visit func([]byte)) NativeSourceSchedulerWork {
+func withoutWorkCheckpoints(original *NativeSourceSchedulerWork, visit func([]byte), visitSealed func(passCheckpoint)) NativeSourceSchedulerWork {
 	take := func(field *[]byte) { visit(*field); *field = (*field)[:0] }
+	takeSealed := func(p *passCheckpoint) { visitSealed(*p); p.raw = "" }
 	match := func(p *NativeSourceMatchingPass) *NativeSourceMatchingPass {
 		if p == nil {
 			return nil
 		}
 		m := *p
-		take(&m.Checkpoint)
+		takeSealed(&m.Checkpoint)
 		if m.Move != nil {
 			move := *m.Move
-			take(&move.BeforeCheckpoint)
+			takeSealed(&move.BeforeCheckpoint)
 			m.Move = &move
 		}
 		if m.ClearOnly != nil {
@@ -69,7 +70,7 @@ func withoutWorkCheckpoints(original *NativeSourceSchedulerWork, visit func([]by
 			return nil
 		}
 		next := *s
-		take(&next.Checkpoint)
+		takeSealed(&next.Checkpoint)
 		return &next
 	}
 	w := *original

@@ -28,20 +28,29 @@ func NewTiered[T any](largeSlots, maxBytes int) *Tiered[T] {
 }
 
 func (c *Tiered[T]) Eligible(raw []byte, digest string) bool {
-	if c.maxBytes == 0 {
-		return EligibleTiered(raw, digest)
+	return c.eligibleSize(len(raw), digest)
+}
+
+func (c *Tiered[T]) eligibleSize(n int, digest string) bool {
+	limit := c.maxBytes
+	if limit == 0 {
+		limit = 1 << 20
 	}
-	return eligible(raw, digest, c.maxBytes)
+	return eligible(n, digest, limit)
 }
 
 func EligibleTiered(raw []byte, digest string) bool {
-	return eligible(raw, digest, 1<<20)
+	return eligible(len(raw), digest, 1<<20)
 }
-func (c *Tiered[T]) Get(raw []byte, digest string) (T, bool) {
+func (c *Tiered[T]) Get(raw []byte, digest string) (T, bool) { return LookupTiered(c, raw, digest) }
+
+// LookupTiered compares either a mutable buffer or immutable binary string
+// directly with the stored exact key. Neither representation is retained.
+func LookupTiered[T any, B ~string | ~[]byte](c *Tiered[T], raw B, digest string) (T, bool) {
 	if len(raw) <= MaxBytes {
-		return c.small.Get(raw, digest)
+		return lookupExact(&c.small, raw, digest)
 	}
-	if c.Eligible(raw, digest) {
+	if c.eligibleSize(len(raw), digest) {
 		c.mu.RLock()
 		defer c.mu.RUnlock()
 		for i := range c.large {
@@ -92,13 +101,14 @@ type Exact[T any] struct {
 
 func slot(d string) int { return (int(d[0])*31 + int(d[1])) % 64 }
 func Eligible(raw []byte, digest string) bool {
-	return eligible(raw, digest, MaxBytes)
+	return eligible(len(raw), digest, MaxBytes)
 }
-func eligible(raw []byte, digest string, maxBytes int) bool {
-	return len(raw) > 0 && len(raw) <= maxBytes && len(digest) == 64
+func eligible(n int, digest string, maxBytes int) bool {
+	return n > 0 && n <= maxBytes && len(digest) == 64
 }
-func (c *Exact[T]) Get(raw []byte, digest string) (T, bool) {
-	if Eligible(raw, digest) {
+func (c *Exact[T]) Get(raw []byte, digest string) (T, bool) { return lookupExact(c, raw, digest) }
+func lookupExact[T any, B ~string | ~[]byte](c *Exact[T], raw B, digest string) (T, bool) {
+	if eligible(len(raw), digest, MaxBytes) {
 		c.mu.RLock()
 		e := c.slots[slot(digest)]
 		c.mu.RUnlock()

@@ -160,7 +160,7 @@ func TestPrivateFIFOWireRootsHaveNoBorrowedEncoders(t *testing.T) {
 		for _, encoder := range []reflect.Type{reflect.TypeFor[json.Marshaler](), reflect.TypeFor[encoding.TextMarshaler]()} {
 			if typ.Implements(encoder) || reflect.PointerTo(typ).Implements(encoder) {
 				switch typ {
-				case reflect.TypeFor[time.Time](), reflect.TypeFor[json.RawMessage](), reflect.TypeFor[frozenSortGeometry]():
+				case reflect.TypeFor[time.Time](), reflect.TypeFor[json.RawMessage](), reflect.TypeFor[frozenSortGeometry](), reflect.TypeFor[passCheckpoint]():
 				default:
 					t.Errorf("audit encoder %s", typ)
 				}

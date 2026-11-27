@@ -41,7 +41,7 @@ func TestEstablishedSingletonMoveReplayWindow(t *testing.T) {
 				continue
 			}
 			id := nativeSourceMatchingIdentity(state, p.Callback.Actor, p.Callback)
-			s, err := retail.DecodeSchedule(context.Background(), p.Checkpoint, p.Digest, id)
+			s, err := retail.DecodeSchedule(context.Background(), p.Checkpoint.raw, p.Digest, id)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -54,7 +54,7 @@ func TestEstablishedSingletonMoveReplayWindow(t *testing.T) {
 	n := testing.AllocsPerRun(2, func() {
 		for _, s := range samples {
 			p := s.pass
-			if err := s.binding.validateTransition(p.Move.BeforeCheckpoint, p.Move.BeforeDigest, p.Checkpoint, p.Digest, s.cp); err != nil {
+			if err := s.binding.validateTransition(p.Move.BeforeCheckpoint.raw, p.Move.BeforeDigest, p.Checkpoint.raw, p.Digest, s.cp); err != nil {
 				t.Fatal(err)
 			}
 		}

@@ -58,7 +58,7 @@ func TestNativeCombatRetirementReplaysCasualtyOwnersAllocation(t *testing.T) {
 	}
 	w := newNativeSourceSchedulerWork()
 	w.Matches = done.Checkpoint().Allocation.Plans
-	w.Matching = &NativeSourceMatchingPass{Callback: matched, Checkpoint: raw, Digest: digest, NoMatch: true}
+	w.Matching = &NativeSourceMatchingPass{Callback: matched, Checkpoint: freezePassCheckpoint(raw), Digest: digest, NoMatch: true}
 	s := nativeSourceResolutionSession{actor: "planner", state: &state, runtime: runtime}
 	kill := NativeSourceCallbackReference{Actor: s.actor, FrameGeneration: 2, EventSerial: 2}
 	if err := s.validateCombatRetirementWork(owner, w, kill); err != nil {
@@ -125,7 +125,8 @@ func TestNativeCombatRetirementReplaysCasualtyOwnersAllocation(t *testing.T) {
 		t.Fatal("accepted commitment")
 	}
 	w.CommittedAgents = 0
-	w.Matching.Checkpoint, w.Matching.Digest, err = retail.EncodeSchedule(first)
+	encoded, digest, err := retail.EncodeSchedule(first)
+	w.Matching.Checkpoint, w.Matching.Digest = freezePassCheckpoint(encoded), digest
 	if err != nil {
 		t.Fatal(err)
 	}

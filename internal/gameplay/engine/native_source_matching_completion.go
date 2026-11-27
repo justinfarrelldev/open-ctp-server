@@ -290,7 +290,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceRetainedFounding(ref 
 	if err != nil {
 		return false, err
 	}
-	w.Matching = &NativeSourceMatchingPass{Callback: ref, Checkpoint: raw, Digest: digest, Completion: &NativeSourceMatchingCompletion{PreviousDigest: previous.Digest, RemovedSquadIDs: removed, FoundingDigest: founding.Digest, GoalID: goalID, RemoveWhenComplete: remove, TaskIDs: tasks}}
+	w.Matching = &NativeSourceMatchingPass{Callback: ref, Checkpoint: freezePassCheckpoint(raw), Digest: digest, Completion: &NativeSourceMatchingCompletion{PreviousDigest: previous.Digest, RemovedSquadIDs: removed, FoundingDigest: founding.Digest, GoalID: goalID, RemoveWhenComplete: remove, TaskIDs: tasks}}
 	if err := installNativeSourceMatchingNoActionResult(w, start, next, nil); err != nil {
 		return false, err
 	}
@@ -427,7 +427,7 @@ func (v *nativeMatchingWorkValidation) validateCompletion(p *NativeSourceMatchin
 	if err != nil {
 		return err
 	}
-	if !slices.Equal(tasks, proof.TaskIDs) || digest != p.Digest || !slices.Equal(raw, p.Checkpoint) {
+	if !slices.Equal(tasks, proof.TaskIDs) || digest != p.Digest || !slices.Equal(raw, p.Checkpoint.bytes()) {
 		return ErrNativeSourceFrameUnavailable
 	}
 	historicalCompletions.remember(previous, p, identity, goalID, removed)

@@ -46,7 +46,7 @@ func TestHumanMatchingObservationsDoNotCopyReplay(t *testing.T) {
 		t.Fatal("rebound pass kind")
 	}
 	p.Human = true
-	p.Checkpoint[len(p.Checkpoint)-1] = '!'
+	setPassByte(&p.Checkpoint, len(p.Checkpoint.raw)-1, '!')
 	if _, e := readHumanMatching(ctx, p, id); e == nil {
 		t.Fatal("corrupt exact bytes")
 	}

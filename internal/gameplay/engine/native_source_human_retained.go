@@ -11,6 +11,7 @@ import (
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/goalpolicy"
+	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/replaycache"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
@@ -20,16 +21,24 @@ type NativeSourceHumanSort struct {
 	Provenance     *NativeSourceHumanSortProvenance `json:"provenance,omitempty"`
 	Callback       NativeSourceCallbackReference    `json:"callback"`
 	PreviousDigest string                           `json:"previous_digest"`
-	Checkpoint     []byte                           `json:"checkpoint"`
+	Checkpoint     passCheckpoint                   `json:"checkpoint"`
 	Digest         string                           `json:"digest"`
 }
 
 func (p *NativeSourceHumanSort) UnmarshalJSON(raw []byte) error {
-	type plain NativeSourceHumanSort
-	var next plain
-	if err := decodeNativeGenesisObject(raw, &next); err != nil {
+	// Decode with the native []byte field: encoding/json may defer a type
+	// error there and still report a later nested decoder's error first.
+	type fields NativeSourceHumanSort
+	type plain struct {
+		*fields
+		Checkpoint []byte `json:"checkpoint"`
+	}
+	var next fields
+	wire := plain{fields: &next}
+	if err := decodeNativeGenesisShape(raw, &wire, nativeGenesisShapeFor(reflect.TypeFor[fields]())); err != nil {
 		return err
 	}
+	next.Checkpoint = freezePassCheckpoint(wire.Checkpoint)
 	*p = NativeSourceHumanSort(next)
 	return nil
 }
@@ -39,7 +48,6 @@ func cloneNativeSourceHumanSort(p *NativeSourceHumanSort) *NativeSourceHumanSort
 	}
 	next := *p
 	next.Provenance = cloneNativeSourceHumanSortProvenance(p.Provenance)
-	next.Checkpoint = append([]byte(nil), p.Checkpoint...)
 	return &next
 }
 func newNativeSourceHumanSort(ctx context.Context, identity retail.ScheduleIdentity, input retail.AllocationInput, ref NativeSourceCallbackReference, previous string) (*NativeSourceHumanSort, error) {
@@ -52,7 +60,7 @@ func newNativeSourceHumanSort(ctx context.Context, identity retail.ScheduleIdent
 		return nil, err
 	}
 	sum := sha256.Sum256(raw)
-	return &NativeSourceHumanSort{Callback: ref, PreviousDigest: previous, Checkpoint: raw, Digest: hex.EncodeToString(sum[:])}, nil
+	return &NativeSourceHumanSort{Callback: ref, PreviousDigest: previous, Checkpoint: freezePassCheckpoint(raw), Digest: hex.EncodeToString(sum[:])}, nil
 }
 func decodeNativeSourceHumanSort(ctx context.Context, p *NativeSourceHumanSort, identity retail.ScheduleIdentity) (nativeSourceHumanAllocation, error) {
 	return decodeHumanSortInWindow(ctx, p, identity, nil)
@@ -82,7 +90,7 @@ func readHumanSortInWindow(ctx context.Context, p *NativeSourceHumanSort, identi
 		return humanAllocationRead{}, ErrNativeSourceFrameUnavailable
 	}
 	if ctx == context.Background() {
-		if cp, hit := humanSortReplays.Get(p.Checkpoint, p.Digest); hit {
+		if cp, hit := replaycache.LookupTiered(&humanSortReplays, p.Checkpoint.raw, p.Digest); hit {
 			read := humanAllocationRead{replay: cp, cached: true}
 			if !window.matches(cp.Identity, identity) {
 				return read, ErrNativeSourceFrameUnavailable
@@ -91,7 +99,7 @@ func readHumanSortInWindow(ctx context.Context, p *NativeSourceHumanSort, identi
 		}
 	}
 	var cp nativeSourceHumanAllocation
-	if err := decodeNativeGenesisObject(p.Checkpoint, &cp); err != nil {
+	if err := decodeNativeGenesisObject(p.Checkpoint.bytes(), &cp); err != nil {
 		return humanAllocationRead{replay: cp}, err
 	}
 	// Preserve the pass-window check before canonical encoding on misses.
@@ -106,7 +114,7 @@ func readHumanSortInWindow(ctx context.Context, p *NativeSourceHumanSort, identi
 		return humanAllocationRead{replay: cp}, err
 	}
 	sum := sha256.Sum256(raw)
-	if cp.Identity != identity || string(raw) != string(p.Checkpoint) || hex.EncodeToString(sum[:]) != p.Digest {
+	if cp.Identity != identity || string(raw) != p.Checkpoint.raw || hex.EncodeToString(sum[:]) != p.Digest {
 		return humanAllocationRead{replay: cp}, ErrNativeSourceFrameUnavailable
 	}
 	allocation, err := retail.SortAllocation(ctx, cp.Input)
@@ -116,8 +124,8 @@ func readHumanSortInWindow(ctx context.Context, p *NativeSourceHumanSort, identi
 	if !reflect.DeepEqual(allocation, cp.Allocation) {
 		return humanAllocationRead{replay: cp}, ErrNativeSourceFrameUnavailable
 	}
-	if ctx == context.Background() && humanSortReplays.Eligible(p.Checkpoint, p.Digest) {
-		humanSortReplays.Put(p.Checkpoint, p.Digest, cp)
+	if ctx == context.Background() && humanSortReplays.Eligible(p.Checkpoint.bytes(), p.Digest) {
+		humanSortReplays.Put(p.Checkpoint.bytes(), p.Digest, cp)
 		return humanAllocationRead{replay: cp, cached: true}, nil
 	}
 	return humanAllocationRead{replay: cp}, nil

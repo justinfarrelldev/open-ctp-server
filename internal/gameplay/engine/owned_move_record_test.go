@@ -10,14 +10,14 @@ import (
 // The caller is copying an already-marshaled, bounded work envelope. Exercise
 // the same nested transform, including the cold decoder's null-field errors.
 func TestOwnedMatchedMoveMatchesWire(t *testing.T) {
-	m := &NativeSourceMatchedMove{BeforeCheckpoint: bytes.Repeat([]byte{0, 255, 3}, 64000), CommandID: "bad\xff\xfe", Steps: []NativeSourceCallbackReference{{Actor: "actor\xff"}}}
+	m := &NativeSourceMatchedMove{BeforeCheckpoint: freezePassCheckpoint(bytes.Repeat([]byte{0, 255, 3}, 64000)), CommandID: "bad\xff\xfe", Steps: []NativeSourceCallbackReference{{Actor: "actor\xff"}}}
 	for _, tc := range []struct {
 		name   string
 		change func(*NativeSourceMatchedMove)
 	}{{"populated", func(*NativeSourceMatchedMove) {}}, {"empty", func(m *NativeSourceMatchedMove) {
 		m.Steps = []NativeSourceCallbackReference{}
-		m.BeforeCheckpoint = []byte{}
-	}}, {"null bytes", func(m *NativeSourceMatchedMove) { m.BeforeCheckpoint = nil }}, {"null steps", func(m *NativeSourceMatchedMove) { m.Steps = nil }}} {
+		m.BeforeCheckpoint = freezePassCheckpoint([]byte{})
+	}}, {"null bytes", func(m *NativeSourceMatchedMove) { m.BeforeCheckpoint = freezePassCheckpoint(nil) }}, {"null steps", func(m *NativeSourceMatchedMove) { m.Steps = nil }}} {
 		t.Run(tc.name, func(t *testing.T) {
 			input := *m
 			tc.change(&input)
@@ -48,9 +48,9 @@ func TestOwnedMatchedMoveMatchesWire(t *testing.T) {
 				t.Fatal("wire copy mismatch")
 			}
 			if tc.name == "populated" {
-				got.BeforeCheckpoint[0]++
+				flipPassByte(&got.BeforeCheckpoint, 0)
 				got.Steps[0].Actor = "edited"
-				if input.BeforeCheckpoint[0] != 0 || input.Steps[0].Actor == "edited" {
+				if input.BeforeCheckpoint.bytes()[0] != 0 || input.Steps[0].Actor == "edited" {
 					t.Fatal("aliased move")
 				}
 				t.Logf("%.0f allocations", n)

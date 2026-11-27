@@ -7,8 +7,8 @@ import (
 )
 
 func TestHistoricalCompletionReplayRequiresBothExactBoundaries(t *testing.T) {
-	prev := &NativeSourceMatchingPass{Checkpoint: []byte("before"), Digest: strings.Repeat("a", 64)}
-	end := &NativeSourceMatchingPass{Checkpoint: []byte("after"), Digest: strings.Repeat("b", 64), Completion: &NativeSourceMatchingCompletion{TaskIDs: []string{"task"}}}
+	prev := &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte("before")), Digest: strings.Repeat("a", 64)}
+	end := &NativeSourceMatchingPass{Checkpoint: freezePassCheckpoint([]byte("after")), Digest: strings.Repeat("b", 64), Completion: &NativeSourceMatchingCompletion{TaskIDs: []string{"task"}}}
 	id := retail.ScheduleIdentity{GameID: 5}
 	removed := []string{"army"}
 	var c completionReplayCache
@@ -16,11 +16,11 @@ func TestHistoricalCompletionReplayRequiresBothExactBoundaries(t *testing.T) {
 	if !c.matches(prev, end, id, "goal", removed) {
 		t.Fatal("missing proven transition")
 	}
-	end.Checkpoint[0] = 'X'
+	setPassByte(&end.Checkpoint, 0, 'X')
 	if c.matches(prev, end, id, "goal", removed) {
 		t.Fatal("changed terminal accepted")
 	}
-	end.Checkpoint[0] = 'a'
+	setPassByte(&end.Checkpoint, 0, 'a')
 	removed[0] = "other"
 	if c.matches(prev, end, id, "goal", removed) {
 		t.Fatal("changed deaths accepted")
@@ -31,7 +31,7 @@ func TestHistoricalCompletionReplayRequiresBothExactBoundaries(t *testing.T) {
 		t.Fatal("changed tasks accepted")
 	}
 	end.Completion.TaskIDs[0] = "task"
-	prev.Checkpoint[0] = 'X'
+	setPassByte(&prev.Checkpoint, 0, 'X')
 	if c.matches(prev, end, id, "goal", removed) {
 		t.Fatal("changed predecessor accepted")
 	}

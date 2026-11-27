@@ -1,10 +1,8 @@
 package engine
 
 import (
-	"bytes"
 	"context"
 	"reflect"
-	"slices"
 	"sync/atomic"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
@@ -19,7 +17,7 @@ type archivedHumanSort struct {
 	inputs         humanSortBidInputs
 	identity       retail.ScheduleIdentity
 	previous, next *NativeSourceMatchingPass
-	checkpoint     []byte
+	checkpoint     passCheckpoint
 	digest         string
 	cities         int
 }
@@ -37,7 +35,7 @@ func (c *archivedHumanSortCache) validate(refs *nativeSchedulerReferenceValidato
 		return nil
 	}
 	read, err := refs.humanSortTransition(ctx, w, h, link.previous, link.next)
-	if err != nil || c == nil || !archiveWithoutGoalRemoval(w, h) || !plainArchivedHumanPass(link.previous) || !plainArchivedHumanPass(link.next) || len(h.Checkpoint) > 1<<20 {
+	if err != nil || c == nil || !archiveWithoutGoalRemoval(w, h) || !plainArchivedHumanPass(link.previous) || !plainArchivedHumanPass(link.next) || len(h.Checkpoint.raw) > 1<<20 {
 		return err
 	}
 	k := humanSortBidInputs{actor: refs.actor, pin: refs.state.Rules, players: refs.state.Players, provenance: h.Provenance, runtime: refs.runtime, squads: read.replay.Input.Squads}
@@ -45,7 +43,7 @@ func (c *archivedHumanSortCache) validate(refs *nativeSchedulerReferenceValidato
 		c.recent.Store(&archivedHumanSort{
 			inputs: exact.inputs, identity: nativeSourceMatchingIdentity(refs.state, refs.actor, h.Callback),
 			previous: cloneNativeSourceMatchingPass(link.previous), next: cloneNativeSourceMatchingPass(link.next),
-			checkpoint: slices.Clone(h.Checkpoint), digest: h.Digest, cities: read.replay.Input.Cities,
+			checkpoint: h.Checkpoint, digest: h.Digest, cities: read.replay.Input.Cities,
 		})
 	}
 	return nil
@@ -67,7 +65,7 @@ func archiveWithoutGoalRemoval(w *NativeSourceSchedulerWork, h *NativeSourceHuma
 
 // Bound the retained record size; do not admit variants with nested writers.
 func plainArchivedHumanPass(p *NativeSourceMatchingPass) bool {
-	return p != nil && p.Human && len(p.Checkpoint) <= 1<<20 && p.Founding == nil && p.Batch == nil && p.Move == nil && p.ClearOnly == nil && p.Completion == nil && p.Paired == nil && p.NoActionTail == nil && p.RuinFollowup == nil
+	return p != nil && p.Human && len(p.Checkpoint.raw) <= 1<<20 && p.Founding == nil && p.Batch == nil && p.Move == nil && p.ClearOnly == nil && p.Completion == nil && p.Paired == nil && p.NoActionTail == nil && p.RuinFollowup == nil
 }
 
 func (e *archivedHumanSort) matches(refs *nativeSchedulerReferenceValidator, w *NativeSourceSchedulerWork, link nativeSourceHumanSortHistoryLink) bool {
@@ -76,7 +74,7 @@ func (e *archivedHumanSort) matches(refs *nativeSchedulerReferenceValidator, w *
 	if e == nil || s.AIControl == nil || h.Provenance == nil || h.Callback != e.inputs.provenance.Callback || h.Digest != e.digest || h.PreviousDigest != e.previous.Digest || e.identity != nativeSourceMatchingIdentity(s, refs.actor, h.Callback) {
 		return false
 	}
-	if !bytes.Equal(e.checkpoint, h.Checkpoint) || !reflect.DeepEqual(link.previous, e.previous) || !reflect.DeepEqual(link.next, e.next) || !archiveWithoutGoalRemoval(w, h) {
+	if e.checkpoint != h.Checkpoint || !reflect.DeepEqual(link.previous, e.previous) || !reflect.DeepEqual(link.next, e.next) || !archiveWithoutGoalRemoval(w, h) {
 		return false
 	}
 	// Squads are inside the exact Sort checkpoint. Rebind every other input

@@ -43,3 +43,24 @@ func TestTieredConfiguredLargeWindow(t *testing.T) {
 		t.Fatal("wrong digest matched")
 	}
 }
+
+func TestLookupTieredImmutableInput(t *testing.T) {
+	digest := strings.Repeat("a", 64)
+	for _, n := range []int{128, MaxBytes + 1} {
+		var c Tiered[int]
+		b := bytes.Repeat([]byte{0xff}, n)
+		key := string(b)
+		c.Put(b, digest, n)
+		b[0] = 0
+		if _, ok := LookupTiered(&c, string(b), digest); ok {
+			t.Fatal("trusted digest without bytes")
+		}
+		if a := testing.AllocsPerRun(5, func() {
+			if got, ok := LookupTiered(&c, key, digest); !ok || got != n {
+				t.Fatal("lost immutable key")
+			}
+		}); a != 0 {
+			t.Fatalf("%d-byte immutable lookup allocated %.0f times", n, a)
+		}
+	}
+}

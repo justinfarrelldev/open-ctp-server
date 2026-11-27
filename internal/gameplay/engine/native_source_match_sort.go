@@ -348,7 +348,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceSortedMatch(ref Nativ
 			return false, err
 		}
 		// Sort already published its pruned counts and its (empty) plan list.
-		if err := installNativeSourceSortedPass(w, &NativeSourceMatchingPass{NoMatch: true, Callback: ref, Checkpoint: raw, Digest: digest}); err != nil {
+		if err := installNativeSourceSortedPass(w, &NativeSourceMatchingPass{NoMatch: true, Callback: ref, Checkpoint: freezePassCheckpoint(raw), Digest: digest}); err != nil {
 			return false, err
 		}
 		return false, installNativeSourceMatchingNoActionResult(w, before, schedule, nil)
@@ -406,7 +406,7 @@ func (s *nativeSourceResolutionSession) prepareNativeSourceSortedMatch(ref Nativ
 	if err != nil {
 		return false, err
 	}
-	if err := installNativeSourceSortedPass(w, &NativeSourceMatchingPass{Callback: ref, Checkpoint: raw, Digest: digest}); err != nil {
+	if err := installNativeSourceSortedPass(w, &NativeSourceMatchingPass{Callback: ref, Checkpoint: freezePassCheckpoint(raw), Digest: digest}); err != nil {
 		return false, err
 	}
 	w.Matches = nativeSourceKnownPlans(cp.Allocation.Plans)

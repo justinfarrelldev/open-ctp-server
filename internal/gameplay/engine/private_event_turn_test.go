@@ -13,7 +13,7 @@ func TestPrivateEventTurnWriter(t *testing.T) {
 	h := &NativeSourceTurnState{Scheduler: newNativeSourceScheduler(), Events: &NativeSourceEventFrontier{}}
 	w := h.Scheduler.Slots[1].Work
 	w.Sort = &NativeSourceMatchSort{Checkpoint: []byte{}}
-	w.Matching = &NativeSourceMatchingPass{Move: &NativeSourceMatchedMove{BeforeCheckpoint: []byte{}}}
+	w.Matching = &NativeSourceMatchingPass{Move: &NativeSourceMatchedMove{BeforeCheckpoint: freezePassCheckpoint([]byte{})}}
 	h.Scheduler.Slots[2].Goals = []NativeSourceGoal{{Evaluation: &NativeSourceGoalEvaluation{Explore: &NativeSourceExploreDecision{}}}}
 	h.Scheduler.Slots[3].Work.HumanSort = &NativeSourceHumanSort{Provenance: &NativeSourceHumanSortProvenance{}}
 	got := privateEventWriterTurn(h)

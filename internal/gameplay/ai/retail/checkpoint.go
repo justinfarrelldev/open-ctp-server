@@ -71,7 +71,7 @@ func ReadSchedulePass(raw []byte, hash string) (uint64, error) {
 
 // DecodeScheduleCheckpoint returns a validated, independently writable replay for
 // readers that inspect the data rather than advancing the execution machine.
-func DecodeScheduleCheckpoint(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity) (ScheduleCheckpoint, error) {
+func DecodeScheduleCheckpoint[B ~[]byte | ~string](ctx context.Context, raw B, hash string, expected ScheduleIdentity) (ScheduleCheckpoint, error) {
 	s, err := DecodeSchedule(ctx, raw, hash, expected)
 	if err != nil {
 		return ScheduleCheckpoint{}, err
@@ -83,22 +83,21 @@ func DecodeScheduleCheckpoint(ctx context.Context, raw []byte, hash string, expe
 // checkpoint arrays. Checkpoint, Next, Resolve and PreferDeferredGoal detach
 // their outputs before any write. Only exact background replay hits can share
 // backing storage; never transfer this handle's private fields to a caller.
-func OpenSchedule(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity) (*Schedule, error) {
+func OpenSchedule[B ~[]byte | ~string](ctx context.Context, raw B, hash string, expected ScheduleIdentity) (*Schedule, error) {
 	return decodeSchedule(ctx, raw, hash, expected, true)
 }
 
-func DecodeSchedule(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity) (*Schedule, error) {
+func DecodeSchedule[B ~[]byte | ~string](ctx context.Context, raw B, hash string, expected ScheduleIdentity) (*Schedule, error) {
 	return decodeSchedule(ctx, raw, hash, expected, false)
 }
 
-func decodeSchedule(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity, immutableHandle bool) (*Schedule, error) {
+func decodeSchedule[B ~[]byte | ~string](ctx context.Context, raw B, hash string, expected ScheduleIdentity, immutableHandle bool) (*Schedule, error) {
 	if err := scheduleContext(ctx); err != nil {
 		return nil, err
 	}
 	// Live/cancellable contexts must still observe all kernel checkpoints.
-	cacheable := ctx == context.Background() && decodedSchedules.Eligible(raw, hash)
-	if cacheable {
-		if cp, ok := decodedSchedules.Get(raw, hash); ok && cp.Identity == expected {
+	if ctx == context.Background() {
+		if cp, ok := replaycache.LookupTiered(decodedSchedules, raw, hash); ok && cp.Identity == expected {
 			if !immutableHandle {
 				cp = cloneScheduleCheckpoint(cp)
 			}
@@ -108,6 +107,9 @@ func decodeSchedule(ctx context.Context, raw []byte, hash string, expected Sched
 	if len(raw) == 0 || len(raw) > MaxScheduleCheckpointBytes || !validScheduleHash(hash) {
 		return nil, fmt.Errorf("invalid scheduler checkpoint size/hash")
 	}
+	return decodeScheduleMiss(ctx, []byte(raw), hash, expected, immutableHandle)
+}
+func decodeScheduleMiss(ctx context.Context, raw []byte, hash string, expected ScheduleIdentity, immutableHandle bool) (*Schedule, error) {
 	sum := sha256.Sum256(raw)
 	if hex.EncodeToString(sum[:]) != hash {
 		return nil, fmt.Errorf("scheduler checkpoint digest mismatch")
@@ -131,7 +133,7 @@ func decodeSchedule(ctx context.Context, raw []byte, hash string, expected Sched
 	if !bytes.Equal(canonical, raw) {
 		return nil, fmt.Errorf("scheduler checkpoint is not canonical")
 	}
-	if cacheable {
+	if ctx == context.Background() && decodedSchedules.Eligible(raw, hash) {
 		cached := cp
 		if !immutableHandle {
 			cached = cloneScheduleCheckpoint(cp)

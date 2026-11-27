@@ -16,6 +16,7 @@ type guardedWorld struct {
 	tiles       []Tile
 	rest        []byte
 	checkpoints [][]byte
+	sealed      []passCheckpoint
 	explore     []guardedExploreRow
 	geometry    []guardedGeometry
 }
@@ -23,7 +24,7 @@ type guardedWorld struct {
 func captureGuardedWorld(state State, r *rules.RuntimeRules) (guardedWorld, error) {
 	tiles := state.Tiles
 	state.Tiles = nil
-	checkpoints := separateGuardCheckpoints(&state, true)
+	checkpoints, sealed := separateGuardCheckpoints(&state, true)
 	geometry := separateGuardGeometry(state)
 	explore := captureGuardExplore(state)
 	pin := separateGuardPin(&state.Rules)
@@ -31,12 +32,12 @@ func captureGuardedWorld(state State, r *rules.RuntimeRules) (guardedWorld, erro
 	if e != nil {
 		return guardedWorld{}, e
 	}
-	return guardedWorld{tiles: cloneTileStorage(tiles, true), rest: rest, checkpoints: checkpoints, explore: explore, geometry: geometry, pin: pin}, nil
+	return guardedWorld{tiles: cloneTileStorage(tiles, true), rest: rest, checkpoints: checkpoints, sealed: sealed, explore: explore, geometry: geometry, pin: pin}, nil
 }
 func (g guardedWorld) matches(state State, r *rules.RuntimeRules) (bool, error) {
 	tiles := state.Tiles
 	state.Tiles = nil
-	checkpoints := separateGuardCheckpoints(&state, false)
+	checkpoints, sealed := separateGuardCheckpoints(&state, false)
 	geometry := separateGuardGeometry(state)
 	sameExplore := matchGuardExplore(state, g.explore)
 	samePin := g.pin.separateMatch(&state.Rules)
@@ -44,7 +45,7 @@ func (g guardedWorld) matches(state State, r *rules.RuntimeRules) (bool, error) 
 	if e != nil || !samePin || !sameExplore || !bytes.Equal(raw, g.rest) {
 		return false, e
 	}
-	if !slices.Equal(g.geometry, geometry) {
+	if !slices.Equal(g.sealed, sealed) || !slices.Equal(g.geometry, geometry) {
 		return false, nil
 	}
 	if len(checkpoints) != len(g.checkpoints) {

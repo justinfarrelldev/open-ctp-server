@@ -18,5 +18,5 @@ func cloneHumanAllocation(cp nativeSourceHumanAllocation) nativeSourceHumanAlloc
 	return cp
 }
 func rememberHumanAllocation(p *NativeSourceMatchingPass, cp nativeSourceHumanAllocation) {
-	humanAllocationReplays.Put(p.Checkpoint, p.Digest, cloneHumanAllocation(cp))
+	humanAllocationReplays.Put(p.Checkpoint.bytes(), p.Digest, cloneHumanAllocation(cp))
 }

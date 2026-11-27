@@ -22,7 +22,7 @@ func BenchmarkCapturedHistoricalBidKey(b *testing.B) {
 		}
 		h := slot.Work.HumanSort
 		var cp nativeSourceHumanAllocation
-		if err := json.Unmarshal(h.Checkpoint, &cp); err != nil {
+		if err := json.Unmarshal(h.Checkpoint.bytes(), &cp); err != nil {
 			b.Fatal(err)
 		}
 		k := humanSortBidInputs{actor: h.Callback.Actor, pin: s.Rules, players: s.Players, provenance: h.Provenance, runtime: r, squads: cp.Input.Squads}
@@ -67,7 +67,7 @@ func BenchmarkCapturedHistoricalBidOwnership(b *testing.B) {
 		}
 		h := slot.Work.HumanSort
 		var cp nativeSourceHumanAllocation
-		if err := json.Unmarshal(h.Checkpoint, &cp); err != nil {
+		if err := json.Unmarshal(h.Checkpoint.bytes(), &cp); err != nil {
 			b.Fatal(err)
 		}
 		k := humanSortBidInputs{actor: h.Callback.Actor, pin: s.Rules, players: s.Players, provenance: h.Provenance, runtime: r, squads: cp.Input.Squads}

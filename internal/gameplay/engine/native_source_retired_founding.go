@@ -57,7 +57,7 @@ func (c *retiredFoundingCache) remember(v *nativeMatchingWorkValidation, prefix 
 	first := prefix[0]
 	// Avoid serializing large checkpoints just to discover they are ineligible.
 	for _, p := range prefix {
-		if !replaycache.Eligible(p.Checkpoint, p.Digest) {
+		if !replaycache.Eligible(p.Checkpoint.bytes(), p.Digest) {
 			return
 		}
 	}
@@ -78,7 +78,7 @@ func (c *retiredFoundingCache) remember(v *nativeMatchingWorkValidation, prefix 
 	}
 	// The live goal can disappear at a later Begin. Record what the original
 	// checkpoint actually contained, never the current city's goal type.
-	if schedule, err := retail.DecodeSchedule(context.Background(), first.Checkpoint, first.Digest, entry.identity); err == nil {
+	if schedule, err := retail.DecodeSchedule(context.Background(), first.Checkpoint.raw, first.Digest, entry.identity); err == nil {
 		entry.retainedGoalType, _ = uniqueAllocationGoalType(schedule.Checkpoint().Input.Goals, entry.goalID)
 	}
 	c.Lock()

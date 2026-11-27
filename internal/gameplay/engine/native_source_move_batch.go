@@ -180,7 +180,7 @@ func resumeNativeSourceMoveBatch(ctx context.Context, prior *NativeSourceMatchin
 	if err != nil {
 		return nil, err
 	}
-	return &NativeSourceMatchingPass{Callback: ref, Checkpoint: raw, Digest: digest, Batch: &NativeSourceMoveBatch{First: raw, Digest: digest, PreviousDigest: prior.Digest}}, nil
+	return &NativeSourceMatchingPass{Callback: ref, Checkpoint: freezePassCheckpoint(raw), Digest: digest, Batch: &NativeSourceMoveBatch{First: raw, Digest: digest, PreviousDigest: prior.Digest}}, nil
 }
 
 func nativeSourceBatchWork(state State, actor string) *NativeSourceBatchWork {
@@ -221,7 +221,7 @@ func (s *nativeSourceResolutionSession) startMoveBatch(w *NativeSourceSchedulerW
 		}
 	}
 	p := w.Matching
-	p.Batch = &NativeSourceMoveBatch{First: slices.Clone(p.Checkpoint), Digest: p.Digest, WorkBase: nativeSourceBatchWork(*s.state, s.actor)}
+	p.Batch = &NativeSourceMoveBatch{First: p.Checkpoint.bytes(), Digest: p.Digest, WorkBase: nativeSourceBatchWork(*s.state, s.actor)}
 	if err := installNativeSourceMatchingNoActionResult(w, cp, actionable, nil); err != nil {
 		return false, false, err
 	}

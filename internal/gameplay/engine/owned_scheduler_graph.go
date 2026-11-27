@@ -76,17 +76,17 @@ func copyOwnedSchedulerWork(v reflect.Value) (reflect.Value, bool, error) {
 		return reflect.Value{}, false, nil
 	}
 	if (w.Sort != nil && w.Sort.Checkpoint == nil) ||
-		(w.Matching != nil && w.Matching.Checkpoint == nil) ||
-		(w.HumanSort != nil && w.HumanSort.Checkpoint == nil) {
+		(w.Matching != nil && !w.Matching.Checkpoint.present) ||
+		(w.HumanSort != nil && !w.HumanSort.Checkpoint.present) {
 		return reflect.Value{}, false, nil
 	}
 	for _, p := range w.MatchingHistory {
-		if p != nil && p.Checkpoint == nil {
+		if p != nil && !p.Checkpoint.present {
 			return reflect.Value{}, false, nil
 		}
 	}
 	for _, p := range w.HumanSortHistory {
-		if p != nil && p.Checkpoint == nil {
+		if p != nil && !p.Checkpoint.present {
 			return reflect.Value{}, false, nil
 		}
 	}
@@ -104,14 +104,14 @@ func copyOwnedSchedulerWork(v reflect.Value) (reflect.Value, bool, error) {
 // Replacing base64 with the empty string removes exactly EncodedLen bytes;
 // the quotes, null markers, ordering and all other escaped fields stay intact.
 func schedulerWorkFitsWireBound(w *NativeSourceSchedulerWork, limit int) (bool, error) {
-	rest := withoutWorkCheckpoints(w, func(field []byte) {
-		n := len(field)
+	account := func(n int) {
 		if n > limit {
 			limit = -1
 			return
 		}
 		limit -= base64.StdEncoding.EncodedLen(n)
-	})
+	}
+	rest := withoutWorkCheckpoints(w, func(b []byte) { account(len(b)) }, func(p passCheckpoint) { account(len(p.raw)) })
 	// withoutWorkCheckpoints detached the current and archived pass envelopes.
 	// Geometry is sealed at capture/decode. Account for its exact encoded
 	// length in place of [], without walking an unrelated map on each trial.
@@ -157,15 +157,22 @@ var archivedGoalRows = func() *jsoncopy.Copier {
 // The enclosing work is already bounded to 8 MiB, stricter than the
 // matched move decoder's 64 MiB limit. All its required fields are scalars
 // except for these two slices. JSON-semantic copying handles UTF-8 repair
-// and detaches the checkpoint bytes and callback references.
+// and detaches callback references. Exact immutable checkpoint values are shared.
 var ownedMatchedMoveCopier = jsoncopy.New([]reflect.Type{
 	reflect.TypeFor[*NativeSourceMatchedMove](), reflect.TypeFor[NativeSourceMatchedMove](), reflect.TypeFor[NativeSourceCallbackReference](),
-}, nil)
+}, copyOwnedPassCheckpoint)
+
+func copyOwnedPassCheckpoint(v reflect.Value) (reflect.Value, bool, error) {
+	return v, v.Type() == reflect.TypeFor[passCheckpoint](), nil
+}
 
 func copyOwnedWorkLeaf(v reflect.Value) (reflect.Value, bool, error) {
+	if v.Type() == reflect.TypeFor[passCheckpoint]() {
+		return v, true, nil
+	}
 	if v.Type() == reflect.TypeFor[*NativeSourceMatchedMove]() {
 		m := v.Interface().(*NativeSourceMatchedMove)
-		if m == nil || m.BeforeCheckpoint == nil || m.Steps == nil {
+		if m == nil || !m.BeforeCheckpoint.present || m.Steps == nil {
 			return reflect.Value{}, false, nil // ordinary decoder preserves null diagnostics
 		}
 		x, err := ownedMatchedMoveCopier.CopyReflect(v)

@@ -32,7 +32,7 @@ func TestSlotHumanReplayIsScopedToUninterruptedValidation(t *testing.T) {
 	if _, e := v.readHumanPass(ctx, p, other); e == nil {
 		t.Fatal("accepted different identity")
 	}
-	p.Checkpoint[len(p.Checkpoint)-1] = '!'
+	setPassByte(&p.Checkpoint, len(p.Checkpoint.raw)-1, '!')
 	borrowed, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if _, e := v.readHumanPass(borrowed, p, id); e == nil {

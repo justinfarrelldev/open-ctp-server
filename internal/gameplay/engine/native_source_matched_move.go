@@ -21,7 +21,7 @@ const (
 )
 
 type NativeSourceMatchedMove struct {
-	BeforeCheckpoint []byte                          `json:"before_checkpoint"`
+	BeforeCheckpoint passCheckpoint                  `json:"before_checkpoint"`
 	BeforeDigest     string                          `json:"before_digest"`
 	TaskID           string                          `json:"task_id"`
 	CommandID        string                          `json:"command_id"`
@@ -38,9 +38,11 @@ type NativeSourceMatchedMove struct {
 
 func (p *NativeSourceMatchedMove) UnmarshalJSON(raw []byte) error {
 	var next NativeSourceMatchedMove
-	if err := decodePhysicalOrderObject(raw, map[string]any{"before_checkpoint": &next.BeforeCheckpoint, "before_digest": &next.BeforeDigest, "task_id": &next.TaskID, "command_id": &next.CommandID, "army_id": &next.ArmyID, "unit_id": &next.UnitID, "from_tile_id": &next.FromTileID, "to_tile_id": &next.ToTileID, "order_serial": &next.OrderSerial, "army_serial": &next.ArmySerial, "units_serial": &next.UnitsSerial, "steps": &next.Steps, "complete": &next.Complete}); err != nil {
+	var before []byte
+	if err := decodePhysicalOrderObject(raw, map[string]any{"before_checkpoint": &before, "before_digest": &next.BeforeDigest, "task_id": &next.TaskID, "command_id": &next.CommandID, "army_id": &next.ArmyID, "unit_id": &next.UnitID, "from_tile_id": &next.FromTileID, "to_tile_id": &next.ToTileID, "order_serial": &next.OrderSerial, "army_serial": &next.ArmySerial, "units_serial": &next.UnitsSerial, "steps": &next.Steps, "complete": &next.Complete}); err != nil {
 		return err
 	}
+	next.BeforeCheckpoint = freezePassCheckpoint(before)
 	*p = next
 	return nil
 }
@@ -49,7 +51,6 @@ func cloneNativeSourceMatchedMove(p *NativeSourceMatchedMove) *NativeSourceMatch
 		return nil
 	}
 	next := *p
-	next.BeforeCheckpoint = append([]byte(nil), p.BeforeCheckpoint...)
 	next.Steps = append([]NativeSourceCallbackReference{}, p.Steps...)
 	return &next
 }
@@ -151,7 +152,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask() error {
 	if err != nil {
 		return err
 	}
-	w.Matching.Move = &NativeSourceMatchedMove{BeforeCheckpoint: beforeRaw, BeforeDigest: beforeDigest, TaskID: task.ID, CommandID: s.command.ID, ArmyID: unit.ArmyID, UnitID: unit.ID, FromTileID: unit.TileID, ToTileID: s.matchedMove.toTileID, OrderSerial: trial.state.NativeSourceTurn.Events.NextSerial, Steps: []NativeSourceCallbackReference{}}
+	w.Matching.Move = &NativeSourceMatchedMove{BeforeCheckpoint: freezePassCheckpoint(beforeRaw), BeforeDigest: beforeDigest, TaskID: task.ID, CommandID: s.command.ID, ArmyID: unit.ArmyID, UnitID: unit.ID, FromTileID: unit.TileID, ToTileID: s.matchedMove.toTileID, OrderSerial: trial.state.NativeSourceTurn.Events.NextSerial, Steps: []NativeSourceCallbackReference{}}
 	// CTPAgent::Follow_Path queues the real MoveOrder at GLOBAL TAIL, marks
 	// the agent nonexecutable, and returns IN_PROGRESS before any move executes.
 	beforeResolve := schedule.Checkpoint()
@@ -355,11 +356,11 @@ func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *Nati
 	}
 	binding := singletonMoveBinding{nativeSourceMatchingIdentity(state, actor, pass.Callback), p.TaskID, p.ArmyID, pass.Paired == nil && pass.RuinFollowup == nil}
 	if pass.NoActionTail != nil {
-		before, err := binding.pending(p.BeforeCheckpoint, p.BeforeDigest)
+		before, err := binding.pending(p.BeforeCheckpoint.raw, p.BeforeDigest)
 		if err != nil {
 			return err
 		}
-		if !bytes.Equal(p.BeforeCheckpoint, pass.NoActionTail.BeforeCheckpoint) || p.BeforeDigest != pass.NoActionTail.BeforeDigest {
+		if !bytes.Equal(p.BeforeCheckpoint.bytes(), pass.NoActionTail.BeforeCheckpoint) || p.BeforeDigest != pass.NoActionTail.BeforeDigest {
 			return ErrNativeSourceFrameUnavailable
 		}
 		// A caller projection with a different identity must take the
@@ -370,7 +371,7 @@ func validateNativeSourceMatchedMoveRecord(state State, actor string, pass *Nati
 		if _, err := replayNativeSourceMatchingNoActionTailFromPending(context.Background(), pass.NoActionTail, pass.Callback, cp, p.TaskID, p.ArmyID, pass.RuinFollowup == nil, before); err != nil {
 			return err
 		}
-	} else if err := binding.validateTransition(p.BeforeCheckpoint, p.BeforeDigest, pass.Checkpoint, pass.Digest, cp); err != nil {
+	} else if err := binding.validateTransition(p.BeforeCheckpoint.raw, p.BeforeDigest, pass.Checkpoint.raw, pass.Digest, cp); err != nil {
 		return err
 	}
 	if len(p.Steps) == 0 && (p.ArmySerial != 0 || p.UnitsSerial != 0) || len(p.Steps) > 0 && (p.ArmySerial <= p.OrderSerial || p.ArmySerial >= state.NativeSourceTurn.Events.NextSerial) || len(p.Steps) < 2 && p.UnitsSerial != 0 || len(p.Steps) >= 2 && (p.UnitsSerial <= p.ArmySerial || p.UnitsSerial >= state.NativeSourceTurn.Events.NextSerial) {
@@ -407,7 +408,7 @@ type verifiedSingletonMove struct {
 	terminal encodedTransitionCheckpoint
 }
 
-func (b singletonMoveBinding) pending(raw []byte, digest string) (*retail.Schedule, error) {
+func (b singletonMoveBinding) pending(raw, digest string) (*retail.Schedule, error) {
 	before, err := retail.OpenSchedule(context.Background(), raw, digest, b.identity)
 	if err != nil {
 		return nil, err
@@ -420,8 +421,8 @@ func (b singletonMoveBinding) pending(raw []byte, digest string) (*retail.Schedu
 	return before, nil
 }
 
-func (b singletonMoveBinding) validateTransition(prior []byte, priorDigest string, terminal []byte, terminalDigest string, cp retail.ScheduleCheckpoint) error {
-	hit, ok := singletonMoveTransitions.Get(prior, priorDigest)
+func (b singletonMoveBinding) validateTransition(prior, priorDigest, terminal, terminalDigest string, cp retail.ScheduleCheckpoint) error {
+	hit, ok := replaycache.LookupTiered(singletonMoveTransitions, prior, priorDigest)
 	cached := ok && hit.binding == b
 	var before *retail.Schedule
 	if !cached {
@@ -437,7 +438,7 @@ func (b singletonMoveBinding) validateTransition(prior []byte, priorDigest strin
 		return ErrNativeSourceFrameUnavailable
 	}
 	if cached {
-		if !hit.terminal.matches(terminal, terminalDigest) {
+		if !hit.terminal.matches([]byte(terminal), terminalDigest) {
 			return ErrNativeSourceFrameUnavailable
 		}
 		return nil
@@ -457,11 +458,11 @@ func (b singletonMoveBinding) validateTransition(prior []byte, priorDigest strin
 	if err != nil {
 		return err
 	}
-	if !bytes.Equal(raw, terminal) || digest != terminalDigest {
+	if string(raw) != terminal || digest != terminalDigest {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if len(raw) <= maxMoveReplayCheckpointBytes && singletonMoveTransitions.Eligible(prior, priorDigest) {
-		singletonMoveTransitions.Put(prior, priorDigest, verifiedSingletonMove{b, encodedTransitionCheckpoint{string(raw), digest}})
+	if len(raw) <= maxMoveReplayCheckpointBytes && singletonMoveTransitions.Eligible([]byte(prior), priorDigest) {
+		singletonMoveTransitions.Put([]byte(prior), priorDigest, verifiedSingletonMove{b, encodedTransitionCheckpoint{string(raw), digest}})
 	}
 	return nil
 }
