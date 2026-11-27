@@ -159,11 +159,11 @@ func enterNativeSourceCityTradeBegin(t *testing.T, s *State, r *rules.RuntimeRul
 	if err := session.finishCurrentSourceEvent(); err != nil {
 		t.Fatal(err)
 	}
-	for _, run := range []func(callbackInputRead) error{session.runCityPreProductionEvent, session.runProductionEvent} {
+	for _, kind := range []NativeSourceCallbackKind{NativeSourceCallbackCityPreProduction, NativeSourceCallbackBeginProduction} {
 		if err := beginNativeSourceEvent(s); err != nil {
 			t.Fatalf("enter %s: %v", s.NativeSourceTurn.Events.Queue[0].Kind, err)
 		}
-		if err := run(callbackNeedsAdmission); err != nil {
+		if err := session.runEconomyCallback(kind, callbackNeedsAdmission, nil); err != nil {
 			t.Fatalf("city event serial %d: %v", s.NativeSourceTurn.Events.Current.Serial, err)
 		}
 	}

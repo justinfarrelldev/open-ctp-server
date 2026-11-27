@@ -2,7 +2,6 @@ package engine
 
 import (
 	"fmt"
-	"reflect"
 	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -79,78 +78,35 @@ func nativeAllCitiesScriptsAvailable(r *rules.RuntimeRules) bool {
 // Capital distance uses the retained actual Player::m_capitol identity and
 // its real constructor/insertion/build/loss writers, never a last-effect guess.
 // No annual/year simulation is called; subsequent global tails keep their order.
-func (s *nativeSourceResolutionSession) runAllCitiesEvent(read callbackInputRead) error {
-	if s == nil || s.state == nil || s.runtime == nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	baseline, err := captureGuardedWorld(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	if s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	// Own the ENTIRE dependency graph BEFORE the first borrowed Err callback.
-	// Otherwise a transient context mutation/restoration could influence physics
-	// while still matching a final equality snapshot.
-	var privateBefore State
-	copyAIObservationTrace(&privateBefore, *s.state)
-	copied, err := copyJSONValue(reflect.ValueOf(*s.state))
-	if err != nil {
-		return err
-	}
-	trial := *s
-	owned := copied.Interface().(State)
-	copyAIObservationTrace(&owned, *s.state)
-	actualRuntime, err := runtimeRulesForState(owned)
-	if err != nil {
-		return err
-	}
-	if actualRuntime == nil || !reflect.DeepEqual(*actualRuntime, *s.runtime) {
-		return ErrNativeSourceFrameUnavailable
-	}
-	// The compiler returns an owned graph, including non-JSON derived fields.
-	// Rechecking the actual pin also rejects a runtime poisoned by an earlier
-	// borrowed outer-dispatch context before this handler began.
-	prepared := *actualRuntime
-	trial.state, trial.runtime = &owned, &prepared
-	actor := s.actor
-	if err := s.check(); err != nil {
-		return err
-	}
-	if !s.processing || s.actor != actor || s.state.NativePhysicalOrderError != nil {
-		if s.state.NativePhysicalOrderError != nil {
-			return s.state.NativePhysicalOrderError
-		}
-		return ErrNativeSourceFrameUnavailable
-	}
+func (s *nativeSourceResolutionSession) allCitiesInTrial(trial *nativeSourceResolutionSession, read callbackInputRead) error {
+	owned, actual, actor := trial.state, trial.runtime, trial.actor
 	current := owned.NativeSourceTurn.Events.Current
 	if current == nil || current.Kind != NativeSourceEventBeginAllCities || current.Actor != actor || owned.NativeSourceTurn.Events.SelectedActor != actor || owned.NativeSourceTurn.Events.Pause != "" {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(owned, actor, NativeSourceCallbackBeginAllCities)
+	ref, err := CurrentNativeSourceCallbackReference(*owned, actor, NativeSourceCallbackBeginAllCities)
 	if err != nil {
 		return err
 	}
 	if err := read.compareOriginal(s, ref, NativeSourceCallbackBeginAllCities, actor); err != nil {
 		return err
 	}
-	if prepared.NativeReadiness == nil || prepared.NativeReadiness.Version != rules.NativeReadinessAllCitiesVersion {
+	if actual.NativeReadiness == nil || actual.NativeReadiness.Version != rules.NativeReadinessAllCitiesVersion {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	if !nativeAllCitiesScriptsAvailable(&prepared) {
+	if !nativeAllCitiesScriptsAvailable(actual) {
 		// Available announcement segments are unreachable only when the
 		// ACTUAL retained source predicate is false. Never infer that from
 		// a missing wonder/city, source age or an absent old cache.
-		if prepared.CombatModifierAbsence == nil || rules.ValidateCombatModifierAbsence(prepared.CombatModifierAbsence) != nil {
+		if actual.CombatModifierAbsence == nil || rules.ValidateCombatModifierAbsence(actual.CombatModifierAbsence) != nil {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
-		for _, file := range prepared.CombatModifierAbsence.Files {
+		for _, file := range actual.CombatModifierAbsence.Files {
 			if strings.Contains(strings.ToLower(file.Source), "beginturnallcities") {
 				return ErrNativeSourceTurnCallbacksUnavailable
 			}
 		}
-		ready, err := nativeGaiaCanStartCountdown(owned, actor, &prepared)
+		ready, err := nativeGaiaCanStartCountdown(*owned, actor, actual)
 		if err != nil {
 			return err
 		}
@@ -159,11 +115,11 @@ func (s *nativeSourceResolutionSession) runAllCitiesEvent(read callbackInputRead
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
 	}
-	nation := nationForID(&owned, nationForPlayer(owned, actor))
+	nation := nationForID(owned, nationForPlayer(*owned, actor))
 	if nation == nil || nation.NativeEconomy == nil {
 		return ErrNativeEconomyUnavailable
 	}
-	if err := validateNativeNationEconomy(owned, *nation, &prepared); err != nil {
+	if err := validateNativeNationEconomy(*owned, *nation, actual); err != nil {
 		return err
 	}
 	if nation.NativeEconomy.CapitalIdentity == nil {
@@ -176,10 +132,10 @@ func (s *nativeSourceResolutionSession) runAllCitiesEvent(read callbackInputRead
 	// Source's function-local static `dead` list is never read or appended by any
 	// other statement; clearing that empty private list has no canonical effect.
 	nation.NativeEconomy.AllCities = &NativeAllCitiesState{Version: NativeAllCitiesStateVersion, Begin: ref}
-	if err := SetNativeEconomyPlayerGoldSavings(s.ctx, &owned, ref); err != nil {
+	if err := SetNativeEconomyPlayerGoldSavings(s.ctx, owned, ref); err != nil {
 		return err
 	}
-	if err := BeginNativeReadiness(&owned, actor); err != nil {
+	if err := BeginNativeReadiness(owned, actor); err != nil {
 		return err
 	}
 	// The context builder only prepares indexes and refreshes weighted capital
@@ -187,29 +143,15 @@ func (s *nativeSourceResolutionSession) runAllCitiesEvent(read callbackInputRead
 	// pointer. No production/support/growth/year phase is invoked here. A known
 	// null capital preserves old costs exactly, as the source conditional does.
 	if nation.NativeEconomy.CapitalIdentity.CityID != "" {
-		if _, err := newNativeAnnualContext(s.ctx, &owned, &prepared, actor); err != nil {
+		if _, err := newNativeAnnualContext(s.ctx, owned, actual, actor); err != nil {
 			return err
 		}
 	}
 	if err := trial.finishCurrentSourceEvent(); err != nil {
 		return err
 	}
-	if err := validateNativeAllCitiesState(owned, *nationForID(&owned, nationForPlayer(owned, actor)), &prepared); err != nil {
+	if err := validateNativeAllCitiesState(*owned, *nationForID(owned, nationForPlayer(*owned, actor)), actual); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
-		return err
-	}
-	if err := s.checkRoots(); err != nil {
-		return err
-	}
-	same, err := baseline.matches(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	if s.actor != actor || !same || !reflect.DeepEqual(prepared, *s.runtime) || !reflect.DeepEqual(privateBefore.AIObservationTrace, s.state.AIObservationTrace) || s.state.NativePhysicalOrderError != nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	*s.state = owned
 	return nil
 }

@@ -90,16 +90,15 @@ func (s *nativeSourceResolutionSession) runValidatedFIFOHandler(kind NativeSourc
 		return true, s.runEmptyLegacyAgreementsEvent(read)
 	case NativeSourceCallbackBeginSupport:
 		return true, s.runSupportEvent(read)
+	case NativeSourceCallbackBeginAllCities, NativeSourceCallbackCityPreProduction, NativeSourceCallbackBeginProduction:
+		if uninterrupted {
+			return true, s.runEconomyCallbacks(kind, read)
+		}
+		return true, s.runEconomyCallback(kind, read, nil)
 	case NativeSourceCallbackCityBegin:
 		return true, s.runCityBeginEvent(read)
 	case NativeSourceCallbackBuildFront:
 		return true, s.runUnfundedOrEmptyBuildFrontEvent(read)
-	case NativeSourceCallbackBeginProduction:
-		return true, s.runProductionEvent(read)
-	case NativeSourceCallbackCityPreProduction:
-		return true, s.runCityPreProductionEvent(read)
-	case NativeSourceCallbackBeginAllCities:
-		return true, s.runAllCitiesEvent(read)
 	case NativeSourceCallbackKillTile, NativeSourceCallbackResetMovement:
 		return true, s.runPhysicalEvent()
 	case NativeSourceCallbackMotivationFearPollution:

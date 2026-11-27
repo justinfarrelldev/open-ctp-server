@@ -7,6 +7,13 @@ import (
 	"math"
 )
 
+type productionWriteScope uint8
+
+const (
+	productionOwnsWorld productionWriteScope = iota
+	productionOwnsEconomy
+)
+
 func nativeReadinessIntegerCost(cost float64, epsilon bool) (int, error) {
 	if epsilon {
 		cost += .0000001
@@ -32,7 +39,7 @@ func killNativeReadinessOverBudget(ctx context.Context, state *State, actor stri
 	if err != nil {
 		return err
 	}
-	if err := killNativeReadinessOverBudgetInTrial(ctx, &next, actor, budget, runtime); err != nil {
+	if err := killNativeReadinessOverBudgetInTrial(ctx, &next, actor, budget, runtime, productionOwnsWorld); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
@@ -44,7 +51,7 @@ func killNativeReadinessOverBudget(ctx context.Context, state *State, actor stri
 	*state = next
 	return nil
 }
-func killNativeReadinessOverBudgetInTrial(ctx context.Context, state *State, actor string, budget int, runtime *rules.RuntimeRules) error {
+func killNativeReadinessOverBudgetInTrial(ctx context.Context, state *State, actor string, budget int, runtime *rules.RuntimeRules, scope productionWriteScope) error {
 	ledger, p, _, err := nativeMaterialForActor(*state, actor)
 	if err != nil {
 		return err
@@ -58,6 +65,11 @@ func killNativeReadinessOverBudgetInTrial(ctx context.Context, state *State, act
 	}
 	if cost <= budget {
 		return ctx.Err()
+	}
+	// The economy savepoint excludes physical departures. Discard it and
+	// replay the entered event with full ownership before touching that graph.
+	if scope == productionOwnsEconomy {
+		return errEconomyPhysicalWrite
 	}
 	armies, err := SourceActorArmyRoster(*state, actor)
 	if err != nil {
@@ -147,7 +159,7 @@ func killNativeReadinessOverBudgetInTrial(ctx context.Context, state *State, act
 	}
 	return nil
 }
-func applyNativeReadinessSupport(ctx context.Context, state *State, actor string, ids []string, runtime *rules.RuntimeRules) error {
+func applyNativeReadinessSupport(ctx context.Context, state *State, actor string, ids []string, runtime *rules.RuntimeRules, scope productionWriteScope) error {
 	ledger, _, _, err := nativeMaterialForActor(*state, actor)
 	if err != nil {
 		return err
@@ -191,7 +203,7 @@ func applyNativeReadinessSupport(ctx context.Context, state *State, actor string
 		if budget < math.MinInt32 || budget > math.MaxInt32 {
 			return fmt.Errorf("native readiness total budget overflow")
 		}
-		if err := killNativeReadinessOverBudgetInTrial(ctx, state, actor, int(budget), runtime); err != nil {
+		if err := killNativeReadinessOverBudgetInTrial(ctx, state, actor, int(budget), runtime, scope); err != nil {
 			return err
 		}
 	}

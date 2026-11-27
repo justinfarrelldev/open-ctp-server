@@ -3,7 +3,6 @@ package engine
 import (
 	"fmt"
 	"math"
-	"reflect"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
@@ -65,41 +64,8 @@ func nativeProductionScriptsKnownAbsent(r *rules.RuntimeRules) bool {
 
 // Player.cpp2091–2191, actual owned city order. Pay the readiness ledger
 // from production including franchise income before cities spend the balance.
-func (s *nativeSourceResolutionSession) runProductionEvent(read callbackInputRead) error {
-	if s == nil || s.state == nil || s.runtime == nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	baseline, err := captureGuardedWorld(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	if s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	var privateBefore State
-	copyAIObservationTrace(&privateBefore, *s.state)
-	copied, err := copyJSONValue(reflect.ValueOf(*s.state))
-	if err != nil {
-		return err
-	}
-	owned := copied.Interface().(State)
-	copyAIObservationTrace(&owned, *s.state)
-	actual, err := runtimeRulesForState(owned)
-	if err != nil {
-		return err
-	}
-	if actual == nil || !reflect.DeepEqual(*actual, *s.runtime) {
-		return ErrNativeSourceFrameUnavailable
-	}
-	trial := *s
-	trial.state, trial.runtime = &owned, actual
-	actor := s.actor
-	if err := s.check(); err != nil {
-		return err
-	}
-	if !s.processing || s.actor != actor || s.state.NativePhysicalOrderError != nil {
-		return ErrNativeSourceFrameUnavailable
-	}
+func (s *nativeSourceResolutionSession) productionInTrial(trial *nativeSourceResolutionSession, read callbackInputRead, scope productionWriteScope) error {
+	owned, actual, actor := trial.state, trial.runtime, trial.actor
 	if owned.NativeSourceTurn == nil || owned.NativeSourceTurn.Events == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -107,7 +73,7 @@ func (s *nativeSourceResolutionSession) runProductionEvent(read callbackInputRea
 	if event == nil || event.Kind != NativeSourceEventBeginProduction || event.Actor != actor || owned.NativeSourceTurn.Events.SelectedActor != actor || owned.NativeSourceTurn.Events.Pause != "" {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(owned, actor, NativeSourceCallbackBeginProduction)
+	ref, err := CurrentNativeSourceCallbackReference(*owned, actor, NativeSourceCallbackBeginProduction)
 	if err != nil {
 		return err
 	}
@@ -117,27 +83,27 @@ func (s *nativeSourceResolutionSession) runProductionEvent(read callbackInputRea
 	if !nativeProductionScriptsKnownAbsent(actual) {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	ids, err := nativePipelineCityOrder(owned, actor)
+	ids, err := nativePipelineCityOrder(*owned, actor)
 	if err != nil {
 		return err
 	}
 	if len(ids) != 0 {
-		if err := collectNativeSourceProduction(s.ctx, &owned, actual, actor, ref, ids); err != nil {
+		if err := collectNativeSourceProduction(s.ctx, owned, actual, actor, ref, ids, scope); err != nil {
 			return err
 		}
 	}
 	if len(ids) == 0 {
-		nation := nationForID(&owned, nationForPlayer(owned, actor))
+		nation := nationForID(owned, nationForPlayer(*owned, actor))
 		if nation == nil || nation.NativeEconomy == nil || nation.NativeEconomy.CapitalIdentity == nil {
 			return ErrNativeEconomyUnavailable
 		}
-		if err := validateNativePlayerCapital(owned, *nation, actual); err != nil {
+		if err := validateNativePlayerCapital(*owned, *nation, actual); err != nil {
 			return err
 		}
 		if nation.FranchiseProduction < 0 || nation.FranchiseProduction > math.MaxInt32 || nation.PublicWorks < 0 || nation.PublicWorks > math.MaxInt32 {
 			return ErrNativeEconomyUnavailable
 		}
-		if err := applyNativeReadinessSupport(s.ctx, &owned, actor, nil, actual); err != nil {
+		if err := applyNativeReadinessSupport(s.ctx, owned, actor, nil, actual, scope); err != nil {
 			return err
 		}
 		if nation.PublicWorks > math.MaxInt32 {
@@ -146,26 +112,12 @@ func (s *nativeSourceResolutionSession) runProductionEvent(read callbackInputRea
 		nation.FranchiseProduction = 0
 		nation.NativeEconomy.SourceProduction = &NativeSourceProductionState{Version: NativeSourceProductionVersion, TotalProduction: 0, Callback: ref}
 	}
-	nation := nationForID(&owned, nationForPlayer(owned, actor))
+	nation := nationForID(owned, nationForPlayer(*owned, actor))
 	if err := trial.finishCurrentSourceEvent(); err != nil {
 		return err
 	}
-	if err := validateNativeSourceProduction(owned, *nation, actual); err != nil {
+	if err := validateNativeSourceProduction(*owned, *nation, actual); err != nil {
 		return err
 	}
-	if err := s.ctx.Err(); err != nil {
-		return err
-	}
-	if err := s.checkRoots(); err != nil {
-		return err
-	}
-	same, err := baseline.matches(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	if actor != s.actor || !same || !reflect.DeepEqual(*actual, *s.runtime) || !reflect.DeepEqual(privateBefore.AIObservationTrace, s.state.AIObservationTrace) || s.state.NativePhysicalOrderError != nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	*s.state = owned
 	return nil
 }

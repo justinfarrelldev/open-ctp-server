@@ -72,6 +72,10 @@ func (c *nativeAnnualContext) prepareProduction(ids []string) error {
 // source event has ALREADY run every first-pass city callback; never rerun those
 // or start a second income/year context here.
 func (c *nativeAnnualContext) collectProductionAndPay(ids []string) error {
+	return c.collectProductionAndPayWithScope(ids, productionOwnsWorld)
+}
+
+func (c *nativeAnnualContext) collectProductionAndPayWithScope(ids []string, scope productionWriteScope) error {
 	if c.production == nil {
 		c.production = map[string]NativeCityEconomicResult{}
 	} else {
@@ -125,7 +129,7 @@ func (c *nativeAnnualContext) collectProductionAndPay(ids []string) error {
 		if c.actor == "" {
 			return fmt.Errorf("native retained readiness requires actual own player callback")
 		}
-		if err := applyNativeReadinessSupport(c.ctx, c.state, c.actor, ids, c.inspector.runtime); err != nil {
+		if err := applyNativeReadinessSupport(c.ctx, c.state, c.actor, ids, c.inspector.runtime, scope); err != nil {
 			return err
 		}
 	} else {

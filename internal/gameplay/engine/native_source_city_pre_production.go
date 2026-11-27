@@ -2,7 +2,6 @@ package engine
 
 import (
 	"fmt"
-	"reflect"
 	"strings"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -73,41 +72,8 @@ func nativeCityPreProductionScriptsKnownAbsent(r *rules.RuntimeRules) bool {
 
 // CityEvent.cpp119–129. Only genuine private dispatch owns execution. Current
 // owner is resolved at execution, not relabelled from the producer's actor.
-func (s *nativeSourceResolutionSession) runCityPreProductionEvent(read callbackInputRead) error {
-	if s == nil || s.state == nil || s.runtime == nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	baseline, err := captureGuardedWorld(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	if s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	var privateBefore State
-	copyAIObservationTrace(&privateBefore, *s.state)
-	copied, err := copyJSONValue(reflect.ValueOf(*s.state))
-	if err != nil {
-		return err
-	}
-	owned := copied.Interface().(State)
-	copyAIObservationTrace(&owned, *s.state)
-	actual, err := runtimeRulesForState(owned)
-	if err != nil {
-		return err
-	}
-	if actual == nil || !reflect.DeepEqual(*actual, *s.runtime) {
-		return ErrNativeSourceFrameUnavailable
-	}
-	trial := *s
-	trial.state, trial.runtime = &owned, actual
-	actor := s.actor
-	if err := s.check(); err != nil {
-		return err
-	}
-	if !s.processing || s.actor != actor || s.state.NativePhysicalOrderError != nil {
-		return ErrNativeSourceFrameUnavailable
-	}
+func (s *nativeSourceResolutionSession) cityPreProductionInTrial(trial *nativeSourceResolutionSession, read callbackInputRead) error {
+	owned, actual, actor := trial.state, trial.runtime, trial.actor
 	if owned.NativeSourceTurn == nil || owned.NativeSourceTurn.Events == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -115,7 +81,7 @@ func (s *nativeSourceResolutionSession) runCityPreProductionEvent(read callbackI
 	if event == nil || event.Kind != NativeSourceEventCityPreProduction || event.SubjectID == "" || event.Actor != actor || owned.NativeSourceTurn.Events.SelectedActor != actor || owned.NativeSourceTurn.Events.Pause != "" {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(owned, actor, NativeSourceCallbackCityPreProduction)
+	ref, err := CurrentNativeSourceCallbackReference(*owned, actor, NativeSourceCallbackCityPreProduction)
 	if err != nil {
 		return err
 	}
@@ -125,25 +91,25 @@ func (s *nativeSourceResolutionSession) runCityPreProductionEvent(read callbackI
 	if !nativeCityPreProductionScriptsKnownAbsent(actual) {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	city, exists := cityByID(owned, event.SubjectID)
+	city, exists := cityByID(*owned, event.SubjectID)
 	if exists {
 		if city.NativeEconomy == nil {
 			return ErrNativeEconomyUnavailable
 		}
-		if err := validateNativeCityEconomy(owned, *city, actual); err != nil {
+		if err := validateNativeCityEconomy(*owned, *city, actual); err != nil {
 			return err
 		}
 		if city.NativeEconomy.SourcePreProduction != nil && city.NativeEconomy.SourcePreProduction.Callback == ref {
 			return fmt.Errorf("source city first pass already executed")
 		}
-		inspector, err := newNativeEconomicInspectorContext(s.ctx, owned, actual, nil)
+		inspector, err := newNativeEconomicInspectorContext(s.ctx, *owned, actual, nil)
 		if err != nil {
 			return err
 		}
-		if err := refreshNativePipelineHappiness(&owned, inspector, city, true); err != nil {
+		if err := refreshNativePipelineHappiness(owned, inspector, city, true); err != nil {
 			return err
 		}
-		if err := rollNativeCityRiot(&owned, city, actual); err != nil {
+		if err := rollNativeCityRiot(owned, city, actual); err != nil {
 			return err
 		}
 		// Resolve a pending local uprising as one riot rather than inventing a rebel nation.
@@ -157,23 +123,9 @@ func (s *nativeSourceResolutionSession) runCityPreProductionEvent(read callbackI
 		return err
 	}
 	if exists {
-		if err := validateNativeCityPreProduction(owned, *city, actual); err != nil {
+		if err := validateNativeCityPreProduction(*owned, *city, actual); err != nil {
 			return err
 		}
 	}
-	if err := s.ctx.Err(); err != nil {
-		return err
-	}
-	if err := s.checkRoots(); err != nil {
-		return err
-	}
-	same, err := baseline.matches(*s.state, s.runtime)
-	if err != nil {
-		return err
-	}
-	if actor != s.actor || !same || !reflect.DeepEqual(*actual, *s.runtime) || !reflect.DeepEqual(privateBefore.AIObservationTrace, s.state.AIObservationTrace) || s.state.NativePhysicalOrderError != nil {
-		return ErrNativeSourceFrameUnavailable
-	}
-	*s.state = owned
 	return nil
 }

@@ -136,7 +136,7 @@ func nativeSourceProductionCityInputs(s State, event NativeSourceEvent, r *rules
 	return nil
 }
 
-func collectNativeSourceProduction(ctx context.Context, s *State, r *rules.RuntimeRules, actor string, ref NativeSourceCallbackReference, ids []string) error {
+func collectNativeSourceProduction(ctx context.Context, s *State, r *rules.RuntimeRules, actor string, ref NativeSourceCallbackReference, ids []string, scope productionWriteScope) error {
 	if err := ValidateNativeSourceCallbackReference(*s, ref, NativeSourceCallbackBeginProduction, actor); err != nil {
 		return err
 	}
@@ -171,7 +171,7 @@ func collectNativeSourceProduction(ctx context.Context, s *State, r *rules.Runti
 		return err
 	}
 	c := &nativeAnnualContext{actor: actor, state: s, inspector: inspector, ctx: ctx}
-	if err = c.collectProductionAndPay(ids); err != nil {
+	if err = c.collectProductionAndPayWithScope(ids, scope); err != nil {
 		return err
 	}
 	for _, id := range ids {

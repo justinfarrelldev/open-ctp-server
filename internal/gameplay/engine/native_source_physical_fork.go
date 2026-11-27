@@ -89,6 +89,12 @@ func samePhysicalRemainder(writes physicalEventWrites, a, b State) bool {
 	writes.exchange(&a, physicalWorldRegion{})
 	writes.exchange(&b, physicalWorldRegion{})
 	a.AIObservationTrace, b.AIObservationTrace = nil, nil
+	return sameCodecWorld(a, b)
+}
+
+// Callers remove exactly the roots their savepoint detaches. Compare all
+// remaining fields, including tile pointer contents and signed zeroes.
+func sameCodecWorld(a, b State) bool {
 	if (a.Tiles == nil) != (b.Tiles == nil) || len(a.Tiles) != len(b.Tiles) {
 		return false
 	}
