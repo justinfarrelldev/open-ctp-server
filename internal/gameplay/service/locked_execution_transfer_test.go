@@ -27,14 +27,16 @@ func TestFrontierSliderConsumesPlannedIntentWithoutRechoosing(t *testing.T) {
 	owner := batchowner.Locked()
 	var w engine.LockedActorWriter
 	calls := 0
-	p, err := w.DecideLockedNativeIntent(ctx, owner, f, read, actor, svc.sources, func(in engine.LockedNativeDecisionInput) (engine.LockedNativeIntent, bool, error) {
-		calls++
-		if calls != 1 {
+	p, err := w.DecideLockedNativeIntentWithBinding(ctx, owner, f, read, actor, svc.sources, func(in engine.LockedNativeDecisionInput) (engine.LockedNativeIntent, bool, error) {
+		if in.Callback.Callback == engine.NativeSourceCallbackBeginSliders {
+			calls++
+		}
+		if calls > 1 {
 			t.Fatalf("called chooser again at %v", in.Callback)
 		}
 		return ai.ChooseLockedNativeIntent(in)
-	}, func(ctx context.Context, state engine.State) engine.ProjectedNativePolicy {
-		policy := projectedNativePolicy(ctx, state)
+	}, func(ctx context.Context, binding engine.LockedNativePolicyBinding) engine.ProjectedNativePolicy {
+		policy := projectedNativePolicyForBinding(ctx, binding)
 		return func(actual engine.State, req engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
 			if req.SourceCallback != nil && req.SourceCallback.Callback == engine.NativeSourceCallbackBeginSliders {
 				t.Fatal("exact owned slider intent reached State-taking fallback")

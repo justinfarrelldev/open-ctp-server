@@ -32,10 +32,11 @@ type LockedNativePlan struct {
 	Quiescent *State
 }
 
-// DecideLockedNativeCommand is the built-in gateway's private-root protocol.
+// DecideLockedNativeCommand is the legacy State-taking constructor protocol.
 // With a frontier, transfer its unmodified exclusive ReadOwned result: do not
 // read it again (even on quiescence or failure). With nil frontier the
-// original root stays with the caller. policy is the nonmutating actor chooser.
+// original root stays with the caller. The compatibility constructor receives
+// that raw root; its mutations are visible to submission, never to a snapshot.
 func (w *LockedActorWriter) DecideLockedNativeCommand(ctx context.Context, owner actorbatch.Owner, frontier *BatchStateSnapshot, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy) (LockedNativePlan, error) {
 	return w.decideLockedNativeCommand(ctx, owner, frontier, root, actor, sources, policy, nil, nil)
 }
@@ -66,6 +67,9 @@ func (w *LockedActorWriter) decideLockedNativeCommand(ctx context.Context, owner
 	if w == nil || !owner.IsLocked() || ctx != context.Background() || (policy == nil && boundPolicy == nil) || sources.hasNativePolicyFactory() || sources.VerifyAIEvidence != nil || root.NativeSourcePreflight || root.NativePhysicalOrderError != nil || root.AIObservationTrace != nil || root.Phase.Mode != "sequential" || root.NativeSourceTurn == nil || root.NativeSourceTurn.Events == nil {
 		return LockedNativePlan{}, ErrNativeSourceFrameUnavailable
 	}
+	if policy != nil {
+		return decideCompatibilityNativeCommand(ctx, root, actor, sources, policy, chooser)
+	}
 	sources.actorWriter = w
 	p := &NativeCommandPrefix{owned: true}
 	var fork *lockedPlanningFork
@@ -75,7 +79,7 @@ func (w *LockedActorWriter) decideLockedNativeCommand(ctx context.Context, owner
 	}
 	route := newLockedNativeIntentRoute(root, actor, chooser, nil)
 	sources.lockedNativeIntent = route
-	next, cmd, err := prepareNativeParticipantSource(ctx, root, actor, lockedNativePolicyAdapter(ctx, root, actor, policy, boundPolicy).Sources(sources), p, fork)
+	next, cmd, err := prepareNativeParticipantSource(ctx, root, actor, boundNativePolicy(ctx, root, actor, boundPolicy).Sources(sources), p, fork)
 	if err != nil {
 		return LockedNativePlan{}, err
 	}
@@ -86,13 +90,7 @@ func (w *LockedActorWriter) decideLockedNativeCommand(ctx context.Context, owner
 		p, chooser, w = nil, nil, nil
 	}
 	if cmd == nil {
-		if route.escaped {
-			next, err = copyLockedFallbackRoot(next)
-			if err != nil {
-				return LockedNativePlan{}, err
-			}
-		}
-		return LockedNativePlan{Quiescent: &next}, nil
+		return lockedQuiescentPlan(next, route.escaped)
 	}
 	// The matching transfer was marked by the dispatcher before its chooser.
 	if p != nil && (p.positiveMatchingPolicy || sameDecisionEvent(root, next, cmd.Type)) {
@@ -101,7 +99,49 @@ func (w *LockedActorWriter) decideLockedNativeCommand(ctx context.Context, owner
 	} else {
 		p = nil
 	}
-	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{frontier: frontier, root: root, actor: actor, policy: policy, boundPolicy: boundPolicy, prefix: p, writer: w, intent: chooser, used: new(atomic.Bool)}}, nil
+	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{frontier: frontier, root: root, actor: actor, boundPolicy: boundPolicy, prefix: p, writer: w, intent: chooser, used: new(atomic.Bool)}}, nil
+}
+
+func decideCompatibilityNativeCommand(ctx context.Context, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy, chooser LockedNativeIntentChooser) (LockedNativePlan, error) {
+	// An unrestricted constructor can inspect or retain any alias in the raw
+	// root. Never replace it with snapshot storage or share its trial.
+	route := newLockedNativeIntentRoute(root, actor, chooser, nil)
+	sources.lockedNativeIntent = route
+	// Preserve the legacy eager constructor when no intent chooser was supplied.
+	// With a chooser, construct only at an actual fallback, on either leg.
+	if chooser != nil {
+		constructor := policy
+		policy = func(ctx context.Context, raw State) ProjectedNativePolicy {
+			return lazyNativePolicy(func() ProjectedNativePolicy { return constructor(ctx, raw) })
+		}
+	}
+	projected := policy(ctx, root)
+	if projected != nil {
+		sources = projected.Sources(sources)
+	}
+	next, cmd, err := PrepareNativeParticipantSource(ctx, root, actor, sources)
+	if err != nil {
+		return LockedNativePlan{}, err
+	}
+	if cmd == nil {
+		return lockedQuiescentPlan(next, route.escaped)
+	}
+	if route.escaped {
+		chooser = nil
+	}
+	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{root: root, policy: policy, intent: chooser, actor: actor, used: new(atomic.Bool)}}, nil
+}
+
+func lockedQuiescentPlan(next State, escaped bool) (LockedNativePlan, error) {
+	if escaped {
+		// Only the durable projection leaves planning, not the factory's writer.
+		detached, err := copyOwnedStateFields(next)
+		if err != nil {
+			return LockedNativePlan{}, err
+		}
+		next = detached
+	}
+	return LockedNativePlan{Quiescent: &next}, nil
 }
 
 // No change of FIFO event or command-sensitive BeginSales drain is allowed.
@@ -185,29 +225,25 @@ func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner
 	if sources.hasNativePolicyFactory() {
 		return ApplyContext(ctx, root, cmd, pin, sources)
 	}
-	if ctx == context.Background() {
-		sources.actorWriter = writer
-	}
-	chooser := lockedNativePolicyAdapter(ctx, root, actor, policy, boundPolicy)
-	// Legacy/non-source internal decisions have no State-taking source
-	// dispatcher. Retain their original nil-factory behavior.
-	if root.NativeSourceTurn == nil && policy != nil {
-		raw, err := copyLockedFallbackRoot(root)
-		if err != nil {
-			return State{}, nil, Result{}, err
-		}
-		chooser = policy(ctx, raw)
-	}
-	if p != nil {
-		chooser = p.checkedOfferOrPolicy(chooser)
-	}
-	if chooser != nil {
+	if policy != nil {
 		if !sameFog || !owner.IsLocked() || ctx != context.Background() {
 			intent = nil
 		}
-		sources.lockedNativeIntent = newLockedNativeIntentRoute(root, cmd.ActorPlayerID, intent, p)
+		sources.lockedNativeIntent = newLockedNativeIntentRoute(root, actor, intent, nil)
+		return ApplyProjectedNativeCommand(ctx, root, cmd, pin, sources, nil, policy(ctx, root))
 	}
-	if owner.IsLocked() && ctx == context.Background() && chooser != nil {
+	if ctx == context.Background() {
+		sources.actorWriter = writer
+	}
+	chooser := boundNativePolicy(ctx, root, actor, boundPolicy)
+	if p != nil {
+		chooser = p.checkedOfferOrPolicy(chooser)
+	}
+	if !sameFog || !owner.IsLocked() || ctx != context.Background() {
+		intent = nil
+	}
+	sources.lockedNativeIntent = newLockedNativeIntentRoute(root, cmd.ActorPlayerID, intent, p)
+	if owner.IsLocked() && ctx == context.Background() {
 		admission := unchangedLockedRoot
 		if !sameFog {
 			admission = changedLockedRoot
@@ -220,26 +256,20 @@ func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner
 	return ApplyProjectedNativeCommand(ctx, root, cmd, pin, sources, p, chooser)
 }
 
-// Do not lend the original root to the fallback adapter until an unsupported
-// request actually takes that route. The detached chooser never needs it.
-func lockedNativePolicyAdapter(ctx context.Context, root State, actor string, fallback func(context.Context, State) ProjectedNativePolicy, bound LockedNativePolicyAdapter) ProjectedNativePolicy {
-	var legacy ProjectedNativePolicy
+func boundNativePolicy(ctx context.Context, root State, actor string, constructor LockedNativePolicyAdapter) ProjectedNativePolicy {
+	return lazyNativePolicy(func() ProjectedNativePolicy { return constructor(ctx, lockedNativePolicyBinding(root, actor)) })
+}
+
+func lazyNativePolicy(construct func() ProjectedNativePolicy) ProjectedNativePolicy {
+	var policy ProjectedNativePolicy
 	return func(actual State, request NativeParticipantProgressRequest) (*NativePolicyFactoryResult, error) {
-		if legacy == nil {
-			if bound != nil {
-				legacy = bound(ctx, lockedNativePolicyBinding(root, actor))
-			} else {
-				raw, err := copyLockedFallbackRoot(root)
-				if err != nil {
-					return nil, err
-				}
-				legacy = fallback(ctx, raw)
-			}
-			if legacy == nil {
+		if policy == nil {
+			policy = construct()
+			if policy == nil {
 				return nil, ErrNativeSourceTurnCallbacksUnavailable
 			}
 		}
-		return legacy(actual, request)
+		return policy(actual, request)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
@@ -192,54 +193,117 @@ func TestLockedNativeIntentDropsOfferAfterFogChangeOrUnrestrictedVerifier(t *tes
 	}
 }
 
+func TestLockedNativeCompatibilityConstructorReceivesOwnedRoot(t *testing.T) {
+	for _, tc := range []string{"overlapping slices", "interior pointer", "local monotonic timestamp"} {
+		t.Run(tc, func(t *testing.T) {
+			root := nativeSliderFixture(t)
+			city, nation := &root.Cities[0], &root.Nations[0]
+			stamp := time.Now()
+			switch tc {
+			case "overlapping slices":
+				ids := []string{"t0", "good"}
+				city.WorkedTileIDs, city.Goods = ids[:1], ids[1:]
+			case "interior pointer":
+				nation.Workday = &nation.PublicWorks
+			case "local monotonic timestamp":
+				root.Audit.UpdatedAt = stamp
+			}
+			actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
+			var writer engine.LockedActorWriter
+			calls := 0
+			plan, err := writer.DecideLockedNativeCommand(context.Background(), batchowner.Locked(), nil, root, actor, engine.Sources{}, func(ctx context.Context, raw engine.State) engine.ProjectedNativePolicy {
+				calls++
+				switch tc {
+				case "overlapping slices":
+					c := &raw.Cities[0]
+					c.WorkedTileIDs[:2][1] = "changed"
+					if c.Goods[0] != "changed" || city.Goods[0] != "changed" {
+						t.Fatal("constructor lost overlapping backing region")
+					}
+				case "interior pointer":
+					n := &raw.Nations[0]
+					if n.Workday != &n.PublicWorks || n.Workday != &nation.PublicWorks {
+						t.Fatal("constructor lost interior pointer")
+					}
+				case "local monotonic timestamp":
+					if raw.Audit.UpdatedAt != stamp {
+						t.Fatal("constructor timestamp changed")
+					}
+				}
+				return projectedNativePolicy(ctx, raw)
+			})
+			if err != nil || calls != 1 || plan.Command == nil {
+				t.Fatalf("calls=%d err=%v", calls, err)
+			}
+		})
+	}
+}
+
 func TestLockedNativeFallbackCannotMutateFrontierRootOrReuseEscapedTrial(t *testing.T) {
-	ctx := context.Background()
-	root := nativeSliderFixture(t)
-	actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
-	name := root.Cities[0].Name
-	frontier, err := engine.PrepareBatchStateSnapshot(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := frontier.ReadOwned()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var writer engine.LockedActorWriter
-	var planned engine.State
-	var chooserCalls, fallbackCalls int
-	choose := func(engine.LockedNativeDecisionInput) (engine.LockedNativeIntent, bool, error) {
-		chooserCalls++
-		return engine.LockedNativeIntent{}, false, nil
-	}
-	fallback := func(ctx context.Context, original engine.State) engine.ProjectedNativePolicy {
-		original.Cities[0].Name = "constructor mutation"
-		policy := projectedNativePolicy(ctx, original)
-		return func(actual engine.State, req engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
-			if req.SourceCallback.Callback == engine.NativeSourceCallbackBeginSliders {
-				fallbackCalls++
-				if req.IsNativeSourceReadPlan() {
-					planned = actual
-					actual.Cities[0].Name = "planning factory mutation"
-				} else if actual.Cities[0].Name != name {
-					t.Fatalf("submission reused escaped writer: %q", actual.Cities[0].Name)
+	for _, route := range []string{"compatibility", "binding"} {
+		t.Run(route, func(t *testing.T) {
+			ctx := context.Background()
+			root := nativeSliderFixture(t)
+			actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
+			name := root.Cities[0].Name
+			frontier, err := engine.PrepareBatchStateSnapshot(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := frontier.ReadOwned()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var writer engine.LockedActorWriter
+			var planned engine.State
+			var chooserCalls, fallbackCalls int
+			choose := func(engine.LockedNativeDecisionInput) (engine.LockedNativeIntent, bool, error) {
+				chooserCalls++
+				return engine.LockedNativeIntent{}, false, nil
+			}
+			submissionName := name
+			wrap := func(policy engine.ProjectedNativePolicy) engine.ProjectedNativePolicy {
+				return func(actual engine.State, req engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+					if req.SourceCallback.Callback == engine.NativeSourceCallbackBeginSliders {
+						fallbackCalls++
+						if req.IsNativeSourceReadPlan() {
+							planned = actual
+							actual.Cities[0].Name = "planning factory mutation"
+						} else if actual.Cities[0].Name != submissionName {
+							t.Fatalf("submission reused escaped writer: %q", actual.Cities[0].Name)
+						}
+					}
+					return policy(actual, req)
 				}
 			}
-			return policy(actual, req)
-		}
-	}
-	p, err := writer.DecideLockedNativeIntent(ctx, batchowner.Locked(), frontier, raw, actor, engine.Sources{}, choose, fallback)
-	if err != nil || p.Command == nil || chooserCalls != 1 {
-		t.Fatalf("plan %v, chooser %d", err, chooserCalls)
-	}
-	got, err := frontier.ReadOwned()
-	if err != nil || got.Cities[0].Name != name {
-		t.Fatalf("constructor mutated snapshot: %q / %v", got.Cities[0].Name, err)
-	}
-	planned.Cities[0].Name = "retained trial mutation"
-	svc, _ := newMockService(t)
-	if _, _, _, err := p.Decision.ApplyLocked(ctx, batchowner.Locked(), raw.Fog, *p.Command, raw.Rules, svc.sources, nil); err != nil || chooserCalls != 1 || fallbackCalls != 2 {
-		t.Fatalf("execution err=%v chooser=%d factory=%d", err, chooserCalls, fallbackCalls)
+			fog, pin := raw.Fog, raw.Rules
+			var p engine.LockedNativePlan
+			if route == "compatibility" {
+				submissionName = "constructor mutation"
+				p, err = writer.DecideLockedNativeIntent(ctx, batchowner.Locked(), frontier, raw, actor, engine.Sources{}, choose, func(ctx context.Context, original engine.State) engine.ProjectedNativePolicy {
+					if fallbackCalls == 0 {
+						original.Cities[0].Name = submissionName
+					}
+					return wrap(projectedNativePolicy(ctx, original))
+				})
+			} else {
+				p, err = writer.DecideLockedNativeIntentWithBinding(ctx, batchowner.Locked(), frontier, raw, actor, engine.Sources{}, choose, func(ctx context.Context, binding engine.LockedNativePolicyBinding) engine.ProjectedNativePolicy {
+					return wrap(projectedNativePolicyForBinding(ctx, binding))
+				})
+			}
+			if err != nil || p.Command == nil || chooserCalls != 1 {
+				t.Fatalf("plan %v, chooser %d", err, chooserCalls)
+			}
+			got, err := frontier.ReadOwned()
+			if err != nil || got.Cities[0].Name != name {
+				t.Fatalf("constructor mutated snapshot: %q / %v", got.Cities[0].Name, err)
+			}
+			planned.Cities[0].Name = "retained trial mutation"
+			svc, _ := newMockService(t)
+			if _, _, _, err := p.Decision.ApplyLocked(ctx, batchowner.Locked(), fog, *p.Command, pin, svc.sources, nil); err != nil || chooserCalls != 1 || fallbackCalls != 2 {
+				t.Fatalf("execution err=%v chooser=%d factory=%d", err, chooserCalls, fallbackCalls)
+			}
+		})
 	}
 }
 
