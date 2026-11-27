@@ -163,10 +163,12 @@ func nativeSourceExplorePrepared(ctx context.Context, route *preparedMovementRou
 		prepared.order, prepared.path = probe, nil
 		// Indexed handles are unique and currently visible; no borrowed poll
 		// can change the mover or this observation between candidate probes.
-		// Keep the complete search for each target, but not the table rebuild.
+		// Fall back to A* whenever the direct leg is not proven optimal.
 		var first Tile
 		var ready bool
-		if indexed {
+		if indexed && prepared.directExploreNeighbor(inputs, candidate) {
+			first, ready = candidate, true
+		} else if indexed {
 			first, ready = prepared.searchWithInputs(inputs, candidate.ID)
 		} else {
 			first, ready = prepared.search()
@@ -211,6 +213,27 @@ func nativeSourceExplorePrepared(ctx context.Context, route *preparedMovementRou
 		return Tile{}, false, err
 	}
 	return step, admitted, ctx.Err()
+}
+
+// Called only for an indexed visible neighbor on this uninterrupted search.
+// For direction-independent entry prices, every route into the candidate pays
+// the same last edge. Any detour also pays at least one positive edge. The
+// direct edge therefore wins without an A* tie; recheck its actual legality
+// just as searchWithInputs does when expanding the origin (no origin ZOC).
+// This proves only the first leg; the caller still checks current allowance.
+func (p *preparedMovementRoute) directExploreNeighbor(inputs routeSearchInputs, to Tile) bool {
+	from, originKnown := inputs.tiles[p.order.TileID]
+	cost, priced := inputs.costs[to.ID]
+	if !originKnown || !priced || from.ID == "" || to.ID == "" || inputs.minimum <= 0 || !p.state.adjacent(from, to) {
+		return false
+	}
+	if p.group.pretty && p.runtime.Movement.RetailMovementVersion == 0 {
+		return false // Classic directional discounts need the ordinary search.
+	}
+	if p.avoidForeignTerritory && to.OwnerID != "" && to.OwnerID != p.order.PlayerID {
+		return false
+	}
+	return p.spatial.canEnter(p.known, p.runtime, p.order.PlayerID, p.group.movers, p.group.domains, to) && p.group.possible(p.state, p.runtime, cost)
 }
 
 func nativeExploreStepAllowed(state State, r *rules.RuntimeRules, unit Unit, step Tile) (bool, error) {
