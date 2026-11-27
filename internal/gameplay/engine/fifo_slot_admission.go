@@ -11,7 +11,7 @@ import (
 // their initial births. Do not project the rest of the registry away. Retain
 // current proposal, FIFO, physical and participant checks for any unclassified
 // difference; a normalized Work is dirty even at the same revision.
-func fifoTrialSlotWrites(before, next State) (uint32, bool) {
+func fifoTrialSlotWrites(before, next State, missing uint32) (uint32, bool) {
 	old, h := before.NativeSourceTurn, next.NativeSourceTurn
 	if old == nil || h == nil || old.Scheduler == nil || h.Scheduler == nil || len(old.Scheduler.Slots) != rules.OriginalMaxPlayers || len(h.Scheduler.Slots) != rules.OriginalMaxPlayers || before.NativeSourcePreflight || next.NativeSourcePreflight || before.NativePhysicalOrderError != nil || next.NativePhysicalOrderError != nil {
 		return 0, false
@@ -40,8 +40,11 @@ func fifoTrialSlotWrites(before, next State) (uint32, bool) {
 		return 0, false
 	}
 	dirty, ok := comparedSlotWork(old.Scheduler, h.Scheduler)
+	if !ok {
+		return 0, false
+	}
 	next.NativeSourceTurn = h
-	return dirty | clockDirty | combatCursorSlots(next, changedActors), ok
+	return combatCursorSlots(next, changedActors, dirty|clockDirty|missing), true
 }
 
 func (s *nativeSourceResolutionSession) fifoTrialReference(kind NativeSourceCallbackKind) (NativeSourceCallbackReference, error) {
@@ -86,8 +89,8 @@ func (c *schedulerSlotCertificates) scan(read *participantValidationRead, cursor
 	}
 	state = slotValidationInputs(state)
 	if c.world != nil && rules.EqualRuntimeRules(c.runtime, read.runtime) {
-		if dirty, ok := fifoTrialSlotWrites(*c.world, state); ok {
-			return validateSchedulerWriterSlots(*read.state, read.runtime, dirty|c.missing)
+		if dirty, ok := fifoTrialSlotWrites(*c.world, state, c.missing); ok {
+			return validateSchedulerWriterSlots(*read.state, read.runtime, dirty)
 		}
 	}
 	if err := read.scanClosedDispatchSlots(cursors); err != nil {
@@ -309,7 +312,7 @@ func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) 
 		}
 		registry.Slots[i] = v.Interface().(NativeSourceSchedulerSlot)
 	}
-	if missing, ok := fifoTrialSlotWrites(state, frozen); ok {
+	if missing, ok := fifoTrialSlotWrites(state, frozen, 0); ok {
 		c.world, c.runtime, c.missing = &frozen, pinned, missing
 	}
 }
@@ -329,13 +332,18 @@ func markNationSlots(players []Player, nation string, changed *uint32) {
 // validateAgentDeaths reads the attacking callback's independently validated
 // cursor in addition to the owner's. This includes its TurnFlags and policy
 // history. Do not narrow changes to just the country currently executing.
-func combatCursorSlots(s State, changed uint32) uint32 {
+func combatCursorSlots(s State, changed, dirty uint32) uint32 {
+	dirty |= changed
 	if changed == 0 {
-		return 0
+		return dirty
 	}
-	dirty := changed
 	for i, slot := range s.NativeSourceTurn.Scheduler.Slots {
-		if slot.Work == nil {
+		if dirty&(1<<i) != 0 || slot.Work == nil {
+			continue
+		}
+		// Let ordered slot validation reject oversized history at its usual position.
+		if len(slot.Work.AgentDeaths) > maxNativeSourceGoals {
+			dirty |= 1 << i
 			continue
 		}
 		for _, d := range slot.Work.AgentDeaths {

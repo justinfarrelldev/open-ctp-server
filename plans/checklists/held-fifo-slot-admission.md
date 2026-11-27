@@ -24,3 +24,12 @@ Reproduce from the checkout with `D=$(git rev-parse --path-format=absolute --git
 - `CTP_AI97_FIXTURE="$D/../established-ai" REFUSAL_BASE="$D/../actor-tile-scope-fix/after/pg97-reject" bash "$D/refusal-parity.sh" "$D/refused-$S" prefix reject` (same rejection injector and SQL checks as `tools/verification/native-source-prefix.sh`, without that older lane's prefix-trace assertions).
 
 Root-admission audit (`7d2fc09e`): no new defect found. The earlier sorted-army membership counterexample is covered by `TestPublishedBatchSnapshotRejectsNormalizedArmyMembership`; an unequal normalized image does not inherit the input's admission. No root-admission changes in this lane.
+
+Review `8841d226`:
+
+- [x] Bound the foreign combat cursor dependency scan without changing ordered errors.
+- [x] Certify a valid foreign casualty, change only the attacker's cursor, and compare warm refusal with cold validation.
+
+The classifier skips slots already dirty from changed actors, Work, clock, or a missing certificate. It marks a remaining over-limit history for ordered replay instead of walking it or reporting an error early. `TestCombatCursorSlotsDefersOversizedDeathsInOrder` exercises the exact limit, one over it, and a distinct earlier slot error. The casualty fixture retains a dead new squad before actual removal, matching `Scheduler::Process_Squad_Changes` (retail `scheduler.cpp:364`). Its attacker and owner remain independently valid after the attacker's round changes.
+
+Evidence: `$D/review-8841d226/{red,foreign-red,green}.log`. Before the bound the oversized slot was omitted (`0x1`); with foreign propagation removed the warm reader returned nil while the cold reader refused. Final focused run: `CTP_ESTABLISHED_MOVE_CAPTURE="$D/../established-ai/state97.json" go test -p 3 ./internal/gameplay/engine -run '^Test(CombatCursorSlots|SlotCertificate|FIFOTrialSlots|SlotClock)' -count=1 -v` passed, including the capture-backed control. Export the shared `verification/go-quota/bin` first on `PATH` for every Go invocation.
