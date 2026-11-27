@@ -82,10 +82,25 @@ func TestSchedulerWireMemoStorageBounds(t *testing.T) {
 	}
 }
 
+func resetWireMemoForTest[T any](memo *wireSizeMemo[T]) {
+	memo.mu.Lock()
+	defer memo.mu.Unlock()
+	memo.entries = nil
+	memo.bytes = 0
+}
+
 func TestSchedulerHistoryWirePG97(t *testing.T) {
 	s := capturedBatchState(t)
 	if s.Revision != 97 {
 		t.Fatalf("expected rev97, got %d", s.Revision)
+	}
+	resetWireMemoForTest(&matchingWireSizes)
+	resetWireMemoForTest(&humanWireSizes)
+	resetWireMemoForTest(&remainderWireSizes)
+	// Establish residency through one measured ownership boundary, not as
+	// a side effect of decoding this fixture or an earlier test.
+	if _, err := copyOwnedSourceTurnFields(s.NativeSourceTurn); err != nil {
+		t.Fatal(err)
 	}
 	var rows int
 	for _, slot := range s.NativeSourceTurn.Scheduler.Slots {

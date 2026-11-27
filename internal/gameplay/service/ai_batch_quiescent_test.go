@@ -11,6 +11,12 @@ import (
 )
 
 func TestBatchQuiescentInputTransfersOnlyToObservation(t *testing.T) {
+	t.Run("hit", func(t *testing.T) { checkQuiescentObservation(t, true) })
+	t.Run("miss", func(t *testing.T) { checkQuiescentObservation(t, false) })
+}
+
+func checkQuiescentObservation(t *testing.T, hit bool) {
+	t.Helper()
 	raw, err := os.ReadFile("testdata/native-fiscal-science.json")
 	if err != nil {
 		t.Fatal(err)
@@ -57,6 +63,9 @@ func TestBatchQuiescentInputTransfersOnlyToObservation(t *testing.T) {
 	want, err := controllerInputFromSnapshot(ctx, *b.initialRead.quiescent, game, actor)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !hit {
+		b.initialRead.quiescent = nil
 	}
 	got, err := g.ControllerInput(ctx, game, actor)
 	if err != nil || !reflect.DeepEqual(got.Projection, want.Projection) {
