@@ -52,11 +52,12 @@ These are implementation TODOs. The narrower wins recorded below do not complete
 - [x] Add a deterministic capture-independent slider reset/search factory comparison and fail on an explicitly supplied wrong revision (`c970eecb`; both stages run without environment setup).
 - [x] Share admission and tile inspection from the post-command fog update to receipt projection only. Keep storage independent after the clock callback. Rev97 full validations 12→8; tile-index scans 8→4. See `post-command-observation.md`.
 - [x] Review replacement-fog dependency scope, direct Explore leg proof and participant validation read boundaries. Independent reviews found no authority or privacy defect; default test coverage follow-up below.
-- [ ] Exercise stale scheduler output and warm city receipt rejection in default tests without a PG capture.
+- [x] Exercise stale scheduler output and warm city receipt rejection in default tests without a PG capture. Integrated no-capture tests passed (`e27e2e7b`).
+- [x] Reuse the writer-issued immutable HumanSort checkpoint fragment in snapshot preparation: eight encodes→two on PG97; exact commit/rollback parity, 1,199,705 peak journal payload bytes. Not a general dirty-section journal. See `human-sort-checkpoint-writer.md`.
 - [x] Scope private vision/entrench/empty-army fork writes (`physical-event-write-sets.md`); PG97 four targeted whole-world copies → one, all copies 52→49. No demonstrated speedup; broad writer work remains open.
 - [x] Independently review the physical write-set fork for aliasing, first-error ordering, interrupted/borrowed reads and rollback. Review blocked on a codec error-order test and requested a production handoff control.
 - [ ] Prove hot/cold codec first-error parity with two invalid dirty fields and no write leakage; exercise the actual improvements→vision receipt handoff and ineligible successor fallback.
-- [x] Project only the owning participant and chosen unit identity for the sealed plain matching task. Higher-priority offers, borrowed contexts and failed admission stay on the full projection. Rev99 accepting locked move gives identical full vs narrow decision, ordered events, result and state.
+- [x] Project only the owning participant and chosen unit identity for the sealed plain matching task. Higher-priority offers, borrowed contexts and failed admission stay on the full projection. Rev99 accepting locked move gives identical full vs narrow decision, ordered events, result and state. PG97 four-command replay: full factory projections 12→10, same four SQL tables and rev101 hash; 30.14/30.30 s, no elapsed gain.
 
 `c3fb1b2d` logical trace: 1,854 physical callback entries + 510 carried at verified resumes = 2,364; all 2,575 records, three handoffs and four SQL tables identical. Fresh/race/suite/sparse/vet passed. Next frozen `b6e44cf6` ordinary: 43.582 / 51.080 / 59.618 s, same three handoff hashes. None <500 ms.
 
