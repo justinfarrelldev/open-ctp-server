@@ -10,6 +10,7 @@ import (
 // It carries no validation result and never retains a caller's mutable graph.
 // Its zero value is ready for use by one synchronous command writer.
 type BatchSnapshotSequence struct {
+	rules     *batchRulesWire
 	matching  map[string]matchingWireRow
 	humanSort map[passCheckpoint][]byte
 }
@@ -17,8 +18,10 @@ type BatchSnapshotSequence struct {
 func (s *BatchSnapshotSequence) Prepare(state State) (*BatchStateSnapshot, error) {
 	j := newBatchPassWireJournal(s.matching)
 	j.previousHumanSort = s.humanSort
+	j.rules = s.rules
 	snapshot, err := prepareBatchStateSnapshot(state, j)
 	if err == nil {
+		s.rules = j.rules
 		s.matching = j.next
 		s.humanSort = j.humanSort
 	}
@@ -30,6 +33,7 @@ type matchingWireRow struct {
 	remainder, wire    []byte
 }
 type batchPassWireJournal struct {
+	rules                        *batchRulesWire
 	previous, next               map[string]matchingWireRow
 	previousHumanSort, humanSort map[passCheckpoint][]byte
 	humanSortBytes               int

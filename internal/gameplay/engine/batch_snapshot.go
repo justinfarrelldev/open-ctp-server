@@ -88,7 +88,12 @@ func prepareBatchStateSnapshot(state State, journal *batchPassWireJournal) (*Bat
 			s.fields = append(s.fields, stateparts.Section{Name: "tiles"})
 			continue
 		}
-		raw, err := f.encode(v)
+		var raw []byte
+		if f.name == "rules" && journal != nil {
+			raw, err = journal.encodeRules(f, v)
+		} else {
+			raw, err = f.encode(v)
+		}
 		if err != nil {
 			return nil, err
 		}

@@ -109,11 +109,16 @@ func TestBatchSnapshotSequenceRejectsIntermediate(t *testing.T) {
 func TestCapturedMatchingWireSequence(t *testing.T) {
 	s := capturedBatchState(t)
 	var seq BatchSnapshotSequence
+	var rulesField *batchRulesWire
 	for i := 0; i < 2; i++ {
 		snap, err := seq.Prepare(s)
 		if err != nil {
 			t.Fatal(err)
 		}
+		if seq.rules == nil || (i > 0 && seq.rules != rulesField) {
+			t.Fatal("unchanged canonical rules field not retained across frontiers")
+		}
+		rulesField = seq.rules
 		if len(seq.matching) == 0 {
 			t.Fatal("capture contains no matching records")
 		}
