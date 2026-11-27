@@ -136,10 +136,7 @@ func nativeSourceProductionCityInputs(s State, event NativeSourceEvent, r *rules
 	return nil
 }
 
-func collectNativeSourceProduction(ctx context.Context, s *State, r *rules.RuntimeRules, actor string, ref NativeSourceCallbackReference, ids []string, scope productionWriteScope) error {
-	if err := ValidateNativeSourceCallbackReference(*s, ref, NativeSourceCallbackBeginProduction, actor); err != nil {
-		return err
-	}
+func collectAdmittedNativeSourceProduction(ctx context.Context, s *State, r *rules.RuntimeRules, actor string, ref NativeSourceCallbackReference, ids []string, scope productionWriteScope) error {
 	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Events == nil || s.NativeSourceTurn.Events.Current == nil {
 		return ErrNativeSourceFrameUnavailable
 	}

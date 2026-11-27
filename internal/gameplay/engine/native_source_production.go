@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"math"
 
@@ -88,7 +89,15 @@ func (s *nativeSourceResolutionSession) productionInTrial(trial *nativeSourceRes
 		return err
 	}
 	if len(ids) != 0 {
-		if err := collectNativeSourceProduction(s.ctx, owned, actual, actor, ref, ids, scope); err != nil {
+		// fifoTrialReference admitted this exact trial. The script and city
+		// order reads above do not write it. Keep the second admission at its
+		// original boundary for every borrowed or escaped run.
+		if s.ctx != context.Background() || trial.ctx != context.Background() || !trial.callbackDispatchAdmission().ownsSlotRead() {
+			if err := ValidateNativeSourceCallbackReference(*owned, ref, NativeSourceCallbackBeginProduction, actor); err != nil {
+				return err
+			}
+		}
+		if err := collectAdmittedNativeSourceProduction(s.ctx, owned, actual, actor, ref, ids, scope); err != nil {
 			return err
 		}
 	}

@@ -147,17 +147,20 @@ func SetNativeEconomyPlayerGoldSavings(ctx context.Context, state *State, ref Na
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if _, err := nativeGoldSavingsTarget(*state, ref); err != nil {
+	nation, err := nativeGoldSavingsTarget(*state, ref)
+	if err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	// Context implementations are borrowed code too. Rebind admission and the
-	// current nation AFTER the last callback rather than publishing a stale copy.
-	nation, err := nativeGoldSavingsTarget(*state, ref)
-	if err != nil {
-		return err
+	// Background.Err cannot run code. Every other poll is borrowed: rebind
+	// both the reference and its nation after it, even if it returned nil.
+	if ctx != context.Background() {
+		nation, err = nativeGoldSavingsTarget(*state, ref)
+		if err != nil {
+			return err
+		}
 	}
 	if nation.Gold < 0 || nation.Gold > math.MaxInt32 {
 		return fmt.Errorf("native Gold savings level is negative or exceeds source signed32")
