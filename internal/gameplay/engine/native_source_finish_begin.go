@@ -105,7 +105,7 @@ func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef Nativ
 		if trial.ctx == context.Background() && rules.EqualRuntimeRules(pinned, trial.runtime) {
 			admitted := *trial.state
 			publish = func(world *State, h *NativeSourceTurnState, r *rules.RuntimeRules) error {
-				return publishFIFOHeader(world, h, r, phaseTailDelta(admitted, h))
+				return publishFIFOHeader(world, h, r, 0, phaseTailDelta(admitted, h))
 			}
 		}
 		before := trial.state.NativeSourceTurn.Scheduler

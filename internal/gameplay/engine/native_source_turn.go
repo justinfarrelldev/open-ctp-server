@@ -455,10 +455,7 @@ func enterFrameValidatingCandidate(ctx context.Context, state *State, stage Nati
 	// only its scheduler result, and only for a one-counter header delta.
 	var err error
 	if generationOnlyCallbackAdvance(*state, &next) {
-		err = validateNativeSourceTurnBeforeScheduler(candidate, runtime)
-		if err == nil {
-			err = validateNativeSourceTurnAfterScheduler(candidate, runtime)
-		}
+		err = validateSchedulerWriterCandidate(candidate, runtime, 0, generationDependentSlots(state.NativeSourceTurn))
 	} else {
 		err = check(candidate, runtime)
 	}
@@ -500,7 +497,7 @@ func generationOnlyCallbackAdvance(state State, next *NativeSourceTurnState) boo
 	// actor, entered revision/sequence, and exact event/queue are unchanged.
 	want := *old
 	want.Generation++
-	return want == *next && schedulerHistoryHasOnlyGenerationBounds(state)
+	return want == *next && schedulerFIFOWithoutProposals(state)
 }
 
 // The ordinary resolver's scheduling target is NOT the current source body

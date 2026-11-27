@@ -7,6 +7,11 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
+func fifoEntryDelta(s State, h *NativeSourceTurnState) bool {
+	mask, ok := fifoEntryWriterDelta(s, h)
+	return ok && mask == 0
+}
+
 func TestPrivateFIFOEntryDelta(t *testing.T) {
 	s := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
 	if err := s.appendPrivateTailAndFinish(NativeSourceEvent{Kind: NativeSourceEventFinishBuildPhase, Actor: s.actor}, nil); err != nil {
@@ -185,4 +190,47 @@ func TestAdmittedFIFOEntryWork(t *testing.T) {
 		t.Fatalf("FIFO candidate parity/work: %.0f allocations incremental vs %.0f full", partial, full)
 	}
 	t.Logf("FIFO candidate allocations: %.0f incremental vs %.0f full", partial, full)
+}
+
+func TestFIFOEntryWriterTracksChangedWork(t *testing.T) {
+	s := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
+	if err := s.appendPrivateTailAndFinish(NativeSourceEvent{Kind: NativeSourceEventFinishBuildPhase, Actor: s.actor}, nil); err != nil {
+		t.Fatal(err)
+	}
+	old := *s.state
+	if err := s.beginJustFinishedPrivateEvent(); err != nil {
+		t.Fatal(err)
+	}
+	h := cloneNativeSourceTurn(s.state.NativeSourceTurn)
+	h.Scheduler.Slots[3].Work = nil
+	h.Scheduler.Slots[31].Work.PrunedCounts["corrupt"] = 1
+	if mask, ok := fifoEntryWriterDelta(old, h); !ok || mask != 1<<3|1<<31 {
+		t.Fatalf("got %032b %v", mask, ok)
+	}
+	h.Scheduler.Slots[8].Goals = nil
+	if _, ok := fifoEntryWriterDelta(old, h); ok {
+		t.Fatal("goal image outside work-only delta")
+	}
+}
+
+func TestFIFOEntryChangedWorkChecksBirthsBeforeSlotDiagnostics(t *testing.T) {
+	s := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
+	if err := s.appendPrivateTailAndFinish(NativeSourceEvent{Kind: NativeSourceEventFinishBuildPhase, Actor: s.actor}, nil); err != nil {
+		t.Fatal(err)
+	}
+	old := *s.state
+	if err := s.beginJustFinishedPrivateEvent(); err != nil {
+		t.Fatal(err)
+	}
+	candidate := *s.state
+	h := cloneNativeSourceTurn(candidate.NativeSourceTurn)
+	candidate.NativeSourceTurn = h
+	h.Scheduler.Slots[1].Work.Squads = nil
+	h.Scheduler.Slots[31].Work.SquadBirths = []NativeSourceSquadBirth{{ArmyID: "orphan"}}
+	want := validateNativeSourceTurn(candidate, s.runtime)
+	prior := old.NativeSourceTurn
+	got := publishAdmittedFIFOEntry(&old, h, s.runtime)
+	if want == nil || want.Error() != "current work lost initial constructor coverage" || got == nil || got.Error() != want.Error() || old.NativeSourceTurn != prior {
+		t.Fatalf("cold %v writer %v", want, got)
+	}
 }

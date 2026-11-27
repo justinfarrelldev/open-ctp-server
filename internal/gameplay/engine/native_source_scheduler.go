@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"reflect"
 
 	"slices"
 	"strings"
@@ -105,11 +106,24 @@ func cloneNativeSourceScheduler(p *NativeSourceSchedulerState) *NativeSourceSche
 	if p == nil {
 		return nil
 	}
+	return cloneSchedulerSlots(p, nil)
+}
+
+func clonePositionGoalScheduler(p *NativeSourceSchedulerState, selected int) (*NativeSourceSchedulerState, uint32) {
+	changed := uint32(1) << selected
+	next := cloneSchedulerSlots(p, &changed)
+	return next, changed
+}
+
+func cloneSchedulerSlots(p *NativeSourceSchedulerState, changed *uint32) *NativeSourceSchedulerState {
 	next := *p
 	next.NeededTransport = slices.Clone(p.NeededTransport)
 	next.Slots = slices.Clone(p.Slots)
 	for i := range next.Slots {
 		next.Slots[i] = cloneNativeSourceSchedulerSlot(p.Slots[i])
+		if changed != nil && *changed&(1<<i) == 0 && !reflect.DeepEqual(&next.Slots[i], &p.Slots[i]) {
+			*changed |= 1 << i
+		}
 	}
 	return &next
 }
@@ -166,6 +180,12 @@ func validateNativeSourceSchedulerState(s State, r *rules.RuntimeRules) error {
 }
 
 func (read *participantValidationRead) validateNativeSourceSchedulerState() error {
+	return read.validateSchedulerAfterSlotWrites(nil)
+}
+
+// Only a detached position-goal writer may supply changed slots. In particular
+// lifetime/uniqueness joins still run across every goal row in source order.
+func (read *participantValidationRead) validateSchedulerAfterSlotWrites(changed *uint32) error {
 	s, r := *read.state, read.runtime
 	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Scheduler == nil {
 		return nil
@@ -213,7 +233,13 @@ func (read *participantValidationRead) validateNativeSourceSchedulerState() erro
 			cursors[*i] = read.actors[player.ID]
 		}
 	}
-	if err := read.scanNativeSourceSchedulerWork(&cursors); err != nil {
+	var err error
+	if changed == nil {
+		err = read.scanNativeSourceSchedulerWork(&cursors)
+	} else {
+		err = validateSchedulerWriterSlots(s, r, *changed)
+	}
+	if err != nil {
 		return err
 	}
 	for _, c := range cursors {
@@ -474,7 +500,25 @@ func (s *nativeSourceResolutionSession) appendSourcePositionGoals(read targetCal
 		return err
 	}
 	candidate := *s.state
-	candidate.NativeSourceTurn = cloneNativeSourceTurn(s.state.NativeSourceTurn)
+	var changed *uint32
+	if read.uninterrupted && s.ctx == context.Background() && read.pinned != nil && rules.EqualRuntimeRules(read.pinned, s.runtime) {
+		// The callback admitted exactly this world before target observation.
+		// Its private copy may normalize history even outside the appended slot.
+		prior := s.state.NativeSourceTurn
+		header := cloneSourceTurnWithoutScheduler(prior)
+		before := *prior
+		before.Scheduler = nil
+		var slots uint32
+		header.Scheduler, slots = clonePositionGoalScheduler(prior.Scheduler, *player.NativeIndex)
+		candidate.NativeSourceTurn = header
+		saved := *header
+		saved.Scheduler = nil
+		if reflect.DeepEqual(before, saved) {
+			changed = &slots
+		}
+	} else {
+		candidate.NativeSourceTurn = cloneNativeSourceTurn(s.state.NativeSourceTurn)
+	}
 	registry := candidate.NativeSourceTurn.Scheduler
 	for _, input := range inputs {
 		if err := s.ctx.Err(); err != nil {
@@ -489,7 +533,8 @@ func (s *nativeSourceResolutionSession) appendSourcePositionGoals(read targetCal
 		slot := &registry.Slots[*player.NativeIndex]
 		slot.NewGoals = append(slot.NewGoals, row)
 	}
-	if err := validateNativeSourceSchedulerState(candidate, s.runtime); err != nil {
+	validator := participantValidationRead{state: &candidate, runtime: s.runtime}
+	if err := validator.validateSchedulerAfterSlotWrites(changed); err != nil {
 		return err
 	}
 	if err := s.ctx.Err(); err != nil {

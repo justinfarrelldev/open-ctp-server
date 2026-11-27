@@ -181,5 +181,5 @@ func publishEmptyEventCompletion(world *State, h *NativeSourceTurnState, r *rule
 	// These events cannot be an army birth, pending Sort or PlayerBegin witness.
 	current := world.NativeSourceTurn.Events.Current
 	empty := current.Kind == NativeSourceEventWormholeTurn || current.Kind == NativeSourceEventPlayerPatience || current.Kind == NativeSourceEventBeginEndGame
-	return publishFIFOHeader(world, h, r, empty)
+	return publishFIFOHeader(world, h, r, 0, empty)
 }

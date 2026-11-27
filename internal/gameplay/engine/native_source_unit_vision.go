@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"reflect"
 
@@ -87,7 +88,7 @@ func (trial *nativeSourceResolutionSession) runVisionInTrial() error {
 		return err
 	}
 	var history *visionSchedulerFrontier
-	if visionSchedulerHistoryStable(*trial.state) {
+	if trial.ctx == context.Background() && visionSchedulerWriterEligible(*trial.state) {
 		history = &visionSchedulerFrontier{runtime: trial.runtime, world: trial.state, admitted: trial.state.NativeSourceTurn}
 	}
 	return trial.drainValidatedVisionRun(history)
@@ -184,8 +185,8 @@ func (trial *nativeSourceResolutionSession) writeCurrentVision(history *visionSc
 	}
 	before := *vision
 	vision.begin(uint(*player.NativeIndex), seen)
-	if history != nil && schedulerVisionChanged(before, *vision) {
-		history.admitted = nil
+	if history != nil {
+		history.observeVision(before, *vision)
 	}
 	return nil
 }

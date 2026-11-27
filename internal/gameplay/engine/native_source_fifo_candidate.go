@@ -13,17 +13,18 @@ type fifoHeaderPublisher func(*State, *NativeSourceTurnState, *rules.RuntimeRule
 // publish replacement bodies, participants, sight or rules. BeginTurn, whose
 // writer also changes the participant cursor, has a separate full admission.
 func publishAdmittedFIFOEntry(world *State, h *NativeSourceTurnState, r *rules.RuntimeRules) error {
-	return publishFIFOHeader(world, h, r, fifoEntryDelta(*world, h))
+	changed, closed := fifoEntryWriterDelta(*world, h)
+	return publishFIFOHeader(world, h, r, changed, closed)
 }
 
-func publishFIFOHeader(world *State, h *NativeSourceTurnState, r *rules.RuntimeRules, closedDelta bool) error {
+func publishFIFOHeader(world *State, h *NativeSourceTurnState, r *rules.RuntimeRules, changed uint32, closedDelta bool) error {
 	next := *world
 	next.NativeSourceTurn = h
 	if !closedDelta || !schedulerFIFOWithoutProposals(*world) {
 		if err := validateNativeSourceTurn(next, r); err != nil {
 			return err
 		}
-	} else if err := validateFIFOOnlyCandidate(next, r); err != nil {
+	} else if err := validateSchedulerWriterCandidate(next, r, changed, generationDependentSlots(world.NativeSourceTurn)); err != nil {
 		return err
 	}
 	world.NativeSourceTurn = h
@@ -33,10 +34,10 @@ func publishFIFOHeader(world *State, h *NativeSourceTurnState, r *rules.RuntimeR
 // Compare complete writer images (including nil/empty normalization). The
 // actor and selected participant stay fixed. Admission of the new callback,
 // subject and queue is still performed by validateNativeSourceEvents.
-func fifoEntryDelta(s State, h *NativeSourceTurnState) bool {
+func fifoEntryWriterDelta(s State, h *NativeSourceTurnState) (uint32, bool) {
 	old := s.NativeSourceTurn
 	if old == nil || h == nil || old.Generation <= 1 || old.Generation == ^uint64(0) || old.Stage != NativeSourceStageDispatch || old.Events == nil || h.Events == nil || old.Events.Current != nil || h.Events.Current == nil || len(old.Events.Queue) == 0 {
-		return false
+		return 0, false
 	}
 	want := *old
 	want.Generation++
@@ -45,7 +46,7 @@ func fifoEntryDelta(s State, h *NativeSourceTurnState) bool {
 	q := *old.Events
 	e := q.Queue[0]
 	if e.Actor != old.Actor || old.Actor != q.SelectedActor {
-		return false
+		return 0, false
 	}
 	// Closed read-only entry handlers. In particular neither end gains/loses
 	// a PlayerBegin cursor exception, CreateUnit/CreatedArmy witness, proposal,
@@ -82,18 +83,50 @@ func fifoEntryDelta(s State, h *NativeSourceTurnState) bool {
 		NativeSourceEventPlayerPatience,
 		NativeSourceEventResetMovement:
 	default:
-		return false
+		return 0, false
 	}
 	ordinal, known := nativeSourceCallbackOrdinal(e.Kind, h.Events.Current.Callback)
 	if !known || ordinal != 0 {
-		return false
+		return 0, false
 	}
 	e.Callback = h.Events.Current.Callback
 	e.CallbackFrameGeneration = want.Generation
 	q.Queue = q.Queue[1:]
 	q.Current = &e
 	want.Events = &q
-	return reflect.DeepEqual(&want, h)
+	want.Scheduler = h.Scheduler
+	if !reflect.DeepEqual(&want, h) {
+		return 0, false
+	}
+	return changedFIFOEntryWork(old.Scheduler, h.Scheduler)
+}
+
+// FIFO entry can detach and normalize Work. Everything outside Work,
+// including the cross-slot origin and birth sets, must match the admission.
+func changedFIFOEntryWork(before, after *NativeSourceSchedulerState) (uint32, bool) {
+	if before == after {
+		return 0, true
+	}
+	if before == nil || after == nil || len(before.Slots) != rules.OriginalMaxPlayers || len(after.Slots) != len(before.Slots) {
+		return 0, false
+	}
+	a, b := *before, *after
+	a.Slots, b.Slots = nil, nil
+	if !reflect.DeepEqual(a, b) {
+		return 0, false
+	}
+	var changed uint32
+	for i, x := range before.Slots {
+		y := after.Slots[i]
+		if !reflect.DeepEqual(x.Work, y.Work) {
+			changed |= 1 << i
+		}
+		x.Work, y.Work = nil, nil
+		if !reflect.DeepEqual(x, y) {
+			return 0, false
+		}
+	}
+	return changed, true
 }
 
 // The scheduler header, observer data, initial birth archives, goal ownership
@@ -110,30 +143,13 @@ func validateFIFOOnlyCandidate(next State, r *rules.RuntimeRules) error {
 }
 
 func validateParticipantAndFIFOSlots(next State, r *rules.RuntimeRules, participantSlot int) error {
-	var producers *exploreSweepProducers
+	var slots uint32
 	for index, slot := range next.NativeSourceTurn.Scheduler.Slots {
-		if index != participantSlot {
-			if !schedulerMatchingNeedsFIFO(slot.Work) {
-				continue
-			}
-			if participantSlot >= 0 && beginIndependentMoveBatch(slot.Work.Matching) {
-				continue
-			}
-		}
-		program, err := r.NativeController.Program()
-		if err != nil {
-			return err
-		}
-		catalog := newSchedulerCatalogScan(program)
-		if producers == nil {
-			producers = new(exploreSweepProducers)
-		}
-		prep := nativeExploreStaticPreparation{producers: producers, runtime: r, rulesHash: next.Rules.ContentHash, scanProgram: program}
-		if err := validateSchedulerSlotWork(next, index, slot, r, program.RecordIDs("Goal"), &catalog, &prep, nil); err != nil {
-			return err
+		if index == participantSlot || schedulerMatchingNeedsFIFO(slot.Work) && !(participantSlot >= 0 && beginIndependentMoveBatch(slot.Work.Matching)) {
+			slots |= 1 << index
 		}
 	}
-	return nil
+	return validateSchedulerWriterSlots(next, r, slots)
 }
 
 // PlayerEvent.cpp's three headless phase tails have one mandatory AddEvent

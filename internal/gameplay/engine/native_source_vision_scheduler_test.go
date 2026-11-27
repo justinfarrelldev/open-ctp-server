@@ -6,25 +6,24 @@ import (
 	"testing"
 )
 
-// No actor-visible history or policy decision can make an exact-current
-// scheduler proof monotone. These forms must always take the full validator.
+// Exact-current proofs restrict individual slots, not the entire writer.
 func TestVisionSchedulerHistoryEligibility(t *testing.T) {
 	s := nativeSourceVisionQueue(t)
 	h := s.state.NativeSourceTurn
 	h.Scheduler = newNativeSourceScheduler()
 	w := h.Scheduler.Slots[1].Work
-	if !visionSchedulerHistoryStable(*s.state) {
+	if !visionSchedulerWriterEligible(*s.state) {
 		t.Fatal("ordinary private vision frontier not eligible")
 	}
 	for _, p := range []*NativeSourceMatchingPass{{Batch: &NativeSourceMoveBatch{}}, {Paired: &NativeSourcePairedMatch{}}, {RuinFollowup: &NativeSourceRuinFollowup{}}} {
 		w.Matching = p
-		if visionSchedulerHistoryStable(*s.state) {
-			t.Fatal("exact-current pass reused")
+		if !visionSchedulerWriterEligible(*s.state) {
+			t.Fatal("one slot forced a full sweep")
 		}
 	}
 	w.Matching = nil
 	s.state.Proposals = []DiplomaticProposal{{}}
-	if visionSchedulerHistoryStable(*s.state) {
+	if visionSchedulerWriterEligible(*s.state) {
 		t.Fatal("proposal state reused")
 	}
 }
@@ -39,7 +38,7 @@ func FuzzVisionSchedulerDispatch(f *testing.F) {
 	f.Fuzz(func(t *testing.T, kind, n uint8, mask uint32) {
 		s := nativeSourceVisionQueue(t)
 		h := s.state.NativeSourceTurn
-		if !visionSchedulerHistoryStable(*s.state) {
+		if !visionSchedulerWriterEligible(*s.state) {
 			t.Fatal("differential did not exercise scheduler")
 		}
 		p := h.Events
@@ -141,7 +140,7 @@ func TestCapturedVisionSchedulerDispatchMatchesFullValidation(t *testing.T) {
 	if err := beginNativeSourceEvent(&state, &s); err != nil {
 		t.Fatal(err)
 	}
-	if !visionSchedulerHistoryStable(state) {
+	if !visionSchedulerWriterEligible(state) {
 		t.Fatal("expected eligible populated scheduler")
 	}
 	before := state
@@ -204,7 +203,7 @@ func TestCapturedVisionSchedulerHistoryWork(t *testing.T) {
 			i++
 			var history *visionSchedulerFrontier
 			if fast {
-				if !visionSchedulerHistoryStable(*trial.state) {
+				if !visionSchedulerWriterEligible(*trial.state) {
 					t.Fatal("capture not eligible")
 				}
 				history = &visionSchedulerFrontier{world: trial.state, runtime: trial.runtime, admitted: trial.state.NativeSourceTurn}
@@ -252,5 +251,24 @@ func TestVisionFrontierDoesNotValidateDifferentWorldOrScheduler(t *testing.T) {
 	next.Scheduler.NextGoalSequence = 0
 	if err := receipt.publishAdvance(trial.state, next, trial.runtime); err == nil || trial.state.NativeSourceTurn != h || !receipt.disabled {
 		t.Fatal("malformed scheduler proposal inherited or published", err)
+	}
+}
+
+func TestVisionSchedulerWriterUsesEffectiveViewerBits(t *testing.T) {
+	header := new(NativeSourceTurnState)
+	writer := visionSchedulerFrontier{admitted: header}
+	old := NativeUnitVision{Direct: 1 << 3, Temporary: 1 << 7, Version: nativeUnitVisionVersion}
+	next := old
+	next.Temporary = 1<<3 | 1<<31
+	next.Radar = 1 << 2
+	writer.observeVision(old, next)
+	if writer.admitted != header || writer.changedViewers != 1<<7|1<<31 {
+		t.Fatalf("wrong vision invalidation %032b", writer.changedViewers)
+	}
+	old = next
+	next.Version = "unexpected"
+	writer.observeVision(old, next)
+	if writer.admitted != nil {
+		t.Fatal("unclassified sight mutation inherited admission")
 	}
 }

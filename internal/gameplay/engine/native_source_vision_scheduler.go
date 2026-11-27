@@ -12,10 +12,11 @@ import (
 // In particular no body, proposal, trial supplied by a caller or general
 // candidate State may import this receipt.
 type visionSchedulerFrontier struct {
-	runtime  *rules.RuntimeRules
-	world    *State
-	disabled bool
-	admitted *NativeSourceTurnState
+	runtime        *rules.RuntimeRules
+	world          *State
+	disabled       bool
+	changedViewers uint32
+	admitted       *NativeSourceTurnState
 }
 
 func isVisionEvent(k NativeSourceEventKind) bool {
@@ -25,7 +26,7 @@ func isVisionEvent(k NativeSourceEventKind) bool {
 // Matching batches can depend on equality (not just an upper bound) of the
 // live generation. Pending paired and ruin proofs can depend on the exact
 // Current/queue. Never generalize their validation to a later candidate.
-func visionSchedulerHistoryStable(s State) bool {
+func visionSchedulerWriterEligible(s State) bool {
 	h := s.NativeSourceTurn
 	if h == nil || h.Events == nil {
 		return false
@@ -33,21 +34,7 @@ func visionSchedulerHistoryStable(s State) bool {
 	if e := h.Events.Current; e == nil || !isVisionEvent(e.Kind) || e.Callback != NativeSourceCallbackUnitVision {
 		return false
 	}
-	return schedulerHistoryHasOnlyGenerationBounds(s)
-}
-
-// Pending execution and diplomacy may depend on the exact current event or
-// generation. Other scheduler references constrain it as an upper bound.
-func schedulerHistoryHasOnlyGenerationBounds(s State) bool {
-	if !schedulerFIFOWithoutProposals(s) {
-		return false
-	}
-	for _, slot := range s.NativeSourceTurn.Scheduler.Slots {
-		if schedulerMatchingNeedsFIFO(slot.Work) {
-			return false
-		}
-	}
-	return true
+	return schedulerFIFOWithoutProposals(s)
 }
 
 func schedulerMatchingNeedsFIFO(w *NativeSourceSchedulerWork) bool {
@@ -78,12 +65,17 @@ func schedulerFIFOWithoutProposals(s State) bool {
 	return true
 }
 
-// Scheduler sight reads (MovementUnitVisible and observedPhysicalCity) use
-// Version and Direct|Temporary. Discard ONLY the renew/expiry bookkeeping;
-// any other changed field including a future field invalidates admission.
-func schedulerVisionChanged(before, after NativeUnitVision) bool {
-	before.Radar, before.Indices, before.Duration = after.Radar, after.Indices, after.Duration
-	return before != after
+// UnitData::BeginTurnVision renews one viewer. Scheduler sight consumers
+// use Direct|Temporary for their own native slot. Track the actual changed
+// bits, not the actor or unit owner; unexpected fields force a cold check.
+func (v *visionSchedulerFrontier) observeVision(before, after NativeUnitVision) {
+	changed := (before.Direct | before.Temporary) ^ (after.Direct | after.Temporary)
+	before.Temporary, before.Radar, before.Indices, before.Duration = after.Temporary, after.Radar, after.Indices, after.Duration
+	if before != after {
+		v.admitted = nil
+		return
+	}
+	v.changedViewers |= changed
 }
 
 func (v *visionSchedulerFrontier) publishAdvance(world *State, h *NativeSourceTurnState, r *rules.RuntimeRules) error {
@@ -108,16 +100,14 @@ func (v *visionSchedulerFrontier) publishAdvance(world *State, h *NativeSourceTu
 			return err
 		}
 	} else {
-		if err := validateNativeSourceTurnBeforeScheduler(next, r); err != nil {
-			return err
-		}
-		if err := validateNativeSourceTurnAfterScheduler(next, r); err != nil {
+		if err := validateSchedulerWriterCandidate(next, r, 0, v.changedViewers|generationDependentSlots(world.NativeSourceTurn)); err != nil {
 			return err
 		}
 	}
 	// Publish only the one branch we actually validated, never the caller's
 	// proposal State. The original borrowed world remains guarded by the trial.
 	world.NativeSourceTurn = h
+	v.changedViewers = 0
 	v.admitted = h
 	return nil
 }
