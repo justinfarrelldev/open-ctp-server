@@ -3119,7 +3119,7 @@
     },
     {
       "path": "internal/gameplay/engine/state_validation_rules.go",
-      "sha256": "2f91fb7917bec2ccb1f27dee160ae87cfb92b59b6144f47540f29bca02407d38"
+      "sha256": "1ad6576dede5b08d67d522c713c80b24292c7185aeb457c847d9ec23b44c715f"
     },
     {
       "path": "internal/gameplay/engine/topology.go",

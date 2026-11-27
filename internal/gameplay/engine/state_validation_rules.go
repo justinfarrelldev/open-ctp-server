@@ -20,11 +20,19 @@ func validationRuntime(state State, prepared *stateValidationRules, required boo
 	if prepared == nil && !required {
 		return readOnlyRuntimeForState(state)
 	}
-	if !required && !hasRuntimeDefinitions(state.Rules.Definitions) {
-		return nil, nil
-	}
 	if prepared != nil && (state.Rules.Version != prepared.pin.Version || state.Rules.ContentHash != prepared.pin.ContentHash || !bytes.Equal(state.Rules.Definitions, prepared.pin.Definitions)) {
 		return validationRuntime(state, nil, required)
+	}
+	// Successful compilation of this exact pin already checked its document
+	// version. A failed strict load does not establish a version: optional
+	// readers of malformed/unversioned inputs retain their ordinary behavior.
+	if !required {
+		if prepared.loaded && prepared.err == nil {
+			return &prepared.runtime, nil
+		}
+		if !hasRuntimeDefinitions(state.Rules.Definitions) {
+			return nil, nil
+		}
 	}
 	if prepared == nil {
 		runtime, err := rules.CompileRuntime(state.Rules.Definitions, state.Rules.ContentHash)
