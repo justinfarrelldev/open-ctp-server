@@ -25,8 +25,10 @@ func TestLockedExecutionTransferRequiresAdmittedRouteAndExactOrder(t *testing.T)
 		{"borrowed", func(a *attempt) { a.root = borrowedCommandRoot }},
 		{"changed fog", func(a *attempt) { a.root = changedLockedRoot }},
 		{"different order", func(a *attempt) { a.cmd.ID = "later" }},
+		{"legacy projected chooser", func(a *attempt) { a.p.intentOffer = nil }},
 		{"unadmitted route", func(a *attempt) { a.p.directEntry = false }},
 		{"public prefix", func(a *attempt) { a.p.owned = false }},
+		{"State-taking fallback", func(a *attempt) { a.p.intentResumeBlocked = true }},
 		{"borrowed poll", func(a *attempt) { a.ctx = struct{ context.Context }{a.ctx} }},
 		{"mismatched runtime", func(a *attempt) { r := *a.runtime; r.ContentHash = "other"; a.runtime = &r }},
 		{"diplomatic response", func(a *attempt) { a.cmd.Type = CommandRespondAgreement; a.p.expected = a.cmd }},
@@ -37,7 +39,7 @@ func TestLockedExecutionTransferRequiresAdmittedRouteAndExactOrder(t *testing.T)
 			state := *s.state
 			state.Phase.Mode = turns.ModeSequential
 			cmd := Command{Type: CommandPass, ActorPlayerID: s.actor, AI: &AIWorkTransition{}}
-			a := attempt{p: NativeCommandPrefix{after: &state, runtime: s.runtime, owned: true, directEntry: true, expected: cmd}, cmd: cmd, root: unchangedLockedRoot, ctx: context.Background(), runtime: s.runtime}
+			a := attempt{p: NativeCommandPrefix{after: &state, runtime: s.runtime, owned: true, directEntry: true, expected: cmd, intentOffer: &lockedNativeIntentOffer{command: cmd}}, cmd: cmd, root: unchangedLockedRoot, ctx: context.Background(), runtime: s.runtime}
 			if tt.change != nil {
 				tt.change(&a)
 			}
@@ -48,7 +50,7 @@ func TestLockedExecutionTransferRequiresAdmittedRouteAndExactOrder(t *testing.T)
 				}
 				return
 			}
-			if next != &state || a.p.after != nil || a.p.directExecution(a.ctx, a.root, a.cmd, a.runtime) != nil {
+			if next != &state || a.p.after != nil || !a.p.resumed || a.p.directExecution(a.ctx, a.root, a.cmd, a.runtime) != nil {
 				t.Fatal("not a single transfer of the actual planning writer")
 			}
 		})

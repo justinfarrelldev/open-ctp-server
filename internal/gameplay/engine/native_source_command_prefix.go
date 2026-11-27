@@ -113,7 +113,7 @@ func exactPrefixCopy(s State) *State {
 // immediately discard the copy in resume. No mutable field is ever lent from
 // the unnormalized root. All other command routing stays on executionClone.
 func (p *NativeCommandPrefix) directExecution(ctx context.Context, root commandRootAdmission, cmd Command, r *rules.RuntimeRules) *State {
-	if p == nil || !p.owned || !p.directEntry || root != unchangedLockedRoot || ctx != context.Background() || p.after == nil || cmd.AI == nil || !ordinaryPrefixEntry(*p.after) || r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
+	if p == nil || !p.owned || !p.directEntry || p.intentOffer == nil || p.intentResumeBlocked || root != unchangedLockedRoot || ctx != context.Background() || p.after == nil || cmd.AI == nil || !ordinaryPrefixEntry(*p.after) || r == nil || r.NativeSourceEventsVersion != rules.NativeSourceEventsVersion {
 		return nil
 	}
 	switch cmd.Type {
@@ -124,8 +124,13 @@ func (p *NativeCommandPrefix) directExecution(ctx context.Context, root commandR
 	if !reflect.DeepEqual(p.expected, cmd) || !rules.EqualRuntimeRules(p.runtime, r) {
 		return nil
 	}
+	return p.takeOwnedWriter()
+}
+
+func (p *NativeCommandPrefix) takeOwnedWriter() *State {
 	next := p.after
 	p.after = nil
+	p.resumed = true
 	return next
 }
 
@@ -138,9 +143,7 @@ func (p *NativeCommandPrefix) resume(ctx context.Context, actual *State, cmd *Co
 		if ctx != context.Background() || p.after == nil || cmd == nil || !reflect.DeepEqual(p.expected, *cmd) || !rules.EqualRuntimeRules(p.runtime, r) {
 			return false
 		}
-		*actual = *p.after
-		p.after = nil
-		p.resumed = true
+		*actual = *p.takeOwnedWriter()
 		return true
 	}
 	if p == nil || p.after == nil || ctx != context.Background() || cmd == nil || !reflect.DeepEqual(p.expected, *cmd) || !rules.EqualRuntimeRules(p.runtime, r) || !reflect.DeepEqual(p.before, *actual) {
