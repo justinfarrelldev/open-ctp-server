@@ -251,6 +251,7 @@ func prepareNativeParticipantProgress(state State, command Command, runtime *rul
 	request = cloneNativeProgressRequest(request)
 	origin := &nativeParticipantProgressOrigin{scope: cloneNativeProgressRequest(request), state: state}
 	request.origin = origin
+	sources.disableTileSharing()
 	admitted, err := sources.PrepareNativeParticipantProgress(state, request)
 	if err != nil {
 		return nil, err

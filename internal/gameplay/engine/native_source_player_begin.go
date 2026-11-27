@@ -87,6 +87,7 @@ func nativeSourcePlayerBeginTail(state State, actor string) ([]NativeSourceEvent
 // The owned trial publishes reset/gold/queued-tail together before its next
 // genuine inline entry. Resume starts at that next entry, never clears twice.
 func runNativeSourcePlayerBegin(session *nativeSourceResolutionSession, read callbackInputRead) error {
+	session.observeTileReadScope()
 	ctx, state, runtime := session.ctx, session.state, session.runtime
 	if ctx == nil || state == nil {
 		return ErrNativeSourceFrameUnavailable

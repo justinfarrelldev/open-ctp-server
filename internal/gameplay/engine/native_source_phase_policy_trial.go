@@ -12,6 +12,15 @@ type phasePolicyFork struct {
 	publishedCopy bool
 }
 
+// A fixed phase remainder includes Tiles. Its proof cannot cross the same
+// ownership boundaries that force the ordinary tile savepoint to detach.
+func (s *nativeSourceResolutionSession) usablePhasePolicyFork(f *phasePolicyFork) *phasePolicyFork {
+	if s.tileReadBlocked || s.sources.actorWriter != nil && s.sources.actorWriter.tiles.escaped {
+		return nil
+	}
+	return f
+}
+
 func (f *phasePolicyFork) copyFields(state State) (State, error) {
 	if f == nil {
 		return copyOwnedStateFields(state)

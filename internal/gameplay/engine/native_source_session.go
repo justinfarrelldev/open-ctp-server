@@ -224,7 +224,7 @@ func (s *nativeSourceResolutionSession) cloneTrialWith(fork *phasePolicyFork) (*
 	if s.state.NativePhysicalOrderError != nil {
 		return nil, s.state.NativePhysicalOrderError
 	}
-	next, err := fork.copyFields(*s.state)
+	next, err := s.usablePhasePolicyFork(fork).copyFields(*s.state)
 	if err != nil {
 		return nil, err
 	}

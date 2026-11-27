@@ -1153,11 +1153,8 @@ func requestNativeParticipantBodyAtScope(state State, cursor NativeParticipantCu
 	}
 	sources.lockedNativeIntent.beforeUnrestrictedFactory()
 	request.origin = origin
-	// Factories receive a shallow State. Revoke every inherited tile proof,
-	// including sessions that resume after a KnownNone result.
-	if sources.actorWriter != nil {
-		sources.actorWriter.tiles.interrupt()
-	}
+	// A shallow State escapes even on KnownNone or refusal.
+	sources.disableTileSharing()
 	var result *NativePolicyFactoryResult
 	var err error
 	if sources.PrepareNativePolicyResult != nil {

@@ -148,7 +148,7 @@ func copyActorSavepointFields(rest State, shared actorBranches) (State, error) {
 
 func (s *nativeSourceResolutionSession) canUseActorSavepoint() bool {
 	s.observeTileReadScope()
-	if s == nil || s.sources.actorWriter == nil || s.ctx != context.Background() || !s.processing || s.checkRoots() != nil || s.state.NativePhysicalOrderError != nil {
+	if s == nil || s.sources.actorWriter == nil || s.tileReadBlocked || s.ctx != context.Background() || !s.processing || s.checkRoots() != nil || s.state.NativePhysicalOrderError != nil {
 		return false
 	}
 	if route := s.sources.lockedNativeIntent; route != nil && route.escaped {

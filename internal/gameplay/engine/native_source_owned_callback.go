@@ -113,6 +113,7 @@ func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody,
 	} else {
 		fork = nil
 	}
+	fork = s.usablePhasePolicyFork(fork)
 	fields := fork.copyFields
 	// Vision, city accounting and phase tails cannot mutate physical tiles.
 	// BuildFront may complete map-wide wonder effects and retains materialization.

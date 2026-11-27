@@ -14,16 +14,13 @@ type actorTileJournal struct {
 	base        []Tile
 	changed     map[int]Tile
 	initialized bool
-	epoch       *actorTileEpoch
+	escaped     bool
 }
 
 // A lease is passed only along the private synchronous session that declared
 // its tile branch read-only. It is not recovered from pointer identity, State,
 // revision or serialized data. Unknown copies and borrowed ingress revoke it.
-type actorTileEpoch struct{ marker byte }
-
 type actorTileReadLease struct {
-	epoch *actorTileEpoch
 	owner *actorTileJournal
 	tiles []Tile
 }
@@ -38,28 +35,39 @@ func (s *nativeSourceResolutionSession) observeTileReadScope() {
 	if s == nil {
 		return
 	}
-	if s.ctx != context.Background() || s.tileReadRoot != nil && s.tileReadRoot != s.state {
+	borrowed := s.ctx != context.Background()
+	if borrowed {
+		s.sources.disableTileSharing()
+	}
+	if borrowed || s.tileReadRoot != nil && s.tileReadRoot != s.state {
 		s.tileReadBlocked = true
 		s.revokeTileReadLease()
 	}
 }
 func (s *nativeSourceResolutionSession) bindTileReadLease(lease *actorTileReadLease) {
-	if s.tileReadBlocked {
+	if lease == nil || s.tileReadBlocked {
 		s.revokeTileReadLease()
 		return
 	}
 	s.tileReadLease, s.tileReadRoot = lease, s.state
 }
-func (j *actorTileJournal) interrupt() { j.epoch = &actorTileEpoch{} }
+
+// Unrestricted code can retain the live graph without changing any values.
+// No subsequent codec equality check can restore this writer's ownership.
+func (sources Sources) disableTileSharing() {
+	if w := sources.actorWriter; w != nil {
+		w.tiles.escaped = true
+	}
+}
 
 func (l *actorTileReadLease) matches(owner *actorTileJournal, tiles []Tile) bool {
-	return l != nil && l.owner == owner && l.epoch == owner.epoch && len(l.tiles) == len(tiles) && cap(l.tiles) == cap(tiles) && (l.tiles == nil) == (tiles == nil) && (len(tiles) == 0 || &l.tiles[0] == &tiles[0])
+	return l != nil && l.owner == owner && !owner.escaped && len(l.tiles) == len(tiles) && cap(l.tiles) == cap(tiles) && (l.tiles == nil) == (tiles == nil) && (len(tiles) == 0 || &l.tiles[0] == &tiles[0])
 }
 func (j *actorTileJournal) fork(live []Tile, writes []int, all bool, lease *actorTileReadLease) ([]Tile, *actorTileReadLease, error) {
 	if !all && len(writes) == 0 && lease.matches(j, live) {
 		return live, lease, nil
 	}
-	if all || !canCloneTileBatch(live) {
+	if j.escaped || all || !canCloneTileBatch(live) {
 		next, err := copyActorTiles(live)
 		return next, nil, err
 	}
@@ -67,7 +75,7 @@ func (j *actorTileJournal) fork(live []Tile, writes []int, all bool, lease *acto
 	if err != nil || len(writes) > 0 {
 		return next, nil, err
 	}
-	return next, &actorTileReadLease{epoch: j.epoch, owner: j, tiles: next}, nil
+	return next, &actorTileReadLease{owner: j, tiles: next}, nil
 }
 
 func copyActorTiles(tiles []Tile) ([]Tile, error) {

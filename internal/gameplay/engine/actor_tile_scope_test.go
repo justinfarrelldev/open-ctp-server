@@ -167,3 +167,83 @@ func TestActorTileScopeFactoryRefusal(t *testing.T) {
 	}
 	assertScopeTileCodec(t, s)
 }
+
+func TestActorTileScopePlayerBeginCancellation(t *testing.T) {
+	s := phaseTailSession(t)
+	s.state.Tiles = scopeTiles()
+	warmScopeTiles(t, s)
+	polls := 0
+	s.ctx = directorPublicationPoll{context.Background(), func() error {
+		polls++
+		enlargeScopeInventory(s)
+		s.ctx = context.Background()
+		return context.Canceled
+	}}
+	if err := runNativeSourcePlayerBegin(s, callbackNeedsAdmission); err != context.Canceled || polls != 1 {
+		t.Fatalf("PlayerBegin: err=%v polls=%d", err, polls)
+	}
+	assertScopeTileCodec(t, s)
+}
+
+func TestActorTileScopeFactoryRetainedInventory(t *testing.T) {
+	s := phaseTailSession(t)
+	current := s.state.NativeSourceTurn.Events.Current
+	current.Kind, current.Callback, current.SubjectID = NativeSourceEventCityInfluenceChanged, NativeSourceCallbackCityInfluenceChanged, "expired"
+	s.state.Tiles = scopeTiles()
+	warmScopeTiles(t, s)
+	priorPhase := phasePolicyFork{fixed: true}
+	var retained *NativeCellObjects
+	s.sources.PrepareNativePolicyResult = func(state State, req NativeParticipantProgressRequest) (*NativePolicyFactoryResult, error) {
+		retained = state.Tiles[0].NativeCellObjects
+		return NewNativePolicyDecision(req, NativeParticipantPolicyKnownNone, nil)
+	}
+	admitted, err := requestNativeSourcePolicy(*s.state, s.actor, nil, s.runtime, s.sources, s.purpose)
+	if err != nil || admitted == nil || retained == nil {
+		t.Fatal("factory handoff", err)
+	}
+	if err := s.runCityInfluenceChangedEvent(); err != nil {
+		t.Fatal(err)
+	}
+	retained.Objects[0].ID = "post-return"
+	if got := s.state.Tiles[0].NativeCellObjects.Objects[0].ID; got != "" {
+		t.Fatalf("factory retained successor inventory: %q", got)
+	}
+	// A phase proof prepared before escape must not bypass the tile copier.
+	later, err := s.cloneTrialWith(&priorPhase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.state.Tiles[0].NativeCellObjects.Objects[0].ID = "second boundary"
+	if got := later.state.Tiles[0].NativeCellObjects.Objects[0].ID; got != "" {
+		t.Fatalf("sharing resumed on escaped writer: %q", got)
+	}
+}
+
+func TestActorTileScopeParticipantFactoryRefusalDetaches(t *testing.T) {
+	state := nativeCallbackAdmissionBirth(t)
+	r, err := runtimeRulesForState(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := nativeProgressCommand(t, state)
+	s := &nativeSourceResolutionSession{state: &state, runtime: r, ctx: context.Background(), actor: command.ActorPlayerID, processing: true}
+	state.Tiles = scopeTiles()
+	warmScopeTiles(t, s)
+	refused := errors.New("participant factory refusal")
+	var retained *NativeCellObjects
+	s.sources.PrepareNativeParticipantProgress = func(actual State, _ NativeParticipantProgressRequest) (*NativeParticipantProgressAdmission, error) {
+		retained = actual.Tiles[0].NativeCellObjects
+		return nil, refused
+	}
+	if _, err := prepareNativeParticipantProgress(state, command, r, s.sources); err != refused {
+		t.Fatal(err)
+	}
+	next, err := s.cloneTileReadTrial()
+	if err != nil {
+		t.Fatal(err)
+	}
+	retained.Objects[0].ID = "retained"
+	if next.state.Tiles[0].NativeCellObjects.Objects[0].ID != "" {
+		t.Fatal("refused participant factory retained the successor")
+	}
+}

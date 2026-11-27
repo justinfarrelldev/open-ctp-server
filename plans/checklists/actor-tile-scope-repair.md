@@ -22,3 +22,12 @@ Evidence: common git `verification/huge-seven/actor-tile-scope-fix` (RED/GREEN l
 ## Next boundary
 
 Prioritize the already-owned actor End handoff/unit-End/WorldBegin family (81 measured deep tile forks), not parent-owned executionClone. Preserve standalone atomic wrappers, cold/borrowed contexts, normalization/error chronology and positive disaster ownership. No next-boundary implementation is included in the repair commit.
+
+## Reviewer repair: borrowed PlayerBegin and retained factory inventory
+
+- [x] RED against 51f1a627: PlayerBegin returned Canceled on its first borrowed poll and leaked capacity 40 instead of 18 after Background rebind. A KnownNone factory retained an untouched inventory through actual CityInfluence publication. A refusing ordinary participant factory also retained the successor.
+- [x] GREEN: observe before PlayerBegin captures its context; do not add a poll. Disable lease hits and sparse read reuse for the lifetime of an escaped actor writer, including its other sessions and both factory entry points. Keep declared, unescaped saves on their original path.
+- [x] Audit: tile-only, actor-record and governor copies converge on the journal fork; callback/closed-trial ingress checks roots before borrow. Phase-policy remainder copying can bypass the journal, so check at its copy sites as well (stale phase proof RED/GREEN). No change to Matching, End or clock.
+- [x] Focused race tests and installed economic/record/callback checks pass. Separate PG16 restores of rev97: accept ends at rev101 (`41d0d85a…`); late refusal ends at rev98 (`bcca6082…`). Command order and all four ordered SQL row digests match the previous accepted/refused evidence.
+
+Evidence: common git `verification/huge-seven/tile-factory-repair/{red-handlers.log,red-phase.log,race.log,installed.log,accept,reject}`. PG runs use `direct-execution/reject.sh`, its empty instrumentation overlay, and the unchanged `established-ai` probe/fixture.
