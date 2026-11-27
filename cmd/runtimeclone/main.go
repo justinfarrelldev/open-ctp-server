@@ -42,7 +42,7 @@ func generate() error {
 	if !ok {
 		return fmt.Errorf("RuntimeRules is not a named type")
 	}
-	g := generator{pkg: pkg, refs: map[types.Type]bool{}, visiting: map[types.Type]bool{}, imports: map[string]string{}, names: map[*types.Named]string{}}
+	g := generator{pkg: pkg, refs: map[types.Type]bool{}, floats: map[types.Type]bool{}, visiting: map[types.Type]bool{}, imports: map[string]string{}, names: map[*types.Named]string{}}
 	if err := g.visit(root); err != nil {
 		return err
 	}
@@ -61,6 +61,8 @@ func generate() error {
 	g.names[root] = "cloneRuntimeRulesOwned"
 	var contents bytes.Buffer
 	contents.WriteString(helpers)
+	wire := g
+	wire.wire = true
 	for _, n := range named {
 		s, ok := n.Underlying().(*types.Struct)
 		if !ok {
@@ -79,6 +81,9 @@ func generate() error {
 			contents.WriteString(g.structBody(s))
 			contents.WriteString("}\n")
 			fmt.Fprintf(&contents, "func %s(a,b %s) bool { return %s }\n", g.equalName(n), g.typeName(n), g.structComparison(s))
+		}
+		if g.floats[n] {
+			fmt.Fprintf(&contents, "func %s(a,b %s) bool { return %s }\n", wire.equalName(n), wire.typeName(n), wire.structComparison(s))
 		}
 	}
 	var source bytes.Buffer
@@ -147,7 +152,7 @@ func loadRulesSchema() (*types.Package, error) {
 		}
 		files = append(files, file)
 	}
-	stub, err := parser.ParseFile(fset, output, "package rules\nfunc cloneRuntimeRulesOwned(v RuntimeRules) RuntimeRules { return v }\nfunc runtimeEqualRuntimeRules(a,b RuntimeRules)bool{return false}\n", 0)
+	stub, err := parser.ParseFile(fset, output, "package rules\nfunc cloneRuntimeRulesOwned(v RuntimeRules) RuntimeRules { return v }\nfunc runtimeEqualRuntimeRules(a,b RuntimeRules)bool{return false}\nfunc runtimeWireEqualRuntimeRules(a,b RuntimeRules)bool{return false}\n", 0)
 	if err != nil {
 		return nil, err
 	}
@@ -163,6 +168,8 @@ func loadRulesSchema() (*types.Package, error) {
 
 type generator struct {
 	pkg      *types.Package
+	wire     bool // generate a bit-exact float comparison for the wire shortcut
+	floats   map[types.Type]bool
 	refs     map[types.Type]bool
 	visiting map[types.Type]bool
 	imports  map[string]string
@@ -233,6 +240,7 @@ func (g *generator) visit(t types.Type) error {
 	var child []types.Type
 	switch u := t.Underlying().(type) {
 	case *types.Basic:
+		g.floats[t] = u.Info()&types.IsFloat != 0
 		if u.Kind() == types.UnsafePointer || u.Kind() == types.Invalid {
 			return fmt.Errorf("unsupported rule field %s", t)
 		}
@@ -262,6 +270,7 @@ func (g *generator) visit(t types.Type) error {
 		if err := g.visit(c); err != nil {
 			return err
 		}
+		g.floats[t] = g.floats[t] || g.floats[types.Unalias(c)]
 		ref = ref || g.refs[types.Unalias(c)]
 	}
 	switch t.Underlying().(type) {

@@ -52,3 +52,20 @@ func TestRuntimeEqualityMatchesDeepEqual(t *testing.T) {
 	a.NativeActionContext.Floats = map[string]float64{"q": 0}
 	check()
 }
+
+// NativeUnitVision includes both a pointer receiver graph and a slice of
+// comparable structs: neither Go's == nor DeepEqual distinguishes these zeros.
+func TestSameRuntimeEncodingInputSignedZero(t *testing.T) {
+	a := RuntimeRules{NativeUnitVision: &RuntimeNativeUnitVision{Units: []NativeUnitVisionRule{{}}}}
+	b := CloneRuntimeRules(a)
+	if !SameRuntimeEncodingInput(&a, &b) {
+		t.Fatal("independent clone not recognized")
+	}
+	for _, field := range []*float64{&b.NativeUnitVision.MaxRadius, &b.NativeUnitVision.Units[0].Radius} {
+		*field = math.Copysign(0, -1)
+		if SameRuntimeEncodingInput(&a, &b) || !EqualRuntimeRules(&a, &b) {
+			t.Fatal("wire and deep comparisons must distinguish different properties")
+		}
+		*field = 0
+	}
+}

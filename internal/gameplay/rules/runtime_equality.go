@@ -2,6 +2,7 @@ package rules
 
 import (
 	"bytes"
+	"math"
 	"reflect"
 )
 
@@ -45,3 +46,12 @@ func runtimeEqualMap[K comparable, V any](a, b map[K]V, equal func(V, V) bool) b
 	}
 	return true
 }
+
+// SameRuntimeEncodingInput is a sufficient, not necessary, condition for
+// equal JSON. Its intended baseline is a private, successfully encoded graph.
+// On a miss callers must consult the encoder (omissions, UTF-8 and errors).
+func SameRuntimeEncodingInput(a, b *RuntimeRules) bool {
+	return runtimeEqualPointer(a, b, runtimeWireEqualRuntimeRules)
+}
+func runtimeFloat64Bits[T ~float64](x T) uint64 { return math.Float64bits(float64(x)) }
+func runtimeFloat32Bits[T ~float32](x T) uint32 { return math.Float32bits(float32(x)) }

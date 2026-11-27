@@ -9,6 +9,9 @@ import (
 // Emit from the same exhaustively visited schema as the owned clone. Never
 // treat a comparable pointer or a struct containing one as a scalar leaf.
 func (g *generator) equalName(n *types.Named) string {
+	if g.wire && g.floats[n] {
+		return "runtimeWireEqual" + g.name(n.Obj().Pkg()) + n.Obj().Name()
+	}
 	return "runtimeEqual" + g.name(n.Obj().Pkg()) + n.Obj().Name()
 }
 func (g *generator) structComparison(s *types.Struct) string {
@@ -22,8 +25,12 @@ func (g *generator) structComparison(s *types.Struct) string {
 	}
 	return strings.Join(fields, " &&\n")
 }
+func (g *generator) scalarEquality(t types.Type) bool {
+	t = types.Unalias(t)
+	return !g.refs[t] && !(g.wire && g.floats[t])
+}
 func (g *generator) comparator(t types.Type) string {
-	if !g.refs[types.Unalias(t)] {
+	if g.scalarEquality(t) {
 		return "runtimeEqualValue[" + g.typeName(t) + "]"
 	}
 	if n, ok := types.Unalias(t).(*types.Named); ok {
@@ -34,12 +41,20 @@ func (g *generator) comparator(t types.Type) string {
 	return fmt.Sprintf("func(a,b %s)bool{return %s}", g.typeName(t), g.equalExpr(t, "a", "b"))
 }
 func (g *generator) equalExpr(t types.Type, a, b string) string {
-	if !g.refs[types.Unalias(t)] {
+	if g.scalarEquality(t) {
 		return a + " == " + b
 	}
 	var helper string
 	var elem types.Type
 	switch u := t.Underlying().(type) {
+	case *types.Basic:
+		switch u.Kind() {
+		case types.Float64:
+			return fmt.Sprintf("runtimeFloat64Bits(%s) == runtimeFloat64Bits(%s)", a, b)
+		case types.Float32:
+			return fmt.Sprintf("runtimeFloat32Bits(%s) == runtimeFloat32Bits(%s)", a, b)
+		}
+		panic("unexpected wire scalar")
 	case *types.Pointer:
 		helper, elem = "runtimeEqualPointer", u.Elem()
 	case *types.Slice:
