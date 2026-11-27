@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"context"
+	"reflect"
 	"testing"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
@@ -99,5 +101,82 @@ func TestEndOrdinalSuccessAndFailure(t *testing.T) {
 	var rejected privateOrdinalStep
 	if err := rejected.enter(&state, NativeSourceCallbackWorldBegin); err == nil || rejected.written != nil {
 		t.Fatal("failed frame offered an ordinal", err)
+	}
+}
+
+func closedEndOrdinalFixture(t *testing.T) (*nativeSourceResolutionSession, *privateOrdinalStep) {
+	t.Helper()
+	state, r := nativeSourceYearFixture(t, sourceYearWarningScript, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
+	s, _ := nativeSourceYearCallback(t, &state, r, 1)
+	s.sources.actorWriter = new(LockedActorWriter)
+	a := openClosedDispatchAdmission(context.Background(), s)
+	if !a.ownsSlotRead() {
+		t.Fatal("fixture does not own its slot reader")
+	}
+	return s, &privateOrdinalStep{dispatch: a}
+}
+
+func TestClosedEndOrdinalDoesNotFreezeOneUseWorld(t *testing.T) {
+	cold, _ := closedEndOrdinalFixture(t)
+	s, step := closedEndOrdinalFixture(t)
+	if err := enterNativeSourceCallback(cold.state, NativeSourceCallbackEnqueueBegin); err != nil {
+		t.Fatal(err)
+	}
+	if err := step.enter(s.state, NativeSourceCallbackEnqueueBegin); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(cold.state.NativeSourceTurn, s.state.NativeSourceTurn) || step.written == nil {
+		t.Fatal("entered header differs from cold writer")
+	}
+	if s.sources.actorWriter.slots.world != nil {
+		t.Fatal("one-use End frame retained a frozen world")
+	}
+}
+
+func TestClosedEndOrdinalRefusesForeignWorkBeforeBadFIFO(t *testing.T) {
+	s, step := closedEndOrdinalFixture(t)
+	if err := step.dispatch.validateChangedWorld(*s.state, s.runtime); err != nil {
+		t.Fatal(err)
+	}
+	if s.sources.actorWriter.slots.world == nil {
+		t.Fatal("no prior slot certificate")
+	}
+	h := s.state.NativeSourceTurn
+	h.Scheduler.Slots[31].Work.Squads = nil
+	h.Events.NextSerial = 0
+	want := validateNativeSourceTurn(*s.state, s.runtime)
+	if want == nil || want.Error() != "unsupported/unknown source scheduler work" {
+		t.Fatalf("cold diagnostic: %v", want)
+	}
+	for _, tc := range []struct {
+		kind NativeSourceCallbackKind
+		want error
+	}{{"unknown ordinal", ErrNativeSourceTurnCallbacksUnavailable}, {NativeSourceCallbackEnqueueBegin, want}} {
+		if got := step.enter(s.state, tc.kind); got == nil || got.Error() != tc.want.Error() || s.state.NativeSourceTurn != h || step.written != nil {
+			t.Fatalf("%s: got %v, want %v; header or receipt published on failure", tc.kind, got, tc.want)
+		}
+	}
+}
+
+func TestClosedEndOrdinalRevokesReboundSlotOwner(t *testing.T) {
+	for _, change := range []string{"root", "writer", "escape"} {
+		t.Run(change, func(t *testing.T) {
+			s, step := closedEndOrdinalFixture(t)
+			switch change {
+			case "root":
+				next := *s.state
+				s.state = &next
+			case "writer":
+				s.sources.actorWriter = new(LockedActorWriter)
+			case "escape":
+				s.sources.disableTileSharing()
+			}
+			if err := step.enter(s.state, NativeSourceCallbackEnqueueBegin); err != nil {
+				t.Fatal(err)
+			}
+			if step.dispatch.slotRoot != nil || step.dispatch.slots != nil {
+				t.Fatal("one-use scan kept the prior owner live for later callbacks")
+			}
+		})
 	}
 }

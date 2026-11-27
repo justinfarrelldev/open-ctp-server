@@ -168,6 +168,10 @@ func (a *closedDispatchAdmission) reference(state State, actor string, kind Nati
 }
 
 func (a *closedDispatchAdmission) ordinal(state *State, kind NativeSourceCallbackKind) error {
+	return a.advanceOrdinal(state, kind, a.validateChangedWorld)
+}
+
+func (a *closedDispatchAdmission) advanceOrdinal(state *State, kind NativeSourceCallbackKind, check func(State, *rules.RuntimeRules) error) error {
 	if !a.active() {
 		return enterNativeSourceCallback(state, kind)
 	}
@@ -176,10 +180,10 @@ func (a *closedDispatchAdmission) ordinal(state *State, kind NativeSourceCallbac
 		if !nativeSourceTurnSelected(runtime) {
 			return nil
 		}
-		if err := a.validateChangedWorld(*state, runtime); err != nil {
+		if err := check(*state, runtime); err != nil {
 			return err
 		}
-		return enterFrameValidatingCandidate(context.Background(), state, NativeSourceStageCallback, actor, runtime, a.validateChangedWorld)
+		return enterFrameValidatingCandidate(context.Background(), state, NativeSourceStageCallback, actor, runtime, check)
 	})
 }
 

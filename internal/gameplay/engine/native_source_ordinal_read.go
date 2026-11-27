@@ -1,5 +1,7 @@
 package engine
 
+import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
+
 // A successful frame entry admits the post-body header before the ordinal
 // writer clones Events. Only the private successor can finish that read. A
 // borrowed poll, factory, new header or unrelated FIFO copy ends the scope.
@@ -99,9 +101,22 @@ func (s *privateOrdinalStep) enter(state *State, kind NativeSourceCallbackKind) 
 		return enterNativeSourceCallback(state, kind)
 	}
 	before := state.NativeSourceTurn.Events
-	if err := s.dispatch.ordinal(state, kind); err != nil {
+	if err := s.dispatch.advanceOrdinal(state, kind, s.validateOneUseOrdinal); err != nil {
 		return err
 	}
 	s.written = &privateOrdinalWriter{before, state.NativeSourceTurn}
 	return nil
+}
+
+// Begin/End bodies can change the world before entering the next ordinal. Read
+// the actual live slots, but do not freeze this intermediate world: the frame
+// writer immediately advances its generation and then replaces Current. The
+// next iteration uses privateOrdinalWriter, not this intermediate admission.
+func (s *privateOrdinalStep) validateOneUseOrdinal(state State, r *rules.RuntimeRules) error {
+	a := s.dispatch
+	if a == nil || a.producer != nil || !a.ownsSlotRead() {
+		return a.validateChangedWorld(state, r)
+	}
+	read := participantValidationRead{state: &state, runtime: r}
+	return read.validateNativeSourceTurnForClosedDispatch(true)
 }
