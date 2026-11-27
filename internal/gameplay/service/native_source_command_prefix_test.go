@@ -163,6 +163,41 @@ func TestCapturedCommandPrefixMatchingChooser(t *testing.T) {
 	if err != nil || prefix == nil {
 		t.Fatal("missing matching prefix", err)
 	}
+	t.Run("accept", func(t *testing.T) {
+		var coldState engine.State
+		var coldEvents []engine.Event
+		var coldResult engine.Result
+		for _, hint := range []*engine.NativeCommandPrefix{nil, prefix} {
+			locked := sources
+			locked.IDs = &fixedIDs{}
+			calls := 0
+			policy := projectedNativePolicy(ctx, state)
+			chooser := func(actual engine.State, req engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+				calls++
+				if req.IsNativeSourceReadPlan() || req.SourceCallback == nil || req.SourceCallback.Callback != engine.NativeSourceCallbackMatchResources || !reflect.DeepEqual(req.Command, *cmd) {
+					t.Fatal("expected original matching submission at locked chooser")
+				}
+				return policy(actual, req)
+			}
+			next, events, result, err := engine.ApplyProjectedNativeCommand(ctx, state, *cmd, state.Rules, locked, hint, chooser)
+			if err != nil || calls != 1 || len(events) == 0 || result.CommandID != cmd.ID || next.Revision != state.Revision+1 {
+				t.Fatalf("matching submission: calls=%d events=%d result=%+v err=%v", calls, len(events), result, err)
+			}
+			if hint == nil {
+				coldState, coldEvents, coldResult = next, events, result
+				continue
+			}
+			if !reflect.DeepEqual(result, coldResult) {
+				t.Error("matching resume changed command result")
+			}
+			if !reflect.DeepEqual(events, coldEvents) {
+				t.Error("matching resume changed ordered events")
+			}
+			if !reflect.DeepEqual(next, coldState) {
+				t.Error("matching resume changed final state")
+			}
+		}
+	})
 	for _, mode := range []string{"exact", "changed-fog", "borrowed", "canceled"} {
 		t.Run(mode, func(t *testing.T) {
 			root := state
