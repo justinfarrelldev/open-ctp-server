@@ -49,9 +49,7 @@ func diffSectionsExcept(old, next map[string]rawSection, oldSlots, newSlots Docu
 	a, b := Document{}, Document{}
 
 	for name, raw := range old {
-		// Indexed scheduler shells compare around their shared Sort fields below.
-		indexed := name == sourceTurnSection && sameEnvelope != nil && oldSlots != nil && newSlots != nil
-		if unchanged != nil && unchanged(name) || !indexed && bytes.Equal(raw, next[name]) {
+		if unchanged != nil && unchanged(name) || bytes.Equal(raw, next[name]) {
 			continue
 		}
 		if name == "tiles" && indexedTileChanges(a, b, raw, next[name], oldTiles, newTiles) {

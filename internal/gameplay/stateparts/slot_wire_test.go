@@ -72,13 +72,60 @@ func TestSortShellSkipsOnlyWriterOwnedField(t *testing.T) {
 	}
 }
 
-func TestIndexedIdenticalSchedulerUsesEnvelopeFrontier(t *testing.T) {
+func TestIndexedIdenticalSchedulerSkipsEnvelopeComparison(t *testing.T) {
 	key := Key{sourceTurnSection, archiveSlotKey(0)}
 	doc := Document{key: Value{JSON: []byte(`[{},0,0]`)}}
 	m := map[string]rawSection{sourceTurnSection: []byte(`{}`)}
 	visits := 0
 	patch, err := diffSectionsExcept(m, m, doc, doc, nil, nil, nil, func(k Key) bool { visits++; return k == key })
-	if err != nil || visits != 1 || len(patch.Set)+len(patch.Delete) != 0 {
+	if err != nil || visits != 0 || len(patch.Set)+len(patch.Delete) != 0 {
 		t.Fatal(visits, patch, err)
+	}
+}
+
+// Seven archived slots, each with a large Sort and 64 detached matching rows.
+// Construct both worlds outside the timer: only PatchJSON is under measurement.
+func BenchmarkSchedulerSortPatchJSON(b *testing.B) {
+	payload := bytes.Repeat([]byte{17}, 128<<10)
+	field := func() *SlotSort {
+		s, err := EncodeSlotSort(payload)
+		if err != nil {
+			b.Fatal(err)
+		}
+		return s
+	}
+	records := make([]RecordWire, 64)
+	for i := range records {
+		records[i] = RecordWire{[]byte(`{"id":1}`)}
+	}
+	world := func(s *SlotSort, changed bool) *World {
+		slots := make([]SlotWire, 7)
+		for i := range slots {
+			tail := `"flag":0`
+			if changed && i == 6 {
+				tail = `"flag":1`
+			}
+			slots[i] = ArchivedSlot(nil, []SlotWorkField{{Sort: s}, {Name: "matching_history", Records: records}}, [][]byte{[]byte(tail)})
+		}
+		f, ok, err := SchedulerSection([]byte(`"native_source_turn":{"scheduler":{"slots":null}}`), slots)
+		if err != nil || !ok {
+			b.Fatal(err)
+		}
+		return EncodeWorld([]Section{f})
+	}
+	shared := field()
+	base := world(shared, false)
+	for _, tc := range []struct {
+		name string
+		next *World
+	}{{"shared", world(shared, false)}, {"fresh", world(field(), false)}, {"changed-slot", world(shared, true)}} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				if _, err := base.PatchJSON(tc.next); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }

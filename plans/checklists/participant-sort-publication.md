@@ -20,3 +20,21 @@ Two consecutive four-command participants in the real batch driver (two sliders,
 Total timed actor work **19.90 s vs 41.15 s** (one sample per build on a shared, heavily contended host; no demonstrated elapsed improvement). Before the final indexed-section comparison change, changed actor work measured 16.99 s. The uninstrumented runs above have the same database trigger, without Go reuse counters. A separate logging overlay on that earlier changed build measured **17/24 cold-start and 25/26 warm-start Sort field hits**, skipping re-encoding of 3,333,341 and 4,905,820 binary checkpoint bytes respectively. This is not a count of SQL writes saved.
 
 Restored canonical SHA-256 at rev101 `41d0d85a3cf9269386b05953ada2398315b6e6baa63f139a891304b7541bf0e7`, rev105 `7d1d21dfe1f34d68b33a83940701f3555a23a3d560bd5520158d6842bf737179`. All ordered receipt/event/outbox/exploration row hashes matched (105/106/106/15). Probe scripts, trigger, red outputs, retrieval and elapsed logs: `/tmp/sort-pub/{base,run,stats,baseline2,final-pg,hits}`; independent outputs in the directories on line 1 of each log.
+
+## Review rework
+
+- [x] Restore and benchmark the identical-section fast path, retaining envelope reuse on a difference.
+- [ ] Exercise fresh equal receipt identity, the []byte representation oracle and detached typed API.
+- [ ] Run the captured round trip and independent sequence isolation under the race detector.
+
+### PatchJSON control (synthetic, not actor wall time)
+
+`BenchmarkSchedulerSortPatchJSON` uses two prebuilt worlds with seven archive slots (128 KiB binary Sort field and 64 detached history rows each). Only the last slot's suffix differs in the changed case. Commands: `GOMAXPROCS=2 go test ./internal/gameplay/stateparts -run '^$' -bench BenchmarkSchedulerSortPatchJSON -benchmem -count=3 -benchtime=300ms`, before and after restoring section equality. Medians of three samples; shared host, not a significance test:
+
+| schedulers | proposed bypass µs / B / allocs per op | restored equality µs / B / allocs per op |
+|---|---:|---:|
+| identical, shared seal | 177 / 313889 / 38 | 28.6 / 72 / 2 |
+| identical, fresh seal | 210 / 313939 / 38 | 29.7 / 72 / 2 |
+| changed slot, shared seal | 2430 / 1920739 / 119 | 2627 / 1922180 / 120 |
+
+Unchanged schedulers no longer expand row maps. The changed-slot sample pays for a section comparison and still writes the changed envelope; it does not establish an elapsed improvement for that case. Raw samples: `/tmp/sort-review/{bypass,restored-solo}`.
