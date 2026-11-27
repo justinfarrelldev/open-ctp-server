@@ -90,7 +90,7 @@ func (s *nativeSourceResolutionSession) runUnitBeginEvent(read callbackInputRead
 	if _, err := read.reference(s, NativeSourceCallbackBeginUnit); err != nil {
 		return err
 	}
-	trial, err := s.cloneActorTrial(actorUnits)
+	trial, err := s.cloneActorRecordTrial(actorUnits, actorRecordSet{actorUnits: unitRecordIndices(s.state.Units, p.Current.SubjectID)})
 	if err != nil {
 		return err
 	}

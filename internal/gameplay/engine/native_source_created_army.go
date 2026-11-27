@@ -91,7 +91,7 @@ func nativeCreatedArmySquad(state State, army Army, r *rules.RuntimeRules) (reta
 }
 
 func (s *nativeSourceResolutionSession) runNativeSourceCreatedArmy() error {
-	trial, check, err := s.ownedCallbackTrial()
+	trial, check, err := s.recordCallbackTrial(0, nil)
 	if err != nil {
 		return err
 	}

@@ -8,7 +8,7 @@ import "github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 // a failed preparation retries the original path (guard encoding errors first).
 func (s *nativeSourceResolutionSession) closedActorCallbackTrial(writes actorBranches) (*nativeSourceResolutionSession, func() error, error) {
 	if s != nil && s.state != nil && s.state.AIObservationTrace == nil {
-		if next, ok := s.actorSavepoint(writes); ok {
+		if next, ok := s.actorRecordSavepoint(writes, s.nationRecordSet()); ok {
 			actual, err := runtimeRulesForState(next)
 			if err == nil && actual != nil && rules.EqualRuntimeRules(actual, s.runtime) {
 				trial := *s
@@ -17,5 +17,5 @@ func (s *nativeSourceResolutionSession) closedActorCallbackTrial(writes actorBra
 			}
 		}
 	}
-	return s.actorCallbackTrial(writes)
+	return s.recordCallbackTrial(writes, s.nationRecordSet())
 }

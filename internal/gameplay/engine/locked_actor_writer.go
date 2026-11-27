@@ -92,9 +92,10 @@ func actorReadHeader(live, codec reflect.Value) reflect.Value {
 }
 
 // Only read branches identical to an independently owned codec fixed point
-// can be lent from the transaction's live root. Every declared write,
-// changed read, turn header and unclassified field takes the normal codec.
-func (w *LockedActorWriter) savepoint(state State, writes actorBranches) (State, error) {
+// can be lent from the transaction's live root. Record collections are handled
+// by savepointRecords; changed reads, turn headers and unclassified fields
+// retain the ordinary codec.
+func (w *LockedActorWriter) savepointFields(state State, writes actorBranches) (State, error) {
 	rest := state
 	live, base, r := reflect.ValueOf(state), reflect.ValueOf(&w.base).Elem(), reflect.ValueOf(&rest).Elem()
 	var shared actorBranches
@@ -152,11 +153,11 @@ func (s *nativeSourceResolutionSession) canUseActorSavepoint() bool {
 	return t == nil || t.nuclearExecution == nil && t.nativeReplyDate == nil
 }
 
-func (s *nativeSourceResolutionSession) actorSavepoint(writes actorBranches) (State, bool) {
+func (s *nativeSourceResolutionSession) actorRecordSavepoint(writes actorBranches, records actorRecordSet) (State, bool) {
 	if !s.canUseActorSavepoint() {
 		return State{}, false
 	}
-	next, err := s.sources.actorWriter.savepoint(*s.state, writes)
+	next, err := s.sources.actorWriter.savepointRecords(*s.state, writes, records)
 	if err != nil {
 		return State{}, false
 	}
@@ -164,23 +165,12 @@ func (s *nativeSourceResolutionSession) actorSavepoint(writes actorBranches) (St
 }
 
 func (s *nativeSourceResolutionSession) cloneActorTrial(writes actorBranches) (*nativeSourceResolutionSession, error) {
-	if next, ok := s.actorSavepoint(writes); ok {
-		copyAIObservationTrace(&next, *s.state)
-		return s.trialWithState(next), nil
-	}
-	return s.cloneTrial()
+	return s.cloneActorRecordTrial(writes, nil)
 }
 func (s *nativeSourceResolutionSession) actorCallbackTrial(writes actorBranches) (*nativeSourceResolutionSession, func() error, error) {
-	return s.callbackTrialWithCopy(runtimeRulesForState, func(state State) (State, error) {
-		return s.copyActorCallbackFields(state, writes)
-	})
+	return s.recordCallbackTrial(writes, nil)
 }
 
 func (s *nativeSourceResolutionSession) copyActorCallbackFields(state State, writes actorBranches) (State, error) {
-	if s.canUseActorSavepoint() {
-		if next, err := s.sources.actorWriter.savepoint(state, writes); err == nil {
-			return next, nil
-		}
-	}
-	return copyOwnedStateFields(state)
+	return s.copyActorRecordCallbackFields(state, writes, nil)
 }

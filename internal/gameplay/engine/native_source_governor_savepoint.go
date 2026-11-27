@@ -1,9 +1,6 @@
 package engine
 
-import (
-	"reflect"
-	"slices"
-)
+import "unicode/utf8"
 
 // Governor's ordinary queue, garrison and population loops write only the
 // actor's city records, its nation cursor, FIFO completion and (for a human)
@@ -13,22 +10,15 @@ func (s *nativeSourceResolutionSession) copyGovernorFields(state State) (State, 
 	if !s.canUseActorSavepoint() {
 		return copyOwnedStateFields(state)
 	}
-	w := s.sources.actorWriter
-	rest := state
-	rest.Cities, rest.Nations = nil, nil
-	next, err := w.savepoint(rest, actorCities|actorNations)
-	if err != nil {
+	player, ok := playerByIDValue(state, s.actor)
+	if !ok || !utf8.ValidString(player.NationID) {
 		return copyOwnedStateFields(state)
 	}
-	player, ok := playerByIDValue(next, s.actor)
-	if !ok {
-		return copyOwnedStateFields(state)
+	records := actorRecordSet{
+		actorCities:  cityRecordIndices(state.Cities, s.actor),
+		actorNations: nationRecordIndices(state.Nations, player.NationID),
 	}
-	next.Cities, err = governorRecords(w, actorCities, state.Cities, &w.base.Cities, func(c City) bool { return c.OwnerID == s.actor })
-	if err != nil {
-		return copyOwnedStateFields(state)
-	}
-	next.Nations, err = governorRecords(w, actorNations, state.Nations, &w.base.Nations, func(n Nation) bool { return n.ID == player.NationID })
+	next, err := s.sources.actorWriter.savepointRecords(state, actorCities|actorNations, records)
 	if err != nil {
 		return copyOwnedStateFields(state)
 	}
@@ -43,35 +33,6 @@ func (s *nativeSourceResolutionSession) copyGovernorFields(state State) (State, 
 		if player.Controller == ControllerAI && len(next.Units) >= maxArmySize && city.OwnerID == s.actor && nativeSourceUnitWaitsForStack(next, city, s.runtime) {
 			return copyOwnedStateFields(state)
 		}
-	}
-	return next, nil
-}
-
-// Even if another record has changed since ingress, an exact match with an
-// independently held codec fixed point can be lent to this read-only loop.
-// Cities and Nations are required (not omitempty) State fields.
-func governorRecords[T any](w *LockedActorWriter, bit actorBranches, live []T, base *[]T, writes func(T) bool) ([]T, error) {
-	if w.fixed&bit == 0 {
-		v, err := copyJSONValue(reflect.ValueOf(live))
-		if err != nil {
-			return nil, err
-		}
-		if !samePhysicalValue(reflect.ValueOf(live), v) {
-			return v.Interface().([]T), nil
-		}
-		*base = v.Interface().([]T)
-		w.fixed |= bit
-	}
-	next := slices.Clip(slices.Clone(live)) // the field codec allocates len elements, with no spare capacity
-	for i, item := range live {
-		if !writes(item) && i < len(*base) && sameActorStorage(reflect.ValueOf(item), reflect.ValueOf((*base)[i])) {
-			continue
-		}
-		v, err := copyJSONValue(reflect.ValueOf(item))
-		if err != nil {
-			return nil, err
-		}
-		next[i] = v.Interface().(T)
 	}
 	return next, nil
 }

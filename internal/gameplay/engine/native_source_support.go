@@ -211,7 +211,7 @@ func (s *nativeSourceResolutionSession) runSupportEvent(read callbackInputRead) 
 	if err != nil {
 		return err
 	}
-	trial, err := s.cloneActorTrial(actorNations)
+	trial, err := s.cloneActorRecordTrial(actorNations, s.nationRecordSet())
 	if err != nil {
 		return err
 	}

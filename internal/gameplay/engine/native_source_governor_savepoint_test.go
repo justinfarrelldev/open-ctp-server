@@ -74,13 +74,13 @@ func TestGovernorRecordCapacityMatchesColdCopy(t *testing.T) {
 	for n := 1; n <= 16; n++ {
 		cities := make([]City, n, n+2)
 		var w LockedActorWriter
-		got, err := governorRecords(&w, actorCities, cities, &w.base.Cities, func(City) bool { return false })
+		got, err := w.savepointRecords(State{Cities: cities}, 0, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		want, err := copyJSONValue(reflect.ValueOf(cities))
-		if err != nil || cap(got) != want.Cap() {
-			t.Fatalf("len %d: warm cap %d, codec cap %d (%v)", n, cap(got), want.Cap(), err)
+		if err != nil || cap(got.Cities) != want.Cap() {
+			t.Fatalf("len %d: warm cap %d, codec cap %d (%v)", n, cap(got.Cities), want.Cap(), err)
 		}
 	}
 }
@@ -181,11 +181,11 @@ func TestGovernorRecordsForeignResearchOfferSpare(t *testing.T) {
 	var w LockedActorWriter
 	records := func() []Nation {
 		t.Helper()
-		got, err := governorRecords(&w, actorNations, live, &w.base.Nations, func(Nation) bool { return false })
+		got, err := w.savepointRecords(State{Nations: live}, 0, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return got
+		return got.Nations
 	}
 	if records()[0].ResearchOffers != cache {
 		t.Fatal("fixed foreign cache was detached")
