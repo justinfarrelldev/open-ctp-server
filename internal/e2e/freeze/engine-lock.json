@@ -1119,7 +1119,7 @@
     },
     {
       "path": "internal/gameplay/engine/batch_slot_wire.go",
-      "sha256": "358d8b4a0781f6875c0156e1d9d3ac6ff1ab77ceb1cc356f922af76fd6f8c85a"
+      "sha256": "afd34990ea2a3e31a08ec9a601ec7c8458cf2cce6369b57748a2e09c42021033"
     },
     {
       "path": "internal/gameplay/engine/batch_snapshot.go",
@@ -1419,7 +1419,7 @@
     },
     {
       "path": "internal/gameplay/engine/fifo_slot_admission.go",
-      "sha256": "292b19c2ff2757e3e534a5b424a59510b1fd0abde3e9391be941c75263df5423"
+      "sha256": "d9185d1aacd81d95e304097422175883d87c3ff636dce0cddcb66d440b91f64c"
     },
     {
       "path": "internal/gameplay/engine/fiscal_rates.go",
@@ -2007,7 +2007,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_physical_order.go",
-      "sha256": "cbaa789128d980aed70dc988007f164d0643f49e05cc35a200300eec14482675"
+      "sha256": "b249715add9c8d174239e447e3bead1320b3b74147f3785d82c1ed8e68e956a8"
     },
     {
       "path": "internal/gameplay/engine/native_physical_order_mutation.go",
@@ -2751,7 +2751,7 @@
     },
     {
       "path": "internal/gameplay/engine/native_source_retired_founding.go",
-      "sha256": "67fe9c7a9772651c77e1bbc70314768bd8a03b514d210fe4b24eae58c8c493a5"
+      "sha256": "96fa028c87cb4e4834642758bd948a643f069a660302e70d084d779a4c13eab1"
     },
     {
       "path": "internal/gameplay/engine/native_source_revolt.go",
@@ -3127,7 +3127,7 @@
     },
     {
       "path": "internal/gameplay/engine/participant_record_journal.go",
-      "sha256": "fbdd9e2bec120a67f3cb6adcacfc26ff0e79dbdac0b1b35df3444c5bcfd00175"
+      "sha256": "f8e7f9b652b6ef000d5be4688681e6570ce142bda43efd021d00c66a00afd0f6"
     },
     {
       "path": "internal/gameplay/engine/participant_section_journal.go",
@@ -3247,7 +3247,7 @@
     },
     {
       "path": "internal/gameplay/engine/sealed_matching_pass.go",
-      "sha256": "f24708de434b34418ecfa1a9efda0df1d3f9bb3a2341f4ab300d6f48d8344304"
+      "sha256": "030867ccd328e11114fef745aeabc55bfffcb740ec8e7e09769f7db681e5df06"
     },
     {
       "path": "internal/gameplay/engine/sealed_sort_geometry.go",
@@ -4091,7 +4091,7 @@
     },
     {
       "path": "internal/gameplay/stateparts/pass_archives.go",
-      "sha256": "70322b324ce1dff5ac977f9e4ddae80dfbac85fb0ceae161fb5acb2c8449fb68"
+      "sha256": "1a1ff36e72958ae6b7c77807fb24bbc72b55ebd73832378ad5f8dfea8b9cd4fa"
     },
     {
       "path": "internal/gameplay/stateparts/postgres_rows.go",
@@ -4103,19 +4103,27 @@
     },
     {
       "path": "internal/gameplay/stateparts/raw_patch.go",
-      "sha256": "2c16938f11ff761a3039497cbd0bf245a7cd74f466e8266817d851297974ca0a"
+      "sha256": "a3f43e24b4746ad97c1d6f0f43b89dd891a3e5e575a67d09511caf2114652081"
+    },
+    {
+      "path": "internal/gameplay/stateparts/scheduler_patch.go",
+      "sha256": "282edd200869303433d6dd4510a26a877cef91fc99a3e4e9b6a9ca00cae0ac34"
     },
     {
       "path": "internal/gameplay/stateparts/scheduler_slots.go",
-      "sha256": "5b1bd39b569a69adff6920043bf4d3f8bccbe98f411089fa180b81e229688de8"
+      "sha256": "532d2b6c15f9218529e668f1345d16a756bb794dc8f0531b534369f0ebcb2743"
+    },
+    {
+      "path": "internal/gameplay/stateparts/slot_pass.go",
+      "sha256": "e8a3cd84c9b1340170dc736762ad0c0d2dceb91c689707170e7d84a606fbc8bb"
     },
     {
       "path": "internal/gameplay/stateparts/slot_wire.go",
-      "sha256": "c8b2dcb382f15fe6ca5cb80f158928d5b225932629505d39d784c09867b41858"
+      "sha256": "e43f0aca1fd4957036ae51721153a29095928f3a735485b33d7f93107c7504e1"
     },
     {
       "path": "internal/gameplay/stateparts/stored_slots.go",
-      "sha256": "0244acd869aaf177ed17c17bc61c8aa56b97f93571e4f764866637cd661517a0"
+      "sha256": "abac796e2442cd7a0df2be50db4affbad64e8386d279156dff66cb8559255e6f"
     },
     {
       "path": "internal/gameplay/stateparts/tile_comparison.go",
@@ -4127,7 +4135,7 @@
     },
     {
       "path": "internal/gameplay/stateparts/world.go",
-      "sha256": "e2a9073ff279234d32bb0e54cd7d4042d7e04a0b3f97186e6a25716e9a10fa12"
+      "sha256": "38b617f04893efd2c79cc6e6c24c907be4e0a8197dffbd22d7bf99bcb168ae7c"
     },
     {
       "path": "internal/gameplay/store/aggregate_context.go",
