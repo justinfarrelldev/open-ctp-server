@@ -105,6 +105,10 @@ func (m *wireSizeMemo[T]) size(key string, row *T) (int, error) {
 	if prior := m.candidate(key); prior.matches(row) {
 		return prior.size, nil
 	}
+	return m.measure(key, row)
+}
+
+func (m *wireSizeMemo[T]) measure(key string, row *T) (int, error) {
 	raw, err := json.Marshal(row)
 	if err != nil {
 		return 0, err
@@ -127,6 +131,19 @@ func (m *wireSizeMemo[T]) size(key string, row *T) (int, error) {
 	m.entries[strings.Clone(key)] = next
 	m.bytes += len(raw)
 	return len(raw), nil
+}
+
+// The replacement owns its entire graph, although it can share unmodified
+// records with the prior immutable measurement. Keep a later writer's entry
+// on races; callers can still use the exact size they computed locally.
+func (m *wireSizeMemo[T]) replaceMeasurement(key string, prior, next measuredWire[T]) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.entries[key].owned != prior.owned || m.bytes-prior.size+next.size > maxWireMemoBytes {
+		return
+	}
+	m.bytes += next.size - prior.size
+	m.entries[key] = next
 }
 
 type plainSchedulerWire NativeSourceSchedulerWork
@@ -166,7 +183,7 @@ func omitSizedReceipts(w *NativeSourceSchedulerWork, limit int) int {
 		}
 	}
 	if p := w.Matching; p != nil {
-		n, err := matchingWireSizes.size(p.Digest, p)
+		n, err := matchingReceiptSize(p)
 		if take(n, len(`"matching":,`), err) {
 			w.Matching = nil
 		}

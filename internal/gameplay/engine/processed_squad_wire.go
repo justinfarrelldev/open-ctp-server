@@ -39,11 +39,5 @@ func (w *NativeSourceSchedulerWork) installProcessedSquadClasses(pass *NativeSou
 	// Do not overwrite an intervening measurement or retain a substring
 	// of a borrowed actor ID as the replacement map key.
 	key = next.LastGoalChanges.Actor
-	remainderWireSizes.mu.Lock()
-	defer remainderWireSizes.mu.Unlock()
-	if remainderWireSizes.entries[key].owned != prior.owned || remainderWireSizes.bytes-prior.size+size > maxWireMemoBytes {
-		return
-	}
-	remainderWireSizes.bytes += size - prior.size
-	remainderWireSizes.entries[key] = measuredWire[plainSchedulerWire]{&next, size}
+	remainderWireSizes.replaceMeasurement(key, prior, measuredWire[plainSchedulerWire]{&next, size})
 }
