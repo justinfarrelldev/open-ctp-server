@@ -178,7 +178,17 @@ func (s *nativeSourceResolutionSession) runArmyBeginEvent(read callbackInputRead
 	if err != nil {
 		return err
 	}
-	trial, err := s.cloneTrial()
+	fork := s.cloneTrial
+	// Inspect a raw write set only inside the locked synchronous scope. A
+	// borrowed reference poll may already have changed/removed the raw army.
+	if s.canUseActorSavepoint() {
+		armyInput, known := armyByID(s.state, p.Current.SubjectID)
+		// Orbital reentry/death changes physical cell membership.
+		if known && armyInput.NativeBegin != nil && !armyInput.NativeBegin.InSpace {
+			fork = s.cloneTileReadTrial
+		}
+	}
+	trial, err := fork()
 	if err != nil {
 		return err
 	}

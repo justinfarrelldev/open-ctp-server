@@ -243,7 +243,7 @@ func (s *nativeSourceResolutionSession) runStrategicSelectionEvent(read callback
 	if err != nil {
 		return err
 	}
-	trial, err := s.cloneTrial()
+	trial, err := s.cloneTileReadTrial()
 	if err != nil {
 		return err
 	}

@@ -101,7 +101,11 @@ func (s *nativeSourceResolutionSession) runEconomyCallback(kind NativeSourceCall
 			return ErrNativeSourceFrameUnavailable
 		}
 		copyAIObservationTrace(&traceBefore, *s.state)
-		owned, err = copyOwnedStateFields(*s.state)
+		if kind == NativeSourceCallbackBeginProduction {
+			owned, err = copyOwnedStateFields(*s.state)
+		} else {
+			owned, err = s.copyTileReadFields(*s.state)
+		}
 		if err != nil {
 			return err
 		}

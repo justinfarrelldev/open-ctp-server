@@ -18,26 +18,36 @@ const actorRecordBranches = actorNations | actorCities | actorArmies | actorUnit
 // a publication or a mutable rollback root. Each entered callback gets its own
 // writable graph; discarding that graph rolls back without undoing siblings.
 func (w *LockedActorWriter) savepointRecords(state State, writes actorBranches, records actorRecordSet) (State, error) {
-	next, err := w.copyRecordSavepoint(state, writes, records)
-	if err != nil {
-		// Splitting fields changes traversal order. Repeat the original codec on
-		// failure so its marshal/decode ordering, error type and context win.
-		return copyOwnedStateFields(state)
-	}
-	return next, nil
+	next, _, err := w.recordSavepoint(state, writes, records, nil)
+	return next, err
 }
 
-func (w *LockedActorWriter) copyRecordSavepoint(state State, writes actorBranches, records actorRecordSet) (State, error) {
+func (w *LockedActorWriter) recordSavepoint(state State, writes actorBranches, records actorRecordSet, lease *actorTileReadLease) (State, *actorTileReadLease, error) {
+	next, lease, err := w.copyRecordSavepoint(state, writes, records, lease)
+	if err != nil {
+		// Splitting fields must not change the original marshal/decode chronology.
+		next, err = copyOwnedStateFields(state)
+		return next, nil, err
+	}
+	return next, lease, nil
+}
+
+func (w *LockedActorWriter) copyRecordSavepoint(state State, writes actorBranches, records actorRecordSet, lease *actorTileReadLease) (State, *actorTileReadLease, error) {
 	rest := state
 	r := reflect.ValueOf(&rest).Elem()
 	for _, f := range actorBranchFields {
-		if f.bit&actorRecordBranches != 0 {
+		if f.bit&(actorRecordBranches|actorTiles) != 0 {
 			r.Field(f.index).SetZero()
 		}
 	}
-	next, err := w.savepointFields(rest, writes|actorRecordBranches)
+	next, err := w.savepointFields(rest, writes|actorRecordBranches|actorTiles)
 	if err != nil {
-		return State{}, err
+		return State{}, nil, err
+	}
+	indices, narrow := records[actorTiles]
+	next.Tiles, lease, err = w.tiles.fork(state.Tiles, indices, writes&actorTiles != 0 && !narrow, lease)
+	if err != nil {
+		return State{}, nil, err
 	}
 	live, base, out := reflect.ValueOf(state), reflect.ValueOf(&w.base).Elem(), reflect.ValueOf(&next).Elem()
 	for _, f := range actorBranchFields {
@@ -54,7 +64,7 @@ func (w *LockedActorWriter) copyRecordSavepoint(state State, writes actorBranche
 		if all {
 			copied, err := copyJSONValue(input)
 			if err != nil {
-				return State{}, err
+				return State{}, nil, err
 			}
 			out.Field(f.index).Set(copied)
 			continue
@@ -62,7 +72,7 @@ func (w *LockedActorWriter) copyRecordSavepoint(state State, writes actorBranche
 		if w.fixed&f.bit == 0 {
 			image, err := copyJSONValue(input)
 			if err != nil {
-				return State{}, err
+				return State{}, nil, err
 			}
 			base.Field(f.index).Set(image)
 			w.fixed |= f.bit
@@ -78,7 +88,7 @@ func (w *LockedActorWriter) copyRecordSavepoint(state State, writes actorBranche
 			// slice, including JSON's capacity growth and marshal-before-decode order.
 			copied, err := copyJSONValue(input)
 			if err != nil {
-				return State{}, err
+				return State{}, nil, err
 			}
 			out.Field(f.index).Set(copied)
 			continue
@@ -96,11 +106,11 @@ func (w *LockedActorWriter) copyRecordSavepoint(state State, writes actorBranche
 			}
 			copied, err := copyJSONValue(item)
 			if err != nil {
-				return State{}, err
+				return State{}, nil, err
 			}
 			collection.Index(i).Set(copied)
 		}
 		out.Field(f.index).Set(collection)
 	}
-	return next, nil
+	return next, lease, nil
 }

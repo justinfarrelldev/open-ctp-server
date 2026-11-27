@@ -50,7 +50,7 @@ func (s *nativeSourceResolutionSession) runCityInfluenceChangedEvent() error {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
 	event := *current
-	trial, err := s.cloneTrial()
+	trial, err := s.cloneTileReadTrial()
 	if err != nil {
 		return err
 	}

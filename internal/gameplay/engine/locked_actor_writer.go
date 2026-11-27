@@ -14,6 +14,7 @@ import (
 type LockedActorWriter struct {
 	base  State
 	fixed actorBranches
+	tiles actorTileJournal
 }
 type actorBranches uint16
 
@@ -155,9 +156,11 @@ func (s *nativeSourceResolutionSession) canUseActorSavepoint() bool {
 
 func (s *nativeSourceResolutionSession) actorRecordSavepoint(writes actorBranches, records actorRecordSet) (State, bool) {
 	if !s.canUseActorSavepoint() {
+		s.revokeTileReadLease()
 		return State{}, false
 	}
-	next, err := s.sources.actorWriter.savepointRecords(*s.state, writes, records)
+	next, lease, err := s.sources.actorWriter.recordSavepoint(*s.state, writes, records, s.tileReadLease)
+	s.tileReadLease = lease
 	if err != nil {
 		return State{}, false
 	}

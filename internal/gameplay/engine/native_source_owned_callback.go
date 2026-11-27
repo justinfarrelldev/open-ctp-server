@@ -16,6 +16,7 @@ func (s *nativeSourceResolutionSession) ownedCallbackTrial() (*nativeSourceResol
 }
 
 func (s *nativeSourceResolutionSession) callbackTrialWithRules(load func(State) (*rules.RuntimeRules, error)) (*nativeSourceResolutionSession, func() error, error) {
+	s.revokeTileReadLease()
 	return s.callbackTrialWithCopy(load, copyOwnedStateFields)
 }
 
@@ -111,6 +112,17 @@ func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody,
 	} else {
 		fork = nil
 	}
+	fields := fork.copyFields
+	// Vision, city accounting and phase tails cannot mutate physical tiles.
+	// BuildFront may complete map-wide wonder effects and retains materialization.
+	if body != privateBuildFront {
+		fields = func(state State) (State, error) {
+			if !s.canUseActorSavepoint() {
+				return fork.copyFields(state)
+			}
+			return s.copyTileFields(state, nil, fork.copyFields)
+		}
+	}
 	var trial *nativeSourceResolutionSession
 	var unchanged func() error
 	trace := s.state.AIObservationTrace
@@ -120,7 +132,7 @@ func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody,
 		// A successful codec copy implies the typed world encodes. The effective
 		// runtime must equal the graph compiled from its normalized pin. On any
 		// failure repeat guarded ingress: snapshot marshal errors come first there.
-		owned, actual, err := s.copyCallbackInputs(load, fork.copyFields)
+		owned, actual, err := s.copyCallbackInputs(load, fields)
 		if err == nil && reflect.DeepEqual(owned.AIObservationTrace, s.state.AIObservationTrace) {
 			// Construct a session without borrowed sources or private execution roots.
 			// The original is consulted only for raw city callback reference admission.
@@ -129,7 +141,7 @@ func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody,
 	}
 	if trial == nil {
 		var err error
-		trial, unchanged, err = s.callbackTrialWithRules(load)
+		trial, unchanged, err = s.callbackTrialWithCopy(load, fields)
 		if err != nil {
 			return err
 		}

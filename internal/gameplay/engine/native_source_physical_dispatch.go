@@ -11,7 +11,7 @@ import (
 // Only the ONE currently draining private session may execute a typed physical
 // event. This never certifies an unfinished country/diplomatic parent callback.
 func (s *nativeSourceResolutionSession) runPhysicalEvent() error {
-	trial, check, err := s.ownedCallbackTrial()
+	trial, check, err := s.physicalTileCallbackTrial()
 	if err != nil {
 		return err
 	}
