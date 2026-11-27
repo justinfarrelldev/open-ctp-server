@@ -106,8 +106,12 @@ func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody,
 	load := runtimeRulesForState
 	var phaseRef NativeSourceCallbackReference
 	var phaseErr error
+	var phaseScheduler *phaseTailSchedulerRead
 	if body == privatePhaseTails {
 		// Bind the raw reference before normalization or a borrowed Err call.
+		if s.callbackDispatchAdmission().ownsSlotRead() && slotCertificateEligible(*s.state) {
+			phaseScheduler = &phaseTailSchedulerRead{}
+		}
 		phaseRef, phaseErr = s.enteredPhaseTailReference(read)
 		load = readOnlyRuntimeForState
 	} else {
@@ -164,7 +168,7 @@ func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody,
 		}
 		err = trial.runVisionInTrial()
 	case privatePhaseTails:
-		err = trial.runPhaseTailsInTrial(phaseRef, phaseErr)
+		err = trial.runPhaseTailsInTrial(phaseRef, phaseErr, phaseScheduler)
 	case privateCityBegin:
 		err = s.cityBeginInTrial(trial, read)
 	case privateBuildFront:

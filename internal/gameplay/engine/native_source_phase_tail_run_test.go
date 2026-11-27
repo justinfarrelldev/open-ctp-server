@@ -51,7 +51,7 @@ func TestOwnedPhaseTailRunRetainsNormalizedIdleWork(t *testing.T) {
 		t.Fatal("fixture did not start with a detached scheduler")
 	}
 	ref, refErr := trial.enteredPhaseTailReference(callbackNeedsAdmission)
-	if err := trial.runPhaseTailsInTrial(ref, refErr); err != nil {
+	if err := trial.runPhaseTailsInTrial(ref, refErr, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := trial.state.NativeSourceTurn
@@ -312,5 +312,129 @@ func TestPhaseTailRunCancellationRollsBack(t *testing.T) {
 	s.ctx = &nativeCancelAfterChecks{Context: context.Background(), limit: 8}
 	if err := s.runPhaseTailCallbacks(callbackNeedsAdmission); !errors.Is(err, context.Canceled) || s.state.NativeSourceTurn != h {
 		t.Fatal("published cancelled tail", err)
+	}
+}
+
+// The manual writer and owned codec can produce different Work images. Every
+// completion must check new/changed rows, but an already admitted writer can
+// be read again across the two phase-only FIFO steps without replaying them.
+func TestPhaseTailSchedulerReadUsesAdmittedWriter(t *testing.T) {
+	s := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
+	var read phaseTailSchedulerRead
+	first := *s.state
+	if err := s.appendPrivateTailAndFinish(NativeSourceEvent{Kind: NativeSourceEventFinishBuildPhase, Actor: s.actor}, nil); err != nil {
+		t.Fatal(err)
+	}
+	writer := cloneNativeSourceTurn(s.state.NativeSourceTurn)
+	writer.Scheduler.Slots[31].Work = nil // valid distinct writer image
+	check := func(admitted State, h *NativeSourceTurnState, changed uint32) {
+		t.Helper()
+		got, _, ok := read.workDelta(admitted, h)
+		if !ok || got != changed {
+			t.Fatalf("work delta = %032b, %v; want %032b", got, ok, changed)
+		}
+	}
+	check(first, writer, 1<<31)
+	if err := read.publish(first, s.state, writer, s.runtime); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.beginJustFinishedPrivateEvent(); err != nil {
+		t.Fatal(err)
+	}
+	// Supply the other (also valid) Work image at the next codec boundary.
+	s.state.NativeSourceTurn.Scheduler = first.NativeSourceTurn.Scheduler
+	second := *s.state
+	if err := s.appendPrivateTailAndFinish(NativeSourceEvent{Kind: NativeSourceEventStartMovePhase, Actor: s.actor}, nil); err != nil {
+		t.Fatal(err)
+	}
+	h := cloneNativeSourceTurn(s.state.NativeSourceTurn)
+	h.Scheduler.Slots[31].Work = nil
+	check(second, h, 0)
+	h.Scheduler.Slots[17].Work.PrunedCounts["invalid"] = 7
+	check(second, h, 1<<17)
+	candidate := second
+	candidate.NativeSourceTurn = h
+	want := validateNativeSourceTurn(candidate, s.runtime)
+	old := s.state.NativeSourceTurn
+	if got := read.publish(second, s.state, h, s.runtime); want == nil || got == nil || got.Error() != want.Error() || s.state.NativeSourceTurn != old || read.writer != writer {
+		t.Fatalf("failed completion: %v vs %v, published=%v", got, want, s.state.NativeSourceTurn != old)
+	}
+	// A changed entry serial breaks continuity with the prior writer; compare
+	// with the current admitted input instead (the callback itself stays bound).
+	second.NativeSourceTurn.Events.Current.Serial++
+	check(second, h, 1<<17|1<<31)
+}
+
+func TestPhaseTailSchedulerReadComparesArchivedRowsNotProjectionMetadata(t *testing.T) {
+	s := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
+	admitted := *s.state
+	if err := s.appendPrivateTailAndFinish(NativeSourceEvent{Kind: NativeSourceEventFinishBuildPhase, Actor: s.actor}, nil); err != nil {
+		t.Fatal(err)
+	}
+	// Delta classification only: the immutable archive's typed row is what
+	// validators read. The private writer and codec can attach different
+	// cached wire sizes or writer projections to equal rows.
+	h := cloneNativeSourceTurn(s.state.NativeSourceTurn)
+	row := &NativeSourceMatchingPass{ClearOnly: &NativeSourceMatchedClear{BeforeCheckpoint: make([]byte, 1, 64)}}
+	before := matchingHistory{archiveMatchingRaw(row)}
+	after := before.cloneWriter()
+	if before[0].record == after[0].record {
+		t.Fatal("fixture lacks a distinct archive writer projection")
+	}
+	admitted.NativeSourceTurn.Scheduler.Slots[31].Work.MatchingHistory = before
+	h.Scheduler.Slots[31].Work.MatchingHistory = after
+	read := phaseTailSchedulerRead{}
+	if dirty, _, ok := read.workDelta(admitted, h); !ok || dirty != 0 {
+		t.Fatalf("equal validator inputs classified dirty: %032b %v", dirty, ok)
+	}
+	different := cloneNativeSourceMatchingPass(row)
+	different.Digest = "changed"
+	after[0] = archiveMatchingRaw(different)
+	if dirty, _, ok := read.workDelta(admitted, h); !ok || dirty != 1<<31 {
+		t.Fatalf("changed archived row inherited: %032b %v", dirty, ok)
+	}
+}
+
+func TestPhaseTailSchedulerReadKeepsBirthAndFIFOChecks(t *testing.T) {
+	s := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
+	admitted := *s.state
+	if err := s.appendPrivateTailAndFinish(NativeSourceEvent{Kind: NativeSourceEventFinishBuildPhase, Actor: s.actor}, nil); err != nil {
+		t.Fatal(err)
+	}
+	old := s.state.NativeSourceTurn
+	for _, tc := range []struct {
+		name string
+		edit func(*NativeSourceTurnState)
+	}{
+		{"birth before earlier slot", func(h *NativeSourceTurnState) {
+			h.Scheduler.Slots[1].Work.Squads = nil
+			h.Scheduler.Slots[31].Work.SquadBirths = []NativeSourceSquadBirth{{ArmyID: "orphan"}}
+		}},
+		{"invalid goal outside work delta", func(h *NativeSourceTurnState) { h.Scheduler.Slots[31].Goals = nil }},
+		{"invalid queue", func(h *NativeSourceTurnState) { h.Events.Queue[0].Serial++ }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := cloneNativeSourceTurn(old)
+			tc.edit(h)
+			candidate := admitted
+			candidate.NativeSourceTurn = h
+			read := phaseTailSchedulerRead{}
+			world := *s.state
+			want, got := validateNativeSourceTurn(candidate, s.runtime), read.publish(admitted, &world, h, s.runtime)
+			if want == nil || got == nil || want.Error() != got.Error() || world.NativeSourceTurn != old || read.writer != nil {
+				t.Fatalf("cold %v reader %v", want, got)
+			}
+		})
+	}
+	// A batch bound to the just-admitted generation is not a monotone
+	// historical upper bound. Neither unchanged Work nor metadata equality
+	// permits dropping its FIFO recheck when the generation advances.
+	w := admitted.NativeSourceTurn.Scheduler.Slots[31].Work
+	w.Matching = &NativeSourceMatchingPass{Callback: NativeSourceCallbackReference{FrameGeneration: admitted.NativeSourceTurn.Generation}, Batch: &NativeSourceMoveBatch{WorkBase: &NativeSourceBatchWork{}}}
+	h := cloneNativeSourceTurn(old)
+	h.Scheduler.Slots[31].Work = w
+	read := phaseTailSchedulerRead{}
+	if changed, dependent, ok := read.workDelta(admitted, h); !ok || changed != 0 || dependent != 1<<31 {
+		t.Fatalf("changed %032b dependent %032b ok %v", changed, dependent, ok)
 	}
 }

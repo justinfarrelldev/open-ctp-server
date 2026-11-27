@@ -48,18 +48,17 @@ func TestPhaseTailCandidateDelta(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := s.state.NativeSourceTurn
-	if !phaseTailDelta(before, h) {
+	if !phaseTailHeaderDelta(before, h) {
 		t.Fatal("actual inserted and consumed phase tail rejected")
 	}
 	for _, edit := range []func(*NativeSourceTurnState){
 		func(n *NativeSourceTurnState) { n.Events.NextSerial++ },
 		func(n *NativeSourceTurnState) { n.Events.Queue[0].Kind = NativeSourceEventCreatedArmy },
 		func(n *NativeSourceTurnState) { n.Events.Queue[0].PlayerRound++ },
-		func(n *NativeSourceTurnState) { n.Scheduler.Slots[31].Work = nil },
 	} {
 		n := cloneNativeSourceTurn(h)
 		edit(n)
-		if phaseTailDelta(before, n) {
+		if phaseTailHeaderDelta(before, n) {
 			t.Fatal("accepted changed phase tail")
 		}
 	}

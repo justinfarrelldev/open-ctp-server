@@ -64,7 +64,7 @@ func (trial *nativeSourceResolutionSession) renewPhaseTailHeader(before *NativeS
 	return nil
 }
 
-func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef NativeSourceCallbackReference, sourceErr error) error {
+func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef NativeSourceCallbackReference, sourceErr error, scheduler *phaseTailSchedulerRead) error {
 	if !trial.processing {
 		return ErrNativeSourceFrameUnavailable
 	}
@@ -105,7 +105,7 @@ func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef Nativ
 		if trial.ctx == context.Background() && rules.EqualRuntimeRules(pinned, trial.runtime) {
 			admitted := *trial.state
 			publish = func(world *State, h *NativeSourceTurnState, r *rules.RuntimeRules) error {
-				return publishFIFOHeader(world, h, r, 0, phaseTailDelta(admitted, h))
+				return scheduler.publish(admitted, world, h, r)
 			}
 		}
 		before := trial.state.NativeSourceTurn.Scheduler
@@ -129,5 +129,57 @@ func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef Nativ
 			return err
 		}
 	}
+	return nil
+}
+
+// Confined to the three headless phase tails in one locked private trial. No
+// world or scheduler setter runs between them. Insert, entry and codec renewal
+// replace the header and may normalize Work; they never mutate the prior rows.
+// Keeping the last *validated writer*, rather than just the latest codec, lets
+// the next two completions reuse the writer representation of retired history.
+type phaseTailSchedulerRead struct {
+	writer *NativeSourceTurnState
+}
+
+func (s *phaseTailSchedulerRead) workDelta(admitted State, h *NativeSourceTurnState) (changed, dependent uint32, ok bool) {
+	if !phaseTailHeaderDelta(admitted, h) || !schedulerFIFOWithoutProposals(admitted) {
+		return 0, 0, false
+	}
+	base := admitted.NativeSourceTurn
+	if s.writer != nil {
+		previous := admitted
+		previous.NativeSourceTurn = s.writer
+		// Only the exact intervening FIFO entry (apart from scheduler codec
+		// normalization) can transfer an older writer's live dependencies.
+		if fifoEntryHeaderDelta(previous, base) {
+			base = s.writer
+		}
+	}
+	// Manual writers may replace an archive seal even when its typed row
+	// is identical. Only the row (not the cached wire size or the next
+	// projection) is read by slot validation; publication keeps the writer.
+	changed, ok = changedFIFOWork(base.Scheduler, h.Scheduler, sameSlotValue)
+	if !ok || base.Scheduler == nil {
+		return 0, 0, false
+	}
+	return changed, generationDependentSlots(base), true
+}
+
+func (s *phaseTailSchedulerRead) publish(admitted State, world *State, h *NativeSourceTurnState, r *rules.RuntimeRules) error {
+	if s == nil {
+		closed := phaseTailHeaderDelta(admitted, h) && reflect.DeepEqual(admitted.NativeSourceTurn.Scheduler, h.Scheduler)
+		return publishFIFOHeader(world, h, r, 0, closed)
+	}
+	changed, dependent, ok := s.workDelta(admitted, h)
+	next := *world
+	next.NativeSourceTurn = h
+	if ok {
+		if err := validateSchedulerWriterCandidate(next, r, changed, dependent); err != nil {
+			return err
+		}
+	} else if err := validateNativeSourceTurn(next, r); err != nil {
+		return err
+	}
+	world.NativeSourceTurn, s.writer = h, h
 	return nil
 }

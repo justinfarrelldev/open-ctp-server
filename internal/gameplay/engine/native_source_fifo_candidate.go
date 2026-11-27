@@ -35,9 +35,16 @@ func publishFIFOHeader(world *State, h *NativeSourceTurnState, r *rules.RuntimeR
 // actor and selected participant stay fixed. Admission of the new callback,
 // subject and queue is still performed by validateNativeSourceEvents.
 func fifoEntryWriterDelta(s State, h *NativeSourceTurnState) (uint32, bool) {
+	if !fifoEntryHeaderDelta(s, h) {
+		return 0, false
+	}
+	return changedFIFOWork(s.NativeSourceTurn.Scheduler, h.Scheduler, func(a, b *NativeSourceSchedulerWork) bool { return reflect.DeepEqual(a, b) })
+}
+
+func fifoEntryHeaderDelta(s State, h *NativeSourceTurnState) bool {
 	old := s.NativeSourceTurn
 	if old == nil || h == nil || old.Generation <= 1 || old.Generation == ^uint64(0) || old.Stage != NativeSourceStageDispatch || old.Events == nil || h.Events == nil || old.Events.Current != nil || h.Events.Current == nil || len(old.Events.Queue) == 0 {
-		return 0, false
+		return false
 	}
 	want := *old
 	want.Generation++
@@ -46,7 +53,7 @@ func fifoEntryWriterDelta(s State, h *NativeSourceTurnState) (uint32, bool) {
 	q := *old.Events
 	e := q.Queue[0]
 	if e.Actor != old.Actor || old.Actor != q.SelectedActor {
-		return 0, false
+		return false
 	}
 	// Closed read-only entry handlers. In particular neither end gains/loses
 	// a PlayerBegin cursor exception, CreateUnit/CreatedArmy witness, proposal,
@@ -83,11 +90,11 @@ func fifoEntryWriterDelta(s State, h *NativeSourceTurnState) (uint32, bool) {
 		NativeSourceEventPlayerPatience,
 		NativeSourceEventResetMovement:
 	default:
-		return 0, false
+		return false
 	}
 	ordinal, known := nativeSourceCallbackOrdinal(e.Kind, h.Events.Current.Callback)
 	if !known || ordinal != 0 {
-		return 0, false
+		return false
 	}
 	e.Callback = h.Events.Current.Callback
 	e.CallbackFrameGeneration = want.Generation
@@ -95,15 +102,12 @@ func fifoEntryWriterDelta(s State, h *NativeSourceTurnState) (uint32, bool) {
 	q.Current = &e
 	want.Events = &q
 	want.Scheduler = h.Scheduler
-	if !reflect.DeepEqual(&want, h) {
-		return 0, false
-	}
-	return changedFIFOEntryWork(old.Scheduler, h.Scheduler)
+	return reflect.DeepEqual(&want, h)
 }
 
 // FIFO entry can detach and normalize Work. Everything outside Work,
 // including the cross-slot origin and birth sets, must match the admission.
-func changedFIFOEntryWork(before, after *NativeSourceSchedulerState) (uint32, bool) {
+func changedFIFOWork(before, after *NativeSourceSchedulerState, sameWork func(*NativeSourceSchedulerWork, *NativeSourceSchedulerWork) bool) (uint32, bool) {
 	if before == after {
 		return 0, true
 	}
@@ -118,7 +122,7 @@ func changedFIFOEntryWork(before, after *NativeSourceSchedulerState) (uint32, bo
 	var changed uint32
 	for i, x := range before.Slots {
 		y := after.Slots[i]
-		if !reflect.DeepEqual(x.Work, y.Work) {
+		if !sameWork(x.Work, y.Work) {
 			changed |= 1 << i
 		}
 		x.Work, y.Work = nil, nil
@@ -155,8 +159,8 @@ func validateParticipantAndFIFOSlots(next State, r *rules.RuntimeRules, particip
 // PlayerEvent.cpp's three headless phase tails have one mandatory AddEvent
 // at TAIL and no intervening world effect. Compare against the admitted
 // pre-insertion writer: validating the insertion's FIFO alone was not a new
-// scheduler admission. In particular a nil/empty history rewrite falls back.
-func phaseTailDelta(admitted State, h *NativeSourceTurnState) bool {
+// scheduler admission. The caller checks the scheduler images separately.
+func phaseTailHeaderDelta(admitted State, h *NativeSourceTurnState) bool {
 	old := admitted.NativeSourceTurn
 	if old == nil || h == nil || old.Stage != NativeSourceStageCallback || old.Generation <= 1 || old.Generation == ^uint64(0) || old.Events == nil || old.Events.Current == nil {
 		return false
@@ -183,6 +187,7 @@ func phaseTailDelta(admitted State, h *NativeSourceTurnState) bool {
 	q.NextSerial++
 	want := *old
 	want.Events = &q
+	want.Scheduler = h.Scheduler
 	want.Stage = NativeSourceStageDispatch
 	want.Generation++
 	want.EnteredRevision, want.EnteredSequence = admitted.Revision, admitted.EventSequence
