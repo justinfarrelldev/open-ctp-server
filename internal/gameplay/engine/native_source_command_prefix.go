@@ -26,7 +26,7 @@ type NativeCommandPrefix struct {
 // source-owned handlers before the first possible authority-dependent call.
 func PrepareBatchNativeParticipantSource(ctx context.Context, state State, actor string, sources Sources) (State, *NativeCommandPrefix, error) {
 	p := new(NativeCommandPrefix)
-	next, cmd, err := prepareNativeParticipantSource(ctx, state, actor, sources, p)
+	next, cmd, err := prepareNativeParticipantSource(ctx, state, actor, sources, p, nil)
 	if err != nil || cmd == nil || cmd.ActorPlayerID != actor || p.after == nil {
 		return next, nil, err
 	}

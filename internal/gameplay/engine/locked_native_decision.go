@@ -28,15 +28,21 @@ type LockedNativePlan struct {
 }
 
 // DecideLockedNativeCommand is the built-in gateway's private-root protocol.
-// root must be the unmodified ReadOwned result of frontier; pass nil when it
-// has no writer lineage. policy is the actor-projected, nonmutating chooser.
+// With a frontier, transfer its unmodified exclusive ReadOwned result: do not
+// read it again (even on quiescence or failure). With nil frontier the
+// original root stays with the caller. policy is the nonmutating actor chooser.
 func (w *LockedActorWriter) DecideLockedNativeCommand(ctx context.Context, owner actorbatch.Owner, frontier *BatchStateSnapshot, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy) (LockedNativePlan, error) {
 	if w == nil || !owner.IsLocked() || ctx != context.Background() || policy == nil || sources.hasNativePolicyFactory() || sources.VerifyAIEvidence != nil || root.NativeSourcePreflight || root.NativePhysicalOrderError != nil || root.AIObservationTrace != nil || root.Phase.Mode != "sequential" || root.NativeSourceTurn == nil || root.NativeSourceTurn.Events == nil {
 		return LockedNativePlan{}, ErrNativeSourceFrameUnavailable
 	}
 	sources.actorWriter = w
 	p := &NativeCommandPrefix{owned: true}
-	next, cmd, err := prepareNativeParticipantSource(ctx, root, actor, policy(ctx, root).Sources(sources), p)
+	var fork *lockedPlanningFork
+	if frontier != nil {
+		fork = frontier.planningFork(root)
+		root = fork.root
+	}
+	next, cmd, err := prepareNativeParticipantSource(ctx, root, actor, policy(ctx, root).Sources(sources), p, fork)
 	if err != nil {
 		return LockedNativePlan{}, err
 	}
@@ -74,8 +80,9 @@ func sameDecisionEvent(root, trial State, body string) bool {
 }
 
 // PreCommandRoot lends the original (not the normalized planning trial) to
-// the locked gateway for its read-only visibility pass. prepareNativeParticipantSource
-// validated precisely this root before cloning it. Only Fog may be replaced.
+// the locked gateway for read-only authorization and visibility. Planning
+// validated precisely this raw image. Never mutate its backing storage;
+// visibility produces a replacement Fog slice.
 func (d *LockedNativeDecision) PreCommandRoot(owner actorbatch.Owner) (State, error) {
 	if !owner.IsLocked() || d == nil || d.policy == nil {
 		return State{}, ErrNativeSourceFrameUnavailable

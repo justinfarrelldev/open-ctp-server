@@ -275,10 +275,14 @@ func (b *aiCommandBatch) decideAndSubmit(ctx context.Context, g *AIGateway, game
 		}
 		read.actor, read.quiescent = actor, plan.Quiescent
 		if cmd := plan.Command; cmd != nil {
+			read.state, err = plan.Decision.PreCommandRoot(batchowner.Locked())
+			if err != nil {
+				return ai.Result{}, false, err
+			}
 			read.decision = plan.Decision
 			b.submissionRead = read
 			defer func() { b.submissionRead = nil }()
-			sub := ai.Submission{GameID: gameID, ExpectedRevision: root.Revision, ActorPlayerID: actor, CommandID: cmd.ID, IdempotencyKey: cmd.IdempotencyKey, Type: cmd.Type, Payload: cmd.Payload, AI: cmd.AI}
+			sub := ai.Submission{GameID: gameID, ExpectedRevision: read.state.Revision, ActorPlayerID: actor, CommandID: cmd.ID, IdempotencyKey: cmd.IdempotencyKey, Type: cmd.Type, Payload: cmd.Payload, AI: cmd.AI}
 			got, err := g.Submit(ctx, sub)
 			if err != nil {
 				return ai.Result{}, true, err
@@ -291,6 +295,12 @@ func (b *aiCommandBatch) decideAndSubmit(ctx context.Context, g *AIGateway, game
 				return result, true, ai.ErrTerminal
 			}
 			return result, true, nil
+		}
+		// The exclusive read was transferred to the planner. Quiescence is
+		// projection only; restore a separate raw read for the ordinary driver.
+		read.state, err = b.frontier.ReadOwned()
+		if err != nil {
+			return ai.Result{}, false, err
 		}
 	}
 	b.initialRead = read

@@ -247,10 +247,26 @@ func TestCapturedLockedDecisionRejectsStaleWork(t *testing.T) {
 	if p, err := writer.DecideLockedNativeCommand(ctx, batchowner.Owner{}, nil, s, actor, svc.sources, projectedNativePolicy); p.Decision != nil || p.Quiescent != nil || !errors.Is(err, engine.ErrNativeSourceFrameUnavailable) {
 		t.Fatal("minted decision without service ownership", err)
 	}
-	p, err := writer.DecideLockedNativeCommand(ctx, batchowner.Locked(), nil, s, actor, svc.sources, projectedNativePolicy)
+	frontier, err := engine.PrepareBatchStateSnapshot(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := frontier.ReadOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := frontier.ReadOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := writer.DecideLockedNativeCommand(ctx, batchowner.Locked(), frontier, read, actor, svc.sources, projectedNativePolicy)
 	cmd, d := p.Command, p.Decision
 	if err != nil || cmd == nil || d == nil {
 		t.Fatal("no owned decision", err)
+	}
+	root, err := d.PreCommandRoot(batchowner.Locked())
+	if err != nil || !reflect.DeepEqual(root, before) {
+		t.Fatal("planning changed raw apply root", err)
 	}
 	cmd.AI.ExpectedSequence++
 	cold := svc.sources
@@ -262,6 +278,10 @@ func TestCapturedLockedDecisionRejectsStaleWork(t *testing.T) {
 	}
 	if _, _, _, err = d.Apply(ctx, s.Fog, *cmd, s.Rules, cold); !errors.Is(err, engine.ErrNativeSourceFrameUnavailable) {
 		t.Fatal("reused rejected decision", err)
+	}
+	after, err := frontier.ReadOwned()
+	if err != nil || !reflect.DeepEqual(after, before) {
+		t.Fatal("rejected work changed snapshot", err)
 	}
 }
 

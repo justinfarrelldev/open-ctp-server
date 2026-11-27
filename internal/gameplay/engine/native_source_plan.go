@@ -129,10 +129,10 @@ func (a *NativeParticipantProgressAdmission) PlannedCommand() (*Command, error) 
 // trial for authenticated service reads. It never publishes that trial. Execute
 // invokes the same runner only after prepareApply's original work CAS/history.
 func PrepareNativeParticipantSource(ctx context.Context, state State, actor string, sources Sources) (State, *Command, error) {
-	return prepareNativeParticipantSource(ctx, state, actor, sources, nil)
+	return prepareNativeParticipantSource(ctx, state, actor, sources, nil, nil)
 }
 
-func prepareNativeParticipantSource(ctx context.Context, state State, actor string, sources Sources, prefix *NativeCommandPrefix) (State, *Command, error) {
+func prepareNativeParticipantSource(ctx context.Context, state State, actor string, sources Sources, prefix *NativeCommandPrefix, fork *lockedPlanningFork) (State, *Command, error) {
 	if ctx == nil {
 		return State{}, nil, fmt.Errorf("native source read requires context")
 	}
@@ -161,7 +161,12 @@ func prepareNativeParticipantSource(ctx context.Context, state State, actor stri
 	if due, handled := NativePlanningAIWorkerActor(state); handled && due != actor {
 		return State{}, nil, ErrPhaseRestricted
 	}
-	next, err := canonicalClone(state)
+	var next State
+	if fork == nil {
+		next, err = canonicalClone(state)
+	} else {
+		next, err = fork.trial()
+	}
 	if err != nil {
 		return State{}, nil, err
 	}
