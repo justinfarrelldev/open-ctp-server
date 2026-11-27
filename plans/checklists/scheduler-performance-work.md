@@ -15,6 +15,7 @@ These are implementation TODOs. The narrower wins recorded below do not complete
 
 ## Integrated execution-model changes
 
+- [x] Time retained storage, record refresh and owner roster together (`420df196`): **25.803 / 33.462 / 35.061 s** to playable human control. The independent replay matched 2,575 ordered entries, three handoffs and all four durable row sets. Fresh, sparse, installed suite and vet passed. These are failed latency measurements, not a sub-second claim.
 - [x] Time the closed slot, NoActionTail, economic and ordinal changes together (`e2e26005`). Three ordinary PG16 human-to-human handoffs: **25.982 / 33.782 / 35.568 s**, all over budget. Separate replay matched all 2,575 entries (1,598 entered + 766 carried callbacks) and all four ordered SQL histories. Round-3 CPU samples attributed 7.28 s to slot validation, including 3.31 s to certificate refresh; copying a scheduler turn took 4.67 CPU s (overlapping stacks).
 - [x] Reproduce the three-country goody-hut capture from its saved revision-6 checkpoint, not a synthetic world. Historical `51c8a8de` against isolated PG16 emitted the account-8 BeginScheduler serial 67 and revision-7 paired receipt. Both the BeginScheduler and queued-founding fixture tests ran (not skipped) on `e2e26005`. The regenerated files have a fixed audit clock; they are not claimed byte-identical to the missing `/tmp` files.
 
