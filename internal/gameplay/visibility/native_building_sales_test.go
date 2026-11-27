@@ -143,3 +143,51 @@ func TestNativeBuildingSaleAdvertisementsBindActualOwnedQuoteWithoutPriceOverrid
 		t.Fatal("cancellation lost")
 	}
 }
+
+func TestNativeCitySaleValidationWithoutActions(t *testing.T) {
+	quote := &engine.NativeBuildingSaleQuote{PlayerID: "a", CityID: "c", RulesHash: "pin", Options: []engine.NativeBuildingSaleOption{{BuildingID: "B"}, {BuildingID: "B"}}}
+	for _, project := range []bool{false, true} {
+		var actions []ActionProjection
+		var dst *[]ActionProjection
+		if project {
+			dst = &actions
+		}
+		source := &nativeSaleTestReader{quote: quote}
+		validate := func(ctx context.Context) error {
+			return readNativeCitySaleOptions(ctx, dst, source, "a", "c", "pin", 0, 0)
+		}
+		if err := validate(context.Background()); err == nil || err.Error() != "invalid/duplicate building sale option" {
+			t.Fatalf("project=%v: %v", project, err)
+		}
+		// Reader poll, first option, then duplicate: cancellation wins before
+		// inspecting that option in either mode.
+		ctx, cancel := context.WithCancel(context.Background())
+		poll := &routePreviewMutationContext{Context: ctx, mutate: cancel}
+		err := validate(poll)
+		cancel()
+		if err != context.Canceled || poll.calls != 3 {
+			t.Fatalf("project=%v: polls=%d err=%v", project, poll.calls, err)
+		}
+	}
+}
+
+func TestNativeCitySaleValidationSkipsPayloadConstruction(t *testing.T) {
+	source := &nativeSaleTestReader{quote: &engine.NativeBuildingSaleQuote{PlayerID: "a", CityID: "c", RulesHash: "pin", Options: []engine.NativeBuildingSaleOption{{BuildingID: "B"}, {BuildingID: "C"}, {BuildingID: "D"}}}}
+	measure := func(project bool) float64 {
+		return testing.AllocsPerRun(10, func() {
+			source.calls = source.calls[:0]
+			var dst *[]ActionProjection
+			var actions []ActionProjection
+			if project {
+				dst = &actions
+			}
+			if err := readNativeCitySaleOptions(context.Background(), dst, source, "a", "c", "pin", 0, 0); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	check, emit := measure(false), measure(true)
+	if emit-check < float64(len(source.quote.Options)) {
+		t.Fatalf("expected validation to avoid per-option payloads: validate=%v project=%v", check, emit)
+	}
+}

@@ -35,36 +35,37 @@ func nativeBuildingSaleActions(ctx context.Context, p Projection, actor string, 
 		if city.OwnerID != actor || city.Stale || city.Observed != p.Turn {
 			continue
 		}
-		var err error
-		out, err = nativeCitySaleActions(ctx, out, reader, actor, city.ID, p.Rules.ContentHash, p.Revision, p.Turn)
-		if err != nil {
+		if err := readNativeCitySaleOptions(ctx, &out, reader, actor, city.ID, p.Rules.ContentHash, p.Revision, p.Turn); err != nil {
 			return nil, err
 		}
 	}
 	return out, ctx.Err()
 }
 
-func nativeCitySaleActions(ctx context.Context, out []ActionProjection, reader nativeBuildingSaleReader, actor, cityID, rulesHash string, revision int64, turn int) ([]ActionProjection, error) {
+// A nil destination retains quote validation and ordered polls without constructing actions.
+func readNativeCitySaleOptions(ctx context.Context, out *[]ActionProjection, reader nativeBuildingSaleReader, actor, cityID, rulesHash string, revision int64, turn int) error {
 	quote, err := reader.OwnNativeBuildingSales(ctx, actor, cityID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if quote == nil {
-		return out, nil
+		return nil
 	}
 	if quote.PlayerID != actor || quote.CityID != cityID || quote.RulesHash != rulesHash || quote.Revision != revision || quote.Turn != turn || quote.Options == nil || len(quote.Options) > 65536 {
-		return nil, fmt.Errorf("unbound/incomplete building sale quote")
+		return fmt.Errorf("unbound/incomplete building sale quote")
 	}
 	seen := make(map[string]bool, len(quote.Options))
 	for _, option := range quote.Options {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return err
 		}
 		if option.BuildingID == "" || option.Gold < 0 || seen[option.BuildingID] {
-			return nil, fmt.Errorf("invalid/duplicate building sale option")
+			return fmt.Errorf("invalid/duplicate building sale option")
 		}
 		seen[option.BuildingID] = true
-		out = append(out, action(engine.CommandSellBuilding, "sell-building", cityID, option.BuildingID, engine.SellBuildingPayload{CityID: cityID, BuildingID: option.BuildingID}, []string{"city_id", "building_id"}))
+		if out != nil {
+			*out = append(*out, action(engine.CommandSellBuilding, "sell-building", cityID, option.BuildingID, engine.SellBuildingPayload{CityID: cityID, BuildingID: option.BuildingID}, []string{"city_id", "building_id"}))
+		}
 	}
-	return out, nil
+	return nil
 }

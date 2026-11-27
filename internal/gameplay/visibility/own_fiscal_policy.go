@@ -43,7 +43,7 @@ func ReadOwnFiscalPolicy(state engine.State, actor string) (OwnFiscalPolicy, boo
 	}
 	for _, city := range state.Cities {
 		if city.OwnerID == actor && visible[city.TileID] {
-			if _, err := nativeCitySaleActions(ctx, nil, inspector, actor, city.ID, state.Rules.ContentHash, state.Revision, state.Phase.Turn); err != nil {
+			if err := readNativeCitySaleOptions(ctx, nil, inspector, actor, city.ID, state.Rules.ContentHash, state.Revision, state.Phase.Turn); err != nil {
 				return OwnFiscalPolicy{}, false
 			}
 		}
