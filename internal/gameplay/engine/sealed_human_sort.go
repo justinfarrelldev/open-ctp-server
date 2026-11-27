@@ -125,14 +125,9 @@ func (a *ArchivedHumanSort) Read() (*NativeSourceHumanSort, error) {
 	if err := json.Unmarshal([]byte(raw), &h); err != nil {
 		return nil, err
 	}
-	// The general Sort decoder may intern the point array. Rebuild this
-	// private image from the sealed bytes, not from a shared mutable slice.
+	// Keep this read's record detached; its packed point tables are strings.
 	if p := h.Provenance; p != nil && p.Geometry.data != nil {
 		g := *p.Geometry.data
-		g.points = nil
-		if err := json.Unmarshal([]byte(g.json), &g.points); err != nil {
-			return nil, err
-		}
 		p.Geometry.data = &g
 	}
 	if a.wire.applyWriter {

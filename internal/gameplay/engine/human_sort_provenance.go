@@ -338,46 +338,43 @@ func (p *NativeSourceHumanSortProvenance) routeObservation(state State, actor st
 		return out, nil, ErrNativeSourceFrameUnavailable
 	}
 	out.Tiles = make([]Tile, 0, n)
-	seen := make(map[string]bool, len(p.Cells))
-	points := make(map[string]nativeHumanSortPoint, n)
-	coords := make(map[[2]int]bool, n)
-	for g := range p.Geometry.all {
-		if !physicalBodyToken(g.ID) || points[g.ID].ID != "" || coords[[2]int{g.X, g.Y}] || g.X < 0 || g.Y < 0 || g.X >= p.Grid.Width || g.Y >= p.Grid.Height {
-			return out, nil, ErrNativeSourceFrameUnavailable
-		}
-		points[g.ID] = g
-		coords[[2]int{g.X, g.Y}] = true
+	points := &p.Geometry.data.points // positive area and matching length above
+	prefix := points.prefixInBounds(p.Grid.Width, p.Grid.Height)
+	for i := 0; i < prefix; i++ {
+		g := points.point(i)
 		out.Tiles = append(out.Tiles, Tile{ID: g.ID, X: g.X, Y: g.Y})
 	}
-	cells := make(map[string]Tile, len(p.Cells))
+	if prefix != n {
+		return out, nil, ErrNativeSourceFrameUnavailable
+	}
+	seen := make(map[string]bool, len(p.Cells))
 	for _, v := range p.Cells {
 		t := Tile(v)
-		g, ok := points[t.ID]
-		if !ok || seen[t.ID] || g.X != t.X || g.Y != t.Y || t.Terrain == "" {
+		i, ok := points.index(t.ID)
+		if !ok || seen[t.ID] || out.Tiles[i].X != t.X || out.Tiles[i].Y != t.Y || t.Terrain == "" {
 			return out, nil, ErrNativeSourceFrameUnavailable
 		}
 		if err := validateSourceCellEnvironment(out, t); err != nil {
 			return out, nil, err
 		}
-		cells[t.ID] = t
 		seen[t.ID] = true
 	}
-	for i := range out.Tiles {
-		if t, ok := cells[out.Tiles[i].ID]; ok {
-			out.Tiles[i] = t
-		}
+	// A bad cell returns the complete bare geometry, with no prior cells painted.
+	for _, v := range p.Cells {
+		i, _ := points.index(v.ID)
+		out.Tiles[i] = Tile(v)
 	}
 	ids := map[string]bool{}
 	for _, v := range p.Units {
 		u := v.unit()
-		if ids[u.ID] || !physicalBodyToken(u.ID) || u.OwnerID != actor || points[u.TileID].ID == "" || !validNativeUnitHealth(u.NativeHealth) || !validNativeUnitMovement(u.NativeMovement) {
+		if ids[u.ID] || !physicalBodyToken(u.ID) || u.OwnerID != actor || !points.contains(u.TileID) || !validNativeUnitHealth(u.NativeHealth) || !validNativeUnitMovement(u.NativeMovement) {
 			return out, nil, ErrNativeSourceFrameUnavailable
 		}
 		ids[u.ID] = true
 		out.Units = append(out.Units, u)
 	}
 	for _, b := range p.Blockers {
-		if ids[b.ID] || !physicalBodyToken(b.ID) || b.OwnerID == actor || points[b.TileID].ID == "" {
+		if ids[b.ID] || !physicalBodyToken(b.ID) || b.OwnerID == actor || !points.contains(b.TileID) {
 			return out, nil, ErrNativeSourceFrameUnavailable
 		}
 		ids[b.ID] = true
@@ -404,7 +401,7 @@ func (p *NativeSourceHumanSortProvenance) routeObservation(state State, actor st
 	ids = map[string]bool{}
 	var ownCities []string
 	for _, c := range p.Cities {
-		if ids[c.ID] || !physicalBodyToken(c.ID) || points[c.TileID].ID == "" || c.OwnerID != actor && !seen[c.TileID] {
+		if ids[c.ID] || !physicalBodyToken(c.ID) || !points.contains(c.TileID) || c.OwnerID != actor && !seen[c.TileID] {
 			return out, nil, ErrNativeSourceFrameUnavailable
 		}
 		ids[c.ID] = true
@@ -427,7 +424,7 @@ func (p *NativeSourceHumanSortProvenance) routeObservation(state State, actor st
 	for _, value := range p.Explored {
 		f := FogObservation(value)
 		id := f.TileID
-		if f.PlayerID != actor || f.Turn < 1 || f.Turn > p.Callback.FrameTurn || ids[id] || points[id].ID == "" {
+		if f.PlayerID != actor || f.Turn < 1 || f.Turn > p.Callback.FrameTurn || ids[id] || !points.contains(id) {
 			return out, nil, ErrNativeSourceFrameUnavailable
 		}
 		ids[id] = true

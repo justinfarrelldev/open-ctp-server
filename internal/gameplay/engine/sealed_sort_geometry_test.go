@@ -19,7 +19,11 @@ func (g frozenSortGeometry) copyPoints() []nativeHumanSortPoint {
 	if g.data == nil {
 		return nil
 	}
-	return slices.Clone(g.data.points)
+	points := make([]nativeHumanSortPoint, g.len())
+	for i := range points {
+		points[i] = g.data.points.point(i)
+	}
+	return points
 }
 
 // encoding/json defers a scalar type mismatch on a plain slice, but a later

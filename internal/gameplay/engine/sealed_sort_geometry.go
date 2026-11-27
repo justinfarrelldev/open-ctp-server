@@ -3,7 +3,6 @@ package engine
 import (
 	"bytes"
 	"encoding/json"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"unicode/utf8"
@@ -15,7 +14,7 @@ import (
 // Unmarshal replaces the receiving handle; it never updates shared storage.
 type frozenSortGeometry struct{ data *sortGeometryData }
 type sortGeometryData struct {
-	points    []nativeHumanSortPoint
+	points    sortGeometryPoints
 	json      string
 	validUTF8 bool
 	// Literal HTML-sensitive bytes in compact json. Each grows from one byte
@@ -26,7 +25,7 @@ type sortGeometryData struct {
 
 var lastSortGeometry atomic.Pointer[sortGeometryData]
 
-var emptySortGeometry = frozenSortGeometry{&sortGeometryData{points: []nativeHumanSortPoint{}, json: "[]", validUTF8: true}}
+var emptySortGeometry = frozenSortGeometry{&sortGeometryData{json: "[]", validUTF8: true}}
 
 // Takes ownership of newly produced points. Only the capture and strict JSON
 // decoder build these arrays; neither retains them after this call.
@@ -58,15 +57,10 @@ func ownSortGeometry(owned []nativeHumanSortPoint) (frozenSortGeometry, error) {
 		}
 	}
 	wireText := string(raw)
-	data := &sortGeometryData{points: owned, json: wireText, validUTF8: valid,
+	data := &sortGeometryData{points: packSortGeometryPoints(owned), json: wireText, validUTF8: valid,
 		htmlBytes: strings.Count(wireText, "<") + strings.Count(wireText, ">") + strings.Count(wireText, "&"),
 	}
 	if valid && len(raw) <= maxSharedBytes {
-		// A small tile ID may be a substring of a much larger caller buffer.
-		// Keep the shared entry bounded by its own observation, not that buffer.
-		for i := range owned {
-			owned[i].ID = strings.Clone(owned[i].ID)
-		}
 		lastSortGeometry.Store(data)
 	}
 	return frozenSortGeometry{data}, nil
@@ -97,16 +91,7 @@ func (g frozenSortGeometry) len() int {
 	if g.data == nil {
 		return 0
 	}
-	return len(g.data.points)
-}
-func (g frozenSortGeometry) all(yield func(nativeHumanSortPoint) bool) {
-	if g.data != nil {
-		for _, p := range g.data.points {
-			if !yield(p) {
-				return
-			}
-		}
-	}
+	return g.data.points.len()
 }
 func (g frozenSortGeometry) equal(other frozenSortGeometry) bool {
 	if g.data == other.data {
@@ -118,7 +103,7 @@ func (g frozenSortGeometry) equal(other frozenSortGeometry) bool {
 	if g.data.validUTF8 && other.data.validUTF8 {
 		return g.data.json == other.data.json
 	}
-	return slices.Equal(g.data.points, other.data.points)
+	return g.data.points.ids == other.data.points.ids && g.data.points.rows == other.data.points.rows
 }
 
 // Budget for the remainder encoded with [] in place of these coordinates.
