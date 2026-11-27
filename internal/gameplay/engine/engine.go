@@ -2066,12 +2066,12 @@ func marshalCanonicalState(state State, actor string) ([]byte, error) {
 	// Scheduling metadata is storage-only: State has no corresponding field,
 	// so restore and gameplay hashing cannot grant it authority.
 	if actor != "" {
-		return json.Marshal(struct {
+		return marshalMatchingArchiveEnvelope(struct {
 			State
 			ReplyActor string `json:"diplomatic_reply_actor"`
 		}{state, actor})
 	}
-	return json.Marshal(state)
+	return marshalMatchingArchiveEnvelope(state)
 }
 
 // CanonicalStateHash hashes gameplay authority only; storage audit timestamps are excluded.
@@ -2097,7 +2097,7 @@ func GameplayStateJSON(state State) ([]byte, error) {
 		return nil, err
 	}
 	state.Audit = Audit{}
-	return json.Marshal(state)
+	return marshalMatchingArchiveEnvelope(state)
 }
 
 // GameplayEventsJSON is the stable hash projection of ordered internal events.

@@ -110,6 +110,22 @@ func (a ArchivedMatchingPass) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal(a.record.row)
 }
+
+// encoding/json adds a wrapper for the archive handle that was not present
+// when history held plain rows. Keep errors from nested row codecs intact;
+// a missing record is an error of the handle itself, not of the original row.
+func matchingArchiveWireError(err error) error {
+	if e, ok := err.(*json.MarshalerError); ok && e.Type == reflect.TypeFor[*ArchivedMatchingPass]() && e.Err != ErrNativeSourceFrameUnavailable {
+		return e.Err
+	}
+	return err
+}
+
+func marshalMatchingArchiveEnvelope(v any) ([]byte, error) {
+	raw, err := json.Marshal(v)
+	return raw, matchingArchiveWireError(err)
+}
+
 func (a *ArchivedMatchingPass) UnmarshalJSON(raw []byte) error {
 	var row NativeSourceMatchingPass
 	if err := json.Unmarshal(raw, &row); err != nil {

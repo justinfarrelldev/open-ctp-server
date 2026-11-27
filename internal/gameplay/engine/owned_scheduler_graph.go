@@ -113,7 +113,7 @@ func schedulerWorkFitsWireBound(w *NativeSourceSchedulerWork, limit int) (bool, 
 	// Use the plain envelope: decoding a private snapshot must not call the
 	// scheduler's ingress size check recursively.
 	size, err := remainderWireSizes.size(key, (*plainSchedulerWire)(&rest))
-	return err == nil && size <= remaining, err
+	return err == nil && size <= remaining, matchingArchiveWireError(err)
 }
 
 func (w *NativeSourceSchedulerWork) wireRemainder(limit int) (NativeSourceSchedulerWork, int) {

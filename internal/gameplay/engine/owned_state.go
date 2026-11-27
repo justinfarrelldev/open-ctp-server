@@ -152,7 +152,7 @@ func jsonCodecCopy(value reflect.Value) (reflect.Value, error) { return jsoncopy
 func copyOwnedStateFields(state State) (State, error) {
 	value, err := ownedStateCopier.CopyReflect(reflect.ValueOf(state))
 	if err != nil {
-		return State{}, err
+		return State{}, matchingArchiveWireError(err)
 	}
 	return value.Interface().(State), nil
 }
@@ -160,7 +160,7 @@ func copyOwnedStateFields(state State) (State, error) {
 func copyOwnedSourceTurnFields(turn *NativeSourceTurnState) (*NativeSourceTurnState, error) {
 	value, err := ownedStateCopier.CopyReflect(reflect.ValueOf(turn))
 	if err != nil {
-		return nil, err
+		return nil, matchingArchiveWireError(err)
 	}
 	return value.Interface().(*NativeSourceTurnState), nil
 }
