@@ -68,7 +68,16 @@ func TestLockedFIFOCompletionRequiresSameClosedSuccessor(t *testing.T) {
 			if got := completed.take(next, s.state); got != (boundary == "one shot") {
 				t.Fatalf("transferred=%t", got)
 			}
-			if completed.take(next, s.state) {
+			retry := next
+			if boundary == "borrowed dispatch" {
+				// Rejecting the borrowed reader also spends the receipt. Retry
+				// on a reader that would qualify if the proof had survived.
+				retry = openClosedDispatchAdmission(context.Background(), s)
+				if !retry.ownsSlotRead() {
+					t.Fatal("retry must be eligible")
+				}
+			}
+			if completed.take(retry, s.state) {
 				t.Fatal("used completion twice")
 			}
 			// Now there is no proof, even with the very same finished scheduler.

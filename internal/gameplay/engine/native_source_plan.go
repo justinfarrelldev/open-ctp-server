@@ -626,7 +626,9 @@ func (session *nativeSourceResolutionSession) runInlineAtPrefix(prefix *NativeCo
 				if uninterrupted {
 					finishedPrivateWriter = state.NativeSourceTurn
 					// The task's last write was finishPrivateInsertedEvent, after
-					// both real tail insertions. Older queue heads remain cold.
+					// both real tail insertions. The admission is for the complete
+					// queue, not proof that its head is the newly inserted order.
+					// Entry must check the arguments of the actual head.
 					completion = dispatch.afterPublishedFIFO(NativeSourceEventMoveOrder)
 				}
 				continue
