@@ -8,7 +8,7 @@
 
 ## Paired PostgreSQL replay
 
-Evidence and rerunner: `$GIT_COMMON_DIR/verification/huge-seven/historical-slot-1795752184/closed-dispatch-pair/` (`run.sh`, `count.py`, `closed_counts.py`, `baseline/`, `final/`). Instrumentation is Go overlay only. Counts for the complete Drive:
+Evidence and rerunner: `$GIT_COMMON_DIR/verification/huge-seven/historical-slot-1795752184/closed-dispatch-pair/` (`run.sh`, `count.py`, `closed_counts.py`, `baseline/`, `committed/`). Instrumentation is Go overlay only. Counts for the complete Drive on `0547e500` versus `fa0877f9`:
 
 | Metric | Baseline | Closed dispatch |
 |---|---:|---:|
@@ -20,7 +20,7 @@ Evidence and rerunner: `$GIT_COMMON_DIR/verification/huge-seven/historical-slot-
 
 2,185 fewer slot calls (27.5%). The 95 newly selected points break down as 31 references, 25 frame/ordinal calls (including candidate checks), 27 completions (including inserted and owned completion forms), and 12 FIFO entries. These groups are disjoint by stack; their definitions include more call sites than the historical checklist's narrow frame and completion origins. All 34 `validateStateWithRuntime` scans remain. The 1,844 archived Matching pass iterations and 247 Sort comparisons are unchanged. The reduction does not imply an equivalent reduction in replay CPU; most skipped slots are exact unoccupied constructors.
 
-Both restores started at rev97 `ccd3540ac35a94b4d7232da07fbb281c77a12714ac1f6b43c6981cbacd0f8215` and submitted `set-social-policy`, `set-social-policy`, `move-unit`, `pass`. Both reached rev101 `41d0d85a3cf9269386b05953ada2398315b6e6baa63f139a891304b7541bf0e7`. The sorted SQL rows compare byte-for-byte: 101 receipts, 102 events, 102 outbox, 14 exploration records. The measured Drive times were 18.150 s vs 14.265 s under concurrent suites; an earlier pair had the opposite timing sign. No causal latency or three-round handoff claim.
+Both restores started at rev97 `ccd3540ac35a94b4d7232da07fbb281c77a12714ac1f6b43c6981cbacd0f8215` and submitted `set-social-policy`, `set-social-policy`, `move-unit`, `pass`. Both reached rev101 `41d0d85a3cf9269386b05953ada2398315b6e6baa63f139a891304b7541bf0e7`. The sorted SQL rows compare byte-for-byte: 101 receipts, 102 events, 102 outbox, 14 exploration records. Measured Drive times were 18.150 s on baseline, 14.265 s on the pre-commit candidate and 22.925 s on the committed replay, with concurrent suites. The contention and opposite timing signs preclude a causal latency or three-round handoff claim.
 
 - [x] Engine vet and focused differential tests. No integrated freeze-manifest refresh in this lane.
-- [ ] Complete installed engine/service and race suites; record their outcomes below.
+- [x] With the ignored CTP2 checkout symlink and installed `CTP_ORIGINAL_AI_INSTALLATION`, `CTP_ECONOMIC_FRAME_CAPTURES`, `CTP_MOVE_ORDER_FRONTIER`, and `CTP_NATIVE_BATCH_CAPTURE`, both engine and service suites passed (`installed-final.log`). Source-dispatch engine race controls and the locked-decision/service race suite passed (`race-final.log`, `race-commit-focused.log`, `service-race.log`). The first attempt failed on missing relative retail assets; no engine or fixture expectations changed. Integrated `go test ./...` and the whole-round latency gate were not run in this lane.
