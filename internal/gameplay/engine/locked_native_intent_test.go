@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"reflect"
 	"testing"
 )
 
@@ -55,5 +56,28 @@ func TestLockedNativeIntentRejectsForeignBodyKind(t *testing.T) {
 	a, handled, err := bindLockedNativeIntent(scope, nativeSourceCallbackScope{ref: ref}, LockedNativeIntent{Disposition: NativeParticipantPolicyProposeBody, Body: &NativeParticipantPolicyBody{Type: CommandSetScienceRate}})
 	if a != nil || !handled || err == nil {
 		t.Fatalf("foreign body %v, handled=%v, err=%v", a, handled, err)
+	}
+}
+
+func TestLockedFallbackRawCopyKeepsRepresentationAndCapacity(t *testing.T) {
+	pin := []byte(" {\n \"rules\": null } trailing")
+	capacity := make([]string, 1, 3)
+	capacity[0] = "\xff"
+	capacity[:cap(capacity)][2] = "hidden"
+	delta := 1
+	raw := State{Rules: RulesPin{Definitions: pin}, Cities: []City{{Name: "original"}}, Nations: []Nation{{Advances: capacity, Workday: &delta, Wages: &delta}}, Units: []Unit{}}
+	copy, err := copyLockedFallbackRoot(raw)
+	if err != nil || !sameActorStorage(reflect.ValueOf(raw), reflect.ValueOf(copy)) {
+		t.Fatalf("raw representation changed: %+v %v", copy, err)
+	}
+	copy.Cities[0].Name = "mutated"
+	copy.Rules.Definitions[0] = 'x'
+	copy.Nations[0].Advances[:3][2] = "mutated"
+	*copy.Nations[0].Workday = 3
+	if *copy.Nations[0].Wages != 3 || delta != 1 {
+		t.Fatal("copy lost its own pointer relationship or aliases original")
+	}
+	if raw.Cities[0].Name != "original" || raw.Rules.Definitions[0] != ' ' || capacity[:3][2] != "hidden" {
+		t.Fatal("copy aliases original")
 	}
 }

@@ -151,6 +151,9 @@ func (s *nativeSourceResolutionSession) canUseActorSavepoint() bool {
 	if s == nil || s.sources.actorWriter == nil || s.ctx != context.Background() || !s.processing || s.checkRoots() != nil || s.state.NativePhysicalOrderError != nil {
 		return false
 	}
+	if route := s.sources.lockedNativeIntent; route != nil && route.escaped {
+		return false
+	}
 	t := s.state.AIObservationTrace
 	return t == nil || t.nuclearExecution == nil && t.nativeReplyDate == nil
 }

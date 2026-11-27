@@ -12,13 +12,15 @@ import (
 // reusable prefix, it accepts no replacement world or execution policy. Its
 // owner transfers a private, unmodified root; no trial escapes to the driver.
 type LockedNativeDecision struct {
-	writer   *LockedActorWriter
-	frontier *BatchStateSnapshot
-	root     State
-	policy   func(context.Context, State) ProjectedNativePolicy
-	prefix   *NativeCommandPrefix
-	intent   LockedNativeIntentChooser
-	used     *atomic.Bool // shared even if the decision value was copied
+	writer      *LockedActorWriter
+	frontier    *BatchStateSnapshot
+	root        State
+	policy      func(context.Context, State) ProjectedNativePolicy
+	boundPolicy LockedNativePolicyAdapter
+	actor       string
+	prefix      *NativeCommandPrefix
+	intent      LockedNativeIntentChooser
+	used        *atomic.Bool // shared even if the decision value was copied
 }
 
 // LockedNativePlan contains either an ordinary order with its execution root,
@@ -35,17 +37,33 @@ type LockedNativePlan struct {
 // read it again (even on quiescence or failure). With nil frontier the
 // original root stays with the caller. policy is the nonmutating actor chooser.
 func (w *LockedActorWriter) DecideLockedNativeCommand(ctx context.Context, owner actorbatch.Owner, frontier *BatchStateSnapshot, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy) (LockedNativePlan, error) {
-	return w.decideLockedNativeCommand(ctx, owner, frontier, root, actor, sources, policy, nil)
+	return w.decideLockedNativeCommand(ctx, owner, frontier, root, actor, sources, policy, nil, nil)
 }
 
 // DecideLockedNativeIntent is the service-owned decision-input route. The
 // separate legacy fallback remains unrestricted and receives no intent proof.
 func (w *LockedActorWriter) DecideLockedNativeIntent(ctx context.Context, owner actorbatch.Owner, frontier *BatchStateSnapshot, root State, actor string, sources Sources, chooser LockedNativeIntentChooser, fallback func(context.Context, State) ProjectedNativePolicy) (LockedNativePlan, error) {
-	return w.decideLockedNativeCommand(ctx, owner, frontier, root, actor, sources, fallback, chooser)
+	return w.decideLockedNativeCommand(ctx, owner, frontier, root, actor, sources, fallback, nil, chooser)
 }
 
-func (w *LockedActorWriter) decideLockedNativeCommand(ctx context.Context, owner actorbatch.Owner, frontier *BatchStateSnapshot, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy, chooser LockedNativeIntentChooser) (LockedNativePlan, error) {
-	if w == nil || !owner.IsLocked() || ctx != context.Background() || policy == nil || sources.hasNativePolicyFactory() || sources.VerifyAIEvidence != nil || root.NativeSourcePreflight || root.NativePhysicalOrderError != nil || root.AIObservationTrace != nil || root.Phase.Mode != "sequential" || root.NativeSourceTurn == nil || root.NativeSourceTurn.Events == nil {
+// LockedNativePolicyBinding captures only the authoritative original identity
+// and old work. The legacy per-callback projection may still take State; its
+// constructor never needs the original world's graph.
+type LockedNativePolicyBinding struct {
+	Actor, Version, RulesHash, ControllerRulesHash, CatalogHash string
+	GameID, Revision, Sequence                                  int64
+	Turn                                                        int
+	OldWork                                                     *AIPlayerWork
+}
+
+type LockedNativePolicyAdapter func(context.Context, LockedNativePolicyBinding) ProjectedNativePolicy
+
+func (w *LockedActorWriter) DecideLockedNativeIntentWithBinding(ctx context.Context, owner actorbatch.Owner, frontier *BatchStateSnapshot, root State, actor string, sources Sources, chooser LockedNativeIntentChooser, fallback LockedNativePolicyAdapter) (LockedNativePlan, error) {
+	return w.decideLockedNativeCommand(ctx, owner, frontier, root, actor, sources, nil, fallback, chooser)
+}
+
+func (w *LockedActorWriter) decideLockedNativeCommand(ctx context.Context, owner actorbatch.Owner, frontier *BatchStateSnapshot, root State, actor string, sources Sources, policy func(context.Context, State) ProjectedNativePolicy, boundPolicy LockedNativePolicyAdapter, chooser LockedNativeIntentChooser) (LockedNativePlan, error) {
+	if w == nil || !owner.IsLocked() || ctx != context.Background() || (policy == nil && boundPolicy == nil) || sources.hasNativePolicyFactory() || sources.VerifyAIEvidence != nil || root.NativeSourcePreflight || root.NativePhysicalOrderError != nil || root.AIObservationTrace != nil || root.Phase.Mode != "sequential" || root.NativeSourceTurn == nil || root.NativeSourceTurn.Events == nil {
 		return LockedNativePlan{}, ErrNativeSourceFrameUnavailable
 	}
 	sources.actorWriter = w
@@ -57,22 +75,33 @@ func (w *LockedActorWriter) decideLockedNativeCommand(ctx context.Context, owner
 	}
 	route := newLockedNativeIntentRoute(root, actor, chooser, nil)
 	sources.lockedNativeIntent = route
-	next, cmd, err := prepareNativeParticipantSource(ctx, root, actor, lockedNativePolicyAdapter(ctx, root, policy, chooser).Sources(sources), p, fork)
+	next, cmd, err := prepareNativeParticipantSource(ctx, root, actor, lockedNativePolicyAdapter(ctx, root, actor, policy, boundPolicy).Sources(sources), p, fork)
 	if err != nil {
 		return LockedNativePlan{}, err
 	}
+	if route.escaped {
+		// The actual factory argument is the detached writer, never fork.root
+		// or a stored codec baseline. Let its writes affect the cold plan,
+		// but it may retain those aliases; no execution can import it.
+		p, chooser, w = nil, nil, nil
+	}
 	if cmd == nil {
+		if route.escaped {
+			next, err = copyLockedFallbackRoot(next)
+			if err != nil {
+				return LockedNativePlan{}, err
+			}
+		}
 		return LockedNativePlan{Quiescent: &next}, nil
 	}
 	// The matching transfer was marked by the dispatcher before its chooser.
-	if p.positiveMatchingPolicy || sameDecisionEvent(root, next, cmd.Type) {
+	if p != nil && (p.positiveMatchingPolicy || sameDecisionEvent(root, next, cmd.Type)) {
 		p.after = &next
 		p.expected = cloneNativeProgressCommand(*cmd)
-		p.intentResumeBlocked = route != nil && route.escaped
 	} else {
 		p = nil
 	}
-	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{frontier: frontier, root: root, policy: policy, prefix: p, writer: w, intent: chooser, used: new(atomic.Bool)}}, nil
+	return LockedNativePlan{Command: cmd, Decision: &LockedNativeDecision{frontier: frontier, root: root, actor: actor, policy: policy, boundPolicy: boundPolicy, prefix: p, writer: w, intent: chooser, used: new(atomic.Bool)}}, nil
 }
 
 // No change of FIFO event or command-sensitive BeginSales drain is allowed.
@@ -100,7 +129,7 @@ func sameDecisionEvent(root, trial State, body string) bool {
 // validated precisely this raw image. Never mutate its backing storage;
 // visibility produces a replacement Fog slice.
 func (d *LockedNativeDecision) PreCommandRoot(owner actorbatch.Owner) (State, error) {
-	if !owner.IsLocked() || d == nil || d.policy == nil || d.used != nil && d.used.Load() {
+	if !owner.IsLocked() || d == nil || (d.policy == nil && d.boundPolicy == nil) || d.used != nil && d.used.Load() {
 		return State{}, ErrNativeSourceFrameUnavailable
 	}
 	return d.root, nil
@@ -139,13 +168,13 @@ func (d *LockedNativeDecision) Apply(ctx context.Context, fog []FogObservation, 
 }
 
 func (d *LockedNativeDecision) take() bool {
-	return d != nil && d.policy != nil && (d.used == nil || !d.used.Swap(true))
+	return d != nil && (d.policy != nil || d.boundPolicy != nil) && (d.used == nil || !d.used.Swap(true))
 }
 
 func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner, fog []FogObservation, cmd Command, pin RulesPin, sources Sources, observation *finalizedCommandObservation) (State, []Event, Result, error) {
-	root, policy, p, writer, intent := d.root, d.policy, d.prefix, d.writer, d.intent
+	root, policy, boundPolicy, actor, p, writer, intent := d.root, d.policy, d.boundPolicy, d.actor, d.prefix, d.writer, d.intent
 	*d = LockedNativeDecision{}
-	if policy == nil {
+	if policy == nil && boundPolicy == nil {
 		return State{}, nil, Result{}, ErrNativeSourceFrameUnavailable
 	}
 	sameFog := sameActorStorage(reflect.ValueOf(root.Fog), reflect.ValueOf(fog))
@@ -159,14 +188,26 @@ func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner
 	if ctx == context.Background() {
 		sources.actorWriter = writer
 	}
-	chooser := lockedNativePolicyAdapter(ctx, root, policy, intent)
+	chooser := lockedNativePolicyAdapter(ctx, root, actor, policy, boundPolicy)
+	// Legacy/non-source internal decisions have no State-taking source
+	// dispatcher. Retain their original nil-factory behavior.
+	if root.NativeSourceTurn == nil && policy != nil {
+		raw, err := copyLockedFallbackRoot(root)
+		if err != nil {
+			return State{}, nil, Result{}, err
+		}
+		chooser = policy(ctx, raw)
+	}
 	if p != nil {
 		chooser = p.checkedOfferOrPolicy(chooser)
 	}
-	if owner.IsLocked() && ctx == context.Background() && chooser != nil {
-		if sameFog {
-			sources.lockedNativeIntent = newLockedNativeIntentRoute(root, cmd.ActorPlayerID, intent, p)
+	if chooser != nil {
+		if !sameFog || !owner.IsLocked() || ctx != context.Background() {
+			intent = nil
 		}
+		sources.lockedNativeIntent = newLockedNativeIntentRoute(root, cmd.ActorPlayerID, intent, p)
+	}
+	if owner.IsLocked() && ctx == context.Background() && chooser != nil {
 		admission := unchangedLockedRoot
 		if !sameFog {
 			admission = changedLockedRoot
@@ -181,20 +222,36 @@ func (d *LockedNativeDecision) apply(ctx context.Context, owner actorbatch.Owner
 
 // Do not lend the original root to the fallback adapter until an unsupported
 // request actually takes that route. The detached chooser never needs it.
-func lockedNativePolicyAdapter(ctx context.Context, root State, fallback func(context.Context, State) ProjectedNativePolicy, intent LockedNativeIntentChooser) ProjectedNativePolicy {
-	if intent == nil {
-		return fallback(ctx, root)
-	}
+func lockedNativePolicyAdapter(ctx context.Context, root State, actor string, fallback func(context.Context, State) ProjectedNativePolicy, bound LockedNativePolicyAdapter) ProjectedNativePolicy {
 	var legacy ProjectedNativePolicy
 	return func(actual State, request NativeParticipantProgressRequest) (*NativePolicyFactoryResult, error) {
 		if legacy == nil {
-			legacy = fallback(ctx, root)
+			if bound != nil {
+				legacy = bound(ctx, lockedNativePolicyBinding(root, actor))
+			} else {
+				raw, err := copyLockedFallbackRoot(root)
+				if err != nil {
+					return nil, err
+				}
+				legacy = fallback(ctx, raw)
+			}
 			if legacy == nil {
 				return nil, ErrNativeSourceTurnCallbacksUnavailable
 			}
 		}
 		return legacy(actual, request)
 	}
+}
+
+func lockedNativePolicyBinding(root State, actor string) LockedNativePolicyBinding {
+	b := LockedNativePolicyBinding{Actor: actor, Revision: root.Revision, Sequence: root.EventSequence, Turn: root.Phase.Turn, RulesHash: root.Rules.ContentHash}
+	if c := root.AIControl; c != nil {
+		b.GameID, b.Version, b.ControllerRulesHash, b.CatalogHash = c.GameID, c.Version, c.RulesHash, c.CatalogHash
+		if w, ok := findAIPlayerWork(c, actor); ok {
+			b.OldWork = cloneNativeProgressWork(&w)
+		}
+	}
+	return b
 }
 
 // Only a successful command-bound transfer consumes after. At the very next

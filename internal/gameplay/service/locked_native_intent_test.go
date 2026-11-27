@@ -189,3 +189,54 @@ func TestLockedNativeIntentDropsOfferAfterFogChangeOrUnrestrictedVerifier(t *tes
 		}
 	}
 }
+
+func TestLockedNativeFallbackCannotMutateFrontierRootOrReuseEscapedTrial(t *testing.T) {
+	ctx := context.Background()
+	root := nativeSliderFixture(t)
+	actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
+	name := root.Cities[0].Name
+	frontier, err := engine.PrepareBatchStateSnapshot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := frontier.ReadOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var writer engine.LockedActorWriter
+	var planned engine.State
+	var chooserCalls, fallbackCalls int
+	choose := func(engine.LockedNativeDecisionInput) (engine.LockedNativeIntent, bool, error) {
+		chooserCalls++
+		return engine.LockedNativeIntent{}, false, nil
+	}
+	fallback := func(ctx context.Context, original engine.State) engine.ProjectedNativePolicy {
+		original.Cities[0].Name = "constructor mutation"
+		policy := projectedNativePolicy(ctx, original)
+		return func(actual engine.State, req engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+			if req.SourceCallback.Callback == engine.NativeSourceCallbackBeginSliders {
+				fallbackCalls++
+				if req.IsNativeSourceReadPlan() {
+					planned = actual
+					actual.Cities[0].Name = "planning factory mutation"
+				} else if actual.Cities[0].Name != name {
+					t.Fatalf("submission reused escaped writer: %q", actual.Cities[0].Name)
+				}
+			}
+			return policy(actual, req)
+		}
+	}
+	p, err := writer.DecideLockedNativeIntent(ctx, batchowner.Locked(), frontier, raw, actor, engine.Sources{}, choose, fallback)
+	if err != nil || p.Command == nil || chooserCalls != 1 {
+		t.Fatalf("plan %v, chooser %d", err, chooserCalls)
+	}
+	got, err := frontier.ReadOwned()
+	if err != nil || got.Cities[0].Name != name {
+		t.Fatalf("constructor mutated snapshot: %q / %v", got.Cities[0].Name, err)
+	}
+	planned.Cities[0].Name = "retained trial mutation"
+	svc, _ := newMockService(t)
+	if _, _, _, err := p.Decision.ApplyLocked(ctx, batchowner.Locked(), raw.Fog, *p.Command, raw.Rules, svc.sources, nil); err != nil || chooserCalls != 1 || fallbackCalls != 2 {
+		t.Fatalf("execution err=%v chooser=%d factory=%d", err, chooserCalls, fallbackCalls)
+	}
+}

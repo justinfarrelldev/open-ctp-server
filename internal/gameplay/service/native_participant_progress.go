@@ -20,53 +20,75 @@ func nativeParticipantSources(ctx context.Context, state engine.State, sources e
 
 func projectedNativePolicy(ctx context.Context, state engine.State) engine.ProjectedNativePolicy {
 	return func(actual engine.State, request engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
-		if ctx == nil {
-			return nil, fmt.Errorf("native source gateway requires context")
-		}
-		if err := ctx.Err(); err != nil {
+		if err := nativePolicyContext(ctx); err != nil {
 			return nil, err
 		}
-		if state.AIControl == nil || actual.AIControl == nil || request.GameID != state.AIControl.GameID || actual.AIControl.GameID != state.AIControl.GameID || actual.Rules.ContentHash != state.Rules.ContentHash || actual.AIControl.RulesHash != state.AIControl.RulesHash || actual.AIControl.CatalogHash != state.AIControl.CatalogHash || actual.AIControl.Version != state.AIControl.Version || request.RulesHash != state.Rules.ContentHash || request.CatalogHash != state.AIControl.CatalogHash || request.Revision != state.Revision || actual.Revision != state.Revision || request.Sequence != state.EventSequence || actual.EventSequence != state.EventSequence || request.Turn != state.Phase.Turn || actual.Phase.Turn != state.Phase.Turn {
-			return nil, fmt.Errorf("native source gateway lost original locked identity/pins/frontier")
-		}
+		var input ai.ControllerInput
 		actor := request.Cursor.PlayerID
-		if request.Command.ActorPlayerID != "" && request.Command.ActorPlayerID != actor {
-			return nil, fmt.Errorf("native source request actor mismatch")
+		readControllerWork(&input, state, actor)
+		binding := engine.LockedNativePolicyBinding{Actor: actor, Version: input.Version, RulesHash: state.Rules.ContentHash, CatalogHash: input.CatalogHash, OldWork: input.Work, Revision: state.Revision, Sequence: state.EventSequence, Turn: state.Phase.Turn}
+		if state.AIControl != nil {
+			binding.GameID, binding.ControllerRulesHash = state.AIControl.GameID, state.AIControl.RulesHash
 		}
-		workFor := func(s engine.State) *engine.AIPlayerWork {
-			for _, work := range s.AIControl.Players {
-				if work.PlayerID == actor {
-					return &work
-				}
-			}
-			return nil
-		}
-		actualWork, originalWork := workFor(actual), workFor(state)
-		if !reflect.DeepEqual(actualWork, originalWork) || !reflect.DeepEqual(request.OldWork, originalWork) {
-			return nil, fmt.Errorf("native source gateway changed the original work CAS root")
-		}
-		if settledNativeFiscalPolicy(ctx, actual, actualWork, request) {
-			return engine.NewNativePolicyDecision(request, engine.NativeParticipantPolicyKnownNone, nil)
-		}
-		if input, ok := countryHeaderFactoryInput(ctx, actual, request); ok {
-			return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
-		}
-		if input, ok := countryChooserFactoryInput(ctx, actual, request); ok {
-			return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
-		}
-		if input, ok := sliderFactoryInput(ctx, actual, request); ok {
-			return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
-		}
-		if input, ok := matchingTaskFactoryInput(ctx, actual, request); ok {
-			return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
-		}
-		input, err := nativeSourceInputFromSnapshot(ctx, actual, state.AIControl.GameID, actor, request.SourceCallback)
-		if err != nil {
+		return projectNativePolicyAtBinding(ctx, binding, actual, request)
+	}
+}
+
+func nativePolicyContext(ctx context.Context) error {
+	if ctx == nil {
+		return fmt.Errorf("native source gateway requires context")
+	}
+	return ctx.Err()
+}
+
+func projectedNativePolicyForBinding(ctx context.Context, original engine.LockedNativePolicyBinding) engine.ProjectedNativePolicy {
+	return func(actual engine.State, request engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+		if err := nativePolicyContext(ctx); err != nil {
 			return nil, err
 		}
-		if input.NativeProfile != rules.NativeParticipantLifecycleVersion || input.NativeProgram == nil {
-			return nil, fmt.Errorf("native source gateway actual profile unavailable")
+		return projectNativePolicyAtBinding(ctx, original, actual, request)
+	}
+}
+
+func projectNativePolicyAtBinding(ctx context.Context, original engine.LockedNativePolicyBinding, actual engine.State, request engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
+	actor := request.Cursor.PlayerID
+	if actual.AIControl == nil || original.GameID == 0 || original.Actor != actor || request.GameID != original.GameID || actual.AIControl.GameID != original.GameID || actual.Rules.ContentHash != original.RulesHash || actual.AIControl.RulesHash != original.ControllerRulesHash || actual.AIControl.CatalogHash != original.CatalogHash || actual.AIControl.Version != original.Version || request.RulesHash != original.RulesHash || request.CatalogHash != original.CatalogHash || request.Revision != original.Revision || actual.Revision != original.Revision || request.Sequence != original.Sequence || actual.EventSequence != original.Sequence || request.Turn != original.Turn || actual.Phase.Turn != original.Turn {
+		return nil, fmt.Errorf("native source gateway lost original locked identity/pins/frontier")
+	}
+	if request.Command.ActorPlayerID != "" && request.Command.ActorPlayerID != actor {
+		return nil, fmt.Errorf("native source request actor mismatch")
+	}
+	var actualWork *engine.AIPlayerWork
+	for _, work := range actual.AIControl.Players {
+		if work.PlayerID == actor {
+			actualWork = &work
+			break
 		}
+	}
+	if !reflect.DeepEqual(actualWork, original.OldWork) || !reflect.DeepEqual(request.OldWork, original.OldWork) {
+		return nil, fmt.Errorf("native source gateway changed the original work CAS root")
+	}
+	if settledNativeFiscalPolicy(ctx, actual, actualWork, request) {
+		return engine.NewNativePolicyDecision(request, engine.NativeParticipantPolicyKnownNone, nil)
+	}
+	if input, ok := countryHeaderFactoryInput(ctx, actual, request); ok {
 		return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
 	}
+	if input, ok := countryChooserFactoryInput(ctx, actual, request); ok {
+		return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
+	}
+	if input, ok := sliderFactoryInput(ctx, actual, request); ok {
+		return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
+	}
+	if input, ok := matchingTaskFactoryInput(ctx, actual, request); ok {
+		return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
+	}
+	input, err := nativeSourceInputFromSnapshot(ctx, actual, original.GameID, actor, request.SourceCallback)
+	if err != nil {
+		return nil, err
+	}
+	if input.NativeProfile != rules.NativeParticipantLifecycleVersion || input.NativeProgram == nil {
+		return nil, fmt.Errorf("native source gateway actual profile unavailable")
+	}
+	return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
 }

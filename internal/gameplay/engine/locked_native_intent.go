@@ -81,8 +81,8 @@ type lockedNativeIntentRoot struct {
 }
 
 func newLockedNativeIntentRoute(state State, actor string, chooser LockedNativeIntentChooser, prefix *NativeCommandPrefix) *lockedNativeIntentRoute {
-	if chooser == nil || state.AIControl == nil || state.Rules.ContentHash != state.AIControl.RulesHash {
-		return nil
+	if state.AIControl == nil || state.Rules.ContentHash != state.AIControl.RulesHash {
+		return &lockedNativeIntentRoute{}
 	}
 	var old *AIPlayerWork
 	if work, ok := findAIPlayerWork(state.AIControl, actor); ok {
@@ -396,7 +396,9 @@ func (p *NativeCommandPrefix) discardIntentOffer() {
 
 func policySourcesAtContext(sources Sources, ctx context.Context) Sources {
 	if ctx != context.Background() {
-		sources.lockedNativeIntent = nil
+		// A poll in a borrowed context can invalidate the proof even if it
+		// returns the session to Background before the actual factory.
+		sources.lockedNativeIntent.beforeUnrestrictedFactory()
 	}
 	return sources
 }

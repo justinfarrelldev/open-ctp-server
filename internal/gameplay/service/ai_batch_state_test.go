@@ -285,17 +285,17 @@ func TestCapturedLockedDecisionRejectsStaleWork(t *testing.T) {
 	}
 }
 
-func TestCapturedLockedDecisionChecksSliderWithoutReplanning(t *testing.T) {
+func TestCapturedLockedDecisionRepeatsLegacySliderAfterStateEscape(t *testing.T) {
 	root := capturedLockedDecisionRoot(t)
 	ctx := context.Background()
 	svc, _ := newMockService(t)
 	actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
-	locked := 0
+	var locked []engine.NativeSourceCallbackKind
 	counted := func(ctx context.Context, s engine.State) engine.ProjectedNativePolicy {
 		builtin := projectedNativePolicy(ctx, s)
 		return func(actual engine.State, r engine.NativeParticipantProgressRequest) (*engine.NativePolicyFactoryResult, error) {
 			if !r.IsNativeSourceReadPlan() {
-				locked++
+				locked = append(locked, r.SourceCallback.Callback)
 			}
 			return builtin(actual, r)
 		}
@@ -309,8 +309,9 @@ func TestCapturedLockedDecisionChecksSliderWithoutReplanning(t *testing.T) {
 	s := svc.sources
 	s.VerifyAIEvidence = func(engine.AIEvidenceRequest) error { return nil }
 	next, _, _, err := d.Apply(ctx, root.Fog, *cmd, root.Rules, s)
-	if err != nil || next.Revision != 98 || locked != 0 {
-		t.Fatalf("rev=%d repeated locked policy calls=%d err=%v", next.Revision, locked, err)
+	want := []engine.NativeSourceCallbackKind{engine.NativeSourceCallbackGovernment, engine.NativeSourceCallbackPublicWorks, engine.NativeSourceCallbackScience, engine.NativeSourceCallbackResearch, engine.NativeSourceCallbackMapAnalysis, engine.NativeSourceCallbackBeginReadiness, engine.NativeSourceCallbackBeginSliders}
+	if err != nil || next.Revision != 98 || !reflect.DeepEqual(locked, want) {
+		t.Fatalf("rev=%d cold execution policy calls=%v err=%v", next.Revision, locked, err)
 	}
 }
 
