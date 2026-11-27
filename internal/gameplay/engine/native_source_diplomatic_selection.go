@@ -192,7 +192,7 @@ func nativeSourcePeacefulRobotEffectsAbsent(state State, event NativeSourceEvent
 		return false, err
 	}
 	schedule := row.PolicyCandidates.LastDiplomaticSchedule
-	if err := validateNativeSourceBeginCheck(state, *row, schedule, NativeSourceCallbackNextDiplomatic, runtime); err != nil {
+	if err := validateBeginCheckWithCursor(state, *row, schedule, NativeSourceCallbackNextDiplomatic, cursor); err != nil {
 		return false, err
 	}
 	attributes := row.Attributes.Callback

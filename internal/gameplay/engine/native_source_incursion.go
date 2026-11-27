@@ -31,16 +31,13 @@ func (p *NativeDiplomaticIncursion) UnmarshalJSON(raw []byte) error {
 	*p = NativeDiplomaticIncursion(next)
 	return nil
 }
-func validateNativeDiplomaticIncursion(s State, row NativeDiplomaticParticipant, admitted ...*rules.RuntimeRules) error {
+func (scan *diplomaticCursorScan) validateIncursion(row NativeDiplomaticParticipant) error {
+	s := *scan.state
 	p := row.Incursion
 	if p == nil {
 		return nil
 	}
-	r, err := nativeValidationRuntime(s, admitted)
-	if err != nil {
-		return err
-	}
-	cursor, err := nativeParticipantCursorFor(s, row.PlayerID, r)
+	cursor, err := scan.cursor(row.PlayerID)
 	if err != nil {
 		return err
 	}

@@ -299,16 +299,16 @@ func (scan *diplomaticCursorScan) validateDiplomaticParticipants() error {
 		if err := validateNativeDiplomaticGreetingShape(s, row); err != nil {
 			return err
 		}
-		if err := validateNativeDiplomaticWorldUnion(s, row, runtime); err != nil {
+		if err := scan.validateWorldUnion(row); err != nil {
 			return err
 		}
-		if err := validateNativeSourceAgreementCheck(s, row, runtime); err != nil {
+		if err := scan.validateBeginCheck(row, row.LastAgreementCheck, NativeSourceCallbackDiplomatAgreements); err != nil {
 			return err
 		}
 		if err := scan.validateSelf(row); err != nil {
 			return err
 		}
-		if err := validateNativeDiplomaticIncursion(s, row, runtime); err != nil {
+		if err := scan.validateIncursion(row); err != nil {
 			return err
 		}
 		if err := scan.validatePolicyCandidates(row); err != nil {

@@ -37,7 +37,8 @@ func cloneNativeDiplomaticWorldUnion(p *NativeDiplomaticWorldUnion) *NativeDiplo
 	out.LastCheck = copyMapValue(p.LastCheck)
 	return &out
 }
-func validateNativeDiplomaticWorldUnion(s State, row NativeDiplomaticParticipant, runtime *rules.RuntimeRules) error {
+func (scan *diplomaticCursorScan) validateWorldUnion(row NativeDiplomaticParticipant) error {
+	runtime := scan.runtime
 	p := row.WorldUnion
 	if p == nil {
 		return nil
@@ -56,7 +57,7 @@ func validateNativeDiplomaticWorldUnion(s State, row NativeDiplomaticParticipant
 	}
 	// Same retained Begin reference integrity as the preceding agreement check,
 	// with its own immutable callback identity. This is never execution authority.
-	return validateNativeSourceBeginCheck(s, row, p.LastCheck, NativeSourceCallbackDiplomatWorldUnion, runtime)
+	return scan.validateBeginCheck(row, p.LastCheck, NativeSourceCallbackDiplomatWorldUnion)
 }
 
 // Shared ordinary victory accounting, NOT an AI-intelligence supplier. It does

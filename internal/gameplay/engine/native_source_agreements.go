@@ -104,21 +104,18 @@ func nativeSourcePersistentAgreementsHaveNoEffect(ctx context.Context, s State, 
 }
 
 // Integrity of retained data only, never permission to skip or execute a body.
-func validateNativeSourceAgreementCheck(s State, row NativeDiplomaticParticipant, admitted ...*rules.RuntimeRules) error {
-	return validateNativeSourceBeginCheck(s, row, row.LastAgreementCheck, NativeSourceCallbackDiplomatAgreements, admitted...)
-}
-func validateNativeSourceBeginCheck(s State, row NativeDiplomaticParticipant, ref *NativeSourceCallbackReference, kind NativeSourceCallbackKind, admitted ...*rules.RuntimeRules) error {
+func (scan *diplomaticCursorScan) validateBeginCheck(row NativeDiplomaticParticipant, ref *NativeSourceCallbackReference, kind NativeSourceCallbackKind) error {
 	if ref == nil {
 		return nil
 	}
-	r, err := nativeValidationRuntime(s, admitted)
+	cursor, err := scan.cursor(row.PlayerID)
 	if err != nil {
 		return err
 	}
-	cursor, err := nativeParticipantCursorFor(s, row.PlayerID, r)
-	if err != nil {
-		return err
-	}
+	return validateBeginCheckWithCursor(*scan.state, row, ref, kind, cursor)
+}
+
+func validateBeginCheckWithCursor(s State, row NativeDiplomaticParticipant, ref *NativeSourceCallbackReference, kind NativeSourceCallbackKind, cursor *NativeParticipantCursor) error {
 	ordinal, known := nativeSourceCallbackOrdinal(ref.EventKind, ref.Callback)
 	if ref.Version != rules.NativeSourceEventsVersion || ref.EventKind != NativeSourceEventBeginTurn || ref.Callback != kind || !known || ref.CallbackOrdinal != ordinal || ref.Actor != row.PlayerID || ref.EventActor != row.PlayerID || ref.NativeIdentityHash != row.NativeIdentityHash || ref.RulesHash != s.Rules.ContentHash || s.NativeDiplomacy == nil || ref.ProgramHash != s.NativeDiplomacy.CatalogHash {
 		return fmt.Errorf("unbound source agreement check namespace")
