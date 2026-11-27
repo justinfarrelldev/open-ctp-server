@@ -45,6 +45,16 @@ func compareFIFOTrialSlots(before, next State, missing, equalRows uint32) (uint3
 	before.Nations, before.Cities = next.Nations, next.Cities
 	before.NativeDiplomacy = next.NativeDiplomacy
 	before.NativeSourceTurn, next.NativeSourceTurn = nil, nil
+	// A different Army always takes the full, ordered slot scan. Detect it
+	// before traversing the tile grid, not after.
+	if !sameSlotValue(before.Armies, next.Armies) {
+		return 0, false
+	}
+	before.Armies, next.Armies = nil, nil
+	// A carried private tile slice was compared in full when it was kept.
+	if len(before.Tiles) != 0 && len(before.Tiles) == len(next.Tiles) && &before.Tiles[0] == &next.Tiles[0] {
+		before.Tiles, next.Tiles = nil, nil
+	}
 	if !sameCodecWorld(before, next) {
 		return 0, false
 	}
@@ -319,6 +329,7 @@ func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) 
 	registry := *h.Scheduler
 	h.Scheduler = nil
 	input.NativeSourceTurn = &h
+	armyRow := -1
 	var reused []batchField
 	var nations validationAccountRows[Nation]
 	var cities validationAccountRows[City]
@@ -343,8 +354,13 @@ func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) 
 			if equal {
 				a.SetZero()
 				reused = append(reused, f)
+			} else if f.name == "armies" {
+				armyRow = changedCertificateArmy(c.world.Armies, state.Armies)
 			}
 		}
+	}
+	if armyRow >= 0 {
+		input.Armies = state.Armies[armyRow : armyRow+1]
 	}
 	frozen, err := copyOwnedStateFields(input)
 	if err != nil {
@@ -352,10 +368,22 @@ func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) 
 	}
 	nations.restore(&frozen.Nations)
 	cities.restore(&frozen.Cities)
+	if armyRow >= 0 {
+		row := frozen.Armies[0]
+		frozen.Armies = slices.Clone(c.world.Armies)
+		frozen.Armies[armyRow] = row
+	}
 	if len(reused) > 0 {
+		raw := reflect.ValueOf(&state).Elem()
 		out, prev := reflect.ValueOf(&frozen).Elem(), reflect.ValueOf(*c.world)
 		for _, f := range reused {
-			out.Field(f.index).Set(prev.Field(f.index))
+			value := prev.Field(f.index)
+			out.Field(f.index).Set(value)
+			if armyRow >= 0 {
+				// The input field matched this private value before copying.
+				// Reuse that comparison in the codec/missing-slot check too.
+				raw.Field(f.index).Set(value)
+			}
 		}
 	}
 	registry.NeededTransport = slices.Clone(registry.NeededTransport)
@@ -382,6 +410,35 @@ func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) 
 		return true
 	}
 	return false
+}
+
+// Recognize a single in-place Begin, move-order or entrench writer. This is
+// an ownership proof for freezing after a full scan, never a slot read mask.
+func changedCertificateArmy(old, next []Army) int {
+	if len(old) != len(next) {
+		return -1
+	}
+	changed := -1
+	for i, a := range old {
+		b := next[i]
+		if sameSlotValue(a, b) {
+			continue
+		}
+		if changed >= 0 || a.NativeBegin == nil || b.NativeBegin == nil || a.NativeBegin.Version != nativeArmyBeginVersion {
+			return -1
+		}
+		if (a.NativeOrders != nil && !nativeArmyOrdersKnownEmpty(a)) || (b.NativeOrders != nil && !nativeArmyOrdersKnownEmpty(b)) {
+			return -1
+		}
+		x, y := *a.NativeBegin, *b.NativeBegin
+		x.ExecutedThisTurn, x.Entrench = y.ExecutedThisTurn, y.Entrench
+		a.NativeBegin, a.NativeOrders = b.NativeBegin, b.NativeOrders
+		if !sameSlotValue(&x, &y) || !sameSlotValue(&a, &b) {
+			return -1
+		}
+		changed = i
+	}
+	return changed
 }
 
 // Reuse only independently owned validator inputs. A change to active Work
