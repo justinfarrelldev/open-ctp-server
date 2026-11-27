@@ -79,7 +79,7 @@ func (session *nativeSourceResolutionSession) checkGaiaPlacement() (bool, error)
 		return false, err
 	}
 	s := session.state
-	ref, err := CurrentNativeSourceCallbackReference(*s, session.actor, NativeSourceCallbackBeginGaia)
+	ref, _, err := session.callbackDispatchAdmission().inputReference(session, NativeSourceCallbackBeginGaia)
 	if err != nil {
 		return false, err
 	}
@@ -108,7 +108,7 @@ func (session *nativeSourceResolutionSession) checkGaiaPlacement() (bool, error)
 	}
 	if !buildTowers && !nativeSourceRoadPrioritiesDue(ref.PlayerRound) {
 		candidate := *s
-		if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackBeginReadiness); err != nil {
+		if err := session.callbackDispatchAdmission().ordinal(&candidate, NativeSourceCallbackBeginReadiness); err != nil {
 			return false, err
 		}
 		if err := session.ctx.Err(); err != nil {
@@ -151,7 +151,7 @@ func (session *nativeSourceResolutionSession) checkGaiaPlacement() (bool, error)
 			return false, err
 		}
 	}
-	if err := enterNativeSourceCallback(trial.state, NativeSourceCallbackBeginReadiness); err != nil {
+	if err := session.callbackDispatchAdmission().ordinal(trial.state, NativeSourceCallbackBeginReadiness); err != nil {
 		return false, err
 	}
 	if err := unchanged(); err != nil {

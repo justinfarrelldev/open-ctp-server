@@ -53,7 +53,7 @@ func (s *nativeSourceResolutionSession) runOwnedPhysicalEvent() error {
 	default:
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, callback)
+	ref, err := s.dispatchReference(callback)
 	if err != nil {
 		return err
 	}
@@ -152,6 +152,9 @@ func (s *nativeSourceResolutionSession) finishSourceEventCandidate(turn int, clo
 	}
 	if publish != nil && turn == s.state.Phase.Turn {
 		return publish(s.state, header, s.runtime)
+	}
+	if turn == s.state.Phase.Turn && s.ctx == context.Background() && s.dispatchAdmission.active() {
+		return s.dispatchAdmission.publishWriterHeader(s.state, header, s.runtime)
 	}
 	if err := validateNativeSourceTurn(candidate, s.runtime); err != nil {
 		return err

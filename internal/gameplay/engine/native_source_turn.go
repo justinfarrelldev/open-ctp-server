@@ -109,6 +109,10 @@ func validateNativeSourceTurn(state State, runtime *rules.RuntimeRules) error {
 }
 
 func (read *participantValidationRead) validateNativeSourceTurn() error {
+	return read.validateNativeSourceTurnForClosedDispatch(false)
+}
+
+func (read *participantValidationRead) validateNativeSourceTurnForClosedDispatch(closed bool) error {
 	state, runtime := *read.state, read.runtime
 	p := state.NativeSourceTurn
 	// UNKNOWN is valid during the genuine pre-unit constructor. Execution/getters
@@ -127,7 +131,7 @@ func (read *participantValidationRead) validateNativeSourceTurn() error {
 	if err := read.validateNativeSourceTurnBeforeScheduler(); err != nil {
 		return err
 	}
-	if err := read.validateNativeSourceSchedulerState(); err != nil {
+	if err := read.validateSchedulerSlots(closed, nil); err != nil {
 		return err
 	}
 	return read.validateNativeSourceTurnAfterScheduler()

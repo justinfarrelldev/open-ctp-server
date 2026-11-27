@@ -131,7 +131,7 @@ func (s *nativeSourceResolutionSession) runImprovementsBeforeVision(f *physicalE
 	if !trial.processing {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if _, err = CurrentNativeSourceCallbackReference(*trial.state, s.actor, NativeSourceCallbackBeginImprovements); err != nil {
+	if _, err = trial.dispatchReference(NativeSourceCallbackBeginImprovements); err != nil {
 		return err
 	}
 	n, pending, err := nativeSourceImprovementPool(trial.state, s.actor, trial.runtime)
@@ -211,7 +211,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceImprovementProgress() err
 		return ErrNativeSourceFrameUnavailable
 	}
 	event := *trial.state.NativeSourceTurn.Events.Current
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, s.actor, event.Callback)
+	ref, err := trial.dispatchReference(event.Callback)
 	if err != nil {
 		return err
 	}

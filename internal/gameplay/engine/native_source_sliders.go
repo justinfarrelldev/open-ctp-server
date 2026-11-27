@@ -167,11 +167,16 @@ func (session *nativeSourceResolutionSession) tryCompleteSliders() (bool, error)
 	probe := *session
 	probe.command = nil
 	probe.purpose = nativeParticipantReadPlan
+	dispatch := openClosedDispatchAdmission(session.ctx, &probe)
 	for {
+		probe.dispatchAdmission = nil
 		if probe.state.NativeSourceTurn.Events.Current == nil {
 			return probe.state.NativeSourceTurn.Stage == NativeSourceStageDispatch, nil
 		}
 		kind := probe.state.NativeSourceTurn.Events.Current.Callback
+		if dispatchWriterCallback(kind) {
+			probe.dispatchAdmission = dispatch
+		}
 		if kind == NativeSourceCallbackBeginTrade {
 			complete, err := probe.checkGoodsTrade()
 			if err != nil || !complete {

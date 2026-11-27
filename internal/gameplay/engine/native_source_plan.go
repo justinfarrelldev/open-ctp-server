@@ -235,6 +235,10 @@ func (session *nativeSourceResolutionSession) runInline() (*NativeParticipantPro
 }
 
 func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *NativeCommandPrefix) (*NativeParticipantProgressAdmission, error) {
+	var dispatchContext context.Context
+	if session != nil {
+		dispatchContext = session.ctx
+	}
 	if err := session.check(); err != nil {
 		return nil, err
 	}
@@ -242,7 +246,10 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 		return nil, nil
 	}
 	session.processing = true
-	defer func() { session.processing = false }()
+	defer func() {
+		session.processing = false
+		session.dispatchAdmission = nil
+	}()
 	ctx, state, actor, command, runtime, sources, purpose := session.ctx, session.state, session.actor, session.command, session.runtime, session.sources, session.purpose
 	// Keep the original dispatcher inputs even if a borrowed poll replaces
 	// a session field. Execution always requests a fresh locked admission.
@@ -288,6 +295,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 		}
 	}
 	for {
+		session.dispatchAdmission = nil
 		if recording != nil && !nativeCommandPrefixStep(*state) {
 			// Do not transport the private writer pointer across a factory.
 			if !recording.owned && finishedPrivateWriter == nil && nextSchedulerHead.turn == nil && previousPolicyTurn == nil && physicalFork.turn == nil {
@@ -304,8 +312,10 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 		finishedPrivateWriter = nil
 		uninterrupted := ctx == context.Background() && session.ctx == context.Background()
 		var ordinalStep *privateOrdinalStep
+		var dispatch *closedDispatchAdmission
 		if uninterrupted && session.state == state {
-			ordinalStep = &privateOrdinalStep{prior: previousOrdinal}
+			dispatch = openClosedDispatchAdmission(dispatchContext, session)
+			ordinalStep = &privateOrdinalStep{prior: previousOrdinal, dispatch: dispatch}
 		}
 		previousOrdinal = nil
 		inputAdmitted := nextFIFOAdmitted && uninterrupted
@@ -385,6 +395,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				return nil, ErrNativeSourceFrameUnavailable
 			}
 			var err error
+			session.dispatchAdmission = dispatch
 			if inputAdmitted {
 				clone := cloneNativeSourceTurn
 				if priorWriter != nil && priorWriter == state.NativeSourceTurn && session.state == state {
@@ -394,6 +405,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			} else {
 				err = session.beginAfterPrivateWriter(state, ctx, priorWriter)
 			}
+			session.dispatchAdmission = nil
 			if err != nil {
 				return nil, err
 			}
@@ -407,6 +419,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 			inputAdmitted = uninterrupted // Entry admitted the new current candidate.
 		}
 		read := session.callbackReaderAfterTurnAdmission(inputAdmitted)
+		dispatch.bindInput(read)
 		current := state.NativeSourceTurn.Events.Current
 		if current.Kind == NativeSourceEventProposalRejected {
 			task, err := nativeSourceRejectTask(*state, *current, runtime)
@@ -443,6 +456,9 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				return nil, err
 			}
 			continue
+		}
+		if dispatchWriterCallback(current.Callback) {
+			session.dispatchAdmission = dispatch
 		}
 		if handled, err := session.runValidatedFIFOHandler(current.Callback, read, uninterrupted, entered, fork); handled {
 			if err != nil {
@@ -506,6 +522,9 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				return nil, err
 			}
 		case NativeSourceCallbackMoveOrder, NativeSourceCallbackMoveArmy, NativeSourceCallbackFinishMove, NativeSourceCallbackMoveUnits, NativeSourceCallbackCheckMoveOrders:
+			if session.matchedMove != nil && session.refuelMove.ref.Callback == "" {
+				session.dispatchAdmission = dispatch
+			}
 			var err error
 			if ownedHead {
 				err = session.runMovePrefixAfterTask(uninterrupted, producer.moveCodec)
@@ -562,6 +581,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 					continue
 				}
 			case session.matchedMoveAt(current.Serial):
+				session.dispatchAdmission = dispatch
 				var successor *ownedSchedulerHead
 				if uninterrupted {
 					successor = &nextSchedulerHead
@@ -651,6 +671,7 @@ func (session *nativeSourceResolutionSession) runInlineWithPrefix(prefix *Native
 				recording = nil // Only the closed negotiation route belongs to this continuation.
 				err = session.runPositiveNegotiationsEvent()
 			} else {
+				session.dispatchAdmission = dispatch
 				err = session.runClosedNegotiationsEvent(read, fork)
 				if err == nil && phasePolicy.publishedCopy {
 					previousPolicyTurn = state.NativeSourceTurn
@@ -1056,6 +1077,10 @@ func requestPolicyAfterPrivateOrdinal(state State, actor string, command *Comman
 	scope, err := step.scope(&state, actor, state.NativeSourceTurn.Events.Current.Callback)
 	if err != nil {
 		return nil, err
+	}
+	if step != nil {
+		step.dispatch.invalidateInput()
+		step.dispatch, step.prior = nil, nil
 	}
 	return scope.requestPolicy(command, runtime, sources, purpose)
 }

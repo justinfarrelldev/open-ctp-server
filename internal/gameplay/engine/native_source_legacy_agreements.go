@@ -102,7 +102,7 @@ func (s *nativeSourceResolutionSession) runEmptyLegacyAgreementsEvent(read callb
 	if err := nativeSourceEmptyLegacyAgreementInputs(*trial.state, s.actor, s.runtime); err != nil {
 		return err
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, s.actor, NativeSourceCallbackBeginAgreements)
+	ref, err := trial.dispatchReference(NativeSourceCallbackBeginAgreements)
 	if err != nil {
 		return err
 	}

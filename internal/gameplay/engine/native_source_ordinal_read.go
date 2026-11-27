@@ -57,11 +57,18 @@ func privateBeginOrdinalPair(from, to NativeSourceCallbackKind) bool {
 // consumed at the first read. Capture the new frontier only at the final
 // frame entry, after any participant, strategy, diplomacy or queue writes.
 // Nothing here is stored on a session, passed to a factory or kept on yield.
-type privateOrdinalStep struct{ prior, written *privateOrdinalWriter }
+type privateOrdinalStep struct {
+	prior, written *privateOrdinalWriter
+	dispatch       *closedDispatchAdmission
+}
 
 func (s *privateOrdinalStep) scope(state *State, actor string, kind NativeSourceCallbackKind) (nativeSourceCallbackScope, error) {
-	if s == nil || s.prior == nil {
+	if s == nil {
 		return openNativeSourceCallbackScope(state, actor, kind)
+	}
+	if s.prior == nil {
+		ref, _, err := s.dispatch.reference(*state, actor, kind)
+		return nativeSourceCallbackScope{state: state, ref: ref}, err
 	}
 	prior := s.prior
 	s.prior = nil
@@ -92,7 +99,7 @@ func (s *privateOrdinalStep) enter(state *State, kind NativeSourceCallbackKind) 
 		return enterNativeSourceCallback(state, kind)
 	}
 	before := state.NativeSourceTurn.Events
-	if err := enterNativeSourceCallback(state, kind); err != nil {
+	if err := s.dispatch.ordinal(state, kind); err != nil {
 		return err
 	}
 	s.written = &privateOrdinalWriter{before, state.NativeSourceTurn}

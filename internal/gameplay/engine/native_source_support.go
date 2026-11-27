@@ -219,7 +219,7 @@ func (s *nativeSourceResolutionSession) runSupportEvent(read callbackInputRead) 
 	if err != nil {
 		return err
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, s.actor, NativeSourceCallbackBeginSupport)
+	ref, err := trial.dispatchReference(NativeSourceCallbackBeginSupport)
 	if err != nil {
 		return err
 	}

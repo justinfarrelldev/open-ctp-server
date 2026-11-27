@@ -120,7 +120,7 @@ func (s *nativeSourceResolutionSession) checkExploreTargets() (bool, error) {
 	if err := handler.appendSourcePositionGoals(read, inputs); err != nil {
 		return false, err
 	}
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackMiscTargets); err != nil {
+	if err := s.callbackDispatchAdmission().ordinal(&candidate, NativeSourceCallbackMiscTargets); err != nil {
 		return false, err
 	}
 	if err := s.ctx.Err(); err != nil {

@@ -160,7 +160,8 @@ func runNativeSourceEndHandoff(ctx context.Context, state *State, actor, nextAct
 	callbacks := []NativeSourceCallbackKind{NativeSourceCallbackPlayerEnd, NativeSourceCallbackRemoveDeadPlayers, NativeSourceCallbackChooseNextPlayer, NativeSourceCallbackStartNewYear, NativeSourceCallbackEnqueueBegin, NativeSourceCallbackWorldBegin}
 	var ordinalStep *privateOrdinalStep
 	if ctx == context.Background() {
-		ordinalStep = &privateOrdinalStep{}
+		session.dispatchAdmission = openClosedDispatchAdmission(ctx, session)
+		ordinalStep = &privateOrdinalStep{dispatch: session.dispatchAdmission}
 	}
 	for i, callback := range callbacks {
 		if err := ctx.Err(); err != nil {

@@ -306,12 +306,24 @@ func scanNativeSourceSchedulerWork(state State, runtime *rules.RuntimeRules, cur
 }
 
 func (read *participantValidationRead) scanNativeSourceSchedulerWork(cursors *schedulerRowCursors) error {
+	return read.scanSchedulerSlots(cursors, false)
+}
+
+func (read *participantValidationRead) scanClosedDispatchSlots(cursors *schedulerRowCursors) error {
+	return read.scanSchedulerSlots(cursors, true)
+}
+
+func (read *participantValidationRead) scanSchedulerSlots(cursors *schedulerRowCursors, closed bool) error {
 	state, runtime := *read.state, read.runtime
 	program, err := read.verifiedProgram()
 	if err != nil {
 		return err
 	}
 	definitions := program.RecordIDs("Goal")
+	live := ^uint32(0)
+	if closed {
+		live = closedDispatchLiveSlots(state, definitions)
+	}
 	slots := state.NativeSourceTurn.Scheduler.Slots
 	lanes := schedulerScanLanes(slots)
 	defer releaseSchedulerScanLanes(lanes)
@@ -320,6 +332,9 @@ func (read *participantValidationRead) scanNativeSourceSchedulerWork(cursors *sc
 		catalog := newSchedulerCatalogScan(program)
 		preparation := nativeExploreStaticPreparation{producers: &producers, runtime: runtime, rulesHash: state.Rules.ContentHash, scanProgram: program}
 		return func(index int) error {
+			if live&(1<<index) == 0 {
+				return nil
+			}
 			return validateSchedulerSlotWork(state, index, slots[index], runtime, definitions, &catalog, &preparation, cursors)
 		}
 	})

@@ -89,7 +89,7 @@ func (trial *nativeSourceResolutionSession) runPhaseTailsInTrial(sourceRef Nativ
 		if !nativeSourcePlayerScriptsExclude(trial.runtime, script) {
 			return ErrNativeSourceTurnCallbacksUnavailable
 		}
-		ref, pinned, err := currentSourceReferenceAndRules(*trial.state, trial.actor, callback)
+		ref, pinned, err := trial.callbackDispatchAdmission().reference(*trial.state, trial.actor, callback)
 		if err != nil {
 			return err
 		}

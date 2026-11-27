@@ -86,7 +86,7 @@ func (trial *nativeSourceResolutionSession) beginAdmittedFIFOEvent(clone func(*N
 			return err
 		}
 	}
-	return beginValidatedNativeSourceEvent(trial.state, pinned, clone, publishAdmittedFIFOEntry, trial)
+	return beginValidatedNativeSourceEvent(trial.state, pinned, clone, trial.callbackDispatchAdmission().publishFIFOEntry, trial)
 }
 
 // Callers validated this exact input. The newly entered callback gets
@@ -470,7 +470,11 @@ func beginValidatedNativeSourceEvent(state *State, runtime *rules.RuntimeRules, 
 	if publishHeader != nil && event.Kind != NativeSourceEventBeginTurn {
 		return publishHeader(state, header, runtime)
 	}
-	if err := validateNativeSourceTurn(next, runtime); err != nil {
+	var admission *closedDispatchAdmission
+	if len(execution) == 1 && execution[0] != nil && execution[0].state == state {
+		admission = execution[0].callbackDispatchAdmission()
+	}
+	if err := admission.validateChangedWorld(next, runtime); err != nil {
 		return err
 	}
 	*state = next

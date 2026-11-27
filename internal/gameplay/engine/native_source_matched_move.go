@@ -114,7 +114,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedMoveTask(successor
 	if !s.processing || s.matchedMove == nil || s.command == nil {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*s.state, s.actor, NativeSourceCallbackMatchResources)
+	ref, err := s.dispatchReference(NativeSourceCallbackMatchResources)
 	if err != nil {
 		return err
 	}
@@ -275,7 +275,7 @@ func (trial *nativeSourceResolutionSession) applyMatchedMoveEventWithWriter(writ
 	if err := trial.nativeSourceMoveEventInputs(event); err != nil {
 		return err
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, event.Callback)
+	ref, err := trial.dispatchReference(event.Callback)
 	if err != nil {
 		return err
 	}
@@ -323,7 +323,7 @@ func (trial *nativeSourceResolutionSession) applyMatchedMoveEventWithWriter(writ
 		if err != nil {
 			return err
 		}
-		err = enterNativeSourceCallback(trial.state, NativeSourceCallbackCheckMoveOrders)
+		err = trial.callbackDispatchAdmission().ordinal(trial.state, NativeSourceCallbackCheckMoveOrders)
 		finish = false
 	case NativeSourceCallbackCheckMoveOrders:
 		if len(p.Steps) != 3 {

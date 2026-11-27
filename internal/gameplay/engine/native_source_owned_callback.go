@@ -124,7 +124,7 @@ func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody,
 		if err == nil && reflect.DeepEqual(owned.AIObservationTrace, s.state.AIObservationTrace) {
 			// Construct a session without borrowed sources or private execution roots.
 			// The original is consulted only for raw city callback reference admission.
-			trial = &nativeSourceResolutionSession{state: owned, runtime: actual, ctx: context.Background(), actor: s.actor, purpose: s.purpose, processing: true}
+			trial = &nativeSourceResolutionSession{state: owned, runtime: actual, ctx: context.Background(), actor: s.actor, purpose: s.purpose, processing: true, dispatchAdmission: s.dispatchAdmission}
 		}
 	}
 	if trial == nil {

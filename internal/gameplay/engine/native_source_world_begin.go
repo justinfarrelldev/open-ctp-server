@@ -14,7 +14,7 @@ func (s *nativeSourceResolutionSession) runSourceWorldBegin(ref NativeSourceCall
 	if !trial.processing {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err = ValidateNativeSourceCallbackReference(*trial.state, ref, NativeSourceCallbackWorldBegin, trial.actor); err != nil {
+	if err = trial.compareDispatchReference(ref, NativeSourceCallbackWorldBegin, trial.actor); err != nil {
 		return err
 	}
 	h := trial.state.NativeSourceTurn

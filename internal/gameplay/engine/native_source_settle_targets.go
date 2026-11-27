@@ -31,7 +31,7 @@ func (s *nativeSourceResolutionSession) checkSettleTargets() (bool, error) {
 			return false, err
 		}
 	}
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackExploreTargets); err != nil {
+	if err := s.callbackDispatchAdmission().ordinal(&candidate, NativeSourceCallbackExploreTargets); err != nil {
 		return false, err
 	}
 	if err := s.ctx.Err(); err != nil {

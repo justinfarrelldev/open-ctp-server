@@ -317,7 +317,7 @@ func (s *nativeSourceResolutionSession) applyStrategicSelection(trial *nativeSou
 	); err != nil {
 		return err
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, s.actor, NativeSourceCallbackSelectStrategicState)
+	ref, err := trial.dispatchReference(NativeSourceCallbackSelectStrategicState)
 	if err != nil {
 		return err
 	}

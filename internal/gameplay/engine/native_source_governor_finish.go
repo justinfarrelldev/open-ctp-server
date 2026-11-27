@@ -510,7 +510,7 @@ func (s *nativeSourceResolutionSession) runGovernorFinishEvent() error {
 	if !s.processing || (s.state.AIObservationTrace != nil && s.state.AIObservationTrace.nuclearExecution != nil) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, pinned, err := currentSourceReferenceAndRules(*trial.state, trial.actor, NativeSourceCallbackAIFinishBegin)
+	ref, pinned, err := trial.callbackDispatchAdmission().reference(*trial.state, trial.actor, NativeSourceCallbackAIFinishBegin)
 	if err != nil {
 		return err
 	}

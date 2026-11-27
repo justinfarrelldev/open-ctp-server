@@ -117,7 +117,7 @@ func (s *nativeSourceResolutionSession) checkMiscTargets() (bool, error) {
 			return false, err
 		}
 	}
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackBeginSales); err != nil {
+	if err := s.callbackDispatchAdmission().ordinal(&candidate, NativeSourceCallbackBeginSales); err != nil {
 		return false, err
 	}
 	if err := s.ctx.Err(); err != nil {

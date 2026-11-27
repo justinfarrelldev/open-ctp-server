@@ -186,6 +186,10 @@ func (read *participantValidationRead) validateNativeSourceSchedulerState() erro
 // Only a detached position-goal writer may supply changed slots. In particular
 // lifetime/uniqueness joins still run across every goal row in source order.
 func (read *participantValidationRead) validateSchedulerAfterSlotWrites(changed *uint32) error {
+	return read.validateSchedulerSlots(false, changed)
+}
+
+func (read *participantValidationRead) validateSchedulerSlots(closed bool, changed *uint32) error {
 	s, r := *read.state, read.runtime
 	if s.NativeSourceTurn == nil || s.NativeSourceTurn.Scheduler == nil {
 		return nil
@@ -234,10 +238,13 @@ func (read *participantValidationRead) validateSchedulerAfterSlotWrites(changed 
 		}
 	}
 	var err error
-	if changed == nil {
-		err = read.scanNativeSourceSchedulerWork(&cursors)
-	} else {
+	switch {
+	case closed:
+		err = read.scanClosedDispatchSlots(&cursors)
+	case changed != nil:
 		err = validateSchedulerWriterSlots(s, r, *changed)
+	default:
+		err = read.scanNativeSourceSchedulerWork(&cursors)
 	}
 	if err != nil {
 		return err

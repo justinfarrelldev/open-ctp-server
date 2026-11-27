@@ -15,7 +15,13 @@ func (s *nativeSourceResolutionSession) advancePolicyCallbacks(trial *nativeSour
 			return err
 		}
 		prior := trial.state.NativeSourceTurn
-		if err := enterSourceCallbackWithAdmission(trial.state, callback, admission); err != nil {
+		var err error
+		if admission == frameNeedsAdmission && uninterrupted {
+			err = trial.callbackDispatchAdmission().ordinal(trial.state, callback)
+		} else {
+			err = enterSourceCallbackWithAdmission(trial.state, callback, admission)
+		}
+		if err != nil {
 			return err
 		}
 		admission = frameNeedsAdmission

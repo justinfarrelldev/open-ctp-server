@@ -18,7 +18,7 @@ func (session *nativeSourceResolutionSession) checkRoadPriorities() (bool, error
 		return false, err
 	}
 	s := session.state
-	ref, err := CurrentNativeSourceCallbackReference(*s, session.actor, NativeSourceCallbackBeginRoads)
+	ref, _, err := session.callbackDispatchAdmission().inputReference(session, NativeSourceCallbackBeginRoads)
 	if err != nil {
 		return false, err
 	}
@@ -34,7 +34,7 @@ func (session *nativeSourceResolutionSession) checkRoadPriorities() (bool, error
 		return false, ErrNativeSourceTurnCallbacksUnavailable
 	}
 	candidate := *s
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackBeginGaia); err != nil {
+	if err := session.callbackDispatchAdmission().ordinal(&candidate, NativeSourceCallbackBeginGaia); err != nil {
 		return false, err
 	}
 	if err := session.ctx.Err(); err != nil {

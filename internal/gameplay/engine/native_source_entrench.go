@@ -207,7 +207,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceEntrench(f *physicalEvent
 	if e.Kind == NativeSourceEventEntrenchUnit {
 		expected = NativeSourceCallbackEntrenchUnit
 	}
-	if _, err = CurrentNativeSourceCallbackReference(*trial.state, s.actor, expected); err != nil {
+	if _, err = trial.dispatchReference(expected); err != nil {
 		return err
 	}
 	a, p, index, err := nativeSourceEntrenchBinding(*trial.state, e)

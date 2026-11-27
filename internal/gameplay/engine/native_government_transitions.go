@@ -140,7 +140,7 @@ func (s *nativeSourceResolutionSession) runGovernmentBeginEvent() error {
 	if !s.processing || (trial.state.AIObservationTrace != nil && trial.state.AIObservationTrace.nuclearExecution != nil) {
 		return ErrNativeSourceFrameUnavailable
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, s.actor, NativeSourceCallbackBeginGovernment)
+	ref, err := trial.dispatchReference(NativeSourceCallbackBeginGovernment)
 	if err != nil {
 		return err
 	}

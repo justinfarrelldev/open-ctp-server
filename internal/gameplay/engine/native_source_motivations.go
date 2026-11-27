@@ -174,7 +174,7 @@ func (s *nativeSourceResolutionSession) applyMotivations(trial *nativeSourceReso
 	); err != nil {
 		return err
 	}
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, s.actor, NativeSourceCallbackDiplomatMotivations)
+	ref, err := trial.dispatchReference(NativeSourceCallbackDiplomatMotivations)
 	if err != nil {
 		return err
 	}

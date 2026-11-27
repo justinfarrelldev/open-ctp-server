@@ -57,7 +57,7 @@ func (s *nativeSourceResolutionSession) cityBeginInTrial(trial *nativeSourceReso
 		return ErrNativeSourceFrameUnavailable
 	}
 	event := *trial.state.NativeSourceTurn.Events.Current
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, NativeSourceCallbackCityBegin)
+	ref, err := trial.dispatchReference(NativeSourceCallbackCityBegin)
 	if err != nil {
 		return err
 	}
@@ -340,7 +340,7 @@ func (s *nativeSourceResolutionSession) buildFrontInTrial(trial *nativeSourceRes
 		return ErrNativeSourceFrameUnavailable
 	}
 	event := *trial.state.NativeSourceTurn.Events.Current
-	ref, err := CurrentNativeSourceCallbackReference(*trial.state, trial.actor, NativeSourceCallbackBuildFront)
+	ref, err := trial.dispatchReference(NativeSourceCallbackBuildFront)
 	if err != nil {
 		return err
 	}

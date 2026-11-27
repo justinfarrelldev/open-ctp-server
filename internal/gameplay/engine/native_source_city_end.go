@@ -12,7 +12,7 @@ func endNativeSourceCities(session *nativeSourceResolutionSession, ref NativeSou
 	if !session.processing {
 		return ErrNativeSourceFrameUnavailable
 	}
-	if err := ValidateNativeSourceCallbackReference(*s, ref, NativeSourceCallbackPlayerEnd, ref.Actor); err != nil {
+	if err := session.compareDispatchReference(ref, NativeSourceCallbackPlayerEnd, ref.Actor); err != nil {
 		return err
 	}
 	if ctx == nil {

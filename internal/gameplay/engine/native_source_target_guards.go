@@ -32,7 +32,7 @@ func (s *nativeSourceResolutionSession) targetCallback(kind NativeSourceCallback
 	if err := s.check(); err != nil {
 		return zero, err
 	}
-	ref, pinned, err := currentSourceReferenceAndRules(*s.state, s.actor, kind)
+	ref, pinned, err := s.callbackDispatchAdmission().inputReference(s, kind)
 	if err != nil {
 		return zero, err
 	}

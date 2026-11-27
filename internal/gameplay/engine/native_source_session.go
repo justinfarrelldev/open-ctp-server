@@ -14,14 +14,17 @@ import (
 // receive one. Source leaves may have transient CityData-constructor population0
 // inside this trial; public validation/publication remains at quiescence.
 type nativeSourceResolutionSession struct {
-	state             *State
-	runtime           *rules.RuntimeRules
-	sources           Sources
-	ctx               context.Context
-	purpose           nativeParticipantProgressPurpose
-	command           *Command
-	actor             string
-	processing        bool
+	state      *State
+	runtime    *rules.RuntimeRules
+	sources    Sources
+	ctx        context.Context
+	purpose    nativeParticipantProgressPurpose
+	command    *Command
+	actor      string
+	processing bool
+	// Installed only around an explicitly closed callback. Dispatcher ingress
+	// and external continuations do not receive this writer scope.
+	dispatchAdmission *closedDispatchAdmission
 	combat            *nativeCellCombatExecution   // private accepted-body ownership; never decoded from history
 	clearOnlyPrepared string                       // private actual bid/task producer; never recovered from stored receipts
 	clearOnlyTask     string                       // private current handler lineage, never serialized permission

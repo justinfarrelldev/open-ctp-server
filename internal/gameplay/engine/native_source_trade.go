@@ -93,7 +93,7 @@ func (session *nativeSourceResolutionSession) checkGoodsTrade() (bool, error) {
 		return false, err
 	}
 	s := session.state
-	ref, err := CurrentNativeSourceCallbackReference(*s, session.actor, NativeSourceCallbackBeginTrade)
+	ref, _, err := session.callbackDispatchAdmission().inputReference(session, NativeSourceCallbackBeginTrade)
 	if err != nil {
 		return false, err
 	}
@@ -156,7 +156,7 @@ func (session *nativeSourceResolutionSession) checkGoodsTrade() (bool, error) {
 			return false, err
 		}
 	}
-	if err := enterNativeSourceCallback(&candidate, NativeSourceCallbackSettleTargets); err != nil {
+	if err := session.callbackDispatchAdmission().ordinal(&candidate, NativeSourceCallbackSettleTargets); err != nil {
 		return false, err
 	}
 	if err := session.ctx.Err(); err != nil {

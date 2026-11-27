@@ -25,7 +25,7 @@ func (read callbackInputRead) reference(s *nativeSourceResolutionSession, kind N
 			return callbackReferenceForValidatedTurn(*s.state, s.actor, kind, pinned)
 		}
 	}
-	return CurrentNativeSourceCallbackReference(*s.state, s.actor, kind)
+	return s.dispatchReference(kind)
 }
 
 // A reference from a normalized copy is still compared with the raw world.
