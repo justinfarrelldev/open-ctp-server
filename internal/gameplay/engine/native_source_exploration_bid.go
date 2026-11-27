@@ -112,6 +112,10 @@ func nativeSourceExplorePreparedStep(ctx context.Context, route *preparedMovemen
 }
 
 func nativeSourceExplorePrepared(ctx context.Context, route *preparedMovementRoute, reachabilityOnly bool) (Tile, bool, error) {
+	return explorePreparedWithCellMask(ctx, route, reachabilityOnly, nil)
+}
+
+func explorePreparedWithCellMask(ctx context.Context, route *preparedMovementRoute, reachabilityOnly bool, visibleCells []bool) (Tile, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return Tile{}, false, err
 	}
@@ -172,6 +176,13 @@ func nativeSourceExplorePrepared(ctx context.Context, route *preparedMovementRou
 		n := i
 		if indexed {
 			n = handles[i]
+		} else if visibleCells != nil && !visibleCells[i] {
+			// A caller-controlled poll can mutate the borrowed grid, unit or
+			// runtime. Only this historical projection's visibility is fixed.
+			if err := ctx.Err(); err != nil {
+				return Tile{}, false, err
+			}
+			continue
 		}
 		candidate := state.Tiles[n]
 		if err := ctx.Err(); err != nil {

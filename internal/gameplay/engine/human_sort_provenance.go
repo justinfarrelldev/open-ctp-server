@@ -470,9 +470,11 @@ func nativeSourceHumanSortWaitingPass(state State, ref NativeSourceCallbackRefer
 type nativeHumanSortRoutePreparation struct {
 	// routeObservation copies all tile IDs and coordinates into a private slice.
 	// Even a borrowed Err cannot edit these keys through the provenance graph.
-	geometryOnly bool
-	geometry     *movementRouteGeometry
-	index        *movementSpatialIndex
+	geometryOnly        bool
+	borrowedObservation *historicalBidRead
+	visibleCells        []bool
+	geometry            *movementRouteGeometry
+	index               *movementSpatialIndex
 }
 
 func (p *nativeHumanSortRoutePreparation) spatialIndex(observation State, actor string, r *rules.RuntimeRules) *movementSpatialIndex {
@@ -549,7 +551,7 @@ func nativeSourceHumanObservedBid(ctx context.Context, observation State, visibl
 	switch {
 	case goal.Evaluation.Explore != nil:
 		route := preparedRoute()
-		_, known, err := nativeSourceExplorePrepared(ctx, route, true)
+		_, known, err := explorePreparedWithCellMask(ctx, route, true, routing.exploreCells())
 		if err != nil || !known {
 			return bid, fresh, err
 		}
@@ -749,6 +751,9 @@ func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.C
 	var bounds humanSortBoundsRead
 	var replayRefs *nativeSchedulerReferenceValidator
 	routing := nativeHumanSortRoutePreparation{geometryOnly: ctx != context.Background()}
+	if routing.geometryOnly {
+		routing.borrowedObservation = &read
+	}
 	cached := read.cached
 	// Background replay has no caller callbacks between goals. A live context
 	// can run caller code (even via Err), so retain its fresh per-goal reads.
