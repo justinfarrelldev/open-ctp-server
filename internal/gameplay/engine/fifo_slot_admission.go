@@ -311,6 +311,8 @@ func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) 
 	h.Scheduler = nil
 	input.NativeSourceTurn = &h
 	var reused []batchField
+	var nations validationAccountRows[Nation]
+	var cities validationAccountRows[City]
 	if c.world != nil {
 		current, prev := reflect.ValueOf(&input).Elem(), reflect.ValueOf(*c.world)
 		for _, f := range batchFields {
@@ -319,9 +321,14 @@ func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) 
 			}
 			a, b := current.Field(f.index), prev.Field(f.index)
 			var equal bool
-			if f.name == "tiles" {
+			switch f.name {
+			case "nations":
+				nations, equal = projectValidationAccountRows(&input.Nations, c.world.Nations)
+			case "cities":
+				cities, equal = projectValidationAccountRows(&input.Cities, c.world.Cities)
+			case "tiles":
 				equal = sameCodecWorld(State{Tiles: input.Tiles}, State{Tiles: c.world.Tiles})
-			} else {
+			default:
 				equal = samePhysicalValue(a, b)
 			}
 			if equal {
@@ -334,6 +341,8 @@ func (c *schedulerSlotCertificates) refresh(state State, r *rules.RuntimeRules) 
 	if err != nil {
 		return
 	}
+	nations.restore(&frozen.Nations)
+	cities.restore(&frozen.Cities)
 	if len(reused) > 0 {
 		out, prev := reflect.ValueOf(&frozen).Elem(), reflect.ValueOf(*c.world)
 		for _, f := range reused {
