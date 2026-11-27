@@ -63,25 +63,32 @@ func exploreBidStrategy(b testing.TB) *rules.OriginalAIEffectiveRecord {
 }
 
 func TestLiveExploreBidReachability(t *testing.T) {
-	var wantBid retail.AllocationBid
-	var wantStrength retail.AllocationStrength
-	for _, mode := range []string{"borrowed", "owned"} {
+	for _, mode := range []string{"legal", "foreign-unit", "duplicate-position", "movement-mirror"} {
 		t.Run(mode, func(t *testing.T) {
-			var ctx context.Context = context.Background()
-			if mode == "borrowed" {
-				ctx = struct{ context.Context }{ctx}
+			bids := hugeExploreBids(t, context.Background())
+			switch mode {
+			case "foreign-unit":
+				bids.state.Units[0].OwnerID = "other"
+			case "duplicate-position":
+				bids.state.Tiles[1].X = 0
+			case "movement-mirror":
+				bids.state.Units[0].Movement--
 			}
-			bids := hugeExploreBids(t, ctx)
+			full := bids
+			full.ctx = struct{ context.Context }{context.Background()}
 			squad := retail.AllocationSquad{ID: "army", Agents: []retail.AllocationAgent{{ID: "army", Class: retail.ClassExplore, Executable: true}}}
 			goal := NativeSourceGoal{X: 6, TypeID: "GOAL_EXPLORE", Evaluation: &NativeSourceGoalEvaluation{Explore: &NativeSourceExploreDecision{Priority: 100}}}
-			bid, strength, err := bids.bid(goal, squad, goalpolicy.OriginalGoalPolicy{RequiredClass: retail.ClassExplore}, exploreBidStrategy(t))
-			if err != nil || bid.Value == retail.BadUtility || strength.Strength.Agents != 1 {
-				t.Fatal(bid, strength, err)
+			policy, strategy := goalpolicy.OriginalGoalPolicy{RequiredClass: retail.ClassExplore}, exploreBidStrategy(t)
+			wantBid, wantStrength, wantErr := full.bid(goal, squad, policy, strategy)
+			bid, strength, err := bids.bid(goal, squad, policy, strategy)
+			if bid != wantBid || strength != wantStrength || !reflect.DeepEqual(err, wantErr) {
+				t.Fatal("different bid from full movement preference", bid, strength, err, wantBid, wantStrength, wantErr)
 			}
-			if mode == "borrowed" {
-				wantBid, wantStrength = bid, strength
-			} else if wantBid.AgentID != "" && (bid != wantBid || strength != wantStrength) {
-				t.Fatal("different bid from full movement preference", bid, strength, wantBid, wantStrength)
+			if mode == "movement-mirror" && err != ErrNativeUnitMovementUnavailable {
+				t.Fatal("missing malformed movement admission", err)
+			}
+			if mode == "legal" && (err != nil || bid.Value == retail.BadUtility || strength.Strength.Agents != 1) {
+				t.Fatal("missing legal bid", bid, strength, err)
 			}
 		})
 	}
