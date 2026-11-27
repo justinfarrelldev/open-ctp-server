@@ -103,7 +103,7 @@ func indexedTileChanges(a, b Document, old, next rawSection, x, y *tileRows) boo
 	}
 	for i, id := range x.ids {
 		prev, row := x.row(old, i), y.row(next, i)
-		if bytes.Equal(prev, row) {
+		if bytes.Equal(prev, row) || x.separatorSpace != 0 && sameIndexedTileValue(prev, row, 0) {
 			continue
 		}
 		k := Key{"tiles", "id:" + id}
