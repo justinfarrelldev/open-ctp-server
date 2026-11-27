@@ -662,32 +662,46 @@ func (refs *nativeSchedulerReferenceValidator) humanSortLiveJoins(ctx context.Co
 	if m.FrameTurn != ref.FrameTurn || m.PlayerRound != ref.PlayerRound || m.ParticipantInvocation != ref.ParticipantInvocation || m.EventSerial >= ref.EventSerial || m.FrameGeneration >= ref.FrameGeneration {
 		return nil, fmt.Errorf("human Sort Map clock: %w", ErrNativeSourceFrameUnavailable)
 	}
+	if err := refs.humanSortCursorJoins(p, ref, cursor); err != nil {
+		return nil, err
+	}
+	return cursor, nil
+}
+
+// Run on every scheduler read, even for an already proven edge. A historical
+// observation never substitutes for the selected cursor, diplomacy row or the
+// current goal writer.
+func (refs *nativeSchedulerReferenceValidator) humanSortCursorJoins(p *NativeSourceHumanSortProvenance, ref NativeSourceCallbackReference, cursor *NativeParticipantCursor) error {
+	state, actor := refs.state, refs.actor
+	m := p.Map.Callback
 	if cursor.MapAnalysis != nil && cursor.MapAnalysis.Callback == m && !reflect.DeepEqual(cursor.MapAnalysis, p.Map) {
-		return nil, fmt.Errorf("human Sort original Map changed: %w", ErrNativeSourceFrameUnavailable)
+		return fmt.Errorf("human Sort original Map changed: %w", ErrNativeSourceFrameUnavailable)
 	}
 	if cursor.Invocation == ref.ParticipantInvocation && !equalRetainedSortStrategy(cursor.CurrentStrategy, p.Strategy) {
-		return nil, fmt.Errorf("human Sort retained strategy changed: %w", ErrNativeSourceFrameUnavailable)
+		return fmt.Errorf("human Sort retained strategy changed: %w", ErrNativeSourceFrameUnavailable)
 	}
 	if p.Incursion != nil {
 		row := nativeDiplomaticParticipantFor(&state, actor)
 		if row == nil {
-			return nil, ErrNativeSourceFrameUnavailable
+			return ErrNativeSourceFrameUnavailable
 		}
 		copy := *row
 		copy.Incursion = p.Incursion
-		if err := validateNativeDiplomaticIncursion(state, copy, r); err != nil {
-			return nil, err
+		// The same actor cursor was validated above. No context poll or
+		// state write intervenes before checking the historical incursion.
+		if err := validateIncursionWithCursor(state, copy, cursor); err != nil {
+			return err
 		}
 		if p.Incursion.Callback.FrameGeneration >= ref.FrameGeneration || p.Incursion.Callback.PlayerRound > ref.PlayerRound || p.Incursion.Callback.ParticipantInvocation > ref.ParticipantInvocation {
-			return nil, ErrNativeSourceFrameUnavailable
+			return ErrNativeSourceFrameUnavailable
 		}
 	}
 	player, _ := playerByIDValue(state, actor)
 	slot := state.NativeSourceTurn.Scheduler.Slots[*player.NativeIndex]
 	if slot.Work != nil && slot.Work.LastGoalChanges != nil && *slot.Work.LastGoalChanges == ref && !equalHistoricalGoals(slot.Goals, p.Goals) {
-		return nil, fmt.Errorf("human Sort original goals changed: %w", ErrNativeSourceFrameUnavailable)
+		return fmt.Errorf("human Sort original goals changed: %w", ErrNativeSourceFrameUnavailable)
 	}
-	return cursor, nil
+	return nil
 }
 
 func (refs *nativeSchedulerReferenceValidator) humanSortProvenance(ctx context.Context, p *NativeSourceHumanSortProvenance, ref NativeSourceCallbackReference, input retail.AllocationInput) error {

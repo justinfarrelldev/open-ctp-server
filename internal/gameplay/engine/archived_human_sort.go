@@ -9,7 +9,7 @@ import (
 )
 
 // One completed BeginScheduler transition. Never used to read the current
-// Sort (including a waiting tail), execute a command, or across caller polls.
+// waiting Sort, execute a command, or across caller polls.
 // The exact provenance key already owns the policies, players, historical
 // geometry, goals and observation. Three exact checkpoints bind both ends
 // and all allocation input rows, not merely their advertised digests.
@@ -19,7 +19,6 @@ type archivedHumanSort struct {
 	previous, next *NativeSourceMatchingPass
 	checkpoint     passCheckpoint
 	digest         string
-	cities         int
 }
 
 type archivedHumanSortCache struct {
@@ -43,7 +42,7 @@ func (c *archivedHumanSortCache) validate(refs *nativeSchedulerReferenceValidato
 		c.recent.Store(&archivedHumanSort{
 			inputs: exact.inputs, identity: nativeSourceMatchingIdentity(refs.state, refs.actor, h.Callback),
 			previous: cloneNativeSourceMatchingPass(link.previous), next: cloneNativeSourceMatchingPass(link.next),
-			checkpoint: h.Checkpoint, digest: h.Digest, cities: read.replay.Input.Cities,
+			checkpoint: h.Checkpoint, digest: h.Digest,
 		})
 	}
 	return nil
@@ -89,7 +88,10 @@ func (e *archivedHumanSort) matches(refs *nativeSchedulerReferenceValidator, w *
 	if refs.validate(h.Callback) != nil || refs.validateMatchingReference(link.previous) != nil || refs.validateMatchingReference(link.next) != nil {
 		return false
 	}
-	ctx := context.Background()
-	_, err := refs.humanSortLiveJoins(ctx, h.Provenance, h.Callback, e.cities, refs.humanSortCatalog(ctx))
-	return err == nil
+	// The exact Map was admitted with these players and runtime. Its turn,
+	// round and invocation equal the validated Sort's, and its generation is
+	// earlier. These bounds therefore still hold for this validated cursor.
+	// Grid is the only live geometric input to the historical goal kernels.
+	cursor, err := refs.readActorCursor()
+	return err == nil && cursor != nil && s.Topology != nil && *s.Topology == h.Provenance.Grid && refs.humanSortCursorJoins(h.Provenance, h.Callback, cursor) == nil
 }

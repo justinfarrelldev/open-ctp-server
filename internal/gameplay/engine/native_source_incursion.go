@@ -44,6 +44,11 @@ func validateNativeDiplomaticIncursion(s State, row NativeDiplomaticParticipant,
 	if err != nil {
 		return err
 	}
+	return validateIncursionWithCursor(s, row, cursor)
+}
+
+func validateIncursionWithCursor(s State, row NativeDiplomaticParticipant, cursor *NativeParticipantCursor) error {
+	p := row.Incursion
 	ref := p.Callback
 	ordinal, known := nativeSourceCallbackOrdinal(ref.EventKind, ref.Callback)
 	if p.Version != nativeDiplomaticIncursionVersion || p.Mask&1 == 0 || p.Slots < 1 || p.Slots > rules.OriginalMaxPlayers || (p.Slots < 32 && p.Mask>>uint(p.Slots) != 0) || cursor == nil || cursor.SourceRound == nil {

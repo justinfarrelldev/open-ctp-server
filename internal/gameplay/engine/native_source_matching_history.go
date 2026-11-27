@@ -53,6 +53,7 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 		return err
 	}
 	if len(links) != 0 {
+		v.currentHumanSort = links[len(links)-1]
 		first := links[0].previous
 		cp, err := v.readHumanPass(context.Background(), first, nativeSourceMatchingIdentity(state, actor, first.Callback))
 		if err != nil {
@@ -85,7 +86,8 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 		predecessor = prefix[start-1]
 		previous = predecessor.Callback.FrameGeneration
 	}
-	for _, p := range work.MatchingHistory[start:] {
+	for index := start; index < len(work.MatchingHistory); index++ {
+		p := work.MatchingHistory[index]
 		if p == nil || p.Callback.FrameGeneration <= previous || work.Matching != nil && p.Callback.FrameGeneration >= work.Matching.Callback.FrameGeneration {
 			return ErrNativeSourceFrameUnavailable
 		}
@@ -102,6 +104,18 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 			if _, err := v.readHumanPass(context.Background(), p, nativeSourceMatchingIdentity(state, actor, p.Callback)); err != nil {
 				return err
 			}
+			previous = p.Callback.FrameGeneration
+			continue
+		}
+		// Earlier moves must not evict the final predecessor on every sweep.
+		var window *closedMoveWindow
+		if index == len(work.MatchingHistory)-1 {
+			window = v.retiredMoves
+		}
+		cell := window.cell(v.nativeSchedulerReferenceValidator, p)
+		if receipt := readClosedMove(cell, v.nativeSchedulerReferenceValidator, p); receipt != nil {
+			v.lastClosedMove = receipt
+			v.previous, v.prior = p, receipt.prior
 			previous = p.Callback.FrameGeneration
 			continue
 		}
@@ -135,9 +149,11 @@ func (v *nativeMatchingWorkValidation) validateHistoryWithCache(cache *retiredFo
 			if p.Founding != nil || p.ClearOnly != nil || !p.Move.Complete {
 				return ErrNativeSourceFrameUnavailable
 			}
-			if err := validateNativeSourceMatchedMoveRecord(state, actor, p, schedule.Checkpoint()); err != nil {
+			cp := schedule.Checkpoint()
+			if err := validateNativeSourceMatchedMoveRecord(state, actor, p, cp); err != nil {
 				return err
 			}
+			v.lastClosedMove = rememberClosedMove(cell, v, p, cp, schedule)
 		} else if p.Founding != nil {
 			if p.ClearOnly != nil || !p.Founding.ClearConsumed || !p.Founding.OrderConsumed {
 				return ErrNativeSourceFrameUnavailable

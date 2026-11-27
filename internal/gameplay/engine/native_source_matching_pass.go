@@ -597,6 +597,9 @@ func validateNativeSourceMatchingWork(state State, actor string, work *NativeSou
 }
 
 func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *NativeSourceSchedulerWork) error {
+	return refs.validateMatchingWithWindows(work, schedulerMatchingWindows)
+}
+func (refs *nativeSchedulerReferenceValidator) validateMatchingWithWindows(work *NativeSourceSchedulerWork, windows closedMatchingWindows) error {
 	state, actor, r := refs.state, refs.actor, refs.runtime
 	if err := validateNativeSourceCoastalMission(state, actor, work, r); err != nil {
 		return err
@@ -605,7 +608,7 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 		refs.humanReplay = new(slotHumanReplay)
 		defer func() { refs.humanReplay = nil }()
 	}
-	validation := nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: refs, work: work}
+	validation := nativeMatchingWorkValidation{nativeSchedulerReferenceValidator: refs, work: work, retiredMoves: windows.retired}
 	if err := validation.validateHistory(); err != nil {
 		return err
 	}
@@ -655,8 +658,13 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 			return ErrNativeSourceFrameUnavailable
 		}
 		projection := cp
-		if work.HumanSort != nil {
-			sorted, err := refs.humanSort(context.Background(), work)
+		link := validation.currentHumanSort
+		if link.next != nil {
+			if err := windows.human.validate(refs, work, link); err != nil {
+				return err
+			}
+		} else if work.HumanSort != nil {
+			sorted, err := refs.humanSortTransition(context.Background(), work, link.sorted, link.previous, nil)
 			if err != nil {
 				return err
 			}
@@ -672,6 +680,21 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 	if work.HumanSort != nil {
 		return ErrNativeSourceFrameUnavailable
 	}
+	cell := windows.current.cell(refs, work.Matching)
+	if work.Sort == nil || work.Sort.Callback.FrameGeneration < work.Matching.Callback.FrameGeneration {
+		if receipt := readClosedMove(cell, refs, work.Matching); receipt != nil {
+			removedGoals, err := refs.goalRemovalSet(work)
+			if err != nil {
+				return err
+			}
+			if work.Sort != nil && !receipt.sort.matches(&validation) {
+				if _, err := validation.sortSchedule(context.Background()); err != nil {
+					return err
+				}
+			}
+			return validateCurrentMatchProjection(work, removedGoals, receipt.plans, receipt.committed)
+		}
+	}
 	cp, err := refs.matchingCheckpoint(context.Background(), work.Matching)
 	if err != nil {
 		return err
@@ -685,12 +708,6 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 	if err != nil {
 		return err
 	}
-	removed := map[string]bool{}
-	for _, death := range work.AgentDeaths {
-		if death.Removed != nil {
-			removed[death.ArmyID] = true
-		}
-	}
 	projection := cp
 	if work.Sort != nil {
 		sorted, err := validation.sortSchedule(context.Background())
@@ -699,18 +716,6 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 		}
 		if work.Sort.Callback.FrameGeneration > work.Matching.Callback.FrameGeneration {
 			projection = sorted.Checkpoint()
-		}
-	}
-	plans := []retail.AllocationPlan{}
-	for _, plan := range projection.Allocation.Plans {
-		if !removed[plan.SquadID] && !removedGoals[plan.GoalID] {
-			plans = append(plans, plan)
-		}
-	}
-	committed := 0
-	for _, entry := range projection.Allocation.Committed {
-		if !removed[entry.AgentID] && !removedGoals[entry.GoalID] {
-			committed++
 		}
 	}
 	if work.Matching.Batch != nil {
@@ -742,7 +747,37 @@ func (refs *nativeSchedulerReferenceValidator) validateMatchingWork(work *Native
 			return err
 		}
 	}
-	if !reflect.DeepEqual(work.Matches, plans) || int(work.CommittedAgents) != committed || (cp.Pending == nil && work.Matching.Batch == nil && !work.Matching.NoMatch && work.Matching.Completion == nil && work.Matching.Founding == nil && work.Matching.ClearOnly == nil && work.Matching.Move == nil) {
+	if cp.Pending == nil && work.Matching.Batch == nil && !work.Matching.NoMatch && work.Matching.Completion == nil && work.Matching.Founding == nil && work.Matching.ClearOnly == nil && work.Matching.Move == nil {
+		return fmt.Errorf("source match/commit/task data differs from actual pass")
+	}
+	if err := validateCurrentMatchProjection(work, removedGoals, projection.Allocation.Plans, projection.Allocation.Committed); err != nil {
+		return err
+	}
+	if work.Sort == nil || work.Sort.Callback.FrameGeneration < work.Matching.Callback.FrameGeneration {
+		rememberClosedMove(cell, &validation, work.Matching, cp, nil)
+	}
+	return nil
+}
+func validateCurrentMatchProjection(work *NativeSourceSchedulerWork, removedGoals map[string]bool, sourcePlans []retail.AllocationPlan, sourceCommitted []retail.Commitment) error {
+	removed := map[string]bool{}
+	for _, death := range work.AgentDeaths {
+		if death.Removed != nil {
+			removed[death.ArmyID] = true
+		}
+	}
+	plans := []retail.AllocationPlan{}
+	for _, plan := range sourcePlans {
+		if !removed[plan.SquadID] && !removedGoals[plan.GoalID] {
+			plans = append(plans, plan)
+		}
+	}
+	committed := 0
+	for _, entry := range sourceCommitted {
+		if !removed[entry.AgentID] && !removedGoals[entry.GoalID] {
+			committed++
+		}
+	}
+	if !reflect.DeepEqual(work.Matches, plans) || int(work.CommittedAgents) != committed {
 		return fmt.Errorf("source match/commit/task data differs from actual pass")
 	}
 	return nil

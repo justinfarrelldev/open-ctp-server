@@ -327,6 +327,9 @@ func nativeSourceRetainedCycleReferences(before, after NativeSourceCallbackRefer
 // Lives only for one synchronous, read-only walk of one actor's scheduler work.
 // Never retain these facts on a session: aliases can change between callbacks.
 type nativeMatchingWorkValidation struct {
+	currentHumanSort nativeSourceHumanSortHistoryLink
+	lastClosedMove   *closedMoveReceipt
+	retiredMoves     *closedMoveWindow
 	*nativeSchedulerReferenceValidator
 	work     *NativeSourceSchedulerWork
 	founding *NativeSourceMatchingPass
