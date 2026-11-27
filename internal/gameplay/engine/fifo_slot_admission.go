@@ -26,10 +26,13 @@ func compareFIFOTrialSlots(before, next State, missing, equalRows uint32) (uint3
 	a.Scheduler, b.Scheduler = nil, nil
 	var clockDirty uint32
 	if slotClockAdvance(before, next) {
-		clockDirty = generationDependentSlots(old)
+		clockDirty = fifoWitnessSlots(old)
+		// The Director is admitted on the raw turn before any slots. Its
+		// queue/held/end actions are not scheduler work inputs.
+		a.Director = b.Director
 		a.Stage, a.Generation, a.EnteredRevision, a.EnteredSequence = b.Stage, b.Generation, b.EnteredRevision, b.EnteredSequence
 		e, f := *a.Events, *b.Events
-		e.Consumed, e.Current, e.Queue, e.NextSerial = f.Consumed, f.Current, f.Queue, f.NextSerial
+		e.Consumed, e.Current, e.Queue, e.NextSerial, e.Pause = f.Consumed, f.Current, f.Queue, f.NextSerial, f.Pause
 		a.Events = &e
 	}
 	if !sameSlotValue(&a, &b) {
@@ -117,40 +120,77 @@ func slotValidationInputs(state State) State {
 	return state
 }
 
-// Pending army birth, PlayerBegin's transient invocation exception, and the
-// waiting human Sort inspect individual FIFO witnesses. Do not carry a clock
-// across those windows. Ordinary historical serials/generations are inclusive
-// upper bounds; equality-bound matching work is replayed separately.
+// A human Sort without its successor depends on the unique ProcessMatches
+// witness in Current + Queue, not on NextSerial alone. Check the predecessor
+// link used by nativeSourceHumanSortHistoryLinks, including foreign slots.
+func fifoWitnessSlots(old *NativeSourceTurnState) uint32 {
+	dirty := generationDependentSlots(old)
+	for i, slot := range old.Scheduler.Slots {
+		w := slot.Work
+		if w != nil && w.HumanSort != nil && w.Matching != nil && w.HumanSort.PreviousDigest == w.Matching.Digest {
+			dirty |= 1 << i
+		}
+	}
+	return dirty
+}
+
+// Only historical upper bounds can advance without a read. The concrete turn
+// (including callback arguments and duplicate serials) still passes through
+// before/after-scheduler admission in its original diagnostic order. Keep
+// PlayerBegin's transient cursor, army births and unclassified events cold.
 func slotClockAdvance(before, next State) bool {
 	a, b := before.NativeSourceTurn, next.NativeSourceTurn
-	if !schedulerFIFOWithoutProposals(before) || !schedulerFIFOWithoutProposals(next) || b.Generation < a.Generation || b.Events.NextSerial < a.Events.NextSerial {
+	if !slotClockFrontier(before) || !slotClockFrontier(next) {
 		return false
 	}
-	for _, h := range []*NativeSourceTurnState{a, b} {
-		if h.Stage != NativeSourceStageCallback && h.Stage != NativeSourceStageDispatch || h.Actor != h.Events.SelectedActor || h.Events.Pause != "" || h.Events.Combat != nil {
+	return a.Actor == b.Actor && a.Turn == b.Turn && b.Generation >= a.Generation && b.Events.NextSerial >= a.Events.NextSerial
+}
+
+func slotClockFrontier(state State) bool {
+	h := state.NativeSourceTurn
+	if h == nil || h.Events == nil || h.Events.Queue == nil || len(h.Events.Queue) > MaxNativeSourceEvents || !schedulerFIFOWithoutProposals(state) {
+		return false
+	}
+	f := h.Events
+	if h.Actor != f.SelectedActor || h.Turn != state.Phase.Turn || f.Combat != nil {
+		return false
+	}
+	eligible := func(e NativeSourceEvent) bool {
+		return e.Actor == h.Actor && e.Turn == h.Turn && e.Serial > 0 && e.Serial < f.NextSerial && slotClockEvent(e)
+	}
+	switch h.Stage {
+	case NativeSourceStageCallback:
+		e := f.Current
+		if e == nil || !eligible(*e) || (f.Pause != "" && f.Pause != NativeSourcePauseAwaitCommand) || e.CallbackFrameGeneration != h.Generation {
 			return false
 		}
-		if h.Events.Current != nil && !slotClockEvent(*h.Events.Current) {
+		ordinal, ok := nativeSourceCallbackOrdinal(e.Kind, e.Callback)
+		if !ok || ordinal != e.CallbackOrdinal {
 			return false
 		}
-		for _, e := range h.Events.Queue {
-			if !slotClockEvent(e) {
-				return false
-			}
+	case NativeSourceStageDispatch:
+		if f.Current != nil || f.Pause != "" {
+			return false
+		}
+	default:
+		return false
+	}
+	for _, e := range f.Queue {
+		if !eligible(e) || e.Callback != "" || e.CallbackOrdinal != 0 || e.CallbackFrameGeneration != 0 {
+			return false
 		}
 	}
 	return true
 }
 
-// Only these economic and phase tails have no FIFO-dependent slot births,
-// pending matching or transient PlayerBegin cursor reads. Unlisted events
-// keep exact frontier comparison, including events not yet dispatched.
 func slotClockEvent(e NativeSourceEvent) bool {
-	if e.Callback == NativeSourceCallbackPlayerBegin {
-		return false
-	}
 	switch e.Kind {
-	case NativeSourceEventNextStrategicState, NativeSourceEventNextDiplomaticState, NativeSourceEventBeginScheduler,
+	case NativeSourceEventBeginTurn:
+		return e.Callback != "" && e.Callback != NativeSourceCallbackPlayerBegin
+	case NativeSourceEventEndTurn, NativeSourceEventProcessMatches,
+		NativeSourceEventMoveOrder, NativeSourceEventMoveArmy, NativeSourceEventMoveUnits,
+		NativeSourceEventEntrenchOrder, NativeSourceEventEntrenchUnit,
+		NativeSourceEventNextStrategicState, NativeSourceEventNextDiplomaticState, NativeSourceEventBeginScheduler,
 		NativeSourceEventWormholeTurn, NativeSourceEventPlayerPatience, NativeSourceEventPeaceMovement, NativeSourceEventPollutionTurn, NativeSourceEventComputeMotivations,
 		NativeSourceEventBeginAllCities, NativeSourceEventCityPreProduction, NativeSourceEventBeginProduction,
 		NativeSourceEventCityBegin, NativeSourceEventBuildFront, NativeSourceEventBeginSupport,
