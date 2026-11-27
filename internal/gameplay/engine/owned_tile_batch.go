@@ -13,33 +13,41 @@ func copyOwnedTileBatch(v reflect.Value) (reflect.Value, bool, error) {
 	if src == nil {
 		return v, true, nil
 	}
+	if !canCloneTileBatch(src) {
+		return reflect.Value{}, false, nil
+	}
+	return reflect.ValueOf(cloneTileBatch(src)), true, nil
+}
+
+// True only when packed cloning has the owned copier's exact semantics.
+func canCloneTileBatch(src []Tile) bool {
 	for i := range src {
 		t := &src[i]
 		if !validTileText(t.ID, t.OwnerID, t.GoodID, t.InfluenceCityID, t.Terrain) {
-			return reflect.Value{}, false, nil
+			return false
 		}
 		if e := t.NativeEnvironment; e != nil {
 			if !validTileText(e.Version, e.TileID, e.TerrainID, e.RulesHash) {
-				return reflect.Value{}, false, nil
+				return false
 			}
 			if e.Categories != nil {
 				if !utf8.ValidString(e.Categories.Version) {
-					return reflect.Value{}, false, nil
+					return false
 				}
 			}
 		}
 		if p := t.NativeCellObjects; p != nil {
 			if !copyableCellInventory(p) {
-				return reflect.Value{}, false, nil
+				return false
 			}
 		}
 		if t.Ruin != nil {
 			if !utf8.ValidString(t.Ruin.Profile) {
-				return reflect.Value{}, false, nil
+				return false
 			}
 		}
 	}
-	return reflect.ValueOf(cloneTileBatch(src)), true, nil
+	return true
 }
 
 func cloneTileBatch(src []Tile) []Tile { return cloneTileStorage(src, false) }

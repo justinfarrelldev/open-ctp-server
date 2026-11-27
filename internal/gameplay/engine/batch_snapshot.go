@@ -99,9 +99,21 @@ func PrepareBatchStateSnapshot(state State) (*BatchStateSnapshot, error) {
 		}
 		s.fields = append(s.fields, stateparts.Section{Name: "diplomatic_reply_actor", Field: append([]byte(`"diplomatic_reply_actor":`), raw...)})
 	}
-	s.state, err = copyAndNormalizeState(state)
+	// Storage preparation already cloned and sorted the complete tile field.
+	// When the local copier would use the same packed clone, both private
+	// snapshot representations can share it. ReadOwned still detaches it.
+	// Keep the codec path for repaired text and the original empty/nil forms.
+	localInput := state
+	shareTiles := len(state.Tiles) != 0 && canCloneTileBatch(state.Tiles)
+	if shareTiles {
+		localInput.Tiles = nil
+	}
+	s.state, err = copyAndNormalizeState(localInput)
 	if err != nil {
 		return nil, err
+	}
+	if shareTiles {
+		s.state.Tiles = normalized.Tiles
 	}
 	// Local reads reproduce CloneCanonicalState(input); publication reads must
 	// instead reproduce a decode of the normalized storage representation.

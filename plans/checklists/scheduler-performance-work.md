@@ -33,6 +33,7 @@ Acceptance is **every measured playable human-to-human handoff <500 ms**, not a 
 - [x] Measure `f5d717a9` ordinary PG16 handoffs: **53.413 / 66.324 / 77.588 s**, all correct revisions, receipt counts and hashes, none below 500 ms.
 - [ ] Reuse verified rules, indexes and read-only projections at remaining measured boundaries; invalidate for viewer/fog, topology, movement capabilities, rules and order changes as applicable.
 - [x] Avoid decoding an unchanged emitted snapshot from scratch across matching committed actor/human publications. Require the locked durable publication identity, schema and head; mutable readers get owned state. Lane rev105→113 locked human read 3008→71 ms, following AI read 3657→94 ms; not handoff clocks. See `actor-batch-publication.md`.
+- [x] Detach and sort packed tiles once for both private batch snapshot representations when codec-equivalent. Invalid text/empty forms retain original path; readers still detach. Rev97 preparation median 70.68→67.35 MB/op; identical 29,477,645-byte documents. Shared-host timings did not improve (`huge-seven/snapshot-packed-tiles`).
 - [ ] Reduce snapshot encode/decode, diff and publication work outside the scheduler as required by the **whole-turn** budget. Preserve the separate actor transactions, CAS, receipt/event/outbox order, cold restore and token-checked warm reads.
 
 ## Verification and release
