@@ -61,7 +61,10 @@ func TestCapturedDetachedMapAndSliderIntent(t *testing.T) {
 }
 
 func TestCapturedMapViewHiddenCityAndTreasury(t *testing.T) {
-	root := countryPG97(t)
+	assertCapturedMapViewHiddenCityAndTreasury(t, countryPG97(t))
+}
+func assertCapturedMapViewHiddenCityAndTreasury(t *testing.T, root engine.State) {
+	t.Helper()
 	ctx := context.Background()
 	actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
 	cold := projectedNativePolicy(ctx, root)

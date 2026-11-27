@@ -15,27 +15,28 @@ import (
 // world, forecast handle, mutable rules graph or request origin leaves the
 // engine. The program exposes only immutable static policy and owned reads.
 type LockedNativeDecisionInput struct {
-	Callback           NativeSourceCallbackReference
-	Cursor             NativeParticipantCursor
-	Identity           *NativePlayerIdentity
-	Diplomacy          *NativeDiplomaticParticipant
-	OldWork            *AIPlayerWork
-	ControllerVersion  string
-	GameID             int64
-	Revision, Sequence int64
-	Turn               int
-	Program            *rules.OriginalAIProgram
-	Fiscal             *OwnFiscalRatesProjection
-	Government         *LockedGovernmentDecisionInput
-	Research           *LockedResearchDecisionInput
-	Readiness          string
-	Social             *EconomicSocialSettings
-	GovernmentID       string
-	Expectations       EconomicSocialSettings
-	SliderSearch       *EconomicSocialSettings
-	ObservedCityID     string
-	MayAdvise          bool
-	Matching           *NativeSourceMatchingTask
+	Callback            NativeSourceCallbackReference
+	Cursor              NativeParticipantCursor
+	Identity            *NativePlayerIdentity
+	Diplomacy           *NativeDiplomaticParticipant
+	OldWork             *AIPlayerWork
+	ControllerVersion   string
+	GameID              int64
+	Revision, Sequence  int64
+	Turn                int
+	Program             *rules.OriginalAIProgram
+	Fiscal              *OwnFiscalRatesProjection
+	Government          *LockedGovernmentDecisionInput
+	Research            *LockedResearchDecisionInput
+	Readiness           string
+	Social              *EconomicSocialSettings
+	GovernmentID        string
+	Expectations        EconomicSocialSettings
+	SliderSearch        *EconomicSocialSettings
+	ObservedCityID      string
+	MayAdvise           bool
+	MayAdviseFiscalRate bool
+	Matching            *NativeSourceMatchingTask
 }
 
 // A declined input takes the original factory at the original callback. An
@@ -113,7 +114,11 @@ func lockedNativeDecisionInput(state State, r *rules.RuntimeRules, request Nativ
 	}
 	actor := request.Cursor.PlayerID
 	p, ok := playerByIDValue(state, actor)
-	if !ok || p.Controller != ControllerAI || p.Lifecycle != PlayerActive || isBarbarianPlayer(state, actor) {
+	if !ok || p.Controller != ControllerAI || p.Lifecycle != PlayerActive {
+		return zero, false
+	}
+	neutral := isBarbarianPlayer(state, actor)
+	if neutral && (p.NativeIndex == nil || *p.NativeIndex != 0 || request.SourceCallback.Callback == NativeSourceCallbackMatchResources) {
 		return zero, false
 	}
 	n := nationForID(&state, p.NationID)
@@ -151,6 +156,14 @@ func lockedNativeDecisionInput(state State, r *rules.RuntimeRules, request Nativ
 		return zero, false
 	}
 	in.MayAdvise = lockedPolicyMayAdvise(state, actor)
+	if neutral {
+		// Robot zero advertises country orders only at its own current BeginTurn callback.
+		// In particular Readiness is not a country exception to the ordinary blacklist.
+		kind := nativeBarbarianCountryCommand(in.Callback.Callback)
+		in.MayAdvise = in.MayAdvise && in.Callback.EventKind == NativeSourceEventBeginTurn && kind != ""
+		in.MayAdviseFiscalRate = in.MayAdvise && (kind == CommandSetScienceRate || kind == CommandSetPublicWorksRate)
+	}
+
 	switch in.Callback.Callback {
 	case NativeSourceCallbackGovernment:
 		in.Government = lockedGovernmentInput(*n, state, actor, observation, observation.inspector)
@@ -344,7 +357,7 @@ func (route *lockedNativeIntentRoute) choose(scope nativeSourceCallbackScope, r 
 }
 
 func bindLockedNativeIntent(origin *nativeParticipantProgressOrigin, scope nativeSourceCallbackScope, intent LockedNativeIntent) (*NativeParticipantProgressAdmission, bool, error) {
-	if intent.Body != nil && !lockedIntentBodyKind(scope.ref.Callback, intent.Body.Type) {
+	if intent.Body != nil && !lockedIntentBodyKind(origin.state, scope.ref, intent.Body.Type) {
 		return nil, true, fmt.Errorf("source intent body does not belong to actual callback")
 	}
 	a, err := policyAdmissionAtScope(origin, scope, intent.Disposition, intent.Body)
@@ -354,8 +367,14 @@ func bindLockedNativeIntent(origin *nativeParticipantProgressOrigin, scope nativ
 	return a, true, err
 }
 
-func lockedIntentBodyKind(callback NativeSourceCallbackKind, kind string) bool {
-	switch callback {
+func lockedIntentBodyKind(state State, ref NativeSourceCallbackReference, kind string) bool {
+	if isBarbarianPlayer(state, ref.Actor) {
+		if ref.Callback == NativeSourceCallbackPlayerEnd {
+			return kind == CommandPass && ref.EventKind == NativeSourceEventEndTurn
+		}
+		return ref.EventKind == NativeSourceEventBeginTurn && kind != "" && kind == nativeBarbarianCountryCommand(ref.Callback)
+	}
+	switch ref.Callback {
 	case NativeSourceCallbackGovernment:
 		return kind == CommandSetGovernment
 	case NativeSourceCallbackResearch:

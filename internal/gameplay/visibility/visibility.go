@@ -1396,6 +1396,27 @@ func socialPolicyAction(projection Projection, playerID string) ActionProjection
 	return action(engine.CommandSetSocialPolicy, "set-social-policy", playerID, "social-policy", map[string]int{"workday": workday, "wages": wages, "rations": rations}, []string{"workday", "wages", "rations"})
 }
 
+// NativeFiscalRateAction is the ordinary advertised owner form, not command authority.
+func NativeFiscalRateAction(actor string, quote *engine.OwnFiscalRatesProjection, command string, percent int) (ActionProjection, bool) {
+	if quote == nil || percent < 0 || percent > 100 {
+		return ActionProjection{}, false
+	}
+	var current *int
+	var field string
+	switch command {
+	case engine.CommandSetScienceRate:
+		current, field = quote.SciencePercent, "science_percent"
+	case engine.CommandSetPublicWorksRate:
+		current, field = quote.PublicWorksPercent, "public_works_percent"
+	default:
+		return ActionProjection{}, false
+	}
+	if current != nil && *current == percent {
+		return ActionProjection{}, false
+	}
+	return action(command, command, actor, strconv.Itoa(percent), map[string]int{field: percent}, []string{field}), true
+}
+
 func governmentActions(projection Projection, playerID string) []ActionProjection {
 	if projection.Rules == nil || projection.Diplomacy == nil {
 		return nil
@@ -1418,7 +1439,13 @@ func governmentActions(projection Projection, playerID string) []ActionProjectio
 		}
 	}
 	for _, percent := range sciencePercents {
-		if (!nativeFiscal && currentSciencePercent == percent) || (nativeFiscal && projection.Diplomacy.FiscalRates.SciencePercent != nil && *projection.Diplomacy.FiscalRates.SciencePercent == percent) {
+		if nativeFiscal {
+			if a, ok := NativeFiscalRateAction(playerID, projection.Diplomacy.FiscalRates, engine.CommandSetScienceRate, percent); ok {
+				actions = append(actions, a)
+			}
+			continue
+		}
+		if currentSciencePercent == percent {
 			continue
 		}
 		actions = append(actions, action(engine.CommandSetScienceRate, "set-science-rate", playerID, strconv.Itoa(percent), map[string]int{"science_percent": percent}, []string{"science_percent"}))
@@ -1429,10 +1456,9 @@ func governmentActions(projection Projection, playerID string) []ActionProjectio
 	}
 	if nativeFiscal {
 		for percent := 0; percent <= 100; percent++ {
-			if projection.Diplomacy.FiscalRates.PublicWorksPercent != nil && *projection.Diplomacy.FiscalRates.PublicWorksPercent == percent {
-				continue
+			if a, ok := NativeFiscalRateAction(playerID, projection.Diplomacy.FiscalRates, engine.CommandSetPublicWorksRate, percent); ok {
+				actions = append(actions, a)
 			}
-			actions = append(actions, action(engine.CommandSetPublicWorksRate, "set-public-works-rate", playerID, strconv.Itoa(percent), map[string]int{"public_works_percent": percent}, []string{"public_works_percent"}))
 		}
 	} else if strategyPublicWorks, ok := projectedAIStrategyPublicWorksPercent(projection); ok && currentPublicWorksPercent != strategyPublicWorks {
 		actions = append(actions, action(engine.CommandSetPublicWorksRate, "set-public-works-rate", playerID, strconv.Itoa(strategyPublicWorks), map[string]int{"public_works_percent": strategyPublicWorks}, []string{"public_works_percent"}))

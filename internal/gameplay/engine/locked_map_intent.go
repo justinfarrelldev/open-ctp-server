@@ -40,7 +40,10 @@ func (route *lockedNativeIntentRoute) chooseMap(origin *nativeParticipantProgres
 	if s.Phase.Mode != "sequential" || s.Terminal.Ended || s.NativeSourcePreflight || s.NativePhysicalOrderError != nil || s.AIObservationTrace != nil {
 		return nil, false, nil
 	}
-	if !ok || p.Controller != ControllerAI || p.Lifecycle != PlayerActive || isBarbarianPlayer(s, actor) || NativeSourceAIProposalRecipient(s) == actor {
+	if !ok || p.Controller != ControllerAI || p.Lifecycle != PlayerActive || NativeSourceAIProposalRecipient(s) == actor {
+		return nil, false, nil
+	}
+	if isBarbarianPlayer(s, actor) && (p.NativeIndex == nil || *p.NativeIndex != 0) {
 		return nil, false, nil
 	}
 	if req.SourceCallback.Actor != actor || req.SourceCallback.RulesHash != req.RulesHash || req.SourceCallback.ProgramHash != req.CatalogHash {

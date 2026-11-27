@@ -57,3 +57,24 @@ func TestLockedNativeIntentRejectsForeignBodyKind(t *testing.T) {
 		t.Fatalf("foreign body %v, handled=%v, err=%v", a, handled, err)
 	}
 }
+
+func TestLockedIntentBodyKindRequiresNeutralCountryCallback(t *testing.T) {
+	for _, tc := range []struct {
+		actor    string
+		callback NativeSourceCallbackKind
+		kind     string
+		event    NativeSourceEventKind
+		allowed  bool
+	}{
+		{"barbarian", NativeSourceCallbackBeginReadiness, CommandSetReadiness, NativeSourceEventBeginTurn, false},
+		{"barbarian", NativeSourceCallbackPublicWorks, CommandSetPublicWorksRate, NativeSourceEventBeginTurn, true},
+		{"barbarian", NativeSourceCallbackScience, CommandSetPublicWorksRate, NativeSourceEventBeginTurn, false},
+		{"barbarian", NativeSourceCallbackScience, CommandSetScienceRate, NativeSourceEventEndTurn, false},
+		{"country", NativeSourceCallbackScience, CommandSetScienceRate, NativeSourceEventBeginTurn, false},
+	} {
+		ref := NativeSourceCallbackReference{Actor: tc.actor, Callback: tc.callback, EventKind: tc.event}
+		if got := lockedIntentBodyKind(State{}, ref, tc.kind); got != tc.allowed {
+			t.Fatalf("%s %s %s: allowed=%t", tc.actor, tc.callback, tc.kind, got)
+		}
+	}
+}

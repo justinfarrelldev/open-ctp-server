@@ -66,8 +66,7 @@ func ChooseLockedNativeIntent(data engine.LockedNativeDecisionInput) (engine.Loc
 			}
 		}
 	case engine.NativeSourceCallbackPublicWorks, engine.NativeSourceCallbackScience:
-		// Only the no-body fiscal branch has precisely these inputs. Changed
-		// rates still use the existing legal-action reader at the same callback.
+		// Only a callback with an advertised owner form can propose a changed rate.
 		policy, err := nativeParticipantPolicy(ctx, in, data.Program)
 		if err != nil || !currentEarlyCountryCallback(ref, &data.Cursor, data.Turn, ref.RulesHash, ref.ProgramHash) || data.Cursor.Pending != nil {
 			return zero, false, nil
@@ -82,10 +81,21 @@ func ChooseLockedNativeIntent(data engine.LockedNativeDecisionInput) (engine.Loc
 			return zero, false, nil
 		}
 		target, err := earlyFiscalTarget(data.Fiscal, actor, data.Revision, data.Turn, phase, policy)
-		if err != nil || !target.settled {
+		if err != nil {
 			return zero, false, nil
 		}
-		return engine.LockedNativeIntent{Disposition: engine.NativeParticipantPolicyKnownNone}, true, nil
+		if target.settled {
+			return engine.LockedNativeIntent{Disposition: engine.NativeParticipantPolicyKnownNone}, true, nil
+		}
+		if !data.MayAdviseFiscalRate || target.desired == nil {
+			return zero, false, nil
+		}
+		a, ok := visibility.NativeFiscalRateAction(actor, data.Fiscal, target.command, *target.desired)
+		if !ok {
+			return zero, false, nil
+		}
+		in.Projection.LegalActions = []visibility.ActionProjection{a}
+		in.Projection.Diplomacy = &visibility.DiplomacyProjection{FiscalRates: data.Fiscal}
 	case engine.NativeSourceCallbackBeginReadiness:
 		in.Projection.Diplomacy = &visibility.DiplomacyProjection{Readiness: data.Readiness}
 		if data.MayAdvise {

@@ -15,24 +15,29 @@ func NativeBarbarianCountryAdviceAvailable(state State, actor, kind string) bool
 	callback := h.Events.Current.Callback
 	// Command/callback mismatch is decidable without decoding/cloning the
 	// entire source/runtime graph for every unrelated advertised candidate.
-	matches := false
-	switch callback {
-	case NativeSourceCallbackGovernment:
-		matches = kind == CommandSetGovernment
-	case NativeSourceCallbackPublicWorks:
-		matches = kind == CommandSetPublicWorksRate
-	case NativeSourceCallbackScience:
-		matches = kind == CommandSetScienceRate
-	case NativeSourceCallbackResearch:
-		matches = kind == CommandSetResearch || kind == CommandSetResearchGoal || kind == CommandSetResearchObjectGoal
-	case NativeSourceCallbackBeginSliders, NativeSourceCallbackSliderSearch:
-		matches = kind == CommandSetSocialPolicy
-	}
-	if !matches {
+	researchGoal := callback == NativeSourceCallbackResearch && (kind == CommandSetResearchGoal || kind == CommandSetResearchObjectGoal)
+	if kind == "" || (!researchGoal && kind != nativeBarbarianCountryCommand(callback)) {
 		return false
 	}
 	_, err := CurrentNativeSourceCallbackReference(state, actor, callback)
 	return err == nil
+}
+
+// The primary ordinary body advertised for this robot-zero BeginTurn callback.
+func nativeBarbarianCountryCommand(callback NativeSourceCallbackKind) string {
+	switch callback {
+	case NativeSourceCallbackGovernment:
+		return CommandSetGovernment
+	case NativeSourceCallbackPublicWorks:
+		return CommandSetPublicWorksRate
+	case NativeSourceCallbackScience:
+		return CommandSetScienceRate
+	case NativeSourceCallbackResearch:
+		return CommandSetResearch
+	case NativeSourceCallbackBeginSliders, NativeSourceCallbackSliderSearch:
+		return CommandSetSocialPolicy
+	}
+	return ""
 }
 
 func nativeBarbarianCountryBodyAllowed(state State, command Command, sources Sources) bool {
