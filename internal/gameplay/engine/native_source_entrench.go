@@ -190,7 +190,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceEntrench(f *physicalEvent
 		if f != nil {
 			*f = physicalEventFork{}
 		}
-		trial, check, err = s.actorCallbackTrial(actorArmies | actorUnits)
+		trial, check, err = s.closedRecordHandlerTrial(actorArmies|actorUnits, nil)
 		if err != nil {
 			return err
 		}

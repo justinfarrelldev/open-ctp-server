@@ -136,7 +136,7 @@ func (s *nativeSourceResolutionSession) runNativeSourceMatchedFoundingTask() err
 	if !nativeSourceScriptsExcludeEvent(s.runtime, "ClearOrders") || !nativeSourceScriptsExcludeEvent(s.runtime, "SettleOrder") {
 		return ErrNativeSourceTurnCallbacksUnavailable
 	}
-	trial, check, err := s.recordCallbackTrial(0, nil)
+	trial, check, err := s.closedRecordHandlerTrial(0, nil)
 	if err != nil {
 		return err
 	}
@@ -279,7 +279,7 @@ func nativeSourceMatchedOrderBinding(state State, event NativeSourceEvent) (*Nat
 	return p, nil
 }
 func (s *nativeSourceResolutionSession) runNativeSourceMatchedOrder() error {
-	trial, check, err := s.recordCallbackTrial(actorArmies, nil)
+	trial, check, err := s.closedRecordHandlerTrial(actorArmies, nil)
 	if err != nil {
 		return err
 	}

@@ -35,7 +35,7 @@ func (p *NativeSourceMatchedClear) UnmarshalJSON(raw []byte) error {
 }
 
 func (s *nativeSourceResolutionSession) runNativeSourceClearOnlyTask() (bool, error) {
-	trial, unchanged, err := s.recordCallbackTrial(0, nil)
+	trial, unchanged, err := s.closedRecordHandlerTrial(0, nil)
 	if err != nil {
 		return false, err
 	}
@@ -165,7 +165,7 @@ func nativeSourceMatchedClearBinding(state State, e NativeSourceEvent) (*NativeS
 }
 
 func (s *nativeSourceResolutionSession) runNativeSourceMatchedClear() error {
-	trial, check, err := s.recordCallbackTrial(0, nil)
+	trial, check, err := s.closedRecordHandlerTrial(0, nil)
 	if err != nil {
 		return err
 	}

@@ -57,7 +57,7 @@ func queueNativeSourceInitialCityPopulation(ctx context.Context, state *State, a
 // The headless server still consumes the real tail at its actual FIFO position;
 // it neither opens a client dialog nor changes simulation/selection authority.
 func (s *nativeSourceResolutionSession) runOpenInitialCityInterfaceEvent() error {
-	trial, checkOwned, err := s.recordCallbackTrial(0, nil)
+	trial, checkOwned, err := s.closedRecordHandlerTrial(0, nil)
 	if err != nil {
 		return err
 	}
