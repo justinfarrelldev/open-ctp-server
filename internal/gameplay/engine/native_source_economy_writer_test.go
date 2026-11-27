@@ -115,3 +115,68 @@ func TestEconomySavepointRejectsPhysicalDeparture(t *testing.T) {
 		t.Fatalf("partial physical writer: %v", err)
 	}
 }
+
+func TestEconomyCallbackRunRetriesOverBudgetProduction(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		publicWorks int
+		wantError   string
+	}{
+		{"paid", 10, ""},
+		{"payment-overflow", math.MaxInt32, "source federal materials overflow"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := queuedEconomyWriterFixture(t)
+			s := h.state
+			n := nationForID(s, nationForPlayer(*s, h.actor))
+			for _, id := range []string{"first", "second"} {
+				appendNativeHealthUnit(t, s, id, h.actor, s.Tiles[0].ID)
+			}
+			percent := 100
+			n.PublicWorksPercent = &percent
+			// Four production plus two franchise shields supports one of the two
+			// 4.5-cost warriors. After departure, two shields go to readiness and
+			// the other two go to public works at the selected 100% rate.
+			n.FranchiseProduction = 2
+			n.PublicWorks = tc.publicWorks
+			if err := beginNativeSourceEvent(s); err != nil {
+				t.Fatal(err)
+			}
+			cold := *h
+			want := cloneStateForNormalization(*s)
+			cold.state = &want
+			if err := cold.runEconomyCallback(NativeSourceCallbackCityPreProduction, callbackNeedsAdmission, nil); err != nil {
+				t.Fatal(err)
+			}
+			if err := beginNativeSourceEvent(&want); err != nil {
+				t.Fatal(err)
+			}
+			coldErr := cold.runEconomyCallback(NativeSourceCallbackBeginProduction, callbackNeedsAdmission, nil)
+			got := h.runEconomyCallbacks(NativeSourceCallbackCityPreProduction, callbackNeedsAdmission)
+			if reflect.TypeOf(got) != reflect.TypeOf(coldErr) || got != nil && got.Error() != coldErr.Error() {
+				t.Fatalf("first error: hot=%v cold=%v", got, coldErr)
+			}
+			if !reflect.DeepEqual(*s, want) {
+				t.Fatal("queued result differs from guarded callbacks")
+			}
+			if tc.wantError != "" {
+				if got == nil || got.Error() != tc.wantError {
+					t.Fatalf("expected payment failure, got %v", got)
+				}
+				return
+			}
+			if got != nil {
+				t.Fatal(got)
+			}
+			roster, err := SourceActorUnitRoster(*s, h.actor)
+			if err != nil || !reflect.DeepEqual(roster, []string{"first"}) {
+				t.Fatalf("expected last-born departure: roster=%v err=%v", roster, err)
+			}
+			n = nationForID(s, nationForPlayer(*s, h.actor))
+			material := n.NativeEconomy.Readiness.Material
+			if n.NativeEconomy.SourceProduction.TotalProduction != 4 || material.Cost != 4.5 || material.PercentLastTurn != .5 || n.PublicWorks != tc.publicWorks+2 || n.FranchiseProduction != 0 {
+				t.Fatalf("expected a single payment: total=%d material=%+v works=%d franchise=%d", n.NativeEconomy.SourceProduction.TotalProduction, material, n.PublicWorks, n.FranchiseProduction)
+			}
+		})
+	}
+}
