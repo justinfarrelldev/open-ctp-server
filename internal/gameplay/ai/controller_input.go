@@ -28,6 +28,7 @@ type ControllerInput struct {
 	NativeWarDeclaration       bool                                     `json:"-"`
 	NativeProposalWaiting      bool                                     `json:"-"`
 	diplomaticAdmission        *diplomaticSourceAdmission
+	nativeSliderSelection      *engine.EconomicSocialSettings
 	// NativeProgram is owned static source only; it contains no live state or
 	// admission authority. Empty profile/program retains the legacy policy.
 	NativeSourceEventsVersion string                                `json:"-"`

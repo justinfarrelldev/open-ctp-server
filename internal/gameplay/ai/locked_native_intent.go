@@ -95,10 +95,11 @@ func ChooseLockedNativeIntent(data engine.LockedNativeDecisionInput) (engine.Loc
 				}
 			}
 		}
-	case engine.NativeSourceCallbackBeginSliders:
-		if data.Social == nil {
+	case engine.NativeSourceCallbackBeginSliders, engine.NativeSourceCallbackSliderSearch:
+		if data.Social == nil || ref.Callback == engine.NativeSourceCallbackSliderSearch && data.SliderSearch == nil {
 			return zero, false, nil
 		}
+		in.nativeSliderSelection = data.SliderSearch
 		in.Projection.Diplomacy = &visibility.DiplomacyProjection{GovernmentID: data.GovernmentID, Workday: &data.Social.Workday, Wages: &data.Social.Wages, Rations: &data.Social.Rations}
 		in.Projection.Rules.Governments = []rules.RuntimeGovernmentDefinition{{ID: data.GovernmentID, WorkdayExpectation: data.Expectations.Workday, WagesExpectation: data.Expectations.Wages, RationsExpectation: data.Expectations.Rations}}
 		if data.ObservedCityID != "" {

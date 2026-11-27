@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
-	"strconv"
 
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/ai/retail"
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/engine"
@@ -23,64 +21,6 @@ func nativeSliderExpectations(in ControllerInput) (retail.SliderExpectations, bo
 		}
 	}
 	return retail.SliderExpectations{}, false
-}
-
-func nativeSliderPolicy(program *rules.OriginalAIProgram, strategy *rules.OriginalAIEffectiveRecord) (retail.SliderEconomyPolicy, []retail.SliderPreference, error) {
-	var p retail.SliderEconomyPolicy
-	if program == nil || strategy == nil || strategy.CatalogHash() != program.ContentHash() {
-		return p, nil, fmt.Errorf("foreign native slider policy")
-	}
-	for _, field := range []struct {
-		name  string
-		value *float64
-	}{{"DeficitSpending", &p.DeficitSpending}, {"MaximumWagePercent", &p.MaximumWagePercent}} {
-		raw, known := strategy.Scalar(field.name)
-		if !known {
-			return p, nil, fmt.Errorf("missing source slider %s", field.name)
-		}
-		v, err := strconv.ParseFloat(raw, 64)
-		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > 1 {
-			return p, nil, fmt.Errorf("invalid source slider %s", field.name)
-		}
-		*field.value = v
-	}
-	raw, known := strategy.Scalar("MinimumHappiness")
-	if !known {
-		return p, nil, fmt.Errorf("missing source minimum happiness")
-	}
-	h, err := strconv.ParseInt(raw, 10, 32)
-	if err != nil {
-		return p, nil, err
-	}
-	p.MinimumHappiness = h
-	preferences := []retail.SliderPreference{}
-	for _, element := range strategy.Elements("SliderElement") {
-		var next retail.SliderPreference
-		for _, f := range element.Fields {
-			switch f.Key {
-			case "Delta":
-				if len(f.Values) != 1 || len(f.Fields) != 0 {
-					return p, nil, fmt.Errorf("invalid source slider delta")
-				}
-				v, err := strconv.ParseInt(f.Values[0], 10, 32)
-				if err != nil {
-					return p, nil, err
-				}
-				next.Delta = v
-			case "Production":
-				next.Production = true
-			case "Gold":
-				next.Gold = true
-			case "Food":
-				next.Food = true
-			}
-		}
-		if !next.Production && !next.Gold && !next.Food {
-			return p, nil, fmt.Errorf("source slider preference has no dimension")
-		}
-		preferences = append(preferences, next)
-	}
-	return p, preferences, nil
 }
 
 func nativeSliderCandidate(in ControllerInput, social engine.EconomicSocialSettings) (*Candidate, error) {
@@ -115,6 +55,9 @@ func planNativeSourceSliders(ctx context.Context, in ControllerInput, program *r
 	if p.Workday == nil || p.Wages == nil || p.Rations == nil {
 		return false, nil, nil
 	}
+	if !reset && in.nativeSliderSelection != nil {
+		return finishNativeSliderChoice(in, *in.nativeSliderSelection)
+	}
 	setting := retail.SliderSetting{}
 	if !reset {
 		if in.NativeEconomicSource == nil {
@@ -124,7 +67,7 @@ func planNativeSourceSliders(ctx context.Context, in ControllerInput, program *r
 		if err != nil {
 			return false, nil, err
 		}
-		policy, preferences, err := nativeSliderPolicy(program, strategy)
+		policy, preferences, err := engine.CompileNativeSliderPolicy(program, strategy)
 		if err != nil {
 			return false, nil, err
 		}
@@ -147,6 +90,11 @@ func planNativeSourceSliders(ctx context.Context, in ControllerInput, program *r
 		}
 	}
 	social := engine.EconomicSocialSettings{Workday: int(expect.Production - setting.Production), Wages: int(expect.Gold - setting.Gold), Rations: int(expect.Food - setting.Food)}
+	return finishNativeSliderChoice(in, social)
+}
+
+func finishNativeSliderChoice(in ControllerInput, social engine.EconomicSocialSettings) (bool, *Candidate, error) {
+	p := in.Projection.Diplomacy
 	for _, value := range []int{social.Workday, social.Wages, social.Rations} {
 		if value < -2 || value > 2 {
 			return false, nil, fmt.Errorf("source slider result outside native range")

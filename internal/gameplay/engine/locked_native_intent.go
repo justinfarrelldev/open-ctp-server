@@ -32,6 +32,7 @@ type LockedNativeDecisionInput struct {
 	Social             *EconomicSocialSettings
 	GovernmentID       string
 	Expectations       EconomicSocialSettings
+	SliderSearch       *EconomicSocialSettings
 	ObservedCityID     string
 	MayAdvise          bool
 	Matching           *NativeSourceMatchingTask
@@ -119,7 +120,7 @@ func lockedNativeDecisionInput(state State, r *rules.RuntimeRules, request Nativ
 		return zero, false
 	}
 	switch request.SourceCallback.Callback {
-	case NativeSourceCallbackGovernment, NativeSourceCallbackResearch, NativeSourceCallbackPublicWorks, NativeSourceCallbackScience, NativeSourceCallbackBeginReadiness, NativeSourceCallbackBeginSliders, NativeSourceCallbackMatchResources, NativeSourceCallbackPlayerEnd:
+	case NativeSourceCallbackGovernment, NativeSourceCallbackResearch, NativeSourceCallbackPublicWorks, NativeSourceCallbackScience, NativeSourceCallbackBeginReadiness, NativeSourceCallbackBeginSliders, NativeSourceCallbackSliderSearch, NativeSourceCallbackMatchResources, NativeSourceCallbackPlayerEnd:
 	default:
 		return zero, false
 	}
@@ -164,7 +165,7 @@ func lockedNativeDecisionInput(state State, r *rules.RuntimeRules, request Nativ
 		}
 	case NativeSourceCallbackBeginReadiness:
 		in.Readiness = n.Readiness
-	case NativeSourceCallbackBeginSliders:
+	case NativeSourceCallbackBeginSliders, NativeSourceCallbackSliderSearch:
 		g, ok := r.Government(n.GovernmentID)
 		if !ok || n.Workday == nil || n.Wages == nil || n.Rations == nil {
 			return zero, false
@@ -173,6 +174,13 @@ func lockedNativeDecisionInput(state State, r *rules.RuntimeRules, request Nativ
 		in.Social = &EconomicSocialSettings{*n.Workday, *n.Wages, *n.Rations}
 		in.Expectations = EconomicSocialSettings{g.WorkdayExpectation, g.WagesExpectation, g.RationsExpectation}
 		in.ObservedCityID = observation.ownCityID
+		if in.Callback.Callback == NativeSourceCallbackSliderSearch {
+			social, ok := lockedNativeSliderSearch(in, observation)
+			if !ok {
+				return zero, false
+			}
+			in.SliderSearch = &social
+		}
 	case NativeSourceCallbackMatchResources:
 		options, err := matchOptionsAtReference(state, in.Callback, r)
 		if err != nil || options.Task == nil || options.Task.SupportAction != nil || options.Refuel != nil || options.Bombard != nil || options.Strategic != nil {
@@ -350,7 +358,7 @@ func lockedIntentBodyKind(callback NativeSourceCallbackKind, kind string) bool {
 		return kind == CommandSetResearch
 	case NativeSourceCallbackBeginReadiness:
 		return kind == CommandSetReadiness
-	case NativeSourceCallbackBeginSliders:
+	case NativeSourceCallbackBeginSliders, NativeSourceCallbackSliderSearch:
 		return kind == CommandSetSocialPolicy
 	case NativeSourceCallbackMatchResources:
 		return kind == CommandMoveUnit || kind == CommandFoundCity

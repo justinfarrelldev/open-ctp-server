@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -238,5 +240,40 @@ func TestLockedNativeFallbackCannotMutateFrontierRootOrReuseEscapedTrial(t *test
 	svc, _ := newMockService(t)
 	if _, _, _, err := p.Decision.ApplyLocked(ctx, batchowner.Locked(), raw.Fog, *p.Command, raw.Rules, svc.sources, nil); err != nil || chooserCalls != 1 || fallbackCalls != 2 {
 		t.Fatalf("execution err=%v chooser=%d factory=%d", err, chooserCalls, fallbackCalls)
+	}
+}
+
+func TestCapturedLockedSliderSearchDoesNotLendState(t *testing.T) {
+	dir := os.Getenv("CTP_ECONOMIC_FRAME_CAPTURES")
+	if dir == "" {
+		t.Skip("requires PG97 economic frames")
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "slider-search.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := decodeNativeFixtureState(t, raw)
+	actor := root.Phase.ActivePlayerOrder[root.Phase.ActivePlayerIndex]
+	ctx := context.Background()
+	var cold, owned engine.LockedActorWriter
+	want, err := cold.DecideLockedNativeCommand(ctx, batchowner.Locked(), nil, root, actor, engine.Sources{}, projectedNativePolicy)
+	if err != nil || want.Command == nil {
+		t.Fatalf("cold slider search: %v", err)
+	}
+	count := 0
+	choose := func(in engine.LockedNativeDecisionInput) (engine.LockedNativeIntent, bool, error) {
+		count++
+		if in.Callback.Callback != engine.NativeSourceCallbackSliderSearch {
+			t.Fatalf("unexpected chooser input: %s", in.Callback.Callback)
+		}
+		return ai.ChooseLockedNativeIntent(in)
+	}
+	fallback := func(context.Context, engine.State) engine.ProjectedNativePolicy {
+		t.Fatal("slider search lent State to fallback")
+		return nil
+	}
+	got, err := owned.DecideLockedNativeIntent(ctx, batchowner.Locked(), nil, root, actor, engine.Sources{}, choose, fallback)
+	if err != nil || count != 1 || !reflect.DeepEqual(want.Command, got.Command) {
+		t.Fatalf("search differs: %d calls, got %v/%v, want %v", count, got.Command, err, want.Command)
 	}
 }
