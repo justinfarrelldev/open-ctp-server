@@ -480,11 +480,7 @@ func SourceCargoUnitRoster(state State, carrier string) ([]string, error) {
 	return r.Cargo(carrier)
 }
 func OwnNativePhysicalOrder(state State, actor string) (*OwnNativePhysicalOrderObservation, error) {
-	r, err := PrepareSourcePhysicalRosters(state)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := r.Actor(actor)
+	ids, err := SourceActorUnitRoster(state, actor)
 	if err != nil {
 		return nil, err
 	}
