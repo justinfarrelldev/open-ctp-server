@@ -347,7 +347,7 @@ func (s *Service) executeControllerCommand(ctx context.Context, request CommandR
 		if err := validateBatchFrontier(after, next); err != nil {
 			return Result{}, err
 		}
-		publishedBody, publishedSnapshot, err = frontier.PublicationWorld()
+		publishedBody, publishedSnapshot, err = frontier.PublicationWorldFrom(publishedFrontier)
 		if err == nil {
 			err = store.PersistPublishedCommand(ctx, tx, aggregate, after, publishedBody, receipt, persistedEvents)
 		}

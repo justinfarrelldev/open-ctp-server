@@ -137,6 +137,10 @@ func (s *BatchStateSnapshot) ReadOwned() (State, error) {
 	return copyOwnedStateFields(s.state)
 }
 func (s *BatchStateSnapshot) StorageWorld() (*stateparts.World, error) {
+	return s.storageWorld(nil)
+}
+
+func (s *BatchStateSnapshot) storageWorld(base *BatchStateSnapshot) (*stateparts.World, error) {
 	if s == nil || s.locked == nil && s.fields == nil && s.published == nil {
 		return nil, errors.New("missing canonical batch snapshot")
 	}
@@ -147,7 +151,15 @@ func (s *BatchStateSnapshot) StorageWorld() (*stateparts.World, error) {
 	if s.locked != nil {
 		return stateparts.ReadWorld(s.locked)
 	}
-	section, err := stateparts.EncodeTileSection(s.tiles, func(t *Tile) string { return t.ID })
+	var prior *stateparts.World
+	var unchanged func(int) bool
+	if base != nil && base.published != nil && len(base.state.Tiles) == len(s.tiles) {
+		prior = base.published
+		// Both tile arrays are detached by cloneTileBatch during storage preparation,
+		// and neither is exposed to gameplay. The guard compares all nested values.
+		unchanged = func(i int) bool { return sameGuardTile(base.state.Tiles[i], s.tiles[i]) }
+	}
+	section, err := stateparts.EncodeTileSectionFrom(s.tiles, func(t *Tile) string { return t.ID }, prior, unchanged)
 	if err != nil {
 		return nil, err
 	}

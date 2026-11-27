@@ -45,7 +45,13 @@ func batchPublicationState(input, normalized, local State) *State {
 }
 
 func (s *BatchStateSnapshot) PublicationWorld() (*stateparts.World, *PublishedBatchSnapshot, error) {
-	world, err := s.StorageWorld()
+	return s.PublicationWorldFrom(nil)
+}
+
+// PublicationWorldFrom considers only the immutable indexed writer paired
+// with a committed typed frontier. A miss takes ordinary full encoding.
+func (s *BatchStateSnapshot) PublicationWorldFrom(base *BatchStateSnapshot) (*stateparts.World, *PublishedBatchSnapshot, error) {
+	world, err := s.storageWorld(base)
 	if err != nil {
 		return nil, nil, err
 	}

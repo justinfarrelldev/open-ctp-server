@@ -25,18 +25,36 @@ type encodedTiles struct {
 // encoded by that row's top-level json:"id" field. Pass pointers just as the
 // ordinary slice encoder addresses elements, including pointer codecs.
 func EncodeTileSection[T any](tiles []T, id func(*T) string) (Section, error) {
+	return EncodeTileSectionFrom(tiles, id, nil, nil)
+}
+
+// EncodeTileSectionFrom can reuse an indexed row when unchanged proves that
+// its complete owned encoder input equals that at the same predecessor index.
+// A cold/reordered SQL document has no such writer index.
+func EncodeTileSectionFrom[T any](tiles []T, id func(*T) string, base *World, unchanged func(int) bool) (Section, error) {
 	if len(tiles) == 0 {
 		raw, err := json.Marshal(tiles)
 		return Section{Name: "tiles", Field: append([]byte(`"tiles":`), raw...)}, err
+	}
+	var prior *tileRows
+	var raw rawSection
+	if base != nil && base.tiles != nil && len(base.tiles.ends) == len(tiles) && unchanged != nil {
+		prior, raw = base.tiles, base.sections["tiles"]
 	}
 	idx := &tileRows{ids: make([]string, len(tiles)), ends: make([]int, len(tiles))}
 	t := &encodedTiles{rows: make([][]byte, len(tiles)), index: idx, size: len(`"tiles":[]`)}
 	seen := make(map[string]struct{}, len(tiles))
 	pos := 1
 	for i := range tiles {
-		row, err := json.Marshal(&tiles[i])
-		if err != nil {
-			return Section{}, err
+		var row []byte
+		if prior != nil && unchanged(i) {
+			row = prior.row(raw, i)
+		} else {
+			var err error
+			row, err = json.Marshal(&tiles[i])
+			if err != nil {
+				return Section{}, err
+			}
 		}
 		t.rows[i] = row
 		key := id(&tiles[i])
