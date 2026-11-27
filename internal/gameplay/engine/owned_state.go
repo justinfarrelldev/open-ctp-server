@@ -177,11 +177,33 @@ func copyOwnedSourceTurnFields(turn *NativeSourceTurnState) (*NativeSourceTurnSt
 // closed envelope, the scalar callback reference and the required, non-null
 // explore fields are guaranteed by their Go types. Other nested codecs still
 // run. New custom encoders disable fields-only traversal in jsoncopy.New.
-var ownedGoalEvaluationCopier = jsoncopy.New([]reflect.Type{
+var goalEvaluationFields = []reflect.Type{
 	reflect.TypeFor[*NativeSourceGoalEvaluation](), reflect.TypeFor[NativeSourceGoalEvaluation](),
 	reflect.TypeFor[NativeSourceCallbackReference](),
 	reflect.TypeFor[*NativeSourceExploreDecision](), reflect.TypeFor[NativeSourceExploreDecision](),
-}, nil)
+}
+
+var ownedGoalEvaluationCopier = jsoncopy.New(goalEvaluationFields, nil)
+
+// The city writer emits a closed object with non-null scalar facts. After the
+// enclosing marshal and 8 KiB check below, these shape-only decoders cannot
+// fail on their typed fields. Keep substantive decoders (e.g. Min <= Max) and
+// decode the retained strategy normally: JSON array growth determines the
+// observable capacity and spare contents of its overlay slice.
+var ownedCityGoalEvaluationCopier = func() *jsoncopy.Copier {
+	c, err := jsoncopy.NewTyped(goalEvaluationFields, map[reflect.Type]jsoncopy.Transform{
+		reflect.TypeFor[rules.OriginalAIRetainedStrategy](): func(v reflect.Value) (reflect.Value, bool, error) {
+			out, err := jsoncopy.CodecCopy(v)
+			return out, true, err
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	return c.WithFieldsOnly(reflect.TypeFor[*NativeSourceCityEvaluation](), reflect.TypeFor[NativeSourceCityEvaluation](),
+		reflect.TypeFor[NativeSourcePriorityFacts](), reflect.TypeFor[*nativeSourceCityCenter](), reflect.TypeFor[nativeSourceCityCenter](),
+		reflect.TypeFor[*NativeSourceCityDecision](), reflect.TypeFor[NativeSourceCityDecision]())
+}()
 
 func copyOwnedGoalEvaluation(v reflect.Value) (reflect.Value, bool, error) {
 	if v.IsNil() {
@@ -197,6 +219,10 @@ func copyOwnedGoalEvaluation(v reflect.Value) (reflect.Value, bool, error) {
 	if len(raw) > 8<<10 {
 		return reflect.Value{}, false, nil // preserve the decoder's bound/error
 	}
-	result, err := ownedGoalEvaluationCopier.CopyReflect(v)
+	copier := ownedGoalEvaluationCopier
+	if e := v.Interface().(*NativeSourceGoalEvaluation); e.City != nil && e.Explore == nil {
+		copier = ownedCityGoalEvaluationCopier
+	}
+	result, err := copier.CopyReflect(v)
 	return result, true, err
 }
