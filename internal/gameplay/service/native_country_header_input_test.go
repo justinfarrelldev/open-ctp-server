@@ -24,6 +24,40 @@ func TestNativeCountryReadinessHeader(t *testing.T) {
 	// preserve that policy error after reading the same ordinary forms.
 	checkCountryHeader(t, s, "missing original strategy readiness")
 }
+
+func TestNativeCountryReadinessHeaderDecisions(t *testing.T) {
+	for _, level := range []string{"war", "peace"} {
+		t.Run(level, func(t *testing.T) {
+			s := readCompressedNativeFixture(t, "testdata/native-readiness.json.gz")
+			actor := s.NativeSourceTurn.Events.SelectedActor
+			if err := engine.SetNativeReadinessLevel(&s, actor, level, true); err != nil {
+				t.Fatal(err)
+			}
+			visitReadinessCallback(t, s, func(actual engine.State, req engine.NativeParticipantProgressRequest) {
+				got := assertReadinessInput(t, actual, req, "")
+				if level == "war" {
+					none, err := engine.NewNativePolicyDecision(req, engine.NativeParticipantPolicyKnownNone, nil)
+					if err != nil || !reflect.DeepEqual(got, none) {
+						t.Fatalf("matching level: expected known-none, err=%v", err)
+					}
+					return
+				}
+				admission, err := got.Admission()
+				if err != nil {
+					t.Fatal(err)
+				}
+				cmd, err := admission.PlannedCommand()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if cmd.Type != engine.CommandSetReadiness || cmd.ActorPlayerID != actor || string(cmd.Payload) != `{"readiness":"war"}` || cmd.AI == nil || len(cmd.AI.Next.Data) == 0 {
+					t.Fatalf("expected ordinary war readiness command and next work, got %+v", cmd)
+				}
+			})
+		})
+	}
+}
+
 func TestCapturedCountryReadinessHeader(t *testing.T) {
 	p := os.Getenv("CTP_READINESS_CAPTURE")
 	if p == "" {
@@ -33,7 +67,7 @@ func TestCapturedCountryReadinessHeader(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	checkCountryHeader(t, decodeSliderState(t, raw), "")
+	checkCountryHeader(t, decodeNativeFixtureState(t, raw), "")
 }
 func BenchmarkCapturedReadinessInput(b *testing.B) {
 	path := os.Getenv("CTP_READINESS_CAPTURE")
@@ -44,7 +78,7 @@ func BenchmarkCapturedReadinessInput(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	s := decodeSliderState(b, raw)
+	s := decodeNativeFixtureState(b, raw)
 	actor := s.NativeSourceTurn.Events.SelectedActor
 	ref, err := engine.CurrentNativeSourceCallbackReference(s, actor, engine.NativeSourceCallbackBeginReadiness)
 	if err != nil {
@@ -72,6 +106,13 @@ func BenchmarkCapturedReadinessInput(b *testing.B) {
 
 func checkCountryHeader(t *testing.T, s engine.State, policyError string) {
 	t.Helper()
+	visitReadinessCallback(t, s, func(actual engine.State, req engine.NativeParticipantProgressRequest) {
+		assertReadinessInput(t, actual, req, policyError)
+	})
+}
+
+func visitReadinessCallback(t *testing.T, s engine.State, visit func(engine.State, engine.NativeParticipantProgressRequest)) {
+	t.Helper()
 	ctx := context.Background()
 	actor := s.NativeSourceTurn.Events.SelectedActor
 	stop := errors.New("checked actual readiness request")
@@ -80,7 +121,7 @@ func checkCountryHeader(t *testing.T, s engine.State, policyError string) {
 		if req.SourceCallback == nil || req.SourceCallback.Callback != engine.NativeSourceCallbackBeginReadiness {
 			t.Fatal("expected entered readiness")
 		}
-		assertReadinessInput(t, actual, req, policyError)
+		visit(actual, req)
 		return nil, stop
 	})
 	_, _, err := engine.PrepareNativeParticipantSource(ctx, s, actor, policy.Sources(src))
@@ -88,7 +129,7 @@ func checkCountryHeader(t *testing.T, s engine.State, policyError string) {
 		t.Fatal("readiness factory not entered", err)
 	}
 }
-func assertReadinessInput(t *testing.T, s engine.State, req engine.NativeParticipantProgressRequest, policyError string) {
+func assertReadinessInput(t *testing.T, s engine.State, req engine.NativeParticipantProgressRequest, policyError string) *engine.NativePolicyFactoryResult {
 	t.Helper()
 	ctx := context.Background()
 	actor := req.Cursor.PlayerID
@@ -146,4 +187,5 @@ func assertReadinessInput(t *testing.T, s engine.State, req engine.NativePartici
 	if _, ok := countryHeaderFactoryInput(ctx, s, req); ok {
 		t.Fatal("stale callback reference accepted")
 	}
+	return got
 }

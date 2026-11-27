@@ -24,14 +24,14 @@ func visitCapturedSliders(t testing.TB, visit func(engine.State, engine.NativePa
 	if err != nil {
 		t.Fatal(err)
 	}
-	state := decodeSliderState(t, raw)
+	state := decodeNativeFixtureState(t, raw)
 	if state.Revision != 97 {
 		t.Fatalf("%s: expected PG97 capture, got revision %d", path, state.Revision)
 	}
 	visitSliderCallbacks(t, state, visit)
 }
 
-func decodeSliderState(t testing.TB, raw []byte) engine.State {
+func decodeNativeFixtureState(t testing.TB, raw []byte) engine.State {
 	t.Helper()
 	state, err := engine.DecodeCanonicalStateJSON(raw)
 	if err != nil {
@@ -83,7 +83,12 @@ func nativeSliderFixture(t testing.TB) engine.State {
 	t.Helper()
 	// Four-cell governorPublicWorksFixture at BeginSliders with one owned city,
 	// a pinned social-policy strategy and a production SliderElement.
-	f, err := os.Open("testdata/native-sliders.json.gz")
+	return readCompressedNativeFixture(t, "testdata/native-sliders.json.gz")
+}
+
+func readCompressedNativeFixture(t testing.TB, path string) engine.State {
+	t.Helper()
+	f, err := os.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +102,7 @@ func nativeSliderFixture(t testing.TB) engine.State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return decodeSliderState(t, raw)
+	return decodeNativeFixtureState(t, raw)
 }
 
 func TestNativeSliderFactoryParity(t *testing.T) {
