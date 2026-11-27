@@ -48,6 +48,9 @@ func projectedNativePolicy(ctx context.Context, state engine.State) engine.Proje
 		if settledNativeFiscalPolicy(ctx, actual, actualWork, request) {
 			return engine.NewNativePolicyDecision(request, engine.NativeParticipantPolicyKnownNone, nil)
 		}
+		if input, ok := countryHeaderFactoryInput(ctx, actual, request); ok {
+			return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
+		}
 		if input, ok := sliderFactoryInput(ctx, actual, request); ok {
 			return ai.PlanNativeParticipantFactoryResult(ctx, input, input.NativeProgram, request)
 		}

@@ -1442,21 +1442,25 @@ func governmentActions(projection Projection, playerID string) []ActionProjectio
 		actions = append(actions, action(engine.CommandSetPublicWorksRate, "set-public-works-rate", playerID, strconv.Itoa(strategyPublicWorks), map[string]int{"public_works_percent": strategyPublicWorks}, []string{"public_works_percent"}))
 	}
 	actions = append(actions, socialPolicyAction(projection, playerID))
-	currentReadiness := projection.Diplomacy.Readiness
-	if currentReadiness == "" {
-		currentReadiness = "war"
-	}
-	for _, readiness := range []string{"peace", "alert", "war"} {
-		if readiness == currentReadiness {
-			continue
-		}
-		actions = append(actions, action(engine.CommandSetReadiness, "set-readiness", playerID, readiness, map[string]string{"readiness": readiness}, []string{"readiness"}))
-	}
+	actions = appendReadinessActions(actions, playerID, projection.Diplomacy.Readiness)
 	for _, government := range projection.Rules.Governments {
 		if government.ID == "" || government.ID == projection.Diplomacy.GovernmentID || !advanceSatisfied(known, government.EnableAdvanceID) {
 			continue
 		}
 		actions = append(actions, action(engine.CommandSetGovernment, "set-government", playerID, government.ID, map[string]string{"government_id": government.ID}, []string{"government_id"}))
+	}
+	return actions
+}
+
+func appendReadinessActions(actions []ActionProjection, playerID, current string) []ActionProjection {
+	if current == "" {
+		current = "war"
+	}
+	// Emit in the same target-ID order as the sorted viewer action list.
+	for _, readiness := range []string{"alert", "peace", "war"} {
+		if readiness != current {
+			actions = append(actions, action(engine.CommandSetReadiness, "set-readiness", playerID, readiness, map[string]string{"readiness": readiness}, []string{"readiness"}))
+		}
 	}
 	return actions
 }
