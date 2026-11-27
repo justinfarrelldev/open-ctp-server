@@ -1,6 +1,10 @@
 package engine
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
 	"reflect"
 	"testing"
 )
@@ -45,5 +49,49 @@ func TestGovernorRecordSavepoint(t *testing.T) {
 	got, err = s.copyGovernorFields(*s.state)
 	if err != nil || &got.Tiles[0] == &s.state.Tiles[0] {
 		t.Fatal("crowded make-room retained shared world", err)
+	}
+}
+
+// Replay the actual entered PG97 Governor, including its publication guard.
+func TestGovernorFinishCapturedSavepoint(t *testing.T) {
+	path := os.Getenv("CTP_GOVERNOR_FRONTIER")
+	if path == "" {
+		t.Skip("requires entered Governor finish capture")
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(locked bool) (State, bool) {
+		var state State
+		if err := json.Unmarshal(b, &state); err != nil {
+			t.Fatal(err)
+		}
+		r, err := runtimeRulesForState(state)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := nativeSourceResolutionSession{state: &state, runtime: r, ctx: context.Background(), processing: true, purpose: nativeParticipantExecute, actor: state.NativeSourceTurn.Actor}
+		if locked {
+			s.sources.actorWriter = new(LockedActorWriter)
+		}
+		before := state
+		beforeWire, err := json.Marshal(before)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.runGovernorFinishEvent(); err != nil {
+			t.Fatal(err)
+		}
+		wire, err := json.Marshal(before)
+		if err != nil || !bytes.Equal(wire, beforeWire) {
+			t.Fatal("Governor changed the pre-publication world", err)
+		}
+		return state, &state.Tiles[0] == &before.Tiles[0]
+	}
+	cold, sharedCold := run(false)
+	locked, sharedLocked := run(true)
+	if !reflect.DeepEqual(locked, cold) || sharedCold || !sharedLocked {
+		t.Fatal("Governor publication differs or scoped fork not selected")
 	}
 }
