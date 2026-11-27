@@ -100,7 +100,6 @@ func (s *nativeSourceResolutionSession) runPrivateFIFO(body privateFIFOBody, rea
 }
 
 func (s *nativeSourceResolutionSession) runPrivateFIFOWith(body privateFIFOBody, read callbackInputRead, fork *phasePolicyFork) error {
-	s.observeTileReadScope()
 	if err := s.checkRoots(); err != nil {
 		return err
 	}

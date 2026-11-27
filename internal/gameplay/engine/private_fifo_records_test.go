@@ -8,6 +8,44 @@ import (
 	"github.com/justinfarrelldev/open-ctp-server/internal/gameplay/rules"
 )
 
+func TestPrivateFIFORecordsDiscardCitySightAtLateRefusal(t *testing.T) {
+	s := nativeSourceVisionQueue(t)
+	s.sources.actorWriter = new(LockedActorWriter)
+	city := &s.state.Cities[0]
+	city.OwnerID, city.TypeID = "robot", s.runtime.Units[0].ID
+	city.NativeEconomy = &NativeCityEconomyState{Vision: &NativeUnitVision{Version: nativeUnitVisionVersion, Direct: 2, Radar: 2}}
+	appendNativeOwnedCity(s.state, city.OwnerID, city.ID)
+	h := s.state.NativeSourceTurn.Events
+	h.Queue[0].Kind, h.Queue[0].SubjectID = NativeSourceEventCityVision, city.ID
+	h.Queue[1].Kind, h.Queue[1].SubjectID = NativeSourceEventUnitVision, "missing-foreign-unit"
+	// Use a codec-fixed city as the predecessor: on a read-only declaration
+	// the writer may lend this very record, not a normalized replacement.
+	fixed, err := copyOwnedStateFields(*s.state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*s.state = fixed
+	prior := s.state.Cities[0].NativeEconomy.Vision
+	if err := s.runUnitVisionEvents(); err == nil {
+		t.Fatal("accepted missing third vision subject")
+	}
+	if s.state.NativeSourceTurn.Events.Consumed != 0 || prior.Radar != 2 || s.state.Units[0].NativeVision.Radar != 2 {
+		t.Fatal("failed third callback leaked earlier city/unit sight")
+	}
+}
+
+func TestPrivateFIFORecordsClearPhaseProof(t *testing.T) {
+	s := phaseTailSession(t, func(r *rules.RuntimeRules) { r.NativeSourceSchedulerVersion = rules.NativeSourceSchedulerVersion })
+	s.sources.actorWriter = new(LockedActorWriter)
+	fork := phasePolicyFork{fixed: true, publishedCopy: true}
+	if err := s.runPrivateFIFOWith(privatePhaseTails, callbackNeedsAdmission, &fork); err != nil {
+		t.Fatal(err)
+	}
+	if fork.fixed || fork.publishedCopy {
+		t.Fatalf("record savepoint renewed phase proof: %+v", fork)
+	}
+}
+
 func TestPrivateFIFORecordSavepoints(t *testing.T) {
 	for _, body := range []privateFIFOBody{privateVision, privatePhaseTails} {
 		for _, mode := range []string{"accepted", "late refusal", "borrowed", "escaped"} {
