@@ -14,6 +14,7 @@ import (
 // (including invalid UTF-8) and must not be used to recreate storage bytes.
 type BatchStateSnapshot struct {
 	workImages []*batchWorkImage
+	goalImages []*batchGoalImage
 	// Only the exact privately owned image that passed pure state validation.
 	// A byte stream, slot index or successful decode alone is not this proof.
 	validated        *State

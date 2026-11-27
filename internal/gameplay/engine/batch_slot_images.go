@@ -96,6 +96,7 @@ func (s *BatchStateSnapshot) copyLocalState(input State, p *participantPublicati
 		}
 	}
 	images := make([]*batchWorkImage, len(slots))
+	goals := newSnapshotGoalCopies(slots, p.base)
 	turn := newSourceTurnCopier(func(v reflect.Value) (reflect.Value, bool, error) {
 		src := v.Interface().(*NativeSourceSchedulerWork)
 		i, ok := indices[src]
@@ -114,11 +115,12 @@ func (s *BatchStateSnapshot) copyLocalState(input State, p *participantPublicati
 			images[i] = newBatchWorkImage(src, out.Interface().(*NativeSourceSchedulerWork))
 		}
 		return out, handled, err
-	})
+	}, goals.copy)
 	copier := newStateCopierWithTurn(func(v reflect.Value) (reflect.Value, bool, error) {
 		out, ok, err := copySchedulerTurnUsing(v, turn)
 		if ok && err == nil {
 			s.workImages = images
+			s.goalImages = goals.next
 		}
 		return out, ok, err
 	})

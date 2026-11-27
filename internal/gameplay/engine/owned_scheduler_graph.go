@@ -13,18 +13,19 @@ import (
 // non-null fields; all nullable required fields are checked before traversal.
 // Other nested decoders (including the event frontier and initial squad birth
 // archive) retain their own contracts. No state validation is performed here.
-var ownedSourceTurnCopier = newSourceTurnCopier(copyOwnedSchedulerWork)
+var ownedSourceTurnCopier = newSourceTurnCopier(copyOwnedSchedulerWork, nil)
 
-func newSourceTurnCopier(work jsoncopy.Transform) *jsoncopy.Copier {
+func newSourceTurnCopier(work, goals jsoncopy.Transform) *jsoncopy.Copier {
+	transforms := map[reflect.Type]jsoncopy.Transform{reflect.TypeFor[*NativeSourceGoalEvaluation](): copyOwnedGoalEvaluation, reflect.TypeFor[*NativeSourceSchedulerWork](): work}
+	if goals != nil {
+		transforms[reflect.TypeFor[[]NativeSourceGoal]()] = goals
+	}
 	c, err := jsoncopy.NewTyped([]reflect.Type{
 		reflect.TypeFor[*NativeSourceTurnState](), reflect.TypeFor[NativeSourceTurnState](),
 		reflect.TypeFor[*NativeSourceSchedulerState](), reflect.TypeFor[NativeSourceSchedulerState](),
 		reflect.TypeFor[NativeSourceSchedulerSlot](), reflect.TypeFor[NativeSourceGoal](), reflect.TypeFor[*NativeSourceGoal](),
 		reflect.TypeFor[NativeSourceCallbackReference](), reflect.TypeFor[*NativeSourceCallbackReference](),
-	}, map[reflect.Type]jsoncopy.Transform{
-		reflect.TypeFor[*NativeSourceGoalEvaluation](): copyOwnedGoalEvaluation,
-		reflect.TypeFor[*NativeSourceSchedulerWork]():  work,
-	})
+	}, transforms)
 	if err != nil {
 		panic(err)
 	}
