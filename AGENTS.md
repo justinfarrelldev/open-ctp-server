@@ -25,3 +25,9 @@ After all planned work has been implemented, you must do a thorough code review 
 ## Client
 
 Use `cd $CTPCLIENT` to change to the CTP Client repo that integrates with this server.
+
+## Important - Do not use random scripts
+
+Do not use random Javascript or Python scripts where your internal tools would suffice. It is inefficient and prone to error. Instead of using JS to read a directory and all of its files ending in .rs, use your built-in tools to read those files.
+
+Do not use Ripgrep, Grep or Find (or other similar tools) for these either where the internal tools would suffice. Use your internal tools.
